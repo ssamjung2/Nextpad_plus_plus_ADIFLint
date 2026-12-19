@@ -1,5 +1,12 @@
-// Sync's engine in the plugin: see Sync.h. The rules it follows are adif_sync.h's (timing, each service's limits,
-// backoff, the planner); the outbox is the local database's (adif_db.h, LocalDB.h).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Sync's engine in the plugin: see Sync.h. Its parts: the accounts it sends to and its state, the steps, the log (what it says of a
+// QSO, and marking what was sent), sending, the log files watched and the clock's tick, the pipelines, QSOs in, the commands and
+// status, and its lifetime. The rules it follows are adif_sync.h's (timing, each service's limits, backoff, the planner); the
+// outbox is the local database's (adif_db.h, LocalDB.h).
+//
+// Network: QRZ.com Logbook's INSERT, Club Log's /qso/batch and eQSL's ImportADIF, through Services/Lookup.h's clients.
 #import "Services/Sync.h"
 
 #import "Services/Applications.h"
@@ -41,11 +48,13 @@ namespace dbn = adif::db;
 namespace syncengine {
 namespace {
 
+#pragma mark - The accounts and the engine state
+
 constexpr double kTickSeconds = 5;
 constexpr long long kKeepDoneDays = 30;  // a QSO every destination is done with stays in the outbox this long
 
-// The accounts Sync sends to in this version: their upload status fields, and how many QSOs a request (send's sendQrz, sendClubLog
-// and sendEqsl send them so).
+// The accounts Sync sends to in this version: each one's integration, its upload service (whose status field marks a QSO sent)
+// and how many QSOs go in a request (as sendQrz, sendClubLog and sendEqsl send them).
 struct AccountKind {
     const char *integration;
     adif::UploadService service;
@@ -120,9 +129,10 @@ std::string accountName(const std::string &id) {
     return in ? in->name : id;
 }
 
-// ── Steps: run on a QSO before it is written ──
+#pragma mark - Steps run on a QSO before it is written
 
-// Station fields: the station profile's (the one for its STATION_CALLSIGN, else New QSO's), where the QSO has none.
+// Station fields, where the QSO has none: the station profile for its STATION_CALLSIGN (the active one first; none when no
+// profile has that callsign), or, with no STATION_CALLSIGN, New QSO's station fields (the active profile and the activation).
 void stationStep(adif::FieldList &f) {
     adif::FieldList station;
     std::string call = get(f, "STATION_CALLSIGN");
@@ -154,10 +164,11 @@ void runSteps(const sy::Pipeline &p, adif::FieldList &f) {
     }
 }
 
-// ── The log: what it says of a QSO, and marking what was sent ──
+#pragma mark - The log: what it says of a QSO, and marking what was sent
 
-// The log's text: the editor's when it is the active document; the file's when it isn't open; nothing (false) when it
-// is open in another tab (its unsaved text can't be read), unless `fileWill` takes the file then.
+// How a log can be read and changed: Active, the editor's text (it is the active document); Disk, its file (not open in
+// Nextpad++); Elsewhere, open in another tab, whose unsaved text can't be read (every log, when the open files can't be told).
+// readLog reads the editor's text for Active, else the file as saved; false when it can't be read.
 enum class LogAccess { Active, Disk, Elsewhere };
 LogAccess accessOf(const std::string &log) {
     if (path() == log) return LogAccess::Active;
@@ -224,7 +235,7 @@ void markLogs() {
         std::vector<std::pair<long long, std::string>> done;
         std::map<std::pair<std::string, std::string>, std::vector<std::string>> missing;  // pipeline and account -> QSOs not found
         for (const dbn::OutboxQso &q : sent) {
-            done.emplace_back(q.id, q.destination);  // not in the log any more: nothing to mark
+            done.emplace_back(q.id, q.destination);  // done whether found or not: one not in the log has nothing to mark
             std::string account = q.destination.substr(q.destination.find(':') + 1);
             const AccountKind *a = accountKind(account);
             auto g = groups.find(q.qkey);
@@ -251,7 +262,7 @@ void markLogs() {
     }
 }
 
-// ── Sending ──
+#pragma mark - Sending
 
 struct Result {
     long long id;
@@ -281,7 +292,9 @@ void finish(const std::string &pipeline, const std::string &account, const std::
         std::vector<long long> waiting;
         for (const Result &r : results)
             if (r.state == dbn::Delivery::Waiting) waiting.push_back(r.id);
-        localdb::with([&](dbn::Database &d) { d.outboxSet(waiting, destination, dbn::Delivery::Waiting, why, (long long)now, (long long)rt.retryAt, nullptr); });
+        localdb::with([&](dbn::Database &d) {
+            d.outboxSet(waiting, destination, dbn::Delivery::Waiting, why, (long long)now, (long long)rt.retryAt, nullptr);
+        });
         rt.last = trf("Will try again in {n}: {why}", {{"n", std::to_string((long long)std::ceil(rt.retryAt - now)) + " s"}, {"why", why}});
     } else if (request == sy::Outcome::Stop) {
         rt.stopped = true;
@@ -312,12 +325,15 @@ void sendQrz(const std::string &pipelineId, const dbn::OutboxQso &item) {
             return;
         }
         adif::QrzReply r = adif::parseQrzReply(ADIFStd(reply));
-        if (r.ok() || r.duplicate()) finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Sent, r.duplicate() ? "duplicate" : ""}}, sy::Outcome::Sent, "", 0);
+        if (r.ok() || r.duplicate())
+            finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Sent, r.duplicate() ? "duplicate" : ""}}, sy::Outcome::Sent, "", 0);
         else if (r.result == "AUTH")
             finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Waiting, ""}}, sy::Outcome::Stop,
-                   tr("QRZ.com refused the key: its API access lacks the privileges (AUTH). QRZ.com's guide says the Logbook API needs a subscription."), 0);
+                tr("QRZ.com refused the key: its API access lacks the privileges (AUTH). QRZ.com's guide says the Logbook API needs a subscription."),
+                0);
         else if (r.result == "FAIL")
-            finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Dropped, r.reason}}, sy::Outcome::Sent, r.reason.empty() ? tr("no reason given") : r.reason, 0);
+            finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Dropped, r.reason}}, sy::Outcome::Sent,
+                   r.reason.empty() ? tr("no reason given") : r.reason, 0);
         else
             finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Waiting, ""}}, sy::Outcome::Retry, tr("QRZ.com's reply could not be read"), 0);
     });
@@ -361,7 +377,8 @@ void sendClubLog(const std::string &pipelineId, const std::vector<dbn::OutboxQso
             all(dbn::Delivery::Waiting, "");
             finish(pipeline, "clublog", results, sy::Outcome::Stop,
                    r.http == 401 ? tr("Club Log didn't accept the token. Check it in Settings, Accounts.")
-                                 : trf("Club Log refused it ({why}): the callsign must be one on the account the token belongs to.", {{"why", r.message}}),
+                                 : trf("Club Log refused it ({why}): the callsign must be one on the account the token belongs to.",
+                                       {{"why", r.message}}),
                    0);
             return;
         }
@@ -378,7 +395,8 @@ void sendClubLog(const std::string &pipelineId, const std::vector<dbn::OutboxQso
         std::string note;
         for (size_t k = 0; k < sendable.size(); ++k) {
             const adif::services::ClubLogResult &c = r.results[k];
-            if (c.testMode) results.push_back({sendable[k].id, dbn::Delivery::Dropped, note = tr("a test-mode token: Club Log checked it and stored nothing")});
+            if (c.testMode)
+                results.push_back({sendable[k].id, dbn::Delivery::Dropped, note = tr("a test-mode token: Club Log checked it and stored nothing")});
             else if (c.stored()) results.push_back({sendable[k].id, dbn::Delivery::Sent, c.status == "duplicate" ? "duplicate" : c.message});
             else results.push_back({sendable[k].id, dbn::Delivery::Dropped, note = c.message.empty() ? tr("rejected") : c.message});
         }
@@ -424,8 +442,11 @@ std::vector<dbn::OutboxQso> checkLog(const std::string &pipeline, const AccountK
         for (dbn::OutboxQso &q : items) {
             auto it = status.find(q.qkey);
             std::string v = it == status.end() ? "" : it->second;
-            if (v == "Y" || v == "y") d.outboxSet({q.id}, destinationOf(a.integration), dbn::Delivery::Sent, tr("already sent, the log says"), (long long)now, 0, nullptr);
-            else if (v == "N" || v == "n") d.outboxSet({q.id}, destinationOf(a.integration), dbn::Delivery::Dropped, tr("the log says not to send it (N)"), (long long)now, 0, nullptr);
+            if (v == "Y" || v == "y")
+                d.outboxSet({q.id}, destinationOf(a.integration), dbn::Delivery::Sent, tr("already sent, the log says"), (long long)now, 0, nullptr);
+            else if (v == "N" || v == "n")
+                d.outboxSet({q.id}, destinationOf(a.integration), dbn::Delivery::Dropped, tr("the log says not to send it (N)"), (long long)now, 0,
+                            nullptr);
             else out.push_back(std::move(q));
         }
     });
@@ -444,7 +465,9 @@ void send(const sy::Pipeline &p, const sy::Destination &dest, size_t count) {
         return;
     }
     std::vector<dbn::OutboxQso> items;
-    localdb::with([&](dbn::Database &d) { items = d.outboxWaiting(p.id, destinationOf(dest.target), std::max<size_t>(1, std::min(count, a->perRequest))); });
+    localdb::with([&](dbn::Database &d) {
+        items = d.outboxWaiting(p.id, destinationOf(dest.target), std::max<size_t>(1, std::min(count, a->perRequest)));
+    });
     items = checkLog(p.id, *a, items);
     if (items.empty()) {
         markLogs();
@@ -459,6 +482,8 @@ void send(const sy::Pipeline &p, const sy::Destination &dest, size_t count) {
     else if (a->service == adif::UploadService::ClubLog) sendClubLog(p.id, items);
     else sendEqsl(p.id, items.front());
 }
+
+#pragma mark - Log files watched, and the tick
 
 // A local log file a pipeline takes QSOs from: what has been added to it since it was last looked at. The first look only
 // notes the QSOs already there (they are never taken); later ones take each QSO not seen before, through the steps, into
@@ -564,7 +589,7 @@ void tick() {
 
 }  // namespace
 
-// ── The pipelines ──
+#pragma mark - The pipelines
 
 std::vector<sy::Pipeline> pipelines() {
     load();
@@ -625,7 +650,7 @@ std::string summary(const sy::Pipeline &p) {
     });
 }
 
-// ── QSOs in ──
+#pragma mark - QSOs in
 
 std::vector<adif::CapturedQso> assign(const adif::CapturedQso &q) {
     load();
@@ -667,7 +692,7 @@ void written(const std::string &pipeline, const std::string &log, const std::vec
     dispatch_async(dispatch_get_main_queue(), ^{ tick(); });  // as logged: now, not at the next tick
 }
 
-// ── Commands ──
+#pragma mark - Commands and status
 
 void sessionStarted() {
     s.sessionEnded = false;
@@ -744,7 +769,8 @@ std::vector<Status> status() {
                 ds.sessionEnded = s.sessionEnded;
                 sy::Plan plan = sy::plan(d.schedule, sy::limitsFor(d.target), ds, now, localMinutes());
                 st.state = ds.retryAt > now ? State::Held : State::Waiting;
-                st.line = trf("{n} waiting: {why}", {{"n", std::to_string(c.waiting)}, {"why", rt.retryAt > now && !rt.last.empty() ? rt.last : plan.why}});
+                st.line = trf("{n} waiting: {why}",
+                              {{"n", std::to_string(c.waiting)}, {"why", rt.retryAt > now && !rt.last.empty() ? rt.last : plan.why}});
             } else {
                 st.state = State::Idle;
                 st.line = !rt.last.empty() ? rt.last : c.sent ? trf("{n} sent.", {{"n", std::to_string(c.sent)}}) : tr("Nothing to send yet.");
@@ -754,14 +780,14 @@ std::vector<Status> status() {
     return out;
 }
 
-// ── Lifetime ──
+#pragma mark - Lifetime
 
 void startIfWanted() {
     load();
     if (s.timer) return;
     s.timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-    dispatch_source_set_timer(s.timer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTickSeconds * NSEC_PER_SEC)), (uint64_t)(kTickSeconds * NSEC_PER_SEC),
-                              NSEC_PER_SEC / 2);
+    dispatch_source_set_timer(s.timer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kTickSeconds * NSEC_PER_SEC)),
+                              (uint64_t)(kTickSeconds * NSEC_PER_SEC), NSEC_PER_SEC / 2);
     dispatch_source_set_event_handler(s.timer, ^{ tick(); });
     dispatch_resume(s.timer);
     static dispatch_once_t observed;

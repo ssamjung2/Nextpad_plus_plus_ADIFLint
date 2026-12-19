@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Station profiles and the running activation: see Station.h. Its parts: the profiles file, the running activation, the
+// profiles, the active profile and the station fields, and the progress of the running activation.
 #import "Services/Station.h"
 #import "Foundation/L10n.h"
 
@@ -15,7 +20,7 @@ using namespace adifhost;
 namespace station {
 namespace {
 
-// ── Profiles file ──
+#pragma mark - The profiles file
 
 std::string profilesPath() {
     std::string dir = configDir();
@@ -42,7 +47,9 @@ bool save(const std::vector<adif::StationProfile> &list) {
 
 }  // namespace
 
-// ── Activation (kept in ADIFLint.ini so it survives a restart) ──
+#pragma mark - The running activation
+
+// Kept in ADIFLint.ini so it survives a restart.
 
 Activation activation() {
     Activation a;
@@ -56,6 +63,9 @@ Activation activation() {
     return a;
 }
 
+#pragma mark - The profiles
+
+// Cached: read again only when the file's modification time or size differs from what was read or written last.
 std::vector<adif::StationProfile> profiles() {
     std::string path = profilesPath();
     struct stat st{};
@@ -82,10 +92,8 @@ bool saveProfiles(const std::vector<adif::StationProfile> &list) {
 
 std::string profilesFile() { return profilesPath(); }
 
-// Station Profiles are a page of Settings: its Profiles.
 void cmdStationProfiles() { openProfiles(std::string(), false); }
 
-// Station Facts: New QSO's profile's, else the first's, opened at its facts in Settings.
 void cmdStationFacts() {
     std::vector<adif::StationProfile> list = profiles();
     NSInteger chosen = chosenProfile();
@@ -106,7 +114,7 @@ bool profileForCall(const std::string &call, adif::StationProfile *out) {
     return false;
 }
 
-// ── New QSO's station ──
+#pragma mark - The active profile and the station fields
 
 NSInteger chosenProfile() {
     std::string name = settings::qsoProfile.get();
@@ -156,6 +164,8 @@ std::string stationLabel() {
     return out;
 }
 
+#pragma mark - Progress of the running activation
+
 std::vector<ActivationProgress> activationCounts(std::string_view text, const adif::DocModel &m) {
     Activation a = activation();
     std::vector<ActivationProgress> out;
@@ -166,9 +176,10 @@ std::vector<ActivationProgress> activationCounts(std::string_view text, const ad
         if (a.program != adif::Program::WWFF && act.date != today) continue;
         bool sota = a.program == adif::Program::SOTA, pota = a.program == adif::Program::POTA;
         adif::i18n::Args args = {{"park", act.park}, {"n", std::to_string(act.qsos)}, {"needed", std::to_string(act.needed)}};
-        std::string line = act.activated() ? trf(pota ? "{park} today: {n}, activated" : sota ? "{park}: {n} stations, activated" : "{park}: {n}, activated", args)
-                                           : trf(pota ? "{park} today: {n} of {needed}" : sota ? "{park}: {n} of {needed} stations" : "{park}: {n} of {needed}",
-                                                 args);
+        std::string line =
+            act.activated() ? trf(pota ? "{park} today: {n}, activated" : sota ? "{park}: {n} stations, activated" : "{park}: {n}, activated", args)
+                            : trf(pota ? "{park} today: {n} of {needed}" : sota ? "{park}: {n} of {needed} stations" : "{park}: {n} of {needed}",
+                                  args);
         out.push_back({line, act.qsos, act.needed});
     }
     if (out.empty()) out.push_back({trf("{refs}: no QSOs yet", {{"refs", ADIFJoined(a.refs, ", ")}}), 0, 0});

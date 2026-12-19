@@ -1,3 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The spot feeds: see Spots.h. Its parts: reading a Spothole spot, the suggested nodes and their commands, the feeds and their
+// state, Spothole, the DX cluster nodes, ClubsOTA, PSKReporter's query and its live feed, starting and stopping, the interface,
+// each source for Settings, and the configuration.
+//
+// Network: Spothole's /api/v3/spots and /api/v3/options, ClubsOTA's /spots or /spots/board and PSKReporter's query
+//          (retrieve.pskreporter.info), each through Lookup.h; a node's connection is plain TCP (TLS off), as telnet is; the
+//          MQTT feed is TLS on port 1884 (Network.framework, not Foundation/Network.h's sessions).
 #import "Services/Spots.h"
 #import "Foundation/L10n.h"
 #import "Services/Integrations.h"
@@ -27,6 +37,8 @@
 NSString *const ADIFSpotsChangedNotification = @"ADIFSpotsChanged";
 
 using namespace adifhost;
+
+#pragma mark - Reading a Spothole spot
 
 namespace {
 
@@ -88,7 +100,8 @@ static adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received = nullpt
     double lat = 0, lon = 0;
     if (jsonNumber(d, @"dx_latitude", &lat) && jsonNumber(d, @"dx_longitude", &lon))
         sp.placeGiven = true, sp.placeExact = good, sp.lat = lat, sp.lon = lon;
-    if (jsonNumber(d, @"de_latitude", &lat) && jsonNumber(d, @"de_longitude", &lon)) sp.spotterPlaceGiven = true, sp.spotterLat = lat, sp.spotterLon = lon;
+    if (jsonNumber(d, @"de_latitude", &lat) && jsonNumber(d, @"de_longitude", &lon))
+        sp.spotterPlaceGiven = true, sp.spotterLat = lat, sp.spotterLon = lon;
     sp.spotterGrid = jsonText(d, @"de_grid", 10);
     sp.reference = sp.refs.empty() ? "" : sp.refs[0] + (sp.refs.size() > 1 ? " +" + std::to_string(sp.refs.size() - 1) : "");
     sp.location = jsonText(d, @"source", 20);  // Spothole's source: Cluster, RBN, POTA...
@@ -103,6 +116,8 @@ static adif::Spot ADIFSpotholeSpot(NSDictionary *d, long long *received = nullpt
 }
 
 namespace spotfeeds {
+
+#pragma mark - The suggested nodes and their commands
 
 // The nodes as the lists give them, read 2026-11-07: NG3K's (www.ng3k.com/Misc/cluster.html, updated 31 July 2026: "a
 // representative selection of normally reliable and consistent nodes", every one logging in with a callsign, none with a
@@ -176,6 +191,8 @@ int Config::postingNode() const {
 
 const char *const kPostUnconfirmed = N_("sent, not confirmed: the node didn't echo it within 10 seconds");
 
+#pragma mark - The feeds and their state
+
 namespace {
 
 bool lowPower();  // Portable, or a slow connection (below)
@@ -201,7 +218,7 @@ double feedsClock() {
     return t ? std::atof(t) - kCFAbsoluteTimeIntervalSince1970 : CFAbsoluteTimeGetCurrent();
 }
 
-// A DX cluster node's connection: one a node that is on, while the Spots layer shows.
+// A DX cluster node's connection: one for each node that is on, while the Spots layer shows.
 struct Link {
     ClusterNode node;  // as Settings had it when it started
     nw_connection_t conn = nil;
@@ -259,7 +276,7 @@ struct {
     NSTimer *mqttPing = nil, *mqttRetry = nil;
     std::string mqttStatus, mqttMe;
     adif::PskArea pskArea;  // the state or section region the reports are kept to (Reports: 2 and 3); empty otherwise
-    // WSJT-X on this Mac (Sync Activity's UDP listener): what it decodes
+    // WSJT-X on this Mac (Capture's UDP listener): what it decodes
     adif::WsjtxHeard wsjtx;
     size_t wsjtxSpots = 0;
     long long wsjtxLast = 0;
@@ -282,7 +299,7 @@ std::string myCall(const std::string &login) {
     return call;
 }
 
-// ── Spothole ──
+#pragma mark - Spothole
 
 void spotholeFetch() {
     if (f.spotholeBusy) return;
@@ -320,8 +337,8 @@ void spotholeFetch() {
                 ++n;
             }
             f.spotholeTrouble = false;
-            f.spotholeStatus = trp("Spothole: {n} new spot at {time} UTC (every 2 minutes)", "Spothole: {n} new spots at {time} UTC (every 2 minutes)",
-                                   (long long)n, {{"time", utcNow("%H:%M")}});
+            f.spotholeStatus = trp("Spothole: {n} new spot at {time} UTC (every 2 minutes)",
+                                   "Spothole: {n} new spots at {time} UTC (every 2 minutes)", (long long)n, {{"time", utcNow("%H:%M")}});
             f.updated = (long long)time(nullptr);
             changed();
         });
@@ -343,7 +360,9 @@ void spotholeFetch() {
     });
 }
 
-// ── DX cluster nodes: each its own connection, logged in with your callsign ──
+#pragma mark - DX cluster nodes
+
+// Each node its own connection, logged in with your callsign.
 
 void clusterConnect(const LinkRef &L);
 
@@ -416,7 +435,8 @@ void clusterLogin(Link &L) {
         if (!cmd.empty()) clusterSend(L, cmd + "\r\n");
         b = e + 1;
     }
-    setLinkStatus(L, trf("DX cluster: connected to {node} as {call}.", {{"node", L.node.host + ":" + std::to_string(L.node.port)}, {"call", call}}), false);
+    setLinkStatus(L, trf("DX cluster: connected to {node} as {call}.", {{"node", L.node.host + ":" + std::to_string(L.node.port)}, {"call", call}}),
+                  false);
 }
 
 void clusterRead(Link &L, const std::string &bytes) {
@@ -434,8 +454,9 @@ void clusterRead(Link &L, const std::string &bytes) {
             if (p == adif::ClusterPrompt::Refused)
                 return clusterStop(L, trf("DX cluster: {node} refused the login: {line}", {{"node", node}, {"line", line}}));
             if (p == adif::ClusterPrompt::Password)
-                return clusterStop(L, trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
-                                          {{"node", node}}));
+                return clusterStop(
+                    L, trf("DX cluster: {node} asks for a password; ADIF Lint doesn't log in with one. Choose another node in Settings.",
+                           {{"node", node}}));
             if (p == adif::ClusterPrompt::Login && !L.loginSent) clusterLogin(L);
         }
         if (L.postDone) {  // a spot posted: the node's echo of it, or a refusal
@@ -489,7 +510,7 @@ void clusterReceive(const LinkRef &L, nw_connection_t conn, int gen) {
 }
 
 void clusterConnect(const LinkRef &L) {
-    if (lowPower()) return;  // Portable: no connection kept open (restart says so)
+    if (lowPower()) return;  // the Portable style or a slow connection: no connection kept open (restart says so)
     const ClusterNode &n = L->node;
     std::string call = myCall(n.login);
     if (n.host.empty() || n.port <= 0 || n.port > 65535)
@@ -524,7 +545,8 @@ void clusterConnect(const LinkRef &L) {
                 if (gen == keep->generation) clusterLogin(*keep);
             });
         } else if (state == nw_connection_state_failed || state == nw_connection_state_waiting) {
-            clusterLost(keep, error ? trf("couldn't connect to {node} (error {n})", {{"node", node}, {"n", std::to_string(nw_error_get_error_code(error))}})
+            clusterLost(keep, error ? trf("couldn't connect to {node} (error {n})",
+                                          {{"node", node}, {"n", std::to_string(nw_error_get_error_code(error))}})
                                     : trf("couldn't connect to {node}", {{"node", node}}));
         }
     });
@@ -542,7 +564,9 @@ LinkRef postingLink() {
     return nullptr;
 }
 
-// ── ClubsOTA's spots (public; its own and the RBN's, or its whole board) ──
+#pragma mark - ClubsOTA
+
+// Its spots are public: its own and the RBN's, or its whole board.
 
 constexpr double kClubsotaEvery = 60;  // its POTA spots are cached for a minute there (meta.cache_ttl_seconds)
 
@@ -572,7 +596,7 @@ void clubsotaFetch() {
     });
 }
 
-// ── PSKReporter ──
+#pragma mark - PSKReporter
 
 // The callsign PSKReporter is asked about: the Map's Only spots of, else Settings', else Your
 // Station's; never the cluster's login.
@@ -616,7 +640,8 @@ void pskFetch() {
             return changed();
         }
         // It can't be asked by state: the square of your station when it is in the area, else the area's first.
-        if (std::find(f.pskArea.squares.begin(), f.pskArea.squares.end(), square) == f.pskArea.squares.end()) square = f.pskArea.squares.front();
+        if (std::find(f.pskArea.squares.begin(), f.pskArea.squares.end(), square) == f.pskArea.squares.end())
+            square = f.pskArea.squares.front();
     }
     double lat, lon;
     if (around && (square.size() < 4 || !adif::gridToLatLon(square, &lat, &lon))) {
@@ -632,7 +657,8 @@ void pskFetch() {
     long long now = feedsTime(), last = settings::spotsPskLast.get64();
     if (last > 0 && last <= now && now - last < kPskEvery) {  // asked less than five minutes ago (the timer tries again)
         if (f.pskStatus.empty())
-            f.pskStatus = trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.", {{"time", adif::spotTime(last + kPskEvery)}}), changed();
+            f.pskStatus = trf("PSKReporter: asked at most once in 5 minutes; next at {time} UTC.",
+                              {{"time", adif::spotTime(last + kPskEvery)}}), changed();
         return;
     }
     settings::spotsPskLast.set(now);
@@ -654,7 +680,8 @@ void pskFetch() {
         f.pskTrouble = false;
         f.pskBackfilled = true;
         if (byArea) {
-            reports.erase(std::remove_if(reports.begin(), reports.end(), [&](const adif::Spot &r) { return !adif::pskInArea(f.pskArea, r); }), reports.end());
+            reports.erase(std::remove_if(reports.begin(), reports.end(), [&](const adif::Spot &r) { return !adif::pskInArea(f.pskArea, r); }),
+                          reports.end());
             n = reports.size();
         }
         for (adif::Spot &r : reports) f.list.add(std::move(r));
@@ -671,13 +698,14 @@ void pskFetch() {
         // None of your callsign: reports come from transmitting on a digital mode, or from a program
         // that uploads what it hears (WSJT-X User Guide 3.2.0, 6.5 Reporting).
         if (n == 0 && c.pskQuery == 0)
-            f.pskStatus += " " + tr("Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: "
-                                    "Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).");
+            f.pskStatus += " " +
+                           tr("Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: "
+                              "Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).");
         changed();
     });
 }
 
-// ── PSKReporter live (MQTT) ──
+#pragma mark - PSKReporter live feed over MQTT
 
 constexpr const char *kMqttHost = "mqtt.pskreporter.info";
 constexpr int kMqttPort = 1884;  // TLS
@@ -711,7 +739,8 @@ void mqttLost(const std::string &why) {
     });
 }
 
-// What the feed is asked for: the reports of the station PSKReporter is asked about, or of the grid square.
+// What the feed is asked for: the reports of the area's squares (Reports 2 and 3), around your grid square (1), or of the
+// callsign PSKReporter is asked about (0).
 std::vector<std::string> mqttTopics(const Config &c) {
     if (pskByArea(c)) {
         f.pskArea = pskAreaOf(c);
@@ -801,7 +830,7 @@ void mqttStart() {
     nw_connection_start(conn);
 }
 
-// ── Starting and stopping ──
+#pragma mark - Starting and stopping
 
 void stopAll() {
     [f.spotholeTimer invalidate], f.spotholeTimer = nil;
@@ -832,7 +861,7 @@ void restart() {
         return changed();
     }
     if (c.spothole) {
-        spotholeFetch();  // unless it was asked in the last 2 minutes
+        spotholeFetch();  // unless it was asked within its interval
         f.spotholeTimer = ui::every(spotholeEvery(), nil, ^(NSTimer *) { spotholeFetch(); });
     }
     for (const ClusterNode &n : c.clusters) {
@@ -840,9 +869,11 @@ void restart() {
         auto L = std::make_shared<Link>();
         L->node = n;
         f.links.push_back(L);
-        if (ADIFSlowNetwork()) setLinkStatus(*L, trf("DX cluster: off on a slow connection (Slow Network Connection, {node}).", {{"node", nodeName(*L)}}), false);
-        else if (lowPower()) setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
-        else clusterConnect(L);  // Portable: no connection kept open
+        if (ADIFSlowNetwork())
+            setLinkStatus(*L, trf("DX cluster: off on a slow connection (Slow Network Connection, {node}).", {{"node", nodeName(*L)}}), false);
+        else if (lowPower())
+            setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
+        else clusterConnect(L);
     }
     if (c.psk && ADIFSlowNetwork()) {
         f.pskStatus = tr("PSKReporter: off on a slow connection (Slow Network Connection, in General).");
@@ -882,10 +913,12 @@ void moveOldNode() {
 
 }  // namespace
 
+#pragma mark - The interface
+
 namespace {
 
-// Portable (to save power and data) or a slow connection (Settings → General): no connection kept open, Spothole and
-// ClubsOTA asked every five minutes, PSKReporter's reports left out.
+// Portable (to save power and data) or a slow connection (Settings → General): no connection kept open, Spothole and ClubsOTA
+// asked every five minutes. On a slow connection PSKReporter is left out too (restart).
 bool lowPower() { return settings::mapOperatingStyle.get() == "portable" || ADIFSlowNetwork(); }
 
 }  // namespace
@@ -979,7 +1012,7 @@ std::string refreshNow() {
         else {
             f.spotholeAsked = 0;
             spotholeFetch();
-            [f.spotholeTimer invalidate];  // the next round 2 minutes from now
+            [f.spotholeTimer invalidate];  // the next round a whole interval from now
             f.spotholeTimer = ui::every(spotholeEvery(), nil, ^(NSTimer *) { spotholeFetch(); });
             said.push_back(tr("Spothole: asking now."));
         }
@@ -1041,7 +1074,8 @@ std::string status() {
     std::string live = f.mqttUp ? trp("PSKReporter live: {n} report received so far.", "PSKReporter live: {n} reports received so far.",
                                      (long long)f.mqttReports, {})
                                 : f.mqttStatus;
-    std::string local = f.wsjtxLast ? trp("WSJT-X: {n} station heard on this Mac.", "WSJT-X: {n} stations heard on this Mac.", (long long)f.wsjtxSpots, {}) : "";
+    std::string local =
+        f.wsjtxLast ? trp("WSJT-X: {n} station heard on this Mac.", "WSJT-X: {n} stations heard on this Mac.", (long long)f.wsjtxSpots, {}) : "";
     std::vector<const std::string *> lines = {&f.spotholeStatus};
     for (const LinkRef &L : f.links) lines.push_back(&L->status);
     for (const std::string *s : {&f.pskStatus, &live, &f.clubsotaStatus, &local}) lines.push_back(s);
@@ -1049,6 +1083,8 @@ std::string status() {
         if (!s->empty()) out += (out.empty() ? "" : "\n") + *s;
     return out;
 }
+
+#pragma mark - Each source for Settings
 
 namespace {
 
@@ -1065,7 +1101,8 @@ std::string clusterStatus(const std::string &id) {
 int sourceState(const std::string &key) {
     if (!f.wanted || ADIFOffline()) return 0;
     Config c = config();
-    if (key == "spothole") return !c.spothole ? 0 : f.spotholeTrouble ? 3 : f.spotholeBusy && f.spotholeStatus.empty() ? 1 : !f.spotholeStatus.empty() ? 2 : 1;
+    if (key == "spothole")
+        return !c.spothole ? 0 : f.spotholeTrouble ? 3 : f.spotholeBusy && f.spotholeStatus.empty() ? 1 : !f.spotholeStatus.empty() ? 2 : 1;
     if (key == "psk") return !c.psk ? 0 : f.pskTrouble ? 3 : f.mqttUp || !f.pskStatus.empty() ? 2 : 1;
     if (key == "clubsota") return !c.clubsota ? 0 : f.clubsotaTrouble ? 3 : !f.clubsotaStatus.empty() ? 2 : 1;
     if (key.rfind("node.", 0) == 0)
@@ -1086,6 +1123,8 @@ std::string sourceStatus(const std::string &key) {
     if (key.rfind("node.", 0) == 0) return clusterStatus(key.substr(5));
     return "";
 }
+
+#pragma mark - The configuration
 
 namespace {
 double accountsAsked = 0;  // when config() last asked whether ClubsOTA's and HRDLog.net's accounts are set up
@@ -1197,7 +1236,8 @@ void setConfig(const Config &c) {
     bool feedsChanged = nodesChanged || c.spothole != was.spothole || c.spotholePrograms != was.spotholePrograms || c.spotholeDx != was.spotholeDx ||
                         c.psk != was.psk || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea ||
                         c.email != was.email || c.clubsota != was.clubsota || c.clubsotaBoard != was.clubsotaBoard;
-    if ((!c.psk && was.psk) || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea) f.list.clear(adif::SpotSource::PskReporter);
+    if ((!c.psk && was.psk) || c.pskQuery != was.pskQuery || c.pskCall != was.pskCall || c.pskArea != was.pskArea)
+        f.list.clear(adif::SpotSource::PskReporter);
     if (!c.clubsota || c.clubsotaBoard != was.clubsotaBoard) f.list.clear(adif::SpotSource::ClubsOTA);
     if (f.wanted && feedsChanged) restart();  // the order, or a "may post" box, needs no new connections
     else changed();

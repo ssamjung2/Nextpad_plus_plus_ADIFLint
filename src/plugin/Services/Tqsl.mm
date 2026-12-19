@@ -1,4 +1,8 @@
-// TQSL on this Mac: its folder, the application, and the files Upload to LoTW reads (its Station Locations, its certificates).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// TQSL on this Mac: see Tqsl.h and TqslInternal.h. Its parts: the application, TQSL's folder, and the files Upload to LoTW
+// reads (its Station Locations, its certificates).
 #import "Services/Tqsl.h"
 #import "Services/TqslInternal.h"
 
@@ -27,8 +31,8 @@ std::string tqslPath() {
 
 namespace {
 
-// TQSL's folder: $TQSLDIR, else ~/.tqsl (tqsllib's tqsl_init, see adif_qsl.h); older Mac builds
-// used Application Support. The first of these holding `file` gives it.
+// TQSL's folder: $TQSLDIR, else ~/.tqsl (tqsllib's tqsl_init, see adif_qsl.h); older Mac builds used Application Support. The
+// first of these holding `file` gives it. In the tests, ADIFLINT_TEST_TQSL_DIR alone.
 std::vector<std::string> tqslFolders() {
     std::vector<std::string> dirs;
     if (const char *test = getenv("ADIFLINT_TEST_TQSL_DIR")) dirs.push_back(test);
@@ -51,14 +55,12 @@ NSData *tqslFile(const char *file, std::string *path = nullptr) {
 
 }  // namespace
 
-// TQSL's Station Locations, from station_data in its folder.
 std::vector<adif::TqslLocation> tqslStationData(std::string *file) {
     NSData *data = tqslFile("station_data", file);
     return data ? adif::parseStationData(std::string((const char *)data.bytes, data.length)) : std::vector<adif::TqslLocation>();
 }
 
-// The callsigns of TQSL's certificates, from certs/user in its folder (certificates only: the
-// private keys in keys/ are read only by Station Profiles' passphrase test, TqslCertificates.mm).
+// Certificates only: the private keys in keys/ are read only by the station profiles' passphrase test (TqslCertificates.mm).
 std::vector<std::string> tqslCertificates(std::string *file) {
     NSData *data = tqslFile("certs/user", file);
     return data ? adif::tqslCertificateCalls(std::string_view((const char *)data.bytes, data.length)) : std::vector<std::string>();

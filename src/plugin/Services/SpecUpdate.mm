@@ -1,4 +1,8 @@
-// Newer ADIF versions: see SpecUpdate.h. The facts about what adif.org.uk publishes are in adif_spec_update.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Newer ADIF versions: see SpecUpdate.h. Its parts: a release read and used, the look on adif.org.uk and its weekly chore, and
+// the interface. The facts about what adif.org.uk publishes are in adif_spec_update.h.
 #import "Services/SpecUpdate.h"
 
 #import "Foundation/Chores.h"
@@ -63,6 +67,8 @@ std::string readFile(NSString *path) {
     return d ? std::string((const char *)d.bytes, d.length) : std::string();
 }
 
+#pragma mark - A release read and used
+
 // A release's folder (NNN, as its archive holds it): its export, and its test QSOs (ADIF_NNN_test_QSOs_<date>.adi).
 NSString *exportOf(NSString *release) { return [release stringByAppendingPathComponent:@"exports/json/all.json"]; }
 NSString *testFileOf(NSString *release) {
@@ -83,7 +89,8 @@ std::string selfTest(NSString *release, const std::string &version) {
     adif::LintResult r = adif::lint(text, opt);
     size_t qsos = adif::records(text, r.model).size();
     if (r.errors == 0)
-        return trf("Its {n} test QSOs check with no errors ({w} warnings).", {{"n", std::to_string(qsos)}, {"w", std::to_string((size_t)r.warnings)}});
+        return trf("Its {n} test QSOs check with no errors ({w} warnings).",
+                   {{"n", std::to_string(qsos)}, {"w", std::to_string((size_t)r.warnings)}});
     std::string first;
     for (const adif::Diagnostic &d : r.diagnostics)
         if (d.severity == adif::Severity::Error) {
@@ -94,7 +101,8 @@ std::string selfTest(NSString *release, const std::string &version) {
                {{"n", std::to_string(qsos)}, {"e", std::to_string((size_t)r.errors)}, {"first", first}});
 }
 
-// Read a release folder's export and make it a version of the tables. Returns what happened, in words.
+// Reads a release folder's export and makes it the tables' version, unless a version read from adif.org.uk is in use already
+// (another one takes a restart). Returns what happened, in words.
 std::string use(NSString *release, bool fresh) {
     su::Export x;
     std::string why;
@@ -104,17 +112,19 @@ std::string use(NSString *release, bool fresh) {
     su::Delta d = su::compare(x);
     if (const su::Export *now = su::installed()) {
         if (now->version == x.version) return trf("ADIF {v} is in use.", {{"v", x.version}});
-        return trf("ADIF {v} was published: restart Nextpad++ to use it (ADIF {now} is in use until then).", {{"v", x.version}, {"now", now->version}});
+        return trf("ADIF {v} was published: restart Nextpad++ to use it (ADIF {now} is in use until then).",
+                   {{"v", x.version}, {"now", now->version}});
     }
     if (!su::install(x, &why)) return trf("ADIF {v} can't be used: {why}.", {{"v", x.version}, {"why", why}});
     adifhost::specTablesChanged();
     std::string out = trf("ADIF {v} ({date}), read from adif.org.uk, is in use: {f} new fields, {e} new enumerations, {n} new values, {b} new bands.",
                           {{"v", x.version}, {"date", x.date.substr(0, 10)}, {"f", std::to_string(d.fields.size())},
-                           {"e", std::to_string(d.enumerations.size())}, {"n", std::to_string(d.values.size())}, {"b", std::to_string(d.bands.size())}});
+                           {"e", std::to_string(d.enumerations.size())}, {"n", std::to_string(d.values.size())},
+                           {"b", std::to_string(d.bands.size())}});
     if (!d.unsupported.empty())
-        out += " " + trf("Not yet checked until ADIF Lint is updated: {list}.", {{"list", d.unsupported.size() > 3 ? d.unsupported[0] + ", " + d.unsupported[1] +
-                                                                                                                         ", " + d.unsupported[2] + "…"
-                                                                                                                   : joined(d.unsupported, ", ")}});
+        out += " " + trf("Not yet checked until ADIF Lint is updated: {list}.",
+                         {{"list", d.unsupported.size() > 3 ? d.unsupported[0] + ", " + d.unsupported[1] + ", " + d.unsupported[2] + "…"
+                                                            : joined(d.unsupported, ", ")}});
     out += " " + selfTest(release, x.version);
     out += " " + tr("ADX files are checked against the newest ADX schemas ADIF Lint has.");
     (void)fresh;
@@ -129,13 +139,16 @@ void useKept() {
     std::string bestVersion;
     for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:ADIFString(dir) error:nil] ?: @[]) {
         std::string v = su::releaseVersion(ADIFStd(name));
-        if (v.empty() || su::compareVersions(v, su::newestBuiltin()) <= 0 || (!bestVersion.empty() && su::compareVersions(v, bestVersion) <= 0)) continue;
+        if (v.empty() || su::compareVersions(v, su::newestBuiltin()) <= 0 || (!bestVersion.empty() && su::compareVersions(v, bestVersion) <= 0))
+            continue;
         NSString *release = [ADIFString(dir) stringByAppendingPathComponent:name];
         if (![[NSFileManager defaultManager] fileExistsAtPath:exportOf(release)]) continue;
         best = release, bestVersion = v;
     }
     if (best) note(use(best, false));
 }
+
+#pragma mark - The look and its chore
 
 // Unpack a release's archive into the folder (ditto, macOS's own: "ditto -x -k" extracts a zip). Off the main queue.
 void unpack(NSData *zip, NSString *dir, void (^done)(NSString *error)) {
@@ -193,9 +206,11 @@ void look(void (^done)(BOOL ok, NSString *message)) {
         NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://adif.org.uk/%s/resources", code.c_str()]];
         ADIFFetchData(url, @"adif", ^(NSData *zip, NSString *zipError) {
             if (zipError || !zip.length)
-                return finish(done, false, trf("ADIF {v} was published, but its files could not be downloaded ({why}).", {{"v", v}, {"why", ADIFStd(zipError ?: @"?")}}));
+                return finish(done, false, trf("ADIF {v} was published, but its files could not be downloaded ({why}).",
+                                               {{"v", v}, {"why", ADIFStd(zipError ?: @"?")}}));
             unpack(zip, ADIFString(dir), ^(NSString *unpackError) {
-                if (unpackError) return finish(done, false, trf("ADIF {v}'s files could not be unpacked ({why}).", {{"v", v}, {"why", ADIFStd(unpackError)}}));
+                if (unpackError)
+                    return finish(done, false, trf("ADIF {v}'s files could not be unpacked ({why}).", {{"v", v}, {"why", ADIFStd(unpackError)}}));
                 finish(done, true, use([ADIFString(dir) stringByAppendingPathComponent:ADIFString(code)], true));
             });
         });
@@ -220,6 +235,8 @@ void scheduleIfWanted() {
 }
 
 }  // namespace
+
+#pragma mark - The interface
 
 bool weekly() { return settings::adifCheckWeekly.get(); }
 void setWeekly(bool on) { settings::adifCheckWeekly.set(on); }

@@ -1,4 +1,8 @@
-// TQSL's callsign certificates on this Mac: read from its folder, titled and described, each one's key tested with the passphrase saved for it.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// TQSL's callsign certificates on this Mac: see TqslCertificates.h. Its parts: a key's test, the certificates read from TQSL's
+// folder, titled and described, each one's state with the passphrase saved for it, and TQSL found and opened.
 #import "Services/TqslCertificates.h"
 #import "Services/TqslCertificatesInternal.h"
 
@@ -85,14 +89,16 @@ State state(const adif::TqslCertificate &c) {
 std::string describe(State s, const adif::TqslCertificate &c) {
     adif::i18n::Args args = {{"call", c.call}, {"serial", c.serial}};
     switch (s) {
-        case State::Ready: return trf("The passphrase unlocks the {call} certificate (serial {serial}).", args) + " " + tr("It is kept in your Keychain.");
+        case State::Ready:
+            return trf("The passphrase unlocks the {call} certificate (serial {serial}).", args) + " " + tr("It is kept in your Keychain.");
         case State::NoPassphrase: return trf("The {call} certificate has no passphrase: TQSL signs with it without asking.", args);
         case State::NeedsPassphrase: return trf("The {call} certificate has a passphrase: enter it.", args);
         case State::NoKey:
             return trf("This Mac has no key for the {call} certificate (serial {serial}), so the passphrase cannot be tested: TQSL signs with it "
                        "only where it was requested, or once its .p12 file is loaded in TQSL.",
                        args);
-        case State::Untestable: return tr("The certificate's key is in a form ADIF Lint cannot test; if the passphrase is wrong, TQSL will ask for it.");
+        case State::Untestable:
+            return tr("The certificate's key is in a form ADIF Lint cannot test; if the passphrase is wrong, TQSL will ask for it.");
     }
     return {};
 }
