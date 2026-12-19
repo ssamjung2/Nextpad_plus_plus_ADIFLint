@@ -568,6 +568,14 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **One cache of each country's land.** *(From P22, M.)*
   - **Today:** the Static Map and the Interactive Map each keep their own cache of each country's rings.
   - **Build:** one `entityLand()` in `Services/Country`, used by both.
+- [ ] **The Map's toolbar made sooner on first open.** *(From M8, S.)*
+  - **Today:** about 150 ms of the Map's first open (144 to 181 ms measured) is AppKit setting the toolbar on a window
+    whose content is already filled; making the nine items takes under 10 ms.
+  - **Build:** set the toolbar before the content is filled, or after the window shows, whichever measures better.
+- [ ] **Retire the closed-sections setting.** *(From M4, S.)*
+  - **Today:** `mapSectionsOpen` still names two of the sidebar's old cards, which no longer exist; taking the names
+    out leaves the key unread, which `tools/check_layers.py` refuses.
+  - **Build:** mark the key retired in `adif_settings.h`, as other retired keys are, and drop the names.
 
 #### Settings and services
 
