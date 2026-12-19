@@ -1,11 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Aids panel's checks, on a log of its own, in each operating style: how many suggestions show, when the next ones come,
-// what it says when all are dismissed; nothing changed while a call is typed. Its blocks at each height, in each look and in the
-// console; the scripts as steps; the reference; an activation's count and a contest's exchange in Now.
+// The Operating Aids panel's checks, on a log of the run's own, in each operating style: how many suggestions show, when the next ones
+// come, what it says when all are dismissed; nothing changed while a call is typed. Its blocks at each height, in each look and in a
+// console frame; the scripts as steps; the reference; an activation's count and a contest's exchange in Now.
 //
-// Needs:    the Map's operating styles (styleMenu, which the aids follow); alone, the Map opened and its styles' first checks.
-// See also: OperatingAids.mm (the scripts, the menu's options, Prompt Style); adif_tests' testAidsBlocks (the same decisions, in the core).
+// Needs:    the Map's operating styles (InteractiveMap's stylesFirst finds styleBar; styleMenu chooses one, and the aids follow it).
+//           Without styleBar each part checks nothing.
+// Never:    the general pasteboard: a copied script goes to the run's own (gClipboard).
+// See:      OperatingAids.mm (the scripts, the menu's options, Prompt Style); adif_tests' testAidsBlocks (the same choices, in the core).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -213,7 +216,8 @@ void suggestions() {
             styleMenu(style);
             b.enterCall([NSString stringWithFormat:@"N0%@", [style substringToIndex:3].uppercaseString]);
             if (items.empty())
-                for (NSMenuItem *item in b.submenu(@"Suggestions at once").itemArray) items += std::string(items.empty() ? "" : ", ") + item.title.UTF8String;
+                for (NSMenuItem *item in b.submenu(@"Suggestions at once").itemArray)
+                    items += std::string(items.empty() ? "" : ", ") + item.title.UTF8String;
             for (NSString *number in @[ @"1", @"3", @"2" ]) {
                 b.choose(@"Suggestions at once", number);
                 counts += std::to_string(b.suggestions().size());
@@ -233,7 +237,8 @@ void suggestions() {
         b.press(b.button(@"skip", nil, 1));
         std::vector<std::string> skipped = b.suggestions();
         bool two = first.size() == 2 && second.size() == 2 && skipped.size() == 2;
-        CHECK(two && std::find(second.begin(), second.end(), first[0]) == second.end() && std::find(second.begin(), second.end(), first[1]) == second.end(),
+        CHECK(two && std::find(second.begin(), second.end(), first[0]) == second.end() &&
+                  std::find(second.begin(), second.end(), first[1]) == second.end(),
               "New suggestions: the next call's are new (W1AW: %s; K1JT: %s)", joined(first).c_str(), joined(second).c_str());
         CHECK(two && skipped[0] == second[0] && skipped[1] != second[1] && skipped[1] != first[0] && skipped[1] != first[1],
               "Skip on the second suggestion: another in its place, the first as it was (%s)", joined(skipped).c_str());
@@ -614,8 +619,8 @@ void steps() {
         b.enterCall(@"W1AW");
         bool ticked = false;
         for (int k = 0; k < Bench::kRows; ++k) ticked = ticked || [b.at(@"step", k).accessibilityLabel containsString:@"copied"];
-        CHECK(stays && openIs(0) && b.line(@"step") >= 0 && !ticked, "The last step copied stays open; the next contact starts at the first again, none ticked (%s)",
-              b.steps().c_str());
+        CHECK(stays && openIs(0) && b.line(@"step") >= 0 && !ticked,
+              "The last step copied stays open; the next contact starts at the first again, none ticked (%s)", b.steps().c_str());
     }
     {  // Dismiss hides a script, its place taken by the next; the menu brings it back
         const std::string before = b.steps(), gone = nameOf(0);
@@ -718,8 +723,8 @@ void activationAndContest() {
     if (!styleBar) return;
     std::string records;
     for (const char *call : {"N4AA", "W3QR", "K8MM"})
-        records += std::string("<CALL:4>") + call + " <QSO_DATE:8>" + utcDate() + " <TIME_ON:4>0010 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D " +
-                   "<MY_SIG:4>POTA <MY_SIG_INFO:7>US-1234 <EOR>\n";
+        records += std::string("<CALL:4>") + call + " <QSO_DATE:8>" + utcDate() +
+                   " <TIME_ON:4>0010 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D " + "<MY_SIG:4>POTA <MY_SIG_INFO:7>US-1234 <EOR>\n";
     Bench b(records);
     styleMenu(@"portable");
     {  // Portable: an activation's QSOs as a number and a bar, which VoiceOver counts; its number alone in a short panel

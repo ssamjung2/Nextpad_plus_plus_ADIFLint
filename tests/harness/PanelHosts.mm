@@ -1,12 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The containment mode (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): every panel in its host (controller
-// containment, docs/WINDOWING_ARCHITECTURE.md G2 and decision 6) on its own and in the Operating Console, moved and closed every way,
-// then all of them in the console through their hosts. One interleaved run: each panel's checks share the console and its helpers
-// (its frames, their headers and menus, the checks every panel gets), and each panel's open depends on the ones before it.
+// The containment mode's checks: each panel's view controller in its host, on its own (its window host) and in the Operating
+// Console (a console frame), moved and closed every way, then all 11 in the console through their hosts. Each panel gets the same
+// checks (hostedPanelChecks: the Panels menu, Night Mode, the language, the keyboard, its frame closed, the console closed, a layout)
+// and its own; New QSO's clock, the Map's feeds and the section panels' controls follow every move. One run: the panels' checks
+// share the console and these helpers, and each panel's open depends on the ones before it.
 //
-// Modes:    the containment mode only, its ini seeded first (seedIni: the owner's six clocks, the Map's dividers and Home View, an old
-//           layout naming Map Appearance, mapStyleGroupsOpen, windowContainment=0).
+// Modes:    the containment mode alone (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment), its ini seeded first (seedIni).
+// Never:    the network: what the panels fetch comes from the lookup fixtures (ADIFLINT_FAKE_LOOKUP_DIR; Activations & Spots' minute
+//           also from a copy in the run's folder).
+// See:      docs/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -16,8 +20,8 @@ using logtable::editChecks;
 
 namespace panelhosts {
 
-void seedIni() {  // its checks: the owner's clocks saved before the plugin reads its settings (six,
-    // digital, 12-hour without seconds, so each shows AM or PM; `face=dial` is only their analog face remembered)
+void seedIni() {
+    // Six clocks: digital, 12-hour without seconds, so each shows AM or PM (`face=dial` only keeps the analogue face they would have)
     [@"clockZones=America/New_York,local,America/Denver,America/Los_Angeles,Pacific/Honolulu,UTC\n"
      @"clockLooks=America/New_York face=dial hours=12 seconds=no;local face=dial hours=12 seconds=no;America/Denver face=dial hours=12 "
      @"seconds=no;America/Los_Angeles face=dial hours=12 seconds=no;Pacific/Honolulu face=dial hours=12 seconds=no;UTC face=dial "
@@ -25,13 +29,15 @@ void seedIni() {  // its checks: the owner's clocks saved before the plugin read
      // and the Map's dividers where they were left, a Home View (Start Logging centres the Map there), day and night drawn (its sun's
      // minute redraws it)
      @"mapSidebarWidth=340\nmapSelectedWidth=250\nmapListHeight=150\nmapHomeView=-89.4,43.07,3\nmapDayNight=1\n"
-     // and a layout of yours from before Map Appearance became Settings' Map Display page, with it as New QSO's tab beside Clocks
+     // and a layout of yours that names Map Appearance (mapstyle), an earlier version's panel whose settings Settings' Map Display
+     // page holds, as New QSO's tab beside Clocks
      @"consoleLayouts={\"v\":1,\"layouts\":[{\"name\":\"Old\",\"layout\":{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"mapstyle\"],"
      @"\"front\":1},{\"stack\":[\"clocks\"]}]}}}]}\n"
-     // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open)
+     // and the open cards Map Appearance kept (mapStyleGroupsOpen, written by 1.10.0 and earlier; no code reads it: Map Display's
+     // groups are always open)
      @"mapStyleGroupsOpen=colours,sun\n"
-     // and the setting that once turned containment off (windowContainment: no longer read or written; the panels contained all
-     // the same, the line kept as it is)
+     // and the switch earlier versions had for showing panels in their hosts, off (windowContainment: no code reads it; the panels
+     // are in their hosts all the same, and the line stays as it is)
      @"windowContainment=0\n" writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES
                                                  encoding:NSUTF8StringEncoding
                                                     error:nil];
@@ -39,17 +45,15 @@ void seedIni() {  // its checks: the owner's clocks saved before the plugin read
 
 #pragma mark - Panels in their hosts
 
-// Containment checks (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment): every panel in controller containment
-// (docs/WINDOWING_ARCHITECTURE.md G2, decision 6), Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details,
-// Activations & Spots, the Log Table, Spot Configuration, Your Station, New QSO and the Interactive Map, on their own and in the
-// Operating Console; then all of them in the console through their hosts. No other checks run.
+// The panels in turn: Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot
+// Configuration, Your Station, New QSO and the Interactive Map. No other surface's parts run in this mode.
 void panelHosts() {
     H.doc = demoLog();
     H.path = std::string(tmp.UTF8String) + "/sample.adi";
     notify(NPPN_BUFFERACTIVATED);
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
-    const bool oldLayoutNamed = ini().find("\"mapstyle\"") != std::string::npos;  // as seeded (below)
+    const bool oldLayoutNamed = ini().find("\"mapstyle\"") != std::string::npos;  // as seedIni wrote it
     auto panelsMenuItem = [&](NSString *ident) {  // a panel's item in the Panels menu
         NSMenuItem *found = nil;
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -93,7 +97,8 @@ void panelHosts() {
         for (NSMenuItem *mi in more.menu.itemArray) {
             if (![mi.identifier isEqualToString:ident]) continue;
             if (!panelName) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
-            else if ([mi.submenu indexOfItemWithTitle:panelName] >= 0) [mi.submenu performActionForItemAtIndex:[mi.submenu indexOfItemWithTitle:panelName]];
+            else if ([mi.submenu indexOfItemWithTitle:panelName] >= 0)
+                [mi.submenu performActionForItemAtIndex:[mi.submenu indexOfItemWithTitle:panelName]];
         }
         pump(0.4);
     };
@@ -141,9 +146,9 @@ void panelHosts() {
         return field != nil;
     };
 
-    // Each panel moved into containment, the same checks: on its own, docked, its frame closed, the console closed, and in its
-    // frame from the layout; Night Mode docked and undocked; its own window's frame after it leaves the console; retitled while
-    // docked when the language changes.
+    // The checks every panel gets: on its own, in the console, its frame closed, the console closed, and in its frame from the
+    // layout; Night Mode on its own and in the console; its own window's frame after it leaves the console; retitled in the console
+    // when the language changes.
     struct HostedPanel {
         const char *name;                           // as the menus show it
         NSString *menuItem;                         // its Panels menu item's identifier
@@ -152,7 +157,7 @@ void panelHosts() {
         Class controller;                           // its view controller's class (exactly)
         NSSize least;                               // the least size its frame gives the view (the panel table's)
         bool escapeCloses;                          // Escape in it presses its Close (a tool pane's): its frame closes
-        std::function<void(NSView *)> docked, hidden;  // its own checks while docked, and with its frame closed
+        std::function<void(NSView *)> docked, hidden;  // its own checks while in the console, and with its frame closed
         const char *german;                         // its name in German (data/lang/de.json; English where it has none)
         NSSize leastWithList;                       // the Map's with its list showing (the panel table's), else none
         std::function<std::string()> rest = {};     // what its title adds to its name, its frame's title (the Map's log), else nothing
@@ -161,7 +166,7 @@ void panelHosts() {
         NSMenuItem *item = panelsMenuItem(p.menuItem);
         const std::string show = std::string("Show ") + p.name, hide = std::string("Hide ") + p.name;
         auto title = [&]() { return titleOf(item); };
-        auto leftover = [&](NSView *c) {  // the least sizes a frame gave the view (G18)
+        auto leftover = [&](NSView *c) {  // the least sizes a frame gave the view, which must go as the view leaves it
             int k = 0;
             for (NSLayoutConstraint *x in c.constraints)
                 if (x.firstItem == c && !x.secondItem && x.relation == NSLayoutRelationGreaterThanOrEqual &&
@@ -217,7 +222,7 @@ void panelHosts() {
               "Containment: %s docked: its own window is not visible and has no content of its own (no empty view standing in; %s, %s)",
               p.name, cw.visible ? "visible" : "not visible", cw.contentView ? NSStringFromClass(cw.contentView.class).UTF8String : "none");
         CHECK(title() == hide, "Containment: %s docked: the Panels menu says Hide (%s)", p.name, title().c_str());
-        {  // Night Mode docked: dark, and tinted once, by the console (none of its own); off, as it was.
+        {  // Night Mode in the console: dark, and tinted once, by the console (none of its own); off, as it was.
             NSString *was = panel.effectiveAppearance.name;
             run("Night Mode");
             pump(0.2);
@@ -229,7 +234,7 @@ void panelHosts() {
                   "Containment: Night Mode, %s docked: dark, tinted once, by the console (%d, %s); off, as it was (%d, %s)", p.name, on,
                   own ? "its own too" : "none of its own", filtersAbove(panel), panel.effectiveAppearance.name.UTF8String);
         }
-        {  // Retitled while docked: the language changed (German), then back. The Panels menu follows. Every panel's window is titled
+        {  // Retitled in the console: the language changed (German), then back. The Panels menu follows. Every panel's window is titled
            // by its entry in the language chosen (the Map's by its module, with its log's name after), its view controller titled the
            // same, and its frame follows through its host: the frame's title is what the window adds to the name (nothing but the
            // Map's log), its menu says the German name and its header is redone in German (its close button's tooltip).
@@ -244,7 +249,8 @@ void panelHosts() {
             const Header en = header(f);
             const std::string hideDe = std::string(p.german) + " ausblenden";
             NSString *rest = [ownDe hasPrefix:@(p.german)]  // what the frame shows of it: the title less the panel's name (the Map's document)
-                                 ? [[ownDe substringFromIndex:@(p.german).length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
+                                 ? [[ownDe substringFromIndex:@(p.german).length]
+                                       stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
                                  : nil;
             const std::string restWanted = p.rest ? p.rest() : "";
             bool retitled = rest && rest.UTF8String == restWanted && de.title == restWanted && de.choice == p.german && de.tabs.empty() &&
@@ -256,8 +262,9 @@ void panelHosts() {
                   p.name, menuDe.c_str(), ownDe.UTF8String, de.said().c_str(), en.said().c_str());
         }
         if (p.docked) p.docked(panel);
-        {  // A control in the docked panel (a field put there for the test) becomes the console's first responder; Escape typed in
-           // it stays in its frame (the console's key routing finds the panel by its view): a tool pane's Close closes that frame.
+        {  // A control in the panel in the console (a field put there for the test) becomes the console's first responder; Escape
+           // typed in it stays in its frame (the console's key routing finds the panel by its view): a tool pane's Close closes that
+           // frame.
             NSTextField *probe = [NSTextField textFieldWithString:@""];
             probe.frame = NSMakeRect(0, 0, 60, 22);
             [panel addSubview:probe];
@@ -348,11 +355,11 @@ void panelHosts() {
               p.name, alone, aloneOwn, docked, dockedOwn, back, backOwn, filtersAbove(panel));
         toggle(item);
     };
-    // The Interactive Map's first open (wave 6), docked by Start Logging, before the panels' checks below open it: its dividers where
-    // they were left (the ini seeded above: the sidebar 340 wide, the selected panel 250, the list 150 high) restored to its frame
-    // (MapWindow.mm, once, as it first opens: its own window's layoutIfNeeded lays none of it out while it is docked, the console
-    // does); its list hidden while the Log Table is beside it, and at its height again when that frame closes. Its
-    // timers captured as they are made: its sun's minute, fired by its checks below.
+    // The Interactive Map's first open, into the console by Start Logging, before the panels' checks below open it: its dividers
+    // where they were left (seedIni: the sidebar 340 wide, the selected panel 250, the list 150 high) restored to its frame
+    // (MapWindow.mm, once, as it first opens: while it is in the console its own window's layoutIfNeeded lays none of it out, the
+    // console does); its list hidden while the Log Table is beside it, and at its height again when that frame closes. Its timers
+    // captured as they are made: its sun's minute, fired by its checks below.
     NSTimer *mapSunTimer = nil;
     {
         captureTimers(true);
@@ -365,8 +372,9 @@ void panelHosts() {
                *list = viewWithIdentifier(root, @"map.list");
         auto sizes = [&]() {
             return std::string([NSString stringWithFormat:@"sidebar %.0f%@, selected %.0f%@, list %.0f%@", NSWidth(sidebar.frame),
-                                                          sidebar.hidden ? @" (hidden)" : @"", NSWidth(selected.frame), selected.hidden ? @" (hidden)" : @"",
-                                                          NSHeight(list.frame), list.hidden ? @" (hidden)" : @""].UTF8String);
+                                                          sidebar.hidden ? @" (hidden)" : @"", NSWidth(selected.frame),
+                                                          selected.hidden ? @" (hidden)" : @"", NSHeight(list.frame),
+                                                          list.hidden ? @" (hidden)" : @""].UTF8String);
         };
         // Start Logging's Map: Live, the last five minutes' spots, plain DX, at 2.5× about the Home View you set (seeded at 43.07 N,
         // 89.4 W), once its frame is laid out (map::showForLogging, after the console opens). Where its middle then is (measured): the
@@ -399,10 +407,12 @@ void panelHosts() {
         double topLon = 0, topLat = 0;  // the top edge's middle
         if (map)
             ((BOOL (*)(id, SEL, NSPoint, double *, double *))objc_msgSend)(map, NSSelectorFromString(@"lonLatAt:lon:lat:"),
-                                                                          NSMakePoint(NSMidX(map.bounds), NSMaxY(map.bounds) - 0.5), &topLon, &topLat);
+                                                                          NSMakePoint(NSMidX(map.bounds), NSMaxY(map.bounds) - 0.5),
+                                                                          &topLon, &topLat);
         bool atPole = topLat > 89.5 && lat < 43.07;
         NSSegmentedControl *workflow = (NSSegmentedControl *)viewWithIdentifier(root, @"map.workflow");
-        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.age"), *pota = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.pota");
+        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.age"),
+                      *pota = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.pota");
         CHECK(map.window == console && known && (std::fabs(lon + 28.15) < 0.5 || std::fabs(lon + 89.4) < 1) &&
                   (std::fabs(lat - 43.07) < 0.5 || atPole) && std::fabs(zoom - 2.5) < 0.01 &&
                   workflow.selectedSegment == 1 && age.indexOfSelectedItem == 1 && pota.indexOfSelectedItem == 3,
@@ -434,9 +444,9 @@ void panelHosts() {
     NSWindow *cw = windowIdentified(@"clocks.window");
     NSView *shelf = cw ? viewWithIdentifier(cw.contentView, @"clocks.shelf") : nil;
 
-    // The owner's clocks (seeded above) on their own, docked and undocked, each time on screen and ticking; then one display
-    // without its colour, the state the owner's crash report shows (2026-11-18): an AM/PM display that threw in drawRect, which
-    // AppKit makes a crash. It draws nothing then, as its segments do, and the clocks go on.
+    // The six 12-hour clocks seedIni wrote, on their own, in the console and on their own again, each time on screen and ticking;
+    // then one display without its colour, the state that crashed a clock: an AM/PM display that threw in drawRect, which AppKit
+    // makes a crash. It draws nothing then, as its segments do, and the clocks go on.
     {
         auto displays = [&](NSWindow *in) {  // the clocks' LED displays in a window that show AM or PM, their clocks ticking
             NSMutableArray<NSView *> *out = [NSMutableArray array];
@@ -454,13 +464,14 @@ void panelHosts() {
         NSUInteger own = displays(cw).count;
         CHECK(cw.visible && shelf.window == cw && own == 6,  // on screen, though another app's window may cover it
               "Containment: the owner's six 12-hour clocks on their own, on screen and ticking for 3 s (%lu showing AM or PM; %s, %s)",
-              (unsigned long)own, cw.visible ? "visible" : "not visible", shelf.window == cw ? "its window" : shelf.window ? "another window" : "no window");
-        run("Start Logging");  // docked: in its frame from the layout
+              (unsigned long)own, cw.visible ? "visible" : "not visible",
+              shelf.window == cw ? "its window" : shelf.window ? "another window" : "no window");
+        run("Start Logging");  // into the console: in its frame from the layout
         pump(2);
         NSUInteger docked = displays(console).count;
         CHECK(console.visible && shelf.window == console && docked == 6, "Containment: then docked, ticking for 2 s in the console (%lu)",
               (unsigned long)docked);
-        [console performClose:nil];  // undocked: back in its own window, then shown on its own again
+        [console performClose:nil];  // out of the console: back in its own window, then shown on its own again
         pump(0.3);
         toggleClocks();
         pump(2);
@@ -476,7 +487,8 @@ void panelHosts() {
         toggleClocks();
     }
     {  // Clocks' own window where you put it, at the size you made it: on its own, moved and made larger, then closed and shown again,
-       // then docked (Start Logging) and back (the console closed, shown on its own again): the same frame each time. Put back as it was.
+       // then in the console (Start Logging) and back (the console closed, shown on its own again): the same frame each time. Put
+       // back as it was.
         toggleClocks();
         const NSRect was = cw.frame;
         [cw setFrame:NSMakeRect(NSMinX(was) + 40, NSMinY(was) - 30, NSWidth(was) + 60, NSHeight(was) + 40) display:YES];
@@ -500,7 +512,7 @@ void panelHosts() {
               NSStringFromRect(reopened).UTF8String, NSStringFromRect(back).UTF8String, NSStringFromRect(put).UTF8String);
     }
 
-    // Sync Activity (wave 1): its content its tool pane. While it shows, docked too, it refreshes when the applications or Sync
+    // Sync Activity: its content its tool pane. While it shows, in the console too, it refreshes when the applications or Sync
     // change; not while its frame is closed (SyncActivity.mm's two observers). Each label is written over first: only a refresh
     // puts it back.
     auto refreshed = [](NSView *panel, NSString *ident, NSString *notification) {
@@ -528,13 +540,13 @@ void panelHosts() {
                                apps ? "refreshed" : "not", sync ? "refreshed" : "not");
                      },
                      "Synchronisierungsaktivität", NSZeroSize});
-    // “Elmer” Operating Aids (wave 1): its content its scroll view, in a view controller of its own.
+    // “Elmer” Operating Aids: its content its scroll view, in a view controller of its own (ADIFAidsPanel).
     hostedPanelChecks({"“Elmer” Operating Aids", @"org.nextpad.adiflint.panels.aids", [] { return windowIdentified(@"aids.window"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"aids").enclosingScrollView; },
                      NSClassFromString(@"ADIFAidsPanel"), {300, 90}, false, nullptr, nullptr, "„Elmer“-Betriebshilfen", NSZeroSize});
-    // The Static Map (wave 2): its view kept by its module, in a plain view controller. Docked, it is drawn again when New QSO's
-    // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so
-    // only drawing puts one back.
+    // The Static Map: its view kept by its module, in a plain view controller. In the console it is drawn again when New QSO's
+    // contact changes (its view's own observer), as on its own: its caption, its tooltip as it draws, written over first, so only
+    // drawing puts one back.
     hostedPanelChecks({"Static Map", @"org.nextpad.adiflint.panels.contactmap", [] { return windowTitled(@"Static Map"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"contactmap.spotinfo").superview; }, NSViewController.class,
                      {240, 200}, false,
@@ -553,8 +565,8 @@ void panelHosts() {
                          typeCall(@"");
                      },
                      nullptr, "Statische Karte", NSZeroSize});
-    // QSO Details (wave 2): its view kept by its module, in a plain view controller. Worked out only while it shows
-    // (newqso::updateQsoDetails asks qsodetails::shown()), docked too, as on its own; not while its frame is closed.
+    // QSO Details: its view kept by its module, in a plain view controller. Worked out only while it shows
+    // (newqso::updateQsoDetails asks qsodetails::shown()), in the console too, as on its own; not while its frame is closed.
     auto detailsCall = [](NSView *panel) {  // the call QSO Details was last worked out for
         return std::string(((NSTextField *)viewWithIdentifier(panel, @"qsodetails.call")).stringValue.UTF8String ?: "");
     };
@@ -575,7 +587,7 @@ void panelHosts() {
                      "QSO-Details", NSZeroSize});
     typeCall(@"");
 
-    // Activations & Spots (wave 3): its content its tool pane. While it shows, docked too, its minute's refresh fetches the spots
+    // Activations & Spots: its content its tool pane. While it shows, in the console too, its minute's refresh fetches the spots
     // again and a change to the log marks them again (ActivationsSpots.mm's timer and documentChanged, its host asked whether it
     // shows); neither while its frame is closed. Its minute is fired here, not waited for: its timer captured as the panel makes it.
     NSString *moreSpots = [tmp stringByAppendingPathComponent:@"containment-spots"];  // the fixture's POTA spots and a newer one, N9NEW
@@ -661,11 +673,11 @@ void panelHosts() {
                      "Aktivierungen & Spots", NSZeroSize});
     captureTimers(false);
 
-    // The Log Table (wave 3): its content its tool pane, a spreadsheet. While it shows, docked too, it follows the log: its columns
+    // The Log Table: its content its tool pane, a spreadsheet. While it shows, in the console too, it follows the log: its columns
     // made again when the log's fields change (LogTable.mm's tableRefresh, its host asked whether it shows); not while its frame
-    // is closed. Docked, its table takes the keyboard in the console's window, keeps its selection on its record when a record
-    // arrives above it, and keeps a cell's edit while rows arrive, the edit then written to the log; Add Field's name box takes
-    // the keyboard and gives it back (LogTableEditing.mm, through its host). The checks for the docked spreadsheet hold off too.
+    // is closed. In the console its table takes the keyboard in the console's window, keeps its selection on its record when a
+    // record arrives above it, and keeps a cell's edit while rows arrive, the edit then written to the log; Add Field's name box
+    // takes the keyboard and gives it back (LogTableEditing.mm, through its host). Its edit checks (editChecks) run there too.
     auto columnOf = [](NSTableView *t, NSString *title) -> NSInteger {  // its column's identifier (its model column), or -1
         for (NSTableColumn *c in t.tableColumns)
             if ([c.title isEqualToString:title]) return c.identifier.integerValue;
@@ -701,7 +713,8 @@ void panelHosts() {
                          bool added = columnOf(gt, @"RST_RCVD") >= 0;
                          putBack(was);
                          bool gone = columnOf(gt, @"RST_RCVD") < 0;
-                         CHECK(added && gone, "Containment: the Log Table docked: its columns made again when the log's fields change (RST_RCVD %s, then %s)",
+                         CHECK(added && gone,
+                               "Containment: the Log Table docked: its columns made again when the log's fields change (RST_RCVD %s, then %s)",
                                added ? "added" : "not added", gone ? "gone" : "still there");
 
                          // The keyboard: its table the console's first responder, in the console's window. A record arriving above the
@@ -767,7 +780,8 @@ void panelHosts() {
                          for (NSComboBox *c in combos)
                              if ([c.placeholderString isEqualToString:@"e.g. RST_SENT"]) name = c;
                          id fr = console.firstResponder;
-                         bool nameKeys = name && name.window == console && [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)name;
+                         bool nameKeys = name && name.window == console && [fr isKindOfClass:NSTextView.class] &&
+                                         ((NSTextView *)fr).delegate == (id)name;
                          name.stringValue = @"rst_sent";
                          [findButton(panel, @"Add Column") performClick:nil];
                          pump(0.1);
@@ -783,7 +797,8 @@ void panelHosts() {
                                nameKeys ? "yes" : "no", column ? "yes" : "no");
                          [console makeFirstResponder:nil];
 
-                         // An edit goes into the record edited, or into none, docked as on its own; its frame closed mid-edit too.
+                         // An edit goes into the record edited, or into none, in the console as on its own; its frame closed
+                         // mid-edit too.
                          editChecks("docked", [&]() -> NSView * { return panel; }, [&]() {
                              act(frameOf(panel), @"frame.actions.close", nil);
                              toggle(panelsMenuItem(@"org.nextpad.adiflint.panels.logtable"));
@@ -794,17 +809,18 @@ void panelHosts() {
                          std::string was = withRecord(rstRecord, false);
                          bool added = columnOf(gt, @"RST_RCVD") >= 0;
                          putBack(was);
-                         CHECK(!added, "Containment: the Log Table with its frame closed: not made again (RST_RCVD %s)", added ? "added" : "not added");
+                         CHECK(!added, "Containment: the Log Table with its frame closed: not made again (RST_RCVD %s)",
+                               added ? "added" : "not added");
                      },
                      "Logtabelle", NSZeroSize});
 
-    // Spot Configuration and Your Station (wave 4): Settings' Spots and Station sections as panels of their own
-    // (Settings/SectionPanels.mm), each one's content an ADIFSectionPanel. As the panel opens, docked too, the section's controls
-    // move into it, and Settings says where they are (its ".away" note, with Show It); they go back to Settings, and its heading
-    // offers the panel again (".openpanel"), when the panel closes: on its own, when its window closes; docked, when the console
-    // closes its frame, closes, or puts it out (a layout, its frame's menu). Its host tells it so either way (ADIFPanelClosedNotification,
-    // for its window's closing and for its frame's). Moved without
-    // closing (into the console, between frames, behind a tab), the controls stay in the panel. The checks hold off too.
+    // Spot Configuration and Your Station: Settings' Spots and Station sections as panels of their own (Settings/SectionPanels.mm),
+    // each one's content an ADIFSectionPanel. As the panel opens, in the console too, the section's controls move into it, and
+    // Settings says where they are (its ".away" note, with Show It); they go back to Settings, and its heading offers the panel
+    // again (".openpanel"), when the panel closes: on its own, when its window closes; in the console, when the console closes its
+    // frame, closes, or puts it out (a layout, its frame's menu). Its host tells it so either way (ADIFPanelClosedNotification, for
+    // its window's closing and for its frame's). Moved without closing (into the console, between frames, behind a tab), the
+    // controls stay in the panel.
     struct Section {
         const char *name;   // the panel's
         NSString *group;    // its Settings group
@@ -818,8 +834,8 @@ void panelHosts() {
                                @"org.nextpad.adiflint.panels.spotsources", @"settings.panel.spotsources", false};
     const Section stationSection{"Your Station", @"settings.station", @"settings.station.call", @"settings.station.call",
                                  @"org.nextpad.adiflint.panels.station", @"settings.panel.station", true};
-    {  // The Map's Map Display... before Settings was ever made: Settings made with its pages and shown at Map Display
-       // (settingsAtMapDisplay). Then put away at the page Settings shows first, and the Map closed, as they were.
+    {  // The Map's Map Display... before Settings was ever made: Settings made, and shown at Map Display (settingsAtMapDisplay).
+       // Then put away at the page Settings shows first, and the Map closed, as they were.
         bool unmade = !settingsWindow();
         bool mapWas = windowIdentified(@"map.window").visible;
         run("Map & Explorer...");
@@ -916,8 +932,8 @@ void panelHosts() {
     // Each section panel through every way the console moves or closes it: its controls stay in it while it moves (into the
     // console from its own window, between frames, behind a tab and forward again, to a frame of its own), and go back to
     // Settings each time it is closed (another layout, the Panels menu, its frame's close, the console closed with it behind a
-    // tab, and put out of its frame by its frame's menu, the other section panel chosen there). Opened docked (the layout, the
-    // Panels menu, Settings' Show It and Open Panel), its controls are in its frame and work.
+    // tab, and put out of its frame by its frame's menu, the other section panel chosen there). Opened in the console (the layout,
+    // the Panels menu, Settings' Show It and Open Panel), its controls are in its frame and work.
     NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];  // Console Layout Options' layouts
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
         [m.delegate menuNeedsUpdate:m];
@@ -1071,12 +1087,12 @@ void panelHosts() {
     sectionMoves(spotsSection, stationSection);
     sectionMoves(stationSection, spotsSection);
 
-    // New QSO (wave 5): its content a view of its own (Panels/Qso/QsoPanel.mm) in a plain view controller. Shown, hidden and asked
-    // through its host; what it gives the keyboard to (a field at open and after each
-    // QSO, a note appended to a field, the field being edited committed before logging) goes to the window its content is in, docked
-    // the console's; its clock (the current time in QSO_DATE and TIME_ON, a timer of a second) ticks while it shows and stops when
-    // the console closes it, as when its own window closes (its host tells it so: ADIFPanelClosedNotification). A note
-    // appended while it is docked leaves the caret after it, in the console's field editor (G2).
+    // New QSO: its content a view of its own (Panels/Qso/QsoPanel.mm) in a plain view controller. Shown, hidden and asked through
+    // its host; what it gives the keyboard to (a field at open and after each QSO, a note appended to a field, the field being edited
+    // committed before logging) goes to the window its content is in, in the console the console's; its clock (the current time in
+    // QSO_DATE and TIME_ON, a timer of a second) ticks while it shows and stops when the console closes it, as when its own window
+    // closes (its host tells it so: ADIFPanelClosedNotification). A note appended while it is in the console leaves the caret after
+    // it, in the console's field editor.
     NSMenuItem *qsoItem = panelsMenuItem(@"org.nextpad.adiflint.panels.newqso");
     auto qsoPanel = []() -> id { return qsoWindow().delegate; };  // its ADIFQsoPanel: its window's delegate
     auto qsoTimer = [&]() -> NSTimer * {  // its clock's timer while it has one, as it was made (captured: ui::every's, in the common modes)
@@ -1102,10 +1118,11 @@ void panelHosts() {
         [in sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:in.windowNumber
                                         context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:code]];
     };
-    // A contact typed in the docked New QSO and logged with its Log QSO button, or Return: its call typed (a key through the console's
-    // window, the rest into its field editor), then a field typed into and left uncommitted (its field editor still has it). Each
-    // value typed is in the record logged; the field's edit ended (it was committed) before the record was written; the call field
-    // has the keyboard again, in the console's window, and the field typed into is cleared for the next contact. The log put back.
+    // A contact typed in New QSO in the console and logged with its Log QSO button, or Return: its call typed (a key through the
+    // console's window, the rest into its field editor), then a field typed into and left uncommitted (its field editor still has
+    // it). Each value typed is in the record logged; the field's edit ended (it was committed) before the record was written; the
+    // call field has the keyboard again, in the console's window, and the field typed into is cleared for the next contact. The log
+    // put back.
     auto logContact = [&](NSString *call, NSString *field, NSString *typed, bool withReturn) -> std::string {
         NSWindow *qw = qsoWindow();
         NSView *panel = panelView(qw);
@@ -1153,10 +1170,10 @@ void panelHosts() {
         if (!cleared) out += ", the field not cleared";
         return out;
     };
-    NSTimer *qsoDockedTimer = nil;  // its clock's timer while it was docked, in the shared checks
+    NSTimer *qsoDockedTimer = nil;  // its clock's timer while it was in the console, in the shared checks
     auto qsoInConsole = [&](NSView *panel) {
         NSWindow *qw = qsoWindow();
-        // Its clock: the current time, ticking while it is docked.
+        // Its clock: the current time, ticking while it is in the console.
         qsoDockedTimer = qsoTimer();
         bool ticking = qsoDockedTimer.valid && ticks(qsoDockedTimer);
         CHECK(ticking, "Containment: QSO docked: its clock ticks (%s)", qsoDockedTimer ? "its timer fired" : "no timer");
@@ -1215,11 +1232,11 @@ void panelHosts() {
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"newqso.note").superview; }, NSViewController.class, {420, 300},
                      true, qsoInConsole, qsoHidden, "QSO", NSZeroSize});
 
-    // New QSO's clock through every way the console moves or closes it (wave 4's): kept, and ticking, while New QSO moves (a tab in
-    // another frame, behind that tab and in front again, a frame of its own) and started again each time it is shown (from its own
-    // window into the console, or into its frame again); stopped each time the console closes it (the console closed, with it behind a
-    // tab too and with it in its frame; another layout without it, here one of your own; Hide from the Panels menu; its frame's Close;
-    // its frame's menu, another panel chosen there), as when its own window closes.
+    // New QSO's clock through every way the console moves or closes it (the section panels' moves above): kept, and ticking, while
+    // New QSO moves (a tab in another frame, behind that tab and in front again, a frame of its own) and started again each time it
+    // is shown (from its own window into the console, or into its frame again); stopped each time the console closes it (the console
+    // closed, with it behind a tab too and with it in its frame; another layout without it, here one of your own; Hide from the
+    // Panels menu; its frame's Close; its frame's menu, another panel chosen there), as when its own window closes.
     {
         auto title = [&]() { return titleOf(qsoItem); };
         auto qsoView = [&]() { return panelView(qsoWindow()); };
@@ -1363,7 +1380,7 @@ void panelHosts() {
         CHECK(!console.visible && title() == "Show QSO" && stopped(t), "Containment: the console closed with QSO in its frame: its clock stopped");
     }
 
-    // The Interactive Map (wave 6): its content a view of its own (MapWindow.mm), given to its host; shown, hidden and asked
+    // The Interactive Map: its content a view of its own (MapWindow.mm), given to its host; shown, hidden and asked
     // through it (map::mapShown, closeMap), retitled through it (its frame's title follows the document), the keyboard put in the
     // window its content is in (⌘F, the list's grid field, the map as it opens), and told it closed by the console as by its own
     // window: its spot feeds, space weather and beacons then stop (its close observer).
@@ -1430,7 +1447,7 @@ void panelHosts() {
     auto mapHeader = [&]() { return header(frameOf(mapRoot())).title; };
     auto mapInConsole = [&](NSView *panel) {
         NSWindow *own = mapOwn();
-        // The Spots layer on, docked and showing: the feeds wanted.
+        // The Spots layer on, in the console and showing: the feeds wanted.
         NSButton *spots = (NSButton *)viewWithIdentifier(panel, @"map.show.spots");
         CHECK(spots.state == NSControlStateValueOn && feedsOn(),
               "Containment: Interactive Map docked and showing, its Spots layer on: its spot feeds wanted (%s)", mapSaid().c_str());
@@ -1457,8 +1474,8 @@ void panelHosts() {
               other.c_str(), ownOther.UTF8String, back.c_str());
 
         // The sun's minute (its timer captured as the Map first opened, fired here as the run loop would): the spots aged (the
-        // situation written again), while docked. (Its redraw, under the same test of whether the Map shows, is said, not checked: the
-        // map view's needsDisplay reads no after it.)
+        // situation written again), while it is in the console. (Its redraw, under the same test of whether the Map shows, is said,
+        // not checked: the map view's needsDisplay reads NO after it.)
         NSView *map = mapViewIn(panel);
         NSTextField *situation = (NSTextField *)viewWithIdentifier(panel, @"map.situation");
         [console displayIfNeeded];
@@ -1478,12 +1495,12 @@ void panelHosts() {
                      false, mapInConsole, mapHidden, "Interaktive Karte", {720, 600},
                      [] { return "— " + H.path.substr(H.path.find_last_of('/') + 1); }});
 
-    // The Map's spot feeds, space weather and beacons through every way the console moves or closes it (wave 4's model, and wave
-    // 5's for New QSO's clock), with its Spots layer, the aurora and the beacons on: kept while it moves (from its own window into
-    // the console, a tab in another frame, behind that tab, where its sun's minute and a change of look ask again, in front again, a
-    // frame of its own, another layout with it); started again each time it is shown; stopped each time the console closes it (the
-    // console closed with it behind a tab and in its frame, a layout without it, its frame's Close, Hide from the Panels menu, its
-    // frame's menu with another panel chosen), as when its own window closes.
+    // The Map's spot feeds, space weather and beacons through every way the console moves or closes it (the moves of the section
+    // panels and New QSO's clock above), with its Spots layer, the aurora and the beacons on: kept while it moves (from its own
+    // window into the console, a tab in another frame, behind that tab, where its sun's minute and a change of look ask again, in
+    // front again, a frame of its own, another layout with it); started again each time it is shown; stopped each time the console
+    // closes it (the console closed with it behind a tab and in its frame, a layout without it, its frame's Close, Hide from the
+    // Panels menu, its frame's menu with another panel chosen), as when its own window closes.
     {
         auto title = [&]() { return titleOf(mapItem); };
         auto mapFrame = [&]() { return frameOf(mapRoot()); };
@@ -1626,12 +1643,12 @@ void panelHosts() {
         toggle(mapItem);
     }
 
-    // The Map docked (Start Logging): as it opens there the map has the keyboard, in the console's window; with its list showing
-    // (the Social layout: no Log Table or spots beside it, which hide it) and its DXCC entities listed, its shortcuts (MapShortcuts.mm, through the console's key
-    // routing and its host) from the map, the list and the Find field: ⌥⌘] and ⌥⌘[ the list's
-    // next and previous row, chosen on the map; ⌘L centred on it; ⌘D watched and again not; ⌘F the Find field in charge. The list's
-    // grid field takes the keyboard when the distances are to be from a grid not yet typed. (⌥⌘G and ⌘↩ need spots, which this
-    // mode's feeds don't bring: they answer the same, and are on the by-hand list.)
+    // The Map in the console (Start Logging): as it opens there the map has the keyboard, in the console's window; with its list
+    // showing (the Social layout: no Log Table or spots beside it, which hide it) and its DXCC entities listed, its shortcuts
+    // (MapShortcuts.mm, through the console's key routing and its host) from the map, the list and the Find field: ⌥⌘] and ⌥⌘[ the
+    // list's next and previous row, chosen on the map; ⌘L centred on it; ⌘D watched and again not; ⌘F the Find field in charge. The
+    // list's grid field takes the keyboard when the distances are to be from a grid not yet typed. (⌥⌘G and ⌘↩ need spots, which this
+    // mode's feeds don't bring: they answer the same way, and are tried by hand.)
     {
         run("Start Logging");
         pump(0.5);
@@ -1712,10 +1729,10 @@ void panelHosts() {
         pump(0.3);
     }
 
-    // New QSO logs a QSO beside the docked Map (Start Logging): the Map chooses it (map::showRecord, while it shows: listed in
+    // New QSO logs a QSO beside the Map in the console (Start Logging): the Map chooses it (map::showRecord, while it shows: listed in
     // Selected, its square chosen), seen as the plugin's own observer leaves it, then a moment after. And Settings → Map Detail offers
-    // "The area shown on the Map" while it shows, zoomed in, docked too (map::shownArea asks whether it shows; Social's layout, where
-    // the Map has room); with its frame closed, not. Its place given back after.
+    // "The area shown on the Map" while it shows, zoomed in, in the console too (map::shownArea asks whether it shows; Social's
+    // layout, where the Map has room); with its frame closed, not. Its place given back after.
     {
         run("Start Logging");
         pump(0.5);
@@ -1788,8 +1805,8 @@ void panelHosts() {
         pump(0.3);
     }
 
-    // Start Logging opens the console with New QSO docked (Console.mm's openPreset asks whether it opened: with containment its host
-    // adopted), and the keyboard in its call field. With a document that isn't an ADIF log New QSO won't open, so the console gives up
+    // Start Logging opens the console with New QSO in it (Console.mm's openPreset asks whether it opened: its host adopted), and the
+    // keyboard in its call field. With a document that isn't an ADIF log New QSO won't open, so the console gives up
     // before anything moves: it isn't shown, nothing is taken in, the layout in force stays, and Start Contest opens no contest set-up.
     // The Map and the Log Table, shown on their own before, stay shown there where they were, neither told it closed, the Map's feeds as
     // they were; New QSO, on its own before, as it was, its clock going on.
@@ -1799,7 +1816,8 @@ void panelHosts() {
         NSWindow *qw = qsoWindow();
         NSTextField *call = qsoControl(qw, @"CALL");
         id responder = console.firstResponder;
-        bool callTyped = call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
+        bool callTyped = call && (responder == call ||
+                                  ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
         CHECK(console.visible && panelView(qw).window == console && frameOf(panelView(qw)) && consoleOf(qw) == console &&
                   titleOf(qsoItem) == "Hide QSO",
               "Containment: Start Logging opens the console, QSO docked in it (%s)", console.visible ? "open" : "given up");
@@ -1822,7 +1840,9 @@ void panelHosts() {
         pump(0.3);
         int told = 0, *tells = &told;  // the observers' blocks count through the pointer, the checks read `told`
         id closing = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification object:nil queue:nil
-                                                               usingBlock:^(NSNotification *n) { *tells += n.object == mw || n.object == tw || n.object == qw; }];
+                                                               usingBlock:^(NSNotification *n) {
+                                                                   *tells += n.object == mw || n.object == tw || n.object == qw;
+                                                               }];
         id closed = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelClosedNotification" object:nil queue:nil
                                                               usingBlock:^(NSNotification *) { ++*tells; }];
         auto asWere = [&](const char *command) {
@@ -1833,8 +1853,10 @@ void panelHosts() {
             for (NSWindow *w in NSApp.windows)
                 if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contest = w;
             bool consoleAsWas = !console.visible && gAskedFront != console;
-            bool mapAsWas = mw.visible && panelView(mw).window == mw && NSEqualRects(mw.frame, mapAt) && viewWithIdentifier(mw.contentView, @"map.sidebar");
-            bool tableAsWas = tw.visible && panelShown(tw) && panelView(tw).window == tw && NSEqualRects(tw.frame, tableAt) && findTable(tw.contentView);
+            bool mapAsWas = mw.visible && panelView(mw).window == mw && NSEqualRects(mw.frame, mapAt) &&
+                            viewWithIdentifier(mw.contentView, @"map.sidebar");
+            bool tableAsWas = tw.visible && panelShown(tw) && panelView(tw).window == tw && NSEqualRects(tw.frame, tableAt) &&
+                              findTable(tw.contentView);
             bool qsoAsWas = qw.visible && panelView(qw).window == qw && titleOf(qsoItem) == "Hide QSO" && kept(t);
             bool feedsAsWere = feedsBefore && feedsOn() == feedsBefore && solarOn() == solarBefore;
             bool layoutAsWas = iniValue("consoleLayout") == layoutWas && iniValue("consoleLayoutPreset") == presetWas;
@@ -1861,9 +1883,9 @@ void panelHosts() {
         if (panelShown(tw)) toggle(panelsMenuItem(@"org.nextpad.adiflint.panels.logtable"));
     }
 
-    // Fields... while docked: the rows chosen change, and New QSO fits them: its own window (hidden) keeps its own width, not the
-    // frame's, and takes the rows' height, the view still filling its frame; its frame closed, on its own at that size. The log's
-    // fields again after.
+    // Fields... while New QSO is in the console: the rows chosen change, and New QSO fits them: its own window (hidden) keeps its own
+    // width, not the frame's, and takes the rows' height, the view still filling its frame; its frame closed, on its own at that
+    // size. The log's fields again after.
     {
         run("Start Logging");
         pump(0.5);
@@ -1917,7 +1939,8 @@ void panelHosts() {
         pump(0.5);
         keyWindowIs(nil);
         NSResponder *fr = console.firstResponder;
-        bool typing = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)call && [((NSTextView *)fr).string isEqualToString:@"W"];
+        bool typing = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)call &&
+                      [((NSTextView *)fr).string isEqualToString:@"W"];
         NSView *frameNow = frameOf(panelView(qw));
         CHECK(call && frameWas && frameNow && frameNow != frameWas && call.window == console && typing,
               "Containment: a style arranging the panels while QSO's call is typed in (Contest's layout): its frame rebuilt (%s), the call "
@@ -1930,10 +1953,10 @@ void panelHosts() {
         [console performClose:nil];
         pump(0.3);
     }
-    // The console after wave 6: every panel in the registry has a host. Each of the 11 into the console (those not in Start Logging's
-    // layout as tabs of its first frame), then each on its own: no panel's window holds its content while it is in the console, and
-    // the console holds each through its host (its hosts' table full). And the ini seeded with windowContainment=0 (from when it
-    // turned containment off): the panels contained all the same, the line still there as it was.
+    // Every panel in the registry has a host. Each of the 11 into the console (those not in Start Logging's layout as tabs of its
+    // first frame), then each on its own: no panel's window holds its content while it is in the console, and the console holds each
+    // through its host (its hosts' table full). And the ini seeded with windowContainment=0 (an earlier version's switch, which no
+    // code reads): the panels in their hosts all the same, the line still there as it was.
     {
         struct Panel {
             NSString *name, *menuItem;
@@ -1989,9 +2012,9 @@ void panelHosts() {
               "\"%s\")",
               (unsigned long)lines, kept.c_str());
     }
-    {  // A layout of yours saved before Map Appearance became Settings' Map Display page, naming it as New QSO's tab beside Clocks
-       // (the ini, seeded before the start): chosen, New QSO and Clocks in two frames, nothing of Map Appearance. Your layouts were
-       // written again since (No QSO, saved and deleted above), without it: the ini named it only until then.
+    {  // A layout of yours that names Map Appearance, an earlier version's panel, as New QSO's tab beside Clocks (seedIni wrote it):
+       // chosen, New QSO and Clocks in two frames, nothing of Map Appearance. Your layouts were written again earlier in the run (No
+       // QSO, saved and deleted above), without it: the ini named it only until then.
         NSString *ini = @(::ini().c_str());
         run("Start Logging");
         pump(0.5);
@@ -2028,7 +2051,8 @@ void panelHosts() {
     }
     // Every repeating timer the panels made since New QSO first opened (ui::every's: New QSO's and the console's clocks, Clocks', the
     // Map's sun and beacons, the spot feeds', space weather's) may fire up to a tenth of its interval late (Apple's rule for a
-    // repeating timer; docs/WINDOWING_ARCHITECTURE.md 10.5), so the system can group their wake-ups.
+    // repeating timer; docs/WINDOWING_ARCHITECTURE.md, 10.5 "One way to do each common thing"), so the system can group their
+    // wake-ups.
     {
         size_t repeating = 0;
         std::string short_;
