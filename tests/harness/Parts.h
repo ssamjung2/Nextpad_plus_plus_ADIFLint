@@ -103,7 +103,8 @@ namespace newqso {
 void logging();
 /// Choosing New QSO's fields: automatic, the log's fields; chosen, kept.
 void fields();
-/// New QSO's lookup line as the call is typed: country, zones, distance and bearing.
+/// New QSO's lookup as the call is typed: Look up's menu; the call's facts shown in QSO Details, not in New QSO; the empty fields
+/// filled from the prefix, and taken back with the call.
 void lookups();
 /// A callbook's answer that comes after Log QSO: the next contact's fields stay empty; the call typed again is looked up again.
 void lateAnswer();
@@ -368,7 +369,8 @@ void unopened();
 #pragma mark - MapDisplay
 
 namespace mapdisplay {
-/// The Map's Map Display... button: its title, tooltip and symbol; Settings shown at Map Display and put back as it was.
+/// The Map's More menu: its Map Display... item, titled as the page, and no button for it; Settings shown at Map Display and put
+/// back as it was.
 void button();
 /// The Map follows Map Display live, the page open and never opened again.
 void live();

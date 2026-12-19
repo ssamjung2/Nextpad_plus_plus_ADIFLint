@@ -345,7 +345,7 @@ void marker() {
                   other == s.staticSays && drawn == "inhand" && mapPlace() == place,
               "%s: the marker says where and how it is known (%s), is there (%s, in its ring %s), the Static Map the same (%s), its layer alone drawn "
               "(%s), the map where it was (%s)",
-              s.what, says.c_str(), ring.c_str(), middle.c_str(), other.c_str(), drawn.c_str(), mapPlace().c_str());
+              s.what, says.c_str(), middle.c_str(), ring.c_str(), other.c_str(), drawn.c_str(), mapPlace().c_str());
         picture((std::string("marker-") + s.name).c_str());
         settle();
         gDraws.clear();

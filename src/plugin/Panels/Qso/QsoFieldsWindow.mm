@@ -92,7 +92,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     _search.placeholderString = T(@"Search names and descriptions, e.g. park, power, grid");
     _search.delegate = self;
     _search.sendsSearchStringImmediately = YES;
-    _available = makeTable(self, @[ @[ @"name", @"Field", @150 ], @[ @"type", @"Type", @120 ], @[ @"brief", @"Description", @300 ] ]);
+    _available = makeTable(self, @[ @[ @"name", N(@"Field"), @150 ], @[ @"type", N(@"Type"), @120 ], @[ @"brief", N(@"Description"), @300 ] ]);
     _available.allowsMultipleSelection = YES;
     _available.target = self;
     _available.doubleAction = @selector(addDoubleClicked:);

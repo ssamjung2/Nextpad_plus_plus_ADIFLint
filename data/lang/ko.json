@@ -2128,6 +2128,7 @@
   "Total": "합계",
   "Tue##weekday": "화",
   "Tuesday": "화요일",
+  "Type": "유형",
   "Type a reference.": "레퍼런스를 입력하세요.",
   "Type an ADIF field to add.": "추가할 ADIF 필드를 입력하세요.",
   "Type indicator '{indicator}' ({given}) does not match {field}, which is {type}.": "유형 표시 '{indicator}'({given})이(가) {type}인 {field}와 맞지 않습니다.",

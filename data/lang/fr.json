@@ -2145,6 +2145,7 @@
   "Total": "Total",
   "Tue##weekday": "mar.",
   "Tuesday": "mardi",
+  "Type": "Type",
   "Type a reference.": "Saisissez une référence.",
   "Type an ADIF field to add.": "Saisissez un champ ADIF à ajouter.",
   "Type indicator '{indicator}' ({given}) does not match {field}, which is {type}.": "L'indicateur de type '{indicator}' ({given}) ne correspond pas à {field}, qui est un {type}.",

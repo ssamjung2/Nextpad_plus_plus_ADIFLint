@@ -2128,6 +2128,7 @@
   "Total": "合計",
   "Tue##weekday": "火",
   "Tuesday": "火曜日",
+  "Type": "型",
   "Type a reference.": "リファレンスを入力してください。",
   "Type an ADIF field to add.": "追加する ADIF フィールドを入力してください。",
   "Type indicator '{indicator}' ({given}) does not match {field}, which is {type}.": "型の指定 '{indicator}' ({given}) は {type} である {field} と一致しません。",
