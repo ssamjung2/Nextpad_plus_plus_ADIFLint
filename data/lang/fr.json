@@ -1121,6 +1121,7 @@
   "Report and state": "Report et État",
   "Report, name and QTH": "Report, nom et QTH",
   "Restore": "Restaurer",
+  "there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin config folder)": "il n'y a pas de dossier de sauvegardes, donc la base de données dans son état actuel ne peut pas être enregistrée d'abord (Nextpad++ n'a indiqué aucun dossier de configuration du module)",
   "Restore Built-in Scripts": "Restaurer les scripts intégrés",
   "Restore Built-in Scripts brings back the built-in ones.": "« Restaurer les scripts intégrés » fait revenir les scripts intégrés.",
   "Restore the built-in scripts?": "Restaurer les scripts intégrés ?",

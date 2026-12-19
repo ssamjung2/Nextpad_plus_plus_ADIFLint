@@ -1121,6 +1121,7 @@
   "Report and state": "Reporte y estado",
   "Report, name and QTH": "Reporte, nombre y QTH",
   "Restore": "Restaurar",
+  "there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin config folder)": "no hay carpeta de copias de seguridad, así que la base de datos tal como está ahora no puede guardarse antes (Nextpad++ no indicó una carpeta de configuración del complemento)",
   "Restore Built-in Scripts": "Restaurar los guiones incluidos",
   "Restore Built-in Scripts brings back the built-in ones.": "«Restaurar los guiones incluidos» recupera los incluidos.",
   "Restore the built-in scripts?": "¿Restaurar los guiones incluidos?",

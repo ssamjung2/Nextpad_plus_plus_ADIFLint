@@ -939,6 +939,52 @@ void search() {
         NSString *restored = ((NSTextField *)viewWithIdentifier(dbPage, @"settings.db.status.db.backup")).stringValue ?: @"";
         CHECK(backupFile && deleted && viewWithIdentifier(dbPage, @"settings.db.card.db.book.1") && [restored hasPrefix:@"Restored from"],
               "backed up, deleted, restored: %s", restored.UTF8String);
+        {  // With no backups folder (Nextpad++ giving no config folder), the database as it is can't be saved among the backups first, as
+           // Restore's question says it is: nothing is replaced, and the page says why. The logbook renamed through a connection of the
+           // harness's own, so a restore would show in its name; named back after.
+            NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
+            auto rename = [&](const std::string &name) {
+                adif::db::Database d;
+                std::string error;
+                bool ok = d.open(file.UTF8String, &error) && d.renameLogbook(1, name, &error);
+                d.close();
+                return ok;
+            };
+            auto nameNow = [&] {
+                adif::db::Database d;
+                std::string error, name;
+                if (d.open(file.UTF8String, &error))
+                    for (const adif::db::Logbook &b : d.logbooks())
+                        if (b.id == 1) name = b.name;
+                d.close();
+                return name;
+            };
+            auto copiesBeforeRestore = [&] {
+                size_t n = 0;
+                NSDirectoryEnumerator *all = [[NSFileManager defaultManager] enumeratorAtPath:tmp];
+                for (NSString *f in all) n += [f hasSuffix:@" before restore.sqlite"];
+                return n;
+            };
+            bool renamed = rename("Home since the backup");
+            size_t copiesWere = copiesBeforeRestore();
+            const std::string configWas = H.configDir;
+            H.configDir = "";
+            if (backupFile) setenv("ADIFLINT_TEST_OPEN_FILE", backupFile.UTF8String, 1);
+            SheetAsked noFolder = askInSheet(setW, dbPage, @"settings.db.backup.restore", @"Restore");
+            unsetenv("ADIFLINT_TEST_OPEN_FILE");
+            pump(0.1);
+            H.configDir = configWas;
+            NSString *said = ((NSTextField *)viewWithIdentifier(dbPage, @"settings.db.status.db.backup")).stringValue ?: @"";
+            std::string kept = nameNow();
+            CHECK(renamed && noFolder.ok && kept == "Home since the backup" && copiesBeforeRestore() == copiesWere &&
+                      [said hasPrefix:@"Not restored: "] && [said containsString:@"backups folder"],
+                  "Database, Restore with no backups folder: nothing replaced, the logbook still \"%s\", no copy left anywhere (%zu, were %zu), "
+                  "and said: %s",
+                  kept.c_str(), copiesBeforeRestore(), copiesWere, said.UTF8String);
+            rename("Home");
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"ADIFDatabaseChanged" object:nil];  // the page shows it so again
+            pump(0.1);
+        }
         {  // Clear Recorded Spots asks first, with their count, as Delete does: Cancel keeps them.
             NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
             auto spotsNow = [&] {

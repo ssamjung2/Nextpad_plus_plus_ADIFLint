@@ -1121,6 +1121,7 @@
   "Report and state": "Rapport und Bundesstaat",
   "Report, name and QTH": "Rapport, Name und QTH",
   "Restore": "Wiederherstellen",
+  "there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin config folder)": "Es gibt keinen Sicherungsordner, daher kann die Datenbank in ihrem jetzigen Zustand nicht zuerst gesichert werden (Nextpad++ hat keinen Konfigurationsordner des Plugins angegeben)",
   "Restore Built-in Scripts": "Mitgelieferte Skripte wiederherstellen",
   "Restore Built-in Scripts brings back the built-in ones.": "„Mitgelieferte Skripte wiederherstellen“ holt die mitgelieferten zurück.",
   "Restore the built-in scripts?": "Mitgelieferte Skripte wiederherstellen?",

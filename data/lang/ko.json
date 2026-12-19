@@ -1111,6 +1111,7 @@
   "Report and state": "리포트와 주",
   "Report, name and QTH": "리포트, 이름, QTH",
   "Restore": "복원",
+  "there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin config folder)": "백업 폴더가 없어 지금의 데이터베이스를 먼저 저장할 수 없습니다(Nextpad++가 플러그인 설정 폴더를 알려 주지 않았습니다)",
   "Restore Built-in Scripts": "기본 스크립트 복원",
   "Restore Built-in Scripts brings back the built-in ones.": "기본 스크립트는 '기본 스크립트 복원'으로 되돌릴 수 있습니다.",
   "Restore the built-in scripts?": "기본 스크립트를 복원할까요?",

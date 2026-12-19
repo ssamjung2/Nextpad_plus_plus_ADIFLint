@@ -66,7 +66,8 @@ std::string lastBackup();
 /// couldn't.
 bool backupTo(const std::string &file, std::string *error);
 /// Replaces the database with a backup, the current one saved in the backups' folder first ("ADIF Lint <time> before
-/// restore.sqlite"), so a restore can be undone; false with `*error` set when either fails.
+/// restore.sqlite"), so a restore can be undone; false with `*error` set when either fails. With no backups folder nothing is
+/// replaced: false, and `*error` says why.
 bool restoreFrom(const std::string &file, std::string *error);
 
 /// At NPPN_READY: records spots as set, and schedules the hourly chore (old spots removed, the daily backup), the first run a

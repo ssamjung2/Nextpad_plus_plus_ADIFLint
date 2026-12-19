@@ -1111,6 +1111,7 @@
   "Report and state": "レポートと州",
   "Report, name and QTH": "レポート、名前、QTH",
   "Restore": "元に戻す",
+  "there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin config folder)": "バックアップフォルダがないため、今のデータベースを先に保存できません（Nextpad++ がプラグインの設定フォルダを示しませんでした）",
   "Restore Built-in Scripts": "組み込みのスクリプトを元に戻す",
   "Restore Built-in Scripts brings back the built-in ones.": "組み込みのものは「組み込みのスクリプトを元に戻す」で戻せます。",
   "Restore the built-in scripts?": "組み込みのスクリプトを元に戻しますか?",

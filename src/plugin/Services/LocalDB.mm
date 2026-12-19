@@ -6,6 +6,7 @@
 #import "Services/LocalDB.h"
 
 #import "Foundation/Chores.h"
+#import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
@@ -189,18 +190,24 @@ bool backupTo(const std::string &file, std::string *error) {
 }
 
 bool restoreFrom(const std::string &file, std::string *error) {
-    // The database as it is now, kept beside the backups first: a restore can be undone by restoring that.
+    // The database as it is now, kept beside the backups first: a restore can be undone by restoring that. With no backups folder
+    // (Nextpad++ gave no config folder) it can't be kept where Restore's question says it is, nor where the open panel looks for a
+    // backup, so nothing is replaced.
     std::string folder = backupFolder();
-    if (!folder.empty()) {
-        [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(folder) withIntermediateDirectories:YES attributes:nil error:nil];
-        std::string before = folder + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M%S") + " before restore.sqlite", e;
-        bool saved = false;
-        std::string now = isoNow();
-        with([&](adif::db::Database &d) { saved = d.isOpen() && d.backupTo(before, now, nullptr, &e); });
-        if (!saved) {
-            if (error) *error = "the database as it is now couldn't be saved first: " + e;
-            return false;
-        }
+    if (folder.empty()) {
+        if (error)
+            *error = tr("there is no backups folder, so the database as it is now can't be saved first (Nextpad++ gave no plugin "
+                        "config folder)");
+        return false;
+    }
+    [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(folder) withIntermediateDirectories:YES attributes:nil error:nil];
+    std::string before = folder + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M%S") + " before restore.sqlite", e;
+    bool saved = false;
+    std::string now = isoNow();
+    with([&](adif::db::Database &d) { saved = d.isOpen() && d.backupTo(before, now, nullptr, &e); });
+    if (!saved) {
+        if (error) *error = "the database as it is now couldn't be saved first: " + e;
+        return false;
     }
     bool ok = false;
     with([&](adif::db::Database &d) { ok = d.isOpen() && d.restoreFrom(file, error); });
