@@ -1,8 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The editor's checks (Editor/): validation and its colouring after READY, hover, Next Problem and Fix Field Lengths, Reformat, an
-// ADX file, autocomplete, the Record Panel, Settings' Editor switches, Check Log when a file opens, and the ADIF version the checks
-// follow.
+// The editor's checks (Editor/): the dwell time, validation and its colouring after READY, hover, Next Problem and Fix Field
+// Lengths, Reformat, an ADX file, autocomplete, the Record Panel, Settings' Editor switches; and on Settings' Linting page, Check
+// Log when a file opens and the ADIF version the checks follow (with Open Log... and Save Log As...).
+//
+// Never:    the network (the lookup fixtures' adif.org.uk answers Check Now: ADIFLINT_FAKE_LOOKUP_DIR).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -100,7 +103,6 @@ void reformat() {
 
 #pragma mark - An ADX file
 
-// An ADX file: checked against its schemas and the rules, never colored or changed
 void adx() {
     std::string adiPath = H.path, adiDoc = H.doc;
     H.path = "/tmp/test.adx";
@@ -145,7 +147,6 @@ void adx() {
 
 #pragma mark - Autocomplete
 
-// Autocomplete: names, then values, with the length set
 void autocomplete() {
     H.pos = (intptr_t)H.doc.find("<EOR>");
     type('<');
@@ -184,7 +185,7 @@ void autocomplete() {
     pump(0.1);
     CHECK(H.doc.find("<NAME:9>Bob Smith\n") != std::string::npos, "length set on Enter:\n%s", H.doc.c_str());
 
-    // Escape ends the session: typing no longer re-shows the list.
+    // Escape ends the session: typing doesn't show the list again.
     type('<');
     pump(0.05);
     notify(SCN_AUTOCCANCELLED);
@@ -341,8 +342,7 @@ void settings() {
 
 #pragma mark - Check Log when a file opens
 
-// Check Log when a file opens (Settings, Editor): an ADI file's first activation opens it, when the switch asks; a later activation of the
-// same file, and a text file, don't
+// The switch is on Settings' Linting page. A later activation of the same file, and a text file, open nothing.
 void checkLogOnOpen() {
     NSString *adi = [tmp stringByAppendingPathComponent:@"opened.adi"];
     NSString *txt = [tmp stringByAppendingPathComponent:@"opened.txt"];
@@ -398,7 +398,6 @@ void checkLogOnOpen() {
 
 #pragma mark - The ADIF version the checks follow
 
-// The ADIF version the checks follow (Settings, Linting)
 void adifVersion() {
     run("Settings...");
     NSWindow *sw2 = settingsWindow();
@@ -430,7 +429,7 @@ void adifVersion() {
         notify(NPPN_BUFFERACTIVATED);
         pump(0.1);
     }
-    // Newer versions: adif.org.uk's latest release number (here the fixture's "318"), looked at now.
+    // Newer versions: adif.org.uk's latest release number (here the fixture's "318"), looked up at once by Check Now.
     [(NSButton *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.check") performClick:nil];
     NSTextField *adifUpdate = (NSTextField *)viewWithIdentifier(sw2.contentView, @"settings.adifversion.update");
     waitUntil([&] { return [adifUpdate.stringValue containsString:@"is the newest"]; });
@@ -478,7 +477,8 @@ void adifVersion() {
     [cv selectItemAtIndex:0];
     [cv sendAction:cv.action to:cv.target];
     pump(0.3);
-    CHECK([labelWithLines(cw.contentView, 2) isEqualToString:@"No problems found."] || [labelWithLines(cw.contentView, 2) hasPrefix:@"0 errors, 0 warnings"],
+    CHECK([labelWithLines(cw.contentView, 2) isEqualToString:@"No problems found."] ||
+              [labelWithLines(cw.contentView, 2) hasPrefix:@"0 errors, 0 warnings"],
           "back to the newest from Check Log: %s", labelWithLines(cw.contentView, 2).UTF8String);
     [cw orderOut:nil];
     H.doc = saved;

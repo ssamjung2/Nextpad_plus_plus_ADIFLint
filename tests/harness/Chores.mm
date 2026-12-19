@@ -1,9 +1,12 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The chores' checks: each chore's scheduler as the system was given it, and its block run once as the scheduler runs it (the
-// plugin's ADIFChores entries, by the runtime) rather than waited for: the local database's hourly upkeep, against the run's own
-// database and Backups folder (the plugins' config folder is the run's); the weekly ADIF check, against the lookup fixtures' adif.org.uk
-// (ADIFLINT_FAKE_LOOKUP_DIR: never the network), and its switch on Settings' Linting page.
+// Chores' checks: each chore's scheduler as the system was given it, and its block run once as the scheduler runs it (the plugin's
+// ADIFChores entries, by the runtime) rather than waited for: the local database's hourly upkeep, against the run's own database
+// and Backups folder (the plugins' config folder is the run's); the weekly ADIF check, and its switch on Settings' Linting page.
+//
+// Never:    the developer's database (ADIFLint.sqlite in the run's folder); the network (the lookup fixtures' adif.org.uk answers
+//           the weekly check: ADIFLINT_FAKE_LOOKUP_DIR).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -16,7 +19,7 @@
 namespace chores {
 namespace {
 
-#pragma mark - The plugin's entries
+#pragma mark - The entries of the plugin
 
 NSDictionary *chore(NSString *name) {
     return ((NSDictionary * (*)(id, SEL, NSString *)) objc_msgSend)(NSClassFromString(@"ADIFChores"), NSSelectorFromString(@"choreForTests:"), name);
@@ -68,7 +71,7 @@ bool is(NSDictionary *c, NSString *identifier, double interval, double tolerance
            [c[@"firstAfter"] doubleValue] == firstAfter;
 }
 
-#pragma mark - The run's own database
+#pragma mark - The database of the run
 
 // ADIFLint.sqlite in the run's folder, the plugins' config folder here: the database the plugin opens, never the developer's.
 std::string dbFile() { return std::string(tmp.UTF8String) + "/ADIFLint.sqlite"; }
@@ -131,7 +134,7 @@ void chores() {
     const bool autoBackupBefore = iniValue("dbAutoBackup") == "1";
 
     // The local database's upkeep: old spots removed each hour, a backup when a day has passed since the last; once a minute after
-    // start too, which has happened before these runs (run alone, this part begins before NPPN_READY's start has run).
+    // start too, which has run by this part in the whole run (run alone, the part can begin before it: it waits for it).
     waitUntil([] { return chore(@"database") != nil; });
     waitUntil([] { return ![chore(@"database")[@"firstPending"] boolValue]; }, 150);
     NSDictionary *db = chore(@"database");

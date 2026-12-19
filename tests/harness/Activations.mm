@@ -1,11 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Activations' checks: station profiles and Start Activation (a park found by name, its references, its log and layout), the
-// Activation Tracker, Export Activation Logs, TQSL's certificates for a profile; WWFF and SOTA, which the tracker and the export
-// follow.
+// Activations' checks: station profiles in Settings (a profile's fields, its accounts, Activate and Default, its TQSL certificate
+// and passphrase); Start Activation (two parks into a new log, its layout, New QSO on it, a ClubsOTA spot, Finish); the Activation
+// Tracker and Export Activation Logs, which follow the program (WWFF and SOTA).
 //
 // Needs:    the log tools' POTA export folder and the features log as Sort and Organize leaves it; Settings' accounts (W1AW's
 //           logbook key, which a profile chooses).
+// Never:    the real Keychain (test mode keeps passphrases in memory), the real TQSL (its certificates and keys are made in the
+//           stand-in's folder, tqslDir), the network (ClubsOTA's spot goes to the lookup fixtures' log).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -16,7 +19,6 @@ namespace activations {
 #pragma mark - WWFF and SOTA
 
 void programs() {
-    // WWFF and SOTA: the tracker and the export follow the program.
     auto spec = [](const char *name, const std::string &v) { return "<" + std::string(name) + ":" + std::to_string(v.size()) + ">" + v + " "; };
     auto prec = [&](const char *call, const char *date, const char *time, const char *refField, const char *ref) {
         return spec("CALL", call) + spec("QSO_DATE", date) + spec("TIME_ON", time) + spec("BAND", "40m") + spec("MODE", "CW") +
@@ -117,10 +119,11 @@ void profiles() {
     box(@"profile.field.TX_PWR").stringValue = @"5";
     box(@"profile.field.MY_RIG").stringValue = @"Elecraft T1";
     ((NSComboBox *)viewWithIdentifier(card, @"profile.tqsllocation")).stringValue = @"Portable";  // its TQSL Station Location
-    // Its QSOs go to the W1AW logbook (Accounts set that account up above).
+    // Its QSOs go to the W1AW logbook (Settings' accounts part set that account up).
     NSPopUpButton *qrzLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.qrz-logbook");
     NSPopUpButton *lotwLink = (NSPopUpButton *)viewWithIdentifier(card, @"profile.link.lotw");
-    CHECK(qrzLink && lotwLink && [qrzLink indexOfItemWithTitle:@"W1AW"] >= 0 && [qrzLink.titleOfSelectedItem isEqualToString:@"By the log's callsign"],
+    CHECK(qrzLink && lotwLink && [qrzLink indexOfItemWithTitle:@"W1AW"] >= 0 &&
+              [qrzLink.titleOfSelectedItem isEqualToString:@"By the log's callsign"],
           "the profile chooses among the logbook accounts (%ld items)", (long)qrzLink.numberOfItems);
     [qrzLink selectItemWithTitle:@"W1AW"];
     saveProfile();
@@ -162,8 +165,8 @@ void profiles() {
     CHECK(overlaps(sw.contentView) == 0, "Settings' Profiles does not overlap (%d)", overlaps(sw.contentView));
 
     // The TQSL certificate, in the profile's popup: TQSL's certificates listed; one whose key has a passphrase asks for it,
-    // tests it against the key and keeps it in the Keychain; one whose key this Mac lacks, or one the old TQSL password
-    // unlocks, is kept without asking.
+    // tests it against the key and keeps it (in the Keychain; in test mode, in memory); one whose key this Mac lacks, or one
+    // that the TQSL password 1.10.0 and earlier kept unlocks, is kept without asking.
     {
         using namespace tqslfixture;
         Key club = makeKey(), mine = makeKey(), old = makeKey();
@@ -174,11 +177,13 @@ void profiles() {
                            pem("CERTIFICATE", certificate(mine, "KW9D", 77, "2010-01-01", "", 291)) +
                            pem("CERTIFICATE", certificate(old, "K9OLD", 55, "2010-01-01", "", 291));
         [[NSData dataWithBytes:user.data() length:user.size()] writeToFile:[tqslDir stringByAppendingPathComponent:@"certs/user"] atomically:YES];
-        // KW9D's key is not on this Mac; K9OLD's passphrase is the TQSL password Settings kept before ("test" in the tests).
+        // KW9D's key is not on this Mac; K9OLD's passphrase is the one TQSL password 1.10.0 and earlier kept for every certificate
+        // ("test": test mode's TQSL account).
         for (auto [key, call, pass] : {std::tuple{&club, "W9CLB", @"club pass"}, std::tuple{&old, "K9OLD", @"test"}}) {
             std::string file = keyRecord(*key, call, privateKeyPem(*key, "pkcs8", pass));
-            [[NSData dataWithBytes:file.data() length:file.size()] writeToFile:[tqslDir stringByAppendingPathComponent:[@"keys/" stringByAppendingString:@(call)]]
-                                                                 atomically:YES];
+            [[NSData dataWithBytes:file.data() length:file.size()]
+                writeToFile:[tqslDir stringByAppendingPathComponent:[@"keys/" stringByAppendingString:@(call)]]
+                 atomically:YES];
         }
         NSPopUpButton *certs = (NSPopUpButton *)viewWithIdentifier(card, @"profile.certificate");
         auto note = [&] { return std::string(box(@"profile.certificatenote").stringValue.UTF8String ?: ""); };
@@ -202,13 +207,15 @@ void profiles() {
         // TQSL's files are read on the status snapshot's queue, after any snapshot already being made: waited for, not a fixed time.
         waitUntil([&] { return [certs itemWithTitle:@"W9CLB (serial 4242)"] != nil; });
         NSString *titles = [certs.itemTitles componentsJoinedByString:@" | "];
-        CHECK([titles containsString:@"K9OLD (serial 55)"] && [titles containsString:@"KW9D (serial 77)"] && [titles containsString:@"W9CLB (serial 4242)"] &&
-                  [certs itemWithTitle:@"W9CLB (serial 4242)"].toolTip.length > 0,
+        CHECK([titles containsString:@"K9OLD (serial 55)"] && [titles containsString:@"KW9D (serial 77)"] &&
+                  [titles containsString:@"W9CLB (serial 4242)"] && [certs itemWithTitle:@"W9CLB (serial 4242)"].toolTip.length > 0,
               "Refresh List: TQSL's certificates listed (%s)", titles.UTF8String);
         choose(@"W9CLB");
         NSWindow *prompt = sw.attachedSheet;
         NSSecureTextField *pf = prompt ? (NSSecureTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.passphrase") : nil;
-        auto said = [&] { return std::string(prompt ? ((NSTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.problem")).stringValue.UTF8String : ""); };
+        auto said = [&] {
+            return std::string(prompt ? ((NSTextField *)viewWithIdentifier(prompt.contentView, @"tqslcert.problem")).stringValue.UTF8String : "");
+        };
         CHECK(prompt && [prompt.identifier isEqualToString:@"tqslcert.prompt"] && pf, "W9CLB has a passphrase: choosing it asks for it");
         if (prompt) {
             [prompt.contentView layoutSubtreeIfNeeded];
@@ -225,7 +232,8 @@ void profiles() {
         pump(0.2);
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] &&
                   [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_SERIAL:4>4242"] && ![profilesFile() containsString:@"club pass"] &&
-                  [certs.titleOfSelectedItem hasPrefix:@"W9CLB"] && note().find("The passphrase unlocks the W9CLB certificate (serial 4242).") != std::string::npos &&
+                  [certs.titleOfSelectedItem hasPrefix:@"W9CLB"] &&
+                  note().find("The passphrase unlocks the W9CLB certificate (serial 4242).") != std::string::npos &&
                   [findButton(card, @"Forget Passphrase") isHidden] == NO,
               "the right one: the certificate kept in the profile, never its passphrase (%s)", note().c_str());
         CHECK([box(@"profile.status").stringValue containsString:@"its passphrase in your Keychain"], "the profile says where the passphrase is: %s",
@@ -238,7 +246,7 @@ void profiles() {
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] &&
                   note().find("This Mac has no key for the KW9D certificate (serial 77)") != std::string::npos,
               "no key on this Mac: kept without asking (%s)", note().c_str());
-        // K9OLD: the old TQSL password unlocks it, so it becomes its passphrase without asking.
+        // K9OLD: the TQSL password 1.10.0 and earlier kept unlocks it, so it becomes its passphrase without asking.
         choose(@"K9OLD");
         waitUntil([&] { return note().find("The passphrase unlocks the K9OLD certificate (serial 55).") != std::string::npos; });
         CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>K9OLD"] &&
@@ -248,11 +256,13 @@ void profiles() {
         choose(@"W9CLB");
         pump(0.1);
         waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"]; });
-        CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"], "W9CLB again: its saved passphrase unlocks it");
+        CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"],
+              "W9CLB again: its saved passphrase unlocks it");
         [findButton(card, @"Forget Passphrase") performClick:nil];
         pump(0.1);
         waitUntil([&] { return note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos; });
-        CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos && ![findButton(card, @"Enter Passphrase…") isHidden],
+        CHECK(note().find("The W9CLB certificate has a passphrase: enter it.") != std::string::npos &&
+                  ![findButton(card, @"Enter Passphrase…") isHidden],
               "forgotten: %s", note().c_str());
         // Enter Passphrase... asks for the chosen one's; Cancel leaves W9CLB the profile's, its passphrase still to enter.
         [findButton(card, @"Enter Passphrase…") performClick:nil];
@@ -261,7 +271,8 @@ void profiles() {
         CHECK(prompt && labelContaining(prompt.contentView, @"Passphrase for W9CLB") != nil, "Enter Passphrase... asks for the chosen W9CLB's");
         [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.cancel") performClick:nil];
         waitUntil([&] { return !sw.attachedSheet; });
-        CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] && ![findButton(card, @"Enter Passphrase…") isHidden],
+        CHECK(!sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:5>W9CLB"] &&
+                  ![findButton(card, @"Enter Passphrase…") isHidden],
               "Enter Passphrase... cancelled: W9CLB stays the profile's, its passphrase still to enter (%s)", note().c_str());
         choose(@"KW9D");
         waitUntil([&] { return [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"]; });
@@ -270,7 +281,8 @@ void profiles() {
         prompt = sw.attachedSheet;
         [(NSButton *)viewWithIdentifier(prompt.contentView, @"tqslcert.cancel") performClick:nil];
         pump(0.2);
-        CHECK(prompt && !sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] && [certs.titleOfSelectedItem hasPrefix:@"KW9D"],
+        CHECK(prompt && !sw.attachedSheet && [profilesFile() containsString:@"<APP_ADIFLINT_TQSL_CALL:4>KW9D"] &&
+                  [certs.titleOfSelectedItem hasPrefix:@"KW9D"],
               "Cancel: the profile keeps KW9D (%s)", certs.titleOfSelectedItem.UTF8String);
         // Choosing W9CLB again asks for its passphrase; saved, W9CLB is the profile's again, as the tests after expect.
         choose(@"W9CLB");
@@ -351,7 +363,8 @@ void profiles() {
             if ([w.title isEqualToString:@"QSO Details"]) details = panelView(w);
         NSTextField *call = details ? (NSTextField *)viewWithIdentifier(details, @"qsodetails.call") : nil;
         NSView *fresh = details ? viewWithIdentifier(details, @"qsodetails.why.2") : nil;  // adif::InterestKind::NewForActivation
-        CHECK([call.stringValue isEqualToString:@"K1PRK"] && fresh, "QSO Details: the call, and new for this activation (%s)", call.stringValue.UTF8String);
+        CHECK([call.stringValue isEqualToString:@"K1PRK"] && fresh, "QSO Details: the call, and new for this activation (%s)",
+              call.stringValue.UTF8String);
         NSRect was = console.frame;  // its own size again after: the tests after expect it
         [console setFrame:NSMakeRect(0, 0, 1440, 900) display:YES];
         if (getenv("ADIFLINT_SNAPSHOT_DIR")) {  // the layout as it starts at this size (Reset Panel Sizes)
@@ -419,7 +432,7 @@ void profiles() {
         CHECK(false, "Upload to LoTW opens");
     }
     for (NSString *t in @[ @"Check Log", @"Export Activation Logs", @"Start Activation" ]) [windowTitled(t) orderOut:nil];
-    [findButton(panelView(windowTitled(@"QSO")), @"Close") performClick:nil];  // docked in the activation layout: its frame closed
+    [findButton(panelView(windowTitled(@"QSO")), @"Close") performClick:nil];  // in the activation layout's console: its frame closed
 }
 
 }  // namespace activations

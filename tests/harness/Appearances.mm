@@ -1,9 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The look's checks (docs/WINDOWING_ARCHITECTURE.md, "Theming"): HIG's text styles at the sizes HIG gives, where the harness can see a
-// view's font.
+// Appearances' checks: HIG's text styles at the sizes HIG gives, where the harness can see a view's font; and Night Mode over a
+// window going full screen and coming out.
 //
 // Needs:    Sync Activity's capture (its window, and Settings' applications added), for its headline and the Add Application sheet.
+// See:      docs/WINDOWING_ARCHITECTURE.md, 6 "Theming".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -59,8 +61,8 @@ void type() {
     NSTextField *heading = (NSTextField *)viewWithIdentifier(sw.contentView, @"settings.heading.title");
     CHECK(fontSaid(heading.font) == "22 bold", "Title 1, emphasized: Settings' page heading in 22 points bold (%s)", fontSaid(heading.font).c_str());
     NSTextField *group = labelSaying(madeSettingsPage(@"accounts"), @"Configured Accounts");
-    CHECK(fontSaid(group.font) == "15 semibold", "Title 3, emphasized: a Settings group's heading in 15 points semibold, \"Configured Accounts\" (%s)",
-          fontSaid(group.font).c_str());
+    CHECK(fontSaid(group.font) == "15 semibold",
+          "Title 3, emphasized: a Settings group's heading in 15 points semibold, \"Configured Accounts\" (%s)", fontSaid(group.font).c_str());
     NSTextField *note = nil;  // the first row on General with a note under its name
     NSMutableArray<NSStackView *> *stacks = [NSMutableArray array];
     collect(madeSettingsPage(@"general"), NSStackView.class, stacks);

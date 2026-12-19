@@ -1,11 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Enrich Log's checks: QRZ.com (missing fields, a changed record skipped, Connection refused held for 24 hours), HamQTH, the country
-// data, and lookups again once an account is back; the country data from the AD1C file on the features log; and changes proposed
-// before the log changed going into their own records, or none.
+// data, and lookups again once an account is back; the country data from the AD1C file on the features log; changes proposed
+// before the log changed going into their own records, or none; its status line in the language chosen.
 //
 // Shares:   its window (ew), its Find Data button and choose(): Settings' accounts check what an account removed does to Find Data.
 // Needs:    Settings' accounts, for lookups again; the features log as the Log Table's part leaves it, for its country data.
+// Never:    the network: the lookup fixtures answer (ADIFLINT_FAKE_LOOKUP_DIR; QRZ.com's refusal from a folder of the run's own).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -118,8 +120,9 @@ void qrz() {
         CHECK(bx != std::string::npos && H.doc.substr(bx, H.doc.find("<EOR>", bx) - bx).find("<CONT:") == std::string::npos,
               "nothing written to the changed record");
 
-        // QRZ.com refuses service ("Connection refused", XML spec 1.34: no sign-in for at least 24 hours): the run
-        // stops, and the next one doesn't ask QRZ.com at all until a sign-in works (the account test, under Settings).
+        // QRZ.com refuses service ("Connection refused": no sign-in for at least 24 hours, QRZ.com's XML Interface Specification
+        // 1.34, "Error Conditions", read 2026-11-08): the run stops, and the next one doesn't ask QRZ.com at all until a sign-in
+        // works (the account test, in Settings).
         NSString *refused = [tmp stringByAppendingPathComponent:@"qrz-refused"];
         [[NSFileManager defaultManager] createDirectoryAtPath:[refused stringByAppendingPathComponent:@"qrz"]
                                   withIntermediateDirectories:YES

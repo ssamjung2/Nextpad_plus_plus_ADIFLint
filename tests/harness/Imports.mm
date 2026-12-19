@@ -1,11 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Import window's checks: confirmations from QRZ.com Logbook, eQSL, LoTW, eQSL.info and DxQSO on the features log (QSOs the log
 // lacks added, the ones it has gaining confirmations), and a CSV spreadsheet's names and formats made ADIF; a list made before the log
 // changed, or for another log, importing nothing.
 //
-// Shares:   outDir, the features log's folder for what its tools save.
-// Needs:    for the CSV import, the features log as Cabrillo's export leaves it.
+// Shares:   outDir, the features log's folder for what its tools save (ADIFLINT_TEST_SAVE_DIR, ADIFLINT_TEST_FOLDER).
+// Needs:    for the CSV import, the features log as Cabrillo's export leaves it; for the list made before the log changed,
+//           Settings' accounts.
+// Never:    the network: the lookup fixtures answer each download (what is asked is logged in their uploads.log).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -16,7 +19,8 @@ NSString *outDir;
 
 #pragma mark - Confirmations
 
-// 0.8: confirmations, country data, lookup, table edits, distance, Cabrillo, CSV, WWFF and SOTA
+// The features log, which the parts after it work on in turn (the Log Table's edits, country data, lookups, distance, Cabrillo,
+// CSV, Sort and Organize), and its folder.
 void confirmations() {
     outDir = [tmp stringByAppendingPathComponent:@"out8"];
     [[NSFileManager defaultManager] createDirectoryAtPath:outDir withIntermediateDirectories:YES attributes:nil error:nil];
@@ -128,7 +132,8 @@ void confirmations() {
     NSWindow *eiw = download("Import from eQSL.info...", @"Import from eQSL.info");
     if (eiw) {
         std::vector<std::string> rows = importRows(eiw);
-        CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS=Y") && hasRow(rows, "[x] add W0NEW new record") &&
+        CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_EQSLINFO_QSO_UPLOAD_STATUS=Y") &&
+                  hasRow(rows, "[x] add W0NEW new record") &&
                   fileText(std::string(argv[2]) + "/uploads.log").find("EQSLINFO EXPORT since=2026-10-06 until=2026-10-06") != std::string::npos,
               "eQSL.info rows:%s", dumpRows(rows).c_str());
         applyAll(eiw, 2);
@@ -143,12 +148,14 @@ void confirmations() {
     if (dxw) {
         std::vector<std::string> rows = importRows(dxw);
         std::string dl = fileText(std::string(argv[2]) + "/uploads.log");
-        CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS=Y") && hasRow(rows, "[x] add K1DXQ new record") &&
+        CHECK(rows.size() == 2 && hasRow(rows, "[x] update K1AE APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS=Y") &&
+                  hasRow(rows, "[x] add K1DXQ new record") &&
                   dl.find("DXQSO DOWNLOAD page 1") != std::string::npos && dl.find("DXQSO DOWNLOAD page 2 token page2") != std::string::npos &&
                   !hasRow(rows, "JA1OLD"),
               "DxQSO rows:%s", dumpRows(rows).c_str());
         applyAll(dxw, 2);
-        CHECK(has("<CALL:5>K1DXQ") && has("<APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS:1>Y") && !has("APP_DXQSO_ID"), "DxQSO applied, without its own fields");
+        CHECK(has("<CALL:5>K1DXQ") && has("<APP_ADIFLINT_DXQSO_QSO_UPLOAD_STATUS:1>Y") && !has("APP_DXQSO_ID"),
+              "DxQSO applied, without its own fields");
         [dxw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(dxw.contentView) == 0, "DxQSO import controls do not overlap");
         [dxw orderOut:nil];
@@ -161,7 +168,6 @@ void confirmations() {
 #pragma mark - A CSV spreadsheet
 
 void csv() {
-    // Import CSV: a spreadsheet's names and formats become ADIF.
     NSString *csvPath = [tmp stringByAppendingPathComponent:@"park.csv"];
     [@"\xEF\xBB\xBF" @"Callsign,Date,UTC,Freq (kHz),Mode,Notes\r\nW1AW,2026-10-06,23:10,14250,SSB,\"hello, world\"\r\n"
         writeToFile:csvPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
@@ -223,7 +229,6 @@ void stale() {
     };
     auto said = [&]() { return std::string(labelWithLines(qi.contentView, 4).UTF8String); };
     auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and replies with it
-
 
     // The log edited (K1AD's band, in the editor) after the download was listed.
     bool listed = download();

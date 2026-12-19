@@ -1,14 +1,19 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Activations & Spots' checks: POTA, WWFF, Spothole and ClubsOTA spots from the fixtures, the Worked column, a spot used in New QSO
-// (its lookup line, its program's reference).
+// Activations & Spots' checks: POTA, WWFF, Spothole and ClubsOTA spots, the selection kept through a refresh, the band and program
+// filters, the Worked column, a spot used in New QSO (its fields, its lookup line, its program's reference); a change of program
+// while a fetch is under way; the header naming the active log.
+//
+// Never:    the network: the lookup fixtures answer (ADIFLINT_FAKE_LOOKUP_DIR; one check points it at a copy in the run's folder,
+//           then back).
 
 #import "Harness.h"
 #import "Parts.h"
 
 namespace activationsspots {
 
-#pragma mark - POTA and WWFF spots
+#pragma mark - Spots from each program
 
 void spots() {
     // New QSO with an SSB entry, so a CW spot must clear its SUBMODE.
@@ -156,7 +161,8 @@ void spots() {
                       [qsoControl(qw5, @"SIG_INFO").stringValue isEqualToString:@"KFF-5255"],
                   "WWFF spot copied to New QSO");
             pump(0.8);
-            waitUntil([&] { return qw5 && detailsFacts().find("KFF-5255: a new reference!") != std::string::npos; });  // the lookup line, after a pause
+            // The lookup line, after a pause.
+            waitUntil([&] { return qw5 && detailsFacts().find("KFF-5255: a new reference!") != std::string::npos; });
             std::string info = qw5 ? detailsFacts() : "";
             CHECK(info.find("KFF-5255: a new reference!") != std::string::npos, "the reference's history: %s", info.c_str());
             if (qw5) {
@@ -231,14 +237,16 @@ void spots() {
                   [cell(spt, club, @"9") isEqualToString:@"QRV for the club · club: Badger Parks Club"] &&
                   [cell(spt, pota, @"2") isEqualToString:@"14074"] && [cell(spt, pota, @"0") isEqualToString:@"16:48"] &&
                   [labelWithLines(spw.contentView, 4) containsString:@"from ClubsOTA's board"] &&
-                  [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] && [@(::ini().c_str()) containsString:@"spotsProgram=CLUBSOTA"],
+                  [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] &&
+                  [@(::ini().c_str()) containsString:@"spotsProgram=CLUBSOTA"],
               "ClubsOTA spots: %ld rows; %s", (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
         if (club >= 0) {
             [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)club] byExtendingSelection:NO];
             [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
             pump(0.3);
             NSWindow *qw7 = qsoWindow();
-            CHECK(qw7 && [qsoControl(qw7, @"CALL").stringValue isEqualToString:@"K9COT"] && [qsoControl(qw7, @"FREQ").stringValue isEqualToString:@"7.0385"],
+            CHECK(qw7 && [qsoControl(qw7, @"CALL").stringValue isEqualToString:@"K9COT"] &&
+                      [qsoControl(qw7, @"FREQ").stringValue isEqualToString:@"7.0385"],
                   "a ClubsOTA spot copied to New QSO");
             if (qw7) {
                 qsoControl(qw7, @"CALL").stringValue = @"";
@@ -256,8 +264,8 @@ void spots() {
         [programPop sendAction:programPop.action to:programPop.target];
         waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 3; });
 
-        // A change of program while a fetch is in flight: the old program's answer is dropped, and the new program's fetched and
-        // shown. (The fixtures answer on the main queue, after the turn that asked.)
+        // A change of program while a fetch is in flight: the answer for the program left is dropped, and the one chosen is fetched
+        // and shown. (The fixtures answer on the main queue, after the turn that asked.)
         auto refsAre = [&](bool wwff, NSInteger count) {  // `count` rows, every reference WWFF's (KFF-5255) or none, and nothing fetching
             NSInteger rows = [spt.dataSource numberOfRowsInTableView:spt];
             bool all = rows == count;
@@ -288,7 +296,8 @@ void spots() {
         H.path = "/tmp/other-hunt.adi";
         notify(NPPN_BUFFERACTIVATED);
         bool named = waitUntil([&] { return labelContaining(spw.contentView, @"other-hunt.adi") != nil; }, 5);
-        CHECK(named, "Spots: another log active, the header names it (%s)", (labelContaining(spw.contentView, @"Log: ") ?: @"no Log line").UTF8String);
+        CHECK(named, "Spots: another log active, the header names it (%s)",
+              (labelContaining(spw.contentView, @"Log: ") ?: @"no Log line").UTF8String);
         H.bufferId = wasBuffer;
         H.path = wasPath;
         notify(NPPN_BUFFERACTIVATED);

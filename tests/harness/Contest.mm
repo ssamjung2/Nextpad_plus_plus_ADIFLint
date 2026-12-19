@@ -1,15 +1,17 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Contests in New QSO: Field Day's exchange and its multipliers, then serial numbers; Start Contest's window.
+// Contest's checks: the Contest window, from New QSO's Contest... button; Field Day's exchange, its dupes and its bands; serial
+// numbers counting up; no contest fields after Stop; a contest known by its rules (CQ WW SSB: the zone sent and asked for, once per
+// band, its bands).
 
 #import "Harness.h"
 #import "Parts.h"
 
 namespace contest {
 
-#pragma mark - Field Day, then serial numbers
+#pragma mark - Field Day, serial numbers and CQ WW
 
-// Contests in New QSO: Field Day, then serial numbers
 void fieldDay() {
     H.doc = "fd\n<ADIF_VER:5>3.1.7\n<EOH>\n";
     H.path = std::string(tmp.UTF8String) + "/fieldday.adi";
@@ -121,7 +123,8 @@ void fieldDay() {
         bool refused = !findButton(cwin.contentView, @"Start").enabled;
         sentF.stringValue = @"4";
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:sentF];
-        CHECK(ww > 3 && refused && [sentF.placeholderString isEqualToString:@"e.g. 4"] && [rulesF.stringValue containsString:@"Rules: cqww.com/rules"] &&
+        CHECK(ww > 3 && refused && [sentF.placeholderString isEqualToString:@"e.g. 4"] &&
+                  [rulesF.stringValue containsString:@"Rules: cqww.com/rules"] &&
                   [labelWithLines(cwin.contentView, 4) containsString:@"New QSO asks for CQZ and writes CONTEST_ID CQ-WW-SSB"],
               "CQ WW SSB in the Contest window: a zone of 41 refused; %s | %s", labelWithLines(cwin.contentView, 4).UTF8String,
               rulesF.stringValue.UTF8String);
@@ -156,7 +159,7 @@ void fieldDay() {
         pump(0.2);
     }
     [cwin orderOut:nil];
-    [findButton(panelView(qsoWindow()), @"Close") performClick:nil];  // docked in the activation layout left open: its frame closed
+    [findButton(panelView(qsoWindow()), @"Close") performClick:nil];  // in the console's activation layout, left in force: its frame closed
 }
 
 }  // namespace contest

@@ -1,24 +1,26 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Log Table's checks: readable dates and times, edits written back, columns chosen, the sort remembered; a spreadsheet's copy, paste
-// and fill; and an edit going into the record edited, or into none (editChecks, also run docked in the containment mode); the row
-// actions and Remove FIELD just after a change, into the records chosen or into none.
+// The Log Table's checks: readable dates and times, edits written back, columns chosen, the sort remembered; a spreadsheet's copy,
+// paste and fill; an edit going into the record edited, or into none, and New File... and Open File... as sheets (editChecks); the
+// row actions and Remove FIELD just after a change, into the records chosen or into none.
 //
-// Shares:   editChecks (PanelHosts.mm runs it docked).
+// Shares:   editChecks (PanelHosts.mm runs it in a console frame in the containment mode, ADIFLINT_TEST_CONTAINMENT).
 // Needs:    the sort the log tools saved and the imports' features log; for the spreadsheet, the table as Sort and Organize leaves it
 //           (its sort cleared).
+// Never:    the general pasteboard's contents (copy and paste use the run's own, gClipboard).
 
 #import "Harness.h"
 #import "Parts.h"
 
 namespace logtable {
 
-// The Log Table writes an edit into the record that was edited, or into none (2026-11-19). Rows that arrive while a cell is
-// edited wait for the edit to end, and the edit follows its record to them by the record's key (UI/RecordsTable's
-// rowFollowed); written, it is found again in the log as it is then (LogTableEditing.mm's recordNow). A record that went, or
-// that can't be told from another the same by its key, gets nothing, and the status line says so with the value typed. Run
-// on its own in the full harness, and docked in the containment mode; `closeFrame`, docked: its frame closed and
-// shown again.
+// The Log Table writes an edit into the record that was edited, or into none. Rows that arrive while a cell is edited wait for
+// the edit to end, and the edit follows its record to them by the record's key (adif::rowFollowed, through UI/RecordsTable);
+// written, it is found again in the log as it is then (LogTableEditing.mm's recordNow). A record that went, or that can't be
+// told from another the same by its key, gets nothing, and the status line says so with the value typed. Run with the table in
+// its own window in the full run, and in a console frame in the containment mode; `closeFrame`, in a frame, closes the frame
+// and shows it again (nullptr in its own window).
 void editChecks(const char *where, std::function<NSView *()> paneOf, std::function<void()> closeFrame) {
     auto rec = [](const char *call, const char *time, const char *extra = "") {
         return "<QSO_DATE:8>20261006 <TIME_ON:4>" + std::string(time) + " <CALL:" + std::to_string(std::strlen(call)) + ">" + call +
@@ -46,7 +48,8 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     };
     auto calls = [&]() {  // the table's rows as shown, by CALL
         std::string out;
-        for (NSInteger r = 0; gt && r < [gt.dataSource numberOfRowsInTableView:gt]; ++r) out += std::string(out.empty() ? "" : " ") + cell(gt, r, callColumn()).UTF8String;
+        for (NSInteger r = 0; gt && r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+            out += std::string(out.empty() ? "" : " ") + cell(gt, r, callColumn()).UTF8String;
         return out;
     };
     auto editing = [&]() -> NSTextField * {  // the cell being edited: its window's field editor's delegate
@@ -99,9 +102,10 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     };
     const size_t top = head.size();
 
-    // New File... and Open File...: a save and an open panel, each a sheet on the window the table is in (its own; docked, the console's),
-    // not app-modal (HIG Sheets: a sheet for "a scoped task", such as "choosing a location to save it"); each cancelled, nothing made or
-    // opened. The tests' answers put away while each is pressed; a panel run app-modal is ended by a timer that runs in its loop too.
+    // New File... and Open File...: a save and an open panel, each a sheet on the window the table is in (its own; in a console frame,
+    // the console's), not app-modal (HIG Sheets: a sheet for "a scoped task", such as "choosing a location to save it"); each
+    // cancelled, nothing made or opened. The tests' answers put away while each is pressed; a panel run app-modal is ended by a
+    // timer that runs in its loop too.
     {
         find();
         NSWindow *window = pane.window;
@@ -311,7 +315,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
               where, columns ? "with RST_RCVD" : "not", H.doc == arrived ? "so" : "written", status().c_str());
     }
 
-    // The log changed a moment before Return, the table not following it yet: the edit is found its record in the log as it is.
+    // The log changed a moment before Return, the table not following it yet: the edit finds its record in the log as it is.
     {
         bool started = edit(base, "K7AFS");
         H.doc.insert(top, rec("K9NEW", "0900"));  // no notice yet: the table shows the log as it was
@@ -325,7 +329,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
         follow(0, SC_MOD_INSERTTEXT);
     }
 
-    // Docked: its frame closed while a cell is edited, a record having arrived above: the edit written into its record.
+    // In a console frame: the frame closed while a cell is edited, a record having arrived above: the edit written into its record.
     if (closeFrame) {
         bool started = edit(base, "K7AFS");
         std::string arrived = arrive(rec("K9NEW", "0900"), top);
@@ -343,7 +347,6 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
 #pragma mark - The features log in the Log Table
 
 void features() {
-    // Log Table: readable dates and times, edits written back, columns chosen, sort remembered.
     CHECK(ini().find("tableSort=TIME_ON:a") != std::string::npos, "the Log Table sort is saved:\n%s", ini().c_str());
     run("Log Table...");
     NSWindow *tw = windowTitled(@"Log Table");
@@ -404,7 +407,6 @@ void features() {
 
 #pragma mark - A spreadsheet
 
-// Log Table as a spreadsheet
 void spreadsheet() {
     H.doc = "grid\n<ADIF_VER:5>3.1.7\n<EOH>\n"
             "<CALL:4>K1AA <QSO_DATE:8>20261006 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n"
@@ -575,7 +577,6 @@ void spreadsheet() {
 
 #pragma mark - An edit goes into the record edited
 
-// Log Table: an edit goes into the record edited, or into none
 void edits() {
     run("Log Table...");
     pump(0.3);
@@ -889,7 +890,8 @@ void rows() {
     const std::string clearedSaid = lastAnnounced();
     unichar left = NSLeftArrowFunctionKey;
     NSString *leftKey = [NSString stringWithCharacters:&left length:1];
-    [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagNumericPad | NSEventModifierFlagFunction
+    [gt keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                            modifierFlags:NSEventModifierFlagNumericPad | NSEventModifierFlagFunction
                                 timestamp:0 windowNumber:gt.window.windowNumber context:nil characters:leftKey charactersIgnoringModifiers:leftKey
                                 isARepeat:NO keyCode:123]];
     const std::string movedSaid = lastAnnounced();

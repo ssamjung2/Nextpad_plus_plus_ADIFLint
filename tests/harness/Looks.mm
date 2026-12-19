@@ -1,25 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The appearance matrix (docs/WINDOWING_ARCHITECTURE.md, G16): with ADIFLINT_SNAPSHOT_DIR set, each panel but the Map, each Settings
-// page, the tool windows and the sheets pictured in light, in dark and under Night Mode, as looks/<name>-<look>.png there, and what
-// each was drawn in (its appearance's name) in looks/facts.txt. Without it, nothing: no check, nothing shown. Pictures taken before
-// and after a change of the look compare one by one.
+// Looks' checks: none; it takes the appearance matrix's pictures. Each panel but the Map, each Settings page, the task windows and
+// the sheets are pictured in light, in dark and under Night Mode, as looks/<name>-<look>.png, first the states of a capability pill
+// and of Sync Activity's sources; Operating Aids in each text size and layout from Operating Aids' checks (looks::aids). What each
+// was drawn in (its appearance's name) goes in looks/facts.txt. Pictures taken before and after a change of the look compare one by one.
 //
-// Increase Contrast is the Mac's own setting (System Settings, Accessibility, Display), never changed here: while it is on, AppKit
-// gives views the accessibility appearances, which can't be set on a window (NSAppearance.h: their names are for matching only,
-// appearanceNamed: gives nil for them). With it on, the pictures are named -contrast-light, -contrast-dark and -contrast-night; with
-// it off, facts.txt says so.
-//
-// Night Mode is switched on with its command and off again after. Its red is a filter on each window's content (UI/Night.h), which
-// a view drawn into a bitmap leaves out: each picture under it is the view drawn, then put through its window's own filters (Core
-// Image), over the window's background.
-//
-// The states first: a capability pill's four, made as Settings makes one, and Sync Activity's sources while it listens (WSJT-X heard,
-// a port held by another program, the rest listening) and stopped. Operating Aids in each text size and layout are pictured from
-// Operating Aids' checks (looks::aids), where they have lines to show.
-//
-// Needs:    what the run has left before it: Settings' accounts, Sync Activity's applications and rows, a log open. It runs after
-//           Settings' checks of the pages made, since it makes every page.
+// Modes:    the full run, only with ADIFLINT_SNAPSHOT_DIR set (the pictures go there); without it, nothing is shown.
+// Needs:    Settings' accounts, Sync Activity's applications and rows, a log open; Settings.lazy before it (it makes every page).
+// Never:    the network (Sync Activity hears WSJT-X on loopback, at ports of the run's own: ADIFLINT_TEST_PORTS).
+// See:      docs/WINDOWING_ARCHITECTURE.md, 6 "Theming", and its "Testing".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -78,6 +68,10 @@ NSString *gOut;
 NSMutableString *gFacts;
 const char *gPrefix = "";
 
+// Increase Contrast is the Mac's own setting (System Settings, Accessibility, Display), never changed here: while it is on, AppKit
+// gives views the accessibility appearances, which can't be set on a window (NSAppearance.h: their names are for matching only,
+// appearanceNamed: gives nil for them). With it on, the pictures are named -contrast-light, -contrast-dark and -contrast-night; with
+// it off, facts.txt says so.
 bool begin() {
     const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR");
     if (!dir) return false;
@@ -108,7 +102,9 @@ void save(NSWindow *w, NSView *v, const std::string &name, const char *look) {
     if (!night && w) w.appearance = was;
 }
 
-// Each look in turn for what shows now, Night Mode on for the last and off again.
+// Each look in turn for what is showing, Night Mode on (with its command) for the last and off again. Night Mode's red is a filter
+// on each window's content (UI/Night.h), which a view drawn into a bitmap leaves out: each picture under it is the view drawn, then
+// put through its window's own filters (Core Image, pictureOf), over the window's background.
 void inEachLook(const std::function<void(const char *)> &picture) {
     for (const char *look : {"light", "dark", "night"}) {
         if (!std::strcmp(look, "night")) {
@@ -167,7 +163,7 @@ Shown panel(NSString *ident) {
             }};
 }
 
-// A tool window from its command, titled `title`, put away after if it wasn't showing.
+// A task window from its command, titled `title`, put away after if it wasn't showing.
 Shown tool(const char *name, const char *command, NSString *title) {
     auto shownBefore = std::make_shared<bool>(false);
     return {name,
@@ -334,7 +330,7 @@ void matrix() {
         bool night = !std::strcmp(look, "night");
         if (night) {
             run("Night Mode");
-            pump(1.2);  // each window tinted, those shown since too (Night Mode sweeps every second)
+            pump(1.2);  // each window tinted, and each shown after it too (Night Mode sweeps every second)
         }
         for (const Shown &s : all) {
             auto [w, v] = s.show();

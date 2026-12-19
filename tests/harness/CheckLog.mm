@@ -1,7 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Check Log's checks: every problem found, and the known repairs applied together, the Record Panel's repair and its log line; and a
-// list made before the log changed repairing nothing.
+// Check Log's checks: every problem found and the known repairs applied together; the Record Panel's repair and its log line;
+// problems with no repair; a problem in many records as one row; and a list made before the log changed repairing nothing, as a
+// repair in a record with wrong lengths does.
 //
 // Needs:    the Record Panel shown, as the Editor's checks leave it.
 
@@ -12,7 +14,6 @@ namespace checklog {
 
 #pragma mark - Every problem, and the repairs
 
-// Check Log: every problem, and the known repairs applied together
 void problems() {
     H.doc = "check\n<ADIF_VER:5>3.1.7\n<EOH>\n"
             "<CALL:4>k1aa <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:3>USB <STATION_CALLSIGN:4>KW9D <EOR>\n"
@@ -156,7 +157,7 @@ void stale() {
     press(again);
     CHECK(again && H.doc.find("2026-10-06") == std::string::npos && H.doc.find("<BAND:3>40m") != std::string::npos,
           "and the list made again, Repair Ticked repairs both:\n%s", H.doc.c_str());
-    // A repair in a record whose data lengths are wrong waits for Fix Lengths: Repair Ticked writes nothing, and says why.
+    // A repair in a record whose data lengths are wrong waits for Fix Field Lengths: Repair Ticked writes nothing, and says why.
     int waited = gDocChecks;
     replaceDocument("waits\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AA <QSO_DATE:10>2026-10-06 <TIME_ON:4>2200 <BAND:3>20m <MODE:2>CW "
                     "<COMMENT:3>abcdef <EOR>\n");

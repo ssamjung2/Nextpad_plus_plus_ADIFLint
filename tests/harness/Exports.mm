@@ -1,7 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Export window's checks: Cabrillo from the features log, and QSL labels as a PDF; labels made before the log changed marking
-// nothing.
+// The Export window's checks: Cabrillo from the features log, saved; QSL labels as a PDF (saved in a folder of the run's own,
+// ADIFLINT_TEST_SAVE_DIR), and Mark as Sent; labels made before the log changed marking nothing.
 //
 // Needs:    the features log as Bulk Edit's DISTANCE leaves it, and its folder (imports::outDir).
 
@@ -14,7 +15,6 @@ namespace exports {
 
 void cabrillo() {
     using imports::outDir;
-    // Cabrillo.
     run("Export Cabrillo...");
     NSWindow *cw = windowTitled(@"Export Cabrillo");
     if (NEED(cw, "Export Cabrillo opens")) {

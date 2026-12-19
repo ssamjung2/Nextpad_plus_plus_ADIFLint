@@ -1,7 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Clocks panel's checks: UTC and local time at first, ticking; Control-click between the clocks adds and removes them; a clock's
-// own menu sets how it looks; dragged, a clock moves; New QSO has none of its own.
+// The Clocks panel's checks: its own window a normal window; UTC and local time at first, ticking; the panel's menu (Control-click
+// between the clocks) adds and removes them; a clock's own menu sets how it looks; a clock moved by a drag, by VoiceOver's actions
+// and by the keyboard; closed, the clocks stop; New QSO has none of its own.
 //
 // Needs:    New QSO's window as the console's Start Logging holds it (operatingconsole::qwL).
 
@@ -14,8 +16,7 @@ using operatingconsole::qwL;
 
 #pragma mark - The Clocks panel
 
-void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, ticking. Control-click between the clocks adds
-   // and removes them; a clock's own menu sets how it looks; dragged, a clock moves; New QSO has none of its own.
+void panel() {
     NSMenuItem *show = nil;
     std::function<void(NSMenu *)> seekPanel = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
@@ -40,7 +41,7 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
     // is by nature): no panel, at the normal level (above no other window), not hidden while the app is inactive, key and main when
     // clicked, in Mission Control and the window cycle as a normal window is (AppKit's default at that level), shown beside a full-screen
     // window as every window host is (FullScreenAuxiliary), a minimise button, as the panels' other normal windows have; its identifier
-    // and least size as they were.
+    // clocks.window, and its least size 220 by 90 points.
     const NSWindowCollectionBehavior managed = NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorStationary |
                                                NSWindowCollectionBehaviorIgnoresCycle;
     CHECK(cw && ![cw isKindOfClass:NSPanel.class] && cw.level == NSNormalWindowLevel && !cw.hidesOnDeactivate && cw.canBecomeKeyWindow &&
@@ -110,8 +111,9 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
           saved(@"clockLooks").c_str());
     [cw.contentView layoutSubtreeIfNeeded];
     NSRect seen = [cityClock convertRect:cityClock.bounds toView:cw.contentView];
-    CHECK(NSHeight(seen) > 150 && NSContainsRect(cw.contentView.bounds, seen), "Clocks: the panel grew to show the large analog clock whole (%s in %s)",
-          NSStringFromRect(seen).UTF8String, NSStringFromRect(cw.contentView.bounds).UTF8String);
+    CHECK(NSHeight(seen) > 150 && NSContainsRect(cw.contentView.bounds, seen),
+          "Clocks: the panel grew to show the large analog clock whole (%s in %s)", NSStringFromRect(seen).UTF8String,
+          NSStringFromRect(cw.contentView.bounds).UTF8String);
     choose(clockOf(chi).menu, @[ @"Style", @"Digital" ]);
     cityClock = clockOf(chi);
     NSView *digits = viewWithIdentifier(cityClock, @"clock.digits");
@@ -128,7 +130,8 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
     CHECK(vfd && !viewWithIdentifier(cityClock, @"clock.digits") && !viewWithIdentifier(cityClock, @"clock.face") &&
               [[vfd valueForKey:@"text"] length] == 5 && [[vfd valueForKey:@"meridiem"] length] == 2 && NSWidth(vfd.frame) > 40 &&
               state(cityClock.menu, @[ @"Style", @"VFD" ]) && !state(cityClock.menu, @[ @"Style", @"LED" ]) &&
-              state(cityClock.menu, @[ @"Style", @"Digital" ]) && saved(@"clockLooks").find("digital=vfd colour=red") != std::string::npos,  // its analog face is still remembered
+              state(cityClock.menu, @[ @"Style", @"Digital" ]) &&
+              saved(@"clockLooks").find("digital=vfd colour=red") != std::string::npos,  // its analog face is still remembered
           "Clocks: the VFD face (%s; %s)", NSStringFromRect(vfd.frame).UTF8String, saved(@"clockLooks").c_str());
     snapshot(cw, "clocks-vfd");
     choose(clockOf(chi).menu, @[ @"Style", @"LED" ]);
@@ -222,9 +225,10 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
         auto key = [&](unsigned short code) {
             unichar c = code == 123 ? NSLeftArrowFunctionKey : NSRightArrowFunctionKey;
             NSString *k = [NSString stringWithCharacters:&c length:1];
-            [cw sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad |
-                                                        NSEventModifierFlagFunction timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:cw.windowNumber
-                                              context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:code]];
+            [cw sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                                      modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction
+                                          timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:cw.windowNumber
+                                            context:nil characters:k charactersIgnoringModifiers:k isARepeat:NO keyCode:code]];
             pump(0.1);
         };
         key(124);
@@ -250,8 +254,9 @@ void panel() {  // The Clocks panel (Panels menu): UTC and local time at first, 
         bool ends = ![firstMenu itemWithTitle:@"Move Left"].enabled && [firstMenu itemWithTitle:@"Move Right"].enabled &&
                     [lastMenu itemWithTitle:@"Move Left"].enabled && ![lastMenu itemWithTitle:@"Move Right"].enabled;
         std::string first = names(clockOf(@"UTC")), last = names(clockOf(chi));
-        CHECK(takes && keyOrder == "local,UTC,America/Chicago" && keyOrder == dragOrder && followed && [said isEqualToString:@"UTC, position 2 of 3"] &&
-                  keyBack && ends && first == "Move Right" && last == "Move Left" && saved(@"clockZones") == "UTC,local,America/Chicago",
+        CHECK(takes && keyOrder == "local,UTC,America/Chicago" && keyOrder == dragOrder && followed &&
+                  [said isEqualToString:@"UTC, position 2 of 3"] && keyBack && ends && first == "Move Right" && last == "Move Left" &&
+                  saved(@"clockZones") == "UTC,local,America/Chicago",
               "Clocks without a pointer: UTC takes the keyboard (%d); Option-Right %s, as the drag writes it (%s), said '%s'; Option-Left back (%d); "
               "the menus off at the ends (%d); VoiceOver's actions: the first %s, the last %s",
               takes, keyOrder.c_str(), dragOrder.c_str(), said.UTF8String, keyBack, ends, first.c_str(), last.c_str());

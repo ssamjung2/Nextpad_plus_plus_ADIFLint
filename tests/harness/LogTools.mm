@@ -1,11 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The log tools' checks: Bulk Edit, Shift QSO Times, Sort and Organize, Remove Duplicates, Compare and Merge, Log Summary, Activation
-// Tracker, Worked Before; Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log; and a
-// list made before the log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge); and every task window the run
-// opened a normal window, its labelled option rows in an aligned form.
+// The log tools' checks: the Log Table's filter and sort, Log Summary and its charts, Activation Tracker, Sort and Organize, Remove
+// Duplicates, Bulk Edit, Shift QSO Times, Export CSV, Export Activation Logs, Compare and Merge, Worked Before (and New QSO saying
+// it); Bulk Edit's DISTANCE from both grids, and Sort and Organize from the Log Table, on the features log; a list made before the
+// log changed writing nothing (Bulk Edit, Remove Duplicates, Compare and Merge); every task window the run opened a normal window,
+// its labelled option rows in an aligned form, and the panels' own windows shown with a full-screen window.
 //
-// Needs:    the features log as the parts of it before leave it (New QSO's lookups; the CSV import).
+// Needs:    the features log as the parts of it before leave it (New QSO's lookups; the CSV import); for the windows, the task
+//           windows the uploads, the imports and the exports opened.
+// Shares:   the log tools' log, their sort for the Log Table and their exports' folder (the POTA file) with the parts after them.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -61,8 +65,8 @@ void tools() {
         [tw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(tw.contentView) == 0, "Log Table controls do not overlap (%d)", overlaps(tw.contentView));
         snapshot(tw, "log-table");
-        // Typing elsewhere must not pull the caret to the selected row, and the selection
-        // stays on its record when another record is added above it.
+        // Typing elsewhere must not pull the caret to the selected row, and the selection stays on its record when another record
+        // is added above it.
         std::string savedDoc = H.doc;
         H.pos = 3;
         H.doc += "\n";
@@ -80,7 +84,7 @@ void tools() {
         pump(1.0);
     }
 
-    // Summary.
+    // Log Summary: its report, then its charts (Export PNG saves them), then its report again.
     run("Log Summary...");
     NSWindow *sw2 = windowTitled(@"Log Summary");
     NSMutableArray *tvs = [NSMutableArray array];
@@ -92,7 +96,7 @@ void tools() {
     if (sw2) {
         CHECK(overlaps(sw2.contentView) == 0, "Summary controls do not overlap");
         snapshot(sw2, "summary");
-        // Charts: the same numbers drawn; Export PNG saves them; Text again.
+        // Charts: the same numbers drawn; Export PNG saves them; Text shows the report again.
         NSSegmentedControl *viewSwitch = (NSSegmentedControl *)viewWithIdentifier(sw2.contentView, @"summary.view");
         viewSwitch.selectedSegment = 1;
         [viewSwitch sendAction:viewSwitch.action to:viewSwitch.target];
@@ -197,7 +201,7 @@ void tools() {
         CHECK(n == 10 && H.undoActions == undo + 1, "MY_STATE added to 10 records in one undo step (%zu)", n);
         CHECK(status(bw).find("Applied 10 changes to 10 records") == 0, "applied: %s", status(bw).c_str());
 
-        // Time Shift: the same window, 30 minutes later.
+        // Shift QSO Times...: the same window, titled Time Shift; local time to UTC and back, then 30 minutes later.
         run("Shift QSO Times...");
         CHECK([bw.title isEqualToString:@"Time Shift"], "titled Time Shift");
         NSPopUpButton *convert = nil;
@@ -318,7 +322,7 @@ void tools() {
               csvSaid.find("Saved ") == 0 && csvSaid.find(" to US-7929.csv.") != std::string::npos,
           "CSV saved: %s; said: %s", csv.UTF8String, csvSaid.c_str());
 
-    // POTA export: one file named callsign@park-date.
+    // Export Activation Logs (POTA): one file named callsign@park-date.
     run("Export Activation Logs...");
     NSWindow *pw = windowTitled(@"Export Activation Logs");
     NSTableView *pt = pw ? findTable(pw.contentView) : nil;
@@ -430,7 +434,6 @@ void tools() {
 #pragma mark - Bulk Edit: DISTANCE from both grids
 
 void distance() {
-    // Bulk Edit: DISTANCE from both grid squares.
     run("Bulk Edit...");
     NSWindow *bw = windowTitled(@"Bulk Edit");
     if (NEED(bw, "Bulk Edit opens")) {
@@ -545,7 +548,7 @@ void sort() {
 
 // Bulk Edit, Remove Duplicates and Compare and Merge apply what their list showed only to the log it was made from: the log edited in
 // the editor between the list and Apply, nothing is written (the text byte for byte), the status line says so, and the list is made
-// again from the log as it is. (With nothing changed in between, the tools' checks above write as they always have.)
+// again from the log as it is. (With nothing changed in between, they write: the checks in tools() show it.)
 void stale() {
     const std::string was = H.doc, wasPath = H.path;
     const char *openFile = getenv("ADIFLINT_TEST_OPEN_FILE");
@@ -620,7 +623,7 @@ void stale() {
         CHECK(apply && H.doc == then && status(bw) == refused, "Bulk Edit, the other view active at Apply: nothing written (%s), and said: %s",
               H.doc == then ? "so" : "written", status(bw).c_str());
         // The editor's selection as the records: K1AA previewed, then the caret moved into K1AC (no edit), then Apply. The record
-        // previewed is the one written, as the user saw it, not the one the caret is in now.
+        // previewed is the one written, as the user saw it, not the one the caret is in at Apply.
         shown(base);
         auto pickScope = [&](NSString *title) {
             for (NSPopUpButton *pb in pops)
@@ -697,7 +700,7 @@ void stale() {
               "Compare and Merge, the log edited after the comparison: Apply writes nothing (%s), says so (%s), and compares again",
               H.doc == then ? "so" : "written", status(mw).c_str());
         // The other log grown on disk after the comparison (another QSO logged in it): Apply adds nothing the list didn't show, says
-        // so, and compares again, the new QSO now listed.
+        // so, and compares again, listing the new QSO.
         apply = findButton(mw.contentView, @"Apply 1");
         std::string grown = otherText + rec("W3AB", "2240");
         [@(grown.c_str()) writeToFile:other atomically:YES encoding:NSUTF8StringEncoding error:nil];
@@ -716,8 +719,9 @@ void stale() {
 
 #pragma mark - Task windows
 
-// The task windows the run has opened, by their English titles: the log tools', the imports', exports' and uploads' (each service's
-// own), Scripts, Enrich Log (titled by its source) and New QSO Fields.
+// The task windows the run has opened, by their English titles: the log tools' (Check Log among them), Start Activation, Contest,
+// Awards, Uploads & Confirmations, Print QSL Labels, the imports', exports' and uploads' (each service's own), Scripts, Enrich Log
+// (titled by its source) and New QSO Fields.
 static bool taskWindow(NSString *title) {
     static NSSet *titles = [NSSet setWithArray:@[ @"Check Log", @"Bulk Edit", @"Sort and Organize", @"Remove Duplicates", @"Compare and Merge Logs",
                                                  @"Log Summary", @"Worked Before", @"Activation Tracker", @"Start Activation", @"Contest", @"Awards",
@@ -784,7 +788,7 @@ void windows() {
         if (w.tabbingMode != NSWindowTabbingModeDisallowed) off += " may be a tab;";
         if (!(w.collectionBehavior & NSWindowCollectionBehaviorFullScreenAuxiliary)) off += " not shown with a full-screen window;";
         // NSWindow's canBecomeMainWindow (Apple's documentation): YES for a visible window, not an NSPanel, with a title bar; asked only
-        // of a window showing, since a window put away answers NO.
+        // of a window showing, as a window put away answers NO.
         if (!(w.styleMask & NSWindowStyleMaskTitled) || (w.visible && !w.canBecomeMainWindow)) off += " never the main window;";
         if (!off.empty()) bad += std::string(" ") + w.title.UTF8String + ":" + off;
     }

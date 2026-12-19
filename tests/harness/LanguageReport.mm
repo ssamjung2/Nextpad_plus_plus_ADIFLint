@@ -1,14 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The language report (ADIFLINT_TEST_LANG_REPORT; tools/lang-report.sh and the lang_layout test read it): every command run and every
-// window it opens visited, the families' popups and the Map's panels too, listing each text the language's table didn't change
-// (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). A window's toolbar too: its items' names, titles,
-// tooltips and menu forms, a menu item's menu (the Map's More), and the controls it draws in the title bar; the Operating Console's
-// again at its least size; the Map's at its window's default size, where no item may go into the overflow menu (said as CLIPPED); a
-// window's title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure). Its own mode, as one sweep
-// over every window.
+// The language report (tools/lang-report.sh and the lang_layout test read it): every command run and every window it opens visited,
+// the families' popups, the Map's panels and Operating Aids in each layout and text size too, listing each text the language's table
+// didn't change (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). A window's toolbar too: its items' names,
+// titles, tooltips and menu forms, a menu item's menu (the Map's More), and the controls it draws in the title bar; the Operating
+// Console's again at its least size; the Map's at its window's default size, where no item may go into the overflow menu (said as
+// CLIPPED); a window's title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure).
 //
-// Modes:    the language report only (after the shell's menu sections); the run then ends, exit 0, with no tear-down.
+// Modes:    the language report only (ADIFLINT_TEST_LANG_REPORT; the language ADIFLINT_TEST_HOST_LANGUAGE names, its tables in
+//           ADIFLINT_LANG_DIR), after the shell's menu sections; no other check runs, and the run ends, exit 0, with no tear-down.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -17,9 +18,6 @@ namespace languagereport {
 
 #pragma mark - Every window in a language
 
-// Language report (ADIFLINT_TEST_LANG_REPORT, with ADIFLINT_TEST_HOST_LANGUAGE and
-// ADIFLINT_LANG_DIR; tools/lang-report.sh): every window in that language, the texts
-// in them a table didn't change, and any overlaps. No other checks run.
 void report() {
     H.doc = demoLog();
     H.path = std::string(tmp.UTF8String) + "/sample.adi";
@@ -60,7 +58,8 @@ void report() {
                 for (NSTextField *f in labels) {
                     CGFloat need = f.intrinsicContentSize.width;
                     if (!f.hiddenOrHasHiddenAncestor && f.stringValue.length && need > NSWidth(f.frame) + 1)
-                        out.insert(std::string(f.stringValue.UTF8String) + " (" + std::to_string((int)need) + " > " + std::to_string((int)NSWidth(f.frame)) + ")");
+                        out.insert(std::string(f.stringValue.UTF8String) + " (" + std::to_string((int)need) + " > " +
+                                   std::to_string((int)NSWidth(f.frame)) + ")");
                 }
             }
             return;
@@ -83,7 +82,8 @@ void report() {
         }
         CGFloat need = v.intrinsicContentSize.width;
         // An icon alone shows no title (it is the accessibility label): it only has to fit its button.
-        if ([v isKindOfClass:NSButton.class] && ![v isKindOfClass:NSPopUpButton.class] && ((NSButton *)v).imagePosition == NSImageOnly && ((NSButton *)v).image)
+        if ([v isKindOfClass:NSButton.class] && ![v isKindOfClass:NSPopUpButton.class] && ((NSButton *)v).imagePosition == NSImageOnly &&
+            ((NSButton *)v).image)
             need = ((NSButton *)v).image.size.width;
         if (t.length && need != NSViewNoIntrinsicMetric && need > NSWidth(v.frame) + 1)
             out.insert(std::string(t.UTF8String) + " (" + std::to_string((int)need) + " > " + std::to_string((int)NSWidth(v.frame)) + ")");
