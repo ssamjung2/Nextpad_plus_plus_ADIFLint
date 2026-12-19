@@ -399,6 +399,25 @@ void features() {
         CHECK(exportCsv && [saved containsString:@"K1AD"] && said.find("Saved ") == 0 && said.find(name.UTF8String) != std::string::npos,
               "the Log Table's Export CSV…: %s saved (%s), said in its status line: %s", name.UTF8String, saved.length ? "yes" : "no",
               said.c_str());
+        // On an empty log # is alone, the last column, which takes up the frame's width when the table is sized (here set as a
+        // narrower frame's resizing left it); the log's fields back again bring # at its own width, not that stretch, so they show.
+        {
+            const std::string log = H.doc;
+            auto swap = [&](const std::string &doc) {
+                int checked = gDocChecks;
+                H.doc = doc;
+                notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+                documentFollowed(checked);
+                [tw.contentView layoutSubtreeIfNeeded];
+            };
+            swap("empty\n<ADIF_VER:5>3.1.7\n<EOH>\n");
+            const bool alone = t.numberOfColumns == 1;
+            [t tableColumnWithIdentifier:@"0"].width = NSWidth(t.enclosingScrollView.contentView.bounds) - 150;
+            swap(log);
+            const CGFloat back = [t tableColumnWithIdentifier:@"0"].width;
+            CHECK(alone && t.tableColumns.count > 1 && back < 100, "after an empty log (# %s), # at its own width with the fields (%.0f, %ld columns)",
+                  alone ? "alone" : "not alone", back, (long)t.tableColumns.count);
+        }
         [tw.contentView layoutSubtreeIfNeeded];
         snapshot(tw, "log-table-edit");
         [tw orderOut:nil];

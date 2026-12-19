@@ -157,8 +157,15 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
         dragged.push_back(_columns[order[i]].ident);
     }
     if (!moved) dragged.clear();
+    // The last column takes up the table's spare width (last column only). Alone, or while the columns just fill the view, its
+    // width is that spare, not one given, and isn't kept: else the Log Table's #, alone on an empty log, would keep the whole
+    // width of the frame it was in when the log's fields come back.
+    NSTableColumn *spare = nil;
+    if (NSInteger n = _table.numberOfColumns;
+        n > 0 && (n == (_checkboxes ? 2 : 1) || fabs(NSMaxX([_table rectOfColumn:n - 1]) - NSWidth(_scroll.contentView.bounds)) < 1))
+        spare = _table.tableColumns.lastObject;
     for (NSTableColumn *c in _table.tableColumns)
-        if (![c.identifier isEqualToString:@"__use"] && (size_t)c.identifier.integerValue < _columns.size())
+        if (c != spare && ![c.identifier isEqualToString:@"__use"] && (size_t)c.identifier.integerValue < _columns.size())
             widths[_columns[(size_t)c.identifier.integerValue].ident] = c.width;
     const std::string active = _activeColumn >= 0 && (size_t)_activeColumn < _columns.size() ? _columns[(size_t)_activeColumn].ident : "";
     _carrying = !_rows.empty() && _keys.size() == _rows.size();
