@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The integrations as the plugin runs them: see Integrations.h. Its parts: the providers registered, where credentials are
+// kept (the Keychain, or test mode's store in memory), the accounts file read and written, and the interface: providers,
+// credentials and accounts.
 #import "Services/Integrations.h"
 
 #import "Foundation/L10n.h"
@@ -23,7 +29,7 @@ namespace ai = adif::integrations;
 
 namespace {
 
-// ── Providers ──
+#pragma mark - The providers registered
 
 std::vector<Provider> &providerList() {
     static std::vector<Provider> list;
@@ -39,7 +45,7 @@ void ensureProviders() {
 
 const ai::Catalog &catalog() { return ai::builtinCatalog(); }
 
-// ── Credentials ──
+#pragma mark - Where credentials are kept
 
 bool fakeMode() {
     const char *d = getenv("ADIFLINT_FAKE_LOOKUP_DIR");
@@ -94,7 +100,7 @@ NSDictionary *keychainQuery(const Integration &in, NSString *label, id returnKey
     };
 }
 
-// ── The accounts file ──
+#pragma mark - The accounts file
 
 struct Store {
     ai::Config config;
@@ -141,8 +147,8 @@ bool write() {
     return true;
 }
 
-// Each supported integration's first account whose credential is saved but which the file doesn't
-// list (saved by an older version after the file was made): listed after the others, on.
+// Each supported integration's first account whose credential is saved but which the file doesn't list (saved by an earlier
+// version after the file was made): listed after the others, on.
 bool adoptSaved() {
     bool changed = false;
     for (const Integration &in : ai::builtinCatalog().integrations) {
@@ -165,7 +171,7 @@ void load() {
     store.problem = nil;
     store.mtime = -1, store.size = -1;
     if (!exists) {
-        // The first time: the accounts move here from ADIFLint.ini, and its keys go once they are written.
+        // The first time: the accounts 1.10 and earlier kept in ADIFLint.ini move here, and its keys go once they are written.
         store.config = ai::migrate(
             ai::builtinCatalog(), settings::readerOf({&settings::accounts.spec, &settings::lookupDefault.spec, &settings::accountOn.spec()}),
             [](const Integration &in, const std::string &label) { return hasSecret(in, label); });
@@ -199,7 +205,7 @@ void changed() {
 
 }  // namespace
 
-// ── Providers ──
+#pragma mark - Providers
 
 void registerProvider(const Provider &p) {
     auto &list = providerList();
@@ -233,7 +239,7 @@ std::vector<const Integration *> supportedIntegrations(Scope scope) {
     return out;
 }
 
-// ── Credentials ──
+#pragma mark - Credentials
 
 NSString *savedUser(const Integration &in, NSString *label) {
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedUser", in.id.c_str());
@@ -244,7 +250,8 @@ NSString *savedUser(const Integration &in, NSString *label) {
         return fakeStore()[service(in, label)].firstObject;
     }
     CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess || !result)
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess
+        || !result)
         return nil;
     NSDictionary *attrs = CFBridgingRelease(result);
     return attrs[(__bridge id)kSecAttrAccount];
@@ -321,7 +328,8 @@ bool testing(const Integration &in, NSString *label) { return candidate(in, labe
 
 namespace {
 
-// One Keychain query of an account's credential, its attributes only (a typed credential under test doesn't stand in). Any thread.
+// One Keychain query of an account's credential, its attributes only (a typed credential under test doesn't stand in). Any
+// thread.
 Saved savedCredential(const Integration &in, NSString *label) {
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "savedCredential", in.id.c_str());
     Saved out;
@@ -338,7 +346,8 @@ Saved savedCredential(const Integration &in, NSString *label) {
         return out;
     }
     CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess || !result)
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)keychainQuery(in, label, (__bridge id)kSecReturnAttributes), &result) != errSecSuccess
+        || !result)
         return out;
     NSDictionary *attrs = CFBridgingRelease(result);
     out.user = attrs[(__bridge id)kSecAttrAccount];
@@ -412,7 +421,7 @@ void testCredential(const Integration &in, NSString *label, NSString *user, NSSt
     });
 }
 
-// ── Accounts ──
+#pragma mark - Accounts
 
 namespace {
 

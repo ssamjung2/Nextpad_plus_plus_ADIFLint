@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// IOTA's island groups: see IotaGroups.h. Its parts: the file read, the copy kept, the status line, and Update.
 #import "Services/IotaGroups.h"
 #import "Foundation/L10n.h"
 
@@ -14,7 +18,7 @@ namespace {
 
 std::vector<adif::IotaGroup> groups;
 bool loaded = false;
-std::string listDate;  // when it was downloaded, YYYY-MM-DD
+std::string listDate;  // when it was downloaded (its file's date, UTC), YYYY-MM-DD
 
 std::string cachePath() {
     std::string dir = adifhost::configDir();
@@ -31,8 +35,8 @@ std::string fileDate(const std::string &path) {
     return buf;
 }
 
-// The file's groups: a JSON array of objects whose values are strings. Anything else in it
-// (another type, a bad reference or coordinate) is skipped.
+// The file's groups: a JSON array of objects whose values are strings or numbers. An item that isn't an object, or a group
+// adif::iotaGroup refuses (a bad reference or coordinate), is skipped; an empty file, or one over 16 MB, gives none.
 std::vector<adif::IotaGroup> parse(NSData *data) {
     std::vector<adif::IotaGroup> out;
     if (data.length == 0 || data.length > 16 * 1024 * 1024) return out;
@@ -87,7 +91,8 @@ void ADIFUpdateIotaGroups(void (^done)(BOOL ok, NSString *message)) {
         }
         std::vector<adif::IotaGroup> fresh = parse(body);
         if (fresh.empty()) {
-            done(NO, groups.empty() ? T(@"The download wasn't IOTA's group list.") : T(@"The download wasn't IOTA's group list; the old copy is kept."));
+            done(NO, groups.empty() ? T(@"The download wasn't IOTA's group list.")
+                                    : T(@"The download wasn't IOTA's group list; the old copy is kept."));
             return;
         }
         std::string path = cachePath();

@@ -1,6 +1,14 @@
-// Settings → Applications, as the plugin keeps it: the programs added (adif_applications.h's instances, in
-// ADIFLint.ini), what each is doing now (Sync Activity and Radio say), and the radio they choose for New QSO. Saving the list
-// restarts Sync Activity's listeners when they are running. Foundation only; the page is Settings/Pages/ApplicationsPage.mm.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings → Applications, as the plugin keeps it: the programs added (adif_applications.h's instances), what each is doing
+// (Capture, Sync Activity's listeners, says), and the radio they choose for New QSO. Saving the list makes Sync Activity
+// listen again as it says, when it is listening. Foundation only.
+//
+// Hosting:       the page is Settings/Pages/ApplicationsPage.mm; Sync Activity shows each one's state.
+// Settings:      applications, application.<id>.… (stored keys: never renamed); Sync Activity's keys of 1.10 and earlier,
+//                when it was Monitor, read once (applicationsMoved).
+// Notifications: ADIFApplicationsChangedNotification.
 #pragma once
 
 #import <Foundation/Foundation.h>
@@ -10,32 +18,45 @@
 #include <string>
 #include <vector>
 
-extern NSString *const ADIFApplicationsChangedNotification;  // the list, or what one is doing, changed (main queue)
+/// The list, or what one is doing, changed: posted on the main queue, once for a burst of changes.
+extern NSString *const ADIFApplicationsChangedNotification;
 
 namespace applications {
 
-const std::vector<adif::apps::Instance> &instances();  // read once (Monitor's settings of earlier versions moved), then kept
+/// The applications added, in their order: read from the settings once, then kept in memory. The first time, they are made
+/// from Sync Activity's settings of 1.10 and earlier and the radio's source, and kept at once.
+const std::vector<adif::apps::Instance> &instances();
+/// The application with this id; nullptr when none has it.
 const adif::apps::Instance *instance(const std::string &id);
-// Kept, then: the radio New QSO follows is chosen from them (rigctld switched on, else N1MM Logger+'s or MacLoggerDX's
-// with New QSO follows its radio ticked, else none), and Sync Activity listens again as they say when it is listening.
+/// Keeps the list (a removed one's settings go too), then chooses the radio New QSO follows (rigctld switched on, else
+/// N1MM Logger+'s or MacLoggerDX's with New QSO follows its radio ticked, else none), makes Sync Activity listen again as
+/// it says when it is listening, and posts ADIFApplicationsChangedNotification.
 void setInstances(const std::vector<adif::apps::Instance> &list);
-int testBase();  // ADIFLINT_TEST_PORTS: the tests' ports (0 none)
-std::string wsjtxLogPath();  // WSJT-X's own log (Capture.h)
+/// The tests' first port, from ADIFLINT_TEST_PORTS; 0 when it isn't set.
+int testBase();
+/// WSJT-X's own log file (Capture.h's wsjtxLogPath).
+std::string wsjtxLogPath();
 
-// What one is doing, for its card.
+/// What one is doing, for its card and Sync Activity.
 enum State { kOff, kStopped, kListening, kHearing, kProblem };
+/// What one is doing, with its line of detail.
 struct Status {
-    State state = kOff;
-    std::string line;       // "Listening on 127.0.0.1:2237", "port 2237 is in use by another program"...
-    double lastHeard = 0;   // CFAbsoluteTime of its last message; 0 none yet
-    size_t messages = 0;    // QSOs and reports it has sent since Sync Activity started listening
+    State state = kOff;     ///< what it is doing
+    std::string line;       ///< "Listening on 127.0.0.1:2237", "port 2237 is in use by another program"...
+    double lastHeard = 0;   ///< CFAbsoluteTime of its last message; 0 none yet
+    size_t messages = 0;    ///< messages heard from it (each datagram, decodes included) since Sync Activity last listened
 };
-Status status(const std::string &id);  // Hearing while it was heard in the last minute
+/// What one is doing: Hearing only while it was heard in the last minute, else Listening.
+Status status(const std::string &id);
 /// Its state in a word, as Settings' card and Sync Activity's source both say it: Off (switched off), Ready (on, Sync Activity
 /// stopped), Listening, Hearing or Needs attention. rigctld's card says the radio's state instead.
 NSString *stateWord(const adif::apps::Instance &i);
-void setStatus(const std::string &id, State state, const std::string &line);  // Sync Activity and Radio
-void heard(const std::string &id);  // a message from it arrived
-void clearStatus();                  // Sync Activity stopped or restarted listening: every count from nothing
+/// Sets what one is doing (Capture, as its listener starts, stops or fails); Listening heard in the last minute is
+/// Hearing. Posts ADIFApplicationsChangedNotification when it changes.
+void setStatus(const std::string &id, State state, const std::string &line);
+/// A message from it arrived: Listening becomes Hearing, and its count goes up.
+void heard(const std::string &id);
+/// Sync Activity stopped or started listening again: every status and count from nothing.
+void clearStatus();
 
 }  // namespace applications

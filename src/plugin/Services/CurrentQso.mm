@@ -1,4 +1,7 @@
-// The QSO being logged: see CurrentQso.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The QSO being logged: see CurrentQso.h. Its parts: what New QSO handed on last, and where the contact is.
 #import "Services/CurrentQso.h"
 
 #import "Foundation/MainThread.h"

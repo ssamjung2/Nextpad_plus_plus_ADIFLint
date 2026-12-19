@@ -1,4 +1,8 @@
-// Operating Aids' scripts file: see AidScripts.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' scripts file: see AidScripts.h. Its parts: the file's path and the copy kept while its date and size
+// stay the same, then reading, saving and showing.
 #import "Services/AidScripts.h"
 
 #import "Foundation/L10n.h"

@@ -1,4 +1,8 @@
-// The capture engine: see Capture.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Capture, Sync Activity's engine: see Capture.h. Its parts: the state, the queue, writing to the logs, WSJT-X's pairs of
+// messages, UDP, TCP, the files other programs append to, starting and stopping, and what Sync Activity reads.
 #import "Services/Capture.h"
 #import "Services/Applications.h"
 #import "Foundation/L10n.h"
@@ -67,7 +71,7 @@ std::vector<std::pair<std::string, std::string>> watchedFileApps() {
     return out;
 }
 
-// ── State ──
+#pragma mark - State
 
 struct Listener {
     adif::apps::Listener spec;  // its protocol, port and multicast group, and the applications it serves
@@ -165,7 +169,10 @@ void listenerClosed() {
     }
 }
 
-// ── The queue: QSOs waiting for their log, kept in a file so nothing is lost ──
+#pragma mark - The queue
+
+// QSOs waiting for their log, kept in a file so that nothing is lost. The file is adif::queueText's ADIF; its header line,
+// "ADIF Lint Monitor: …", is part of the file's format.
 
 std::string queuePath() {
     std::string dir = configDir();
@@ -201,7 +208,9 @@ bool saveQueue(const std::vector<adif::CapturedQso> &q) {
     return written;
 }
 
-// ── Writing to the logs: Sync Activity's own, or the one a QSO's Sync pipeline chose ──
+#pragma mark - Writing to the logs
+
+// Sync Activity's own log, or the one a QSO's Sync pipeline chose.
 
 std::string logOf(const adif::CapturedQso &q) { return q.log.empty() ? target() : q.log; }
 
@@ -312,8 +321,8 @@ std::string inLog(const std::string &text, const std::string &log) {
     return log == target() ? text : text + " " + trf("in {file}", {{"file", files::fileName(log)}});
 }
 
-// Queued rows for `log` got written: say where. A row is matched by its QSO's log now, as the queue's QSOs are: one queued with no log
-// chosen goes into the first log chosen.
+// Queued rows for `log` got written: say where. A row is matched by its QSO's log as logOf gives it at this moment, as the
+// queue's QSOs are: one queued with no log chosen goes into the first log chosen.
 void markQueuedRows(const std::vector<adif::CaptureOutcome> &outs, size_t count, bool disk, const std::string &log) {
     // The queue is in arrival order; rows are newest first.
     std::vector<Row *> queued;
@@ -438,7 +447,8 @@ void deliver(const std::vector<adif::CapturedQso> &qsos, bool quietDuplicates) {
         m.note = plural(waiting, "QSO") + " waiting: " + waitWhy + ".";
         m.noteSeverity = 1;
     } else if (added) {
-        m.note = trf(logs.size() > 1 ? "Added {qsos}." : "Added {qsos} to {file}.", {{"qsos", plural(added, "QSO")}, {"file", files::fileName(lastLog)}});
+        m.note = trf(logs.size() > 1 ? "Added {qsos}." : "Added {qsos} to {file}.",
+                     {{"qsos", plural(added, "QSO")}, {"file", files::fileName(lastLog)}});
         m.noteSeverity = 3;
     }
 }
@@ -479,7 +489,9 @@ void route(std::vector<adif::CapturedQso> qsos, bool quietDuplicates) {
     refresh();
 }
 
-// ── WSJT-X: QSO Logged (5) and Logged ADIF (12) come together; the ADIF one is kept ──
+#pragma mark - WSJT-X, QSO Logged and Logged ADIF
+
+// WSJT-X sends QSO Logged (5) and Logged ADIF (12) together for one QSO; the ADIF one is kept.
 
 void receivedWsjtx(std::vector<adif::CapturedQso> qsos) {
     double t = now();
@@ -514,8 +526,8 @@ bool allow(Listener &l) {
     return ++l.windowCount <= kMaxPerSecond;
 }
 
-// A message arrived. Most carry no QSO (WSJT-X sends a datagram per decode, JS8Call its
-// activity): those are dropped quietly; only messages with QSOs count toward the limit.
+// A message arrived. Most carry no QSO (WSJT-X sends a datagram per decode, JS8Call its activity): those give only their
+// decodes and radio reports, quietly; only messages with QSOs count towards the limit.
 void received(const ListenerRef &lp, const std::string &bytes) {
     Listener &l = *lp;
     Protocol p = l.spec.protocol;
@@ -555,7 +567,10 @@ void received(const ListenerRef &lp, const std::string &bytes) {
     else route(std::move(qsos), false);
 }
 
-// ── UDP ──
+#pragma mark - UDP
+
+// WSJT-X's, JTDX's and JS8Call's messages; plain ADIF over UDP from WSJT-X's secondary server, Log4OM, fldigi or HRD's QSO
+// forwarding; N1MM Logger+'s XML; MacLoggerDX's reports.
 
 void setNonBlocking(int fd) {
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
@@ -597,8 +612,9 @@ int openUdp(const Listener &l, std::string *problem) {
         int e = errno;
         close(fd);
         if (e == EADDRINUSE)
-            *problem = trf(proto == Protocol::WsjtxUdp && !multicast ? "port {port} is in use by another program (GridTracker or JTAlert?); use a multicast group in WSJT-X and here"
-                                                     : "port {port} is in use by another program",
+            *problem = trf(proto == Protocol::WsjtxUdp && !multicast
+                               ? "port {port} is in use by another program (GridTracker or JTAlert?); use a multicast group in WSJT-X and here"
+                               : "port {port} is in use by another program",
                            {{"port", std::to_string(p)}});
         else
             *problem = trf("can't listen on port {port}: {why}", {{"port", std::to_string(p)}, {"why", std::strerror(e)}});
@@ -666,7 +682,9 @@ void startUdp(const ListenerRef &lp) {
     l.source = src;
 }
 
-// ── TCP: a command to a logger, or ADIF, per connection ──
+#pragma mark - TCP
+
+// A command to a logger (GridTracker's DXKeeper and HRD log commands), or ADIF, on each connection.
 
 // Where the complete messages in a TCP buffer end: after the last <EOR>, or the "}" of HRD's "db add {...}".
 size_t completeEnd(const std::string &buf) {
@@ -793,7 +811,7 @@ void startTcp(const ListenerRef &lp) {
     l.source = src;
 }
 
-// ── Files another program appends to ──
+#pragma mark - Files another program appends to
 
 void saveOffsets() {
     std::vector<std::string> parts;
@@ -906,7 +924,7 @@ void startWatches() {
     saveOffsets();
 }
 
-// ── Start and stop ──
+#pragma mark - Start and stop
 
 void stopAll(bool queuePending) {
     for (const ListenerRef &l : m.listeners) {
@@ -938,7 +956,7 @@ void stopAll(bool queuePending) {
 
 void startAll() {
     stopAll(false);
-    if (m.closing > 0) {  // the old sockets close on the next turn of the run loop; then their ports are free
+    if (m.closing > 0) {  // the stopped listeners' sockets close on the next turn of the run loop; then their ports are free
         m.startWhenClosed = true;
         return;
     }
@@ -982,7 +1000,7 @@ void restartIfRunning() {
 void publishStatus() {
     for (const adif::apps::Instance &i : applications::instances()) {
         const adif::apps::App *a = adif::apps::find(i.app);
-        if (!a || a->protocol == Protocol::Rigctld) continue;  // asked by Radio.mm, which says itself
+        if (!a || a->protocol == Protocol::Rigctld) continue;  // asked by Radio.mm: its card says the radio's state
         if (!i.on) {
             applications::setStatus(i.id, applications::kOff, tr("Switched off."));
             continue;
@@ -1000,7 +1018,8 @@ void publishStatus() {
             auto w = std::find_if(m.watches.begin(), m.watches.end(), [&](const std::shared_ptr<Watch> &x) { return x->app == i.id; });
             bool waiting = w == m.watches.end() || !(*w)->seen;
             applications::setStatus(i.id, waiting ? applications::kProblem : applications::kListening,
-                                    waiting ? trf("Waiting for {file}.", {{"file", files::fileName(i.path)}}) : trf("Watching {file}.", {{"file", files::fileName(i.path)}}));
+                                    waiting ? trf("Waiting for {file}.", {{"file", files::fileName(i.path)}})
+                                            : trf("Watching {file}.", {{"file", files::fileName(i.path)}}));
             continue;
         }
         auto l = std::find_if(m.listeners.begin(), m.listeners.end(), [&](const ListenerRef &x) {
@@ -1009,18 +1028,19 @@ void publishStatus() {
         if (l == m.listeners.end()) continue;
         if ((*l)->fd < 0) applications::setStatus(i.id, applications::kProblem, (*l)->status);
         else {
-            std::string where = (remoteAllowed() || !(*l)->spec.multicast.empty() || a->protocol == Protocol::MacLoggerUdp ? std::string("")
-                                                                                                                          : std::string("127.0.0.1:")) +
+            std::string where = (remoteAllowed() || !(*l)->spec.multicast.empty() || a->protocol == Protocol::MacLoggerUdp
+                                     ? std::string("")
+                                     : std::string("127.0.0.1:")) +
                                 ((*l)->spec.multicast.empty() ? std::string() : (*l)->spec.multicast + ":") + std::to_string((*l)->spec.port);
             applications::setStatus(i.id, applications::kListening,
-                                    trf("Listening on {where} ({protocol}).", {{"where", where}, {"protocol", adif::apps::protocolName(a->protocol)}}));
+                                    trf("Listening on {where} ({protocol}).",
+                                        {{"where", where}, {"protocol", adif::apps::protocolName(a->protocol)}}));
         }
     }
 }
 
 }  // namespace
 
-// Something changed: each application's status for its card in Settings, then what shows the capture, at once.
 void refresh() {
     publishStatus();
     if (m.changed) m.changed();
@@ -1077,7 +1097,7 @@ void shutdown() { stopAll(true); }
 
 void applicationsChanged() { restartIfRunning(); }
 
-// ── For what shows it (Sync Activity) ──
+#pragma mark - For what shows it (Sync Activity)
 
 void onChange(void (^block)(void)) { m.changed = block; }
 

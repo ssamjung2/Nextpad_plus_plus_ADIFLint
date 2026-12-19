@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings → Applications as the plugin keeps it: see Applications.h. Its parts: the one notification for a burst, the
+// radio chosen, the list read and kept, and each one's status (Hearing for a minute after its last message).
 #import "Services/Applications.h"
 
 #import "Services/Capture.h"
@@ -65,7 +70,8 @@ std::string wsjtxLogPath() { return capture::wsjtxLogPath(); }
 
 namespace {
 
-// Where adif_applications keeps the instances: each one's keys, their list, and that they were moved.
+// Where adif_applications keeps the instances: each one's keys, their list, and applicationsMoved (the settings of 1.10 and
+// earlier taken in).
 std::function<void(const std::string &, const std::string &)> keepInstances() {
     return settings::writerOf({&settings::applications.spec, &settings::applicationsMoved.spec, &settings::application.spec});
 }
@@ -74,7 +80,8 @@ std::function<void(const std::string &, const std::string &)> keepInstances() {
 
 const std::vector<adif::apps::Instance> &instances() {
     if (!gList) {
-        // Monitor's settings before Applications, read once: the sources, ports, watched files and the radio's source.
+        // While no list has been kept, the list is made from Sync Activity's settings of 1.10 and earlier (when it was
+        // Monitor), its sources, ports and watched files, and from the radio's source.
         gList = adif::apps::load(settings::readerOf({&settings::applications.spec, &settings::applicationsMoved.spec, &settings::application.spec,
                                                      &settings::monitorTarget.spec, &settings::monitorWsjtx.spec, &settings::monitorWsjtxPort.spec,
                                                      &settings::monitorAdif.spec, &settings::monitorAdifPort.spec, &settings::monitorN1mm.spec,
@@ -83,7 +90,7 @@ const std::vector<adif::apps::Instance> &instances() {
                                                      &settings::monitorFiles.spec, &settings::monitorMulticast.spec, &settings::monitorAutoStart.spec,
                                                      &settings::radioSource.spec, &settings::radioRigctld.spec}),
                                  wsjtxLogPath());
-        // Moved from Monitor's settings once: kept, so they aren't moved again.
+        // Kept at once (applicationsMoved with them), so the settings of 1.10 and earlier are read only this once.
         if (!settings::applicationsMoved.get()) adif::apps::save(*gList, keepInstances());
     }
     return *gList;

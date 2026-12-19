@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The country table: see Country.h. Its parts: finding and loading a copy, the status line, and Update.
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
 
