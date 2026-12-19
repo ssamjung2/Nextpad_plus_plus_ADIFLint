@@ -412,6 +412,7 @@ void cmdSyncActivity() {
     }
     [m.host show];
     capture::refresh();
+    ADIFPanelShownChanged();  // the Plugins menu calls this straight, not through panels::setShown
 }
 
 bool shown() { return m.host.shown; }
