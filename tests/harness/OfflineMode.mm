@@ -1,7 +1,12 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Offline Mode's checks: every request refused and links not opened while it is on, a task window saying so in its status line with no
-// alert; the menu's tick and Settings' switch agree. And every request's User-Agent, in one spelling.
+// Offline Mode's checks: while it is on, every request refused and no web page opened, each window saying why where it says things
+// (Activations & Spots' and a task window's status line, with no alert; Settings, which has no status line, in a sheet); the command's
+// tick and Settings' switch agree. And every session's User-Agent, in one spelling.
+//
+// Never:    the network or the browser: pages opened or refused are written to a URL log (ADIFLINT_TEST_URL_LOG), and the
+//           User-Agent's requests go to an HTTP server of the run's own on 127.0.0.1.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -14,7 +19,6 @@ namespace offlinemode {
 
 #pragma mark - Offline Mode
 
-// Offline Mode: every request refused, links not opened; the menu tick and Settings agree
 void offline() {
     FuncItem *off = byName["Offline Mode"];
     auto ticked = [&]() { return H.checks[(uintptr_t)off->_cmdID] == 1; };
@@ -39,8 +43,8 @@ void offline() {
     [potaApp performClick:nil];
     NSString *urls = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil];
     CHECK([urls isEqualToString:@"refused https://pota.app/#/user/logs\n"], "offline: pota.app not opened: %s", urls.UTF8String);
-    // HIG Alerts: "Avoid using an alert merely to provide information". A task window says it in its status line: pressed again with the
-    // URL log away (the tests' only guard against the alert), any alert is noted and ended by a timer that runs in a modal loop too.
+    // HIG Alerts: "Avoid using an alert merely to provide information". A task window says it in its status line: pressed again with no
+    // URL log (nothing of the tests' hook in play), any alert is noted and ended by a timer that runs in a modal loop too.
     __block bool alerted = false;
     NSTimer *watch = [NSTimer timerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *) {
         if (NSApp.modalWindow) alerted = true, [NSApp abortModal];
@@ -86,7 +90,8 @@ void offline() {
         NSString *sheetSaid = sheet ? labelContaining(sheet.contentView, @"didn't open") : nil;
         bool appModal = NSApp.modalWindow != nil && NSApp.modalWindow != sheet;
         CHECK(rules && [refusedUrl hasPrefix:@"refused https://"] && sheet && !appModal &&
-                  [sheetSaid containsString:@"Turn Offline Mode off in Settings, General"] && labelContaining(sheet.contentView, @"Offline mode is on"),
+                  [sheetSaid containsString:@"Turn Offline Mode off in Settings, General"] &&
+                  labelContaining(sheet.contentView, @"Offline mode is on"),
               "offline: Settings' rules link not opened (%s), why said on a sheet on Settings' window (%s), not app-modal (%d): %s",
               refusedUrl.UTF8String, sheet ? "a sheet" : "none", appModal, (sheetSaid ?: @"(nothing)").UTF8String);
         if (sheet) [setw endSheet:sheet];

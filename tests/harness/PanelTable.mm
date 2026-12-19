@@ -1,17 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The panel table's checks (Windowing/Panels.mm). panels(): the layouts' panel ids, the Panels menu and the console's frame menu agree,
-// and each panel shows from its Panels menu item and hides again. commands(): every command that shows, hides, moves or arranges a
-// panel, each followed by one check that every panel says the same in every place that shows it (the invariant: panelStates() reads the
-// Panels menu, its window or frame, its view controller and view, the buttons that stand for it (the Map's, the console's toolbar's),
-// the console's headers, menus and Console Layout Options; disagreements() compares them), but the known exceptions listed first; after
-// them all, one check that each command left every entry's window host and the console frame showing it saying the entry's id
-// (noteIds()), and one that every place naming a panel said the entry's title, as the Panels menu does (noteTitles()). Last among the
-// panels' checks in the full run, so what they open and close changes nothing a later check sees; each part leaves every panel as it
-// found it. titles(): that last check in the language report's run, once in each table's language.
+// The panel table's checks (PanelTable.mm, through Windowing/Panels.h). panels(): the layouts' panel ids, the Panels menu and the
+// console's frame menu agree, and each panel shows from its Panels menu item and hides again. commands(): every command that shows,
+// hides, moves or arranges a panel, each followed by one check that every panel says the same in every place that shows it
+// (panelStates() reads the places, disagreements() compares them), but the known exceptions; after them all, one check that every
+// window host and console frame said its entry's id (noteIds()), and one that every place naming a panel said its entry's title
+// (noteTitles()). Last among the panels' checks in the full run; each part leaves every panel as it found it. titles(): that last check
+// in the language report's run, once in each table's language.
 //
-// Modes:    panels() and commands() the full run's; titles() the language report's.
-// See:      docs/WINDOWING_ARCHITECTURE.md, 10.6, 10.7 and G16.
+// Modes:    panels() and commands() the full run's; titles() the language report's (ADIFLINT_TEST_LANG_REPORT).
+// See:      docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" and 10.7 "Keeping it so".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -22,10 +21,10 @@ namespace {
 
 #pragma mark - Known exceptions
 
-// Where the plugin disagrees with itself today, each exactly: the command as the checks name it, the panel, the places that disagree
-// (as disagreements() names them) and why. The check after that command expects exactly these and fails on any other, and on one
-// listed here that no longer happens, so the fix removes its line; a command commands() runs more than once must disagree so each time.
-// None today: every command checked leaves every panel the same in every place.
+// Where the plugin disagrees with itself, each exactly: the command as the checks name it, the panel, the places that disagree (as
+// disagreements() names them) and why. The check after that command expects exactly these and fails on any other, and on one listed
+// here that doesn't happen, so a fix removes its line; a command commands() runs more than once must disagree so each time. The list
+// is empty: every command checked leaves every panel the same in every place.
 struct KnownException {
     const char *command, *panel, *places, *why;
 };
@@ -217,7 +216,7 @@ struct PanelSays {
     bool vcInOwn = false, vcInConsole = false;  // its own window's content view controller; a child of the console window's
     NSWindow *viewWindow = nil;   // the window its view is in
     int viewFrame = 0;            // the frame whose body holds its view (0 none)
-    int button = -1;              // the Map's toolbar button for it: -1 none, else on (1) or off (0)
+    int button = -1;              // the Map's More ▸ Panels item for it: -1 none, else Hide (1) or Show (0)
     int consoleButton = -1;       // the console's toolbar button for it (once the console was made): -1 none, else lit (1) or not (0)
     int tick = -1;                // Console Layout Options' tick, while the console shows
     int link = -1;                // New QSO's View Contact Details (QSO Details' only): shown (1) or hidden (0)
@@ -551,7 +550,8 @@ void noteLayoutTold(const std::string &command, const Said &s) {
             if (!f) bad += " a frame named that the console doesn't show;";
             else if (!e.isAccessibilityElement || ![e.accessibilityRole isEqual:NSAccessibilityGroupRole] ||
                      ![e.accessibilityLabel isEqual:@(f->front.c_str())])
-                bad += " frame " + std::to_string(f->number) + " not a group named " + f->front + " (" + (e.accessibilityLabel.UTF8String ?: "none") + ");";
+                bad += " frame " + std::to_string(f->number) + " not a group named " + f->front + " (" +
+                       (e.accessibilityLabel.UTF8String ?: "none") + ");";
         }
         if (!bad.empty()) otherwise("the layout change told:" + bad);
     }
@@ -609,11 +609,10 @@ NSString *nameShown(NSMenuItem *mi) {
     return @"";
 }
 
-
-// Now: each place that names a panel, against the Panels menu's name for it. The places: its own window's title (once made; the
-// Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console Layout
-// Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with the
-// name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or Hide and the name, by its panel's id). Each
+// Each place that names a panel, as it is when called, against the Panels menu's name for it. The places: its own window's title (once
+// made; the Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console
+// Layout Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with
+// the name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or Hide and the name, by its panel's id). Each
 // text read with its no-break spaces plain (folded()). `when` names the moment in a message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
     ++seen.times;
@@ -641,7 +640,7 @@ void noteTitles(const std::string &when, TitlesSeen &seen) {
     }
     for (NSView *frame : frames()) {
         Header h = headerOf(frame);
-        for (NSView *v in h.view.subviews)  // its menu of what it shows: headerOf() finds it by its English label, so here by its kind
+        for (NSView *v in h.view.subviews)  // its menu of what it shows, by its kind (the pop-up that isn't ⋯), whatever the language
             if ([v isKindOfClass:NSPopUpButton.class] && ![v.identifier isEqualToString:@"frame.actions"])
                 for (NSMenuItem *mi in ((NSPopUpButton *)v).itemArray)
                     if (mi.representedObject) check([mi.representedObject UTF8String], "a frame's menu", mi.title);
@@ -741,7 +740,7 @@ void agreeAfter(const std::string &command) {
     CHECK(same, "after %s: every panel the same in every place that shows it (%s)%s", command.c_str(), shownList(said).c_str(), detail.c_str());
 }
 
-#pragma mark - The commands' controls
+#pragma mark - Controls the commands use
 
 // The console's frame holding `name` in front, else holding it at all; nil none.
 NSView *frameWith(const std::string &name) {
@@ -809,7 +808,8 @@ std::string itemsSaid(NSMenu *menu, NSInteger from, NSView *frame) {
     auto one = [&](NSMenuItem *mi) {
         if (mi.isSeparatorItem) return std::string("—");
         const bool appKits = mi.submenu && (mi.action == @selector(submenuAction:) || mi.action == NSSelectorFromString(@"_popUpItemAction:"));
-        std::string target = appKits ? "AppKit's" : mi.target == frame ? "the frame" : mi.target ? NSStringFromClass([mi.target class]).UTF8String : "none";
+        std::string target =
+            appKits ? "AppKit's" : mi.target == frame ? "the frame" : mi.target ? NSStringFromClass([mi.target class]).UTF8String : "none";
         return std::string(mi.identifier.UTF8String ?: "") + " \"" + (mi.title.UTF8String ?: "") + "\" " +
                (appKits ? "AppKit's" : mi.action ? sel_getName(mi.action) : "-") + " " + target + (mi.enabled ? " on" : " off") +
                (mi.state == NSControlStateValueOn ? " ticked" : "");
@@ -875,7 +875,8 @@ int headerMenusAgree(size_t &frameCount, std::string &bad) {
                 ++menus;
                 const std::string said = menu ? itemsSaid(menu, 0, frame) : "no menu";
                 if (said != expected && bad.size() < 1500)
-                    bad += "; " + who + ", " + (control ? "a Control-click on " : "a right-click on ") + name + ": " + said + " (its ⋯ menu: " + expected + ")";
+                    bad += "; " + who + ", " + (control ? "a Control-click on " : "a right-click on ") + name + ": " + said +
+                           " (its ⋯ menu: " + expected + ")";
             }
         NSMenu *shown = menuShown(^{ [frame accessibilityPerformShowMenu]; });
         ++menus;
@@ -1253,8 +1254,8 @@ void checkEveryPanel(const std::string &when) { agreeAfter(when); }
 
 #pragma mark - The panel table
 
-// The panel table (Panels.mm): the layouts' ids, the Panels menu and the console's frames agree, and each panel shows from its Panels menu
-// item and hides again. Last, so what it opens and closes changes nothing a later check sees.
+// The panel table (PanelTable.mm): the layouts' ids, the Panels menu and the console's frames agree, and each panel shows from its Panels
+// menu item and hides again. Last among the panels' checks, so what it opens and closes changes nothing a later check sees.
 void panels() {
     NSMenu *menu = panelsMenu();
     const std::vector<std::string> &known = adif::layout::knownPanels();
@@ -1278,7 +1279,8 @@ void panels() {
     NSWindow *console = windowTitled(@"Operating Console");
     NSPopUpButton *contents = nil;
     std::function<void(NSView *)> seekChoice = [&](NSView *v) {
-        if (!contents && [v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"]) contents = (NSPopUpButton *)v;
+        if (!contents && [v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"])
+            contents = (NSPopUpButton *)v;
         for (NSView *k in v.subviews) seekChoice(k);
     };
     if (console.visible) seekChoice(console.contentView);
@@ -1316,8 +1318,8 @@ void panels() {
         NSString *second = states().at(id) ? [@"Hide " stringByAppendingString:name] : [@"Show " stringByAppendingString:name];
         NSString *onTitle = was ? second : first, *offTitle = was ? first : second;
         bool on = was ? secondShows : firstShows, off = was ? firstShows : secondShows;
-        if (![onTitle isEqualToString:[@"Hide " stringByAppendingString:name]] || ![offTitle isEqualToString:[@"Show " stringByAppendingString:name]] ||
-            !on || off)
+        if (![onTitle isEqualToString:[@"Hide " stringByAppendingString:name]] ||
+            ![offTitle isEqualToString:[@"Show " stringByAppendingString:name]] || !on || off)
             bad += " " + id + " (" + onTitle.UTF8String + ", " + offTitle.UTF8String + ", window " + (on ? "shown" : "not shown") + " then " +
                    (off ? "shown" : "hidden") + ");";
         for (const auto &[other, shows] : before)  // another it opened: as it was
@@ -1330,7 +1332,7 @@ void panels() {
     // key window only when a control in it needs the keyboard or its title bar is clicked, so a click on it leaves the keyboard where it
     // was; one people type in is a normal window, key when clicked. A click can't show the difference here: the harness's application
     // is never active, and AppKit makes no window key for a click in an inactive application's window, whatever the property says; so
-    // the property is checked, and the clicks are the owner's by hand.
+    // the property is checked, and the clicks are left to a check by hand.
     bad.clear();
     std::string keyOnly, normal;
     for (const auto &[id, mi] : entries()) {
@@ -1510,8 +1512,8 @@ void commands() {
 
     // The Map's commands (MapCommands.mm): from the menu bar's Interactive Map, each enabled while the Map shows and acting on it
     // wherever it is; in a console frame, More's actions from its ⋯ menu too, the same commands. Each followed by the check, and by
-    // one that it did what it says: Focus Map, the panes' Show and Hide, the toolbar's, a workflow, Find on Map, Copy Map, Save View…, Export PNG…,
-    // Map Display…, Space Weather…, the watch list's alerts, the opportunities, the list's rows and Center on Selection.
+    // one that it did what it says: Focus Map, the panes' Show and Hide, the toolbar's, a workflow, Find on Map, Copy Map, Save View…,
+    // Export PNG…, Map Display…, Space Weather…, the watch list's alerts, the opportunities, the list's rows and Center on Selection.
     std::string commandsSaid;
     auto mapCommands = [&](const std::string &where, NSView *frame) {
         std::string bad;
@@ -1525,7 +1527,8 @@ void commands() {
             menus.push_back(frame);
             std::string ids;
             for (NSMenuItem *mi in headerOf(frame).actions.menu.itemArray)
-                if ([mi.identifier hasPrefix:@"map.command."]) ids += std::string(ids.empty() ? "" : " ") + mi.identifier.UTF8String + (mi.enabled ? "" : " (off)");
+                if ([mi.identifier hasPrefix:@"map.command."])
+                    ids += std::string(ids.empty() ? "" : " ") + mi.identifier.UTF8String + (mi.enabled ? "" : " (off)");
             note(ids == "map.command.find map.command.focus map.command.saveview map.command.copy map.command.export",
                  "the ⋯ menu's Map commands: " + ids);
         }
@@ -1597,7 +1600,8 @@ void commands() {
             for (int k = 0; k < 2; ++k) {
                 const bool was = t.visible;
                 NSString *title = mapCommand(@"map.command.toolbar").title;
-                note([title isEqualToString:was ? @"Hide Toolbar" : @"Show Toolbar"], std::string("the toolbar's command titled ") + title.UTF8String);
+                note([title isEqualToString:was ? @"Hide Toolbar" : @"Show Toolbar"],
+                     std::string("the toolbar's command titled ") + title.UTF8String);
                 note(chooseMapCommand(@"map.command.toolbar"), "Show Toolbar not enabled");
                 agreeAfter(std::string("the menu bar's ") + title.UTF8String + where);
                 note(t.visible == !was, std::string(title.UTF8String) + " didn't");
@@ -1868,7 +1872,7 @@ void commands() {
 
     // A frame's other commands: Add Tab (a panel not shown, and one from another frame), a tab chosen, Move to Its Own Frame, Split
     // Right and Split Down, Side by Side and One Above the Other, Move Frame to each edge; its menu of what it shows (a panel not shown,
-    // one in another frame, Empty); a frame dragged onto another (its middle, its header, near its edge); Escape in a tool's frame.
+    // one in another frame, Empty); a frame dragged onto another (its middle, its header, near its edge); Escape in the Log Table's frame.
     act(frameWith("QSO"), @"frame.actions.addtab", @"Clocks");
     agreeAfter("the ⋯ menu's Add Tab, Clocks not shown");
     act(frameWith("Clocks"), @"frame.actions.addtab", @"Log Table");
@@ -1895,9 +1899,11 @@ void commands() {
     }
     {  // The language changed with the console open (Nextpad++'s, which the plugin follows, and back): every frame's ⋯ menu, its
        // header's context menu and its header's names, tooltips and menu of what it shows in German at once, with no restart; then English.
-        NSData *data = [NSData dataWithContentsOfFile:[[@(argv[1]) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"lang/de.json"]];
+        NSData *data =
+            [NSData dataWithContentsOfFile:[[@(argv[1]) stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"lang/de.json"]];
         NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-        NSDictionary *german = [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+        NSDictionary *german =
+            [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
         auto language = [](const char *code) {
             if (code) setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
             else unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
@@ -1916,9 +1922,9 @@ void commands() {
               looked, frames().size(), before.empty() ? ": as English" : before.c_str(), inGerman.empty() ? ": as its table" : inGerman.c_str(),
               after.empty() ? ": as English" : after.c_str());
     }
-    {  // Each panel's own window titled by its entry in the language chosen, and its frame with it while docked: Nextpad++'s language
-       // changed to each of the five tables' in turn, then back to English, with no restart (the panels' windows made by panels(); the
-       // console open, some panels docked, the others' windows shown or not).
+    {  // Each panel's own window titled by its entry in the language chosen, and its frame with it while it is in the console: Nextpad++'s
+       // language changed to each of the five tables' in turn, then back to English, with no restart (the panels' windows made by
+       // panels(); the console open, some panels in it, the others' windows shown or not).
         auto language = [](const char *code) {
             if (code) setenv("ADIFLINT_TEST_HOST_LANGUAGE", code, 1);
             else unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
@@ -1933,7 +1939,8 @@ void commands() {
             if (code) {
                 NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingFormat:@"/%s.json", code]];
                 NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-                if ([json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class]) strings = json[@"strings"], ++tables;
+                if ([json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class])
+                    strings = json[@"strings"], ++tables;
             }
             language(code);
             NSString *map = names.count("map") ? @(names.at("map").c_str()) : @"";
@@ -2152,8 +2159,9 @@ void commands() {
     if (styleNow() != styleWas) style(styleWas.empty() ? @"No Style" : @(styleWas.c_str()));
     if (arrangeOn() != arrangeWas) style(@"Arrange Panels");
     settle();
-    CHECK(states() == found && mapState(toggles[0]) == panesWere[0] && mapState(toggles[1]) == panesWere[1] && mapState(toggles[2]) == panesWere[2] &&
-              styleNow() == styleWas && arrangeOn() == arrangeWas && (!workflow || workflow.selectedSegment == workflowWas),
+    CHECK(states() == found && mapState(toggles[0]) == panesWere[0] && mapState(toggles[1]) == panesWere[1] &&
+              mapState(toggles[2]) == panesWere[2] && styleNow() == styleWas && arrangeOn() == arrangeWas &&
+              (!workflow || workflow.selectedSegment == workflowWas),
           "the commands: each panel left as it was found, the Map's panes, its operating style (%s), Arrange Panels (%s) and its workflow too",
           styleWas.empty() ? "none" : styleWas.c_str(), arrangeWas ? "on" : "off");
     std::string unrun;
@@ -2175,8 +2183,8 @@ void commands() {
 
     // The panel table's titles (docs/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
     // above, each place that names a panel said its Panels menu item's name, and each entry was seen named so in its window, a frame's
-    // menu and Console Layout Options; the console's toolbar named the panels the Map's names. In the other languages, titles() (the
-    // language report's run).
+    // menu and Console Layout Options; the console's toolbar named the panels the Map's More ▸ Panels names. In the other languages,
+    // titles() (the language report's run).
     std::string buttons, consoleButtons, unnamed = unseenTitles(gTitles, buttons, consoleButtons);
     CHECK(gTitles.times > 0 && !gTitles.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles: after each of %d commands, every entry named as its Panels menu item names it in its window, the "
@@ -2219,7 +2227,8 @@ void titles() {
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
           "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
           "%s, and their tooltips), in the Social layout (%zu entries, %zu frames; %d said another%s%s)",
-          language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(), unnamed.c_str());
+          language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(),
+          unnamed.c_str());
 }
 
 }  // namespace paneltable

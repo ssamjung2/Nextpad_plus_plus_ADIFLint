@@ -1,13 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' checks: New QSO's aids in their own panel, on a log of its own, in Social and Portable: your QSOs before and their
-// notes, suggestions (Skip, Note, Dismiss), the scripts filled from New QSO with Copy and Dismiss, the menu's options, Prompt Style's
-// layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver. The panel high enough for every block: how much it
-// shows at each height is OperatingAidsPanel.mm's.
+// Operating Aids' checks: the aids for New QSO's contact in their own panel, on a log of its own, in Social, Contest, Portable and
+// Chasing: your QSOs before and their notes, suggestions (Skip, Note, Dismiss), the scripts filled from New QSO with Copy and Dismiss,
+// Station Facts, the menu's options, Prompt Style's layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver.
+// The panel is high enough for every block: how much it shows at each height is OperatingAidsPanel.mm's.
 //
-// Needs:    the Map section's checks before it, every surface's (the Map's spots, for Portable's and Chasing's aids, and its
-//           operating styles, which the aids follow; New QSO as the console's checks leave it), and with them Activations' station
-//           profiles (the scripts' facts).
+// Needs:    every part before it of the Interactive Map, Map Display, the Operating Console and Clocks: the Map's spots and operating
+//           styles, which the aids follow; New QSO as the console leaves it; through them, Activations' station profiles (the
+//           scripts' facts).
+// Never:    the general pasteboard (Copy goes to the run's own, gClipboard); the network (Portable's spots ask an empty folder of the
+//           run's own in place of the fixtures).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -18,8 +21,7 @@ using namespace interactivemap;
 
 #pragma mark - Operating Aids
 
-// Operating Aids (Stage 3): New QSO's strip in Social and Portable, on a log of its own (NOTES
-// among its fields; K1ABC worked before with notes; one QSO uploaded to QRZ.com, one not).
+// The aids' log: NOTES among its fields; K1ABC worked before, with notes, and uploaded to QRZ.com; W9XY not uploaded.
 void aids() {
     if (!styleBar) return;
     std::string wasDoc = H.doc, wasPath = H.path;
@@ -144,8 +146,8 @@ void aids() {
     std::string noted = noteRow >= 0 ? text(row(noteRow)) : "";
     press(named(@"note", noteRow));
     std::string notes = qsoControl(aw, @"NOTES").stringValue.UTF8String;
-    CHECK(noteRow >= 0 && notes.size() > 2 && notes.back() == ' ' && notes.find(':') != std::string::npos && rowsSaid().find(noted) == std::string::npos &&
-              [aw.firstResponder isKindOfClass:NSTextView.class],
+    CHECK(noteRow >= 0 && notes.size() > 2 && notes.back() == ' ' && notes.find(':') != std::string::npos &&
+              rowsSaid().find(noted) == std::string::npos && [aw.firstResponder isKindOfClass:NSTextView.class],
           "Note: \"%s\" in NOTES to finish, the caret there; %s not suggested again", notes.c_str(), noted.c_str());
     s0 = firstSuggestion();
     std::string dismissedText = text(row(s0));
@@ -163,8 +165,8 @@ void aids() {
     option(@"Station and antenna");
     CHECK(minimal && off && topicOff && iniValue("aidsLevelSocial") == "standard",
           "Options: one suggestion, none (the rest as it was), two again; a topic turned off and on (%s)", iniValue("aidsTopicsOffSocial").c_str());
-    CHECK(optionsItem(@"Work and projects").first && [optionsItem(@"Work and projects").first itemAtIndex:optionsItem(@"Work and projects").second].state ==
-                                                          NSControlStateValueOff &&
+    CHECK(optionsItem(@"Work and projects").first &&
+              [optionsItem(@"Work and projects").first itemAtIndex:optionsItem(@"Work and projects").second].state == NSControlStateValueOff &&
               optionsItem(@"Good practice").first,
           "Options: work and projects (and stage of life) off until turned on; good practice a topic");
     option(@"Bring Back Dismissed");
@@ -297,7 +299,8 @@ void aids() {
         option(@"Medium");
         option(@"Status Display");
         [pw.contentView layoutSubtreeIfNeeded];
-        bool display = ((NSStackView *)av).edgeInsets.top == 8 && !has(av, @"ADIFAidCard") && overlaps(pw.contentView) == 0;  // the block drawn round them
+        // The Status Display: the block drawn round the lines (its inset), no cards.
+        bool display = ((NSStackView *)av).edgeInsets.top == 8 && !has(av, @"ADIFAidCard") && overlaps(pw.contentView) == 0;
         option(@"Green");
         snapshot(pw, "aids-display");
         CHECK(large && cards && mono && display && iniValue("aidsLayout") == "display" && iniValue("aidsFont") == "monospaced" &&
@@ -540,7 +543,7 @@ void aids() {
     run("Offline Mode");
     H.modified = false;
     styleMenu(@"chasing");
-    {  // Chasing (Stage 4): the spots ranked as opportunities, each explained; Next in the aids, the Map's button and keys; on after a QSO
+    {  // Chasing: the spots ranked as opportunities, each explained; Next in the aids, the Map's button and keys; on after a QSO
         wfBar.selectedSegment = 1;  // Live, all spots: several opportunities to step through (DX Chase keeps one here)
         [wfBar sendAction:wfBar.action to:wfBar.target];
         pump(0.3);
