@@ -624,9 +624,7 @@ CIContext *nightContext() {
         _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does
         [self drawNight:^{
             if (layer != PictureLayer::Map) return [self drawParts:layer];
-            for (PictureLayer l : {PictureLayer::Map, PictureLayer::Sky, PictureLayer::Lines, PictureLayer::SpotLines, PictureLayer::Markers,
-                                   PictureLayer::Live, PictureLayer::Selection, PictureLayer::InHand})
-                if (l == PictureLayer::Map || ![self pictureLayerView:l].hidden) [self drawParts:l];
+            [self drawShownParts:layerBit(PictureLayer::Map) | kDrawnByMapAtNight];
         }
                    over:layer != PictureLayer::Map];
         _drawingOne = was;
@@ -648,21 +646,24 @@ CIContext *nightContext() {
 // (their translucent fills over the map layer's).
 - (void)drawPicture:(NSRect)dirty {
     MAP_INTERVAL("drawRect");
-    auto parts = ^(PictureLayers layers) {
-        for (const PictureLayerSpec &spec : pictureLayers())
-            if ((layers & layerBit(spec.layer)) && (spec.layer == PictureLayer::Map || ![self pictureLayerView:spec.layer].hidden))
-                [self drawParts:spec.layer];
-    };
     BOOL was = _drawingOne;
     _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does
     if (paletteAt(_look.palette).night) {
-        [self drawNight:^{ parts(kFrameLayers); } over:NO];
+        [self drawNight:^{ [self drawShownParts:kFrameLayers]; } over:NO];
         for (PictureLayer l : {PictureLayer::Hover, PictureLayer::Chrome})
-            if (![self pictureLayerView:l].hidden) [self drawNight:^{ parts(layerBit(l)); } over:YES];
+            if (![self pictureLayerView:l].hidden) [self drawNight:^{ [self drawShownParts:layerBit(l)]; } over:YES];
     } else {
-        parts(kAllPictureLayers);
+        [self drawShownParts:kAllPictureLayers];
     }
     _drawingOne = was;
+}
+
+// The parts of `layers` the view shows, bottom first by the table: the map layer's always (it holds the base map), a hidden layer's
+// not (hover's and the selection's with nothing lit would draw every part again, unlit).
+- (void)drawShownParts:(PictureLayers)layers {
+    for (const PictureLayerSpec &spec : pictureLayers())
+        if ((layers & layerBit(spec.layer)) && (spec.layer == PictureLayer::Map || ![self pictureLayerView:spec.layer].hidden))
+            [self drawParts:spec.layer];
 }
 
 // Through a parent and in an exported PNG by Night, which the screen's filters don't reach: `draw` drawn off screen as by day, in the

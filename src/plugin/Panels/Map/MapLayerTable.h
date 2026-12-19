@@ -216,16 +216,6 @@ constexpr PictureLayers kAllPictureLayers = (1u << kPictureLayerCount) - 1;
 /// them while its pictures hold the zoom), moved and scaled by the marks' mover until the gesture's end or a pause (the marks: what is
 /// drawn on the map; hidden on the globe, and past twice their scale), or not at all (above the picture's frame).
 enum class Follows : uint8_t { None, Drawn, Moved };
-/// The surface's layers and the marks', and both: the picture frame's.
-constexpr PictureLayers kSurfaceLayers = layerBit(PictureLayer::Ground) | layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
-constexpr PictureLayers kMarksLayers = layerBit(PictureLayer::Lines) | layerBit(PictureLayer::SpotLines) | layerBit(PictureLayer::Markers) |
-                                       layerBit(PictureLayer::Live) | layerBit(PictureLayer::Selection) | layerBit(PictureLayer::InHand);
-constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
-
-/// The layers the globe's turn draws into its pictures (MapTurn.mm): what lies on the surface and turns with it (the ground's base map
-/// is the map layer's there). The marks (the lines, the markers, the spots, the selection, the contact in hand) are hidden while the
-/// globe turns, and drawn at the gesture's end.
-constexpr PictureLayers kTurnedLayers = layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
 
 /// What changes the picture. Each layer shows some of these; a change marks those layers.
 enum PictureChange : uint32_t {
@@ -245,14 +235,16 @@ enum PictureChange : uint32_t {
     kChangeInHand = 1u << 12,      // the contact in hand: its call, its place
 };
 
-/// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, and
-/// which of the sidebar's layers (MapLayerId) it draws.
+/// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, which
+/// of the sidebar's layers (MapLayerId) it draws, and which others' boxes it reads (what it draws keeps clear of theirs): a change of
+/// those layers' boxes marks it (lookChanges).
 struct PictureLayerSpec {
     PictureLayer layer;
     const char *name;
     Follows follows;
     uint32_t shows;
     std::array<bool, kLayerCount> draws;  // by MapLayerId
+    std::array<bool, kLayerCount> reads;  // by MapLayerId
 };
 
 namespace layertable {
@@ -264,43 +256,84 @@ constexpr std::array<bool, kLayerCount> drawing(std::initializer_list<MapLayerId
 }  // namespace layertable
 
 /// The table, bottom first: what each layer draws (MapPicture.mm's drawing, by the parts' methods) and what makes it stale.
-inline const std::array<PictureLayerSpec, kPictureLayerCount> &pictureLayers() {
-    using namespace layertable;
-    static const std::array<PictureLayerSpec, kPictureLayerCount> table = {{
-        // The base map (drawBase) over the view and a margin round it, placed for a pan by whole pixels; at rest Map covers it (or,
-        // with the terrain, draws none of it).
-        {PictureLayer::Ground, "ground", Follows::Drawn, kChangeView | kChangeDetail, drawing({})},
-        // The base map, Map Detail, the grid, the worked entities' land and areas, the overlays and their names, IOTA's boxes.
-        {PictureLayer::Map, "map", Follows::Drawn, kChangeView | kChangeLog | kChangeDetail,
-         drawing({kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerIota})},
-        // Day and night and the grey line, the aurora, the spots' heat.
-        {PictureLayer::Sky, "sky", Follows::Drawn, kChangeView | kChangeSpots | kChangeClock | kChangeSunAt, drawing({kLayerSpots})},
-        // The cities and their names (and the counties' names after them), the lines to contacts.
-        {PictureLayer::Lines, "lines", Follows::Moved, kChangeView | kChangeLog | kChangeDetail, drawing({kLayerCities, kLayerCounties})},
-        // The lines from the stations that heard the spots.
-        {PictureLayer::SpotLines, "spotlines", Follows::Moved, kChangeView | kChangeLog | kChangeSpots, drawing({kLayerSpots})},
-        // The worked squares and the grid's names, the parks (outlines, badges, labels), the distance rings, the DXCC dots, the
-        // contacts, the programs' references.
-        {PictureLayer::Markers, "markers", Follows::Moved, kChangeView | kChangeLog | kChangeParks,
-         drawing({kLayerSquares, kLayerCountries, kLayerPota})},
-        // The beacons, the spotters, the spots and their labels (the chosen spot's always), your station.
-        {PictureLayer::Live, "live", Follows::Moved, kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeChosenSpot,
-         drawing({kLayerSpots})},
-        // What is chosen, picked out, its path from home, its square, the spotlight, its halo; a search's find.
-        {PictureLayer::Selection, "selection", Follows::Moved,
-         kChangeView | kChangeLog | kChangeSpots | kChangeSelection | kChangeParks | kChangeDetail | kChangeChrome, drawing({})},
-        // The contact in hand: its ring and its call, over every other mark.
-        {PictureLayer::InHand, "inhand", Follows::Moved, kChangeView | kChangeInHand, drawing({kLayerInHand})},
-        // What is under the pointer, picked out (hidden during a gesture).
-        {PictureLayer::Hover, "hover", Follows::None, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
-         drawing({})},
-        // The spot rate, the legend, the information box, the scale bar, the credit line.
-        {PictureLayer::Chrome, "chrome", Follows::None,
-         kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeSunAt | kChangeParks | kChangeDetail | kChangeChrome,
-         drawing({})},
-    }};
-    return table;
+inline constexpr std::array<PictureLayerSpec, kPictureLayerCount> kPictureLayerTable = {{
+    // The base map (drawBase) over the view and a margin round it, placed for a pan by whole pixels; at rest Map covers it (or, with
+    // the terrain, draws none of it).
+    {PictureLayer::Ground, "ground", Follows::Drawn, kChangeView | kChangeDetail, layertable::drawing({}), {}},
+    // The base map, Map Detail, the grid, the worked entities' land and areas, the overlays and their names, IOTA's boxes. The
+    // counties' names wait for the cities' names (MapLayers.mm, countiesAfterCities).
+    {PictureLayer::Map, "map", Follows::Drawn, kChangeView | kChangeLog | kChangeDetail,
+     layertable::drawing({kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerIota}),
+     layertable::drawing({kLayerCities})},
+    // Day and night and the grey line, the aurora, the spots' heat.
+    {PictureLayer::Sky, "sky", Follows::Drawn, kChangeView | kChangeSpots | kChangeClock | kChangeSunAt, layertable::drawing({kLayerSpots}), {}},
+    // The cities and their names (and the counties' names after them), the lines to contacts.
+    {PictureLayer::Lines, "lines", Follows::Moved, kChangeView | kChangeLog | kChangeDetail, layertable::drawing({kLayerCities, kLayerCounties}),
+     {}},
+    // The lines from the stations that heard the spots.
+    {PictureLayer::SpotLines, "spotlines", Follows::Moved, kChangeView | kChangeLog | kChangeSpots, layertable::drawing({kLayerSpots}), {}},
+    // The worked squares and the grid's names, the parks (outlines, badges, labels), the distance rings, the DXCC dots, the contacts,
+    // the programs' references.
+    {PictureLayer::Markers, "markers", Follows::Moved, kChangeView | kChangeLog | kChangeParks,
+     layertable::drawing({kLayerSquares, kLayerCountries, kLayerPota}), {}},
+    // The beacons, the spotters, the spots and their labels (the chosen spot's always), your station. The spots' labels keep clear of
+    // the cities' names.
+    {PictureLayer::Live, "live", Follows::Moved, kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeChosenSpot,
+     layertable::drawing({kLayerSpots}), layertable::drawing({kLayerCities})},
+    // What is chosen, picked out, its path from home, its square, the spotlight, its halo; a search's find.
+    {PictureLayer::Selection, "selection", Follows::Moved,
+     kChangeView | kChangeLog | kChangeSpots | kChangeSelection | kChangeParks | kChangeDetail | kChangeChrome, layertable::drawing({}), {}},
+    // The contact in hand: its ring and its call, over every other mark.
+    {PictureLayer::InHand, "inhand", Follows::Moved, kChangeView | kChangeInHand, layertable::drawing({kLayerInHand}), {}},
+    // What is under the pointer, picked out (hidden during a gesture).
+    {PictureLayer::Hover, "hover", Follows::None, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
+     layertable::drawing({}), {}},
+    // The spot rate, the legend, the information box, the scale bar, the credit line.
+    {PictureLayer::Chrome, "chrome", Follows::None,
+     kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeSunAt | kChangeParks | kChangeDetail | kChangeChrome,
+     layertable::drawing({}), {}},
+}};
+constexpr const std::array<PictureLayerSpec, kPictureLayerCount> &pictureLayers() { return kPictureLayerTable; }
+
+namespace layertable {
+// Whether each entry is at its layer's place: code takes a layer's entry by its number.
+constexpr bool inOrder() {
+    for (size_t i = 0; i < kPictureLayerCount; ++i)
+        if ((size_t)kPictureLayerTable[i].layer != i) return false;
+    return true;
 }
+// The layers that follow a gesture as `f` says.
+constexpr PictureLayers following(Follows f) {
+    PictureLayers out = 0;
+    for (const PictureLayerSpec &s : kPictureLayerTable)
+        if (s.follows == f) out |= layerBit(s.layer);
+    return out;
+}
+// Whether every layer of `low` lies below every layer of `high`.
+constexpr bool below(PictureLayers low, PictureLayers high) {
+    for (size_t i = 0; i < kPictureLayerCount; ++i)
+        for (size_t j = 0; j <= i; ++j)
+            if ((low & layerBit((PictureLayer)i)) && (high & layerBit((PictureLayer)j))) return false;
+    return true;
+}
+}  // namespace layertable
+static_assert(layertable::inOrder(), "the picture layers' table is in PictureLayer's order");
+
+/// The surface's layers and the marks', and both: the picture frame's (each by its entry's `follows`).
+constexpr PictureLayers kSurfaceLayers = layertable::following(Follows::Drawn);
+constexpr PictureLayers kMarksLayers = layertable::following(Follows::Moved);
+constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
+// makeLayers puts the surface's views below the marks' mover, and the views that follow no gesture above the frame; the Night path
+// draws the frame's layers bottom first into one picture. Both need the table's order to agree.
+static_assert(layertable::below(kSurfaceLayers, kMarksLayers) && layertable::below(kFrameLayers, layertable::following(Follows::None)),
+              "the surface lies below the marks, and the picture's frame below the layers that follow no gesture");
+static_assert(kSurfaceLayers & layerBit(PictureLayer::Ground), "the ground is the surface's (placed by placeGround during a pan)");
+
+/// The layers the globe's turn draws into its pictures (MapTurn.mm): what lies on the surface and turns with it (the ground's base map
+/// is the map layer's there). The marks (the lines, the markers, the spots, the selection, the contact in hand) are hidden while the
+/// globe turns, and drawn at the gesture's end.
+constexpr PictureLayers kTurnedLayers = layerBit(PictureLayer::Map) | layerBit(PictureLayer::Sky);
+static_assert((kTurnedLayers & ~kSurfaceLayers) == 0, "the globe's turn draws only the surface's layers");
 
 /// The layers that show any of `changes`.
 inline PictureLayers layersShowing(uint32_t changes) {
@@ -310,50 +343,53 @@ inline PictureLayers layersShowing(uint32_t changes) {
     return out;
 }
 
+// A field added to the look changes its size: name it in the entry below of each layer that draws from it, then set the size here.
+// (The same on both of the Mac's 64-bit architectures, as libc++'s set is.)
+static_assert(sizeof(ADIFMapLook) == 176, "a new field of ADIFMapLook: add it to lookChanges for the layers that draw from it");
+
 /// The look's fields each layer draws from: a change of the look marks the layers whose fields changed. Hover, the selection and
 /// the chrome draw from nearly all of it (their items as the layers below draw them; the legend says what every field shows) and
 /// are cheap: any change marks them.
 inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
-    auto layers = [](const ADIFMapLook &l, std::initializer_list<MapLayerId> ids) {
-        uint32_t bits = 0;
-        for (MapLayerId id : ids) bits = bits << 3 | (uint32_t)l[id].show << 2 | (uint32_t)l[id].overlay << 1 | (uint32_t)l[id].labels;
-        return bits;
-    };
     auto ground = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.terrain); };
-    auto map = [&](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.terrain, l.textScale, l.reference, l.colorBy, l.areaShade, l.hatch,
-                               layers(l, {kLayerSquares, kLayerCountries, kLayerStates, kLayerCounties, kLayerCq, kLayerItu, kLayerIota,
-                                          kLayerCities}));
+    auto map = [](const ADIFMapLook &l) {
+        return std::make_tuple(l.palette, l.terrain, l.textScale, l.reference, l.colorBy, l.areaShade, l.hatch);
     };
-    auto sky = [&](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.dayNight, l.greyLine, l.sunTime, l.aurora, l.spotHeat, layers(l, {kLayerSpots}));
+    auto sky = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.dayNight, l.greyLine, l.sunTime, l.aurora, l.spotHeat); };
+    auto lines = [](const ADIFMapLook &l) {
+        return std::make_tuple(l.palette, l.textScale, l.reference, l.paths, l.colorBy, l.lineStyle, l.lineWidth, l.lineOpacity, l.arcs);
     };
-    auto lines = [&](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.textScale, l.reference, l.paths, l.colorBy, l.lineStyle, l.lineWidth, l.lineOpacity, l.arcs,
-                               layers(l, {kLayerCities, kLayerCounties}));
-    };
-    auto spotLines = [&](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.colorBy, l.spotLines, l.spotFade, l.arcs, layers(l, {kLayerSpots}));
-    };
-    auto markers = [&](const ADIFMapLook &l) {
+    auto spotLines = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.colorBy, l.spotLines, l.spotFade, l.arcs); };
+    auto markers = [](const ADIFMapLook &l) {
         return std::make_tuple(l.palette, l.textScale, l.reference, l.colorBy, l.shape, l.fill, l.contact, l.marker, l.hatch, l.rings,
-                               l.parkOutlineOnly, layers(l, {kLayerSquares, kLayerCountries, kLayerPota}));
+                               l.parkOutlineOnly);
     };
-    auto live = [&](const ADIFMapLook &l) {
+    auto live = [](const ADIFMapLook &l) {
         return std::make_tuple(l.palette, l.textScale, l.colorBy, l.marker, l.mine, l.beacons, l.spotters, l.spotFade, l.spotLabel.mode,
-                               l.spotLabel.khz, l.spotLabel.age, l.spotLabel.snr, l.spotLabel.time,
-                               layers(l, {kLayerSpots, kLayerCities}));  // the cities' names: the spots' labels keep clear of them
+                               l.spotLabel.khz, l.spotLabel.age, l.spotLabel.snr, l.spotLabel.time);
     };
-    auto inHand = [&](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker, layers(l, {kLayerInHand})); };
+    auto inHand = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker); };
+    // The boxes of the sidebar's layers an entry draws or reads differ between the two looks.
+    auto boxesDiffer = [&](PictureLayer p) {
+        const PictureLayerSpec &s = pictureLayers()[(size_t)p];
+        for (size_t id = 0; id < kLayerCount; ++id)
+            if ((s.draws[id] || s.reads[id]) && (a.layer[id].show != b.layer[id].show || a.layer[id].overlay != b.layer[id].overlay ||
+                                                 a.layer[id].labels != b.layer[id].labels))
+                return true;
+        return false;
+    };
     PictureLayers out = layerBit(PictureLayer::Selection) | layerBit(PictureLayer::Hover) | layerBit(PictureLayer::Chrome);
-    if (ground(a) != ground(b)) out |= layerBit(PictureLayer::Ground);
-    if (map(a) != map(b)) out |= layerBit(PictureLayer::Map);
-    if (sky(a) != sky(b)) out |= layerBit(PictureLayer::Sky);
-    if (lines(a) != lines(b)) out |= layerBit(PictureLayer::Lines);
-    if (spotLines(a) != spotLines(b)) out |= layerBit(PictureLayer::SpotLines);
-    if (markers(a) != markers(b)) out |= layerBit(PictureLayer::Markers);
-    if (live(a) != live(b)) out |= layerBit(PictureLayer::Live);
-    if (inHand(a) != inHand(b)) out |= layerBit(PictureLayer::InHand);
+    auto mark = [&](PictureLayer p, bool fieldsDiffer) {
+        if (fieldsDiffer || boxesDiffer(p)) out |= layerBit(p);
+    };
+    mark(PictureLayer::Ground, ground(a) != ground(b));
+    mark(PictureLayer::Map, map(a) != map(b));
+    mark(PictureLayer::Sky, sky(a) != sky(b));
+    mark(PictureLayer::Lines, lines(a) != lines(b));
+    mark(PictureLayer::SpotLines, spotLines(a) != spotLines(b));
+    mark(PictureLayer::Markers, markers(a) != markers(b));
+    mark(PictureLayer::Live, live(a) != live(b));
+    mark(PictureLayer::InHand, inHand(a) != inHand(b));
     return out;
 }
 
