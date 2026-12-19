@@ -150,8 +150,8 @@ void placeParts(NSView *root, const MapHeader &header, NSView *body, NSView *foo
 // a pane below its least, and as short as the header's rows, the panes and the footer need at that width (the filter bar wraps
 // when narrow: asked of the layout, before the window first shows). The toolbar's items that have no room go into its overflow
 // menu (AppKit's). Whatever needs more width than the panes (the filter bar's widest group, which doesn't wrap within) holds the
-// window wider through its constraints. In a console frame the Map's root keeps the same least width (MapToolbar.mm), the frame
-// scrolling.
+// window wider through its constraints. In a console frame the Map's root is as wide as the panes at their sizes (MapToolbar.mm),
+// the frame scrolling.
 void fitLeastSize(NSView *root) {
     NSWindow *window = mw.host.window;
     NSRect was = window.frame;

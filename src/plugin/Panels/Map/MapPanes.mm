@@ -78,6 +78,7 @@ void moved(NSSplitView *sv) {
     if (sv == mw.bodySplit && !sidebarItem.collapsed) settings::mapSidebarWidth.setRounded(sizeOf(0));
     if (sv == mw.bodySplit && !selectedItem.collapsed) settings::mapSelectedWidth.setRounded(sizeOf(2));
     if (sv == mw.middleSplit && !listItem.collapsed) settings::mapListHeight.setRounded(sizeOf(1));
+    if (sv == mw.bodySplit) fitFrameLeast();  // in a frame, the root as wide as the panes now are
 }
 
 // A resize told by a split view, other than the person's drag: the window's or the frame's size (a smaller one squeezes the panes
@@ -386,6 +387,10 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
 NSSize panesLeastSize() {
     return NSMakeSize(leastSidebar + kMapLeastWidth + kSelectedLeast + 2 * mw.bodySplit.dividerThickness,
                       kMapLeastHeight + kListLeast + mw.middleSplit.dividerThickness);
+}
+
+CGFloat panesKeptWidth() {
+    return keptSidebar() + kMapLeastWidth + keptSelected() + 2 * mw.bodySplit.dividerThickness;
 }
 
 #pragma mark - The panes' cards and columns

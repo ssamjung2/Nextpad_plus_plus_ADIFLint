@@ -181,7 +181,7 @@ using namespace map;
 @property(nonatomic, strong) NSStackView *bar;                     // the frame's row
 @property(nonatomic, strong) NSLayoutConstraint *barClosed;        // its height nothing, in the window
 @property(nonatomic, strong) NSLayoutConstraint *barCap;           // its width what the frame shows of the Map (capRow)
-@property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root as wide as its panes need, in a frame
+@property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root as wide as its panes are kept, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
 @property(nonatomic) BOOL live;  // the toolbar's items show the controls (the Map in its own window), else their likenesses
 @property(nonatomic, copy) void (^changed)(void);  // the toolbar's items added or removed (the row follows, in a frame)
@@ -581,11 +581,11 @@ void showRow() {
     slotClosed.active = YES;
     toolbar.barClosed.active = NO;
     bar.hidden = NO;
-    // The Map at its least width in a frame, as in its own window (panesLeastSize, as fitLeastSize sets it there): a narrower frame
-    // shows its leading part and scrolls (Console.mm) rather than squeeze the map between the sidebar and the selected panel (whose
-    // widths, squeezed, would be kept); the row fits the part that shows (capRow).
-    toolbar.rootLeast.constant = ceil(panesLeastSize().width);
+    // The Map in a frame as wide as its panes at their sizes, the map at its least (panesKeptWidth; in its own window as narrow as
+    // their least, the person's to choose): a narrower frame shows its leading part and scrolls (Console.mm) rather than squeeze a
+    // pane the person sized; the row fits the part that shows (capRow).
     toolbar.rootLeast.active = YES;
+    fitFrameLeast();
     if (NSClipView *clip = bar.enclosingScrollView.contentView) {
         NSView *root = bar.superview;
         clip.postsFrameChangedNotifications = clip.postsBoundsChangedNotifications = root.postsFrameChangedNotifications = YES;
@@ -644,6 +644,11 @@ void fitRow(NSStackView *bar) {
 }
 
 }  // namespace
+
+void fitFrameLeast() {
+    if (toolbar.rootLeast.active) toolbar.rootLeast.constant = ceil(panesKeptWidth());
+}
+
 }  // namespace map
 
 /// The frame's row: an NSStackView that fits its items to its width at each layout (fitRow).

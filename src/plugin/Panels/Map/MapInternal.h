@@ -446,6 +446,10 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
 /// The least size the panes need with every pane shown: the sidebar's least, the map's 420 and the selected panel's 240 wide, with
 /// the dividers; the map's 240 and the list's 110 high.
 NSSize panesLeastSize();
+// The panes' width at the sizes they are kept at, every pane shown, the map at its least: the Map's least width in a console frame.
+CGFloat panesKeptWidth();
+// In a console frame, the Map's root held as wide as panesKeptWidth (MapToolbar.mm); none in its own window.
+void fitFrameLeast();
 /// A card of the sidebar or the selected panel (`map.group.<name>`, its header `map.section.<name>`), open or closed as the
 /// user left it (setSectionOpen keeps it), and in `mw.sectionCards` by its name.
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body);
