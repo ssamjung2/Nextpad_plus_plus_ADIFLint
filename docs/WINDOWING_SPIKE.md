@@ -2416,7 +2416,7 @@ integration, not only for faults.
     or title, `map.*` view id or toolbar item identifier.
   - **Tests:** at 047c7b9, 16 of 17 pass: `host_harness` 2,288 of 2,288, the Map never opened 97, layout versions 90,
     window frames 119 and 119, the contact on the map 129, `lang_layout` and the eleven outside the GUI; containment 577
-    of 578, the check above. `adif_tests` 2,486 (the Release build; base73's Release build gives 2,457). Snapshot base74.
+    of 578, the check above. `adif_tests` 2,590 under CTest, which passes ADIF's official test file (2,486 run without it). Snapshot base74.
 
 ## Follow-ups found on the way
 
