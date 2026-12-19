@@ -576,6 +576,23 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** `mapSectionsOpen` still names two of the sidebar's old cards, which no longer exist; taking the names
     out leaves the key unread, which `tools/check_layers.py` refuses.
   - **Build:** mark the key retired in `adif_settings.h`, as other retired keys are, and drop the names.
+- [ ] **The Map's small faults.** *(R5e, S.)*
+  - **Today:** `refresh()` in `Panels/Map/Map.mm` swallows any exception (`catch (...) {}`); `drawBeacons` in
+    `Panels/Map/MapPropagation.mm` sizes the sending beacon's call at a fixed `10 * textScale`, not the Footnote size the
+    other labels use (shown to the user today); `drawCities` can place 801 names, not 800; `countiesAfterCities` is set
+    twice; `styleChangesPopover` is never read.
+  - **Build:** catch only what `refresh()` expects, and say it; the beacon's call at the Footnote size; the bound exact;
+    the leftovers removed.
+- [ ] **The Map's tooltips name the right place.** *(R5e, S.)*
+  - **Today:** shown to the user today: "the header's QSL synced" (it is in the status bar); the place filters' "in the
+    toolbar" (the filter bar); "in the list beside it" in `Panels/Map/MapHeader.mm` and `ParkFilter.mm` (the list is
+    under the map); "No style" in `MapCommands.mm` and "No Style" in `OperatingStyles.mm`. The selected panel's "Hide
+    this panel" isn't checked against the panel.
+  - **Build:** reword them, with their translations.
+- [ ] **Cite the turn's texture limit.** *(R5e, S.)*
+  - **Today:** `Panels/Map/MapTurn.mm` keeps each of the globe's turn pictures to 16,384 pixels a side; the figure's
+    source was a working report, not Apple's.
+  - **Build:** check it against Apple's Metal feature set tables and cite them, with the date read.
 
 #### Settings and services
 
@@ -724,6 +741,10 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** `canDrawText` in `Panels/Clocks/Clocks.mm` guards against a nil font or colour, seen once; the cause
     isn't known.
   - **Build:** find where they're set without a value (a Debug assertion there), then drop the guard.
+- [ ] **A field's type in the user's language.** *(R5f, S.)*
+  - **Today:** shown to the user today: the fields you can add (`Panels/Qso/QsoFieldsWindow.mm`) show a field's type with
+    ", list" added in English.
+  - **Build:** a translated "{type}, list" string. (The ADIF type names are the specification's, and stay.)
 
 #### Core
 
@@ -773,15 +794,27 @@ the review's: S (a day or less), M (a few days), L (a week or more).
     only after another surface has built the General page); `SyncActivity.mm`'s local-file part waits a fixed time for
     Sync's first look; NewQso and Settings each fail one check in some subsets.
   - **Build:** each surface sets up what it needs, and Sync gives the harness a way to see its first look.
-- [ ] **Check messages without history.** *(R5a, R5d, S.)*
+- [ ] **Check messages without history.** *(R5a, R5d, R5f, S.)*
   - **Today:** some check messages in `tests/adif_tests.cpp` and the harness name spike steps ("base40", "base42"),
     retired words ("docked", "Monitor", "tool windows"), or the Map's toolbar buttons, which are gone
-    (`tests/harness/PanelTable.mm`).
+    (`tests/harness/PanelTable.mm`). In the Map's and New QSO's surfaces: "docked" in 38 of `PanelHosts.mm`'s messages
+    (with `editChecks("docked")` and "not docked"), "Style Options" in 10, "the Contact Map" (`NewQso.mm`, and the
+    pictures "contact-map" and "contact-map-spot"), "US states's" (`InteractiveMap/Layers.mm`), "as before" and "no
+    longer" in several, and three that put `map.scope` in the toolbar (it is in the status bar).
   - **Build:** reword them; the checks stay as they are.
 - [ ] **The tools' small faults.** *(R5a, S.)*
   - **Today:** `tools/gen_map_overlays.py` and `tools/gen_world_outline.py` work only from the repository's root (the
     other generators find it); `tools/pmtiles_dev.cpp`'s usage lists two of its four commands.
   - **Build:** both find the root; the usage lists all four.
+- [ ] **The Map's surfaces' small faults.** *(R5f, S.)*
+  - **Today:** `PanelHosts.mm`'s Map-in-console part prints `redrawn` but never checks it; `InteractiveMap/Spots.mm`
+    keeps an unused `accent`; `InteractiveMap/Parks.mm` sets `selectedSegment` twice in a row; `MapBenchmark.mm`, run
+    by hand without `ADIFLINT_BENCH_OUT`, deletes its own results.
+  - **Build:** check `redrawn` or drop it; remove the leftovers; keep the results where no folder is named.
+- [ ] **Doxygen's pedantic warnings.** *(R5e, S.)*
+  - **Today:** `-Wdocumentation-pedantic` finds unknown commands in `src/core/adif_parks.h`, `adif_tools.h` (three),
+    `adif_profiles.h` and `Foundation/PluginHost.h`.
+  - **Build:** reword them, then decide whether the build turns that warning on as well.
 
 #### Names and leftovers
 
