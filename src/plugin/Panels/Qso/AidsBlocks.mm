@@ -1,11 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' blocks, filled: what Now, Send next, Before, You might and Reference say for the contact in New QSO.
+// Operating Aids' blocks, filled: see AidsInternal.h. Its parts: what Now, Send next, Before, You might and Reference say for the
+// contact in New QSO, then the blocks put together (aidsContents), or only followed while the panel is hidden (aidsFollow).
 //
 // Decides:  nothing about which blocks show or how much of each: the core does (aids::plan), and which step is open (scripts::Steps).
 // Facts:    only what the plugin knows: the running contest, the activation's count, the Map's opportunities, this log. A contest's
 //           multipliers aren't known to it, so Now doesn't say what is new in one.
-// See also: AidsPanel.mm (the panel, its presses and its menu), UI/AidsView.h (how the lines look).
+// See:      AidsPanel.mm (the panel, its presses and its menu), UI/AidsView.h (how the lines look).
 #import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -62,7 +64,7 @@ static ADIFAidRow fact(std::string text, int severity, NSString *symbol) {
 
 #pragma mark - Now
 
-// Contest: a duplicate or not under its rule, what its exchange still needs, and which contest.
+// Contest: a duplicate or not under its rule; what of its exchange is wrong, still to copy, from the lookup or copied; which contest.
 static Rows contestFacts(const std::string &call) {
     Rows out;
     const adif::ContestSetup cs = runningcontest::setup();
@@ -97,7 +99,8 @@ static Rows contestFacts(const std::string &call) {
     return out;
 }
 
-// The activation's count: read from the whole log, so again only when the log, the activation, the day or the language changes.
+// The activation's count: read from the whole log, so again only when the log, the activation, your call, the day or the language
+// changes.
 static const std::vector<station::ActivationProgress> &activationNow(NppHandle h) {
     static adifhost::Version read;
     static std::string readFor;
@@ -244,7 +247,8 @@ static Filled sendLines(const aids::Placed &at, const std::string &none, bool ty
 // Your QSOs with them in this log: how many and the last; under it, when there is room, the newest and what you noted.
 static Filled beforeLines(const aids::Placed &at, const std::string &call) {
     Filled out;
-    ADIFAidRow &first = out.add(gAids.earlier ? fact(trp("Before: {n} QSO with {call}, the last {last}", "Before: {n} QSOs with {call}, the last {last}",
+    ADIFAidRow &first = out.add(gAids.earlier ? fact(trp("Before: {n} QSO with {call}, the last {last}",
+                                                         "Before: {n} QSOs with {call}, the last {last}",
                                                          (long long)gAids.earlier, {{"call", call}, {"last", gAids.lastQso}}),
                                                      0, @"clock.arrow.circlepath")
                                               : fact(trf("First QSO with {call} in this log", {{"call", call}}), 0, @"sparkles"));

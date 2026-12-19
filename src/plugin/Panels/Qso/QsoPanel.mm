@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The QSO panel's view: see QsoPanel.h. Its parts: the view made (the rows' scroll view, the station and Look up rows, the spot
+// boxes and the buttons, laid out), the rows and their values, the spot boxes, Look up, the station and the buttons, the time, and
+// editing and showing through its host.
 #import "Panels/Qso/QsoPanel.h"
 #import "UI/Night.h"
 #import "Windowing/PanelHost.h"
@@ -28,6 +34,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     return YES;
 }
 @end
+
+#pragma mark - The view
 
 @implementation ADIFQsoPanel {
     ADIFPanelHost *_host;  // its content's host, which shows, hides and asks, and has its window
@@ -71,7 +79,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     window.tabbingMode = NSWindowTabbingModeDisallowed;
     window.delegate = self;
     window.autorecalculatesKeyViewLoop = YES;
-    windowing::restoreFrame(window);  // now, not as it shows: its rows fit its height from here (setRows:)
+    windowing::restoreFrame(window);  // at once, not as it shows: setRows: fits its height to the rows from this frame
     // In this window or a console frame (PanelHost.h): a view of its own, which the window has while it shows.
     NSView *root = [[NSView alloc] initWithFrame:window.contentView.frame];
     _host = windowing::hostContent(window, root);
@@ -139,8 +147,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _lookup.action = @selector(lookupChanged:);
     _lookup.toolTip = T(@"Look the call up as you type and fill the fields that are still empty: country and zones from the "
                       @"call's prefix, or name, QTH, state, grid and more from a callbook (accounts in Settings)");
-    // Under the popup, what the lookup says, a fact a row: its name on the left, the fact (one line,
-    // whole in its tooltip) on the right.
+    // Under the popup, what the lookup says of itself (its notice or error), in the grid's second column; its facts are in QSO
+    // Details.
     _facts = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
     _facts.rowSpacing = 3;
     _facts.columnSpacing = 8;
@@ -178,7 +186,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _lookupRow.alignment = NSLayoutAttributeCenterY;
     _lookupRow.translatesAutoresizingMaskIntoConstraints = NO;
 
-    // Spot when logging, beside Log QSO: two boxes that stay as they are left, then what the last spots did.
+    // Spot when logging, above the buttons: the cluster's and pota.app's boxes, then the accounts' (shown while the account is on),
+    // each staying as it is left; then what the last spots did.
     _spotCluster = [NSButton checkboxWithTitle:T(@"The station, on the DX cluster") target:self action:@selector(spotChanged:)];
     _spotCluster.identifier = @"qso.spot.cluster";
     _spotPota = [NSButton checkboxWithTitle:T(@"Myself, on pota.app") target:self action:@selector(spotChanged:)];
@@ -283,6 +292,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     return _currentTime.state == NSControlStateValueOn;
 }
 
+#pragma mark - The rows
+
 - (NSInteger)indexOf:(const std::string &)name {
     for (size_t i = 0; i < _rows.size(); ++i)
         if (_rows[i].name == name) return (NSInteger)i;
@@ -343,8 +354,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _grid.rowSpacing = 6;
     _grid.columnSpacing = 8;
     _grid.rowAlignment = NSGridRowAlignmentFirstBaseline;
-    // The problems' column takes what is left of the width rather than a width of its own: at 150 it made
-    // the panel 493 wide, past the Operating Console's 420 frame (its clocks and notes cut off at the edge).
+    // The problems' column takes what is left of the width rather than a width of its own: a column 150 wide makes the panel 493
+    // wide, past the console's narrowest frame for it (420), and its notes are cut off at the edge.
     if (_grid.numberOfColumns == 3) [_grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
     [_document addSubview:_grid];
     [NSLayoutConstraint activateConstraints:@[
@@ -355,8 +366,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     ]];
     _scrollHeight.constant = MIN(520.0, 30.0 * rows.size() + 8);
     [self updateTimeEditability];
-    // Fit the window to the rows (keeping any width the user gave it). Docked, the content is in its frame in the console, and the
-    // window, hidden, keeps its own width rather than the frame's: it comes back as it was.
+    // Fit the window to the rows (keeping any width the user gave it). In the console the content is in its frame, and the window,
+    // hidden, keeps its own width rather than the frame's: it comes back as it was.
     NSView *root = _root;
     [root layoutSubtreeIfNeeded];
     NSSize fit = root.fittingSize;
@@ -408,6 +419,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 - (void)announceSummary {
     ui::announce(_summary.stringValue);
 }
+
+#pragma mark - The spot boxes
 
 - (BOOL)spotCluster {
     return _spotCluster.state == NSControlStateValueOn;
@@ -499,6 +512,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _logAfterGrid.active = _spotStatus.hidden;
     _logAfterStatus.active = !_spotStatus.hidden;
 }
+
+#pragma mark - Look up, the station and the buttons
 
 - (void)setStationSummary:(NSString *)text {
     _stationSummary.stringValue = text ?: @"";
@@ -604,7 +619,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     f.stringValue = now.length ? [NSString stringWithFormat:@"%@; %@", now, ADIFString(text)] : ADIFString(text);
     [self makeFirstResponder:f];
     NSWindow *in = _host.contentWindow;  // the window its content is in (in the console, the console's)
-    if (NSText *editor = [in fieldEditor:NO forObject:f]) editor.selectedRange = NSMakeRange(f.stringValue.length, 0);  // the caret after it, to finish
+    // The caret after it, to finish.
+    if (NSText *editor = [in fieldEditor:NO forObject:f]) editor.selectedRange = NSMakeRange(f.stringValue.length, 0);
     if (self.onChange) self.onChange();
 }
 
@@ -627,7 +643,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _target.stringValue = [T(@"Logging to: ") stringByAppendingString:ADIFString(documentName)];
 }
 
-// ── Time ────────────────────────────────────────────────────────────────────
+#pragma mark - The time
 
 - (void)refreshTime {
     std::time_t now = std::time(nullptr);
@@ -668,7 +684,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     if (self.onChange) self.onChange();
 }
 
-// ── Editing ─────────────────────────────────────────────────────────────────
+#pragma mark - Editing and showing
 
 - (void)controlTextDidChange:(NSNotification *)notification {
     if (self.onChange) self.onChange();

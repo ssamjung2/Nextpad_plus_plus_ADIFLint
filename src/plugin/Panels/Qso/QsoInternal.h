@@ -1,4 +1,8 @@
-// What New QSO's two files share: its state and the calls only they make (Operating Aids read some of them: AidsInternal.h).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What New QSO's files share (NewQso.mm, QsoLookup.mm): its state, and the calls only they make. Operating Aids read some of it
+// (AidsInternal.h). The other folders use NewQso.h.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -21,63 +25,78 @@
 
 namespace newqso {
 
-// New QSO's state: Panels/Qso/*.mm.
+/// New QSO's state, one for the plugin (gNewQso).
 struct NewQsoState {
-    std::string qsoTargetLine;  // what New QSO says it is logging to, for the layout's status bar
-    adif::FieldList qsoSpotFields;          // New QSO's fields at its last check, for its spot boxes
+    /// What New QSO says it is logging to, for the console's status line.
+    std::string qsoTargetLine;
+    /// New QSO's fields at its last check, for its spot boxes when the cluster or the accounts change.
+    adif::FieldList qsoSpotFields;
 
-    // New QSO window
+    /// The panel's view; nil until New QSO is first opened.
     ADIFQsoPanel *qso = nil;
+    /// The New QSO Fields window; nil until Fields... is first pressed.
     ADIFQsoFieldsWindow *qsoFieldsPanel = nil;
-    std::vector<adif::QsoField> qsoFields;  // the rows, with which ones carry over
-    std::string qsoMode;                    // MODE at the last check, to follow mode changes
+    /// The rows, with which ones carry over to the next contact.
+    std::vector<adif::QsoField> qsoFields;
+    /// MODE at the last check, to follow a change of mode (SUBMODE's list, the default reports).
+    std::string qsoMode;
+    /// Counts the checks scheduled: a check runs only when no later one was scheduled, nor a QSO logged.
     int64_t qsoToken = 0;
 
-    // New QSO's call lookup (country data, QRZ.com, HamQTH)
+    /// New QSO's call lookup (the country data, QRZ.com, HamQTH).
     struct {
-        std::string call;                           // the call last looked up
-        std::map<std::string, std::string> filled;  // fields the lookup filled, with what it put there
-        adif::FieldMap callbook;                    // the callbook's data for `call`
-        std::string service;                        // the callbook that answered ("QRZ.com"), "" none
-        bool away = false;                          // a portable or park station: the callbook's place is its home
-        std::string message;                        // the callbook's notice or error, for under the facts
-        bool asking = false;                        // the callbook is asked for `call`, and hasn't answered
-        std::string worked;                         // your QSOs with the call: this log's and the logs folder's (the check's)
-        ADIFCallbookClient *client = nil;
-        NSInteger clientSource = -1;
-        int64_t token = 0;
+        std::string call;                           ///< The call last looked up.
+        std::map<std::string, std::string> filled;  ///< The fields the lookup filled, with what it put there.
+        adif::FieldMap callbook;                    ///< The callbook's data for `call`.
+        std::string service;                        ///< The callbook that answered ("QRZ.com"); "" none.
+        bool away = false;                          ///< A portable or park station: the callbook's place is its home.
+        std::string message;                        ///< The callbook's notice or error, shown under Look up.
+        bool asking = false;                        ///< The callbook is asked for `call`, and hasn't answered.
+        std::string worked;                         ///< Your QSOs with the call: this log's and the logs folder's (the check's).
+        ADIFCallbookClient *client = nil;           ///< The callbook's client, kept between lookups; nil after a fatal error.
+        NSInteger clientSource = -1;                ///< The source the client is for (2 QRZ.com, 3 HamQTH); -1 none.
+        int64_t token = 0;                          ///< Counts the lookups scheduled: one runs only when no later one was.
     } lookup;
 };
+/// New QSO's state (NewQso.mm).
 extern NewQsoState gNewQso;
 
-// The last check of New QSO's values, for Operating Aids: whether it is a duplicate, what is missing.
+/// The last check of New QSO's values, for Operating Aids.
 struct QsoState {
-    bool duplicate = false;
-    std::vector<std::string> missing;
+    bool duplicate = false;            ///< The contact is in the log already (or in the contest, under its rule).
+    std::vector<std::string> missing;  ///< The required fields still empty.
 };
+/// The last check of New QSO's values (NewQso.mm).
 extern QsoState gQsoState;
 
-// The lookup's last facts, for QSO Details (NewQso.mm; used by QsoLookup.mm).
+/// The lookup's last facts, for QSO Details.
 struct DetailsLookup {
+    /// The call they are for, and its operator's name, QTH, state and country.
     std::string call, name, qth, state, country;
+    /// The lookup's facts, as New QSO shows them.
     std::vector<adif::LookupFact> facts;
 };
+/// The lookup's last facts (NewQso.mm), written and read by QsoLookup.mm.
 extern DetailsLookup gDetailsLookup;
 
-// NewQso.mm:
 /// The QSO as the window holds it, handed to the panels that show it (Services/CurrentQso.h): its fields, and which of them the lookup
 /// filled. After every change to them but a run of changes, which ends with it. Not while the QSO just logged is held.
 void handOnFields();
-/// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed since.
+/// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed after it.
 bool holdingLogged();
-// keepStation false: the station changed, so station fields come from it, not the window.
+/// Makes New QSO's rows again from the field list (or the log's own fields) and shows them, making the panel the first time.
+/// `keepValues`: what is typed into fields that stay is kept. `keepStation` false: the station changed, so the station fields come
+/// from it, not from what is typed.
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation = true);
 
-// QsoLookup.mm: a field's value in New QSO's window, trimmed (used by Operating Aids too).
+/// A field's value in New QSO's window, without spaces or tabs round it; Operating Aids read it too.
 std::string qsoValue(const char *name);
-// QsoLookup.mm; used by NewQso.mm:
+/// What the lookup says, under Look up, and its facts for QSO Details; DISTANCE filled when asked for. Then the aids, as at a pause.
 void showLookupInfo();
+/// Looks CALL up a moment after the last change (a later call replaces it).
 void scheduleLookup();
+/// Looks CALL up unless it was looked up last: takes back what the last lookup filled and you haven't changed, fills the country
+/// data's fields, then asks the callbook chosen.
 void runLookup();
 /// The contact was logged: its lookup ends, so an answer still to come is dropped, and the next contact's lookup takes back nothing of it.
 void forgetLookup();

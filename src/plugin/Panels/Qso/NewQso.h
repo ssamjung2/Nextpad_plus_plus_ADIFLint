@@ -1,4 +1,11 @@
-// New QSO's calls for the shell: its command, whether it shows, and what it follows (the radio, a spot, the document, the accounts).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// New QSO's calls for the shell and the panel table: its command, whether it shows, and what it follows (the radio, a spot, the
+// document, the station, the accounts). New QSO is the QSO panel's logic (NewQso.mm, and its lookup in QsoLookup.mm); its view is
+// QsoPanel.h.
+//
+// See:  docs/USER_GUIDE.md, "Logging with the QSO panel".
 #pragma once
 
 #include <string>
@@ -7,19 +14,32 @@
 
 namespace newqso {
 
-// Panels/Qso/NewQso.mm
-bool qsoVisible();  // its window shows (or its frame in the Operating Console)
-void scheduleQsoCheck();  // its values checked again, a moment later
-void followRadio();  // the radio's frequency and mode, in the rows it shows
-void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);  // a spot picked: New QSO filled from it
-void refreshQsoTarget();  // what it is logging to, in its window and the console's status bar
-void cmdNewQso();  // New QSO... on the active document
-void openPanel();  // shown by the shell (a layout, Start Logging): opened as New QSO... does, or moved with what is typed kept
-void toggleNewQso();  // opened, or closed when it shows
-void stationChanged();  // the station profile or activation changed: its rows follow
+/// Whether its window shows, or its frame in the console; false until it is first made.
+bool qsoVisible();
+/// Hands its fields on and works QSO Details out, then checks its values a moment later (a later call replaces that check); the
+/// check is skipped when New QSO doesn't show by then.
+void scheduleQsoCheck();
+/// The radio's frequency and mode (Services/Radio.h), in the rows it shows, while it follows the radio.
+void followRadio();
+/// A spot picked (in Activations & Spots or on the Map): opens New QSO when it is closed, fills it from the spot, and puts the
+/// keyboard in RST_RCVD.
+void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);
+/// What it is logging to (the document, then the activation's or contest's state), in its window and the console's status line.
+void refreshQsoTarget();
+/// New QSO... on the active document: on text that isn't a log, a tip and nothing else; otherwise its rows made afresh, and the
+/// panel shown with the keyboard in CALL.
+void cmdNewQso();
+/// Shown by the shell (a layout, Start Logging, the panel table): opened as New QSO... does, or moved with what is typed kept.
+void openPanel();
+/// Opens it, or closes it when it shows (in the console, its frame).
+void toggleNewQso();
+/// The station profile or activation changed: its rows follow, the station fields from it, while it shows.
+void stationChanged();
 
-// Panels/Qso/QsoLookup.mm
-void updateQsoDetails();  // QSO Details worked out for its contact (only while QSO Details shows)
-void refreshLookupAccounts(bool startWithDefault);  // the accounts changed: Look up's callbooks, in their order, and its default
+/// QSO Details worked out for its contact; nothing while QSO Details doesn't show.
+void updateQsoDetails();
+/// The accounts changed: Look up's callbooks, in their order, and its default. `startWithDefault`: Look up moves to the default
+/// callbook, when there is one, and looks the call up again.
+void refreshLookupAccounts(bool startWithDefault);
 
 }  // namespace newqso

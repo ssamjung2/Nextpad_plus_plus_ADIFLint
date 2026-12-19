@@ -1,4 +1,12 @@
-// New QSO's call lookup: the callbooks, the distance, your QSOs with the call, and QSO Details.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// New QSO's call lookup: see QsoInternal.h and NewQso.h. Its parts: what the lookup says (its facts, DISTANCE), QSO Details worked
+// out, the lookup itself (the country data, then the callbook chosen) and the contact settled, and Look up's callbooks in Accounts'
+// order.
+//
+// Network:    QRZ.com's XML service or HamQTH, with its account, for the callbook chosen in Look up (Services/Lookup.h); nothing
+//             for Off or the country data. The answer comes on the main queue.
 #import "Panels/Qso/QsoInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -36,7 +44,7 @@
 
 namespace newqso {
 
-// ── New QSO: call lookup, distance, hunting history ─────────────────────────
+#pragma mark - What the lookup says
 
 static std::string trimmed(std::string v) {
     while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.pop_back();
@@ -65,9 +73,8 @@ static std::string myGrid() {
     return settings::stationGrid.get();  // Settings: Your Station
 }
 
-// The line under Look up: what was found, the distance, and what the logs say about the park.
-// New QSO's facts about the station: what the lookup and the window say (its operator, country,
-// grid, distance and bearings, local time), then LoTW, your QSOs with it, and its parks.
+// The facts: what the lookup and the window say (the operator, country, grid, distance and bearings, local time), then LoTW, your
+// QSOs with the call, and its references (POTA, WWFF, SOTA), with what the logs say of each.
 void showLookupInfo() {
     if (!gNewQso.qso) return;
     std::string call = qsoValue("CALL");
@@ -116,16 +123,17 @@ void showLookupInfo() {
     [gNewQso.qso setLookupFacts:rows message:ADIFString(gNewQso.lookup.message) severity:-1];
     gDetailsLookup = {call, s.name, s.qth, s.state, s.country.empty() && s.entity ? s.entity->name : s.country, facts};
     handOnFields();  // what the lookup filled or took back, before its grid
-    auto home = gNewQso.lookup.callbook.find("GRIDSQUARE");  // for the call it was looked up for, which may no longer be the one typed
+    auto home = gNewQso.lookup.callbook.find("GRIDSQUARE");  // for the call it was looked up for, not always the one typed
     currentqso::setLookupGrid(gNewQso.lookup.call, home != gNewQso.lookup.callbook.end() ? home->second : "");
     updateQsoDetails();
     aidspanel::updateAids(true, false);  // the lookup filled what it could: a natural pause
 }
 
-// QSO Details (the Operating Console): who New QSO's call is and where, why the contact is worth
-// having (adif::contactInterest, against this log, as the Map's selected panel says it for a spot),
-// the lookup's facts, this QSO, and your QSOs with the call. Worked out only while it is open. After Log QSO, until the next call: the
-// QSO as logged, marked so, with no reasons to have it (the log has it now: a new DXCC is no longer new).
+#pragma mark - QSO Details
+
+// Who New QSO's call is and where, why the contact is worth having (adif::contactInterest, against this log, as the Map's selected
+// panel says it for a spot), the lookup's facts, this QSO, and your QSOs with the call. After Log QSO, until the next call: the QSO
+// as logged, marked so, with no reasons to have it (it is in the log, so what made it new is worked).
 void updateQsoDetails() {
     if (!gNewQso.qso || !panels::shown(adif::layout::kQsoDetails)) return;
     currentqso::Details d;
@@ -199,7 +207,8 @@ void updateQsoDetails() {
     for (const std::string &part : {c.band, freq.empty() ? std::string() : freq + " MHz", c.mode})
         if (!part.empty()) d.qso += (d.qso.empty() ? "" : " \u00B7 ") + part;
     if (!rstS.empty() || !rstR.empty())
-        d.qso += (d.qso.empty() ? "" : " \u00B7 ") + trf("{sent} sent, {rcvd} received", {{"sent", rstS.empty() ? "-" : rstS}, {"rcvd", rstR.empty() ? "-" : rstR}});
+        d.qso += (d.qso.empty() ? "" : " \u00B7 ") +
+                 trf("{sent} sent, {rcvd} received", {{"sent", rstS.empty() ? "-" : rstS}, {"rcvd", rstR.empty() ? "-" : rstR}});
 
     // Your QSOs with the call, newest first.
     std::string key = adif::lookupCall(call);
@@ -208,10 +217,13 @@ void updateQsoDetails() {
         if (adif::lookupCall(q.call) == key) mine.push_back(&q);
     std::stable_sort(mine.begin(), mine.end(), [](const adif::MapQso *a, const adif::MapQso *b) { return a->date8 + a->time > b->date8 + b->time; });
     for (size_t i = 0; i < mine.size() && i < 6; ++i)
-        d.history.push_back(mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode + (mine[i]->confirmed ? "  \u2713" : ""));
+        d.history.push_back(mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode +
+                            (mine[i]->confirmed ? "  \u2713" : ""));
     if (mine.size() > 6) d.history.push_back(trf("and {n} more", {{"n", std::to_string(mine.size() - 6)}}));
     currentqso::setDetails(d);
 }
+
+#pragma mark - The lookup
 
 // CALL as it is looked up.
 static std::string callTyped() {
@@ -325,6 +337,8 @@ void scheduleLookup() {
         if (mine == gNewQso.lookup.token) runLookup();
     });
 }
+
+#pragma mark - The callbooks
 
 // Look up's callbooks in the order of Accounts, with the default marked: the first callbook account that is on, which
 // Look up starts with (dragging another above it in Settings changes it).

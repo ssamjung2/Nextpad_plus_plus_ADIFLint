@@ -1,4 +1,8 @@
-// Operating Aids' facts and choices: each style's settings, your QSOs with the call before, the log's uploads.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' facts and choices: see AidsInternal.h. Its parts: each style's settings and the look's choices, your QSOs with
+// the call before and the log's uploads, and what the aids read of New QSO (the field Note writes in, the scripts' mode).
 #import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -25,10 +29,9 @@
 
 namespace aidspanel {
 
-// ── Operating Aids (adif_aids.h, adif_scripts.h): each operating style's facts, your QSOs with the
-// call before, the scripts for the mode, and suggestions ──
-
 AidsState gAids;
+
+#pragma mark - The settings
 
 // A setting's comma-separated words.
 static std::vector<std::string> aidsList(const std::string &v) {
@@ -42,8 +45,7 @@ static std::vector<std::string> aidsList(const std::string &v) {
 std::optional<adif::styles::OperatingStyle> aidsStyle() {
     return adif::styles::parse(settings::mapOperatingStyle.get());  // every style has its aids
 }
-// Each style's own choices are kept under its id capitalised: "aidsLevelSocial", "aidsTimingPortable", "aidsTopicsOffSocial",
-// "aidsHistoryContest" (the families aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory).
+// The families aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory: "aidsLevelSocial", "aidsTimingPortable", "aidsHistoryContest".
 std::string aidsStyleKey(adif::styles::OperatingStyle s) {
     std::string id(adif::styles::id(s));
     id[0] = (char)std::toupper((unsigned char)id[0]);
@@ -71,27 +73,21 @@ std::set<std::string> aidsDismissed() {
     return out;
 }
 
-// A choice kept as one of its ids (`v`, as stored): its index, or `otherwise` when unset or not one.
 int aidsChoice(const std::string &v, const std::vector<const char *> &ids, int otherwise) {
     for (size_t i = 0; i < ids.size(); ++i)
         if (v == ids[i]) return (int)i;
     return otherwise;
 }
-// The layouts: a list, cards, a status display. A layout kept from before these three ("minimal") reads as the list; its line stays
-// in the settings until another is chosen.
+// "minimal", which development builds wrote before these three layouts, reads as the list; its line stays until another is chosen.
 const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAidsLayouts = {"list", "cards", "display"},
                                        kAidsFonts = {"system", "rounded", "monospaced", "serif"},
                                        kAidsColours = {"plain", "style", "accent", "green", "amber", "blue"};
-// How many earlier QSOs Before lists: none, the last, three, ten. At first three for Social and
-// Chasing, the last one for Portable and Contest (brief).
 const std::vector<const char *> kAidsHistory = {"0", "1", "3", "10"};
 size_t aidsHistoryCount(adif::styles::OperatingStyle s) {
-    int otherwise = s == adif::styles::OperatingStyle::Social || s == adif::styles::OperatingStyle::Chasing ? 2 : 1;
+    int otherwise = s == adif::styles::OperatingStyle::Social || s == adif::styles::OperatingStyle::Chasing ? 2 : 1;  // Portable and Contest brief
     return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(settings::aidsHistory.text(aidsStyleKey(s)), kAidsHistory, otherwise)]);
 }
 
-// The aids' tint: none (plain grey), the style's own colour, the system accent, or the Clocks' green, amber or blue (a status
-// display's lit colour, Theme.h).
 NSColor *aidsTint(adif::styles::OperatingStyle s) {
     int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     switch (colour) {
@@ -103,14 +99,14 @@ NSColor *aidsTint(adif::styles::OperatingStyle s) {
     }
     return nil;
 }
-// The Status Display's colours: the Clocks' green, amber or blue; plain, their white; else lit in the style's colour or the accent.
 theme::StatusDisplayColours aidsDisplayColours(adif::styles::OperatingStyle s) {
     int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     if (colour == 1 || colour == 2) return theme::statusDisplayLitIn(aidsTint(s));
     return *theme::statusDisplayColours(colour >= 3 ? kAidsColours[(size_t)colour] : "white");
 }
 
-// The earlier QSOs with the call in this log (worked out again when the log changes).
+#pragma mark - The log
+
 void aidsEarlier(NppHandle h, const std::string &call) {
     if (call == gAids.earlierFor && adifhost::editCount() == gAids.earlierEdit && adifhost::buffer() == gAids.earlierBuffer) return;
     gAids.earlierFor = call, gAids.earlierEdit = adifhost::editCount(), gAids.earlierBuffer = adifhost::buffer();
@@ -135,13 +131,14 @@ void aidsEarlier(NppHandle h, const std::string &call) {
             lastWhen = when;
             gAids.lastQso = trf("{date} on {band} {mode}", {{"date", d}, {"band", q.band}, {"mode", q.mode}});
         }
-        q.when = when.size() >= 8 ? d + (rec.get("TIME_ON").size() >= 4 ? " " + rec.get("TIME_ON").substr(0, 2) + ":" + rec.get("TIME_ON").substr(2, 2) : "") : d;
+        q.when = when.size() >= 8
+                     ? d + (rec.get("TIME_ON").size() >= 4 ? " " + rec.get("TIME_ON").substr(0, 2) + ":" + rec.get("TIME_ON").substr(2, 2) : "")
+                     : d;
         gAids.history.push_back(std::move(q));
     }
     std::stable_sort(gAids.history.begin(), gAids.history.end(), [](const AidsEarlierQso &a, const AidsEarlierQso &b) { return a.when > b.when; });
 }
 
-// The upload services this log uses (any QSO uploaded to it), and the QSOs not yet uploaded to them.
 void aidsSync(NppHandle h) {
     if (adifhost::editCount() == gAids.syncEdit && adifhost::buffer() == gAids.syncBuffer && gAids.syncBuffer) return;
     gAids.syncEdit = adifhost::editCount(), gAids.syncBuffer = adifhost::buffer();
@@ -160,10 +157,10 @@ void aidsSync(NppHandle h) {
     gAids.waiting = waiting.size();
 }
 
-// The field Note writes in: NOTES, else COMMENT; "" when New QSO asks for neither.
+#pragma mark - New QSO
+
 std::string aidsNoteField() { return [gNewQso.qso hasField:"NOTES"] ? "NOTES" : [gNewQso.qso hasField:"COMMENT"] ? "COMMENT" : ""; }
 
-// The mode group the scripts are for: the menu's choice, else New QSO's MODE and SUBMODE.
 std::optional<sc::ModeGroup> aidsModeGroup() {
     std::string chosen = settings::aidsScriptsMode.get();
     if (std::optional<sc::ModeGroup> g0 = sc::parseModeGroup(chosen)) return g0;

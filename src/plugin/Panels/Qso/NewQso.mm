@@ -1,4 +1,13 @@
-// New QSO's logic: its rows, the check of its values, logging, and following the radio and spots.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// New QSO, the QSO panel's logic: see NewQso.h and QsoInternal.h. Its parts: the check of its values, its spot boxes, logging, its
+// rows and the panel made (with what it observes), the New QSO Fields window opened, the radio and spots followed, and the calls
+// NewQso.h declares. Its lookup is in QsoLookup.mm, its view in QsoPanel.mm.
+//
+// Settings:       qsoLookup, qsoFields, qsoCarryHidden (stored keys: never renamed).
+// Notifications:  posts ADIFQsoLoggedNotification (Services/CurrentQso.h) for each QSO it logs.
+// Network:        the spots its ticked boxes ask for as it logs a QSO (Services/LogSpot.h).
 #import "Panels/Qso/QsoInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -49,7 +58,7 @@ namespace newqso {
 
 NewQsoState gNewQso;
 
-// ── New QSO ─────────────────────────────────────────────────────────────────
+#pragma mark - The check
 
 static bool isBlank(std::string_view text) {
     for (char c : text)
@@ -58,7 +67,6 @@ static bool isBlank(std::string_view text) {
 }
 
 bool qsoVisible() { return gNewQso.qso.shown; }  // none until it is first made
-
 
 struct QsoCheck {
     bool ok = true;
@@ -166,7 +174,8 @@ static QsoCheck checkQso(NppHandle h) {
         if (!dup.empty()) {
             c.duplicate = true;
             c.summary = trf("{call} is already in the contest on {band} {mode} (record {n}): {rule}.",
-                            {{"call", call}, {"band", adif::effectiveBand(qso)}, {"mode", cat == "CW" ? "CW" : cat == "PH" ? tr("Phone") : tr("Digital")},
+                            {{"call", call}, {"band", adif::effectiveBand(qso)},
+                             {"mode", cat == "CW" ? "CW" : cat == "PH" ? tr("Phone") : tr("Digital")},
                              {"n", std::to_string(dup.back())}, {"rule", adif::dupeRuleText(contestNow)}});
             c.severity = 1;
         }
@@ -202,6 +211,8 @@ static QsoCheck checkQso(NppHandle h) {
     return c;
 }
 
+#pragma mark - The spot boxes
+
 // New QSO's spot boxes: what each can do for the QSO being entered (its fields, then the station's
 // and those carried from the last record), or why it can't.
 static void refreshSpotBoxes(const adif::FieldList &shown) {
@@ -225,9 +236,9 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
     [gNewQso.qso setSpotOpenHamClockShown:r.openhamclockShown ready:r.openhamclock tip:ADIFString(r.openhamclockTip)];
 }
 
-// The last check of New QSO's values, for Operating Aids: whether it is a duplicate, what is missing.
+#pragma mark - Logging
+
 QsoState gQsoState;
-// The lookup's last facts, for QSO Details.
 DetailsLookup gDetailsLookup;
 
 static void showQsoCheck(const QsoCheck &c) {
@@ -364,9 +375,10 @@ static void logQso() {
             if (f.first == "CALL") [calls addObject:ADIFString(f.second)];
         updateQsoDetails();
         [NSNotificationCenter.defaultCenter postNotificationName:ADIFQsoLoggedNotification object:nil
-                                                        userInfo:@{ADIFQsoLoggedCallsKey : calls, ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
+                                                        userInfo:@{ADIFQsoLoggedCallsKey : calls,
+                                                                   ADIFQsoLoggedRecordKey : @((int)adif::recordCount(after.model)),
                                                                    ADIFQsoLoggedStartKey : @(start)}];
-        // Spot it, as its boxes say: the station worked on the DX cluster, yourself on pota.app when activating.
+        // Spot it, as its ticked boxes say, where each can spot now (Services/LogSpot.h).
         [gNewQso.qso setSpotStatus:@""];
         logspot::Wanted wanted;
         wanted.cluster = gNewQso.qso.spotCluster && gNewQso.qso.spotClusterReady;
@@ -383,8 +395,8 @@ static void logQso() {
 static void openQsoFields();
 static void showQsoRows(NppHandle h, const adif::LintResult &r);
 
-// (Re)build the New QSO rows from the field list (or the log's own fields).
-// With keepValues, what the user has typed into fields that remain is kept.
+#pragma mark - The rows
+
 void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool keepStation) {
     std::string_view text = adifhost::text(h);
     std::map<std::string, std::string> typed;
@@ -438,7 +450,7 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
     showQsoRows(h, r);
 }
 
-// Give the New QSO window one row per gNewQso.qsoFields entry.
+// A row in the panel for each of gNewQso.qsoFields, the panel made the first time with its calls and what it observes.
 static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     std::string_view text = adifhost::text(h);
     std::string mode;
@@ -585,6 +597,8 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     [gNewQso.qso setStations:names selected:station::chosenProfile()];
 }
 
+#pragma mark - The New QSO Fields window
+
 static void openQsoFields() {
     try {
         NppHandle h = adifhost::scintilla();
@@ -619,14 +633,16 @@ static void openQsoFields() {
     }
 }
 
+#pragma mark - The radio and spots
+
 static bool qsoHasField(const char *name) {
     for (const adif::QsoField &q : gNewQso.qsoFields)
         if (q.name == name) return true;
     return false;
 }
 
-// New QSO follows the radio (Radio.h): a new frequency gives FREQ and BAND (and FREQ_RX when split), a new mode MODE
-// and SUBMODE, in the rows it shows. A value typed since stays until the radio changes again.
+// A new frequency gives FREQ and BAND (and FREQ_RX when split), a new mode MODE and SUBMODE. A value typed after the radio's last
+// change stays until it changes again.
 void followRadio() {
     static long long lastHz = 0;
     static std::string lastMode, lastSubmode;
@@ -656,8 +672,8 @@ void followRadio() {
     if (changed) scheduleQsoCheck();
 }
 
-// A spot picked in POTA Spots: fill New QSO, adding SIG and SIG_INFO rows when
-// the window shows neither SIG_INFO nor POTA_REF, so the park is logged.
+// A program's spot (one with SIG) adds SIG and SIG_INFO rows when the window shows none of SIG_INFO, POTA_REF and WWFF_REF, so its
+// reference is logged.
 void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
     try {
         if (!qsoVisible()) cmdNewQso();
@@ -689,7 +705,9 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
     }
 }
 
-// "Logging to: log.adi  ·  US-7929 today: 8 of 10".
+#pragma mark - The calls for the shell
+
+// "log.adi  ·  US-7929 today: 8 of 10", after "Logging to: " in the panel.
 void refreshQsoTarget() {
     if (!gNewQso.qso) return;
     std::string line = adifhost::documentName();

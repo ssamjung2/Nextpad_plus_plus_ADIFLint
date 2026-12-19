@@ -1,5 +1,11 @@
-// Operating Aids as a panel of its own: its view controller, when it is brought up to date, its presses and its menu. What its blocks
-// say is AidsBlocks.mm's.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids as a panel of its own: see AidsPanel.h and AidsInternal.h. Its parts: the view controller and its page, the panel
+// made and shown through its host, the scripts' variables, when the aids are brought up to date, their presses, and their menu.
+// What its blocks say is AidsBlocks.mm's.
+//
+// Identifiers:  aids.window, aids.empty; the lines' aids.* (UI/AidsView.h).
 #import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -40,7 +46,7 @@
 #include <string_view>
 #include <vector>
 
-#pragma mark - The panel's view controller
+#pragma mark - The view controller and its page
 
 // The panel's content: the aids from the top of a page that scrolls when they are longer than it, or, with none, why. It knows how high
 // its visible area is, which decides how much each block shows, and has the aids brought up to date when that changes.
@@ -78,13 +84,13 @@ namespace aidspanel {
 static void aidPressed(NSString *action, NSInteger row);
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
 
-// New QSO's CALL as it is now, in capitals.
+// New QSO's CALL as it stands, in capitals.
 static std::string callNow() {
     std::string call = qsoValue("CALL");
     for (char &c : call) c = (char)std::toupper((unsigned char)c);
     return call;
 }
-// CALL is entered, not being typed: the aids are for it from now on. Whether they weren't already.
+// CALL is entered, not being typed: the aids are for it from here on. True when they weren't already.
 static bool callEntered() {
     if (!gNewQso.qso) return false;
     gAids.entered = callNow();
@@ -191,7 +197,7 @@ static void showAids(const ADIFAidsContents &contents, std::optional<adif::style
     [gAidsPanel.panel show:contents menu:style ? aidsMenu(*style) : nil];
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
+// No host until the panel is first made: nil answers false.
 bool aidsPanelShown() { return gAidsPanel.host.shown; }
 void openAidsPanel() {
     makeAidsPanel();
@@ -204,9 +210,8 @@ void closeAidsPanel() {
     if (aidsPanelShown()) [gAidsPanel.host hide];  // in the console, its frame closes
 }
 
-// The scripts' variables now: New QSO's fields (the call's name and QTH from your last QSO with them
-// when New QSO has none), your station's (New QSO's own, then the profile's and the activation's,
-// then the log's last record's), the profile's Station Facts, and the running contest's exchange.
+// Your station's fields come from New QSO's own rows, then the profile's and the activation's, then the log's last record's (when
+// New QSO carries them); your call and grid last from Settings' Your Station.
 sc::Values scriptValues() {
     sc::Values v;
     auto upper = [](std::string s) {
@@ -299,10 +304,6 @@ void scriptsChanged() {
     if (gNewQso.qso) updateAids(false, false);
 }
 
-// The aids brought up to date: their blocks, in the room the panel has (AidsBlocks.mm). `pause`: a natural pause now; `logged`: a QSO
-// was just logged. While a call is being typed nothing changes: it counts once it settles as every panel of the contact has it
-// (currentqso::settled: its lookup answered, or a field of New QSO's left; New QSO then brings the aids), or the panel is opened or
-// pressed for it.
 void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
     const std::string call = callNow();
@@ -337,7 +338,7 @@ static void catchUp() {
     if (gAidsPanel.behind && aidsPanelShown() && gNewQso.qso) updateAids(false, false);
 }
 
-// Choose the suggestions again now (Skip, Dismiss, Note, an option changed), for the call as it stands.
+// The suggestions chosen again at once (Skip, Dismiss, Note, an option changed), for the call as it stands.
 static void aidsAfresh() {
     gAids.suggester.chooseAgain();
     callEntered();
@@ -415,9 +416,9 @@ void aidPressed(NSString *action, NSInteger row) {
     aidsAfresh();
 }
 
-// Operating Aids' menu (Control-click the aids): how many suggestions, when they change, which
-// topics; Chasing's opportunities; the scripts and their mode; your QSOs with the call before; the
-// text size and the aids' look; the field's own switches in Portable; the dismissed suggestions.
+// Operating Aids' menu (Control-click the aids): how many suggestions, when they change, which topics; Chasing's opportunities;
+// the scripts and their mode; your QSOs with the call before; Reference during a contact; the text size and the aids' look; the
+// field's own switches in Portable; the dismissed suggestions.
 static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     NSMenu *menu = [[NSMenu alloc] init];
     menu.autoenablesItems = NO;
@@ -486,7 +487,8 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     std::optional<sc::ModeGroup> group = aidsModeGroup();
     std::string chosenMode = settings::aidsScriptsMode.get();
     if (group) {
-        heading(scripts, TF(@"For {style}, {mode}", @{@"style" : T(ADIFString(adif::styles::title(style))), @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
+        heading(scripts, TF(@"For {style}, {mode}",
+                            @{@"style" : T(ADIFString(adif::styles::title(style))), @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
         std::vector<sc::Script> all = aidscripts::all();
         size_t listed = 0;
         for (const sc::Script &s : all) {

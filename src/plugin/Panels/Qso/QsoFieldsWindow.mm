@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The New QSO Fields window: see QsoFieldsWindow.h. Its parts: the window made (the fields chosen on the left; on the right the
+// fields to add, with a search; the carry box; Use the Log's Fields, Cancel and Save), the search's ranking, the tables, and the
+// buttons' actions.
 #import "Panels/Qso/QsoFieldsWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
@@ -38,6 +44,8 @@ static NSScrollView *scrolling(NSTableView *t) {
     s.borderType = NSBezelBorder;
     return s;
 }
+
+#pragma mark - The window
 
 @implementation ADIFQsoFieldsWindow {
     NSWindow *_window;
@@ -170,6 +178,8 @@ static NSScrollView *scrolling(NSTableView *t) {
     [_window makeFirstResponder:_search];
 }
 
+#pragma mark - The search
+
 // Rebuild the available list: fields not chosen yet that match the search,
 // best matches first (exact name, name prefix, name contains, description).
 - (void)filterAvailable {
@@ -226,7 +236,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     _add.enabled = _available.selectedRowIndexes.count > 0;
 }
 
-// ── Tables ──────────────────────────────────────────────────────────────────
+#pragma mark - The tables
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
     return (NSInteger)(tableView == _table ? _fields.size() : _shown.size());
@@ -262,7 +272,8 @@ static NSScrollView *scrolling(NSTableView *t) {
     }
     NSString *tip = ADIFString(info.details.empty() ? info.brief : info.details);
     if (!info.type.empty()) tip = [NSString stringWithFormat:T(@"%@\n\nType: %@%@"), tip, ADIFString(info.type),
-                                                               info.hasValues ? [@" " stringByAppendingString:T(@"(New QSO offers a list of values)")] : @""];
+                                                               info.hasValues ? [@" " stringByAppendingString:T(@"(New QSO offers a list of values)")]
+                                                                              : @""];
     f.toolTip = tip;
     return f;
 }
@@ -279,7 +290,7 @@ static NSScrollView *scrolling(NSTableView *t) {
     }
 }
 
-// ── Actions ─────────────────────────────────────────────────────────────────
+#pragma mark - The buttons
 
 - (void)select:(NSInteger)row {
     [self reload];
