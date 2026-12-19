@@ -1,4 +1,8 @@
-// The look every panel shares: see Theme.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The theme: see Theme.h. Its parts: the text styles' fonts, the colours (some by the appearance they are drawn in), the status
+// display's palette, and hosting (handed to Night Mode, UI/Night.h).
 #import "UI/Theme.h"
 
 #import "UI/Night.h"

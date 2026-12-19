@@ -1,4 +1,8 @@
-// The control factories (Controls.h): labels, fields, pop-ups, checkboxes and buttons made alike, and blocks that controls run.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The control factories: see Controls.h. Its parts: the labels, fields and pop-ups; the blocks controls run (a shared target kept
+// by the control); suggesting as you type (a combo box's data source); the wrapping checkbox; and ui::'s buttons and headings.
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
 #import "UI/Theme.h"
@@ -11,10 +15,13 @@ static char kSuggestKey;  // a combo box's ADIFSuggestSource
 
 #include <cmath>
 
-// The helpers below show their text in the user's language (L10n.h); a text the tables don't
-// have (a call, a file name) shows as it is.
+#pragma mark - Labels, fields and pop-ups
+
+// The helpers below show their text in the user's language (L10n.h); a text the tables don't have (a call, a file name) shows as
+// it is.
 NSTextField *ADIFLabel(NSString *text) { return [NSTextField labelWithString:T(text)]; }
 
+// ADIFWrappingLabel's: its wrapping width follows its frame's, so it never asks for more than it is given.
 @interface ADIFWrapLabel : NSTextField
 @end
 @implementation ADIFWrapLabel
@@ -63,6 +70,9 @@ NSComboBox *ADIFComboBox(NSArray<NSString *> *items, CGFloat width) {
     return c;
 }
 
+#pragma mark - Blocks that controls run
+
+// The target of a control, view or menu item that runs a block, associated with it so it lives as long as it does.
 @interface ADIFBlockTarget : NSObject
 @property(nonatomic, copy) void (^block)(void);
 - (void)fire:(id)sender;
@@ -99,6 +109,8 @@ void ADIFBlockMenuItem(NSMenuItem *item, void (^block)(void)) {
     item.target = t;
     item.action = @selector(fire:);
 }
+
+#pragma mark - Suggesting as you type
 
 // ADIFSuggestAsYouType: the list behind a combo box, asked again as the text changes.
 @interface ADIFSuggestSource : NSObject <NSComboBoxDataSource>
@@ -182,6 +194,8 @@ void ADIFSuggestAsYouType(NSComboBox *box, ADIFSuggestBlock suggest) {
     ui::observe(NSComboBoxSelectionDidChangeNotification, box, source, ^(NSNotification *) { [weak chose]; });
 }
 
+#pragma mark - The wrapping checkbox
+
 @implementation ADIFWrappingCheckbox {
     CGFloat _laidOutWidth;
 }
@@ -214,6 +228,8 @@ void ADIFSuggestAsYouType(NSComboBox *box, ADIFSuggestBlock suggest) {
 }
 
 @end
+
+#pragma mark - Buttons and headings
 
 namespace ui {
 

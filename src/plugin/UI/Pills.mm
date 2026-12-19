@@ -1,4 +1,8 @@
-// The pills, the info button and the status line: see Pills.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Pills: see Pills.h. Its parts: the glyphs, the status pill, the capability pill (drawn whole, with its accessibility), the info
+// button (its details in a popover kept open while the pointer is on it or after a click), and the status line.
 #import "UI/Pills.h"
 #import "UI/Presenting.h"
 #import "UI/Theme.h"
@@ -7,9 +11,10 @@
 #include <algorithm>
 #include <cmath>
 
+#pragma mark - The glyphs
+
 namespace ui {
 
-// A category's symbol in one colour, as System Settings draws its panes' icons.
 NSImage *settingsGlyph(NSString *symbol, NSColor *colour, CGFloat pointSize) {
     NSImage *glyph = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
     if (!glyph) return [NSImage new];
@@ -37,6 +42,8 @@ NSString *stateSymbol(ADIFCapabilityState state) {
 }  // namespace ui
 
 using ui::settingsGlyph;
+
+#pragma mark - The status pill
 
 @implementation ADIFStatusPill
 + (instancetype)pill {
@@ -99,6 +106,8 @@ using ui::settingsGlyph;
     [self.cell drawInteriorWithFrame:NSInsetRect(self.bounds, 8, 0) inView:self];  // the text, inside the capsule's rounded ends
 }
 @end
+
+#pragma mark - The capability pill
 
 @implementation ADIFCapabilityPill
 + (instancetype)pillWithTitle:(NSString *)title symbol:(NSString *)symbol {
@@ -194,6 +203,8 @@ using ui::settingsGlyph;
 }
 @end
 
+#pragma mark - The info button
+
 @implementation ADIFInfoButton {
     NSPopover *_popover;
     NSTrackingArea *_tracking, *_detailsTracking;  // its own, on the button and on the details shown
@@ -286,6 +297,8 @@ using ui::settingsGlyph;
     return view;
 }
 @end
+
+#pragma mark - The status line
 
 @implementation ADIFStatusLine
 - (void)setStringValue:(NSString *)value {

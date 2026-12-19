@@ -1,4 +1,7 @@
-// Popovers, sheets and the open and save panels (Presenting.h): each made and hosted as the plugin's always were.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Presenting: see Presenting.h. Its parts: the popover and the sheet, the Offline Mode alert, and the open and save panels.
 #import "UI/Presenting.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
@@ -36,7 +39,6 @@ void tellNotOpened(NSWindow *window, NSString *why) {
     else [alert runModal];
 }
 
-// File dialogs. The test harness sets these variables to skip them.
 void runPanel(NSSavePanel *panel, NSWindow *window, void (^done)(NSURL *url)) {
     if (window.visible) {  // a window with a sheet up already queues this one until it ends (NSWindow's beginSheet:)
         [panel beginSheetModalForWindow:window
@@ -79,6 +81,7 @@ static NSOpenPanel *openPanel(NSString *message, bool folder, NSArray<NSString *
     return p;
 }
 
+// The harness's variables answer for the open and save panels, so a run never waits on one.
 void chooseSave(NSWindow *window, NSString *suggested, NSArray<NSString *> *extensions, void (^chosen)(const std::string &path)) {
     if (const char *dir = getenv("ADIFLINT_TEST_SAVE_DIR")) return chosen(std::string(dir) + "/" + ADIFStd(suggested));
     runPanel(savePanel(suggested, extensions), window, ^(NSURL *url) { chosen(url ? ADIFStd(url.path) : std::string()); });

@@ -1,4 +1,8 @@
-// The tool pane: see ToolPane.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The tool pane: see ToolPane.h. Its parts: VoiceOver's announcements, the aligned form (an NSGridView), the tool pane's layout
+// and its rows, buttons and lines, the text report, and closing.
 #import "UI/ToolPane.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
@@ -7,6 +11,8 @@
 #include <cmath>
 
 #import "Foundation/L10n.h"
+
+#pragma mark - Announcements for VoiceOver
 
 static NSString *gLastAnnounced;  // for the tests, which can't hear VoiceOver (+[ADIFToolPane lastAnnouncedForTests])
 
@@ -17,7 +23,8 @@ void announce(NSString *text) {
     gLastAnnounced = [text copy];
     // Posted for the application element, as AppKit asks of this notification (NSAccessibilityConstants.h).
     NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
-                                                @{NSAccessibilityAnnouncementKey : text, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+                                                @{NSAccessibilityAnnouncementKey : text,
+                                                  NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
 }
 
 }  // namespace ui
@@ -71,8 +78,8 @@ static BOOL isRowLabel(NSView *v) {
         label.translatesAutoresizingMaskIntoConstraints = NO;
         row = [self addRowWithViews:@[ label, controls ]];
         // The label level with its first control, not on the row's top. Centred on a one-line control, as ADIFWrapRow centres the
-        // labels within the row (a combo box's first baseline is not its text's: on it, the label sat 3 points high); on the first
-        // baseline of a taller one, so the label stays by its first line.
+        // labels within the row (a combo box's first baseline is not its text's: on it, the label would sit 3 points high); on the
+        // first baseline of a taller one, so the label stays by its first line.
         NSGridCell *cell = [row cellAtIndex:0];
         cell.yPlacement = NSGridCellPlacementNone;
         NSView *first = views[1];
@@ -119,7 +126,7 @@ static BOOL isRowLabel(NSView *v) {
     NSStackView *_options;
     ADIFFormView *_form;  // the aligned form (alignsOptions), made with its first row
     ADIFWrapRow *_bottom;
-    NSScrollView *_scroll;  // the table's, showing the table, the text report or a view of your own
+    NSScrollView *_scroll;  // the table's, showing the table, the text report or a view of the caller's own
     NSTextView *_textView;
     NSMutableArray *_actions;       // button blocks, by tag
 }
@@ -267,7 +274,7 @@ static BOOL isRowLabel(NSView *v) {
     return gLastAnnounced;
 }
 
-// ── Text report ─────────────────────────────────────────────────────────────
+#pragma mark - The text report
 
 - (void)setText:(NSString *)text {
     if (!_textView) {
@@ -297,10 +304,12 @@ static BOOL isRowLabel(NSView *v) {
     _scroll.documentView = view;
 }
 
+#pragma mark - Closing
+
 - (void)closePressed:(id)sender {
     if (self.onClosePressed) return self.onClosePressed();
     NSWindow *window = self.view.window;
-    if (NSWindow *parent = window.sheetParent) [parent endSheet:window];  // shown on a sheet (TQSL Certificate)
+    if (NSWindow *parent = window.sheetParent) [parent endSheet:window];  // shown as a sheet: it ends
     else [window performClose:nil];
 }
 

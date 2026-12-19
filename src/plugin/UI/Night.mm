@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Night Mode: see Night.h. Its parts: the red colour matrix, a window or popover tinted, the sweep that finds the application's
+// other windows (Nextpad++'s), and the calls.
 #import "UI/Night.h"
 
 #import <CoreImage/CoreImage.h>

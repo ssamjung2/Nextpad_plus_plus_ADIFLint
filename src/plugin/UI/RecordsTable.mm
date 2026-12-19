@@ -1,4 +1,9 @@
-// The records table: see RecordsTable.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The records table: see RecordsTable.h. Its parts: the grid table (an NSTableView that hands its keys, the Edit menu and its rows'
+// menu to its owner), the table (columns, rows, the filter and sort, editing a cell and rows that wait for the edit to end), and
+// spreadsheet mode (the active cell, its keys, and VoiceOver told the cell it moves to).
 #import "Foundation/Clipboard.h"
 #import "Foundation/Strings.h"
 #import "UI/RecordsTable.h"
@@ -16,7 +21,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-// What the table asks of its owner in spreadsheet mode.
+// What the grid table asks of its owner, the records table: its keys and Edit menu in spreadsheet mode, and its rows' menu.
 @interface ADIFRecordsTable (Grid)
 - (BOOL)gridKeyDown:(NSEvent *)event;
 - (BOOL)gridKeyEquivalent:(NSEvent *)event;
@@ -25,8 +30,10 @@
 - (void)rowMenuDidClose;
 @end
 
-// The table: in spreadsheet mode, keys and the Edit menu's Copy, Paste and
-// Delete go to its owner; otherwise it is a plain NSTableView.
+#pragma mark - The grid table
+
+// The table: in spreadsheet mode, keys and the Edit menu's Copy, Paste and Delete go to its owner; otherwise it is a plain
+// NSTableView, but its rows' menu tells its owner as it opens and closes.
 @interface ADIFGridTable : NSTableView
 @property(nonatomic, weak) ADIFRecordsTable *owner;
 @end
@@ -67,9 +74,9 @@
 }
 @end
 
-// Numbers compare as numbers ("7.074" < "14.074"); otherwise digit runs compare
-// by value and letters case-insensitively ("K1ABC" < "K10ABC").
+#pragma mark - The table
 
+// Whether `hay` holds `upperNeedle` (in upper case already), letters compared without case: the filter's match.
 static bool containsNoCase(const std::string &hay, const std::string &upperNeedle) {
     if (upperNeedle.empty()) return true;
     if (hay.size() < upperNeedle.size()) return false;
@@ -136,8 +143,6 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 - (NSScrollView *)view {
     return _scroll;
 }
-
-// ── Table ───────────────────────────────────────────────────────────────────
 
 - (void)setColumns:(const std::vector<ADIFRecordsColumn> &)columns checkboxes:(BOOL)checkboxes sortable:(BOOL)sortable {
     [self abandonEdit];  // before its column goes, which would end it as though it were done
@@ -261,7 +266,8 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     [self rebuildSelecting:select];
     if (carried) {  // where it was before the columns came
         [_table tile];
-        [_scroll.contentView scrollToPoint:[_scroll.contentView constrainBoundsRect:(NSRect){_carriedOrigin, _scroll.contentView.bounds.size}].origin];
+        [_scroll.contentView
+            scrollToPoint:[_scroll.contentView constrainBoundsRect:(NSRect){_carriedOrigin, _scroll.contentView.bounds.size}].origin];
         [_scroll reflectScrolledClipView:_scroll.contentView];
     }
 }
@@ -420,8 +426,8 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     f.selectable = editable;
     f.target = editable ? self : nil;
     f.action = editable ? @selector(cellEdited:) : nil;
-    // Spreadsheet mode: Tab, Return and Esc while editing come here, a click elsewhere
-    // saves the edit, and the active cell of the selected rows is highlighted.
+    // Spreadsheet mode: Tab, Return and Esc while editing come here, a click elsewhere saves the edit, and the active cell of the
+    // selected rows is highlighted.
     f.delegate = editable && _spreadsheet ? self : nil;
     ((NSTextFieldCell *)f.cell).sendsActionOnEndEditing = editable && _spreadsheet;
     bool active = _spreadsheet && (NSInteger)col == _activeColumn && [_table isRowSelected:row];
@@ -507,8 +513,8 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     });
 }
 
-// The table cell being edited, or nil. (A view-based table doesn't set editedRow:
-// the field editor's delegate is the cell's text field.)
+// The table cell being edited, or nil. (A view-based table doesn't set editedRow: the field editor's delegate is the cell's text
+// field.)
 - (NSTextField *)editedCell {
     id responder = _table.window.firstResponder;
     if (![responder isKindOfClass:NSTextView.class]) return nil;
@@ -533,7 +539,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     if (self.onSelectionChanged) self.onSelectionChanged();
 }
 
-// ── Spreadsheet mode ────────────────────────────────────────────────────────
+#pragma mark - Spreadsheet mode
 
 - (BOOL)gridActive {
     return _spreadsheet && _table.window.isVisible;
@@ -563,7 +569,8 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     return out;
 }
 
-// The editable column `step` places from the active one (wrapping at the ends: false).
+// The editable column `step` places from the active one, as shown; at either end, the active one (no wrapping); the first when
+// the active one isn't editable.
 - (NSInteger)columnBeside:(int)step {
     std::vector<NSInteger> cols = [self editableColumnsShown];
     if (cols.empty()) return -1;
@@ -717,8 +724,8 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     return NO;
 }
 
-// While a cell is edited: Tab and Shift-Tab save it and edit the next cell in the
-// row, Return saves it and moves down, Esc puts the value back.
+// While a cell is edited: Tab and Shift-Tab save it and edit the next cell in the row, Return saves it and moves down, Esc puts
+// the value back.
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)command {
     if (!_spreadsheet) return NO;
     bool tab = command == @selector(insertTab:), back = command == @selector(insertBacktab:);

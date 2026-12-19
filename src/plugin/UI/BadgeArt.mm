@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Award badges, drawn: see BadgeArt.h. Its parts: the colours (a muted tone for a badge not yet earned, the bezels' metals), the
+// shapes, the emblems, the text, and the badge put together.
 #import "UI/BadgeArt.h"
 #import "UI/Theme.h"
 
@@ -11,6 +16,8 @@ using adif::services::BadgeMetal;
 using adif::services::BadgeShape;
 
 namespace {
+
+#pragma mark - The colours
 
 // Every colour goes through here: a badge not yet earned is drawn muted (most of its colour taken out, a little lighter).
 struct Tone {
@@ -41,6 +48,8 @@ Metal metalOf(BadgeMetal m) {
         default: return {0xFFE89A, 0xE6B32E, 0x8E600C, 0x3B2600};
     }
 }
+
+#pragma mark - The shapes
 
 NSPoint P(CGFloat x, CGFloat y) { return NSMakePoint(x, y); }
 
@@ -134,7 +143,9 @@ bool symbol(std::initializer_list<NSString *> names, NSRect r, NSColor *tint) {
     return false;
 }
 
-// ── Emblems, each in a square `e` ──
+#pragma mark - The emblems
+
+// Each emblem is drawn in a square `e`.
 
 void globe(NSRect e, const Tone &tone, bool land = true) {
     CGFloat r = NSWidth(e) / 2, cx = NSMidX(e), cy = NSMidY(e);
@@ -337,7 +348,8 @@ void flag(NSRect e, const Tone &tone) {  // stripes and a field of stars
     [tone(0xFFFFFF) setFill];
     for (int row = 0; row < 3; ++row)
         for (int col = 0; col < 4; ++col) {
-            NSPoint c = P(NSMinX(canton) + NSWidth(canton) * (col + 0.5 + (row % 2) * 0.25) / 4.4, NSMinY(canton) + NSHeight(canton) * (row + 0.5) / 3);
+            NSPoint c = P(NSMinX(canton) + NSWidth(canton) * (col + 0.5 + (row % 2) * 0.25) / 4.4,
+                          NSMinY(canton) + NSHeight(canton) * (row + 0.5) / 3);
             [star(c, NSHeight(canton) * 0.11) fill];
         }
     [NSGraphicsContext restoreGraphicsState];
@@ -400,7 +412,8 @@ void emblem(const BadgeLook &look, NSRect e, const Tone &tone) {
         case BadgeEmblem::Satellite: {
             NSRect g = NSInsetRect(e, NSWidth(e) * 0.16, NSHeight(e) * 0.16);
             globe(g, tone);
-            NSBezierPath *orbit = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMinX(e), NSMidY(e) - NSHeight(e) * 0.18, NSWidth(e), NSHeight(e) * 0.36)];
+            NSBezierPath *orbit =
+                [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(NSMinX(e), NSMidY(e) - NSHeight(e) * 0.18, NSWidth(e), NSHeight(e) * 0.36)];
             NSAffineTransform *t = [NSAffineTransform transform];
             [t translateXBy:NSMidX(e) yBy:NSMidY(e)];
             [t rotateByDegrees:-20];
@@ -472,6 +485,8 @@ void emblem(const BadgeLook &look, NSRect e, const Tone &tone) {
     }
 }
 
+#pragma mark - The text
+
 // Text in a box, centred, its size shrunk until it fits `width` (never below `least`).
 void fitted(const std::string &s, NSPoint centre, CGFloat width, CGFloat size, CGFloat least, NSColor *fill, NSColor *edge) {
     if (s.empty()) return;
@@ -479,8 +494,8 @@ void fitted(const std::string &s, NSPoint centre, CGFloat width, CGFloat size, C
     NSDictionary *a = nil;
     NSSize sz = NSZeroSize;
     for (CGFloat pt = size;; pt -= 0.5) {
-        NSMutableDictionary *d = [@{NSFontAttributeName : [NSFont systemFontOfSize:pt weight:NSFontWeightHeavy], NSForegroundColorAttributeName : fill}
-            mutableCopy];
+        NSMutableDictionary *d = [@{NSFontAttributeName : [NSFont systemFontOfSize:pt weight:NSFontWeightHeavy],
+                                    NSForegroundColorAttributeName : fill} mutableCopy];
         if (edge) d[NSStrokeColorAttributeName] = edge, d[NSStrokeWidthAttributeName] = @(-2.5);
         a = d;
         sz = [str sizeWithAttributes:a];
@@ -491,6 +506,8 @@ void fitted(const std::string &s, NSPoint centre, CGFloat width, CGFloat size, C
 }
 
 }  // namespace
+
+#pragma mark - The badge
 
 CGFloat ADIFBadgeWidth(const BadgeLook &look, CGFloat height) { return look.shape == BadgeShape::Medal ? height * 0.94 : height * 0.84; }
 
@@ -527,7 +544,8 @@ void ADIFDrawBadge(const BadgeLook &look, const std::string &colour, bool earned
         fillLinear(field, @[ tone(0x8FD0F5), tone(0xD8F1FF), tone(0xE9F7E6) ], -90);
     } else if (hasOwn) {
         NSColor *c = theme::srgb((int)own);
-        fillRadial(field, tone([c blendedColorWithFraction:0.15 ofColor:NSColor.whiteColor]), tone([c blendedColorWithFraction:0.6 ofColor:NSColor.blackColor]),
+        fillRadial(field, tone([c blendedColorWithFraction:0.15 ofColor:NSColor.whiteColor]),
+                   tone([c blendedColorWithFraction:0.6 ofColor:NSColor.blackColor]),
                    P(NSMidX(inner), NSMinY(inner) + NSHeight(inner) * 0.4), NSHeight(inner) * 0.75);
     } else {
         fillRadial(field, tone(0x24498F), tone(0x0A1736), P(NSMidX(inner), NSMinY(inner) + NSHeight(inner) * 0.4), NSHeight(inner) * 0.75);
@@ -577,7 +595,8 @@ void ADIFDrawBadge(const BadgeLook &look, const std::string &colour, bool earned
     // The title, across the top.
     if (!look.title.empty()) {
         bool dark = day;  // dark letters on a daytime scene, gold ones on the night sky
-        fitted(look.title, P(NSMidX(r), titleY), titleW, textH, H * 0.055, dark ? tone(0x14254A) : tone(0xFFD34D), dark ? tone(0xFFFFFF) : tone(0x4A3300));
+        fitted(look.title, P(NSMidX(r), titleY), titleW, textH, H * 0.055, dark ? tone(0x14254A) : tone(0xFFD34D),
+               dark ? tone(0xFFFFFF) : tone(0x4A3300));
     }
 
     // The ribbon, wider than the badge, with its folded ends behind.

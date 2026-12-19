@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Log Summary's charts: see Charts.h. Its parts: the series' colours and the numbers' forms, the view (its layout, tooltips and
+// VoiceOver's label), and the charts, laid out and drawn in one pass (paint:) so the height and the tooltips match the drawing.
 #import "UI/Charts.h"
 #import "UI/Theme.h"
 
@@ -13,6 +18,8 @@
 #include <vector>
 
 namespace {
+
+#pragma mark - Colours and numbers
 
 // The guidance's blue: its light step on the light background, its dark step on the dark one
 // (both checked against this window's background: white and #1e1e1e, 3:1 and up).
@@ -52,6 +59,8 @@ double niceMax(double v) {
 NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttributeName : font, NSForegroundColorAttributeName : colour}; }
 
 }  // namespace
+
+#pragma mark - The view
 
 @implementation ADIFChartsView {
     adif::SummaryStats _s;
@@ -117,6 +126,8 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
         isEqualToString:NSAppearanceNameDarkAqua];
 }
 
+#pragma mark - The charts
+
 // Lays the charts out top to bottom, drawing them when `draw`; their height.
 - (CGFloat)paint:(BOOL)draw {
     const CGFloat margin = 20, width = _laidOutWidth > 0 ? _laidOutWidth : NSWidth(self.bounds), plotW = width - 2 * margin;
@@ -159,7 +170,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
     }
     _spoken = adif::i18n::trp("Charts of {n} QSO", "Charts of {n} QSOs", (long long)_s.qsos);
 
-    // ── QSOs by band: columns, low bands on the left ──
+    // QSOs by band: columns, low bands on the left.
     if (!_s.bands.empty()) {
         heading(adif::i18n::tr("QSOs by band"), "");
         const CGFloat axis = 40, plotH = 130, left = margin + axis, w = plotW - axis;
@@ -185,7 +196,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
         y += plotH + 22 + 18;
     }
 
-    // ── Horizontal bars: modes (the eight most, then the rest together) and continents ──
+    // Horizontal bars: modes (the eight most, then the rest together) and continents.
     auto barList = [&](const std::string &title, const std::vector<std::pair<std::string, size_t>> &items) {
         if (items.empty()) return;
         heading(title, "");
@@ -201,7 +212,8 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
             NSRect r = NSMakeRect(margin + labelW, y + (row - thick) / 2, len, thick);
             bar(r, true);
             text(compact((double)n), NSMakePoint(NSMaxX(r) + 6, y + 3), theme::small(NSFontWeightMedium), ink, -1);
-            _tips.push_back({NSMakeRect(margin, y, plotW, row), adif::i18n::trp("{what}: {n} QSO", "{what}: {n} QSOs", (long long)n, {{"what", name}})});
+            _tips.push_back({NSMakeRect(margin, y, plotW, row),
+                             adif::i18n::trp("{what}: {n} QSO", "{what}: {n} QSOs", (long long)n, {{"what", name}})});
             y += row;
         }
         y += 20;
@@ -227,7 +239,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
         barList(adif::i18n::tr("QSOs by continent"), conts);
     }
 
-    // ── Over time: a line, by day, week or month as the log's span asks (one day: nothing to draw) ──
+    // Over time: a line, by day, week or 30 days as the log's span asks (one day: nothing to draw).
     if (_s.days.size() > 1) {
         long first = 0, last = 0;
         adif::parseAdifDate(_s.days.front().first, &first);
@@ -301,7 +313,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
         y += plotH + 22 + 18;
     }
 
-    // ── When: UTC hour by weekday, a heat grid ──
+    // When: UTC hour by weekday, a heat grid.
     {
         size_t most = 0;
         for (const auto &day : _s.hourWeekday)
@@ -311,7 +323,8 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
                                                                      : adif::i18n::tr("QSOs by UTC hour and weekday; darker is more"));
             static const char *const kDays[] = {N_("Mon##weekday"), N_("Tue##weekday"), N_("Wed##weekday"), N_("Thu##weekday"),
                                                 N_("Fri##weekday"), N_("Sat##weekday"), N_("Sun##weekday")};  // "Sun" is also the Sun
-            static const char *const kDayNames[] = {N_("Monday"), N_("Tuesday"), N_("Wednesday"), N_("Thursday"), N_("Friday"), N_("Saturday"), N_("Sunday")};
+            static const char *const kDayNames[] = {N_("Monday"), N_("Tuesday"),  N_("Wednesday"), N_("Thursday"),
+                                                    N_("Friday"), N_("Saturday"), N_("Sunday")};
             const CGFloat axis = 40, cellW = std::max<CGFloat>(8, (plotW - axis) / 24), cellH = 18;
             for (size_t d = 0; d < 7; ++d) {
                 text(adif::i18n::tr(kDays[d]), NSMakePoint(margin + axis - 6, y + d * cellH + 2), theme::footnote(), quiet, 1);
@@ -337,7 +350,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
         }
     }
 
-    // ── Reached: DXCC entities, US states and grid squares, each on its own scale ──
+    // Reached: DXCC entities, US states and grid squares, each on its own scale (one day: the numbers, as tiles).
     if (_s.growth.size() == 1) {  // one day: the numbers, as tiles
         heading(adif::i18n::tr("What you reached"), adif::displayDate(_s.growth.front().day));
         const CGFloat gap = 24, w = (plotW - 2 * gap) / 3;
@@ -409,7 +422,8 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
     }
     if (!_s.bands.empty()) {
         auto busiest = std::max_element(_s.bands.begin(), _s.bands.end(), [](const auto &a, const auto &b) { return a.second < b.second; });
-        _spoken += ". " + adif::i18n::trp("Most on {band}, {n} QSO", "Most on {band}, {n} QSOs", (long long)busiest->second, {{"band", busiest->first}});
+        _spoken += ". " + adif::i18n::trp("Most on {band}, {n} QSO", "Most on {band}, {n} QSOs", (long long)busiest->second,
+                                          {{"band", busiest->first}});
     }
     return y + margin;
 }

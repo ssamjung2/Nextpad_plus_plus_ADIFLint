@@ -1,4 +1,10 @@
-// The cards and the card column: see Cards.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The cards and the card column: see Cards.h. Its parts: a card's header (the Map's), the card, Settings' cards and the choice card,
+// then the cards that move: the drop line, the gap look's lifted picture, the column (moving, dropping, scrolling while dragging,
+// lifting a card, dragging it by its heading, moving it without a pointer), Settings' card heading and grip, the column's scroll view,
+// and the inset box.
 #import "UI/Cards.h"
 #import "UI/Theme.h"
 
@@ -10,7 +16,7 @@
 #include <algorithm>
 #include <cmath>
 
-// What a card being dragged puts on the pasteboard: its identifier. Private to the Map's columns.
+// What a card being dragged puts on the pasteboard: its identifier. The line look's alone (the Map's columns).
 static NSPasteboardType const kCardPasteboardType = @"io.github.ssamjung2.adiflint.card";
 
 // Apple: a drag image once the pointer has moved about three points.
@@ -36,6 +42,8 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
         }
         completionHandler:done];
 }
+
+#pragma mark - The header of a card
 
 @interface ADIFCardHeader () <NSDraggingSource>
 @end
@@ -212,10 +220,12 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (!_hover && !_pressed) return;
     [[NSColor.labelColor colorWithAlphaComponent:_pressed ? 0.1 : 0.05] setFill];
     CGFloat radius = 6;
-    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(0, top, NSWidth(self.bounds), NSHeight(self.bounds) - top) xRadius:radius yRadius:radius] fill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(0, top, NSWidth(self.bounds), NSHeight(self.bounds) - top) xRadius:radius
+                                     yRadius:radius] fill];
 }
 
-// The keyboard: Space or Return toggles; the arrows open (right) and close (left), as in a list.
+// The keyboard, by key code: 126 Up and 125 Down Arrow with Option move the card; 49 Space, 36 Return and 76 Enter toggle; 124 Right
+// Arrow opens and 123 Left Arrow closes, as in a list.
 - (BOOL)acceptsFirstResponder {
     return YES;
 }
@@ -226,8 +236,10 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 
 - (void)keyDown:(NSEvent *)event {
     unsigned short k = event.keyCode;
-    NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
-    if (_reorderable && mods == NSEventModifierFlagOption && (k == 126 || k == 125)) [ADIFCardColumn move:self.card by:k == 126 ? ADIFCardMoveUp : ADIFCardMoveDown];
+    NSEventModifierFlags mods =
+        event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
+    if (_reorderable && mods == NSEventModifierFlagOption && (k == 126 || k == 125))
+        [ADIFCardColumn move:self.card by:k == 126 ? ADIFCardMoveUp : ADIFCardMoveDown];
     else if (k == 49 || k == 36 || k == 76) [self toggle];
     else if (k == 124 && !_open) [self toggle];
     else if (k == 123 && _open) [self toggle];
@@ -282,7 +294,8 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (reorderable == _reorderable) return;
     _reorderable = reorderable;
     if (reorderable && !_grip) {  // at the far end, whatever else is there; seen only while the pointer is over the header
-        _grip = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil] ?: [NSImage new]];
+        _grip = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"line.3.horizontal" accessibilityDescription:nil]
+                                                    ?: [NSImage new]];
         _grip.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:10 weight:NSFontWeightRegular];
         _grip.contentTintColor = theme::faint();
         _grip.accessibilityElement = NO;
@@ -371,6 +384,8 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 }
 
 @end
+
+#pragma mark - The card
 
 @implementation ADIFCard {
     NSInteger _level;
@@ -519,8 +534,10 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 
 @end
 
+#pragma mark - Cards in Settings
+
 @implementation ADIFSettingsCard
-// Not flipped, as it was before it was a card (a card with a header is): its kinds lay out their own heading and body.
+// Not flipped, unlike a card with a header: its kinds lay out their own heading and body in AppKit's usual coordinates.
 - (BOOL)isFlipped {
     return NO;
 }
@@ -582,7 +599,8 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     if (NSPointInRect([self convertPoint:event.locationInWindow fromView:nil], self.bounds)) [self performClick:self];
 }
 - (void)keyDown:(NSEvent *)event {
-    if ([event.charactersIgnoringModifiers isEqualToString:@" "] || [event.charactersIgnoringModifiers isEqualToString:@"\r"]) [self performClick:self];
+    if ([event.charactersIgnoringModifiers isEqualToString:@" "] || [event.charactersIgnoringModifiers isEqualToString:@"\r"])
+        [self performClick:self];
     else [super keyDown:event];
 }
 - (void)performClick:(id)sender {
@@ -633,7 +651,7 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
 
 @end
 
-// A card while it is dragged with the gap look (an account's, a spot source's): a picture of it, lifted off the list (a
+// A card while it is dragged with the gap look (an account's, a source's): a picture of it, lifted off the list (a
 // shadow, an accent edge), following the pointer. The card itself stays in the list as the gap it will drop into.
 @interface ADIFDragGhost : NSView
 - (instancetype)initWithFrame:(NSRect)frame image:(NSImage *)image;
@@ -1105,8 +1123,6 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
     return [card.superview isKindOfClass:ADIFCardColumn.class] ? (ADIFCardColumn *)card.superview : nil;
 }
 
-// Picked up: the card is drawn lifted above the list, following the pointer, and its place in the list is a gap (the list's
-// card column does it).
 + (void)beginDragOf:(ADIFCard<ADIFDraggableCard> *)card at:(NSPoint)windowPoint {
     ADIFCardColumn *column = columnOf(card);
     NSPoint point = [column convertPoint:windowPoint fromView:nil];
@@ -1114,15 +1130,12 @@ static ADIFCardColumn *columnOf(ADIFCard *card) {
     [column liftCard:card at:point];
 }
 
-// The pointer moved: the picture follows it up and down, the list scrolls at its edges (the scroll view it is in now: Settings', or a
-// section panel's while its section is lent there), and the cards make room where it would drop.
 + (void)dragOf:(ADIFCard<ADIFDraggableCard> *)card event:(NSEvent *)event {
     ADIFCardColumn *column = columnOf(card);
     NSPoint point = [column convertPoint:event.locationInWindow fromView:nil];
     if ([column dragCard:card to:point event:event scrolling:column.enclosingScrollView] && column.onOrderChanged) column.onOrderChanged();
 }
 
-// Dropped: the picture settles into the gap, the card shows again, and the order is kept.
 + (void)endDragOf:(ADIFCard<ADIFDraggableCard> *)card {
     ADIFCardColumn *column = columnOf(card);
     if ([column dropCard:card] && column.onDropped) column.onDropped(card);
@@ -1136,16 +1149,16 @@ static NSString *gLastMoveSaid;  // what the last move without a pointer said to
     return gLastMoveSaid;
 }
 
-// The keyboard, the heading's menu and VoiceOver's actions: a step up or down, or to an end. The order is kept as a drop keeps it, and
-// the card's new place is said: an announcement, as VoiceOver would otherwise say nothing of a move it didn't see (AppKit:
+// The card's new place is said as an announcement, as VoiceOver would otherwise say nothing of a move it didn't see (AppKit:
 // NSAccessibilityAnnouncementRequestedNotification, posted for the application, with its priority).
 + (BOOL)move:(ADIFCard *)card by:(ADIFCardMove)move {
     ADIFCardColumn *column = columnOf(card);
     if (gLifted || ![column moveCard:card by:move]) return NO;
     if (column.onDropped) column.onDropped(card);
     gLastMoveSaid = [self positionOf:card];
-    NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
-                                                @{NSAccessibilityAnnouncementKey : gLastMoveSaid, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+    NSAccessibilityPostNotificationWithUserInfo(
+        NSApp, NSAccessibilityAnnouncementRequestedNotification,
+        @{NSAccessibilityAnnouncementKey : gLastMoveSaid, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
     return YES;
 }
 
@@ -1190,12 +1203,15 @@ static const struct {
     for (const auto &m : kMoves) {
         if (![column canMoveCard:card by:m.move]) continue;
         ADIFCardMove move = m.move;
-        [actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:T(m.title) handler:^BOOL { return [ADIFCardColumn move:weak by:move]; }]];
+        [actions addObject:[[NSAccessibilityCustomAction alloc] initWithName:T(m.title)
+                                                                     handler:^BOOL { return [ADIFCardColumn move:weak by:move]; }]];
     }
     return actions;
 }
 
 @end
+
+#pragma mark - The heading and grip of a card in Settings
 
 @implementation ADIFCardLiftHeader {
     NSPoint _down;
@@ -1219,7 +1235,8 @@ static const struct {
 }
 - (void)keyDown:(NSEvent *)event {
     unsigned short k = event.keyCode;
-    NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
+    NSEventModifierFlags mods =
+        event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
     ADIFCard *card = [self card];
     if (mods == NSEventModifierFlagOption && (k == 126 || k == 125)) {  // Option-Up, Option-Down
         if ([card conformsToProtocol:@protocol(ADIFDraggableCard)]) [ADIFCardColumn move:card by:k == 126 ? ADIFCardMoveUp : ADIFCardMoveDown];
@@ -1284,6 +1301,8 @@ static const struct {
 }
 @end
 
+#pragma mark - The scroll view of the column
+
 @implementation ADIFCardScrollView
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -1321,6 +1340,8 @@ static const struct {
 }
 
 @end
+
+#pragma mark - The inset box
 
 @implementation ADIFInsetBox {
     NSColor *_tint;

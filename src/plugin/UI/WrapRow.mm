@@ -1,4 +1,8 @@
-// The wrapping row (ADIFWrapRow): one layout for Settings' rows, the windows' button rows and the Map's toolbars.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The wrapping row: see WrapRow.h. Its parts: the three ways a row places its views, the views added (a buttonRow's, by
+// constraints), and the flow that lays them out in lines.
 #import "UI/WrapRow.h"
 #import "UI/Theme.h"
 
@@ -6,8 +10,7 @@
 #include <cmath>
 #include <vector>
 
-// How a row places its views (WrapRow.h). Each keeps the arithmetic of the row it replaced (ADIFFlowView, Settings' ADIFWrapRow,
-// ADIFButtonRow), so that no view moves by a point.
+// How a row places its views, by the way it was made (WrapRow.h); each rounds its views' places in its own way.
 typedef NS_ENUM(NSInteger, ADIFWrapPlacing) {
     ADIFWrapOwnWidths,  // initWithFrame: frames at the views' own sizes, each centred on its line to the nearest point
     ADIFWrapFitted,     // rowWithViews: frames no wider than the row, each centred with an odd half point below it

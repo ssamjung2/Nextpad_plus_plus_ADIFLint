@@ -1,4 +1,8 @@
-// Operating Aids' view: see AidsView.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' view: see AidsView.h. Its parts: a block's card and an activation's bar, the open step's box, whether anything
+// changed, the view and its look, its parts, the lines, and showing them.
 #import "UI/AidsView.h"
 
 #import "Foundation/L10n.h"
@@ -34,7 +38,7 @@ static void pin(NSView *content, NSView *box, NSEdgeInsets insets) {
 
 #pragma mark - A card, a bar
 
-// A block of Operating Aids as a card (the Cards layout): a rounded box round it, its fill and its border faint in the aids' colour.
+// A block of Operating Aids as a card (layoutStyle 1): a rounded box round it, its fill and its border faint in the aids' tint.
 // Drawn, not a layer's, so a snapshot of the panel has it as the screen does.
 @interface ADIFAidCard : NSView
 - (instancetype)initWithContent:(NSView *)content colour:(NSColor *)colour compact:(BOOL)compact;
@@ -201,7 +205,9 @@ struct AidLook {
 // The font chosen, at a size and weight: the system's, rounded, monospaced or serif.
 - (NSFont *)fontOfSize:(CGFloat)size weight:(NSFontWeight)weight {
     NSFont *f = _fontFamily == 2 ? [NSFont monospacedSystemFontOfSize:size weight:weight] : [NSFont systemFontOfSize:size weight:weight];
-    NSFontDescriptorSystemDesign design = _fontFamily == 1 ? NSFontDescriptorSystemDesignRounded : _fontFamily == 3 ? NSFontDescriptorSystemDesignSerif : nil;
+    NSFontDescriptorSystemDesign design = _fontFamily == 1   ? NSFontDescriptorSystemDesignRounded
+                                          : _fontFamily == 3 ? NSFontDescriptorSystemDesignSerif
+                                                             : nil;
     if (design)
         if (NSFontDescriptor *d = [f.fontDescriptor fontDescriptorWithDesign:design]) f = [NSFont fontWithDescriptor:d size:size] ?: f;
     return f;
@@ -355,7 +361,8 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
     const bool oneLine = r.most == 1;
     NSMutableAttributedString *script =
         [[NSMutableAttributedString alloc] initWithString:ADIFString(r.text)
-                                               attributes:@{NSFontAttributeName : r.typed ? _typed : _plain, NSForegroundColorAttributeName : _words}];
+                                               attributes:@{NSFontAttributeName : r.typed ? _typed : _plain,
+                                                            NSForegroundColorAttributeName : _words}];
     static NSRegularExpression *const gap = [NSRegularExpression regularExpressionWithPattern:@"\\{[A-Z0-9_]+\\}" options:0 error:nil];
     for (NSTextCheckingResult *m in [gap matchesInString:script.string options:0 range:NSMakeRange(0, script.length)])  // not known yet
         [script addAttribute:NSForegroundColorAttributeName value:theme::warning() range:m.range];
