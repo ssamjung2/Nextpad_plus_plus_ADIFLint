@@ -1,10 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Map Display's checks (Settings' page, opened by the Map's More menu, its Map Display...): the item's title; Settings
-// shown at the page and put back as it was; the Map following the page live; Reset to Defaults, the headings following at once; the
-// cards' old memory (mapStyleGroupsOpen, a stored key) never written.
+// Map Display's checks (Settings' page): opened from the Map's More menu, its item's title, and Settings shown at the page and put
+// back as it was; the page following the Map's sidebar and Night Mode live; Reset to Defaults, the headings following at once; and
+// mapStyleGroupsOpen (where 1.10.0 and earlier kept Map Appearance's open cards) never written.
 //
-// Needs:    the Map open (InteractiveMap's opening), and for the Map following the page, its drawing checks before.
+// Needs:    the Map open (InteractiveMap's opening); for the page following the Map, its Lines box found and on (InteractiveMap's drawing).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -13,12 +14,12 @@ namespace mapdisplay {
 
 using namespace interactivemap;
 
-#pragma mark - The Map's Map Display...
+#pragma mark - Map Display from the More menu
 
 void button() {
-    // The Map's own window's More menu opens Settings' Map Display page (decision 8; D9: More, not a button in the toolbar): its item
-    // titled as the page, with the identifier the header's button had (map.display.open; before that map.style.open, which no view
-    // has now). A menu item has no tooltip or symbol of its own: the button's are gone with it.
+    // The Map's own window's More menu opens Settings' Map Display page: its item titled as the page (map.display.open). No control in
+    // the Map's window has that identifier, nor map.style.open (an earlier version's button). A menu item has no tooltip or symbol, so
+    // none is checked.
     NSMenuItem *item = moreItem(@"map.display.open");
     CHECK([item.title isEqualToString:@"Map Display…"] && !mapControl(@"map.display.open") && !mapControl(@"map.style.open"),
           "the Map's More: Map Display... (%s), no button for it in the Map's window", item.title.UTF8String ?: "none");
@@ -57,8 +58,9 @@ void button() {
 
 #pragma mark - The Map following the page live
 
-void live() {  // The Map to Map Display, live: with the page open, and never opened again, a palette chosen in the Map's sidebar, its Grey line
-   // box, its Lines and Night Mode (the command, then General's switch) each show on the page at once. Each put back after.
+void live() {
+    // With the page open, and not opened again: a palette chosen in the Map's sidebar, its Grey line box, its Lines box and Night Mode
+    // (the command, then General's switch) each show on the page at once. Each is put back after.
     NSView *page = mapDisplayPage();
     auto control = [&](NSString *name) {
         return page ? (NSControl *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:name]) : nil;
@@ -123,7 +125,7 @@ void live() {  // The Map to Map Display, live: with the page open, and never op
 
 void defaults() {
     // Back to the defaults for any later run with this config. The page's headings follow at once, with the page as it is (not opened
-    // again); the cards' old memory never written by the page's visits, its search or Reset.
+    // again); mapStyleGroupsOpen is never written by the page's visits, its search or Reset.
     NSView *resetPage = mapDisplayPage();
     [(NSButton *)viewWithIdentifier(resetPage, @"settings.mapdisplay.reset") performClick:nil];
     {
@@ -145,9 +147,9 @@ void defaults() {
 #pragma mark - Never written
 
 void neverWritten() {
-    // Map Display's groups are always open: the cards' old memory, mapStyleGroupsOpen, never written in all the run's visits to the
-    // page, its search and Reset (reserved).
-    CHECK(mapDisplayGroupsOpen(tmp).empty(), "Map Display: mapStyleGroupsOpen never written through the run ('%s')", mapDisplayGroupsOpen(tmp).c_str());
+    // A retired key: no visit to the page in the whole run, nor its search or Reset, writes it.
+    CHECK(mapDisplayGroupsOpen(tmp).empty(), "Map Display: mapStyleGroupsOpen never written through the run ('%s')",
+          mapDisplayGroupsOpen(tmp).c_str());
 }
 
 }  // namespace mapdisplay

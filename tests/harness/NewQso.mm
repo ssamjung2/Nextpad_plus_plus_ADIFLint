@@ -1,10 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// New QSO's checks: logging (required fields, the same contact again, a new log's header), choosing its fields, and its lookup
-// line as the call is typed (country, zones, distance and bearing).
+// New QSO's checks: logging (the required fields, the same contact again, a new log's header); choosing its fields (New QSO Fields);
+// the call looked up as it is typed (Look up's menu, the facts in QSO Details, the Static Map, empty fields filled from the prefix);
+// a callbook's answer that comes after Log QSO; and its spot boxes through a burst of spot changes, measured.
 //
 // Needs:    the document as the Editor's checks leave it (its last record's band), and the features log as Enrich Log's country
 //           data leaves it (the parts' `after`, main.mm).
+// Never:    the network (the lookup fixtures' stand-in QRZ.com); the Keychain (test mode keeps the accounts in memory).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -16,7 +19,7 @@ namespace newqso {
 
 static NSWindow *qw;  // New QSO, as logging() opened it
 
-#pragma mark - New QSO
+#pragma mark - Logging
 
 void logging() {
     run("New QSO...");
@@ -50,7 +53,8 @@ void logging() {
         CHECK([band.stringValue isEqualToString:@"40m"], "BAND follows FREQ");
         size_t rec = H.doc.find("<CALL:6>N0CALL");
         CHECK(rec != std::string::npos, "logged with an upper-case call and its length:\n%s", H.doc.c_str());
-        CHECK(H.doc.find("<FREQ:5>7.074") != std::string::npos && H.doc.find("<MODE:2>CW <RST_SENT:3>599 <RST_RCVD:3>599 <EOR>\n", rec) != std::string::npos,
+        CHECK(H.doc.find("<FREQ:5>7.074") != std::string::npos &&
+                  H.doc.find("<MODE:2>CW <RST_SENT:3>599 <RST_RCVD:3>599 <EOR>\n", rec) != std::string::npos,
               "fields and <EOR> appended:\n%s", H.doc.substr(rec == std::string::npos ? 0 : rec).c_str());
         CHECK(H.doc.find("<QSO_DATE:8>" + utcDate(), rec) != std::string::npos, "logged with the UTC date");
         CHECK(H.pos == (intptr_t)rec, "caret on the new record");
@@ -90,7 +94,7 @@ void logging() {
     }
 }
 
-#pragma mark - Choosing the New QSO fields
+#pragma mark - Choosing its fields
 
 void fields() {
     if (qw) {
@@ -155,7 +159,10 @@ void fields() {
             setSearch(@"park");
             std::vector<std::string> park = availRows();
             bool potaListed = false;
-            for (const std::string &r : park) potaListed |= r.rfind("POTA_REF | A comma-delimited list of one or more of the contacted station's POTA (Parks on the Air) reference(s)", 0) == 0;
+            for (const std::string &r : park)
+                potaListed |=
+                    r.rfind("POTA_REF | A comma-delimited list of one or more of the contacted station's POTA (Parks on the Air) reference(s)",
+                            0) == 0;
             CHECK(potaListed, "search by description finds POTA_REF, with its description (%zu rows)", park.size());
             setSearch(@"sig_info");
             std::vector<std::string> sig = availRows();
@@ -217,7 +224,8 @@ void fields() {
 #pragma mark - Lookups as the call is typed
 
 void lookups() {
-    // New QSO looks the call up as you type: country, zones, distance and bearing.
+    // Look up's menu (the default account, then Edit Settings); the call's facts (country, zones, distance and bearing, local time)
+    // shown in QSO Details, not in New QSO; the Static Map; the empty fields filled from the prefix, and taken back with the call.
     run("New QSO...");
     NSWindow *qw = qsoWindow();
     if (qw) {
@@ -254,7 +262,8 @@ void lookups() {
         CHECK(linked && dw.visible && detailsLink.hidden && lookupInfo(qw).find("Country") == std::string::npos &&
                   info.find("Country: FEDERAL REPUBLIC OF GERMANY \u00B7 EU \u00B7 CQ 14 \u00B7 ITU 28 \u00B7 DXCC 230") != std::string::npos &&
                   info.find("Distance: ") != std::string::npos && info.find(" km at ") != std::string::npos &&
-                  info.find("(long path ") != std::string::npos && info.find("Local time: ") != std::string::npos && info.find("(UTC+1)") != std::string::npos,
+                  info.find("(long path ") != std::string::npos && info.find("Local time: ") != std::string::npos &&
+                  info.find("(UTC+1)") != std::string::npos,
               "the lookup's facts in QSO Details, not New QSO (View Contact Details %d, then hidden): %s", linked, info.c_str());
         NSFont *callFont = ((NSTextField *)viewWithIdentifier(panelView(dw), @"qsodetails.call")).font;
         CHECK(callFont.pointSize == 22 && (callFont.fontDescriptor.symbolicTraits & NSFontDescriptorTraitMonoSpace) &&
@@ -266,8 +275,8 @@ void lookups() {
         }
         [dw performClose:nil];
         pump(0.2);
-        {  // The Static Map: the contact at its grid, the way from your station (Your Station's grid) in its caption; Spot Info
-           // (its card when the station is spotted) on at first, a click turns it off
+        {  // The Static Map: the contact at its grid, the way from your station (Your Station's grid) in its caption; Spot Info (its
+           // card when the station is spotted) on at first, a click turning it off and another back on.
             NSMenuItem *show = nil;
             std::function<void(NSMenu *)> seekPanel = [&](NSMenu *m) {
                 for (NSMenuItem *mi in m.itemArray) {
@@ -309,10 +318,10 @@ void lookups() {
     }
 }
 
-#pragma mark - A callbook's answer after Log QSO
+#pragma mark - A callbook answer after Log QSO
 
-// A callbook's answer that comes after Log QSO is the logged contact's: it fills nothing in the next contact's empty fields. The
-// stand-in QRZ.com answers on the main queue's next turn, so Log QSO pressed in the same turn as the lookup starts comes first.
+// The answer is the logged contact's, so it fills nothing in the next one. The stand-in QRZ.com answers on the main queue's next
+// turn: Log QSO pressed in the same turn as the lookup starts comes first.
 void lateAnswer() {
     const std::string docWas = H.doc, pathWas = H.path;
     const intptr_t posWas = H.pos;
@@ -329,7 +338,8 @@ void lateAnswer() {
     NSPopUpButton *pop = row.arrangedSubviews.count > 1 ? (NSPopUpButton *)row.arrangedSubviews[1] : nil;
     NSTextField *call = qsoControl(w, @"CALL"), *grid = qsoControl(w, @"GRIDSQUARE"), *name = qsoControl(w, @"NAME"), *qth = qsoControl(w, @"QTH");
     NSButton *logButton = w ? findButton(panelView(w), @"Log QSO") : nil;
-    CHECK(pop && [pop indexOfItemWithTag:2] >= 0 && call && grid && name && qth && logButton, "New QSO with Look up, CALL, GRIDSQUARE, NAME, QTH and Log QSO");
+    CHECK(pop && [pop indexOfItemWithTag:2] >= 0 && call && grid && name && qth && logButton,
+          "New QSO with Look up, CALL, GRIDSQUARE, NAME, QTH and Log QSO");
     if (!pop || [pop indexOfItemWithTag:2] < 0 || !call || !grid || !name || !qth || !logButton) return;
     for (NSTextField *f in @[ grid, name, qth ]) f.stringValue = @"";
     call.stringValue = @"W0TEST";
@@ -342,10 +352,12 @@ void lateAnswer() {
     const bool logged = H.doc.find("<CALL:6>W0TEST") != std::string::npos;
     queuedAfter(0.3);
     std::string left;
-    for (NSString *f in @[ @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT", @"LON", @"DISTANCE" ])
+    for (NSString *f in @[ @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT", @"LON",
+                           @"DISTANCE" ])
         if (NSTextField *c = qsoControl(w, f); c.stringValue.length) left += std::string(" ") + f.UTF8String + "=" + c.stringValue.UTF8String;
     CHECK(logged && left.empty() && call.stringValue.length == 0,
-          "W0TEST logged (%d) before QRZ.com answered: the answer fills none of the next contact's fields (%s)", logged, left.empty() ? "none" : left.c_str());
+          "W0TEST logged (%d) before QRZ.com answered: the answer fills none of the next contact's fields (%s)", logged,
+          left.empty() ? "none" : left.c_str());
     // The same call typed again is looked up again: the callbook answers, and fills them.
     call.stringValue = @"W0TEST";
     [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:call];
@@ -353,7 +365,8 @@ void lateAnswer() {
     CHECK([grid.stringValue isEqualToString:@"DM79ms"] && [name.stringValue isEqualToString:@"TEST STATION"],
           "W0TEST typed again after it was logged: looked up again, its grid and name filled (%s, %s)", grid.stringValue.UTF8String,
           name.stringValue.UTF8String);
-    for (NSString *f in @[ @"CALL", @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT", @"LON", @"DISTANCE" ])
+    for (NSString *f in @[ @"CALL", @"GRIDSQUARE", @"NAME", @"QTH", @"STATE", @"CNTY", @"DXCC", @"CQZ", @"ITUZ", @"CONT", @"COUNTRY", @"LAT",
+                           @"LON", @"DISTANCE" ])
         qsoControl(w, f).stringValue = @"";
     [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:call];
     pump(0.8);
@@ -363,6 +376,8 @@ void lateAnswer() {
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
 }
+
+#pragma mark - The spot boxes through spot changes
 
 namespace {
 // The Keychain's credential reads on the main thread, and New QSO's spot boxes refreshed (each refresh, and its time), through the
@@ -389,9 +404,9 @@ std::pair<int, uint64_t> boxes() {
 }
 }  // namespace
 
-// New QSO's spot boxes and the spot feeds' changes (one at most every half second while a feed brings spots): hidden, it does nothing
-// for them (shown again, its check refreshes them); shown, the spotting accounts' credentials are read from the Keychain once, not
-// on each change. Measured: 200 changes each way, the boxes' refreshes and their time, and the Keychain's reads on the main thread.
+// The spot feeds' changes are told one every half second at most (ADIFSpotsChangedNotification). Hidden, New QSO does nothing for them
+// (shown again, its check refreshes the boxes); shown, the spotting accounts' credentials are read once, not on each change.
+// Measured: 200 changes each way, the boxes' refreshes and their time, and the credential reads on the main thread.
 void quietSpots() {
     run("New QSO...");
     NSWindow *w = qsoWindow();

@@ -1,60 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's benchmark (ADIFLINT_TEST_MAP_BENCHMARK; tools/map-benchmark.sh): the Map's frames timed while it is
-// dragged, panned, pinched, zoomed, turned (the globe) and hovered, on generated logs of 10,000, 30,000 and 100,000 QSOs, a frame
-// and a layer at a time (the Map's signposts, read through its timing hook), written as a Markdown table and a TSV; and the Map's
-// first open (its window made from its parts and shown, then until the log is on it), in the results' setup. It measures and
-// checks nothing.
+// The Interactive Map's benchmark: the Map's frames timed while it is dragged, panned, pinched, zoomed, turned (the globe) and
+// hovered, on generated logs of 10,000, 30,000 and 100,000 QSOs, a frame and a layer at a time (the Map's signposts, read through its
+// timing hook), and each gesture's end; the Map's first open in the results' setup. It measures, and checks nothing. Its parts: the
+// generated logs, parks and spots; the timing; the scenarios of each set (scenarios()) and how each runs (runScenario()); the results.
 //
-// Modes:    the benchmark only, its ini and park list seeded first (seedIni); the run then ends, exit 0, with no tear-down.
-// Env:      ADIFLINT_BENCH_OUT (the results: OUT.md and OUT.tsv, and the logs in OUT-logs/), ADIFLINT_BENCH_LOGS (the logs' sizes,
-//           "10000,30000,100000"), ADIFLINT_BENCH_SETS (the scenario sets, "matrix,layers,night,gestures"), ADIFLINT_BENCH_ONLY
-//           (only the scenarios whose names contain one of these, comma-separated), ADIFLINT_BENCH_STEPS (steps a scenario, 60),
-//           ADIFLINT_BENCH_PICTURES (a folder: each scenario's settled picture, before its steps, as raw RGBA bytes, to compare
-//           two builds; the Spots layer's fade and ages follow the clock, so its pictures differ from run to run, and
-//           ADIFLINT_BENCH_NO_SPOTS=1 leaves the layer off everywhere), ADIFLINT_BENCH_CACHES=1 (what the Map keeps after each
-//           scenario, in the results), ADIFLINT_BENCH_GAP (seconds the run loop runs between steps, untimed: each frame then alone,
-//           as the one drawn when a gesture ends; or, short, the run loop's turns between a gesture's events, where timers such as
-//           the list's refill land). The set "hover" pictures the map with the pointer on a contact, a worked county and a park.
-//           The set "frames" times the frames that aren't a gesture's: a key pressed once (a single step, drawn at once, as a
-//           gesture's end draws its frame), hover across the eastern US, the spots' tick (Live's minute) and a setting changed (POTA's
-//           labels), each on Equirectangular at 4x and the globe, and the single step by Night. The set "terrain" shows the
-//           terrain alone on the default layers and with the heavy ones, every projection at 1x and 4x, by day and by Night: with
-//           ADIFLINT_BENCH_PICTURES and ADIFLINT_BENCH_SHOWN its settled pictures, drawn and as the window server shows them.
-//           Each gesture ends as a person's does (the drag's mouseUp, the pan's momentum's end, the pinch's phase, the keys' keyUp,
-//           the wheel's quiet time): that end is timed until its frame is committed, with when the list's refill lands. The set
-//           "ends" does each gesture (drag, pan, pinch, wheel, keys) on every projection at 1x, 4x and 30x, by day and by Night,
-//           ending away from where it began; with ADIFLINT_BENCH_PICTURES each scenario's picture at its end is kept too
-//           (NAME.end.rgba), and the results say whether it is the one drawn with nothing kept, whether the picture shown is it
-//           (unmoved, drawn for the view as it is), and whether what the window server shows is what drawing every layer again
-//           shows (held whole: no layer left stale). The set "pinch" does a large pinch in (from 1x, 10.5 times) and out (from 8x, to the
-//           floor), flat and on the globe: its steps' frames part-way through (Frames drawn) and the longest step (Worst); the set
-//           "globe" turns and zooms the globe at 0.25 (its floor), 1x and 4x. With ADIFLINT_BENCH_PICTURES a drag's, a pan's or a
-//           pinch's picture half-way is kept as the window server shows it (NAME.during.rgba): the moved or turned picture. The set
-//           "zooms" drags and pinches the globe at each of ADIFLINT_BENCH_ZOOMS_GLOBE ("0.25,0.5,1,1.5,2,3,4,8,16") and Equirectangular
-//           at each of ADIFLINT_BENCH_ZOOMS_FLAT ("1,2,4,8"). The set "sharp" drags the globe at each of ADIFLINT_BENCH_ZOOMS_SHARP
-//           ("0.25,0.5,0.75,1,1.25,1.5,2"), default and heavy layers, by day and by Night, with the marks, hover and the chrome hidden,
-//           and compares its last step's picture (turned) with its end's sharp one at the same centre, as the window server shows them:
-//           the share of pixels more than 8, 32 and 64 levels apart and the mean (in the results), and for the worst of each log, layer
-//           set and palette a map of where (OUT-sharp-KIND.png). With ADIFLINT_BENCH_PICTURES it keeps both (NAME.during.rgba,
-//           NAME.sharp.rgba), with the clear rect and the turn's state (NAME.txt). The set "texture" makes
-//           the globe's turn's pictures at once at each of ADIFLINT_BENCH_TEXTURE_ZOOMS ("0.25,1,2,4"): their time and their tiles'
-//           (in the notes). Before a scenario's steps the benchmark waits for what the Map makes ahead for a gesture (the globe's
-//           turn's pictures), as a person looks at the map before dragging it; how long it took and its longest tile are in the notes.
-//           Each scenario counts its steps drawn and those the globe's turn showed (turned), how far the globe's middle turned before
-//           the first step drawn (turnedUntil, degrees), and the main thread's longest hold in the run loop between its steps
-//           (holdLongest: the slices of what the Map makes meanwhile, its timers, the run loop's commits). The set "reach" turns the
-//           globe at 0.25, 0.5 and 1x by held arrow keys (30 repeats at the key repeat's interval, NSEvent's keyRepeatInterval, or
-//           ADIFLINT_BENCH_KEY_GAP seconds) and by a drag half way round (8 points a step from the map's middle); the set "making"
-//           chooses the globe from a flat map with its layers on and runs the run loop until the turn's pictures are made: how long,
-//           and the longest hold meanwhile (the globe's first frame, timed as its one step, apart). ADIFLINT_BENCH_FOOTPRINT=1 adds the
-//           memory after each scenario by store: the footprint tool's categories (fp:IOSurface, the layers' backing stores; fp:IOKit and
-//           the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture layer's backing store,
-//           the turn's textures and the terrain's images), MB. ADIFLINT_BENCH_SHOWN=1 with ADIFLINT_BENCH_PICTURES keeps each settled
-//           picture as the window server shows it too (NAME.shown.rgba). ADIFLINT_BENCH_CONTACT=1 does every scenario with New QSO
-//           open and a contact in it (its call and its grid square: marked on the map, by a build that marks it). The set "typing"
-//           types calls into New QSO a key a step, the Map open beside it: what a key costs, the fields handed on and the Map's frame.
-// See:      tools/map-benchmark.sh; Panels/Map/MapSignposts.h for the intervals.
+// Modes:    the benchmark mode alone (ADIFLINT_TEST_MAP_BENCHMARK), its ini and park list seeded first (seedIni); the run then ends
+//           with REPORT DONE, exit 0, with no tear-down.
+// Env:      ADIFLINT_BENCH_OUT, the results (OUT.md, OUT.tsv, the logs in OUT-logs/); the other ADIFLINT_BENCH_ variables where read.
+// Never:    the network: the Spots layer's feeds answer from a copy of the lookup fixtures, its spots generated (tools/map-benchmark.sh).
+// See:      tools/map-benchmark.sh; CONTRIBUTING.md, "Test"; Panels/Map/MapSignposts.h for the intervals.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -75,7 +31,7 @@
 
 namespace mapbenchmark {
 
-#pragma mark - Generated logs and parks
+#pragma mark - Generated logs, parks and spots
 
 namespace {
 
@@ -471,8 +427,9 @@ id wheelEvent(int lines, NSPoint at) {  // a mouse's wheel: lines, not precise
     return b;
 }
 
-id pinchEvent(double magnification, NSPoint at, NSEventPhase phase = NSEventPhaseChanged) {  // AppKit makes no magnify events for
-    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];                                      // an app: one with what the view asks
+// A trackpad's pinch. AppKit makes no magnify events for an app, so this is one that answers what the view asks.
+id pinchEvent(double magnification, NSPoint at, NSEventPhase phase = NSEventPhaseChanged) {
+    ADIFBenchEvent *b = [[ADIFBenchEvent alloc] init];
     b.magnification = magnification;
     b.locationInWindow = at;
     b.phase = phase;
@@ -623,6 +580,8 @@ const std::vector<std::pair<std::string, std::vector<NSString *>>> &heavyLayers(
 // "default", "heavy", or a heavy layer's name alone on the default; the hover set's: "contacts" (the default with the Contacts box),
 // "counties-plain" (counties, the worked squares off, so the pointer finds the county).
 void layers(const std::string &set) {
+    // ADIFLINT_BENCH_NO_SPOTS=1 leaves the Spots layer off everywhere: its fade and ages follow the clock, so its pictures differ from
+    // run to run.
     static const bool noSpots = getenv("ADIFLINT_BENCH_NO_SPOTS") != nullptr;
     for (const auto &[name, idents] : heavyLayers())
         for (NSString *ident : idents)
@@ -803,7 +762,7 @@ Result making(const Scenario &s, Result r) {
     flat.projection = "mercator", flat.zoom = 1;
     place(flat);
     pump(0.6);  // the flat map drawn, and the globe's pictures let go of (a moment after it is drawn)
-    ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));  // its times since, cleared
+    ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));  // read, which clears its times
     r.steps.push_back(timed([&] {
         projection("globe");
         place(s);
@@ -871,7 +830,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         bool made = waitUntil([&] { return !((BOOL (*)(id, SEL))objc_msgSend)(mapView, behind); }, 30);
         NSString *tiles = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"turnTilesForTests"));
         if (s.projection == "globe")
-            r.caches = std::string(made ? "made ahead " : "NOT MADE in ") + std::to_string((long)std::lround(ms(mach_absolute_time() - t0) + 600)) + " ms after the view's frame; " +
+            r.caches = std::string(made ? "made ahead " : "NOT MADE in ") +
+                       std::to_string((long)std::lround(ms(mach_absolute_time() - t0) + 600)) + " ms after the view's frame; " +
                        tiles.UTF8String;
     }
     auto pointerAway = [] {  // nothing under the pointer: a build that works hover out when a gesture ends lights what is there
@@ -880,7 +840,9 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     };
     if (s.gesture.rfind("hover-", 0) == 0) hoverTarget(s.gesture.substr(6), &r.hovered);
     else pointerAway();
-    if (s.gesture == "texture") {  // the set "texture": the turn's pictures made now, every tile at once, at each zoom
+    // The set "texture": the globe's turn's pictures made at once, every tile, at each of ADIFLINT_BENCH_TEXTURE_ZOOMS; their time and
+    // their tiles' times in the results' notes.
+    if (s.gesture == "texture") {
         SEL make = NSSelectorFromString(@"makeTurnForTests");
         if (![mapView respondsToSelector:make]) return r;
         std::stringstream ss(getenv("ADIFLINT_BENCH_TEXTURE_ZOOMS") ?: "0.25,1,2,4");
@@ -903,8 +865,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     if (s.set == "sharp")
         for (NSString *ident : @[ @"map.marksmove", @"map.layer.hover", @"map.layer.chrome", @"map.hoverrings" ])
             if (NSView *v = viewWithIdentifier(mapView, ident); v && !v.hidden) v.hidden = YES, hiddenForSharp.push_back(v);
-    // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES:
-    // a folder; raw RGBA bytes).
+    // The settled picture of the scenario's view, before its steps, as drawn, for comparing two builds (ADIFLINT_BENCH_PICTURES: a
+    // folder; raw RGBA bytes, NAME.rgba). The Spots layer's pictures differ from run to run (ADIFLINT_BENCH_NO_SPOTS, in layers()).
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
         NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
         std::string file = r.name;
@@ -917,7 +879,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             [mapView displayIfNeeded];
             [NSClassFromString(@"CATransaction") flush];
             NSData *shown = interactivemap::mapShown();
-            std::ofstream(std::string(dir) + "/" + file + ".shown.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
+            std::ofstream(std::string(dir) + "/" + file + ".shown.rgba", std::ios::binary)
+                .write((const char *)shown.bytes, (std::streamsize)shown.length);
         }
     }
     NSPoint mid = mapMiddle();
@@ -933,7 +896,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     auto step = [&](int i) -> std::function<void()> {
         int sign = i < half || s.set == "ends" || s.set == "sharp" || s.set == "reach" ? 1 : -1;
         // (The set "sharp" drags from the map's middle, as a hand grabs the globe; the others from a fixed place on the screen.)
-        if (s.gesture == "drag") return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign, s.set == "sharp" ? middleOnScreen : CGPointMake(400, 400))]; };
+        if (s.gesture == "drag")
+            return [=] { [mapView mouseDragged:dragEvent(8 * sign, 3 * sign, s.set == "sharp" ? middleOnScreen : CGPointMake(400, 400))]; };
         // A drag half way round the globe: east, 8 points a step, the pointer at the disc's middle (a degree a step at 1x; a made event
         // there, the map's middle being off the screen when the window is larger than it).
         if (s.gesture == "halfdrag")
@@ -949,11 +913,14 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             return [=] { [mapView scrollWheel:panEvent(dx, dy, phase, momentum)]; };
         }
         if (s.gesture == "pinch")
-            return [=] { [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)]; };
+            return [=] {
+                [(id)mapView magnifyWithEvent:pinchEvent((i / 3) % 2 == 0 ? 0.04 : -0.0385, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)];
+            };
         // A large pinch: in, 60 steps of 4% (10.5 times), or out, 60 of 6% (to a fortieth: the floor stops it).
         if (s.gesture == "pinchin" || s.gesture == "pinchout")
             return [=] {
-                [(id)mapView magnifyWithEvent:pinchEvent(s.gesture == "pinchin" ? 0.04 : -0.06, mid, i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)];
+                [(id)mapView magnifyWithEvent:pinchEvent(s.gesture == "pinchin" ? 0.04 : -0.06, mid,
+                                                         i == 0 ? NSEventPhaseBegan : NSEventPhaseChanged)];
             };
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
         if (s.gesture == "keys") return [=] { [mapView keyDown:keyEvent(sign > 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey, true)]; };
@@ -998,6 +965,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
     if (s.set == "pinch" || s.set == "reach") steps = stepsWanted;  // a large pinch is all of its steps, however long a frame
     if (s.gesture == "halfdrag") steps = 400;  // as many as turn the globe's middle 180 degrees (below), 400 at most
     half = steps / 2, fingers = steps * 2 / 3;
+    // ADIFLINT_BENCH_GAP: seconds the run loop runs between steps, untimed. Each frame is then alone, as the one drawn when a gesture
+    // ends; or, short, it is the run loop's turns between a gesture's events, where timers such as the list's refill land.
     static const double gap = getenv("ADIFLINT_BENCH_GAP") ? std::atof(getenv("ADIFLINT_BENCH_GAP")) : 0;
     // A held key's repeats come at the key repeat's interval (System Settings' Key repeat rate: NSEvent's keyRepeatInterval), the set
     // "reach"'s; ADIFLINT_BENCH_KEY_GAP to choose another.
@@ -1035,7 +1004,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             std::replace(file.begin(), file.end(), '/', '_');
             NSData *during = interactivemap::mapShown();
             if (dir)
-                std::ofstream(std::string(dir) + "/" + file + ".during.rgba", std::ios::binary).write((const char *)during.bytes, (std::streamsize)during.length);
+                std::ofstream(std::string(dir) + "/" + file + ".during.rgba", std::ios::binary)
+                    .write((const char *)during.bytes, (std::streamsize)during.length);
             if (s.set == "sharp") {
                 r.turnedPicture = during;
                 if (SEL turnSel = NSSelectorFromString(@"turnForTests"); [mapView respondsToSelector:turnSel])
@@ -1044,12 +1014,15 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             }
         }
     }
-    // The gesture's own end, as a person's: an event timed as a step, or (a wheel) its quiet time, the run loop run until its frame is
-    // drawn, then committed. A build that draws every step draws nothing more, or (a pan's momentum's end) once more.
+    // The gesture's own end, as a person's (the drag's mouseUp, the pan's momentum's end, the pinch's phase, the keys' keyUp): an event
+    // timed as a step; or, for a wheel, its quiet time, the run loop run until its frame is drawn, then committed. Timed until its frame
+    // is committed, with when the list's refill lands (below). A build that draws every step draws nothing more, or (a pan's
+    // momentum's end) once more.
     uint64_t last = mach_absolute_time(), endCommitted = last;
     if (gesture(s)) {
         std::function<void()> endEvent;
-        if (s.gesture == "drag" || s.gesture == "halfdrag") endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
+        if (s.gesture == "drag" || s.gesture == "halfdrag")
+            endEvent = [=] { [mapView mouseUp:interactivemap::mouse(NSEventTypeLeftMouseUp, mid, 1)]; };
         if (s.gesture == "pan") endEvent = [] { [mapView scrollWheel:panEvent(0, 0, 0, 3)]; };
         if (s.gesture.rfind("pinch", 0) == 0) endEvent = [=] { [(id)mapView magnifyWithEvent:pinchEvent(0, mid, NSEventPhaseEnded)]; };
         if (s.gesture == "keys") endEvent = [] { [mapView keyUp:keyEvent(NSRightArrowFunctionKey, false, NSEventTypeKeyUp)]; };
@@ -1092,7 +1065,10 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (i.start < last) ++r.refillsDuring;
         if (std::isnan(r.refillAt)) r.refillAt = i.start >= endCommitted ? ms(i.start - endCommitted) : -ms(endCommitted - i.start);
     }
-    if (s.set == "sharp") {  // the sharp frame there, as shown, against the turned one
+    // The set "sharp": the sharp frame there, as shown, against the turned one (picturesApart: the share of pixels more than 8, 32 and
+    // 64 levels apart, and the mean). With ADIFLINT_BENCH_PICTURES both are kept (NAME.during.rgba, NAME.sharp.rgba), with the clear
+    // rect and the turn's state (NAME.txt).
+    if (s.set == "sharp") {
         pointerAway();  // nothing lit where the drag ended (hover's layer and ring are shown again by what they show)
         for (NSView *v : hiddenForSharp) v.hidden = YES;
         [mapView displayIfNeeded];
@@ -1104,7 +1080,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         r.pictureWidth = (size_t)std::lround(NSWidth(mapView.bounds) * mapw.backingScaleFactor);  // as mapShown cuts it
         picturesApart(r.turnedPicture, shown, r);
         if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES")) {
-            std::ofstream(std::string(dir) + "/" + file + ".sharp.rgba", std::ios::binary).write((const char *)shown.bytes, (std::streamsize)shown.length);
+            std::ofstream(std::string(dir) + "/" + file + ".sharp.rgba", std::ios::binary)
+                .write((const char *)shown.bytes, (std::streamsize)shown.length);
             NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
             SEL turnSel = NSSelectorFromString(@"turnForTests");
             NSString *turn = [mapView respondsToSelector:turnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, turnSel) : @"";
@@ -1117,16 +1094,19 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         return r;
     }
     for (NSView *v : hiddenForSharp) v.hidden = NO;
-    // The end's pictures: the one drawn, against the same with nothing kept, and whether the one shown is it.
+    // The end's pictures (ADIFLINT_BENCH_PICTURES; the set "ends" is made for them): the one drawn kept (NAME.end.rgba); the results
+    // say whether it is the one drawn with nothing kept, whether the picture shown is it (unmoved, drawn for the view as it is), and
+    // whether what the window server shows is what drawing every layer again shows (held whole: no layer left stale).
     if (const char *dir = getenv("ADIFLINT_BENCH_PICTURES"); dir && gesture(s)) {
-        pointerAway();  // as two builds compare: hover worked out at the end (mine) or not (before), taken away
+        pointerAway();  // hover taken away, so two builds compare alike whether or not one works hover out when a gesture ends
         NSBitmapImageRep *rep = drawnImage(mapView, mapw.backingScaleFactor);
         std::string file = r.name;
         std::replace(file.begin(), file.end(), '/', '_');
         NSData *kept = [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)];
         std::ofstream(std::string(dir) + "/" + file + ".end.rgba", std::ios::binary).write((const char *)kept.bytes, (std::streamsize)kept.length);
-        // The picture shown: the layers' last drawings (none left marked), back in place (its frame the view's, its layer's
-        // transform none; a build without them: no moved picture, so shown as drawn). renderInContext: can't read it: it draws an AppKit view again.
+        // The picture shown: the layers' last drawings (none left marked), back in place (its frame the view's, its layer's transform
+        // none; a build without them: no moved picture, so shown as drawn). renderInContext: can't read it: it draws an AppKit view
+        // again.
         [mapView displayIfNeeded];
         [NSClassFromString(@"CATransaction") flush];
         NSView *frame = viewWithIdentifier(mapView, @"map.pictureframe"), *move = viewWithIdentifier(mapView, @"map.picturemove");
@@ -1151,7 +1131,8 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
             if (size_t d = interactivemap::bytesDiffering(now, after)) {
                 heldOff += d, staleLayers += std::string(staleLayers.empty() ? "" : " ") + name;
                 // What the screen held and what it showed with that layer drawn again, beside the end's picture, to look at.
-                std::ofstream(std::string(dir) + "/" + file + ".held.rgba", std::ios::binary).write((const char *)now.bytes, (std::streamsize)now.length);
+                std::ofstream(std::string(dir) + "/" + file + ".held.rgba", std::ios::binary)
+                    .write((const char *)now.bytes, (std::streamsize)now.length);
                 std::ofstream(std::string(dir) + "/" + file + ".held-" + name + ".rgba", std::ios::binary)
                     .write((const char *)after.bytes, (std::streamsize)after.length);
             }
@@ -1173,6 +1154,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
                          : heldOff == SIZE_MAX ? "UNREAD"
                                                : "STALE (" + std::to_string(heldOff) + " bytes: " + staleLayers + ")");
     }
+    // ADIFLINT_BENCH_CACHES=1: what the Map keeps after the scenario, in the results' notes.
     if (getenv("ADIFLINT_BENCH_CACHES") && [mapView respondsToSelector:NSSelectorFromString(@"cacheSizesForTests")])
         r.caches = ((NSString *)[mapView valueForKey:@"cacheSizesForTests"]).UTF8String;
     if (s.gesture.rfind("hover", 0) == 0)
@@ -1188,8 +1170,9 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
         for (const std::string &l : {"default", "heavy"})
             for (const std::string &p : projections)
                 for (double z : {1.0, 4.0, 12.0, 30.0}) out.push_back({"matrix", l, p, "drag", z, false});
-    if (sets.count("terrain"))  // the terrain at rest, for its pictures: alone on the default layers and with the heavy ones, every
-                                // projection at 1x and 4x, by day and by Night
+    // "terrain", the terrain at rest, for its pictures: alone on the default layers and with the heavy ones, every projection at 1x and
+    // 4x, by day and by Night; with ADIFLINT_BENCH_PICTURES and ADIFLINT_BENCH_SHOWN its settled pictures, drawn and as shown.
+    if (sets.count("terrain"))
         for (const std::string &l : {"terrain", "heavy"})
             for (bool night : {false, true})
                 for (const std::string &p : projections)
@@ -1236,10 +1219,12 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
                 if (l == "spots" || (l == "heavy" && qsos <= 10000)) out.push_back({"frames", l, p, "tick", z, true});
                 if (l == "heavy") out.push_back({"frames", l, p, "hover", z, true});
             }
-    if (sets.count("typing"))  // a key typed in New QSO, the Map beside it
+    if (sets.count("typing"))  // a key typed in New QSO, the Map beside it: what a key costs, the fields handed on and the Map's frame
         for (const char *l : {"default", "heavy"})
             for (const char *p : {"equirect", "globe"}) out.push_back({"typing", l, p, "type", p == std::string("globe") ? 1.0 : 4.0, false});
-    if (sets.count("pinch"))  // a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night
+    // "pinch", a large pinch in (from 1x) and out (from 8x; the globe to its floor), flat and the globe, by day and Night: its steps'
+    // frames part-way through (Frames drawn) and the longest step (Worst).
+    if (sets.count("pinch"))
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
                 if (night && l == "heavy" && qsos > 10000) continue;  // a drawn step can take seconds: the smallest log only
@@ -1264,15 +1249,18 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
             for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_FLAT", "1,2,4,8"))
                 for (const std::string &g : {"drag", "pinch"}) out.push_back({"zooms", l, "equirect", g, z, false});
         }
-    if (sets.count("sharp"))  // by day and by Night: the turn and the frame each recolour, or one of them
+    // "sharp": by day and by Night (the turn and the frame each recolour, or one of them). The results: runScenario's comparison, and
+    // for the worst of each log, layer set and palette a map of where they differ (OUT-sharp-KIND.png, benchmark()).
+    if (sets.count("sharp"))
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true})
                 for (double z : zoomsFrom("ADIFLINT_BENCH_ZOOMS_SHARP", "0.25,0.5,0.75,1,1.25,1.5,2"))
                     out.push_back({"sharp", l, "globe", "drag", z, night});
     if (sets.count("texture"))
         for (const std::string &l : {"default", "heavy"}) out.push_back({"texture", l, "globe", "texture", 1, false});
-    // "reach", how far the globe's turn goes before a step is drawn: held arrow keys (30 repeats at the key repeat's interval) and a drag
-    // half way round, at 0.25, 0.5 and 1x, by day and by Night (heavy by Night on the smallest log only: seconds a drawn step).
+    // "reach", how far the globe's turn goes before a step is drawn: held arrow keys (a repeat a step, every step wanted, at the key
+    // repeat's interval) and a drag half way round, at 0.25, 0.5 and 1x, by day and by Night (heavy by Night on the smallest log only:
+    // seconds a drawn step).
     if (sets.count("reach"))
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
@@ -1288,7 +1276,9 @@ std::vector<Scenario> scenarios(const std::set<std::string> &sets, size_t qsos) 
         for (const std::string &l : {"default", "heavy"})
             for (double z : {0.25, 1.0, 4.0})
                 for (const std::string &g : {"drag", "pan", "keys", "pinch", "press"}) out.push_back({"globe", l, "globe", g, z, false});
-    if (sets.count("ends"))  // each gesture's end, for its pictures: every projection at 1x, 4x and 30x, by day and by Night
+    // "ends", each gesture's end, for its pictures (each ending away from where it began): every projection at 1x, 4x and 30x, by day
+    // and by Night.
+    if (sets.count("ends"))
         for (const std::string &l : {"default", "heavy"})
             for (bool night : {false, true}) {
                 if (night && l == "heavy" && qsos > 10000) continue;  // seconds a frame: the smallest log only
@@ -1438,6 +1428,9 @@ std::set<std::string> listFromEnv(const char *var, const char *fallback) {
 #pragma mark - The benchmark
 
 void benchmark() {
+    // What runs (each a comma-separated list): ADIFLINT_BENCH_SETS, the sets; ADIFLINT_BENCH_LOGS, the logs' sizes; ADIFLINT_BENCH_ONLY,
+    // only the scenarios whose names contain one of these. ADIFLINT_BENCH_STEPS: steps a scenario. The results: ADIFLINT_BENCH_OUT
+    // (OUT.md and OUT.tsv, the logs in OUT-logs/), else map-benchmark in the run's folder, which the benchmark removes at its end.
     const char *outEnv = getenv("ADIFLINT_BENCH_OUT");
     std::string out = outEnv ? outEnv : std::string(tmp.UTF8String) + "/map-benchmark";
     std::string logsDir = out + "-logs";
@@ -1529,6 +1522,8 @@ void benchmark() {
             setup.push_back("Load average at the start: " + loadAverage());
             setup.push_back("The key repeat's interval (NSEvent keyRepeatInterval): " + num(NSEvent.keyRepeatInterval * 1000, 1) + " ms");
         }
+        // ADIFLINT_BENCH_CONTACT=1, and the set "typing": every scenario with New QSO open and a contact in it (its call and its grid
+        // square, marked on the map by a build that marks it).
         if (getenv("ADIFLINT_BENCH_CONTACT") || sets.count("typing")) {
             contactInHand();
             setup.push_back(std::string("New QSO open, with ") + qsoControl(qsoWindow(), @"CALL").stringValue.UTF8String + " at " +
@@ -1549,7 +1544,10 @@ void benchmark() {
                 if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&vm, &n) == KERN_SUCCESS)
                     r.footprint = (double)vm.phys_footprint / 1048576.0;
             }
-            if (getenv("ADIFLINT_BENCH_FOOTPRINT")) {  // and by store: the footprint tool's categories, the Map's own stores
+            // ADIFLINT_BENCH_FOOTPRINT=1: and by store, MB: the footprint tool's categories (fp:IOSurface, the layers' backing stores;
+            // fp:IOKit and the like, the GPU's textures) and the Map's own (store:NAME, its test hooks' estimates of each picture
+            // layer's backing store, the turn's textures and the terrain's images).
+            if (getenv("ADIFLINT_BENCH_FOOTPRINT")) {
                 for (const auto &[name, mb] : footprintByCategory()) r.memory["fp:" + name] = mb;
                 for (NSString *hook : @[ @"pictureStoresForTests", @"turnStoresForTests", @"reliefStoresForTests" ])
                     for (const auto &[name, mb] : storesOf(hook)) r.memory["store:" + name] = mb;
