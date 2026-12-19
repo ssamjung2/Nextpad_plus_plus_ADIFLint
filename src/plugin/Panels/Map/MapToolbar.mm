@@ -1,26 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's toolbar (K2, D8 to D11): one table of its items, shown two ways. In the Map's own window, an NSToolbar unified with the
-// title bar, by default in three groups: leading, the sidebar and the workflows; centre, the operating styles and their menu;
-// trailing, space weather and the watch list's bell (D11: in sight), Find, the list and the selected panel, then More. The person
-// arranges it (Customize Toolbar..., in the toolbar's own menu); Map Display's Reset to Defaults puts it back. In a console frame,
-// which has no toolbar, one row at the top of the Map's content made from the toolbar's items in the toolbar's order (D10), its More
-// listing what the row has no room for. The toolbar stays with the Map's own window, shown or not, so the row follows it. The
-// controls are the ones the header makes (MapHeader.mm), moved between the two as the Map moves (the toolbar showing likenesses of
-// them meanwhile, as its Customize palette does); More's menu (Save View, Copy Map, Export PNG, Focus Map, Map Display, Panels, Help)
-// is made by one builder for both. Its parts: the item table, likenesses, the items' menu forms, More, ADIFMapToolbar (the
-// toolbar's delegate), the frame's row, the root view, placeToolbar.
+// The Map's toolbar: one table of its items, shown two ways: in the Map's own window, an NSToolbar unified with the title bar, in
+// three groups the person arranges; in a console frame, which has no toolbar, a row at the top of the Map's content, the toolbar's
+// items in its order. The controls are the header's (MapHeader.mm), moved as the Map moves. Its parts: the item table, likenesses,
+// ADIFMapToolbar (the delegate, menu forms, More), the root view, the frame's row, placing, Find (interface in MapInternal.h).
 //
 // Hosting:      the Map's root view (MapWindow.mm), which says when it moves (ADIFMapRootView); its host says where (mw.host.place).
-// Identifiers:  map.window.toolbar; each item its control's (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar,
-//               map.bell, map.find, map.list.toggle, map.selected.toggle) and map.more; More's items map.toolbar.saveview,
-//               map.toolbar.copy, map.toolbar.export, map.toolbar.focus, map.display.open, map.more.panels(.<panel id>), map.help;
-//               the frame's row map.frame.bar, its Filters (n) map.frame.filters.
-// Stored:       the toolbar's arrangement, by AppKit, in the host's defaults ("NSToolbar Configuration map.window.toolbar"), not
-//               ADIFLint.ini (AppKit's autosave keeps it there, not the plugin); Reset to Defaults (MapDisplayPage.mm) puts the
-//               items back and AppKit drops them from it.
-// See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2; HIG Toolbars; AppKit's NSToolbar headers (the macOS 27.2 SDK, read
-//               2026-12-08).
+// Identifiers:  map.window.toolbar; the items their controls' (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar, ...)
+//               and map.more, its items map.toolbar.*, map.display.open, map.more.panels(.<panel id>), map.help; map.frame.bar.
+// Stored:       the arrangement, by AppKit, in the host's defaults ("NSToolbar Configuration map.window.toolbar"), not ADIFLint.ini.
+// See:          HIG Toolbars; AppKit's NSToolbar headers (macOS 27.2 SDK, read 2026-12-08); docs/WINDOWING_ARCHITECTURE.md 10.1, 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -61,7 +51,7 @@ NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workf
                 *const kSelected = @"map.selected.toggle", *const kMore = @"map.more";
 
 // In the order they show. Narrowed, the styles go first, then the selected panel's and the list's buttons, Find and the workflows;
-// space weather and the bell last (D11: they need to stay in sight), in the window's toolbar and the frame's row alike; the sidebar's
+// space weather and the bell last (they need to stay in sight), in the window's toolbar and the frame's row alike; the sidebar's
 // button and More stay.
 const Item kItems[] = {
     {kSidebar, N(@"Sidebar"), Group::leading, NSToolbarItemVisibilityPriorityUser},
@@ -148,7 +138,9 @@ NSView *likeness(NSView *v) {
     return [[NSView alloc] initWithFrame:NSMakeRect(0, 0, v.fittingSize.width, v.fittingSize.height)];
 }
 
-int paneOf(NSString *ident) { return [ident isEqualToString:kSidebar] ? 0 : [ident isEqualToString:kList] ? 1 : [ident isEqualToString:kSelected] ? 2 : -1; }
+int paneOf(NSString *ident) {
+    return [ident isEqualToString:kSidebar] ? 0 : [ident isEqualToString:kList] ? 1 : [ident isEqualToString:kSelected] ? 2 : -1;
+}
 
 // A menu popped up where the pointer is: the bell's and the styles' menus, from an item in the overflow menu or More, whose control
 // isn't in a window then.
@@ -156,7 +148,7 @@ void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSE
 
 NSView *anchorView = nil;  // where a popover shows when its control is out of sight (anchorFor)
 NSView *rowMore = nil;     // the frame row's More (anchorFor)
-NSButton *filtersButton = nil;  // the frame row's Filters (n) (D10)
+NSButton *filtersButton = nil;  // the frame row's Filters (n), map.frame.filters
 void showFilters();             // the filter bar in a popover under it
 
 bool inSight(NSView *v) { return v.window && !v.hiddenOrHasHiddenAncestor && !NSIsEmptyRect(v.visibleRect); }
@@ -198,19 +190,22 @@ using namespace map;
 - (NSToolbar *)makeToolbar {
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:@"map.window.toolbar"];
     t.delegate = self;
-    // The person's to arrange (HIG Toolbars: "consider letting people customize the toolbar"), kept by AppKit in the host's defaults,
-    // not ADIFLint.ini; set before the window has it, which then loads what was kept.
+    // The person's to arrange (HIG Toolbars: "consider letting people customize the toolbar"), with Customize Toolbar... in the
+    // toolbar's own menu; kept by AppKit in the host's defaults, not ADIFLint.ini; set before the window has it, which then loads what
+    // was kept. Map Display's Reset to Defaults (MapDisplayPage.mm) puts the items back, and AppKit drops them from its defaults.
     t.allowsUserCustomization = YES;
     t.autosavesConfiguration = YES;
     if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
     t.displayMode = NSToolbarDisplayModeIconOnly;
-    // The styles at the window's middle (13.0's set; 10.14's single identifier before): without it the unified bar gives the title
-    // every point after it, and every item sits at the trailing edge (K1, macOS 27.2).
+    // The styles at the window's middle (13.0's set; before it, 10.14's single identifier): without it the unified bar gives the
+    // title every point after it, and every item sits at the trailing edge (macOS 27.2).
     if (@available(macOS 13.0, *)) t.centeredItemIdentifiers = [NSSet setWithObject:kStyle];
     else t.centeredItemIdentifier = kStyle;
     return t;
 }
 
+// Three groups, a flexible space between: leading, the sidebar and the workflows; centre, the operating styles and their menu;
+// trailing, space weather and the watch list's bell, Find, the list and the selected panel, then More.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
     for (Group g : {Group::leading, Group::centre, Group::trailing}) {
@@ -221,8 +216,9 @@ using namespace map;
     return ids;
 }
 
-// Every item of the table, and AppKit's space and flexible space (its separator is deprecated and does nothing since 10.7; the
-// tracking separators belong with panes that collapse, which these don't yet).
+// Every item of the table, and AppKit's space and flexible space; not its separator, deprecated and doing nothing since 10.7, nor a
+// tracking separator (NSTrackingSeparatorToolbarItem, macOS 11.0), made to line up with a split view's divider, which these items
+// do not follow.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
     for (const Item &i : kItems) [ids addObject:i.ident];
@@ -371,7 +367,7 @@ using namespace map;
     command(@"map.command.focus", @"map.toolbar.focus");
     [menu addItem:NSMenuItem.separatorItem];
     if (!inFrame) {
-        command(@"map.command.display", @"map.display.open");  // Settings at its Map Display page (D9)
+        command(@"map.command.display", @"map.display.open");  // Settings at its Map Display page
         std::vector<const panels::Spec *> buttoned;
         for (const panels::Spec &p : panels::all())
             if (p.toolbar) buttoned.push_back(&p);
@@ -436,9 +432,11 @@ namespace {
 ADIFMapToolbar *toolbar = nil;
 bool placed = false, wasInFrame = false;
 
+#pragma mark - The filter bar and the frame row
+
 // The filter bar: its home is a slot under the toolbar. In the Map's own window the slot shows it; in a frame the slot is hidden and
-// closed, and the bar goes to a popover from the row's Filters (n) only while that is open (D10). At home it stays in the Map's view
-// tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a frame too.
+// closed, and the bar goes to a popover from the row's Filters (n) only while that is open, so the row stays one row. At home it
+// stays in the Map's view tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a frame too.
 NSView *filterBar = nil, *slot = nil;
 NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
 NSPopover *filtersPopover = nil;
@@ -455,7 +453,8 @@ void pinInside(NSView *v, NSView *into, CGFloat across, CGFloat down) {
     bottom.priority = NSLayoutPriorityRequired - 1;
     [NSLayoutConstraint activateConstraints:@[
         [v.topAnchor constraintEqualToAnchor:into.topAnchor constant:down], bottom,
-        [v.leadingAnchor constraintEqualToAnchor:into.leadingAnchor constant:across], [v.trailingAnchor constraintEqualToAnchor:into.trailingAnchor constant:-across]
+        [v.leadingAnchor constraintEqualToAnchor:into.leadingAnchor constant:across],
+        [v.trailingAnchor constraintEqualToAnchor:into.trailingAnchor constant:-across]
     ]];
 }
 
@@ -565,7 +564,7 @@ void fillRow() {
         if (k == styles) g = NSStackViewGravityCenter;  // centred, as the toolbar holds them
         if ([ident isEqualToString:kFind] && findAway) continue;  // in Find's popover: back when it closes
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
-        if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row (D10)
+        if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row
             add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
     }
     if (styles == NSNotFound) add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
@@ -662,6 +661,8 @@ void fitFrameLeast() {
 }
 @end
 
+#pragma mark - Placing the toolbar
+
 namespace map {
 
 NSView *makeFrameBar(NSView *root) {
@@ -705,7 +706,8 @@ NSView *makeFrameBar(NSView *root) {
     anchorView.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:anchorView];
     [NSLayoutConstraint activateConstraints:@[
-        [anchorView.topAnchor constraintEqualToAnchor:root.topAnchor], [anchorView.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-24],
+        [anchorView.topAnchor constraintEqualToAnchor:root.topAnchor],
+        [anchorView.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-24],
         [anchorView.widthAnchor constraintEqualToConstant:1], [anchorView.heightAnchor constraintEqualToConstant:1]
     ]];
     emptyRow();
@@ -756,6 +758,8 @@ void placeToolbar() {
     showTitle();
 }
 
+#pragma mark - Find
+
 namespace {
 
 // The find field back where it lives once Find's popover has closed: the frame's row, or nowhere until Search is put back in the
@@ -797,8 +801,6 @@ void showFindPopover() {
 
 }  // namespace
 
-// ⌘F: the toolbar's search item in the Map's own window (it may show as a button), else the field where it is (the frame's row);
-// with no place in sight, in a popover.
 void beginFind() {
     if (NSSearchToolbarItem *search = toolbar.live ? toolbar.searchItem : nil) return [search beginSearchInteraction];
     if (inSight(mw.findField)) return (void)makeFirstResponder(mw.findField);

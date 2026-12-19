@@ -1,4 +1,13 @@
-// The watch list: the calls, references and DXCC entities you want to know are on the air; the header's bell.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's watch list: the calls, references and DXCC entities you want to know are on the air; the selected panel's Watch, the
+// list's editor (a popover) and the header's bell, with the watched stations spotted. Its parts: the list, what Watch watches for
+// what is chosen, the editor, a watched spot chosen, the bell and its menu (interface in MapInternal.h).
+//
+// Settings:     mapWatch (stored key: never renamed).
+// Identifiers:  map.watch (the editor's content), map.watch.tokens.
+// See:          docs/USER_GUIDE.md, "The watch list".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -19,7 +28,7 @@ using namespace adifhost;
 
 namespace map {
 
-// ── The watch list: the calls, references and DXCC entities you want to know are on the air ──
+#pragma mark - The watch list
 
 // The watch list's editor: its popover and its tokens, made the first time it is shown.
 static struct {
@@ -34,8 +43,6 @@ bool onWatchList(const std::string &token) {
     return !token.empty() && std::find(list.begin(), list.end(), token) != list.end();
 }
 
-// What Watch watches for what is chosen: a spotted station's or a contact's call, a park's or an
-// IOTA group's reference, a DXCC entity; "" for anything else (a place with several stations).
 std::string watchTokenFor(const ADIFMapHit &h) {
     std::string t;
     if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) {
@@ -60,7 +67,6 @@ std::string watchTokenFor(const ADIFMapHit &h) {
     return one.size() == 1 ? one[0] : "";
 }
 
-// The selected panel's Watch: whether what is chosen is on the list.
 void showWatchButton(const ADIFMapHit &h) {
     if (!mw.watchButton) return;
     std::string token = watchTokenFor(h);
@@ -72,9 +78,10 @@ void showWatchButton(const ADIFMapHit &h) {
     mw.watchButton.image = [NSImage imageWithSystemSymbolName:on ? @"star.fill" : @"star" accessibilityDescription:nil];
     mw.watchButton.contentTintColor = on ? theme::markColour(@"star.fill") : nil;  // the watch list's yellow
     mw.actions.needsLayout = YES;  // its title's width too
-    mw.watchButton.toolTip = [ADIFString(on ? trf("{what} is on your watch list; click to stop watching it", {{"what", token}})
-                                            : trf("Watch {what}: when it is spotted, it shows in My watch list, first among the spots, and under the bell",
-                                                  {{"what", token}})) stringByAppendingString:@"  (\u2318D)"];
+    mw.watchButton.toolTip =
+        [ADIFString(on ? trf("{what} is on your watch list; click to stop watching it", {{"what", token}})
+                       : trf("Watch {what}: when it is spotted, it shows in My watch list, first among the spots, and under the bell",
+                             {{"what", token}})) stringByAppendingString:@"  (\u2318D)"];
 }
 
 // The editor's tokens, as the list has them.
@@ -104,7 +111,6 @@ void toggleWatch(const std::string &token) {
     saveWatchList(list);
 }
 
-// The watch list's editor, beside `anchor` (Watch List... in Spots, or the bell).
 void showWatchList(NSView *anchor) {
     if (!watchEditor.popover) {
         ADIFTokenCompleter *names = [[ADIFTokenCompleter alloc] init];  // the DXCC entities, by name
@@ -152,7 +158,7 @@ void showWatchList(NSView *anchor) {
     [watchEditor.popover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxY];
 }
 
-// A spotted station chosen on the map, in Live (My watch list, when the Quick View hides it).
+// Live first; when the Quick View in force hides the spot, My watch list (kWatchView), then a second look.
 void chooseSpot(const std::string &call, const std::string &band) {
     if (!live()) switchWorkflow(1);
     for (int pass = 0; pass < 2; ++pass) {
@@ -169,8 +175,10 @@ void chooseSpot(const std::string &call, const std::string &band) {
     }
 }
 
-// The header's bell: how many stations on your watch list are spotted; orange when one came since
-// it was last opened, or when the feeds have sent nothing for 15 minutes.
+#pragma mark - The bell
+
+// Tinted (theme::warning) when a watched station came since the bell was last opened, or while Spots show and the feeds have sent
+// nothing for 15 minutes (900 s).
 void fillBell() {
     if (!mw.bell) return;
     size_t n = mw.watchedSpots.size();
@@ -188,8 +196,6 @@ void fillBell() {
     mw.bell.toolTip = ADIFString(tip + "\n" + tr("Click for them, and to edit the watch list"));
 }
 
-// The bell's menu: the watched stations spotted (each chooses its spot, in Live), whether the
-// feeds have gone quiet, and the watch list's editor.
 void fillBellMenu(NSMenu *menu) {
     [menu removeAllItems];
     auto heading = [&](const std::string &text) { [menu addItemWithTitle:ADIFString(text) action:nil keyEquivalent:@""].enabled = NO; };
@@ -210,13 +216,15 @@ void fillBellMenu(NSMenu *menu) {
         if (w.epoch > 0) title += "  ·  " + adif::spotAge(w.epoch, now);
         if (w.what != adif::lookupCall(w.call)) title += "  (" + w.what + ")";
         NSMenuItem *item = [menu addItemWithTitle:ADIFString(title) action:nil keyEquivalent:@""];
-        item.image = [NSImage imageWithSystemSymbolName:mw.bellSeen.count(w.call + "|" + w.band) ? @"star" : @"star.fill" accessibilityDescription:nil];
+        item.image = [NSImage imageWithSystemSymbolName:mw.bellSeen.count(w.call + "|" + w.band) ? @"star" : @"star.fill"
+                               accessibilityDescription:nil];
         std::string call = w.call, band = w.band;
         ADIFBlockMenuItem(item, ^{ chooseSpot(call, band); });
     }
     if (show && mw.newestSpot > 0 && now - mw.newestSpot >= 900) {
         [menu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *quiet = [menu addItemWithTitle:ADIFString(trf("No new spots for {age}: the feeds' state…", {{"age", adif::spotAge(mw.newestSpot, now)}}))
+        NSMenuItem *quiet = [menu addItemWithTitle:ADIFString(trf("No new spots for {age}: the feeds' state…",
+                                                                  {{"age", adif::spotAge(mw.newestSpot, now)}}))
                                             action:nil
                                      keyEquivalent:@""];
         quiet.image = [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle" accessibilityDescription:nil];

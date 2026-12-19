@@ -1,4 +1,16 @@
-// Operating styles: Social, Chasing, Contest and Portable, the Map's own settings for a way of operating.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's operating styles: Social, Chasing, Contest and Portable, each the Map's own settings for a way of operating
+// (adif_styles.h), chosen from the toolbar's styles. The style left keeps what it was as it was left; its last change can be shown
+// (Info) and undone (Restore Previous Layout). A style never moves the map, changes the band and mode, or what is chosen; unless
+// Arrange Panels is off, it lays out the Operating Console's panels too. Its parts: the style in force, what is chosen kept across a
+// change, choosing, Reset, Save and the recommended defaults, Info, the styles and their menu (interface in MapInternal.h).
+//
+// Settings:     mapOperatingStyle; mapStyle<Style><key>, each style's saved state and your own defaults (adif_styles.h)
+//               (stored keys: never renamed).
+// Identifiers:  map.operatingstyle.info, .layout, .differs, .changes, .restore, .recommended, .arrange.
+// See:          docs/OPERATING_STYLES_PLAN.md; docs/USER_GUIDE.md, "Operating styles".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/L10n.h"
@@ -22,27 +34,25 @@ using namespace adifhost;
 
 namespace map {
 
-// ── Operating styles (docs/OPERATING_STYLES_PLAN.md): Social, Chasing, Contest and Portable,
-// each the Map's own settings for a way of operating (adif_styles.h). The toolbar's style menu
-// chooses one; the style left keeps what it was as it was left, and its last change can be
-// undone and shown. A style never moves the map, changes the band and mode, or what is chosen ──
+#pragma mark - The style in force
 
 std::optional<styles::OperatingStyle> operatingStyle() { return styles::parse(settings::mapOperatingStyle.get()); }
 static std::vector<std::string> styleKeys() { return styles::ownedKeys(); }
-// adif_styles' keys: those a style owns (styleKeys) and what it keeps of them (mapStyle).
+// What adif_styles reads and writes: the keys a style owns (styleKeys), and what it keeps of them (mapStyle<Style><key>).
 static std::string styleGet(const std::string &key) { return settings::textNamed(key); }
 static void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
 
-// This session's last change of style: What Changed shows it, Restore Previous Layout undoes it.
+// This session's last change of style: Info shows it, Restore Previous Layout undoes it.
 static std::optional<styles::Transition> lastStyleChange;
-static NSPopover *styleChangesPopover = nil;  // What Changed's, kept while it shows
+static NSPopover *styleChangesPopover = nil;  // Info's, held while it shows
 
 void fillOperatingStyleBar();
 
-// What is chosen on the map, kept across a change of style, which makes the map's data afresh:
-// the thing itself (a square, an entity, a park, a contact's place, a station on a band), found
-// again in the new data. The other kinds' indexes don't depend on the log (beacons, IOTA groups,
-// POTA's parks, areas) and stay as they are.
+#pragma mark - What is chosen, kept across a change
+
+// What is chosen on the map, kept across a change of style, which makes the map's data afresh: the thing itself (a square, an
+// entity, a park, a contact's place, a station on a band), found again in the new data. The other kinds' indexes don't depend on the
+// log (beacons, IOTA groups, POTA's parks, areas) and stay as they are.
 struct ChosenThing {
     ADIFMapHit hit;
     std::string key;
@@ -53,9 +63,12 @@ static ChosenThing chosenThing() {
     const ADIFMapHit &h = c.hit;
     if (h.kind == ADIFMapHit::Square && h.index < mw.data.squares.size()) c.key = mw.data.squares[h.index].grid;
     else if (h.kind == ADIFMapHit::Dxcc && h.index < mw.dxcc.size()) c.key = std::to_string(mw.dxcc[h.index].dxcc);
-    else if (h.kind == ADIFMapHit::Park && h.index < mw.data.parks.size()) c.key = mw.data.parks[h.index].program + " " + mw.data.parks[h.index].reference;
-    else if (h.kind == ADIFMapHit::Contact && h.index < mw.view.contacts.size()) c.lat = mw.view.contacts[h.index].lat, c.lon = mw.view.contacts[h.index].lon;
-    else if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) c.key = mw.view.spots[h.index].spot.activator + " " + mw.view.spots[h.index].spot.band;
+    else if (h.kind == ADIFMapHit::Park && h.index < mw.data.parks.size())
+        c.key = mw.data.parks[h.index].program + " " + mw.data.parks[h.index].reference;
+    else if (h.kind == ADIFMapHit::Contact && h.index < mw.view.contacts.size())
+        c.lat = mw.view.contacts[h.index].lat, c.lon = mw.view.contacts[h.index].lon;
+    else if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size())
+        c.key = mw.view.spots[h.index].spot.activator + " " + mw.view.spots[h.index].spot.band;
     return c;
 }
 static void chooseAgain(const ChosenThing &c) {
@@ -86,10 +99,11 @@ static void chooseAgain(const ChosenThing &c) {
     if (found) [mw.view selectHit:h];
 }
 
-// The settings a style sets, on the map: its workflow first (the one left keeps its own, as a
-// change of workflow does), then the rest. The first time (and on Reset), its Quick View is
-// chosen too, which sets the layers History's names. What is chosen stays chosen when it is
-// still there.
+#pragma mark - Choosing a style
+
+// The settings a style sets, on the map: its workflow first (the one left keeps its own, as a change of workflow does), then the
+// rest. The first time (and on Reset), its Quick View is chosen too, which sets the layers History's names. What is chosen stays
+// chosen when it is still there.
 static void setStyleValues(const styles::Settings &values, bool first) {
     ChosenThing chosen = chosenThing();
     if (auto it = values.find(settings::mapWorkflow.key()); it != values.end() && !it->second.empty()) {
@@ -108,18 +122,19 @@ static void setStyleValues(const styles::Settings &values, bool first) {
     chooseAgain(chosen);
 }
 
-// A change of style made: kept for What Changed and Restore Previous Layout, and said.
+// A change of style made: kept for Info and Restore Previous Layout, and said.
 static void noteStyleChange(std::optional<styles::OperatingStyle> from, std::optional<styles::OperatingStyle> to,
                             const styles::Settings &before) {
     lastStyleChange = styles::diff(from, to, before, styles::snapshot(styleKeys(), styleGet));
     fillOperatingStyleBar();
-    NSString *said = to ? TF(@"{style} style: {n} settings changed", @{@"style" : T(ADIFString(styles::title(*to))), @"n" : @(lastStyleChange->changes.size())})
+    NSString *said = to ? TF(@"{style} style: {n} settings changed",
+                             @{@"style" : T(ADIFString(styles::title(*to))), @"n" : @(lastStyleChange->changes.size())})
                         : T(@"No operating style: the map stays as it is");
     announce(said);
 }
 
-// The panels as the style lays them out (Console.h; unless Arrange Panels is off). After the
-// click that chose it: the Map itself may move into the console.
+// The panels as the style lays them out (Console.h; unless Arrange Panels is off). After the click that chose it: the Map itself may
+// move into the console.
 static void arrangeForStyle(styles::OperatingStyle s) {
     std::string id(styles::id(s));
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -128,13 +143,11 @@ static void arrangeForStyle(styles::OperatingStyle s) {
     });
 }
 
-// A style chosen (or none): the one left saved as it is, the new one as it was left, else its
-// defaults. None leaves the map as it is.
 void chooseOperatingStyle(std::optional<styles::OperatingStyle> to) {
     std::optional<styles::OperatingStyle> from = operatingStyle();
     if (to == from) return;
     {
-        // One change, made by a style, told once its values, What Changed and the spots' policy are done.
+        // One change, made by a style, told once its values, Info's last change and the spots' policy are done.
         settings::Batch chosen(settings::kKeptByStyle);
         std::vector<std::string> keys = styleKeys();
         styles::Settings before = styles::snapshot(keys, styleGet);
@@ -186,8 +199,8 @@ static void recommendedOperatingStyle() {
     arrangeForStyle(*s);
 }
 
-// Restore Previous Layout: the last change of style undone, the settings and the style chosen
-// both; the style left keeps what it was, as when another is chosen.
+// Restore Previous Layout: the last change of style undone, the settings and the style chosen both; the style left keeps what it
+// was, as when another is chosen.
 static void restorePreviousStyle() {
     if (!lastStyleChange) return;
     {
@@ -206,9 +219,10 @@ static void restorePreviousStyle() {
     dispatch_async(dispatch_get_main_queue(), ^{ console::restoreBeforeStyle(); });  // the panels as they were too
 }
 
-// A setting as What Changed names it, and its value, in the words of the sidebar, the toolbar and
-// Map Display; a value not set reads as the setting's first. `wf`: the workflow then (whose
-// Quick Views the number counts).
+#pragma mark - Info
+
+// A setting as Info names it, and its value, in the words of the sidebar, the toolbar and Map Display; a value not set reads as the
+// setting's first. `wf`: the workflow then (whose Quick Views the number counts).
 static std::pair<std::string, std::string> describeStyleSetting(const std::string &key, const std::string &value, int wf) {
     auto onOff = [&](bool fallback) { return tr((value.empty() ? fallback : value == "1") ? "On" : "Off"); };
     auto pick = [&](NSArray<NSString *> *titles, int fallback) {
@@ -227,16 +241,19 @@ static std::pair<std::string, std::string> describeStyleSetting(const std::strin
     if (key == settings::mapPalette.key()) return {tr("Palette"), pick(kPaletteTitles, 0)};
     if (key == settings::mapTextSize.key()) return {tr("Map text"), pick(@[ N(@"Standard##text"), N(@"Large##text") ], 0)};
     if (key == settings::mapColorBy.key())
-        return {tr("Colour by"), pick(@[ N(@"Colour by confirmation"), N(@"Colour by band"), N(@"Colour by mode"), N(@"Colour by QSO count"), N(@"Colour by year first worked") ], 0)};
+        return {tr("Colour by"), pick(@[ N(@"Colour by confirmation"), N(@"Colour by band"), N(@"Colour by mode"), N(@"Colour by QSO count"),
+                                         N(@"Colour by year first worked") ], 0)};
     if (key == settings::mapListKind.key())
         return {tr("List"), pick(@[ N(@"Selected"), N(@"Contacts"), N(@"Parks"), N(@"Spots"), N(@"Recent"), N(@"Issues"), N(@"DXCC") ], 0)};
     if (key == settings::mapSpotsProgram.key())
         return {tr("Program"), tr(value == "-" ? "Plain DX only" : value == "POTA" ? "POTA only" : "Any program")};
     if (key == settings::mapSpotsDxOnly.key()) return {tr("Only DX"), onOff(wf == 2)};  // DX Chase's at first
     static const std::pair<const settings::Flag *, const char *> kBoxes[] = {
-        {&settings::mapRings, N_("Distance rings from my grid")}, {&settings::mapGreyLine, N_("Grey line")},  {&settings::mapDayNight, N_("Day and night")},
-        {&settings::mapSolar, N_("Space weather")},               {&settings::mapAurora, N_("Aurora")},      {&settings::mapContacts, N_("QSO markers")},
-        {&settings::mapPaths, N_("Contact paths")},               {&settings::mapMine, N_("Home station")},  {&settings::mapBeacons, N_("NCDXF beacons")},
+        {&settings::mapRings, N_("Distance rings from my grid")}, {&settings::mapGreyLine, N_("Grey line")},
+        {&settings::mapDayNight, N_("Day and night")},            {&settings::mapSolar, N_("Space weather")},
+        {&settings::mapAurora, N_("Aurora")},                     {&settings::mapContacts, N_("QSO markers")},
+        {&settings::mapPaths, N_("Contact paths")},               {&settings::mapMine, N_("Home station")},
+        {&settings::mapBeacons, N_("NCDXF beacons")},
     };
     for (const auto &[box, name] : kBoxes)
         if (key == box->key()) return {tr(name), onOff(box->byDefault())};
@@ -254,8 +271,8 @@ static std::pair<std::string, std::string> describeStyleSetting(const std::strin
     return {key, value.empty() ? tr("as at first") : value};
 }
 
-// Each style's colour, on its segment when chosen: Social purple (people), Chasing orange (the hunt),
-// Contest red (competition), Portable green (outdoors). Apart from the workflows' blue.
+// Each style's colour, on its segment when chosen: Social purple (people), Chasing orange (the hunt), Contest red (competition),
+// Portable green (outdoors). Apart from the workflows' blue.
 static NSColor *styleColour(styles::OperatingStyle s) { return theme::styleAccent((int)s); }  // Theme.h's accents
 
 static NSString *const kStyleTips[styles::kStyleCount] = {
@@ -264,9 +281,9 @@ static NSString *const kStyleTips[styles::kStyleCount] = {
     N(@"Contest: valid contacts quickly. Live, every spot with its call, CQ zones, high contrast; nothing else moves"),
     N(@"Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself")};
 
-// Info: the style chosen and what it is for; whose defaults it starts from (the recommended, or
-// yours from Save) and what differs from them now; the last change of style, setting by setting.
-// Its buttons: Restore Previous Layout, and the recommended defaults again once you saved your own.
+// Info: the style chosen and what it is for; whose defaults it starts from (the recommended, or yours from Save) and what differs from
+// them now; the last change of style, setting by setting. Its buttons: Restore Previous Layout, and the recommended defaults again
+// once you saved your own.
 static void showStyleInfo() {
     if (!mw.operatingStyleMenu) return;
     std::optional<styles::OperatingStyle> now = operatingStyle();
@@ -291,7 +308,8 @@ static void showStyleInfo() {
         grid.columnSpacing = 14;
         grid.rowSpacing = 4;
         grid.identifier = ident;
-        [grid setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];  // its columns as wide as their words
+        // Its columns as wide as their words.
+        [grid setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
         NSSize fit = grid.fittingSize;
         [grid.widthAnchor constraintEqualToConstant:fit.width].active = YES;
         if (fit.height <= 260) return grid;
@@ -324,10 +342,10 @@ static void showStyleInfo() {
     if (now) {
         [parts addObject:label(T(kStyleTips[(int)*now]), small, NSFontWeightRegular, theme::faint())];
         bool mine = styles::hasMine(*now, styleGet);
-        [parts addObject:label(mine ? T(@"Its defaults: yours, saved with Save") : T(@"Its defaults: the recommended ones"), small, NSFontWeightMedium,
-                               NSColor.labelColor)];
-        NSTextField *panels = label(TF(@"Its panels: {layout}", @{@"layout" : ADIFString(console::styleLayoutName(std::string(styles::id(*now))))}), small,
-                                    NSFontWeightRegular, theme::faint());
+        [parts addObject:label(mine ? T(@"Its defaults: yours, saved with Save") : T(@"Its defaults: the recommended ones"), small,
+                               NSFontWeightMedium, NSColor.labelColor)];
+        NSTextField *panels = label(TF(@"Its panels: {layout}", @{@"layout" : ADIFString(console::styleLayoutName(std::string(styles::id(*now))))}),
+                                    small, NSFontWeightRegular, theme::faint());
         panels.identifier = @"map.operatingstyle.layout";
         [parts addObject:panels];
         // What differs from them now.
@@ -371,7 +389,8 @@ static void showStyleInfo() {
                                              : trf("Last change: {from} to {to}", {{"from", name(t.from)}, {"to", name(t.to)}});
         NSTextField *h = label(ADIFString(heading), small, NSFontWeightSemibold, NSColor.labelColor);
         [parts addObject:h];
-        [parts addObject:label(rows.count > 1 ? TP(@"{n} setting changed", @"{n} settings changed", (long long)rows.count - 1) : T(@"Nothing on the map changed"),
+        [parts addObject:label(rows.count > 1 ? TP(@"{n} setting changed", @"{n} settings changed", (long long)rows.count - 1)
+                                              : T(@"Nothing on the map changed"),
                                small, NSFontWeightRegular, theme::faint())];
         if (rows.count > 1) [parts addObject:table(rows, @"map.operatingstyle.changes")];
     }
@@ -423,8 +442,8 @@ static void showStyleInfo() {
     styleChangesPopover = pop;
 }
 
-// The styles' segments (the one chosen selected, a dot after its name once its settings were
-// changed), and their menu: No Style, Reset, Restore Previous Layout, What Changed.
+#pragma mark - The styles and their menu
+
 void fillOperatingStyleBar() {
     NSSegmentedControl *bar = mw.operatingStyleBar;
     if (!bar) return;
@@ -442,7 +461,8 @@ void fillOperatingStyleBar() {
                                                                         : T(@"Chosen: click it again for no style")];
         [bar setToolTip:tip forSegment:i];
     }
-    bar.accessibilityValue = now ? (changed ? TF(@"{style}, changed", @{@"style" : T(ADIFString(styles::title(*now)))}) : T(ADIFString(styles::title(*now))))
+    bar.accessibilityValue = now ? (changed ? TF(@"{style}, changed", @{@"style" : T(ADIFString(styles::title(*now)))})
+                                            : T(ADIFString(styles::title(*now))))
                                  : T(@"None");
     [bar invalidateIntrinsicContentSize];
     NSPopUpButton *actions = mw.operatingStyleMenu;
@@ -460,15 +480,17 @@ void fillOperatingStyleBar() {
     NSString *styleName = now ? T(ADIFString(styles::title(*now))) : nil;
     NSMenuItem *reset = [menu addItemWithTitle:T(@"Reset") action:nil keyEquivalent:@""];
     reset.enabled = changed || (now && styles::hasSaved(*now, styleGet));
-    reset.toolTip = now ? TF(@"{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
-                             @{@"style" : styleName})
-                        : T(@"Choose a style first");
+    reset.toolTip = now
+        ? TF(@"{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
+             @{@"style" : styleName})
+        : T(@"Choose a style first");
     ADIFBlockMenuItem(reset, ^{ resetOperatingStyle(); });
     NSMenuItem *save = [menu addItemWithTitle:T(@"Save") action:nil keyEquivalent:@""];
     save.enabled = changed || (now && console::styleLayoutDiffers(std::string(styles::id(*now))));  // its settings, or the panels moved
-    save.toolTip = now ? TF(@"Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
-                            @{@"style" : styleName})
-                       : T(@"Choose a style first");
+    save.toolTip = now
+        ? TF(@"Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
+             @{@"style" : styleName})
+        : T(@"Choose a style first");
     ADIFBlockMenuItem(save, ^{ saveOperatingStyle(); });
     NSMenuItem *info = [menu addItemWithTitle:T(@"Info…") action:nil keyEquivalent:@""];
     info.toolTip = T(@"What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Layout)");
@@ -477,7 +499,8 @@ void fillOperatingStyleBar() {
     NSMenuItem *arrange = [menu addItemWithTitle:T(@"Arrange Panels") action:nil keyEquivalent:@""];
     arrange.state = console::stylesArrange() ? NSControlStateValueOn : NSControlStateValueOff;
     arrange.identifier = @"map.operatingstyle.arrange";
-    arrange.toolTip = T(@"Choosing a style puts the panels in its layout in the Operating Console (yours, after Save); off, a style changes only the map");
+    arrange.toolTip =
+        T(@"Choosing a style puts the panels in its layout in the Operating Console (yours, after Save); off, a style changes only the map");
     ADIFBlockMenuItem(arrange, ^{
         console::setStylesArrange(!console::stylesArrange());
         fillOperatingStyleBar();

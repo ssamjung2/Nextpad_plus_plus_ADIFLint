@@ -1,4 +1,13 @@
-// Chasing's opportunities: the spots ranked by what they bring the log, Next Opportunity and its lines in New QSO.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's opportunities (Chasing): the spots ranked by what they bring the log, Next Opportunity, and the lines New QSO shows for
+// the call it holds. Reached through Map.h (nextOpportunity, qsoLogged) and Services/Opportunities.h. Its parts: a spot's rank by
+// the workflow's goal, the ranking, Next Opportunity's step, the step after a QSO logged, New QSO's lines (interface in
+// MapInternal.h).
+//
+// Notifications:  posts ADIFOpportunitiesChangedNotification when Next Opportunity chooses a spot.
+// See:            docs/USER_GUIDE.md, "Chase DX" and "Operating styles".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/MainThread.h"
 #import "Panels/Map/Map.h"
@@ -20,16 +29,14 @@
 
 namespace map {
 
-// How good a chance a spot is, by the workflow's goal (the lower the better): Chasing's order
-// (adif_chase.h: every need a spot meets, weighed); in POTA your watch list, the parks you haven't
-// hunted, then the other activators, then the rest. Your own signal last.
+// Chasing's order (adif_chase.h: every need a spot meets, weighed); in POTA your watch list, the parks you haven't hunted, then the
+// other activators, then the rest. Your own signal (heardMe) last.
 int opportunity(const ADIFMapSpot &ms) {
     if (ms.spot.heardMe) return 99;
     if (workflow() == 3) return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapview::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
     return ms.rank ? (int)ms.rank - 100000 : 0;
 }
 
-// Chasing's opportunities among the spots: each one's score, reasons and place in the order.
 void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now) {
     std::vector<adif::Spot> spots;
     for (const ADIFMapSpot &m : marks) spots.push_back(m.spot);
@@ -64,8 +71,8 @@ static std::vector<size_t> rankedSpots() {
     return out;
 }
 
-// The place in Chasing's order that Next Opportunity goes to: the one after the spot chosen (before
-// it, step -1), the best when none is chosen; ranked.size() when there are none.
+// The place in Chasing's order that Next Opportunity goes to: the one after the spot chosen (before it, step -1), the best when
+// none is chosen (the last, step -1); 0 when there are none.
 static size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
     if (ranked.empty()) return 0;
     ADIFMapHit now = mw.view.selectedHit;
@@ -92,8 +99,8 @@ bool stepOpportunity(int step) {
     [mw.view selectHit:h];
     centerChosen();
     NSString *said = TF(@"Opportunity {n} of {count}: {call}, {band} {mode}. {why}",
-                        @{@"n" : @(next + 1), @"count" : @(ranked.size()), @"call" : ADIFString(ms.spot.activator), @"band" : ADIFString(ms.spot.band),
-                          @"mode" : ADIFString(ms.spot.mode), @"why" : ADIFString(ms.why)});
+                        @{@"n" : @(next + 1), @"count" : @(ranked.size()), @"call" : ADIFString(ms.spot.activator),
+                          @"band" : ADIFString(ms.spot.band), @"mode" : ADIFString(ms.spot.mode), @"why" : ADIFString(ms.why)});
     announce(said);
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFOpportunitiesChangedNotification object:nil];
     return true;
@@ -119,7 +126,8 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
         for (const ADIFMapSpot &ms : mw.view.spots)
             if (!key.empty() && adif::lookupCall(ms.spot.activator) == key && (!theirs || ms.rank > 0)) theirs = &ms;
     if (theirs && theirs->rank > 0) {
-        out.push_back({trf("Opportunity {n} of {count}: {why}", {{"n", std::to_string(theirs->rank)}, {"count", std::to_string(ranked.size())}, {"why", theirs->why}}),
+        out.push_back({trf("Opportunity {n} of {count}: {why}",
+                           {{"n", std::to_string(theirs->rank)}, {"count", std::to_string(ranked.size())}, {"why", theirs->why}}),
                        0, "scope", false});
     } else if (theirs) {
         out.push_back({trf("{call} is spotted, but brings nothing new: {need} on {band}", {{"call", theirs->spot.activator},
@@ -139,12 +147,14 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
     if (!ranked.empty()) {  // what Next chooses: the one after the spot chosen on the map (the best when none is)
         const ADIFMapSpot &ms = mw.view.spots[ranked[opportunityAfterChosen(ranked, 1)]];
         if (&ms != theirs || ranked.size() > 1)
-            out.push_back({trf("Next: {call} on {khz} kHz {mode}. {why}", {{"call", ms.spot.activator}, {"khz", ms.spot.khz}, {"mode", ms.spot.mode}, {"why", ms.why}}),
+            out.push_back({trf("Next: {call} on {khz} kHz {mode}. {why}",
+                               {{"call", ms.spot.activator}, {"khz", ms.spot.khz}, {"mode", ms.spot.mode}, {"why", ms.why}}),
                            0, "arrow.forward.circle", true});
     }
     if (ranked.empty())
-        out.push_back({mw.view && live() && mw.view.look[kLayerSpots].show ? tr("No opportunities among the spots now: none brings anything new to your log")
-                                                                              : tr("No opportunities: Live shows the spots, with the Spots layer on"),
+        out.push_back({mw.view && live() && mw.view.look[kLayerSpots].show
+                           ? tr("No opportunities among the spots now: none brings anything new to your log")
+                           : tr("No opportunities: Live shows the spots, with the Spots layer on"),
                        0, "binoculars", false});
     return out;
 }

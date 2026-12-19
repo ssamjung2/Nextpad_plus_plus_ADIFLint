@@ -1,4 +1,13 @@
-// POTA parks in: the park filter, where the parks you haven't worked show.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's park filter (POTA parks in): where the POTA parks you haven't worked show, on the map and in the list under it, by
+// POTA location and US county; the parks you worked always show. Its parts: the places chosen and their name, the filter applied,
+// its popover from More Filters' button (interface in MapInternal.h).
+//
+// Settings:     mapParkPlaces, mapParkCounties (stored keys: never renamed).
+// Identifiers:  map.parkplaces (the popover's content), map.parkplaces.locations, .counties, .home, .all.
+// See:          docs/USER_GUIDE.md, "POTA parks in: fewer parks".
 #import "Panels/Map/MapInternal.h"
 #import "Services/ParkOutlines.h"
 #import "Foundation/L10n.h"
@@ -17,7 +26,7 @@ using namespace adifhost;
 
 namespace map {
 
-// ── POTA parks in: the park filter ──
+#pragma mark - The park filter
 
 // The park filter's popover and its fields, made the first time it is shown.
 static struct {
@@ -27,16 +36,15 @@ static struct {
     ADIFTokenCompleter *countyCompleter = nil;
 } parkFilter;
 
-// The location of your station (home), for the filter to start at: its US state, else the
-// nearest park's location; "" without home or the park list.
+// The location of your station (home), for the filter to start at: its US state, else the nearest park's location; "" without home
+// or the park list.
 static std::string homeParkLocation() {
     double lat, lon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &lat, &lon) || !ADIFPotaParks().size()) return "";
     return adif::parkLocationAt(ADIFPotaParks(), lat, lon);
 }
 
-// The places chosen (mapParkPlaces: unset, your station's location; "*" everywhere; else the
-// locations) and their US counties (mapParkCounties).
+// mapParkPlaces: unset, your station's location; "*" everywhere; else the locations. mapParkCounties: their US counties.
 adif::ParkPlaces parkPlaces() {
     adif::ParkPlaces places;
     std::string chosen = settings::mapParkPlaces.get();
@@ -50,7 +58,6 @@ adif::ParkPlaces parkPlaces() {
     return places;
 }
 
-// "US-IL", "US-IL, US-WI", "4 locations", with "2 counties"; "everywhere".
 std::string parkPlacesName(const adif::ParkPlaces &places) {
     std::string name;
     if (places.locations.size() > 2) name = plural(places.locations.size(), "location");
@@ -65,7 +72,6 @@ std::string parkPlacesName(const adif::ParkPlaces &places) {
 
 void queueViewList();
 
-// The filter applied: the map, its button, the list.
 void applyParkPlaces() {
     if (!mw.view) return;
     adif::ParkPlaces places = parkPlaces();
@@ -75,8 +81,7 @@ void applyParkPlaces() {
     queueViewList();
 }
 
-// The popover's fields from the settings; the counties offered are those of the US states chosen
-// (all of them when none is).
+// The popover's fields from the settings; the counties offered are those of the US states chosen (all of them when none is).
 static void fillParkPlaces() {
     adif::ParkPlaces places = parkPlaces();
     NSMutableArray *locs = [NSMutableArray array], *counties = [NSMutableArray array];

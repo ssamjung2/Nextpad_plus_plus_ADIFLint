@@ -1,4 +1,14 @@
-// Home and Search: the Home view; a call, grid square, DXCC entity or park found on the map; the last confirmations download and Live's menus.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's Home and Find: the Home view and its menu; a call, grid square, DXCC entity or POTA park found on the map from the
+// toolbar's search field; and the status bar's last confirmations download and the filter bar's DXCC and POTA menus (Live's). Its
+// parts: Home, Find, the last download, Live's menus (interface in MapInternal.h).
+//
+// Settings:  mapHomeView (stored key: never renamed).
+// Network:   in Live, a call typed is looked up in the callbook New QSO uses (QRZ.com or HamQTH, signed in, not in Offline Mode),
+//            through Services/Lookup.h's ADIFCallbookClient.
+// See:       docs/USER_GUIDE.md, "Moving around".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -24,7 +34,9 @@ using namespace adifhost;
 
 namespace map {
 
-// ── Home: your station in the middle, or the view you set as Home (mapHomeView: lon, lat, zoom) ──
+#pragma mark - Home
+
+// Your station in the middle, or the view you set as Home (mapHomeView: lon, lat, zoom).
 
 void goHomeView() {
     std::vector<std::string> v = settings::mapHomeView.items();
@@ -48,7 +60,9 @@ void fillHomeMenu(NSMenu *menu) {
     ADIFBlockMenuItem(reset, ^{ settings::mapHomeView.clear(); });
 }
 
-// ── Search: a call (your QSOs, a spot), a grid square, a DXCC entity, a POTA park ──
+#pragma mark - Find
+
+// A call (your QSOs, a spot), a grid square, a DXCC entity, a POTA park.
 
 struct ADIFFound {
     std::string title;
@@ -79,8 +93,7 @@ static bool callLike(const std::string &q) {
 
 static uint64_t findToken = 0;  // the latest search to place a station: an older answer is dropped
 
-// Where a station is without asking anyone: a spot's place, your latest QSO's grid, then its
-// country's centre. `where` says which.
+// Where a station is without asking anyone: a spot's place, your latest QSO's grid, then its country's centre. `where` says which.
 static bool localPlace(const std::string &call, double *lat, double *lon, std::string *where) {
     std::string key = adif::lookupCall(call);
     for (const ADIFMapSpot &ms : mw.view.spots)
@@ -104,8 +117,8 @@ static void placeCall(const std::string &call, double lat, double lon, const std
     setStatus(how);
 }
 
-// Find a station and zoom to it with a distinct marker: the callbook New QSO uses (QRZ.com or
-// HamQTH, signed in, not Offline) gives its address or grid; failing that, what is known locally.
+// Find a station and zoom to it with a distinct marker: the callbook New QSO uses (QRZ.com or HamQTH, signed in, not in Offline
+// Mode) gives its address or grid; failing that, what is known locally.
 static void locateCall(const std::string &call) {
     uint64_t token = ++findToken;
     std::string lookup = settings::qsoLookup.get();
@@ -124,7 +137,8 @@ static void locateCall(const std::string &call) {
                     return nullptr;
                 }())
                 lines.push_back(q->name);
-            if (ADIFCountries().lookup(call, &info)) lines.push_back(info.name + ", " + info.continent + "  \u00B7  CQ " + std::to_string(info.cq) + "  ITU " + std::to_string(info.itu));
+            if (ADIFCountries().lookup(call, &info))
+                lines.push_back(info.name + ", " + info.continent + "  \u00B7  CQ " + std::to_string(info.cq) + "  ITU " + std::to_string(info.itu));
             lines.push_back(trf("Shown at {where}", {{"where", where}}));
             placeCall(call, lat, lon, trf("{call}: not in a callbook; shown at {where}.", {{"call", call}, {"where", where}}), lines);
         }
@@ -155,8 +169,8 @@ static void locateCall(const std::string &call) {
              }];
 }
 
-// What the map has for the search, the most exact first: a grid square typed; the calls in the
-// log, then spotted; the DXCC entities worked; POTA's parks (by reference or name). At most 20.
+// What the map has for the search, the most exact first: a grid square typed; the calls in the log, then spotted; the DXCC entities
+// worked; POTA's parks (by reference or name). At most 20.
 static std::vector<ADIFFound> findOnMap(const std::string &typed) {
     std::string q = findQuery(typed);
     std::vector<ADIFFound> out;
@@ -175,9 +189,11 @@ static std::vector<ADIFFound> findOnMap(const std::string &typed) {
                                double pw = (e - w) * 1.5, ph = (n - s) * 1.5;  // room round the box
                                [mw.view showPlaceWest:w - pw south:s - ph east:e + pw north:n + ph];
                                char at[64];
-                               snprintf(at, sizeof at, "%.4f\u00B0%c  %.4f\u00B0%c", fabs(clat), clat < 0 ? 'S' : 'N', fabs(clon), clon < 0 ? 'W' : 'E');
+                               snprintf(at, sizeof at, "%.4f\u00B0%c  %.4f\u00B0%c", fabs(clat), clat < 0 ? 'S' : 'N',
+                                        fabs(clon), clon < 0 ? 'W' : 'E');
                                NSMutableArray *card = [NSMutableArray arrayWithObject:ADIFString(at)];
-                               if (std::string d = homeDistance(clat, clon); !d.empty()) [card addObject:ADIFString(trf("{distance} from you", {{"distance", d}}))];
+                               if (std::string d = homeDistance(clat, clon); !d.empty())
+                                   [card addObject:ADIFString(trf("{distance} from you", {{"distance", d}}))];
                                [mw.view clearFound];
                                [mw.view setFoundGrid:full lines:card];
                            }
@@ -196,7 +212,8 @@ static std::vector<ADIFFound> findOnMap(const std::string &typed) {
     for (size_t i = 0; i < mw.data.qsos.size(); ++i)
         if (contains(mw.data.qsos[i].call)) calls[mw.data.qsos[i].call].push_back(i);
     std::vector<std::pair<std::string, std::vector<size_t>>> byCall(calls.begin(), calls.end());
-    std::stable_sort(byCall.begin(), byCall.end(), [&](const auto &a, const auto &b) { return (a.first == q) > (b.first == q); });  // the very call first
+    // The very call first.
+    std::stable_sort(byCall.begin(), byCall.end(), [&](const auto &a, const auto &b) { return (a.first == q) > (b.first == q); });
     for (size_t k = 0; k < byCall.size() && k < 8; ++k) {
         std::vector<size_t> qsos = byCall[k].second;
         out.push_back({trp("{call}: {n} QSO", "{call}: {n} QSOs", (long long)qsos.size(), {{"call", byCall[k].first}}), @"person.crop.circle", ^{
@@ -252,7 +269,6 @@ static std::vector<ADIFFound> findOnMap(const std::string &typed) {
     return out;
 }
 
-// The search's results, as a menu: each chooses its thing on the map.
 void fillFindMenu(NSMenu *menu) {
     [menu removeAllItems];
     std::vector<ADIFFound> found = findOnMap(ADIFStd(mw.findField.stringValue));
@@ -271,7 +287,6 @@ void fillFindMenu(NSMenu *menu) {
     }
 }
 
-// Return in the search: one thing found, it is chosen; more, a menu of them.
 void findTyped() {
     [mw.view clearFound];
     std::string q = findQuery(ADIFStd(mw.findField.stringValue));
@@ -285,8 +300,8 @@ void findTyped() {
     [mw.findMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(anchorFor(mw.findField).bounds) + 4) inView:anchorFor(mw.findField)];
 }
 
-// The header's last download: when confirmations were last downloaded (the latest of the services),
-// a click opening Uploads & Confirmations.
+#pragma mark - The last download, and the DXCC and POTA menus
+
 void fillSynced() {
     if (!mw.synced) return;
     std::string latest, tip;
@@ -300,7 +315,6 @@ void fillSynced() {
     mw.synced.toolTip = ADIFString(tr("Confirmations last downloaded (Uploads & Confirmations); click to open it") + "\n" + tip);
 }
 
-// Live's DXCC and POTA menus, as the Quick View and the spots' program are.
 void fillDxccPotaBars() {
     if (!mw.dxccBar) return;
     static const int kDxccLens[] = {0, 1, 2, 3, 4, 8};  // the menu's items: the Quick View each chooses

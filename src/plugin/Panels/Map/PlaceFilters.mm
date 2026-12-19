@@ -1,4 +1,16 @@
-// More Filters: the places, records and dates the Map shows, and the toolbar's tags for the filters on.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's More Filters: the places, the distance and the kinds of record the Map shows, and in Live the stations spotted and who
+// heard them, in a popover; the filter bar's continent menu, its tags for the filters on, and More Filters' and Clear's counts; the
+// dates menu's Custom Range. Its parts: the places kept, the filters on (tags and counts), the popover, Custom Range (interface in
+// MapInternal.h).
+//
+// Settings:     mapFilterContinents, mapFilterDxcc, mapFilterCq, mapFilterItu, mapFilterStates, mapFilterCounties, mapFilterRegions,
+//               mapFilterPota, mapFilterWithinKm, mapFilterRecords, mapFilterParks, mapSpotsStations, mapSpotsSpotters, mapDateFrom,
+//               mapDateTo (stored keys: never renamed).
+// Identifiers:  map.filters (the popover's content), map.filter.<field>, map.filter.continent.<XX>, map.chip, map.dates(.from, .to).
+// See:          docs/USER_GUIDE.md, "Filters".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Services/Country.h"
@@ -21,12 +33,11 @@ using namespace adifhost;
 
 namespace map {
 
-// ── More Filters: places ──
+#pragma mark - The places kept
 
 const char *const kContinents[7] = {"AF", "AN", "AS", "EU", "NA", "OC", "SA"};
 
-// The places the Filters keep, as saved: continents, DXCC (names or numbers), zones, states,
-// counties, regions and POTA locations.
+// The DXCC entities are kept by name or by number (mapFilterDxcc).
 adif::MapFilter savedPlaceFilter() {
     adif::MapFilter f;
     for (const std::string &c : settings::mapFilterContinents.items()) f.continents.insert(c);
@@ -69,9 +80,12 @@ static std::string withinText(double km) {
     return ADIFStd(TF(miles ? @"Within {n} mi" : @"Within {n} km", @{@"n" : @(std::lround(miles ? km / 1.609344 : km))}));
 }
 
-const char *const kContinentNames[7] = {N_("Africa"), N_("Antarctica"), N_("Asia"), N_("Europe"), N_("North America"), N_("Oceania"), N_("South America")};
+#pragma mark - The filters on: tags and counts
 
-// The toolbar's continent: All, one of them, or "2 continents" when More Filters chose more.
+const char *const kContinentNames[7] = {N_("Africa"), N_("Antarctica"), N_("Asia"), N_("Europe"), N_("North America"), N_("Oceania"),
+                                        N_("South America")};
+
+// The filter bar's continent: All, one of them, or "2 continents" when More Filters chose more.
 static void fillContinentPopup() {
     NSPopUpButton *p = mw.continentPopup;
     if (!p) return;
@@ -100,8 +114,8 @@ void fillSpotsPopover();
 void chooseQuickView(NSInteger row);
 std::string entityName(int dxcc, const std::string &call);
 
-// The filters on that the toolbar doesn't show (More Filters' places; in Live, the dates and
-// confirmation, which the spots don't follow, and the Quick View), each a tag: click it to remove it.
+// The filters on that the filter bar doesn't show (More Filters' places; in Live, the dates and confirmation, which the spots don't
+// follow, and the Quick View), each a tag: click it to remove it.
 static void fillFilterChips() {
     if (!mw.chips) return;
     for (NSView *v in [mw.chips.arrangedSubviews copy]) {
@@ -129,8 +143,8 @@ static void fillFilterChips() {
         const settings::Text *setting;
         const char *label;  // "" for none
     };
-    static const Place kPlaces[] = {{&settings::mapFilterDxcc, N_("DXCC")},  {&settings::mapFilterCq, N_("CQ")},  {&settings::mapFilterItu, N_("ITU")},
-                                    {&settings::mapFilterStates, ""},        {&settings::mapFilterCounties, ""}, {&settings::mapFilterRegions, ""},
+    static const Place kPlaces[] = {{&settings::mapFilterDxcc, N_("DXCC")}, {&settings::mapFilterCq, N_("CQ")}, {&settings::mapFilterItu, N_("ITU")},
+                                    {&settings::mapFilterStates, ""},       {&settings::mapFilterCounties, ""}, {&settings::mapFilterRegions, ""},
                                     {&settings::mapFilterPota, N_("POTA")}};
     for (const Place &pl : kPlaces) {
         std::vector<std::string> items = pl.setting->items();
@@ -179,12 +193,13 @@ static void fillFilterChips() {
                 });
             }
         if (settings::mapSpotsOnly.get())
-            chip(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get() : settings::mapSpotsOnlyCall.get()}}), ^{
+            chip(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get()
+                                                                                            : settings::mapSpotsOnlyCall.get()}}), ^{
                 settings::mapSpotsOnly.set(false);
                 if (mw.filterPopover) fillPlaceControls();
                 refreshSpots();
             });
-        if (dxOnlyEntity())  // short: the toolbar wraps less (Sources and Filters names the country)
+        if (dxOnlyEntity())  // short: the filter bar wraps less (Sources and Filters names the country)
             chip(tr("Only DX"), ^{
                 settings::mapSpotsDxOnly.set(false);
                 fillSpotsPopover();
@@ -205,10 +220,12 @@ void updateFilterButton() {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
     } else {
-        if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size()) active.push_back(mw.quickRows.rows[(size_t)mw.spotLens].title);
+        if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size())
+            active.push_back(mw.quickRows.rows[(size_t)mw.spotLens].title);
         std::string program = settings::mapSpotsProgram.get();
         if (!program.empty() && workflow() != 3) active.push_back(program == "-" ? tr("Plain DX only") : program);
-        if (!settings::mapSpotsHidden.get().empty() && mw.spotSourceBar.indexOfSelectedItem > 0) active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
+        if (!settings::mapSpotsHidden.get().empty() && mw.spotSourceBar.indexOfSelectedItem > 0)
+            active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
         if (int home = dxOnlyEntity()) active.push_back(trf("Only DX: not {country}", {{"country", entityName(home, "")}}));
         for (auto [kept, label] :
              {std::pair{&settings::mapSpotsStations, N_("Spotted: {calls}")}, std::pair{&settings::mapSpotsSpotters, N_("Heard by: {calls}")}})
@@ -219,7 +236,8 @@ void updateFilterButton() {
                 ++spotKinds;
             }
         if (settings::mapSpotsOnly.get()) {
-            active.push_back(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get() : settings::mapSpotsOnlyCall.get()}}));
+            active.push_back(trf("Who hears {call}", {{"call", settings::mapSpotsOnlyCall.get().empty() ? settings::stationCall.get()
+                                                                                                        : settings::mapSpotsOnlyCall.get()}}));
             ++spotKinds;
         }
         if (spotKinds) mw.moreFilters.title = [NSString stringWithFormat:T(@"More Filters (%zu)…"), n + spotKinds];  // its Spots too
@@ -242,6 +260,8 @@ std::vector<std::string> tokens(NSTokenField *t) {
         if ([o isKindOfClass:NSString.class] && [(NSString *)o length]) out.push_back(ADIFStd(o));
     return out;
 }
+
+#pragma mark - The popover
 
 void refresh();
 
@@ -345,7 +365,6 @@ void fillPlaceControls() {
     }
 }
 
-// More Filters: a popover of places to keep. Changes apply as they're made.
 void showMoreFilters() {
     if (!mw.filterPopover) {
         mw.completers = [NSMutableArray array];
@@ -444,7 +463,8 @@ void showMoreFilters() {
         ADIFOnAction(mw.recordsPopup, ^{ placeFiltersChanged(); });
         mw.parksToo = ADIFCheckbox(@"Also limit the POTA parks you haven't worked", false);
         mw.parksToo.identifier = @"map.filter.parks";
-        mw.parksToo.toolTip = T(@"The POTA layer's Overlay shows only the parks in these places (their location, state, region, country and continent)");
+        mw.parksToo.toolTip =
+            T(@"The POTA layer's Overlay shows only the parks in these places (their location, state, region, country and continent)");
         ADIFOnAction(mw.parksToo, ^{ placeFiltersChanged(); });
         NSButton *clear = [NSButton buttonWithTitle:T(@"Clear These Filters") target:nil action:nil];
         ADIFOnAction(clear, ^{
@@ -469,7 +489,8 @@ void showMoreFilters() {
             @[ group(N(@"Programs")), [NSGridCell emptyContentView] ], @[ ADIFLabel(@"POTA locations:"), mw.potaTokens ],
             @[ ADIFLabel(@"POTA parks in:"), mw.parkPlacesButton ],
             @[ [NSGridCell emptyContentView], mw.parksToo ], @[ group(N(@"Spots")), [NSGridCell emptyContentView] ],
-            @[ ADIFLabel(@"Stations spotted:"), mw.spottedTokens ], @[ ADIFLabel(@"Heard by:"), mw.heardByTokens ], @[ ADIFLabel(@"Who hears:"), whoHears ],
+            @[ ADIFLabel(@"Stations spotted:"), mw.spottedTokens ], @[ ADIFLabel(@"Heard by:"), mw.heardByTokens ],
+            @[ ADIFLabel(@"Who hears:"), whoHears ],
             @[ group(N(@"Which records")), [NSGridCell emptyContentView] ],
             @[ ADIFLabel(@"Records:"), mw.recordsPopup ], @[ [NSGridCell emptyContentView], clear ]
         ];
@@ -513,8 +534,10 @@ void showMoreFilters() {
     [mw.filterPopover showRelativeToRect:mw.moreFilters.bounds ofView:mw.moreFilters preferredEdge:NSRectEdgeMaxY];
 }
 
-// The dates menu's Custom Range: QSO_DATE from one day to another (UTC, both included), each
-// change applied at once; remembered (mapDateFrom, mapDateTo).
+#pragma mark - Custom Range
+
+// The dates menu's Custom Range: QSO_DATE from one day to another (UTC, both included), each change applied at once; remembered
+// (mapDateFrom, mapDateTo).
 static NSDateFormatter *dayStamp() {
     static NSDateFormatter *df = [] {
         NSDateFormatter *f = [[NSDateFormatter alloc] init];
@@ -551,7 +574,8 @@ void showDateRange() {
         mw.dateTo = picker(@"map.dates.to");
         NSStackView *row = [NSStackView stackViewWithViews:@[ ADIFLabel(@"From:"), mw.dateFrom, ADIFLabel(@"To:"), mw.dateTo ]];
         row.spacing = 8;
-        NSTextField *help = [NSTextField wrappingLabelWithString:T(@"The QSOs from the first day to the last, both included (UTC, as QSO_DATE has them).")];
+        NSTextField *help = [NSTextField
+            wrappingLabelWithString:T(@"The QSOs from the first day to the last, both included (UTC, as QSO_DATE has them).")];
         help.font = theme::small();
         help.textColor = theme::faint();
         NSStackView *stack = [NSStackView stackViewWithViews:@[ help, row ]];
@@ -564,7 +588,8 @@ void showDateRange() {
         mw.datesPopover = ui::popover(NSPopoverBehaviorTransient, stack);
     }
     // As last chosen; the first time, this year so far.
-    NSDate *from = [dayStamp() dateFromString:ADIFString(settings::mapDateFrom.get())], *to = [dayStamp() dateFromString:ADIFString(settings::mapDateTo.get())];
+    NSDate *from = [dayStamp() dateFromString:ADIFString(settings::mapDateFrom.get())],
+           *to = [dayStamp() dateFromString:ADIFString(settings::mapDateTo.get())];
     mw.dateFrom.dateValue = from ?: [dayStamp() dateFromString:ADIFString(utcNow("%Y") + "0101")];
     mw.dateTo.dateValue = to ?: [dayStamp() dateFromString:ADIFString(utcNow("%Y%m%d"))];
     if (!from || !to) {

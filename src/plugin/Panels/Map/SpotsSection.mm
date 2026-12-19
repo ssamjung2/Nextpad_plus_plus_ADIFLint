@@ -1,4 +1,16 @@
-// The Map's spots: their filters and popover, the feeds, Live's band conditions and newest spots; the layers' boxes.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's spots: the stations the feeds spotted, through the Spots layer's filter (the Map's band, mode and places; Sources and
+// Filters' age, sources and program), with Live's counts and status line, its newest spots and Band conditions; Sources and Filters
+// itself (a popover), Use in New QSO, and the layers' boxes. Its parts: the ages and sources, the filter, the spots marked, Band
+// conditions, Use in New QSO, Sources and Filters, the layer boxes (interface in MapInternal.h).
+//
+// Settings:       mapSpotsAgeAt, mapSpotsHidden, mapSpotsProgram, mapSpotsDxOnly (stored keys: never renamed).
+// Identifiers:    map.spots (the popover's content) and map.spots.age, .source.<n>, .program, .dxonly, .status; map.recent(.<n>),
+//                 map.bands, map.band.<band>.
+// Notifications:  posts ADIFOpportunitiesChangedNotification each time the spots are marked.
+// See:            docs/USER_GUIDE.md, "Spots on the map".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/L10n.h"
@@ -23,16 +35,17 @@ using namespace adifhost;
 
 namespace map {
 
-// ── Spots ──
+#pragma mark - Ages, sources and the filter
 
 const long long kSpotAges[] = {60, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400};
 const char *const kSpotAgeTitles[] = {N_("1 minute"), N_("5 minutes"), N_("10 minutes"), N_("15 minutes"), N_("30 minutes"),
                                       N_("1 hour"),   N_("3 hours"),   N_("6 hours"),    N_("12 hours"),   N_("24 hours")};
-const char *const kSpotAgeBarTitles[] = {N_("Last 1 minute"),  N_("Last 5 minutes"), N_("Last 10 minutes"), N_("Last 15 minutes"), N_("Last 30 minutes"),
-                                         N_("Last 1 hour"),    N_("Last 3 hours"),   N_("Last 6 hours"),    N_("Last 12 hours"),   N_("Last 24 hours")};
+const char *const kSpotAgeBarTitles[] = {N_("Last 1 minute"), N_("Last 5 minutes"), N_("Last 10 minutes"), N_("Last 15 minutes"),
+                                         N_("Last 30 minutes"), N_("Last 1 hour"), N_("Last 3 hours"), N_("Last 6 hours"),
+                                         N_("Last 12 hours"), N_("Last 24 hours")};
 constexpr int kSpotAgeCount = (int)(sizeof kSpotAges / sizeof kSpotAges[0]);
 constexpr int kSpotAgeDefault = 4;  // 30 minutes
-// The saved choice (its own key: the old one counted three choices).
+// The saved choice: an index into kSpotAges (mapSpotsAgeAt).
 static_assert(kSpotAgeDefault == 4 && kSpotAgeCount == 10, "mapSpotsAgeAt's default and range (adif_settings.h)");
 static int spotAgeChoice() { return settings::mapSpotsAgeAt.get(); }
 const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter,
@@ -99,9 +112,10 @@ void fillSpotsPopover() {
     mw.spotDxOnly.state = dxOnly() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.spotDxOnly.enabled = home != 0;
     mw.spotDxOnly.title = home ? TF(@"Only DX: not {country}", @{@"country" : ADIFString(entityName(home, ""))}) : T(@"Only DX");
-    mw.spotDxOnly.toolTip = home ? T(@"Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your "
-                                     @"callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots")
-                                 : T(@"Your grid or callsign first (Settings, Your Station): Only DX leaves out the stations in your own DXCC entity");
+    mw.spotDxOnly.toolTip =
+        home ? T(@"Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your "
+                 @"callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots")
+             : T(@"Your grid or callsign first (Settings, Your Station): Only DX leaves out the stations in your own DXCC entity");
     std::string st = spotfeeds::status();
     if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) st = tr("No spot source is turned on: choose them in Settings (Spot Sources).");
     else if (st.empty()) st = tr("Tick Show under Spots to fetch them.");
@@ -112,8 +126,8 @@ void fillSpotsPopover() {
     mw.spotStatus.stringValue = ADIFString(st);
 }
 
-// Live's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its
-// spot; View all spots shows the list's Spots.
+// Live's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its spot; View all spots shows the list's
+// Spots.
 static void fillRecentSpots() {
     if (!mw.recentHost) return;
     for (NSView *v in [mw.recentHost.subviews copy]) [v removeFromSuperview];
@@ -165,11 +179,13 @@ static void fillRecentSpots() {
     [mw.recentHost addSubview:g];
     [NSLayoutConstraint activateConstraints:@[
         [g.topAnchor constraintEqualToAnchor:mw.recentHost.topAnchor], [g.bottomAnchor constraintEqualToAnchor:mw.recentHost.bottomAnchor],
-        [g.leadingAnchor constraintEqualToAnchor:mw.recentHost.leadingAnchor], [g.trailingAnchor constraintLessThanOrEqualToAnchor:mw.recentHost.trailingAnchor]
+        [g.leadingAnchor constraintEqualToAnchor:mw.recentHost.leadingAnchor],
+        [g.trailingAnchor constraintLessThanOrEqualToAnchor:mw.recentHost.trailingAnchor]
     ]];
 }
 
-// The spots to mark: the feeds' list through the filters, one per station and band, where each is.
+#pragma mark - The spots marked
+
 void refreshSpots() {
     if (!mw.host) return;
     ADIFMapLook st = mw.view.look;
@@ -269,13 +285,15 @@ void refreshSpots() {
             mw.newestSpot = std::max(mw.newestSpot, m.spot.epoch);
             if (!m.spot.heardMe) m.watched = adif::watchedFor(watch, m.spot, st.entity);
             if (!m.watched.empty()) mw.watchedSpots.push_back({m.spot.activator, m.spot.band, m.spot.khz, m.spot.mode, m.watched, m.spot.epoch});
-            if (!m.spot.band.empty() && std::find(spotBands.begin(), spotBands.end(), m.spot.band) == spotBands.end()) spotBands.push_back(m.spot.band);
+            if (!m.spot.band.empty() && std::find(spotBands.begin(), spotBands.end(), m.spot.band) == spotBands.end())
+                spotBands.push_back(m.spot.band);
             if (legendHides(m.spot, st)) continue;
             for (int v = 0; v < (int)std::size(mw.lensCounts); ++v) mw.lensCounts[v] += inLens(v, m.spot, st, !m.watched.empty());
             if (inLens(mw.spotLens, m.spot, st, !m.watched.empty())) kept.push_back(std::move(m));
         }
         marks = std::move(kept);
-        std::stable_sort(mw.watchedSpots.begin(), mw.watchedSpots.end(), [](const ADIFWatchedSpot &a, const ADIFWatchedSpot &b) { return a.epoch > b.epoch; });
+        std::stable_sort(mw.watchedSpots.begin(), mw.watchedSpots.end(),
+                         [](const ADIFWatchedSpot &a, const ADIFWatchedSpot &b) { return a.epoch > b.epoch; });
     }
     fillBell();
     long long newest = 0;
@@ -284,14 +302,15 @@ void refreshSpots() {
         // How many stations the feeds have (one a band) when the filters keep fewer.
         size_t spotted = show ? adif::latestPerStation(spotfeeds::spots().spots()).size() : 0;
         std::string live = !show                     ? tr("Spots off")
-                           : spotted > marks.size() ? trp("{shown} of {n} station on the map", "{shown} of {n} stations on the map", (long long)spotted,
-                                                          {{"shown", std::to_string(marks.size())}})
+                           : spotted > marks.size() ? trp("{shown} of {n} station on the map", "{shown} of {n} stations on the map",
+                                                          (long long)spotted, {{"shown", std::to_string(marks.size())}})
                                                     : trp("{n} station on the map", "{n} stations on the map", (long long)marks.size());
         if (show && (spotfeeds::lastUpdate() > 0 || newest > 0)) {  // when a feed last brought spots, else the newest spot's time
             char hhmm[8];
             time_t t = (time_t)(spotfeeds::lastUpdate() > 0 ? spotfeeds::lastUpdate() : newest);
             strftime(hhmm, sizeof hhmm, "%H:%M", gmtime(&t));
-            live += "  \u00B7  " + (spotfeeds::lastUpdate() > 0 ? trf("updated {time} UTC", {{"time", hhmm}}) : trf("newest {time} UTC", {{"time", hhmm}}));
+            live += "  \u00B7  " + (spotfeeds::lastUpdate() > 0 ? trf("updated {time} UTC", {{"time", hhmm}})
+                                                                : trf("newest {time} UTC", {{"time", hhmm}}));
         }
         // The feeds' state before it (withFeedState): up to date with a spot in the last 15 minutes and every source
         // turned on answering; late when the spots are older or a source is failing (named after it); off.
@@ -345,10 +364,8 @@ void refreshSpots() {
     fillSpotsPopover();
 }
 
-// Live's Band conditions, from the spots (as the Spots filters keep them, on every band): a row a
-// band, its stations spotted and those heard within 1,500 km of you, with the best report; and a
-// line for the band in focus (the band filter's, else the chosen spot's, else the one most heard
-// near you). A band's name sets the band filter (or clears it).
+#pragma mark - Band conditions
+
 void fillBandConditions() {
     if (!mw.bandHost) return;
     for (NSView *v in [mw.bandHost.subviews copy]) [v removeFromSuperview];
@@ -371,7 +388,8 @@ void fillBandConditions() {
     std::string focus = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
     for (char &c : focus) c = (char)tolower((unsigned char)c);
     // Every band, whatever the band filter: say so while it is on (the other filters apply).
-    mw.bandCaption.stringValue = focus.empty() ? T(@"Band conditions") : TF(@"Band conditions: every band, {band} in focus", @{@"band" : ADIFString(focus)});
+    mw.bandCaption.stringValue = focus.empty() ? T(@"Band conditions")
+                                               : TF(@"Band conditions: every band, {band} in focus", @{@"band" : ADIFString(focus)});
     mw.bandCaption.toolTip = focus.empty() ? nil : T(@"Band conditions compares every band, so it ignores the band filter; the other filters apply");
     ADIFMapHit h = mw.view.selectedHit;
     if (focus.empty() && h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) {
@@ -412,7 +430,9 @@ void fillBandConditions() {
         f.alignment = NSTextAlignmentRight;
         return f;
     };
-    [g addRowWithViews:@[ [NSGridCell emptyContentView], cell(tr("Stations##band"), true, false), cell(tr("Near you"), true, false), cell(tr("Best"), true, false) ]];
+    [g addRowWithViews:@[
+        [NSGridCell emptyContentView], cell(tr("Stations##band"), true, false), cell(tr("Near you"), true, false), cell(tr("Best"), true, false)
+    ]];
     for (const adif::BandActivity &a : act) {
         bool focused = &a == in;
         std::string band = a.band;
@@ -421,7 +441,8 @@ void fillBandConditions() {
         b.alignment = NSTextAlignmentLeft;
         b.attributedTitle = [[NSAttributedString alloc]
             initWithString:ADIFString(band)
-                attributes:@{NSFontAttributeName : [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:focused ? NSFontWeightSemibold : NSFontWeightRegular],
+                attributes:@{NSFontAttributeName : [NSFont systemFontOfSize:NSFont.smallSystemFontSize
+                                                                     weight:focused ? NSFontWeightSemibold : NSFontWeightRegular],
                              NSForegroundColorAttributeName : NSColor.linkColor}];
         b.toolTip = T(@"Show only this band (the band filter); again, every band");
         b.identifier = [@"map.band." stringByAppendingString:ADIFString(band)];
@@ -451,6 +472,8 @@ void fillBandConditions() {
     ]];
 }
 
+#pragma mark - Use in New QSO
+
 void useSelectedSpot() {
     ADIFMapHit h = mw.view.selectedHit;
     if (h.kind != ADIFMapHit::Spot || h.index >= mw.view.spots.size() || !mw.spotHandler) return;
@@ -459,10 +482,13 @@ void useSelectedSpot() {
     setStatus(trf("Copied {call} ({khz} kHz {mode}) to New QSO.", {{"call", sp.activator}, {"khz", sp.khz}, {"mode", sp.mode}}));
 }
 
+#pragma mark - Sources and Filters
+
 void showSpotsPopover() {
     if (!mw.spotsPopover) {
-        NSTextField *help = [NSTextField wrappingLabelWithString:T(@"The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); "
-                                                                 @"the Map's band, mode and place filters apply to them too.")];
+        NSTextField *help = [NSTextField
+            wrappingLabelWithString:T(@"The spots the Spots layer shows. Where they come from is set in Settings (Spot Sources); "
+                                      @"the Map's band, mode and place filters apply to them too.")];
         help.font = theme::small();
         help.textColor = theme::faint();
         NSMutableArray *ageTitles = [NSMutableArray array];
@@ -542,20 +568,22 @@ void showSpotsPopover() {
     [mw.spotsPopover showRelativeToRect:mw.spotsButton.bounds ofView:mw.spotsButton preferredEdge:NSRectEdgeMaxX];
 }
 
-// A Labels box works while its layer shows (outlined, or its worked areas); off, it is faded, so
-// that it doesn't look like a box merely unticked.
+#pragma mark - The layer boxes
+
+// Off, a Labels box is faded too, so that it doesn't look like a box merely unticked.
 void labelsFollow() {
     for (const MapLayerSpec &l : mapLayers()) {
         NSButton *b = mw.labels[l.id];
         if (!b) continue;
         b.enabled = mw.overlay[l.id].state == NSControlStateValueOn || (mw.show[l.id] && mw.show[l.id].state == NSControlStateValueOn);
         b.alphaValue = b.enabled ? 1 : moreContrast() ? 0.55 : 0.35;
-        b.toolTip = b.enabled ? T(l.labelsTip) : [T(l.labelsTip) stringByAppendingFormat:@"\n%@", T(@"Labels work while the layer shows: tick Worked or All")];
+        b.toolTip = b.enabled ? T(l.labelsTip)
+                              : [T(l.labelsTip) stringByAppendingFormat:@"\n%@", T(@"Labels work while the layer shows: tick Worked or All")];
     }
 }
 
-// A layer's box changed (0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where Show
-// is Worked (the worked areas among all of them, named; spots: the lines from the spotters only when asked).
+// Ticking Show turns that layer's Labels on too, and its Overlay where Show is Worked (the worked areas among all of them, named; the
+// spots' Overlay, the lines from the spotters, only when asked).
 void layerChanged(MapLayerId id, int which) {
     if (which == 0 && mw.show[id].state == NSControlStateValueOn) {
         if (mapLayer(id).boxes == LayerBoxes::WorkedAllLabels) mw.overlay[id].state = NSControlStateValueOn;
@@ -571,7 +599,8 @@ void layerChanged(MapLayerId id, int which) {
     fillLook();
     if (id == kLayerSpots) refreshSpots();
     bool on = which != 2 && (which == 0 ? mw.show[id] : mw.overlay[id]).state == NSControlStateValueOn;
-    if (on && id == kLayerIota && ADIFIotaGroups().empty()) setStatus("IOTA: download IOTA's group list first, in Settings (Reference Data, IOTA groups).");
+    if (on && id == kLayerIota && ADIFIotaGroups().empty())
+        setStatus("IOTA: download IOTA's group list first, in Settings (Reference Data, IOTA groups).");
     if (on && id == kLayerPota && !ADIFPotaParks().size())
         setStatus("POTA: download POTA's park list first, in Settings (Reference Data, POTA parks). Until then, the parks you hunted show at the "
                   "QSO's grid.");

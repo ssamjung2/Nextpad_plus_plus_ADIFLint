@@ -1,20 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The contact in hand on the Map: the one New QSO holds, not logged yet, marked where its details put it (currentqso::place(), the
-// same answer the Static Map shows), as the New QSO layer. A ring about the place with the call on a card beside it, in the map's
-// ink edged with its paper, so that it reads on every palette and by Night; a place known only by its country is told by its shape
-// (the ring dashed and empty, the card hollow) and by "about" before the call, not by a colour.
+// same answer the Static Map shows), as the New QSO layer: a ring about the place, with the call on a card beside it. Shown while
+// the Map, New QSO and the layer are, from a call typed until it is logged, cleared or New QSO is closed. Its parts: the marker, the
+// move, the legend and the hit test (MapView.h, the category InHand); what the Map follows (interface in MapInternal.h).
 //
-// The move: when the contact settles (its lookup answers, or a field of New QSO's is left: currentqso::settle) with its marker out of
-//           view, the map goes there: no further than it must (adif_viewport.h), at the zoom it has, with no animation; on the globe by
-//           turning. Once for each place: the operator can move the map away. Nothing else here moves the map: not a key typed, the
-//           layer turned on, a Quick View, a workflow or a style.
-// Drawing:  a picture layer of its own (MapLayerTable.h's InHand), over the other marks: a key typed in New QSO draws it again, and
-//           nothing else. The legend's section shows while New QSO is open, so that it doesn't come and go with the call.
-// Threading: the main thread.
-// Life:     shown while the Map, New QSO and the layer are; from a call typed until it is logged, cleared or New QSO is closed. With
-//           the Map closed nothing is worked out; opening it shows the contact there is.
-// See:      Services/CurrentQso.h; src/core/adif_place.h for the order the details count in.
+// Drawing:    a picture layer of its own (MapLayerTable.h's InHand), over the other marks; a key typed in New QSO draws only it again.
+// Threading:  the main thread.
+// See:        Services/CurrentQso.h; src/core/adif_place.h for the order the details count in.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapInternal.h"
@@ -41,6 +35,8 @@ namespace {
 constexpr CGFloat kCardGap = 5, kCardPad = 6, kEdge = 6;  // between the ring and its card; inside the card; the card and the view's edge
 constexpr double kMargin = 48;                            // the map moved to it: its place at least this far inside the view's edges
 
+// The marker in the map's ink edged with its paper, so that it reads on every palette and by Night. A place known only by its
+// country is told by its shape (the ring dashed and empty, the card hollow) and by "about" before the call, not by a colour.
 NSColor *ink(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:alpha]; }
 NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor colorWithCalibratedWhite:pal.dark ? 0 : 1 alpha:alpha]; }
 
@@ -140,6 +136,11 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
 
 #pragma mark - The move
 
+// When the contact settles (its lookup answers, or a field of New QSO's is left: currentqso::settle) with its marker out of view, the
+// map goes there: no further than it must (adif_viewport.h), at the zoom it has, with no animation; on the globe by turning. Once for
+// each place, so the operator can move the map away. Nothing else here moves the map: not a key typed, the layer turned on, a Quick
+// View, a workflow or an operating style.
+
 // Whether the pointer went down on the map and hasn't come up. A drag's first step may be no gesture yet (gestureStepBegins:); and
 // leaving a field by a click on the map settles the contact before the map has the click, which is for the map as it is.
 - (BOOL)pressedHere {
@@ -168,6 +169,7 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
 
 #pragma mark - The legend and the hit test
 
+// While New QSO is open, not while it has a call, so that the section doesn't come and go with the call.
 - (void)inHandLegend:(std::vector<ADIFLegendRow> &)rows {
     if (!_newQsoOpen || !_look[kLayerInHand].show) return;
     rows.push_back({LegendMark::Heading, nil, tr("New QSO")});
@@ -214,6 +216,7 @@ ADIFMapInHand movedFor;
 
 }  // namespace
 
+// With the Map closed nothing is worked out; opening it shows the contact there is.
 void showInHand() {
     ADIF_ASSERT_MAIN("the contact in hand shown on the Map");
     if (!mapShown()) return;

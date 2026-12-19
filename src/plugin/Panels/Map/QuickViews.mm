@@ -1,4 +1,14 @@
-// Quick Views: History's layers, Live's kinds of spots, and your own (Save View...).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's Quick Views, the sidebar's first card: a row each, one chosen at a time. History's (the whole log, or one layer: what
+// you worked on it, among all of it), Live's (which of the spots show, by what they mean for the log), then your own (Save
+// View...). Its parts: the rows' table (ADIFQuickViews), the built-in views, your own views, the rows filled, a view chosen
+// (interface in MapInternal.h).
+//
+// Settings:     mapQuickView, mapUserViews (your own, as JSON) (stored keys: never renamed).
+// Identifiers:  map.views.saving (Save View...'s popover), map.views.name, map.views.saveok.
+// See:          docs/USER_GUIDE.md, "Interactive Map".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -15,6 +25,8 @@
 using namespace adifhost;
 
 using namespace mapview;
+
+#pragma mark - The table
 
 @implementation ADIFQuickViews
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t {
@@ -78,9 +90,8 @@ using namespace mapview;
 
 namespace map {
 
-// ── Quick Views ──
+#pragma mark - The built-in views
 
-// History's: the whole log, or one layer: what you worked on it, among all of it.
 const HistoryView kHistoryViews[] = {
     {N_("All QSOs"), @"list.bullet", -1, N_("The log as it first shows: worked grid squares, DXCC entities and POTA parks")},
     {N_("Needs confirmation"), @"envelope.badge", -3,
@@ -96,7 +107,6 @@ const HistoryView kHistoryViews[] = {
     {N_("Contacts"), @"mappin.and.ellipse", -2, N_("Each contact at its own place, with a line to it")},
 };
 
-// Live's: which of the spots show, by what they mean for the log.
 const LiveView kLiveViews[] = {
     {N_("All spots"), @"antenna.radiowaves.left.and.right", N_("Every station spotted now, as the spots' own filters allow")},
     {N_("Needed on its band"), @"sparkles", N_("Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band")},
@@ -110,9 +120,8 @@ const LiveView kLiveViews[] = {
 };
 const size_t kLiveViewCount = sizeof kLiveViews / sizeof kLiveViews[0];
 static_assert(kLiveViewCount == sizeof mw.lensCounts / sizeof mw.lensCounts[0], "a count for each of Live's views");
-const int kWatchView = 7;  // My watch list
+const int kWatchView = 7;  // My watch list's place in kLiveViews
 
-// Whether a spotted station belongs in one of Live's views.
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched) {
     switch (lens) {
         case 1: return !sp.heardMe && (st.need == adif::SpotNeed::NewDxcc || st.need == adif::SpotNeed::NewBand);
@@ -127,15 +136,14 @@ bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool wat
     }
 }
 
-// History's Quick View for a layer (its row), -1 when none.
 int historyViewOf(int layer) {
     for (size_t i = 0; i < std::size(kHistoryViews); ++i)
         if (kHistoryViews[i].layer == layer) return (int)i;
     return -1;
 }
 
-// History's Needs confirmation sets the Confirmed menu to Not confirmed; another view, or Live,
-// puts it back as it was.
+// Item 2 of the Confirmed menu is Not confirmed. Only what Needs confirmation set is undone (mw.viewSetConfirmed), to item 0, All
+// QSOs, not to what was chosen before.
 void applyViewFilters() {
     int v = quickView();
     bool needs = !live() && v >= 0 && (size_t)v < std::size(kHistoryViews) && kHistoryViews[v].layer == -3;
@@ -148,17 +156,18 @@ void applyViewFilters() {
     }
 }
 
-// ── Your own Quick Views (Save View...): a workflow's layers, colours and filters as they were,
-// and in Live which spots; kept in mapUserViews (JSON: name, wf, lens, values by setting, and the
-// toolbar's band, mode, dates and confirmation) ──
+#pragma mark - Your own views
 
+// Save View... keeps a workflow's layers, colours and filters as they are, and in Live which spots, in mapUserViews (JSON: name, wf,
+// lens, values by setting, and the filter bar's band, mode, dates and confirmation).
 
 static NSArray<NSDictionary *> *userViews() {
     NSData *d = [ADIFString(settings::mapUserViews.get()) dataUsingEncoding:NSUTF8StringEncoding];
     id v = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray *out = [NSMutableArray array];
     for (id item in [v isKindOfClass:NSArray.class] ? (NSArray *)v : @[])
-        if ([item isKindOfClass:NSDictionary.class] && [item[@"name"] isKindOfClass:NSString.class] && [item[@"values"] isKindOfClass:NSDictionary.class])
+        if ([item isKindOfClass:NSDictionary.class] && [item[@"name"] isKindOfClass:NSString.class] &&
+            [item[@"values"] isKindOfClass:NSDictionary.class])
             [out addObject:item];
     return out;
 }
@@ -179,7 +188,6 @@ static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
     return out;
 }
 
-// Which spots a Quick View shows (Live): its own, or the one your view was saved with.
 int lensOfView(int view) {
     int most = (int)kLiveViewCount - 1;
     if (view < 0) return 0;
@@ -227,7 +235,8 @@ static void applyUserView(NSDictionary *v) {
     };
     pick(mw.band, v[@"band"]);
     pick(mw.mode, v[@"mode"]);
-    if ([v[@"year"] isKindOfClass:NSString.class] && [(NSString *)v[@"year"] length] && [mw.dates itemWithTitle:v[@"year"]]) [mw.dates selectItemWithTitle:v[@"year"]];
+    if ([v[@"year"] isKindOfClass:NSString.class] && [(NSString *)v[@"year"] length] && [mw.dates itemWithTitle:v[@"year"]])
+        [mw.dates selectItemWithTitle:v[@"year"]];
     else [mw.dates selectItemAtIndex:std::clamp([v[@"dates"] respondsToSelector:@selector(intValue)] ? [v[@"dates"] intValue] : 0, 0, 4)];
     [mw.confirmed selectItemAtIndex:std::clamp([v[@"confirmed"] respondsToSelector:@selector(intValue)] ? [v[@"confirmed"] intValue] : 0, 0, 6)];
     mw.viewSetConfirmed = false;
@@ -237,7 +246,6 @@ static void applyUserView(NSDictionary *v) {
     mw.applyingView = false;
 }
 
-// Save View...: a name for the view as it is.
 void showSaveView(NSView *anchor) {
     if (!mw.saveViewPopover) {
         mw.saveViewName = ADIFTextField(@"Name, e.g. Evening on 40m", 220);
@@ -270,7 +278,6 @@ void showSaveView(NSView *anchor) {
     [mw.saveViewPopover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxX];
 }
 
-// A Quick View's own menu (right-click): one of yours can be removed.
 void fillViewsMenu(NSMenu *menu) {
     [menu removeAllItems];
     NSInteger row = mw.quickTable.clickedRow >= 0 ? mw.quickTable.clickedRow : mw.quickTable.selectedRow;
@@ -296,7 +303,8 @@ void fillViewsMenu(NSMenu *menu) {
     });
 }
 
-// The workflow's Quick Views, with their counts, the chosen one selected.
+#pragma mark - The rows, and a view chosen
+
 void fillQuickViews() {
     if (!mw.quickTable) return;
     std::vector<ADIFQuickRow> rows;
@@ -334,7 +342,8 @@ void fillQuickViews() {
             ADIFQuickRow r;
             r.title = tr(kLiveViews[i].title), r.symbol = kLiveViews[i].symbol, r.tip = tr(kLiveViews[i].tip);
             r.count = mw.view.look[kLayerSpots].show ? ADIFCount(mw.lensCounts[i]) : "";
-            r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
+            r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park
+                       : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
             rows.push_back(r);
         }
     }
@@ -352,14 +361,15 @@ void fillQuickViews() {
     mw.quickRows.rows = rows;
     [mw.quickTable reloadData];
     int chosen = quickView();
-    if (chosen >= 0 && (size_t)chosen < rows.size()) [mw.quickTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
+    if (chosen >= 0 && (size_t)chosen < rows.size())
+        [mw.quickTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
     else [mw.quickTable deselectAll:nil];
     mw.quickHeight.constant = rows.size() * (mw.quickTable.rowHeight + mw.quickTable.intercellSpacing.height) + 12;  // and the list's own margins
     mw.quickRows.filling = NO;
 }
 
-// A Quick View chosen. Live: only those spots. History: the layer's worked areas among all of it,
-// named, the other layers' worked shading off; All QSOs: squares, countries and parks as at first.
+// History: the view's layer alone, with All and Labels on (All QSOs and Needs confirmation: squares, countries and parks, All as
+// at first; Contacts: no layer, the contacts and their lines).
 void chooseQuickView(NSInteger row) {
     settings::mapQuickView.set(row);
     if (row >= (NSInteger)builtinViews()) {  // one of yours

@@ -1,4 +1,14 @@
-// The Map's workflows: History (the log) and Live (the spots), with Live's presets DX Chase and POTA.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's workflows: History (the log, what it reached on each layer) and Live (the spots, and which of them to work), with
+// Live's two presets, DX Chase and POTA. Each workflow keeps its own values of the keys it keeps, put back when it is chosen
+// again. Its parts: the workflow in force, the keys each keeps and its first values, switchWorkflow, and the controls set from
+// the settings (interface in MapInternal.h).
+//
+// Settings:  mapWorkflow, mapQuickView; each workflow's own values as mapWf<n><key>, and mapWf<n>Saved once it has some
+//            (stored keys: never renamed).
+// See:       docs/USER_GUIDE.md, "Interactive Map".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/MapView.h"
 #import "Foundation/PluginHost.h"
@@ -10,20 +20,18 @@ using namespace adifhost;
 
 namespace map {
 
-// ── The workflows: History (the log, what it reached on each layer) and Live (the spots, and
-// which of them to work), with Live's two presets, DX Chase and POTA ──
+#pragma mark - The workflows
 
 int workflow() { return settings::mapWorkflow.get(); }
 bool live() { return workflow() >= 1; }  // Live, DX Chase or POTA: the spots
 
-// The Quick View chosen; -1 when the layers were changed since (History).
 int quickView() {
     return settings::mapQuickView.get();
 }
 
-// What each workflow keeps for itself: the declarations a workflow keeps (adif_settings.h, kKeptByWorkflow): its contacts and
-// lines, colours, list, Quick View, the sun's shading and the spots' program, then its layers' boxes, each in the order declared (the
-// layer table's). A saved view writes its values in this order, and mapUserViews' JSON shows it.
+// The declarations in kKeptByWorkflow (adif_settings.h): its contacts and lines, colours, list, Quick View, the sun's shading and
+// the spots' program, then its layers' boxes, each part in the order declared. A saved view writes its values in this order, and
+// mapUserViews' JSON shows it.
 std::vector<std::string> workflowKeys() {
     auto box = [](const settings::Spec *s) {
         for (const MapLayerSpec &l : mapLayers())
@@ -45,17 +53,15 @@ const char *presetOf(const settings::Preset (&presets)[N], const std::string &ke
     return nullptr;
 }
 
-// Live, the first time: the spots, with their calls; the countries and parks you worked shaded;
-// the grey line; the list of spots.
+// Live, the first time: the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of spots.
 static std::string liveDefault(const std::string &key) {
     const char *v = presetOf(settings::kLiveFirst, key);
     return v ? v : "";
 }
 
-// A workflow's first time: History as the settings were; Live as above; DX Chase, Live for the
-// DXCC entities and bands you need (Needed on its band, plain DX spots, none of your own
-// country's stations, no parks, the grey line);
-// POTA, Live for the parks (POTA activators, every park, no DXCC shading).
+// A workflow's first time: History as the settings were; Live as above; DX Chase, Live for the DXCC entities and bands you need
+// (Needed on its band, plain DX spots, none of your own country's stations, no parks, the grey line); POTA, Live for the parks (POTA
+// activators, every park, no DXCC shading).
 static std::string workflowDefault(const std::string &key, int wf) {
     if (wf <= 0) return "";
     if (wf >= 2)
@@ -65,7 +71,7 @@ static std::string workflowDefault(const std::string &key, int wf) {
 
 void syncControls();
 
-// To the other workflow: this one's settings kept, the other's back (Live's first time, its own).
+// This workflow's values are kept under mapWf<n><key>; the other's come back, or its first time's (workflowDefault).
 void switchWorkflow(int to) {
     int from = workflow();
     if (to == from) return;
@@ -79,9 +85,6 @@ void switchWorkflow(int to) {
     syncControls();
 }
 
-// The controls as the settings now say (a workflow or a Quick View set them), then the map.
-// The toolbar's menus for a workflow: History's dates and confirmation, Live's spot age, sources,
-// DXCC and program.
 void workflowBars(int wf) {
     mw.dates.hidden = mw.confirmed.hidden = wf >= 1;  // the spots don't follow them (a tag says when they're on)
     mw.spotAgeBar.hidden = mw.spotSourceBar.hidden = mw.dxccBar.hidden = mw.potaBar.hidden = wf < 1;
@@ -108,7 +111,7 @@ void syncControls() {
 
     mw.spotLens = wf >= 1 ? lensOfView(quickView()) : 0;
     applyViewFilters();
-    refresh();       // the data and the style, the Quick Views' counts
+    refresh();       // the data and the look, the Quick Views' counts
     refreshSpots();  // the feeds start or stop with the Spots layer
 }
 
