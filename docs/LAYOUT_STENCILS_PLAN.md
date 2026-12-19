@@ -267,7 +267,9 @@ what the layout needs.
   frame. Panels with a natural size offer it (the Static Map's Small, Medium, Large).
 - **A layout can keep a panel in its own window**, with the window's place: the Interactive Map on a
   second display, with tables in the console's flexible area. The arrangement already has room for
-  this (`Arrangement::windows`), unused today (gap G22).
+  this (`Arrangement::windows`), unused today (gap G22). *Correction (2026-12-19): G22 is done; a
+  layout keeps its panels' windows in `windows` and every panel window's place in `frames`
+  (`src/core/adif_layout.h`).*
 - **The contact in hand is shared** by every panel, in the console or not.
 - **QSO Details closed, and something selected on the Map:** proposed, it opens without taking the
   keyboard, in its slot or as a window beside the Map. To decide.
