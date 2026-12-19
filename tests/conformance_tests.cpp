@@ -1,27 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Conformance tests: every rule in the catalogue (adif_rules.h), in each file format it
 // applies to, against cases that break it and cases that keep it.
 //
 //   conformance_tests CASES [--doc RULES.md | --write-doc RULES.md]
 //
-// A case is one line of CASES:
-//
-//   CODE  FORMATS  VERSION  EXPECT  INPUT
-//
-//   CODE     the rule
-//   FORMATS  adi, adx or both: the case is built in each and must hold in each
-//   VERSION  the ADIF version the checks follow: "-" the newest, "3.1.3" that one,
-//            "file" the version the file declares (LintOptions::fileVersion)
-//   EXPECT   error, warning or note (exactly one finding of CODE with that severity;
-//            error*2 for two), or clean (no finding of CODE)
-//   INPUT    [HEADER ||] RECORD [| RECORD...], fields written <NAME>value or <NAME:T>value,
-//            their lengths filled in; each record gets QSO_DATE, TIME_ON, CALL, BAND and MODE
-//            unless it names them or starts with "bare". Without "||" the header is
-//            <ADIF_VER> of the version checked. Or raw:TEXT, the whole file (one format).
-//            Escapes: \n \r \t \s (space) \| \< \\ \xHH.
-//
-// In ADX, a header's USERDEFn becomes <USERDEF FIELDID="n" TYPE ENUM|RANGE>, APP_P_F an
-// APP element, a field the header defines a record's USERDEF, and names are upper case.
 // --doc compares docs/RULES.md with what the catalogue and the cases make; --write-doc writes it.
+// Its parts: the cases (their format above struct Case), each case's file built in ADI and ADX,
+// running the cases, and docs/RULES.md.
 #include "adif_adx.h"
 #include "adif_lint.h"
 #include "adif_rules.h"
@@ -53,6 +40,26 @@ static int gFailures = 0, gChecks = 0;
         }                               \
     } while (0)
 
+// MARK: - Cases
+
+// A case is one line of CASES (a blank line, or one starting with #, is skipped):
+//
+//   CODE  FORMATS  VERSION  EXPECT  INPUT
+//
+//   CODE     the rule
+//   FORMATS  adi, adx or both: the case is built in each and must hold in each
+//   VERSION  the ADIF version the checks follow: "-" the newest, "3.1.3" that one,
+//            "file" the version the file declares (LintOptions::fileVersion)
+//   EXPECT   error, warning or note (exactly one finding of CODE with that severity;
+//            error*2 for two), or clean (no finding of CODE)
+//   INPUT    [HEADER ||] RECORD [| RECORD...], fields written <NAME>value or <NAME:T>value,
+//            their lengths filled in; each record gets QSO_DATE, TIME_ON, CALL, BAND and MODE
+//            unless it names them or starts with "bare". Without "||" the header is
+//            <ADIF_VER> of the version checked. Or raw:TEXT, the whole file (one format).
+//            Escapes: \n \r \t \s (space) \| \< \\ \xHH.
+//
+// In ADX, a header's USERDEFn becomes <USERDEF FIELDID="n" TYPE ENUM|RANGE>, APP_P_F an
+// APP element, a field the header defines a record's USERDEF, and names are upper case.
 struct Case {
     int line = 0;
     std::string code, formats, version, expect, input;
@@ -141,6 +148,8 @@ static std::vector<Field> parseFields(const std::string &s, bool *bare, int line
     return out;
 }
 
+// MARK: - A case's file, in ADI and ADX
+
 struct Doc {
     std::vector<Field> header;
     bool hasHeader = true;
@@ -209,7 +218,8 @@ static std::string toAdx(const Doc &d) {
             s += "<USERDEF FIELDID=\"" + name.substr(7) + "\"";
             if (f.type) s += std::string(" TYPE=\"") + f.type + "\"";
             if (!values.empty())
-                s += std::string(values.find(':') != std::string::npos && values.find(',') == std::string::npos ? " RANGE=\"" : " ENUM=\"") + xmlEscape(values) + "\"";
+                s += std::string(values.find(':') != std::string::npos && values.find(',') == std::string::npos ? " RANGE=\"" : " ENUM=\"") +
+                     xmlEscape(values) + "\"";
             s += ">" + xmlEscape(fieldName) + "</USERDEF>\n";
         } else {
             s += "<" + name + ">" + xmlEscape(f.value) + "</" + name + ">\n";
@@ -235,6 +245,8 @@ static std::string toAdx(const Doc &d) {
     }
     return s + "</RECORDS>\n</ADX>\n";
 }
+
+// MARK: - Running the cases
 
 static std::vector<Case> readCases(const char *path) {
     std::vector<Case> cases;
@@ -296,7 +308,8 @@ static void runCase(const Case &c) {
         for (const Diagnostic &d : r.diagnostics) {
             CHECK(!d.code.empty() && findRule(d.code), "line %d (%s): a finding without a catalogued code [%s]: %s", c.line, format, d.code.c_str(),
                   d.message.c_str());
-            CHECK(d.start < d.end && d.end <= text.size(), "line %d (%s): range [%zu,%zu) outside %zu bytes", c.line, format, d.start, d.end, text.size());
+            CHECK(d.start < d.end && d.end <= text.size(), "line %d (%s): range [%zu,%zu) outside %zu bytes", c.line, format, d.start, d.end,
+                  text.size());
             all += std::string("    ") + severityWord(d.severity) + " [" + d.code + "] " + d.message + "\n";
             if (d.code == c.code && (sev == "clean" || sev == severityWord(d.severity))) ++got;
         }
@@ -307,6 +320,8 @@ static void runCase(const Case &c) {
         if (c.breaks() && !gExample.count(c.code)) gExample[c.code] = c.input;
     }
 }
+
+// MARK: - docs/RULES.md
 
 static std::string formatsName(unsigned char f) { return f == kRuleBoth ? "ADI, ADX" : f == kRuleAdi ? "ADI" : "ADX"; }
 
@@ -366,7 +381,8 @@ static std::string markdown(const std::vector<Case> &cases) {
         s += "\n";
     }
     s += "## What ADIF Lint does not check\n\n| Section | The specification says | Why it is not checked |\n|---|---|---|\n";
-    for (size_t i = 0; i < nu; ++i) s += "| " + std::string(unchecked[i].section) + " | " + cell(unchecked[i].statement) + " | " + cell(unchecked[i].why) + " |\n";
+    for (size_t i = 0; i < nu; ++i)
+        s += "| " + std::string(unchecked[i].section) + " | " + cell(unchecked[i].statement) + " | " + cell(unchecked[i].why) + " |\n";
     return s;
 }
 

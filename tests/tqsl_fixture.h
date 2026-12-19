@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // A TQSL callsign certificate and its key file, made in memory for the tests: never real
 // keys, and never written anywhere but a test's own temporary folder.
 //
@@ -19,6 +22,7 @@
 
 namespace tqslfixture {
 
+/// A DER element: `tag`, the body's length (short or long form, up to 65,535 bytes), then the body.
 inline std::string der(unsigned char tag, const std::string &body) {
     std::string out(1, (char)tag);
     size_t n = body.size();
@@ -27,25 +31,32 @@ inline std::string der(unsigned char tag, const std::string &body) {
     else out += "\x82", out += (char)(n >> 8), out += (char)(n & 0xFF);
     return out + body;
 }
+/// A DER SEQUENCE holding `b`.
 inline std::string seq(const std::string &b) { return der(0x30, b); }
+/// A DER OBJECT IDENTIFIER from its encoded bytes.
 inline std::string oid(const char *bytes, size_t n) { return der(0x06, std::string(bytes, n)); }
 
+/// `d` in Base64, in lines of 64 characters ended by a line feed, as PEM has it.
 inline std::string base64(const std::string &d) {
     NSData *data = [NSData dataWithBytes:d.data() length:d.size()];
     return [data base64EncodedStringWithOptions:NSDataBase64Encoding64CharacterLineLength | NSDataBase64EncodingEndLineWithLineFeed].UTF8String;
 }
+/// `d` armoured as PEM under `label` ("PUBLIC KEY", "ENCRYPTED PRIVATE KEY").
 inline std::string pem(const char *label, const std::string &d) {
     return std::string("-----BEGIN ") + label + "-----\n" + base64(d) + "\n-----END " + label + "-----\n";
 }
 
-const char kRsa[] = "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01";  // rsaEncryption
+/// rsaEncryption's object identifier (1.2.840.113549.1.1.1), encoded: 9 bytes.
+const char kRsa[] = "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x01";
 
+/// A test key pair: the Security framework's key and its two DER forms.
 struct Key {
-    SecKeyRef secKey = nullptr;  // the private key; CFRelease it when done
-    std::string spki;   // SubjectPublicKeyInfo, DER
-    std::string pkcs1;  // RSAPrivateKey, DER
+    SecKeyRef secKey = nullptr;  ///< the private key; CFRelease it when done
+    std::string spki;            ///< SubjectPublicKeyInfo, DER
+    std::string pkcs1;           ///< RSAPrivateKey, DER
 };
 
+/// A new 1,024-bit RSA key pair, made by the Security framework.
 inline Key makeKey() {
     Key k;
     NSDictionary *attrs = @{(id)kSecAttrKeyType : (id)kSecAttrKeyTypeRSA, (id)kSecAttrKeySizeInBits : @1024};
@@ -60,7 +71,8 @@ inline Key makeKey() {
     return k;
 }
 
-// A certificate as LoTW issues them: AROcallsign in the subject, QSO dates and DXCC as extensions.
+/// A certificate as LoTW issues them, DER: AROcallsign in the subject, QSO dates and DXCC as extensions; `qsoTo` empty
+/// leaves its extension out. Its signature is filler, as nothing checks it.
 inline std::string certificate(const Key &k, const std::string &call, unsigned serial, const std::string &qsoFrom, const std::string &qsoTo,
                                int dxcc) {
     const char sha256Rsa[] = "\x2A\x86\x48\x86\xF7\x0D\x01\x01\x0B", cn[] = "\x55\x04\x03", aro[] = "\x2B\x06\x01\x04\x01\xE0\x3C\x01\x01";
@@ -82,9 +94,9 @@ inline std::string certificate(const Key &k, const std::string &call, unsigned s
     return seq(tbs + alg + der(0x03, std::string(1, '\0') + std::string(128, '\x5A')));  // the signature is not checked
 }
 
-// The private key as tqsllib's OpenSSL leaves it: "pkcs8" (PBES2, 3DES), "traditional"
-// (DES-EDE3-CBC), "aes" (PBES2 with PBKDF2-HMAC-SHA256 and AES-256, as OpenSSL 3 can write it;
-// encoded here, so less independent), or "plain" (no passphrase).
+/// The private key as tqsllib's OpenSSL leaves it, PEM: "pkcs8" (PBES2, 3DES), "traditional"
+/// (DES-EDE3-CBC), "aes" (PBES2 with PBKDF2-HMAC-SHA256 and AES-256, as OpenSSL 3 can write it;
+/// encoded here, so less independent), or "plain" (no passphrase). Empty when the export fails.
 inline std::string privateKeyPem(const Key &k, const char *form, NSString *passphrase) {
     std::string f = form;
     if (f == "aes") {
@@ -94,11 +106,13 @@ inline std::string privateKeyPem(const Key &k, const char *form, NSString *passp
                              (uint8_t *)&key[0], key.size());
         std::string out(info.size() + 32, '\0');
         size_t moved = 0;
-        CCCrypt(kCCEncrypt, kCCAlgorithmAES, kCCOptionPKCS7Padding, key.data(), key.size(), iv.data(), info.data(), info.size(), &out[0], out.size(), &moved);
+        CCCrypt(kCCEncrypt, kCCAlgorithmAES, kCCOptionPKCS7Padding, key.data(), key.size(), iv.data(), info.data(), info.size(), &out[0],
+                out.size(), &moved);
         out.resize(moved);
         const char pbes2[] = "\x2A\x86\x48\x86\xF7\x0D\x01\x05\x0D", pbkdf2[] = "\x2A\x86\x48\x86\xF7\x0D\x01\x05\x0C",
                    sha256[] = "\x2A\x86\x48\x86\xF7\x0D\x02\x09", aes256[] = "\x60\x86\x48\x01\x65\x03\x04\x01\x2A";
-        std::string kdf = seq(oid(pbkdf2, 9) + seq(der(0x04, salt) + der(0x02, std::string("\x08\x00", 2)) + seq(oid(sha256, 8) + std::string("\x05\x00", 2))));
+        std::string kdf = seq(oid(pbkdf2, 9) +
+                              seq(der(0x04, salt) + der(0x02, std::string("\x08\x00", 2)) + seq(oid(sha256, 8) + std::string("\x05\x00", 2))));
         std::string scheme = seq(oid(aes256, 9) + der(0x04, iv));
         return pem("ENCRYPTED PRIVATE KEY", seq(seq(oid(pbes2, 9) + seq(kdf + scheme)) + der(0x04, out)));
     }
@@ -112,10 +126,12 @@ inline std::string privateKeyPem(const Key &k, const char *form, NSString *passp
     return std::string((const char *)data.bytes, data.length);
 }
 
-// keys/CALL as tqsllib writes it: <NAME:LENGTH>data fields, a blank line after each, <eor> after each key.
+/// A record of keys/CALL as tqsllib writes it: <NAME:LENGTH>data fields, a blank line after each, <eor> after each key;
+/// `deleted` marks the key deleted.
 inline std::string keyRecord(const Key &k, const std::string &call, const std::string &privatePem, bool deleted = false) {
     auto field = [](const char *name, const std::string &v) { return "<" + std::string(name) + ":" + std::to_string(v.size()) + ">" + v + "\n\n"; };
-    std::string r = field("TQSL_CRQ_PROVIDER", "ARRL") + field("CALLSIGN", call) + field("PRIVATE_KEY", privatePem) + field("PUBLIC_KEY", pem("PUBLIC KEY", k.spki));
+    std::string r = field("TQSL_CRQ_PROVIDER", "ARRL") + field("CALLSIGN", call) + field("PRIVATE_KEY", privatePem) +
+                    field("PUBLIC_KEY", pem("PUBLIC KEY", k.spki));
     if (deleted) r += field("DELETED", "True");
     return r + "<eor>\n\n";
 }

@@ -1,4 +1,7 @@
-// Tests for ADX validation (adif_adx.h).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Tests for ADX validation (adif_adx.h), run as `adx_tests OFFICIAL.adx`.
 //
 // Expected results come from the ADIF 3.1.8 text (§IV.B and its subsections) and
 // the published schemas (spec/adx/), not from the implementation. The official ADX
@@ -6,7 +9,8 @@
 // both the schemas and lint() on ADI, whose verdicts must agree or differ only in
 // the ways docs/ADIF_CONFORMANCE.md lists.
 //
-//   adx_tests OFFICIAL.adx
+// Its parts: the built-in schemas, the official file, XML, the schemas' findings, user- and
+// application-defined fields, versions, the CNTY_ALT rewrite, and the schemas against the ADI rules.
 #include "adif_adx.h"
 #include "adif_lint.h"
 #include "adif_spec.h"
@@ -100,7 +104,7 @@ static std::string readFile(const char *path) {
     return ss.str();
 }
 
-// ── The built-in schemas ────────────────────────────────────────────────────
+// MARK: - The built-in schemas
 
 static void testSchemas() {
     size_t n = 0;
@@ -112,7 +116,8 @@ static void testSchemas() {
         versions.insert(s[i].version);
         std::string problem = adxSchemaProblem(s[i]);
         CHECK(problem.empty(), "%s does not compile: %s", s[i].file, problem.c_str());
-        CHECK(std::string(s[i].file) == std::string("adx") + s[i].version[0] + s[i].version[2] + s[i].version[4] + (s[i].generic ? "generic" : "") + ".xsd",
+        CHECK(std::string(s[i].file) ==
+                  std::string("adx") + s[i].version[0] + s[i].version[2] + s[i].version[4] + (s[i].generic ? "generic" : "") + ".xsd",
               "schema name %s for %s", s[i].file, s[i].version);
         // XML Schema 1.0 has no (?...) groups (Part 2, Appendix F); the generator restates the one that had.
         bool lookahead = false;
@@ -144,13 +149,14 @@ static void testDetection() {
     CHECK(std::string(adxSchemaVersion("", "")) == "3.1.8", "nothing to go on: the newest");
 }
 
-// ── The official file ───────────────────────────────────────────────────────
+// MARK: - The official file
 
 static void testOfficialFile(const char *path) {
     std::string text = readFile(path);
     CHECK(text.size() > 1000000, "official ADX file missing or short: %s", path);
     LintResult r = lintAdx(text);
-    CHECK(r.errors == 0 && r.warnings == 0, "official ADX file: %zu errors, %zu warnings\n%s", r.errors, r.warnings, dump(text, r).substr(0, 4000).c_str());
+    CHECK(r.errors == 0 && r.warnings == 0, "official ADX file: %zu errors, %zu warnings\n%s", r.errors, r.warnings,
+          dump(text, r).substr(0, 4000).c_str());
     CHECK(r.records == 6202 && r.hasHeader, "official ADX records: %zu", r.records);
     CHECK(r.schemaVersion == "3.1.8" && r.schemaErrors == 0 && r.schemaWarnings == 0 && r.schemaInfos == 0, "official ADX schema: %s %zu/%zu/%zu",
           r.schemaVersion.c_str(), r.schemaErrors, r.schemaWarnings, r.schemaInfos);
@@ -166,7 +172,7 @@ static void testOfficialFile(const char *path) {
     CHECK(r.errors == 2 && r.warnings == 0, "official, bad band: %zu errors, %zu warnings\n%s", r.errors, r.warnings, dump(bad, r).c_str());
 }
 
-// ── XML: well-formedness and §IV.B.1 ────────────────────────────────────────
+// MARK: - XML: well-formedness and §IV.B.1
 
 static void testXml() {
     {
@@ -194,7 +200,8 @@ static void testXml() {
               "white space only: not XML\n%s", dump(t, r).c_str());
     }
     {
-        std::string t = std::string(kDecl) + "<!DOCTYPE ADX [<!ENTITY topband \"160m\">]>\n" + adx318("<COMMENT>on &topband;</COMMENT>").substr(sizeof kDecl - 1);
+        std::string t = std::string(kDecl) + "<!DOCTYPE ADX [<!ENTITY topband \"160m\">]>\n" +
+                        adx318("<COMMENT>on &topband;</COMMENT>").substr(sizeof kDecl - 1);
         LintResult r = lintAdx(t);
         expect("DOCTYPE", t, r, Severity::Error, "adx-doctype", "document type declaration", "<!DOCTYPE ADX [<!ENTITY topband \"160m\">]>");
         expect("declared entity", t, r, Severity::Error, "adx-entity", "&topband; is not allowed", "&topband;");
@@ -212,7 +219,8 @@ static void testXml() {
         t += "]>\n" + adx318("<COMMENT>&j;</COMMENT>").substr(sizeof kDecl - 1);
         LintResult r = lintAdx(t);
         expect("entity bomb", t, r, Severity::Error, "xml", "entity reference loop");
-        CHECK(r.diagnostics.size() == 1 && t.compare(r.diagnostics[0].start, 9, "<!DOCTYPE") == 0, "entity bomb: on the DOCTYPE\n%s", dump(t, r).c_str());
+        CHECK(r.diagnostics.size() == 1 && t.compare(r.diagnostics[0].start, 9, "<!DOCTYPE") == 0, "entity bomb: on the DOCTYPE\n%s",
+              dump(t, r).c_str());
     }
     {
         std::string t = adx318("<COMMENT><![CDATA[a < b]]></COMMENT>");
@@ -238,7 +246,7 @@ static void testXml() {
     }
 }
 
-// ── The schemas' findings ───────────────────────────────────────────────────
+// MARK: - The schemas' findings
 
 static void testSchemaFindings() {
     std::string t = adx318("");
@@ -280,7 +288,7 @@ static void testSchemaFindings() {
     expect("element in a field", t, lintAdx(t), Severity::Error, "schema", "NAME may hold text but not elements");
 }
 
-// ── User-defined and application-defined fields (§IV.B.2, §IV.B.3) ──────────
+// MARK: - User-defined and application-defined fields (§IV.B.2, §IV.B.3)
 
 static void testUserAndAppFields() {
     const std::string defs = "<ADIF_VER>3.1.8</ADIF_VER>"
@@ -304,7 +312,8 @@ static void testUserAndAppFields() {
     r = lintAdx(t);
     expect("mixed-case FIELDNAME", t, r, Severity::Warning, "schema-strict", "wants a record's USERDEF FIELDNAME in upper case, SWEATERSIZE",
            "FIELDNAME=\"SweaterSize\"");
-    CHECK(find(r, Severity::Error, "userdef-value", "S, M, L").n == 1 && r.schemaErrors == 0, "mixed-case FIELDNAME still checked\n%s", dump(t, r).c_str());
+    CHECK(find(r, Severity::Error, "userdef-value", "S, M, L").n == 1 && r.schemaErrors == 0, "mixed-case FIELDNAME still checked\n%s",
+          dump(t, r).c_str());
 
     // §IV.B.3: "If a Data Type Indicator is included in a user defined field in a Record, [it] is ignored."
     t = adx(defs, {"<USERDEF FIELDNAME=\"NOTE\" TYPE=\"N\">x</USERDEF>"});
@@ -315,7 +324,8 @@ static void testUserAndAppFields() {
     t = adx("<USERDEF FIELDID=\"1\" TYPE=\"E\" ENUM=\"{S,M,L}\" RANGE=\"{1:5}\">SIZE</USERDEF>", {""});
     expect("ENUM and RANGE", t, lintAdx(t), Severity::Error, "userdef-enum-range", "both ENUM and RANGE", "RANGE=\"{1:5}\"");
     t = adx("<USERDEF FIELDID=\"0\" TYPE=\"N\">ZERO</USERDEF>", {""});
-    expect("FIELDID 0 (unsignedInt allows it, §IV.B.3 does not)", t, lintAdx(t), Severity::Warning, "userdef-id", "positive integer", "FIELDID=\"0\"");
+    expect("FIELDID 0 (unsignedInt allows it, §IV.B.3 does not)", t, lintAdx(t), Severity::Warning, "userdef-id", "positive integer",
+           "FIELDID=\"0\"");
     t = adx("<ADIF_VER>3.1.8</ADIF_VER>", {"<USERDEF FIELDNAME=\"UNDEFINED\">1</USERDEF>"});
     expect("undefined user field", t, lintAdx(t), Severity::Warning, "unknown-field", "not defined in the header");
     t = adx(defs, {"<USERDEF FIELDNAME=\"NOTE_INTL\">two\nlines</USERDEF>"});
@@ -324,7 +334,8 @@ static void testUserAndAppFields() {
     expect("String user field", t, lintAdx(t), Severity::Error, "non-ascii", "only _INTL fields and the Intl types", "caf\xC3\xA9");
 
     t = adx318("<APP PROGRAMID=\"MONOLOG\" FIELDNAME=\"SPEED\" TYPE=\"N\">fast</APP>");
-    CHECK(find(lintAdx(t), Severity::Error, "type-number", "APP_MONOLOG_SPEED").n == 1, "APP value against its TYPE\n%s", dump(t, lintAdx(t)).c_str());
+    CHECK(find(lintAdx(t), Severity::Error, "type-number", "APP_MONOLOG_SPEED").n == 1, "APP value against its TYPE\n%s",
+          dump(t, lintAdx(t)).c_str());
     t = adx318("<APP PROGRAMID=\"MONOLOG\" FIELDNAME=\"X\" TYPE=\"Q\">1</APP>");
     r = lintAdx(t);
     expect("APP TYPE: lint", t, r, Severity::Error, "indicator", "Unknown data type indicator 'Q'", "TYPE=\"Q\"");
@@ -335,7 +346,7 @@ static void testUserAndAppFields() {
     expect("a field twice", t, lintAdx(t), Severity::Error, "dup-field", "more than once", "CALL", 1);
 }
 
-// ── Versions ────────────────────────────────────────────────────────────────
+// MARK: - Versions
 
 static void testVersions() {
     // The version checked (Settings, Check Log, --adif) picks the schemas too: the newest by default.
@@ -377,11 +388,12 @@ static void testVersions() {
     }
 }
 
-// ── The CNTY_ALT rewrite (spec/adx/SOURCE.md) ───────────────────────────────
+// MARK: - The CNTY_ALT rewrite (spec/adx/SOURCE.md)
 
 // The published pattern, look-ahead and all, is the oracle: ECMAScript has look-ahead.
 static void testRewrite() {
-    const std::regex published("[nN][zZ]_[rR][eE][gG][iI][oO][nN][sS]:[a-zA-Z]([ \\-](?=[a-zA-Z])|[a-zA-Z]){4,16}/[a-zA-Z]([ \\-](?=[a-zA-Z])|[a-zA-Z]){3,20}");
+    const std::regex published(
+        "[nN][zZ]_[rR][eE][gG][iI][oO][nN][sS]:[a-zA-Z]([ \\-](?=[a-zA-Z])|[a-zA-Z]){4,16}/[a-zA-Z]([ \\-](?=[a-zA-Z])|[a-zA-Z]){3,20}");
     std::mt19937 rng(318);
     static const char kAlphabet[] = "aZk -/1";
     std::vector<std::string> values = {"NZ_Regions:Auckland/Rodney", "NZ_Regions:Bay of Plenty/Opotiki", "nz_regions:Hawkes Bay/Wairoa",
@@ -421,7 +433,7 @@ static void testRewrite() {
     CHECK(accepted >= 6, "CNTY_ALT rewrite: the corpus has valid values too (%zu)", accepted);
 }
 
-// ── The schemas against ADIF Lint's ADI rules ───────────────────────────────
+// MARK: - The schemas against ADIF Lint's ADI rules
 
 static std::vector<std::string> candidates(const FieldDef &f) {
     std::vector<std::string> v = {"", " ", "x", "\xC3\xA9", "a\nb"};
@@ -433,31 +445,48 @@ static std::vector<std::string> candidates(const FieldDef &f) {
         case DataType::Integer: add({"0", "1", "-1", "+1", "1.0", "1a", "007", "99999999999999999999", "-0", " 1"}); break;
         case DataType::PositiveInteger: add({"0", "1", "-1", "+1", "01", "1.5", "40", "99", "100"}); break;
         case DataType::Number:
-            add({"1", "-1", "1.5", ".5", "1.", "-.5", "+1", "1e3", "1,5", "1.2.3", "-", ".", "abc", "007", " 1", "1 ", "0", "120", "121", "-91", "360",
-                 "361", "400", "-1.5", "50", "14.025"});
+            add({"1", "-1", "1.5", ".5", "1.", "-.5", "+1", "1e3", "1,5", "1.2.3", "-", ".", "abc", "007", " 1", "1 ", "0", "120", "121", "-91",
+                 "360", "361", "400", "-1.5", "50", "14.025"});
             break;
-        case DataType::Date: add({"20240101", "19300101", "19291231", "20241301", "20240230", "20240229", "20230229", "2024010", "202401011", "2024-01-01", "00000000", "20240100"}); break;
-        case DataType::Time: add({"1200", "120000", "0000", "2359", "235959", "2400", "1260", "120060", "12000", "1", "12:00", "240000", "000060"}); break;
-        case DataType::GridSquare: add({"FN31", "FN31pr", "FN31PR", "FN31pr45", "FN31pr45ab", "FN", "fn31", "ZZ99", "FN3", "FN31p", "RR99xx99", "SS00", "FN31pr4"}); break;
+        case DataType::Date:
+            add({"20240101", "19300101", "19291231", "20241301", "20240230", "20240229", "20230229", "2024010", "202401011", "2024-01-01", "00000000",
+                 "20240100"});
+            break;
+        case DataType::Time:
+            add({"1200", "120000", "0000", "2359", "235959", "2400", "1260", "120060", "12000", "1", "12:00", "240000", "000060"});
+            break;
+        case DataType::GridSquare:
+            add({"FN31", "FN31pr", "FN31PR", "FN31pr45", "FN31pr45ab", "FN", "fn31", "ZZ99", "FN3", "FN31p", "RR99xx99", "SS00", "FN31pr4"});
+            break;
         case DataType::GridSquareExt: add({"ab", "AB", "ab12", "AB12", "a", "ab1", "ab12cd", "zz", "99"}); break;
-        case DataType::GridSquareList: add({"FN31,FN32", "FN31,FN32pr", "FN31, FN32", "FN31,", "FN31", "FN31pr", "fn31,fn32", "FN31pr45,FN32"}); break;
+        case DataType::GridSquareList:
+            add({"FN31,FN32", "FN31,FN32pr", "FN31, FN32", "FN31,", "FN31", "FN31pr", "fn31,fn32", "FN31pr45,FN32"});
+            break;
         case DataType::Location:
             add({"N040 42.000", "W074 00.000", "S090 00.000", "N090 00.000", "N091 00.000", "N040 60.000", "X040 00.000", "N40 42.000", "N040 42.00",
                  "E180 00.000", "E181 00.000", "n040 42.000", "N040 42.0000", "E180 00.001"});
             break;
         case DataType::IOTARefNo: add({"NA-001", "na-001", "NA-1", "XX-001", "NA-0001", "NA001", "AN-016", "OC-999", "NA-000"}); break;
-        case DataType::SOTARef: add({"W2/WE-003", "G/LD-001", "W2/WE003", "w2/we-003", "VK3/VE-001", "W2-003", "W2/WE-0003", "W2/WE-03", "W2/WE-000"}); break;
+        case DataType::SOTARef:
+            add({"W2/WE-003", "G/LD-001", "W2/WE003", "w2/we-003", "VK3/VE-001", "W2-003", "W2/WE-0003", "W2/WE-03", "W2/WE-000"});
+            break;
         case DataType::WWFFRef: add({"KFF-0001", "KFF-12345", "KFF-001", "K-0001", "kff-0001", "KFF-ABCD", "DLFF-0001", "KFFF-0001"}); break;
         case DataType::POTARef:
         case DataType::POTARefList:
-            add({"K-0001", "K-0001,K-0002", "US-0001@US-NY", "K-001", "K-0001@", "k-0001", "K-12345", "K-123456", "US-0001", "K-0001, K-0002", "VE-0001@CA-ON"});
+            add({"K-0001", "K-0001,K-0002", "US-0001@US-NY", "K-001", "K-0001@", "k-0001", "K-12345", "K-123456", "US-0001", "K-0001, K-0002",
+                 "VE-0001@CA-ON"});
             break;
         case DataType::CreditList:
-        case DataType::AwardList: add({"IOTA", "IOTA,WAS:LOTW&CARD", "DXCC_MODE", "XXX", "WAS:LOTW", "WAS:XXX", "iota", "WAS:LOTW&", "IOTA,", "AJA"}); break;
-        case DataType::SponsoredAwardList:
-            add({"ADIF_CENTURY_BASIC", "ARRL_DXCC", "ADIF_X", "XYZ_AWARD", "adif_century_basic", "ADIF_", "ARRL_DXCC,ADIF_CENTURY_BASIC", "CQ_WAZ_MIXED"});
+        case DataType::AwardList:
+            add({"IOTA", "IOTA,WAS:LOTW&CARD", "DXCC_MODE", "XXX", "WAS:LOTW", "WAS:XXX", "iota", "WAS:LOTW&", "IOTA,", "AJA"});
             break;
-        case DataType::SecondarySubdivisionList: add({"MA,Middlesex", "MA,Middlesex:MA,Norfolk", "Middlesex", "MA,", "ma,middlesex", "XX,Foo"}); break;
+        case DataType::SponsoredAwardList:
+            add({"ADIF_CENTURY_BASIC", "ARRL_DXCC", "ADIF_X", "XYZ_AWARD", "adif_century_basic", "ADIF_", "ARRL_DXCC,ADIF_CENTURY_BASIC",
+                 "CQ_WAZ_MIXED"});
+            break;
+        case DataType::SecondarySubdivisionList:
+            add({"MA,Middlesex", "MA,Middlesex:MA,Norfolk", "Middlesex", "MA,", "ma,middlesex", "XX,Foo"});
+            break;
         case DataType::SecondaryAdministrativeSubdivisionListAlt:
             add({"NZ_Regions:Auckland/Rodney", "NZ_Regions:Bay of Plenty/Opotiki", "NZ_Regions:Auckland/Rodney;NZ_Regions:Waikato/Hamilton",
                  "NZ_Regions:auckland/rodney", "Auckland/Rodney", "NZ_Regions:Ab/Rodney", "NZ_Regions:Auckland/", "NZ_Regions:Auck--land/Rodney"});
@@ -498,7 +527,8 @@ static const char *explained(const FieldDef &f, const std::string &v, char schem
         if (code == "submode-mode") return "SUBMODE and MODE";
     }
     if (schema == 'R' && adi == 'W') {
-        if (code == "non-ascii" || code == "line-break" || code == "grid-ext-length" || code == "placeholder" || code == "import-only") return "severity";
+        if (code == "non-ascii" || code == "line-break" || code == "grid-ext-length" || code == "placeholder" || code == "import-only")
+            return "severity";
         if (t == DataType::GridSquareList || t == DataType::SOTARef || t == DataType::SponsoredAwardList ||
             t == DataType::SecondaryAdministrativeSubdivisionListAlt)
             return "severity";
@@ -516,7 +546,8 @@ static void testAgainstLint() {
     for (size_t fi = 0; fi < nf; ++fi) {
         const FieldDef &f = fields[fi];
         DataType t = fieldType(f);
-        if (f.header || !inSpecVersion(f.versions) || t == DataType::IntlString || t == DataType::IntlMultilineString) continue;  // ADI cannot carry Intl
+        // Header fields, fields outside the version checked, and the Intl types, which ADI cannot carry, are left out.
+        if (f.header || !inSpecVersion(f.versions) || t == DataType::IntlString || t == DataType::IntlMultilineString) continue;
         std::vector<std::string> values = candidates(f);
         std::string doc = std::string(kDecl) + "<ADX><HEADER><ADIF_VER>3.1.8</ADIF_VER></HEADER><RECORDS>\n";
         std::vector<std::pair<size_t, size_t>> at;

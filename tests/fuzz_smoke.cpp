@@ -1,10 +1,16 @@
-// Mutation fuzz and worst-case timing for the ADI and ADX validators.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Mutation fuzz and worst-case timing for the ADI and ADX validators and the other parsers of
+// untrusted input: network replies, datagrams and downloaded files.
 //
-// Build with -fsanitize=address,undefined. Every input is untrusted text from
-// the editor, so lint() must never crash, must return in-bounds ranges and
-// non-overlapping fixes, and must stay near-linear on hostile inputs.
+// Build with -fsanitize=address,undefined (CMake's ADIF_SANITIZE). Every input is untrusted
+// text from the editor or the network, so no parser may crash, lint() must return in-bounds
+// ranges and non-overlapping fixes, and each must stay near-linear on hostile inputs.
 //
 //   fuzz_smoke SEED_FILE [ITERATIONS [ADX_SEED_FILE]]
+// Its parts: the invariants every result keeps, the ADX fuzz, and the run: ADI mutations, the parsers
+// of what is downloaded or received, the Map's areas and filters, and the worst-case timings.
 #include "adif_adx.h"
 #include "adif_capture.h"
 #include "adif_qsl.h"
@@ -40,6 +46,8 @@
 using namespace adif;
 
 static int gFailures = 0;
+
+// MARK: - Invariants
 
 static void checkInvariants(const std::string &text, const LintResult &r, const char *what) {
     for (const Diagnostic &d : r.diagnostics) {
@@ -209,6 +217,8 @@ static void checkModel(const std::string &text, const LintResult &r, std::mt1993
     }
 }
 
+// MARK: - ADX
+
 static double lintMs(const std::string &text, LintOptions opt = {}, bool adx = false) {
     auto t0 = std::chrono::steady_clock::now();
     LintResult r = adx ? lintAdx(text, opt) : lint(text, opt);
@@ -252,6 +262,8 @@ static void fuzzAdx(const std::string &official, int iterations, std::mt19937 &r
         if (gFailures) break;
     }
 }
+
+// MARK: - The run
 
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -575,7 +587,8 @@ int main(int argc, char **argv) {
                 at += n;
             }
             bool ok = reply.size() % 3 == 0 && tl.pending().size() <= 200;
-            for (size_t i = 0; i < reply.size(); i += 3) ok &= (unsigned char)reply[i] == 255 && ((unsigned char)reply[i + 1] == 254 || (unsigned char)reply[i + 1] == 252);
+            for (size_t i = 0; i < reply.size(); i += 3)
+                ok &= (unsigned char)reply[i] == 255 && ((unsigned char)reply[i + 1] == 254 || (unsigned char)reply[i + 1] == 252);
             for (const std::string &l : lines) {
                 ok &= l.size() <= 200;
                 for (unsigned char c : l) ok &= c >= 32 && c < 127;
@@ -730,7 +743,8 @@ int main(int argc, char **argv) {
             }
             adif::SpaceWeather w;
             adif::AuroraGrid g;
-            adif::parseSolarFlux(x, w), adif::parsePlanetaryK(x, w), adif::parseDailyIndices(x, w), adif::parseXrays(x, w), adif::parseNoaaScales(x, w);
+            adif::parseSolarFlux(x, w), adif::parsePlanetaryK(x, w), adif::parseDailyIndices(x, w), adif::parseXrays(x, w),
+                adif::parseNoaaScales(x, w);
             adif::parseOvation(x, g);
             bool ok = (w.sfi < 0 || (w.sfi > 0 && w.sfi <= 1000)) && (w.kp < 0 || w.kp <= 9) && w.ap <= 400 && (w.xray < 0 || w.xray <= 1) &&
                       w.r <= 5 && w.s <= 5 && w.g <= 5 && (g.value.empty() || g.value.size() == 360u * 181u);
@@ -874,7 +888,8 @@ int main(int argc, char **argv) {
             {"ADX entity bomb", bomb, {}},
             {"ADX deep nesting", "<?xml version=\"1.0\"?>" + [&] { std::string s; for (int k = 0; k < 100000; ++k) s += "<A>"; return s; }(), {}},
             {"ADX diagnostic flood", records, {}},
-            {"ADX one huge value", "<?xml version=\"1.0\"?><ADX><HEADER/><RECORDS><RECORD><NOTES>" + std::string(big, 'a') + "</NOTES></RECORD></RECORDS></ADX>", {}},
+            {"ADX one huge value",
+             "<?xml version=\"1.0\"?><ADX><HEADER/><RECORDS><RECORD><NOTES>" + std::string(big, 'a') + "</NOTES></RECORD></RECORDS></ADX>", {}},
         };
         for (Case &c : adxCases) {
             double ms = lintMs(c.text, c.opt, true);

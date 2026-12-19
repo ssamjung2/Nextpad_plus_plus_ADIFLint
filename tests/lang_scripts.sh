@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The language layout check (tools/lang-layout-check.sh, through tools/lang-report.sh) against stand-in harnesses: it passes only
 # when every language's report reached its end (its REPORT DONE line) with the harness's status 0, so a harness that can't load
