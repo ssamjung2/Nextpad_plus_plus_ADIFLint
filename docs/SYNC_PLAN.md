@@ -1,5 +1,10 @@
 # Applications, Sync and Sync Activity: plan
 
+> **Correction note (2026-12-19).** Phases 1 and 2 are built and phase 3 is in place (see Progress), so
+> the Purpose's "today" describes the code before this plan. The Monitor window is now the Sync Activity panel
+> (`src/plugin/Panels/SyncActivity/`), its listeners are `src/plugin/Services/Capture.mm`, and the catalog
+> of section 2 is compiled C++ (`src/core/adif_applications.h`), not `data/applications/catalog.json`.
+
 ## Purpose
 
 ADIF Lint already hears other programs (WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX, loggers
