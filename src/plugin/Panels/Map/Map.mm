@@ -29,6 +29,7 @@
 #include <cmath>
 #include <map>
 #include <set>
+#include <utility>
 
 using namespace adifhost;
 
@@ -740,26 +741,54 @@ void applyPanes() {
     }
 }
 
-void showRecord(int record) {
-    if (!mapShown()) return;
-    refresh();
+namespace {
+
+// The record New QSO logged and the Map chose (showRecord), the log as it was then, and the hit chosen. The check of the log that the
+// write itself starts (its SCN_MODIFIED, which comes before the logged notice) ends after, finding the same log: the record is
+// chosen again rather than dropped. Another edit, or another choice, lets it go.
+struct LoggedChoice {
+    int record = -1;
+    adifhost::Version version;
+    ADIFMapHit hit;
+};
+LoggedChoice gLogged;
+
+bool sameHit(const ADIFMapHit &a, const ADIFMapHit &b) {
+    return a.kind == b.kind && a.index == b.index && a.layer == b.layer && a.square == b.square;
+}
+
+// The QSO of `record` chosen in the data as it is: listed in Selected, and its square chosen on the map (by its place in the
+// squares, which the selection's description and list read). False when the data hasn't it.
+bool chooseRecord(int record) {
     for (size_t i = 0; i < mw.data.qsos.size(); ++i) {
         if (mw.data.qsos[i].record != record) continue;
         double lat, lon;
         std::string square = mw.data.qsos[i].grid.substr(0, std::min<size_t>(4, mw.data.qsos[i].grid.size()));
         for (char &c : square) c = (char)std::toupper((unsigned char)c);
-        if (square.size() == 4 && adif::gridToLatLon(square, &lat, &lon)) {
+        auto at = std::find_if(mw.data.squares.begin(), mw.data.squares.end(), [&](const adif::MapSquare &sq) { return sq.grid == square; });
+        if (square.size() == 4 && adif::gridToLatLon(square, &lat, &lon) && at != mw.data.squares.end()) {
             ADIFMapHit h;
             h.kind = ADIFMapHit::Square;
             h.square = square;
+            h.index = (size_t)(at - mw.data.squares.begin());
             mw.choosingFromList = true;
             [mw.view selectHit:h];
             mw.choosingFromList = false;
         }
         showList({i});
         showListKind(kListSelected);
-        return;
+        return true;
     }
+    return false;
+}
+
+}  // namespace
+
+void showRecord(int record) {
+    if (!mapShown()) return;
+    refresh();
+    gLogged = LoggedChoice();
+    if (chooseRecord(record)) gLogged = {record, adifhost::version(scintilla()), mw.chosenHit};
 }
 
 void iotaGroupsChanged() {
@@ -786,7 +815,11 @@ void detailChanged() {
 }
 
 void documentChanged() {
-    if (mapShown()) refresh();
+    if (!mapShown()) return;
+    const LoggedChoice logged = std::exchange(gLogged, LoggedChoice());
+    const bool again = logged.record >= 0 && adifhost::current(scintilla(), logged.version) && sameHit(mw.chosenHit, logged.hit);
+    refresh();
+    if (again && chooseRecord(logged.record)) gLogged = {logged.record, logged.version, mw.chosenHit};
 }
 
 bool nextOpportunity(int step) { return stepOpportunity(step); }

@@ -1723,10 +1723,11 @@ void panelHosts() {
         NSSegmentedControl *kind = (NSSegmentedControl *)viewWithIdentifier(root, @"map.list.kind");
         NSTableView *list = (NSTableView *)viewWithIdentifier(root, @"map.list.table");
         NSTextField *contact = (NSTextField *)viewWithIdentifier(root, @"map.contact.title");
+        NSTextField *status = (NSTextField *)viewWithIdentifier(root, @"map.status");  // what is chosen, described
         auto seen = [&]() {
-            return std::string([NSString stringWithFormat:@"kind %ld, %ld rows, first %@, contact \"%@\"", (long)kind.selectedSegment,
+            return std::string([NSString stringWithFormat:@"kind %ld, %ld rows, first %@, contact \"%@\", status \"%@\"", (long)kind.selectedSegment,
                                                           (long)list.numberOfRows, list.numberOfRows ? cell(list, 0, @"call") : @"none",
-                                                          contact.stringValue ?: @""].UTF8String);
+                                                          contact.stringValue ?: @"", status.stringValue ?: @""].UTF8String);
         };
         __block std::string atOnce;
         id watchLog = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFQsoLogged" object:nil queue:nil
@@ -1748,9 +1749,10 @@ void panelHosts() {
         H.doc = was;
         notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
         pump(0.3);
-        CHECK(logged && atOnce.find("kind 0,") == 0 && atOnce.find("contact \"EN52\"") != std::string::npos && later == atOnce,
-              "Containment: New QSO logs a QSO beside the docked Map: the Map chooses it, its square in Selected (as the plugin's observer "
-              "leaves it: %s; a moment after: %s; later: %s)",
+        CHECK(logged && atOnce.find("kind 0,") == 0 && atOnce.find("contact \"EN52\"") != std::string::npos &&
+                  atOnce.find("status \"EN52: ") != std::string::npos && later == atOnce,
+              "Containment: New QSO logs a QSO beside the docked Map: the Map chooses it, its square in Selected and described, kept as "
+              "the log's own check of the write ends (as the plugin's observer leaves it: %s; a moment after: %s; later: %s)",
               atOnce.c_str(), soon.c_str(), later.c_str());
 
         choose(layoutNamed(@"Social"));
