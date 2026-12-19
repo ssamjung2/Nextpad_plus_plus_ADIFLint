@@ -1,4 +1,9 @@
-// Activations & Spots: POTA, WWFF, Spothole and ClubsOTA spots to hunt, marked against your logs (activationsspots::open).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Activations & Spots panel: see ActivationsSpots.h. Its parts: the references worked and the state of the panel, what the spots are
+// marked against, the table and its status line, Spothole's spots, ClubsOTA's board, fetching (POTA's and WWFF's spots read
+// there), a spot used in New QSO, and the calls ActivationsSpots.h declares, open() making the panel.
 #import "Panels/Spots/ActivationsSpots.h"
 #import "Foundation/L10n.h"
 #import "Services/LogsFolder.h"
@@ -29,6 +34,8 @@ using namespace adifhost;
 
 namespace activationsspots::internal {
 
+#pragma mark - The references worked, and the state of the panel
+
 // References worked in this log or the Worked Before folder (without @location), upper case.
 static std::set<std::string> workedReferences() {
     std::set<std::string> out;
@@ -50,8 +57,8 @@ using adif::Spot;
 enum { kSpotsPota, kSpotsWwff, kSpotsSpothole, kSpotsClubsota };
 
 struct Spots {
-    ADIFToolPane *w = nil;   // its panel's window's content
-    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame), which has the window
+    ADIFToolPane *w = nil;      // the panel's content: its filters, table, buttons and status line
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in its own window or a console frame), which has the window
     NSSearchField *search = nil;
     NSPopUpButton *band = nil, *mode = nil, *program = nil, *activity = nil;
     NSButton *use = nil;
@@ -83,6 +90,8 @@ static std::string jsonString(NSDictionary *d, NSString *key, size_t limit = 120
 
 const char *const kSpotBands[] = {"160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm"};
 
+#pragma mark - What the spots are marked against
+
 // What the spots are marked against: this log's CALLs today (UTC) on a band, and the references worked in it or in the Worked Before
 // folder. Read from the whole log, so again only when the log, the day or the folder's index changes, not at each filter or fetch.
 struct Marks {
@@ -112,6 +121,8 @@ static const Marks &marks() {
     m.date = date, m.folder = logsfolder::idx.folder, m.indexed = logsfolder::idx.builtAt, m.logs = logsfolder::idx.logs.size();
     return m;
 }
+
+#pragma mark - The table and its status line
 
 void spotsShow() {
     if (!spots.w) return;
@@ -170,6 +181,8 @@ void spotsShow() {
     }
     if (!status.empty()) [spots.w setStatus:ADIFString(status) severity:-1];
 }
+
+#pragma mark - Spothole
 
 // Spothole's spots, in Spot form: dx_call, freq (Hz), mode, time_iso (UTC), activities (the first is the
 // program), activity_refs (id, name, grid), dx_grid with dx_location_good, de_call, comment, id.
@@ -259,7 +272,8 @@ static void spotholeFetch(unsigned mine) {
             std::string name = jsonString(a, @"name", 40), type = jsonString(a, @"activity_type", 20);
             if (adif::spotholeProgramWanted(name, type, [a[@"has_refs"] isEqual:@YES])) spots.programs.push_back(name);
         }
-        NSString *keep = spots.activity.indexOfSelectedItem > 0 ? spots.activity.titleOfSelectedItem : ADIFString(settings::spotsSpotholeProgram.get());
+        NSString *keep = spots.activity.indexOfSelectedItem > 0 ? spots.activity.titleOfSelectedItem
+                                                                : ADIFString(settings::spotsSpotholeProgram.get());
         [spots.activity removeAllItems];
         [spots.activity addItemWithTitle:T(@"All programs")];
         for (const std::string &p : spots.programs) [spots.activity addItemWithTitle:ADIFString(p)];
@@ -272,6 +286,8 @@ static void spotholeFetch(unsigned mine) {
         fetchSpots();
     });
 }
+
+#pragma mark - ClubsOTA
 
 // ClubsOTA's board (GET /api/v1/spots/board, read 2026-11-07): {"ok": true, "data": {"spots": [...], "count",
 // "native_count", "pota_count"}}, each spot with id, external_id, activator_callsign, park_reference, park_name,
@@ -293,7 +309,8 @@ static void clubsotaFetch(unsigned mine) {
         spots.loading = false;
         if (error || status != 200) {
             adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(body));
-            std::string why = error ? ADIFStd(error) : !r.error.empty() && r.error != "not a ClubsOTA reply" ? r.error : "HTTP " + std::to_string(status);
+            std::string why = error ? ADIFStd(error)
+                                    : !r.error.empty() && r.error != "not a ClubsOTA reply" ? r.error : "HTTP " + std::to_string(status);
             spotsSay(ADIFString(trf("Could not fetch spots from ClubsOTA: {why}", {{"why", why}})), 2);
             return;
         }
@@ -305,6 +322,8 @@ static void clubsotaFetch(unsigned mine) {
         spotsShow();
     });
 }
+
+#pragma mark - Fetching
 
 // One request at a time, numbered: a change of program drops the one in flight before it asks again.
 static void spotsFetch() {
@@ -392,6 +411,8 @@ static void spotsFetch() {
     else ADIFFetchPotaSpots(received);
 }
 
+#pragma mark - A spot used in New QSO
+
 static void spotsUse(NSInteger row) {
     if (row < 0 || (size_t)row >= spots.rowSpot.size() || !spots.handler) return;
     const Spot &sp = spots.all[spots.rowSpot[(size_t)row]];
@@ -404,6 +425,8 @@ static void spotsUse(NSInteger row) {
 }  // namespace activationsspots::internal
 
 using namespace activationsspots::internal;
+
+#pragma mark - The calls ActivationsSpots.h declares
 
 namespace activationsspots {
 
@@ -476,7 +499,7 @@ void open() {
         [w setDefaultButton:spots.use];
         spots.timer = ui::every(60, nil, ^(NSTimer *t) {
             if (!shown()) return;  // in the console too: asked through its host
-            // Spothole every 2 minutes, as it asks; POTA and WWFF every minute.
+            // Spothole every 2 minutes (115 seconds), as it asks; POTA, WWFF and ClubsOTA every minute.
             if (spots.program.indexOfSelectedItem == kSpotsSpothole &&
                 CFAbsoluteTimeGetCurrent() - spots.lastSpothole < 115)
                 return;
@@ -493,7 +516,6 @@ void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std
     spots.handler = handler;
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
 bool shown() { return spots.host.shown; }
 
 void toggle() {

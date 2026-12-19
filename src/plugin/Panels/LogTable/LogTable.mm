@@ -1,4 +1,9 @@
-// The Log Table panel: the active log's records as a table (logtable::open).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Log Table panel: see LogTable.h. Its parts: the table filled from the active log (its columns, the headings' menu and the
+// status line), Organize Log opened from it, and the calls LogTable.h declares, open() making the panel. Its editing is in
+// LogTableEditing.mm; what the two share, in LogTableInternal.h.
 #import "Panels/LogTable/LogTable.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
@@ -24,6 +29,8 @@
 using namespace adifhost;
 using namespace logtable::internal;
 
+#pragma mark - The table, filled from the log
+
 namespace logtable::internal {
 
 Table table;
@@ -31,7 +38,6 @@ Table table;
 // The LoTW column: asked for in the headings' menu, and only while LoTW users is installed (Settings → Reference Data).
 static bool tableLotwWanted() { return ADIFLotwUsersOn() && settings::tableLotw.get(); }
 
-// Hidden columns and the sort, kept in ADIFLint.ini.
 std::set<std::string> tableHidden() {
     std::set<std::string> out;
     std::string list = settings::tableHidden.get(), item;
@@ -56,7 +62,6 @@ static bool isTimeField(const std::string &f) {
     return d && d->type == adif::DataType::Time;
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
 bool tableVisible() { return table.host.shown; }
 
 static void tableUpdateCount() {
@@ -187,6 +192,8 @@ static void openOrganizeFromTable() {
 }
 
 }  // namespace logtable::internal
+
+#pragma mark - The calls LogTable.h declares
 
 namespace logtable {
 

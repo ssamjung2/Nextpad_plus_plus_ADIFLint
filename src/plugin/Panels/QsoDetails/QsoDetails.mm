@@ -1,4 +1,7 @@
-// The QSO Details panel: see QsoDetails.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The QSO Details panel: see QsoDetails.h. Its parts: its view and host, kept, and the calls QsoDetails.h declares.
 #import "Panels/QsoDetails/QsoDetails.h"
 
 #import "Foundation/Observe.h"
@@ -29,8 +32,6 @@ void open() {
     ADIFPanelShownChanged();
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console (so newqso::updateQsoDetails goes
-// on working it out there).
 bool shown() { return gQsoDetailsHost.shown; }
 
 void toggle() {

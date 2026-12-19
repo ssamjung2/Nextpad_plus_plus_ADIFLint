@@ -1,4 +1,9 @@
-// The Sync Activity panel: see SyncActivity.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Sync Activity panel: see SyncActivity.h. Its parts: a view that says when the panel is put in a window, the state of the
+// panel, its actions (the log chosen, rows copied, a record gone to), the sources above the list, the window filled from Capture
+// and Sync, and the calls SyncActivity.h declares, cmdSyncActivity making the panel.
 #import "Panels/SyncActivity/SyncActivity.h"
 #import "Services/Applications.h"
 #import "Services/Capture.h"
@@ -30,6 +35,8 @@
 
 using namespace adifhost;
 
+#pragma mark - The view that says the panel moved
+
 // A view that says when the pane it is in is put into a window: the console moving the panel into a frame, or a tab bringing it forward.
 @interface ADIFActivityShownView : NSView
 @property(nonatomic, copy) void (^moved)(void);
@@ -42,6 +49,8 @@ using namespace adifhost;
 }
 @end
 
+#pragma mark - The state of the panel
+
 namespace syncactivity {
 namespace {
 
@@ -50,8 +59,8 @@ using capture::Row;
 
 
 struct State {
-    ADIFToolPane *w = nil;   // the panel's window's content
-    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in the window or a console frame), which has the window
+    ADIFToolPane *w = nil;      // the panel's content: its option rows, table, buttons, headline and status line
+    ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in its own window or a console frame), which has the window
     NSTextField *targetLabel = nil, *appsLabel = nil;
     NSStackView *sources = nil;      // All, then each application: the list's filter
     std::string sourcesKey;          // the applications the strip was built for
@@ -62,7 +71,7 @@ struct State {
     NSButton *syncSend = nil;
 } m;
 
-// ── The window ──
+#pragma mark - The actions of the window
 
 // A log chosen in an open panel, a sheet on the window the panel is in (its own, or the Operating Console's in a frame); the tests name
 // it in `testVariable`. `chosen` gets "" when cancelled.
@@ -84,7 +93,8 @@ void setTarget(const std::string &p) {
     if (p.empty()) return;
     std::vector<std::string> files = capture::watchedFiles();
     if (std::find(files.begin(), files.end(), p) != files.end()) {
-        capture::setNote(trf("{file} is a watched file: QSOs added to it would come straight back. Choose another log.", {{"file", files::fileName(p)}}),
+        capture::setNote(trf("{file} is a watched file: QSOs added to it would come straight back. Choose another log.",
+                             {{"file", files::fileName(p)}}),
                          2);
         capture::refresh();
         return;
@@ -132,6 +142,8 @@ void goToRow(NSInteger row) {
     }
 }
 
+#pragma mark - The sources above the list
+
 // The sources above the list: All, then each application that sends QSOs, with its state's symbol (a pill's, Pills.h: a filled check
 // in green hearing it, an empty circle in blue listening, a triangle in orange needing attention, a minus in grey stopped or off),
 // its state said in words to VoiceOver, and how many of the rows are its; one chosen shows only its.
@@ -164,7 +176,8 @@ void fillSources() {
             [v removeFromSuperview];
         }
         [m.sources addArrangedSubview:button(@"activity.source.all", "")];
-        for (const adif::apps::Instance *i : apps) [m.sources addArrangedSubview:button([@"activity.source." stringByAppendingString:ADIFString(i->id)], i->id)];
+        for (const adif::apps::Instance *i : apps)
+            [m.sources addArrangedSubview:button([@"activity.source." stringByAppendingString:ADIFString(i->id)], i->id)];
     }
     NSArray<NSView *> *buttons = m.sources.arrangedSubviews;
     auto rowsOf = [](const std::string &id) {
@@ -197,6 +210,8 @@ void fillSources() {
         b.toolTip = ADIFString(!i.on ? tr("Switched off in Settings, Applications.") : st.line.empty() ? std::string(a->summary) : st.line);
     }
 }
+
+#pragma mark - The window filled
 
 // The window, from what the engine holds. Capture calls it (capture::onChange) after it has published each
 // application's status: after a change here, call capture::refresh(), which does both.
@@ -247,17 +262,22 @@ void refresh() {
     for (const capture::ListenerStatus &l : capture::listenerStatus())
         if (!l.status.empty()) (l.severity == 2 ? problems : on).push_back(l.status);
     for (const std::string &w : capture::watchStatus()) on.push_back(trf("file {status}", {{"status", w}}));
-    if (capture::running() && on.empty() && problems.empty()) problems.push_back(tr("nothing to listen to: add the programs in Settings, Applications"));
-    if (capture::running()) [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", ADIFJoined(on, " · ")}})) severity:on.empty() ? 2 : 3];
-    else [m.w setHeadline:@"Stopped" severity:-1];
+    if (capture::running() && on.empty() && problems.empty())
+        problems.push_back(tr("nothing to listen to: add the programs in Settings, Applications"));
+    if (capture::running())
+        [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", ADIFJoined(on, " · ")}}))
+                severity:on.empty() ? 2 : 3];
+    else
+        [m.w setHeadline:@"Stopped" severity:-1];
     std::string status = ADIFJoined(problems, "; ");
     int severity = problems.empty() ? capture::noteSeverity() : 2;
     if (!capture::note().empty()) status += (status.empty() ? "" : ". ") + capture::note();
     else if (problems.empty()) severity = -1;
     if (status.empty())
-        status = capture::running() ? tr("Waiting for QSOs. Log one in WSJT-X (or the program you set up) and it appears here.")
-                                    : tr("Choose the log captured QSOs go into, add the programs in Settings, Applications, then Start. It only listens on "
-                                         "this Mac unless you allow other computers there; it never sends anything.");
+        status = capture::running()
+                     ? tr("Waiting for QSOs. Log one in WSJT-X (or the program you set up) and it appears here.")
+                     : tr("Choose the log captured QSOs go into, add the programs in Settings, Applications, then Start. It only listens on "
+                          "this Mac unless you allow other computers there; it never sends anything.");
     [m.w setStatus:ADIFString(status) severity:severity];
 
     std::vector<std::vector<std::string>> rows;
@@ -277,10 +297,11 @@ void refresh() {
 
 }  // namespace
 
+#pragma mark - The calls SyncActivity.h declares
+
 void cmdSyncActivity() {
     if (!m.w) {
-        // Sync Activity: an operating panel, a window of its own or a frame of the Operating Console.
-        // A normal window, as the operating panels are.
+        // A normal window, not a floating panel, as the Log Table's and Activations & Spots' are.
         NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kActivity, windowing::HostKind::Window, NSMakeRect(0, 0, 900, 560),
                                                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                                                      NSWindowStyleMaskMiniaturizable,
@@ -326,7 +347,8 @@ void cmdSyncActivity() {
         [m.appsLabel.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
         NSButton *apps = [NSButton buttonWithTitle:T(@"Applications…") target:nil action:nil];
         apps.identifier = @"activity.applications.open";
-        apps.toolTip = T(@"Settings, Applications: the programs Sync Activity listens to, their ports, the files it watches and the radio New QSO follows");
+        apps.toolTip =
+            T(@"Settings, Applications: the programs Sync Activity listens to, their ports, the files it watches and the radio New QSO follows");
         ADIFOnAction(apps, ^{ openSettings(-5); });
         [w addOptionRow:@[ ADIFLabel(@"Listens to:"), m.appsLabel, apps ]];
         m.sources = [NSStackView stackViewWithViews:@[]];
@@ -392,7 +414,6 @@ void cmdSyncActivity() {
     capture::refresh();
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
 bool shown() { return m.host.shown; }
 void closePanel() {
     if (shown()) [m.host hide];  // in the console, its frame closes

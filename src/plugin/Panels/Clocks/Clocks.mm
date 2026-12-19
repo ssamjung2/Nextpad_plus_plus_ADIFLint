@@ -1,4 +1,9 @@
-// The Clocks panel: see Clocks.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Clocks panel: see Clocks.h. Its parts: how a clock looks (its look, faces, colours and zones), the LED display, the VFD display,
+// the analog face, the clock, the shelf that holds the clocks in rows (and takes one dropped), the panel's zones, looks and moves, its
+// menus, the panel made, and the calls Clocks.h declares.
 #import "Panels/Clocks/Clocks.h"
 
 #import "Foundation/L10n.h"
@@ -21,11 +26,11 @@
 #include <map>
 #include <sstream>
 
-// ── How a clock looks ──
+#pragma mark - How a clock looks
 
 namespace {
 
-// From its own menu; kept as `clockLooks` (Clocks.h), only what differs from these.
+// From its own menu; kept in `clockLooks` (savedLooks, below), only what differs from these.
 struct Look {
     int colour = -1;  // -1: its zone's (UTC green, local amber, a city's blue); else theme::kStatusDisplayColours
     int size = 1;     // 0 small, 1 medium, 2 large
@@ -73,7 +78,8 @@ NSString *cityOf(const std::string &id) {
 NSString *titled(const std::string &zone) {
     NSDate *now = NSDate.date;
     if (zone == "UTC") return T(@"UTC");
-    if (zone == "local") return TF(@"Local Time ({zone})", @{@"zone" : [NSTimeZone.localTimeZone abbreviationForDate:now] ?: NSTimeZone.localTimeZone.name});
+    if (zone == "local")
+        return TF(@"Local Time ({zone})", @{@"zone" : [NSTimeZone.localTimeZone abbreviationForDate:now] ?: NSTimeZone.localTimeZone.name});
     NSTimeZone *z = zoneOf(zone);
     return [NSString stringWithFormat:@"%@ (%@)", cityOf(zone), [z abbreviationForDate:now] ?: z.name];
 }
@@ -84,8 +90,8 @@ void movedClock(const std::string &zone);  // moved without a pointer: its place
 void focusClock(const std::string &zone);  // the keyboard, and VoiceOver with it, on the zone's clock (made again)
 
 // Whether there is a font and a colour to draw text with: with no font or colour, a clock's text draws nothing, as a segment
-// does, since a nil in the text's attributes throws and AppKit makes an exception in drawRect a crash. Why one was nil in a
-// clock that crashed is not known yet, so the first time is logged.
+// does, because a nil in the text's attributes throws and AppKit makes an exception in drawRect a crash. The first time, it is
+// logged, with whether it was on the main thread and in a window.
 bool canDrawText(NSView *view, NSFont *font, NSColor *colour) {
     if (font && colour) return true;
     static bool logged = false;
@@ -98,7 +104,10 @@ bool canDrawText(NSView *view, NSFont *font, NSColor *colour) {
 
 }  // namespace
 
+// A clock dragged, on the pasteboard: its zone.
 static NSPasteboardType const kClockPasteboardType = @"io.github.ssamjung2.adiflint.clock";
+
+#pragma mark - The LED display
 
 // Digits as an LED display draws them: seven segments each, slanted a little, the lit ones glowing
 // and the unlit ones faintly there; ':' as two dots, ' ' a digit with none lit. Drawn, so no font
@@ -255,6 +264,8 @@ static NSBezierPath *segment(CGFloat x0, CGFloat y0, CGFloat x1, CGFloat y1, CGF
 }
 @end
 
+#pragma mark - The VFD display
+
 // Digits as a vacuum fluorescent display shows them: upright 5×7 dot-matrix characters, as a
 // character VFD module's (the patterns of the familiar HD44780 character set, with its slashed
 // zero), the lit dots glowing a little whiter at their centre and every unlit dot faintly there,
@@ -353,6 +364,8 @@ static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPa
     }
 }
 @end
+
+#pragma mark - The analog face
 
 // An analog clock's face (kFaces), in the clock's colours, drawn: its marks lit as the digital
 // clocks' segments are, its hands glowing.
@@ -482,7 +495,9 @@ static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPa
             paint(track, off, false, true);
         }
     }
-    if (!_hours24) text(_hour < 12 ? @"AM" : @"PM", NSMakePoint(cx, cy - r * 0.36), theme::digits(std::max<CGFloat>(7, std::round(r * 0.14)), NSFontWeightSemibold), caption);
+    if (!_hours24)
+        text(_hour < 12 ? @"AM" : @"PM", NSMakePoint(cx, cy - r * 0.36),
+             theme::digits(std::max<CGFloat>(7, std::round(r * 0.14)), NSFontWeightSemibold), caption);
 
     // The hands.
     if (_face == 0) {
@@ -504,10 +519,12 @@ static void addDots(unichar c, CGFloat x, CGFloat top, CGFloat pitch, NSBezierPa
 }
 @end
 
+#pragma mark - The clock
+
 // A clock as an operating position's status display: a dark block with a status light, its name,
 // the time (LED or VFD digits, or an analog face) and the date. UTC is the log's time (green); local time
 // is the operator's own (amber); a city's is blue; or the colour chosen. It ticks on the second
-// while it is in a window. Dragged, it moves among the others (ADIFClockShelf); without a pointer, with the keyboard on it
+// while its window is on screen (keepTime). Dragged, it moves among the others (ADIFClockShelf); without a pointer, with the keyboard on it
 // (Option-Left and Option-Right), from its menu or by VoiceOver's actions.
 @interface ADIFStatusClock : NSView <NSDraggingSource>
 - (instancetype)initWithZone:(const std::string &)zone look:(const Look &)look;
@@ -547,7 +564,8 @@ static NSString *gClockMoveSaid;
     NSString *what = utc ? T(@"UTC: the time QSOs are logged in")
                      : local ? T(@"Your local time (this Mac's time zone)")
                              : TF(@"The time in {city} ({zone})", @{@"city" : cityOf(zone), @"zone" : ADIFString(zone)});
-    self.toolTip = [NSString stringWithFormat:@"%@\n%@", what, T(@"Drag it to move it. Control-click for its menu: style, colour, size, format, and adding or removing clocks.")];
+    self.toolTip = [NSString stringWithFormat:@"%@\n%@", what,
+        T(@"Drag it to move it. Control-click for its menu: style, colour, size, format, and adding or removing clocks.")];
 
     const int label = std::clamp(look.label, 0, 2), size = std::clamp(look.size, 0, 2);
     CGFloat lightSize = kLights[label];
@@ -627,7 +645,8 @@ static NSString *gClockMoveSaid;
     NSDateComponents *c = [calendar components:NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond fromDate:now];
     long h = c.hour, m = c.minute, s = c.second;
     // 24-hour "07:05:09"; 12-hour " 7:05:09" (an LED clock leaves the first digit dark) and PM.
-    NSString *text = _look.hours24 ? [NSString stringWithFormat:@"%02ld:%02ld", h, m] : [NSString stringWithFormat:@"%2ld:%02ld", h % 12 ? h % 12 : 12, m];
+    NSString *text = _look.hours24 ? [NSString stringWithFormat:@"%02ld:%02ld", h, m]
+                                   : [NSString stringWithFormat:@"%2ld:%02ld", h % 12 ? h % 12 : 12, m];
     if (_look.seconds) text = [text stringByAppendingFormat:@":%02ld", s];
     NSString *meridiem = _look.hours24 ? nil : h < 12 ? @"AM" : @"PM";
     if (_digits) {
@@ -764,7 +783,8 @@ static NSString *gClockMoveSaid;
 }
 
 - (void)keyDown:(NSEvent *)event {
-    NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
+    NSEventModifierFlags mods =
+        event.modifierFlags & (NSEventModifierFlagOption | NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift);
     if (mods == NSEventModifierFlagOption && (event.keyCode == 123 || event.keyCode == 124)) {  // Option-Left, Option-Right
         std::string zone = _zone;
         int by = event.keyCode == 123 ? -1 : 1;
@@ -785,6 +805,8 @@ static NSString *gClockMoveSaid;
     [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:6 yRadius:6] fill];
 }
 @end
+
+#pragma mark - The shelf
 
 // The clocks in rows, in their order: as many to a row as fit at their least widths (a large or
 // analog clock needs more), the room left shared among the row's clocks; each row as tall as its
@@ -872,7 +894,7 @@ static const CGFloat kGap = 10, kLeast = 110;  // between clocks; a clock's leas
     [self invalidateIntrinsicContentSize];
 }
 
-#pragma mark Dropping
+#pragma mark - Dropping a clock
 
 // The clock being dragged, if it is one of these.
 - (ADIFStatusClock *)clockDragged:(id<NSDraggingInfo>)info {
@@ -972,7 +994,7 @@ static const CGFloat kGap = 10, kLeast = 110;  // between clocks; a clock's leas
 }
 @end
 
-// ── The panel ──
+#pragma mark - The zones, looks and moves of the panel
 
 namespace {
 
@@ -985,7 +1007,7 @@ struct {
 
 std::vector<std::string> savedZones() {
     std::vector<std::string> out;
-    std::string v = settings::clockZones.get();  // empty: UTC and local, as New QSO had them
+    std::string v = settings::clockZones.get();  // empty, or no zone this Mac knows: UTC and local (below)
     size_t start = 0;
     while (start <= v.size()) {
         size_t comma = v.find(',', start);
@@ -1005,7 +1027,7 @@ int indexOf(const char *const *keys, int n, const std::string &key, int otherwis
 }
 
 // `clockLooks`: "UTC size=large;America/Chicago style=analog face=dial colour=red". A word it
-// doesn't know leaves that part as it was at first.
+// doesn't know leaves that part of the look as Look has it.
 std::map<std::string, Look> savedLooks() {
     std::map<std::string, Look> out;
     std::string v = settings::clockLooks.get();
@@ -1043,7 +1065,7 @@ Look lookOf(const std::string &zone) {
     return it == looks.end() ? Look() : it->second;
 }
 
-// The looks of the clocks there are, in their order, each with only what differs from the first look.
+// The looks of the clocks there are, in their order, each with only what differs from Look's own values (a clock with none: left out).
 void saveLooks(const std::map<std::string, Look> &looks) {
     std::string v;
     for (const std::string &zone : savedZones()) {
@@ -1113,7 +1135,8 @@ void movedClock(const std::string &zone) {
     focusClock(zone);
     gClockMoveSaid = TF(@"{name}, position {n} of {count}", @{@"name" : titled(zone), @"n" : @(at + 1), @"count" : @(zones.size())});
     NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
-                                                @{NSAccessibilityAnnouncementKey : gClockMoveSaid, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+                                                @{NSAccessibilityAnnouncementKey : gClockMoveSaid,
+                                                  NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
 }
 
 // `zone` put ahead of `before` (last when it's empty): dropped there.
@@ -1131,6 +1154,8 @@ void removeClock(const std::string &zone) {
     now.erase(std::remove(now.begin(), now.end(), zone), now.end());
     saveZones(now);
 }
+
+#pragma mark - The menus
 
 NSMenu *newMenu(NSString *title) {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:title];
@@ -1266,7 +1291,8 @@ NSMenu *clockMenu(const std::string &zone) {
     [colour addItem:NSMenuItem.separatorItem];
     NSArray<NSString *> *colours = colourNames();
     for (int i = 0; i < theme::kStatusDisplayColourCount; ++i)
-        choice(colour, colours[i], l.colour == i, set([i](Look &x) { x.colour = i; })).image = swatch(theme::srgb(theme::kStatusDisplayColours[i].lit));
+        choice(colour, colours[i], l.colour == i, set([i](Look &x) { x.colour = i; })).image =
+            swatch(theme::srgb(theme::kStatusDisplayColours[i].lit));
 
     NSArray<NSString *> *sizes = sizeNames();
     NSMenu *size = submenu(menu, T(@"Size"));
@@ -1292,6 +1318,8 @@ NSMenu *clockMenu(const std::string &zone) {
     choice(menu, T(@"Remove This Clock"), false, ^{ removeClock(z); }).enabled = zones.size() > 1;  // the last one stays
     return menu;
 }
+
+#pragma mark - Making the panel
 
 // As its own window, the panel as tall as its clocks need (a large or analog clock is taller),
 // never shorter than you made it; in the console (its window hidden), its frame's size is the console's.
@@ -1352,9 +1380,10 @@ void make() {
 
 }  // namespace
 
+#pragma mark - The calls Clocks.h declares
+
 namespace clocks {
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
 bool shown() { return gClocks.host.shown; }
 
 void open() {

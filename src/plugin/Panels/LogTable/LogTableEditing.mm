@@ -1,4 +1,9 @@
-// The Log Table's editing, as in a spreadsheet: cells, copy and paste, fill down, rows and fields.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Log Table's editing, as in a spreadsheet: see LogTableInternal.h. Its parts: the status line and the selection, what a row
+// action acts on, writing to the log, a cell edited, copy and paste, fill down, clear and delete, new and open files, rows and
+// fields added and removed, and the selection Bulk Edit asks for (LogTable.h).
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Panels/LogTable/LogTable.h"
@@ -18,6 +23,8 @@ using namespace adifhost;
 using namespace logtable::internal;
 
 namespace logtable::internal {
+
+#pragma mark - The status line and the selection
 
 // The status line, said to VoiceOver too: an action's result or refusal comes where VoiceOver may not be looking.
 static void tableSay(NSString *text, int severity) {
@@ -61,7 +68,8 @@ static std::string upperName(std::string_view s) {
     return out;
 }
 
-// The field of a table column (0 is "#"), or "".
+#pragma mark - What a row action acts on
+
 std::string tableField(NSInteger column) {
     return column >= 1 && (size_t)column <= table.columns.size() ? table.columns[(size_t)column - 1] : std::string();
 }
@@ -79,16 +87,12 @@ Chosen tableMenuChosen() {
     return chosen;
 }
 
-// The rows' menu opens over `column`: the table has chosen the row clicked and made the column clicked active. Taken now, with the
-// field of the column clicked for Remove, named in its title.
 void tableRowMenuOpens(NSInteger column) {
     table.rowMenu = RowMenu{true, false, tableChosen(), tableField(column)};
     table.rowRemoveItem.title = tableRemoveTitle(table.rowMenu.clicked);
     table.rowRemoveItem.enabled = !table.rowMenu.clicked.empty();
 }
 
-// The table's records are about to become `now`: the rows the open menu took follow their records there (adif::recordsFollowed), -1
-// for one that went or can't be told from another, or for every one when `now` is another log's. A closed menu is forgotten.
 void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog) {
     RowMenu &m = table.rowMenu;
     if (!m.open || m.closed) {
@@ -99,6 +103,8 @@ void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog) {
     std::vector<long> at = sameLog ? adif::recordsFollowed(table.recs, rows, now) : std::vector<long>(rows.size(), -1);
     m.chosen.rows.assign(at.begin(), at.end());
 }
+
+#pragma mark - Writing to the log
 
 // A row action refused: a row chosen in the table names no record in the log as it is now (the table follows the log a moment
 // late), or one it can't tell from another. The status line says so, and VoiceOver.
@@ -155,7 +161,7 @@ static NSInteger recordNow(NSInteger row, const std::vector<adif::Record> &now) 
 }
 
 // The table's records, or the log's as it is now when the table shows it and tableChange can edit it (else tableChange refuses,
-// saying why, as it always has).
+// saying why).
 static std::vector<adif::Record> logRecords(NppHandle h, const adif::LintResult &r) {
     return table.buffer == buffer() && !r.structuralErrors ? adif::records(adifhost::text(h), r.model) : table.recs;
 }
@@ -187,10 +193,8 @@ static void tableNotWritten(NSString *text) {
                                           {{"value", ADIFStd(text)}}))];
 }
 
-// A value edited in the Log Table: written with its length (an empty value removes the field), as
-// one undo step; an uploaded QSO becomes M (modified since upload). Only into the record edited: when it
-// went while the value was typed, or can't be told from another, nothing is written, and the status line
-// says so. Returns the record's row once written (the table then shows the log as it is), or -1.
+#pragma mark - A cell edited
+
 NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
     try {
         if (row < 0) {
@@ -221,6 +225,8 @@ NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
     }
 }
 
+#pragma mark - Copy and paste
+
 void tableCopy() {
     std::vector<NSInteger> rows = tableSelection();
     if (rows.empty()) {
@@ -234,7 +240,8 @@ void tableCopy() {
     for (size_t c : cols) out[0].push_back(table.columns[c - 1]);
     for (NSInteger row : rows) {
         std::vector<std::string> line;
-        for (size_t c : cols) line.push_back((size_t)row < table.cells.size() && c < table.cells[(size_t)row].size() ? table.cells[(size_t)row][c] : "");
+        for (size_t c : cols)
+            line.push_back((size_t)row < table.cells.size() && c < table.cells[(size_t)row].size() ? table.cells[(size_t)row][c] : "");
         out.push_back(line);
     }
     NSString *tsv = ADIFString(adif::toTsv(out));
@@ -349,7 +356,8 @@ void tablePaste(NSString *pasted) {
     }
 }
 
-// The first row's value, as the log has it now, into the other rows.
+#pragma mark - Fill down, clear and delete
+
 void tableFillDown(const Chosen &chosen) {
     const std::vector<NSInteger> &rows = chosen.rows;
     const std::string &field = chosen.field;
@@ -384,7 +392,8 @@ void tableClearCells(const Chosen &chosen) {
     std::vector<adif::CellChange> changes;
     for (int group : groups) changes.push_back({group, field, ""});
     if (tableChange(v, changes, {}, {}))
-        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(rows.size(), "record")}})), -1);
+        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).",
+                                {{"field", field}, {"records", plural(rows.size(), "record")}})), -1);
 }
 
 void tableDeleteRows(const Chosen &chosen) {
@@ -400,10 +409,10 @@ void tableDeleteRows(const Chosen &chosen) {
         tableSay(ADIFString(trf("Deleted {records} (one undo step: Command-Z brings them back).", {{"records", plural(rows.size(), "record")}})), -1);
 }
 
-// New File...: a new log (its header only), saved where you choose and opened in Nextpad++; the
-// table then shows it, as it shows whichever log is active. Open File...: a log already made. Each
-// panel is a sheet on the window the table is in (its own, or the Operating Console's when it is in a
-// frame): only that window waits (HIG Sheets, "choosing a location to save it").
+#pragma mark - New and open files
+
+// The save and open panels are sheets on the window the table is in (its own, or the Operating Console's when it is in a frame):
+// only that window waits (HIG Sheets, "choosing a location to save it").
 void tableNewFile() {
     ui::chooseSave(table.w.view.window, ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ], ^(const std::string &path) {
         if (path.empty()) return;
@@ -423,8 +432,8 @@ void tableOpenFile() {
     });
 }
 
-// A new QSO at the end: today's UTC date and time and the station's fields from
-// the last record (as New QSO carries them over); then its CALL cell is edited.
+#pragma mark - Rows and fields added and removed
+
 void tableAddRow() {
     try {
         NppHandle h = scintilla();
@@ -485,8 +494,7 @@ void tableAddField() {
     tableSay(ADIFString(trf("Added the column {field}: select a row and type its value (or paste a column of values).", {{"field", f}})), -1);
 }
 
-// Remove a field from every record that has it in the log as it is now (one undo step): named, not by its column, which a refresh
-// may make again while a menu is open; a field no record has any more is removed from none, and the status line says so.
+// The field by name, not by its column, which a refresh may make again while a menu is open.
 void tableRemoveField(const std::string &field) {
     if (field.empty()) {
         tableSay(N(@"Right-click the heading of the column to remove."), 1);
@@ -505,15 +513,16 @@ void tableRemoveField(const std::string &field) {
         return;
     }
     if (tableChange(v, changes, {}, {}))
-        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).", {{"field", field}, {"records", plural(changes.size(), "record")}})), -1);
+        tableSay(ADIFString(trf("Removed {field} from {records} (one undo step).",
+                                {{"field", field}, {"records", plural(changes.size(), "record")}})), -1);
 }
 
 }  // namespace logtable::internal
 
+#pragma mark - The selection for Bulk Edit
+
 namespace logtable {
 
-// Groups (DocModel indices) of the rows selected in the Log Table, when it shows the active log: in the log as it is now (the
-// table follows it a moment late), each found as recordNow finds a record; -1 for one that went or can't be told from another.
 bool selection(std::vector<int> *groups) {
     if (!tableVisible() || table.buffer != buffer()) return false;
     std::vector<long> rows;

@@ -1,4 +1,7 @@
-// QSO Details' content: see QsoDetailsView.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// QSO Details' content: see QsoDetailsView.h. Its parts: the column, its headings and marked lines, and show: filling it.
 #import "Panels/QsoDetails/QsoDetailsView.h"
 
 #import "Foundation/L10n.h"
