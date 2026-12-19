@@ -2555,7 +2555,7 @@ the panel slides down from the Map's window, or the console's when the Map is in
 
 ## Activations: POTA, WWFF and SOTA
 
-**Activation Tracker…** counts activations with each program's rule.
+**Activation Tracker...** counts activations with each program's rule.
 Choose the program at the top; it is remembered.
 
 ![Activation Tracker: a POTA park-day with 10 QSOs, activated](images/activation-tracker.png)
@@ -2575,10 +2575,11 @@ Records without STATION_CALLSIGN or OPERATOR count for the log's usual station. 
 headline shows today's activation ("US-7929 today: 7 QSOs, 3 more to activate") and
 updates as you log. **Export Logs…** opens the export for that program.
 
-**Export Activation Logs…** writes one file per park (reference, summit) and UTC day.
+The **Export Activation Logs** window (**Export... → Activation logs (POTA, WWFF, SOTA)**, or
+**Export Logs…** in the tracker) writes one file per park (reference, summit) and UTC day.
 Each file is listed with its QSO count and notes (too few QSOs, duplicates the program
-will drop) before anything is saved, and an existing file is replaced only when you press
-Save a second time. Records without STATION_CALLSIGN or OPERATOR get the callsign you
+will drop) before anything is saved; untick any you don't want. An existing file is replaced
+only when you press Save a second time. Records without STATION_CALLSIGN or OPERATOR get the callsign you
 enter, and a `/` in a callsign becomes `_` in the file name.
 
 - **POTA**, named as POTA asks for emailed logs
@@ -2596,8 +2597,8 @@ enter, and a `/` in a callsign becomes `_` in the file name.
 
 ## Editing the whole log
 
-Bulk Edit and Time Shift work on all records, the records in the editor selection, or the
-rows selected in the Log Table. **Only where** narrows them by one field: it **is**,
+Bulk Edit and Time Shift (**Shift QSO Times...**) work on all records, the records in the editor
+selection, or the rows selected in the Log Table. **Only where** narrows them by one field: it **is**,
 **contains**, **starts with**, **ends with**, **is one of** (`K1AB, W3EF`), **matches
 pattern** (the whole value; `*` any run, `?` one character: `*/P`), **matches regular
 expression** (found anywhere; anchor with `^` and `$`), **is less than**, **is greater
@@ -2606,19 +2607,21 @@ present**. Text ignores case; less, greater and between compare numbers and date
 (an HHMM time as HHMM00). Tick **not** for the records that don't match; a record without
 the field never matches a comparison, so **not** includes it. **Preview** lists every change
 (untick any) and says whether the log would have more errors afterwards; nothing changes
-until **Apply**.
+until **Apply Changes**. If the log changes after the preview, nothing is written from it:
+the window asks you to preview again first.
 
 ![Bulk Edit setting MY_STATE in every record, with the preview listing each change](images/bulk-edit.png)
 
-- **Bulk Edit…** sets, replaces text in, changes the case of, removes or renames a field.
+- **Bulk Edit...** sets, replaces text in, changes the case of, removes or renames a field.
   **Field** takes several fields separated by commas (`NAME, QTH, MY_CITY`), except for a
   rename. **Change case** writes UPPER CASE, lower case or Title Case; Title Case is for
   names and places (`O'BRIEN-SMITH` → `O'Brien-Smith`, `MCDONALD` → `McDonald`, `III`
   kept) and leaves words with digits (`3RD`, `W1AW`) alone. A rename that would
   duplicate a field in a record skips that record. **Fill DISTANCE from grid squares**
   writes DISTANCE (km, great circle between the centres of MY_GRIDSQUARE and GRIDSQUARE)
-  where both grids are known.
-- **Time Shift…** moves QSO_DATE and TIME_ON (and QSO_DATE_OFF and TIME_OFF):
+  where both grids are known and the record has no DISTANCE.
+- **Shift QSO Times...** opens the **Time Shift** window, which moves QSO_DATE and
+  TIME_ON (and QSO_DATE_OFF and TIME_OFF):
   - **From local time to UTC**, for a log written in local time (ADIF times are UTC), or
     **From UTC to local time** to undo that. The zone is a name such as America/Chicago
     (your Mac's zone at first, then the last one used), and each QSO gets the offset in
@@ -2627,14 +2630,14 @@ until **Apply**.
     UTC time is unknown or ambiguous.
   - **By a fixed amount** of days, hours and minutes, for a clock that was wrong.
   - Dates follow across midnight, month and year ends, and times keep HHMM or HHMMSS.
-- **Sort and Organize…**: see [below](#sort-and-organize). Its **Date and Time** button
+- **Sort & Organize...**: see [below](#sort-and-organize). Its **Date and Time** button
   sets the usual order (QSO_DATE, then TIME_ON) in one click.
-- **Remove Duplicates…** finds QSOs logged more than once: the same CALL, band and mode
+- **Remove Duplicates...** finds QSOs logged more than once: the same CALL, band and mode
   starting within 2 minutes (adjustable), and no different STATION_CALLSIGN, MY_SIG_INFO,
   SIG_INFO or POTA reference, so park-to-park lines repeated for each park of a two-fer
   stay. It keeps the record with the most fields and can copy fields only the removed one
   had. Untick any set before removing.
-- **Compare and Merge Logs…** compares this log with another file QSO by QSO: the same
+- **Compare and Merge Logs...** compares this log with another file QSO by QSO: the same
   call, band and mode starting within 2 minutes, with no different station or park, is the
   same QSO. **Show** lists the differences (the default), the QSOs only in that log or only
   in this one, those in both that differ, the same ones, or everything. The difference
@@ -2645,15 +2648,16 @@ until **Apply**.
   counted this log's way); for ticked QSOs in both, the fields this log lacks are copied,
   and with **Also replace values that differ** the ones it has differently too. **Apply**
   does it in one undo step and sorts by date and time if you like; a QSO already uploaded
-  to QRZ.com or Club Log is marked modified when its data changes. It warns about USERDEF
-  fields this log's header lacks.
+  to QRZ.com, Club Log, HRDLog.net or HamQTH is marked modified when its data changes. It
+  warns about USERDEF fields this log's header lacks. If that log changes on disk after the
+  list is made, Apply writes nothing and reads it again.
 
 ![Compare and Merge Logs: QSOs only in one log, and a QSO in both whose fields differ](images/compare.png)
 
 ### Sort and Organize
 
-**Sort and Organize…** rewrites the order of the log, not its data: every data specifier
-is copied byte for byte. Tick one or both parts, then **Apply** (one undo step). Your
+**Sort & Organize...** opens the Sort and Organize window. It rewrites the order of the log,
+not its data: every data specifier is copied byte for byte. Tick one or both parts, then **Apply** (one undo step). Your
 choices are remembered.
 
 - **Sort the records by** up to three fields, each **Ascending** or **Descending**: for
@@ -2667,20 +2671,22 @@ choices are remembered.
   Table Order** starts again from the Log Table's column order. Each record gets the
   fields it has in this order, the others after them; the whitespace between fields stays
   where it was, so the layout (one record or one field per line) is kept. The header is
-  not changed, and a record with a wrong length is left as it is and counted.
+  not changed, and a record with a wrong length, or with text between its fields, is left as
+  it is and counted.
 - Neither part changes QSO data, so uploaded QSOs don't become M.
 
 ## Importing and exporting
 
-**Open Log…** and **Save Log As…** (ADIF Lint menu, Organize & Manage Logs) are for log files:
+**Open Log...** and **Save Log As...** (ADIF Lint menu, Organize & Manage Logs) are for log files:
 Open lists the formats loggers use (ADIF `.adi` and `.adif`, ADX, Cabrillo `.cbr` and `.log`, EDI,
 CSV) and opens the files you choose in Nextpad++; Save writes the open log as ADIF, `.adi` unless
 you choose `.adif` or `.adx`. Nextpad++'s own **File → Open** and **Save As** can't be told about
 log files: its plugin interface has no way to set their file types.
 
-**Import…** and **Export…** each open one window with a popup for what to import or export.
+**Import...** and **Export...** each open the window you used last, with a pop-up menu at the
+top for what to import or export.
 
-- **Import… → CSV file** adds the rows of a CSV file (comma, semicolon or tab separated, the
+- **Import... → CSV file** adds the rows of a CSV file (comma, semicolon or tab separated, the
   first row naming the columns), then sorts by date and time if you like. The window lists
   every row and the column mapping before anything is added.
   - Columns named as ADIF fields are used as they are; common names are mapped too
@@ -2689,15 +2695,16 @@ log files: its plugin interface has no way to set their file types.
   - Dates must be year first (2026-10-06, 2026/10/06 or 20261006), since 06/10 could be
     either month; times may be 22:30, 2230 or 22:30:15; a frequency in kHz becomes MHz;
     the apostrophe Export CSV puts before a formula is taken off.
-- **Import… → WSJT-X log file** opens Compare and Merge Logs on WSJT-X's own log
+- **Import... → WSJT-X log file** opens Compare and Merge Logs on WSJT-X's own log
   (`~/Library/Application Support/WSJT-X/wsjtx_log.adi`), to add the QSOs this log doesn't
   have. Sync Activity adds new ones as you log them.
-- **Export… → CSV** shows the log as it will be saved, then **Save CSV…** writes it (RFC
-  4180, a column per field used). A value a
+- **Export... → CSV** shows the log as it will be saved (its first 200 records), then
+  **Save CSV…** writes it (RFC 4180, a column per field used). The Log Table's own Export CSV
+  saves its rows and columns instead. A value a
   spreadsheet would run as a formula (`=…`, `@…`) gets a leading apostrophe; numbers like
   `-10` are left alone.
-- **Export… → Activation logs**: see [Activations](#activations-pota-wwff-and-sota).
-- **Export… → QSL labels (PDF)** prints a label for each station whose card is to be sent
+- **Export... → Activation logs (POTA, WWFF, SOTA)**: see [Activations](#activations-pota-wwff-and-sota).
+- **Export... → QSL labels (PDF)** prints a label for each station whose card is to be sent
   (QSL_SENT R, requested, or Q, queued), or for the records in the editor selection: the
   call (and QSL_VIA), each QSO's date, UTC time, band, mode and report, and a closing such
   as "TNX QSO 73 de KW9D". Choose the sheet (Avery 5160, 5163 or L7163) and, for a sheet
@@ -2705,7 +2712,7 @@ log files: its plugin interface has no way to set their file types.
   Preview: print at 100%, and try a page on plain paper held against a sheet first (the
   5163 and L7163 margins are worked out from the sheet size). **Mark as Sent** then sets
   QSL_SENT Y and today's QSLSDATE (one undo step).
-- **Export… → Cabrillo** writes a Cabrillo 3.0 contest log
+- **Export... → Cabrillo** writes a Cabrillo 3.0 contest log
   ([WWROF specification](https://wwrof.org/cabrillo/)): the header from the contest,
   callsign, category, grid and location you enter, and a QSO line per record with the
   frequency in kHz (or the band for 50 MHz and up), mode CW, PH, FM, RY or DG, date, time,
@@ -2715,10 +2722,14 @@ log files: its plugin interface has no way to set their file types.
 
 ## Importing from LoTW, QRZ.com Logbook and eQSL
 
-**Import… → LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO** download the QSOs a site holds for you
+**Import... → LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO** download the QSOs a site holds for you
 and compare them with the open log. Choose **QSOs on the log's dates** (all of them for an
 empty log) or **All your QSOs**, press **Download**, and review the list. Nothing changes
-until **Apply**, which is one undo step.
+until **Apply Changes**, which is one undo step.
+
+The **Account** line names the account the download signs in as: the site's account that is
+switched on and has its password or key in Settings (for LoTW, the one for Your Station's
+callsign). **Settings…** opens it. With none, Download fetches nothing and says to add one.
 
 ![Import from QRZ.com Logbook: one QSO to add and one record to update with its confirmation](images/import-qrz.png)
 
@@ -2730,11 +2741,14 @@ until **Apply**, which is one undo step.
   becomes Y; APP_QRZLOG_STATUS becomes C).
 - **in log**: nothing to add. These rows are listed when you tick **Also list QSOs already
   in the log**.
+- **can't add**: a downloaded QSO with no CALL, no valid date and time, no BAND or FREQ, or no
+  MODE. The row says which.
 - Downloaded QSOs are matched the way LoTW matches QSLs: the same call and band, start
   times within 30 minutes, and the same mode or mode group (CW, phone, data). Each
   downloaded QSO matches at most one record: the same mode first, then the closest time.
 - A record whose QSO data changes (for example, a state that comes with a confirmation)
-  and was already uploaded gets QRZ.com and Club Log status M, as with any edit.
+  and was already uploaded gets QRZ.com, Club Log, HRDLog.net and HamQTH status M, as with
+  any edit.
 
 What each site gives:
 
@@ -2769,13 +2783,13 @@ What each site gives:
 
 ## Uploading and confirmations
 
-**Uploads & Confirmations…** shows each service for the open log: whether its
-account is saved, the QSOs to upload (and how many changed since an upload), uploaded, that
+**Uploads & Confirmations...** shows each service for the open log: whether it has an
+account to use (**saved** when one is switched on in Settings with its key or password), the QSOs to upload (and how many changed since an upload), uploaded, that
 can't be sent, and confirmed (LOTW_QSL_RCVD or EQSL_QSL_RCVD Y or V, or QRZ.com Logbook's
 confirmed status as Import writes it), the newest upload date in the log, and when you last
 downloaded from it. Select a service, then **Upload…** (or double-click it) or
-**Download…**, which opens its Import window. LoTW, QRZ.com Logbook and eQSL have
-confirmations to download; eQSL.info and DxQSO have your QSOs.
+**Download…**, which opens its Import window; **Settings…** opens its account. LoTW, QRZ.com
+Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.
 
 ![Uploads & Confirmations: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/qsl-sync.png)
 
@@ -2789,6 +2803,20 @@ APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS and APP_ADIFLINT_WRL_QSO_UPLOAD_DATE (N there
 not upload", as for the others), and likewise APP_ADIFLINT_EQSLINFO_, APP_ADIFLINT_CLUBSOTA_, APP_ADIFLINT_WAVELOG_,
 APP_ADIFLINT_DXQSO_ and APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS and _DATE.
 
+Each window's **Account** line names the account the QSOs go as: the service's account that is
+switched on and has its key or password in Settings → Accounts. **Settings…** opens it. With
+none, nothing is sent and the window says so. (LoTW goes through TQSL and its Station Location,
+below.)
+
+- If the log changed since the list was made, **Upload** sends nothing: the list is made again,
+  your ticks kept, for you to check.
+- **Refresh** makes the list again; it is off while an upload runs. **Stop** stops a run.
+  Closing the window doesn't: the run ends as it would, and the window shows how it ended when
+  you open it again.
+- A QSO that changed, or wasn't in the active log, when its reply came isn't marked, and the
+  result names it. So are the QSOs the service took when the log is read-only. Mark them by
+  hand, or send them again: a service answers that it has the QSO, and it is marked then.
+
 - **eQSL.info** (not eQSL.cc) takes the QSOs in imports of 100 and skips the ones it has. It
   counts what it imported, skipped and found invalid without naming them, so the QSOs of an
   import with an invalid one aren't marked. Its key needs `qso:write`. **Import from
@@ -2798,8 +2826,9 @@ APP_ADIFLINT_DXQSO_ and APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS and _DATE.
   and sends each park's QSOs as that park's log; a two-fer QSO goes in each park's log, as POTA
   asks (ClubsOTA doesn't say how it takes them). clubsota.app lets you withdraw or replace a log
   for 30 days, then locks it: the status line says when. Its token needs `logs:write`.
-- **Wavelog** asks your Wavelog for its station locations; choose the one the QSOs go to (its
-  active one at first). QSOs go one at a time, and one Wavelog already has counts as sent. The
+- **Wavelog** asks your Wavelog for its station locations; choose the one the QSOs go to (the
+  one you chose last, else its active one). A run sends to the location chosen when it starts.
+  QSOs go one at a time, and one Wavelog already has counts as sent. The
   key must be read-write. Wavelog doesn't then upload them to QRZ.com or look them up itself.
 - **DxQSO** takes the QSOs in files of up to 500 (it takes 2,000) and says of each whether it
   added it, updated the copy it had, or rejected it; each is marked by what DxQSO said of it
@@ -2822,11 +2851,13 @@ unticked while you edit the log.
 - **Changing an uploaded QSO:** its QRZCOM_, CLUBLOG_, HRDLOG_ and HAMQTH_QSO_UPLOAD_STATUS
   of Y become M, as ADIF prescribes, so the next upload sends the change (to QRZ.com with
   OPTION=REPLACE, to HRDLog as an update, to HamQTH as a replacement; one either doesn't have
-  is sent as new). Bulk Edit, Time Shift, Enrich, Import, Remove Duplicates and the Log Table do
-  this in the same undo step; typing, autocomplete and the Record Panel do it once the log
+  is sent as new). Bulk Edit, Time Shift, Enrich, Import, Remove Duplicates, Compare and Merge
+  Logs and the Log Table do this in the same undo step; typing, autocomplete and the Record Panel do it once the log
   reads cleanly again, as its own undo step. Changes to QSL and upload fields themselves
   don't count.
-- **QRZ.com Logbook:** one INSERT per QSO with your logbook API key
+- **QRZ.com Logbook:** one INSERT per QSO with the API key of the account for the QSO's
+  station callsign: the one its station profile names, else the one with that **Log
+  callsign**, else the first one switched on
   ([QRZ Logbook API](https://www.qrz.com/docs/logbook/QRZLogbookAPI.html); INSERT is a
   single-record operation and the API has no batch upload), three at a time. A QSO the
   logbook already has counts as sent; a key error stops the run.
@@ -2836,14 +2867,16 @@ unticked while you edit the log.
   TQSL signs with that callsign's certificate for the location's DXCC entity in place of
   the location's own callsign (TQSL 2.1 and later; TQSL ends with exit code 4 when it has no
   valid certificate for that call and entity). The certificate's passphrase saved with
-  the profile's **TQSL Certificate** (Settings → Station & Profiles), else the TQSL password saved by ADIF Lint 1.10 or earlier, is
+  the profile's **TQSL Certificate** (Settings → Station & Profiles), else the one TQSL password an earlier version of ADIF Lint saved, is
   passed with `-p`; if it is wrong, TQSL asks for it in a window of its own (TQSL source,
   `apps/tqsl.cpp`, read 2026-11-02), so test it there first. Only exit code 0 marks records: for 8 or 9 TQSL doesn't say which QSOs it
   skipped, so nothing is marked and its report is shown. TQSL is stopped if it hasn't
-  finished in 10 minutes.
-- **LoTW pre-flight:** the Station Location popup lists the locations in TQSL's
-  `station_data` (in `~/.tqsl`, TQSL's folder on a Mac, or `$TQSLDIR`); a station profile's
-  TQSL location and certificate are used when none is chosen. The **Certificate** box lists
+  finished in 10 minutes. **Stop** stops TQSL; nothing is marked then, as TQSL doesn't say
+  which QSOs it sent before it ended.
+- **LoTW pre-flight:** the **Station Location** box lists the locations in TQSL's
+  `station_data` (in `~/.tqsl`, TQSL's folder on a Mac, or `$TQSLDIR`). The TQSL Location and
+  TQSL Certificate of the station profile chosen in the QSO panel are filled in, else the
+  ones last used. The **Certificate** box lists
   the callsigns of the certificates in TQSL's `certs/user` file (its certificates only; a
   private key in `keys/` is read only to test a passphrase, above) and those the locations name; a call TQSL holds no
   certificate for is pointed out. Each QSO's station fields are compared with the location
@@ -2882,7 +2915,7 @@ unticked while you edit the log.
   callsign or code stops the run.
 - **HamQTH:** one QSO per request through HamQTH's API v2
   ([HamQTH developers](https://www.hamqth.com/developers.php), read 2026-10-26), signed in
-  with the HamQTH callsign and password you use for lookups (the sign-in is kept for its hour).
+  with the callsign and password of the HamQTH account (the sign-in is kept for its hour).
   HamQTH stores the QSO's main fields: call, date, time, band, frequency, mode, reports, name,
   QTH, grid, zones, DXCC, state, county, IOTA, power and the QSL fields. A QSO whose
   STATION_CALLSIGN isn't your HamQTH callsign goes to that callsign's log, which HamQTH
@@ -2894,13 +2927,14 @@ unticked while you edit the log.
 
 ## Awards
 
-**Awards…** (QSL & Integrations) shows the award badges of the services that report them, one
+**Awards...** (QSL & Integrations) shows the award badges of the services that report them, one
 section a site, each badge with what it takes and where you stand: **earned** (and when, with
 its certificate when one was issued), how far you are (when the site says), or **not yet**.
-The popups show one site or all of them, and every award, only the earned ones, or only the
-ones still to earn. Hover over a badge for its rules. Nothing is fetched until the window opens
-(and again when it opens ten minutes later) or you press **Refresh**; **Open Awards Page**
-opens the chosen site's own page.
+The **Site** and **Show** pop-up menus show one site or all of them, and every award, only the
+earned ones, or only the ones still to earn. Hover over a badge for its rules. Nothing is fetched
+until the window opens (and again when it opens ten minutes later) or you press **Refresh**;
+**Settings…** opens the chosen site's account (Your Station for POTA), and **Open Awards Page**
+opens the site's own page.
 
 - **ClubsOTA**: its award list is public, so it shows without a token, every badge in the
   colour ClubsOTA gives it. The ones you have earned need a token with the `awards:read` and
@@ -2973,10 +3007,12 @@ WAZ and VUCC (its **Awards** card: see [The selected panel and the situation](#t
 
 ## Enrich
 
-**Enrich Log…**, from QRZ.com, HamQTH or Country Data (chosen in **Enrich from**), adds fields a record lacks: NAME, QTH,
+**Enrich Log...**, from QRZ.com, HamQTH or Country Data (chosen in **Enrich from**), adds fields a record lacks: NAME, QTH,
 STATE, CNTY, GRIDSQUARE, DXCC and COUNTRY, CQZ, ITUZ, IOTA, CONT and, optionally, LAT and
-LON. Every proposed change is listed for review; nothing changes until you press
-**Apply**. Confirmations from LoTW, QRZ.com Logbook and eQSL come in through
+LON. **Find Data** looks the calls up, every proposed change is listed for review, and nothing
+changes until you press **Apply Changes**. The **Account** line names the account the lookups
+sign in as, the source's account that is switched on in Settings; with none, Find Data says to
+add one. Confirmations from LoTW, QRZ.com Logbook and eQSL come in through
 [Import](#importing-from-lotw-qrzcom-logbook-and-eqsl).
 
 - **QRZ.com** (XML interface): grid, county and zones need a QRZ XML Logbook Data
