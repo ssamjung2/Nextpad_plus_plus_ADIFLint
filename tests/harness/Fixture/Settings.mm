@@ -554,6 +554,12 @@ NSView *mapDisplayPage() {
     if (!mapDisplayPageWas || ![settingsPageShown() isEqualToString:@"map-display"])
         mapDisplayPageWas = settingsPageShown() ?: @"station", mapDisplaySettingsWasOpen = settingsWindow().visible;
     chooseMore(@"map.display.open");
+    if (!settingsWindow().visible || ![settingsPageShown() isEqualToString:@"map-display"]) {
+        // More's items are the Map's commands, which run while the Map shows (as the menu bar's): with it closed, Settings opened
+        // at the page as its sidebar shows it
+        run("Settings...");
+        showSettingsPage(@"map-display");
+    }
     NSWindow *w = mapDisplayWindow();
     NSView *page = w.visible ? viewWithIdentifier(w.contentView, @"settings.page.map-display") : nil;
     return page && !page.hidden ? page : nil;
