@@ -225,14 +225,14 @@ See [“Elmer” Operating Aids](#elmer-operating-aids).
 ADIF Lint checks `.adi` and `.adif` files as you type, against the
 [ADIF 3.1.8 specification](https://www.adif.org/318/ADIF_318.htm) (2026-10-12), or the
 version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It checks ADX files
-(`.adx`) too; see [ADX files](#adx-files).
+(`.adx`) too, while Settings → Linting → **Check ADX files** is on (it is by default); see [ADX files](#adx-files).
 
 ![Check Log: errors, warnings and notes, each with its record, line, field and repair, ticked to repair together](images/check-log.png)
 
 - **Marks:** red squiggles for errors, orange for warnings, blue dots for notes. Rest the
   mouse on a mark to read why. **Next Problem** and **Previous Problem** move between
   marks and show the message.
-- **Check Log…** checks the current document whatever its extension, and lists every
+- **Check Log...** checks the current document whatever its extension, and lists every
   problem in the log, with the record, line, field and, where
   one is known, the repair. Click a row to see it in the editor. The rows with a repair
   start ticked; **Repair N Ticked** applies them all as one undo step, and the list then
@@ -240,7 +240,7 @@ version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It
   with a repair, errors, warnings or notes, and the filter box to words. **Check against**
   chooses the ADIF version the log is checked against, as in Settings (see
   [ADIF versions](#adif-versions)), and says which version that was and which one the log
-  declares. Records with a wrong length wait for **Fix Lengths** (a button in the window),
+  declares. Records with a wrong length wait for **Fix Field Lengths** (a button in the window),
   since their boundaries are unclear until then. The repairs:
 
   | Problem | Repair |
@@ -254,12 +254,13 @@ version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It
   | Lowercase CALL, STATION_CALLSIGN, OPERATOR, STATE or MY_STATE | Upper case |
   | SAT_NAME without PROP_MODE SAT (LoTW needs both) | PROP_MODE SAT |
   | A POTA record without STATION_CALLSIGN or OPERATOR | The log's usual STATION_CALLSIGN |
-  | The same field twice with the same value | The second copy removed |
+  | The same field twice with the same value, or one copy empty | One copy removed, the value kept |
   | The last record has no `<EOR>` | `<EOR>` added |
   | TX_PWR or RX_PWR with a unit (`30W`, `5 w`, `1.5kW`, as WSJT-X writes what you type) | The number of watts (`30`, `5`, `1500`) |
   | A placeholder for "no value" (`none`, `n/a`, `-`, `?`, `unknown`) in a field that isn't free text, such as IOTA `none` | The field removed (it said nothing) |
   | A Field Day class in ARRL_SECT (`1D`, `12F`), when CLASS is empty | Moved to CLASS |
   | A retired code the specification names a replacement for (STATE `DF` for Mexico City) | The new code (`CMX`) |
+  | STATE or CNTY spelt another way than ADIF's code (`AK,Matanuska Susitna`) | ADIF's spelling (`AK,Matanuska-Susitna`) |
   | STATE or CNTY not on the country's ADIF list | Removed, only if you tick it: it starts unticked, and `--fix-all` leaves it |
   | A byte-order mark at the start | Removed |
 
@@ -270,17 +271,17 @@ version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It
   Problems without a repair need your judgement: a QSO date after today (POTA refuses
   future dates), PROP_MODE SAT without SAT_NAME, the same field twice with different
   values, an invalid value with no obvious meaning.
-- **Record Panel** right-click: **Repair** applies the repair of the problem on that row
-  (or **Repair Record** for one on the record as a whole).
+- **Record Panel** right-click: **Repair: …** applies the repair of the problem on that row
+  (or **Repair Record: …** for one on the record as a whole).
 - **Fix Field Lengths** rewrites every wrong `<FIELD:LENGTH>` to match its data. For example,
-  `<CALL:4>W1AW/P` becomes `<CALL:6>W1AW/P`. In Check Log, the button is labelled **Fix Lengths**.
-- **Reformat Log → One Record per Line / One Field per Line** re-lays the file. Only the
+  `<CALL:4>W1AW/P` becomes `<CALL:6>W1AW/P`.
+- **Reformat Log → Reformat: One Record per Line** or **Reformat: One Field per Line** re-lays the file. Only the
   whitespace between fields changes: every data specifier and comment is copied byte for
   byte, and the header is kept. It refuses while any length is wrong.
 - **Colour ADIF syntax** (Settings → Editor, on by default): field names blue; `<`, `:LENGTH` and `>` grey;
   `<EOH>` and `<EOR>` purple; comments (header text, notes between records) green. Data
   keeps the theme's text colour.
-- **Autocomplete field names and values** (Settings → Editor, on by default):
+- **Autocomplete field names and values, with lengths** (Settings → Editor, on by default):
   - type `<` for a list of field names: QSO fields in records, header fields in the
     header, plus the file's own `USERDEFn` and `APP_` fields;
   - enumerated fields (BAND, MODE, SUBMODE for the record's MODE, STATE for its DXCC, QSL
@@ -288,14 +289,14 @@ version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It
     length;
   - for a free-text field, type the data; the length is filled in when you press Enter,
     type the next `<`, or move the caret away.
-- **Record Panel** (Settings → Editor) docks a table of the header or record at the caret, with each field's
-  position (#) and problem. Edit a value in place (enumerated fields are drop-downs) and
-  the length is set for you; **+** adds a field, **−** removes one, ▲ and ▼ step between
-  records, and double-clicking a row selects that field's data in the editor. Click a
+- **Record Panel** (Settings → Editor, off by default) shows a table of the header or record at the caret beside the
+  editor, with each field's position (#) and problem. Edit a value in place (an enumerated field's value is a combo
+  box: type it or choose it) and the length is set for you; **+** adds a field, **−** removes one, the up and down
+  arrows step between records, and double-clicking a row selects that field's data in the editor. Click a
   heading to sort the rows by field name, value or problem (errors first); click **#** to
   return to the record's own order. Sorting only changes the view, not the record, and the
   choice is remembered.
-- **Check ADI Files While Typing** (on by default, also in Settings → Editor) turns the
+- **Check .adi files while typing (problem marks)** (Settings → Editor, on by default) turns the
   marks on or off.
 - The **Record Panel**'s second line sums up the whole log: its problems, the QSOs waiting
   for each upload service the log has used ("to upload: QRZ 4, LoTW 12"), and today's POTA
@@ -312,7 +313,7 @@ code, its section, the formats it applies to and an example that breaks it;
 
 ### ADIF versions
 
-Settings → Linting → **Check against**, and the same menu in Check Log, chooses the ADIF
+Settings → Linting → **Check against**, and the same pop-up menu in Check Log, chooses the ADIF
 version: **ADIF 3.1.8 (the newest)**, which moves on to newer versions as ADIF Lint learns
 them, **Each log's ADIF_VER**, which checks every log against its own ADIF_VER
 (the newest when it has none ADIF Lint knows, with a note), or any older one back to 3.0.2
@@ -346,7 +347,7 @@ validity dates are 3.1.8's.
   USACA_COUNTIES (two or more `state,county` separated by `:`), CNTY_ALT
   (`NZ_Regions:Hawkes Bay/Wairoa`, each list name once, codes from ADIF's table), and
   minimum and maximum values (CQZ, ITUZ, AGE, K_INDEX…). ANT_AZ and ANT_EL outside their
-  ranges are import-only, so a warning offers the normalized value (370 → 10, 100 → 80).
+  ranges are import-only, so a warning offers the normalised value (370 → 10, 100 → 80).
 - **Field rules** from their definitions: VUCC_GRIDS and MY_VUCC_GRIDS hold two or four
   adjacent locators of 4 or 6 characters; GRIDSQUARE_EXT is 2 or 4 characters (longer
   ones are cut to 4) after an 8-character GRIDSQUARE.
@@ -410,9 +411,9 @@ specification with a warning. [ADIF conformance](ADIF_CONFORMANCE.md#adx) has th
 ADI files are ASCII only (§III.A), where a length counts bytes and characters equally.
 Some programs write UTF-8 anyway (`Jürg` is 4 characters but 5 bytes), and they disagree
 on which to count. ADIF Lint warns about non-ASCII text, and when a length is wrong it
-also says whether the length would be right in the other unit. Turn on **Count Lengths in
-Characters** for files whose program counted characters; Fix Lengths uses whichever unit
-is selected.
+also says whether the length would be right in the other unit. Turn on **Count lengths in
+characters, not bytes (for UTF-8 logs)** (Settings → Editor) for files whose program counted characters; Fix
+Field Lengths uses whichever unit is selected.
 
 ## Logging with the QSO panel
 
