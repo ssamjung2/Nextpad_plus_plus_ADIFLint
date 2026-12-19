@@ -1,3 +1,10 @@
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# ADIF Lint's build: the core library (plain C++17, no platform code), the ADX and TQSL libraries, the command-line
+# checker, the tests and the developer's tools, and the Nextpad++ plugin with its harness (macOS).
+#
+# See:       CONTRIBUTING.md, "Build" and "Test".
 cmake_minimum_required(VERSION 3.20)
 
 # -DADIF_SANITIZE=ON builds the core, CLI and tests with ASan+UBSan for the
@@ -29,9 +36,9 @@ endif()
 
 set(WARNINGS -Wall -Wextra -Wno-unused-parameter)
 
-# ── Integration catalog: data/integrations/catalog.json, compiled in ─────────
-# Its schema is catalog.schema.json beside it; adif_integrations.cpp enforces the same rules and
-# adif_tests checks the shipped catalog. Editing the catalog reconfigures on the next build.
+# MARK: - Integration catalog
+# data/integrations/catalog.json, compiled in. Its schema is catalog.schema.json beside it; adif_integrations.cpp enforces
+# the same rules and adif_tests checks the shipped catalog. Editing the catalog reconfigures on the next build.
 set(ADIF_CATALOG_SOURCE ${CMAKE_SOURCE_DIR}/data/integrations/catalog.json)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ADIF_CATALOG_SOURCE})
 file(READ ${ADIF_CATALOG_SOURCE} ADIF_CATALOG_JSON)
@@ -40,7 +47,8 @@ if(ADIF_CATALOG_JSON MATCHES "\\)ADIFLINTCATALOG\"")
 endif()
 configure_file(src/core/adif_integrations_catalog.cpp.in ${CMAKE_BINARY_DIR}/generated/adif_integrations_catalog.cpp @ONLY)
 
-# ── Core: ADIF tables, validator, length fixer (no platform dependencies) ────
+# MARK: - Core
+# The ADIF tables, the checker and every feature's logic, in plain C++17 with no platform code (zlib and SQLite only).
 add_library(adif_core STATIC
     src/core/adif_spec.cpp
     src/core/adif_json.cpp
@@ -106,19 +114,22 @@ target_link_libraries(adif_core PUBLIC ZLIB::ZLIB sqlite3)  # SQLite: the system
 target_compile_options(adif_core PRIVATE ${WARNINGS})
 set_target_properties(adif_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# ── ADX: XML well-formedness and the published XML Schemas (libxml2, which macOS ships) ──
+# MARK: - ADX
+# XML well-formedness and the published XML Schemas, through libxml2 (which macOS ships).
 add_library(adif_adx STATIC src/core/adif_adx.cpp src/core/adif_adx_schemas.cpp)
 find_package(LibXml2 REQUIRED)
 target_link_libraries(adif_adx PUBLIC adif_core PRIVATE LibXml2::LibXml2)
 target_compile_options(adif_adx PRIVATE ${WARNINGS})
 set_target_properties(adif_adx PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# ── TQSL: its certificates, and whether a passphrase unlocks one's key (CommonCrypto, in libSystem) ──
+# MARK: - TQSL
+# Its certificates, and whether a passphrase unlocks one's key (CommonCrypto, in libSystem).
 add_library(adif_tqsl STATIC src/core/adif_tqsl.cpp)
 target_link_libraries(adif_tqsl PUBLIC adif_core)
 target_compile_options(adif_tqsl PRIVATE ${WARNINGS})
 set_target_properties(adif_tqsl PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# MARK: - Generated sources
 # Regenerate the tables after replacing spec/adif-3.1.8/all.json or spec/adif-history.json,
 # and the built-in schemas after adding one to spec/adx/ (and its hash to spec/adx/SOURCE.md).
 find_package(Python3 COMPONENTS Interpreter)
@@ -133,7 +144,7 @@ if(Python3_FOUND)
         COMMENT "Generating src/core/adif_adx_schemas.cpp from spec/adx")
 endif()
 
-# ── Command-line checker ─────────────────────────────────────────────────────
+# MARK: - Command-line checker
 # Target name differs from ADIFLint (the plugin) by more than case: macOS
 # volumes are usually case-insensitive and CMake's per-target dirs would collide.
 add_executable(adiflint_cli src/cli/adiflint_main.cpp)
@@ -141,7 +152,7 @@ set_target_properties(adiflint_cli PROPERTIES OUTPUT_NAME adiflint)
 target_link_libraries(adiflint_cli PRIVATE adif_adx)  # and adif_core, through it
 target_compile_options(adiflint_cli PRIVATE ${WARNINGS})
 
-# ── Tests ────────────────────────────────────────────────────────────────────
+# MARK: - Tests
 enable_testing()
 set(OFFICIAL_ADI ${CMAKE_SOURCE_DIR}/tests/fixtures/ADIF_318_test_QSOs_2026_10_12.adi)
 add_executable(adif_tests tests/adif_tests.cpp)
@@ -169,12 +180,14 @@ target_link_libraries(tqsl_tests PRIVATE adif_tqsl "-framework Foundation" "-fra
 target_compile_options(tqsl_tests PRIVATE ${WARNINGS} -fobjc-arc)
 add_test(NAME tqsl_tests COMMAND tqsl_tests)
 
+# Mutation fuzz and worst-case timing for the validators and every parser of downloaded or received text.
 add_executable(fuzz_smoke tests/fuzz_smoke.cpp)
 target_link_libraries(fuzz_smoke PRIVATE adif_adx)  # and adif_core, through it
 target_compile_options(fuzz_smoke PRIVATE ${WARNINGS})
 add_test(NAME fuzz_smoke COMMAND fuzz_smoke ${OFFICIAL_ADI} 1000 ${OFFICIAL_ADX})
 
-# A developer's tool for the Map's PMTiles code: show a file, or extract a box from a remote archive.
+# A developer's tool for the Map's PMTiles code (not installed): show a file, list a tile's layers, extract a box from a
+# remote archive, or write the tests' stand-in Map detail.
 add_executable(pmtiles_dev tools/pmtiles_dev.cpp)
 target_link_libraries(pmtiles_dev PRIVATE adif_core)
 target_compile_options(pmtiles_dev PRIVATE ${WARNINGS})
@@ -186,7 +199,9 @@ add_test(NAME adiflint_official_adx COMMAND adiflint_cli --quiet ${OFFICIAL_ADX}
 find_program(PYTHON3 python3)
 if(PYTHON3)
     add_test(NAME lang_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/extract_strings.py --check)
-    # The plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3).
+    # The plugin's layers (a file imports only those below it), the one way to write to the log, every setting read and
+    # written through its declaration, no retired name, and every request through Network.mm's sessions
+    # (tools/check_layers.py; docs/WINDOWING_ARCHITECTURE.md, sections 10.3, 10.5 and 10.7).
     add_test(NAME layer_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/check_layers.py)
 endif()
 add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $<TARGET_FILE:adiflint_cli> ${OFFICIAL_ADI}
@@ -194,7 +209,7 @@ add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $
 # lang_layout's scripts against stand-in harnesses: a harness that can't load the plugin, stops part-way or crashes fails it.
 add_test(NAME lang_scripts COMMAND sh ${CMAKE_SOURCE_DIR}/tests/lang_scripts.sh ${CMAKE_BINARY_DIR}/lang_scripts)
 
-# ── Nextpad++ plugin ─────────────────────────────────────────────────────────
+# MARK: - Nextpad++ plugin
 if(NOT ADIF_SANITIZE)
     add_library(ADIFLint SHARED
         src/plugin/ADIFLint.mm
@@ -372,7 +387,8 @@ if(NOT ADIF_SANITIZE)
     # The host loads plugins/<Folder>/<Folder>.dylib, so the name must stay ADIFLint.
     set_target_properties(ADIFLint PROPERTIES PREFIX "" SUFFIX ".dylib" OUTPUT_NAME "ADIFLint")
     target_link_options(ADIFLint PRIVATE "-Wl,-current_version,${PROJECT_VERSION}")
-    # The country file sits next to the dylib, installed or built (the harness loads the built one).
+    # The country file, the Map's detail and terrain, and the language tables sit next to the dylib, installed or built (the
+    # harness loads the built ones).
     add_custom_command(TARGET ADIFLint POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/data/cty.csv $<TARGET_FILE_DIR:ADIFLint>/cty.csv
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/data/map-detail.bin $<TARGET_FILE_DIR:ADIFLint>/map-detail.bin

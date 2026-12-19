@@ -336,8 +336,9 @@ Also run, before a pull request that touches the plugin or the core:
 Comments are for the next developer who has to understand, fix or change the code. They say what the
 code can't quickly say for itself, and they stay short.
 
-**The top of each file** starts with its licence line, `// SPDX-License-Identifier: GPL-3.0-or-later` (the
-licence by its SPDX identifier, which licence tools read; `third_party/` files keep their own). Then comes a
+**The top of each file** starts with two lines, the copyright, `// Copyright (C) 2026 Andrew Blessing`, then the
+licence, `// SPDX-License-Identifier: GPL-3.0-or-later` (the licence by its SPDX identifier, which licence tools
+read; `third_party/` files keep their own). Then comes a
 block of a few lines (ten at most) with the facts to know before reading on. Its first sentence says what the file is, in the project's vocabulary
 ([docs/WINDOWING_ARCHITECTURE.md](docs/WINDOWING_ARCHITECTURE.md), section 10.1). Then, only where they
 apply: how it is reached or hosted; the settings keys, identifiers and notifications it owns (stored keys
@@ -347,6 +348,7 @@ threading, where anything runs off the main thread; and the document or guide se
 the code used to be, and which change or release made it so, belong to git and the changelog.
 
 ```objc
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Clocks panel: a clock for each time zone the user chooses, each drawn as an operating
