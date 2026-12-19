@@ -124,6 +124,15 @@ CIContext *nightContext() {
     if (self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
     [super setNeedsDisplayInRect:rect];
 }
+// Hidden, updated by its layer and not drawn: AppKit still displays a hidden layer it marked itself (NSViewBackingLayer's display from
+// Core Animation's commit, drawRect: never called), and a drawn one gets a store the size of the view, empty. AppKit asks a dirty view
+// at each update which way it updates (wantsUpdateLayer, Apple); updateLayer lets the store go. Shown again, it is drawn (showLayers).
+- (BOOL)wantsUpdateLayer {
+    return self.hidden;
+}
+- (void)updateLayer {
+    self.layer.contents = nil;
+}
 @end
 
 // The ground's layer: the base map over the view and a margin round it, drawn by Core Animation asynchronously (it draws all of its
