@@ -417,63 +417,64 @@ Field Lengths uses whichever unit is selected.
 
 ## Logging with the QSO panel
 
-**New QSO…** opens the QSO window for logging contacts one after another. It is an ordinary window:
-it stays where you left it when you switch to another app or start Nextpad++ again, and it minimizes to the Dock. Its
-height follows its rows.
+The QSO panel is for logging contacts one after another. The **New QSO...** button on Nextpad++'s toolbar opens it
+(the command isn't in the menu), as **Start Logging** does. In a window of its own it is an ordinary window: it stays where you left it when you
+switch to another app or start Nextpad++ again, and it minimises to the Dock. Its height follows its rows.
 
-![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and Show in QSO Details for the rest of what it found](images/new-qso-lookup.png)
+![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and View Contact Details for the rest of what it found](images/new-qso-lookup.png)
 
 - **Fields:** the window keeps the log's field order, then adds CALL, QSO_DATE, TIME_ON,
   BAND, FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD if the log doesn't have them.
 - **Carry-over:** your station's fields come from the last record (STATION_CALLSIGN,
-  OPERATOR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
-  SUBMODE). Per-contact fields start empty each time.
+  OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
+  SUBMODE, a satellite's PROP_MODE, SAT_NAME and SAT_MODE, and CONTEST_ID). Per-contact fields start empty each time.
 - **Date and time:** QSO_DATE and TIME_ON are the current UTC time when you log. Untick
-  the box to type them, for example when entering a paper log.
+  **Use the current UTC date and time when logging** to type them, for example when entering a paper log.
 - **As you type:** BAND follows FREQ, the SUBMODE list follows MODE, reports default to 59
   (phone) or 599 (CW, RTTY), and every field is checked. CALL, QSO_DATE, TIME_ON, MODE, and
   BAND or FREQ are required.
-- **Duplicates:** a contact already in the log on the same band, mode and UTC day gets a
-  warning. Following POTA's rule, the same activator at another park (SIG_INFO or
-  POTA_REF) is a new contact, and portable forms of a call (`K1ABC/P`) count as the same
-  station.
+- **Duplicates:** a contact already in the log with the same call, band, mode and UTC day gets a
+  warning. Following POTA's rule, the same activator at another park (SIG_INFO, POTA_REF, WWFF_REF or
+  SOTA_REF) is a new contact, and so is one from another of your parks or callsigns (the MY_ references,
+  STATION_CALLSIGN). The call must match as written: `K1ABC/P` and `K1ABC` are not duplicates of each other,
+  though **Worked before** counts them together.
 - **Log QSO** (Return) appends the record with correct lengths, in the log's own layout,
   then clears the window for the next contact. In an empty document it starts a new log
   with a header.
 - **Worked before:** the lookup's **Worked before** fact says when the call is already in
-  this log on other bands, modes or days and, with a logs folder chosen in Worked Before, in
-  your other logs ("4 QSOs in 2 other logs; last 2026-09-30 14:05 on 20m SSB").
+  this log on other bands, modes or days and, with a logs folder chosen (in Worked Before, or Settings → Station &
+  Profiles), in your other logs ("4 QSOs in 2 other logs; last 2026-09-30 14:05 on 20m SSB (2025.adi).").
 
 **Start Logging** opens the QSO panel in the **Operating Console**, with the Map and the Log Table
 beside it; see [The Operating Console](#the-operating-console).
 
 ### Choosing the fields
 
-**Fields…** chooses and orders the fields the window asks for. Your fields are on the
+**Fields…** opens **New QSO Fields**, which chooses and orders the fields the window asks for. Your fields are on the
 left; every field you can add is on the right with its type and the first paragraph of
 its description in the ADIF specification (hover a row for the full text).
 
 - Search matches names and descriptions ("park" finds POTA_REF), exact name matches first.
-- Add the selected fields (several at once) or double-click one; remove fields, and
-  reorder them with Move Up and Move Down.
+- **Add to New QSO** adds the selected fields (several at once), or double-click one; **Remove** takes fields away,
+  and **Move Up** and **Move Down** reorder them.
 - CALL, QSO_DATE, TIME_ON and MODE always stay, and so does BAND or FREQ.
 - **Use the Log's Fields** returns to the automatic list.
 - With "Also copy this station's details…" ticked (the default), station fields you
   don't list are still copied from the last record: STATION_CALLSIGN, OPERATOR,
-  OWNER_CALLSIGN, TX_PWR and the MY_ fields. The window names them, for example "Also
+  OWNER_CALLSIGN, TX_PWR, the MY_ fields, and PROP_MODE, SAT_NAME, SAT_MODE and CONTEST_ID. The window names them, for example "Also
   written, from the last record: MY_SIG_INFO US-7929".
 
 ### Looking up the call
 
-**Look up** fills the fields a new call leaves empty, as you type:
+**Look up** fills the fields a new call leaves empty, as you type (**Off** turns it off):
 
 - **Country data** (the default, offline): DXCC, COUNTRY, CQZ, ITUZ and CONT from the
   call's prefix.
-- **QRZ.com** or **HamQTH**: name, QTH, state, grid and more from your callbook account.
-  For a portable or park station, the home address is shown but not written.
+- **QRZ.com** or **HamQTH**: name, QTH, state, grid and more from your callbook account, the one that is switched on
+  and usable in Settings → Accounts. For a portable or park station, the home address is shown but not written.
 
-What it finds about the station is in **QSO Details** (the QSO panel's **Show in QSO Details** opens
-it while it is closed), a row each:
+What it finds about the station is in **QSO Details** (while QSO Details is closed, the QSO panel's **View Contact
+Details** opens it), a row each:
 
 - **Operator**: the name, QTH and state (the window's, else the callbook's).
 - **Country**: the DXCC entity, continent, CQ and ITU zones and DXCC number.
@@ -504,8 +505,8 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, or its button in the console's or the Map's toolbar; the styles' layouts have it under the QSO panel)
-shows five blocks for the contact in the QSO panel, always in this order:
+“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Social, DX Chasing and
+Portable layouts have it under the QSO panel) shows five blocks for the contact in the QSO panel, always in this order:
 
 - **Now**: the style's facts, what matters most first.
 - **Send next**: the **scripts** for the mode, as the steps of the exchange.
@@ -530,7 +531,7 @@ How much of each block shows depends on how tall the panel is, the same at every
 
 Rest the pointer on a line that is cut short to read it all. Each block has a heading over it when
 the panel is taller than 320 points. In a window of its own the panel opens 360 by 440 points, so
-that every block shows, and can be as low as 90 points. In the Operating Console the styles'
+that every block shows, and can be as low as 90 points. In the Operating Console those three
 layouts give it 20 to 30 percent of the height, so there it mostly shows its middle form. With no
 operating style chosen, it says that the aids come with one.
 
@@ -583,23 +584,23 @@ fields and your station's. On CW, in Social:
 
 Before a contact (no call in the QSO panel yet) the aids show the scripts for calling: asking whether
 the frequency is in use, and CQ. During one, the rest. They follow the mode, the QSO panel's MODE
-unless the menu chooses one: **Phone**; **CW**; **Digital**, the keyboard modes such as RTTY and
-PSK; and **WSJT-X**, FT8, FT4 and the other WSJT-X modes. Phone scripts are in the language
-ADIF Lint is in; CW, keyboard and WSJT-X ones are as they are sent on the air.
+unless the menu chooses one: **Phone**; **CW**; **RTTY**; **PSK**, for PSK and the other keyboard modes
+(Olivia, MFSK, Hellschreiber, MT63, THOR and the like); and **JS8Call**, which has no built-in scripts, only yours.
+FT8, FT4 and the other WSJT-X modes have none: their program makes its own messages, and the aids say so. Phone
+scripts are in the language ADIF Lint is in; CW and keyboard ones are as they are sent on the air.
 
 | Style | Built-in scripts |
 |---|---|
-| Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them, Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them; on WSJT-X, its standard sequence (CQ and grid, report, R and report, RR73, 73) |
+| Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them (not on phone), Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them |
 | Chasing | Call the DX: your full call, once; When they come back to you (the report and thanks) |
-| Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call; on WSJT-X, ARRL Field Day's sequence |
-| Portable | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks and the next, then Your station and Your weather |
+| Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call |
+| Portable | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks, and the next, then Your station and Your weather |
 
 They follow conventions their sources set out: the IARU's *Ethics and Operating Procedures
 for the Radio Amateur* (4th edition, 2026) for CW and phone (listening, then "QRL? DE" and your
 call or "Is this frequency in use?"; CQ; the report, then name, then QTH; K, KN and SK); fldigi's
 own default macros for the keyboard modes, and its contest how-to for their exchange (the
-report once, the serial number and the rest twice); the WSJT-X User Guide (3.2) for FT8 and
-FT4; the DX Code of Conduct for calling DX; and docs.pota.app for POTA, which requires no
+report once, the serial number and the rest twice); the DX Code of Conduct for calling DX; and docs.pota.app for POTA, which requires no
 exchange (a real report and your state are usual; park to park, your park after the report).
 
 The scripts are the steps of the exchange, in their order. The next step is open: its name, with
@@ -613,8 +614,9 @@ each step's number, whether it is open and whether it was copied, and after a co
 A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
 
 ![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH, each with Copy and Dismiss](images/operating-aids-scripts.png)
- The menu's **Scripts** ticks which show for the style and mode, chooses
-the mode (**From New QSO's Mode** or one of the four), and opens **Edit Scripts…** and
+
+The menu's **Scripts** ticks which show for the style and mode, chooses
+the mode (**From New QSO's Mode** or one of the five), and opens **Edit Scripts…** and
 **Station Facts…**.
 
 **Edit Scripts…** lists every script, built in or yours, with its name, styles, modes, when it
@@ -709,9 +711,9 @@ back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
   the lines and symbols, and the title, headings, scripts' names and suggestions take its dimmer
   shade, as a clock's name does; Plain is the clocks' white. Night Mode turns it red, as it does
   the clocks.
-- In Portable, **Night Mode** and **Offline Mode** too.
+- In Portable, **Night Mode (red, for your night vision)** and **Offline Mode (nothing fetched or sent)** too.
 
-The panel can be beside the Map or a frame or tab in the Operating Console; closed and opened
+The panel can be a window of its own, or a frame or tab in the Operating Console; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
 block as a group by its name, each suggestion as "Suggestion: …", so it isn't mistaken for a
 fact, and the activation's bar as its count, and names the script each **Copy** copies ("Copy:
@@ -719,7 +721,7 @@ Answer a CQ").
 
 ### Contests and Field Day
 
-**Contest…** in the QSO panel, or **Start Contest…** on the menu (which first opens the Operating
+**Contest…** in the QSO panel, or **Start Contest...** on the menu (which first opens the Operating
 Console in its Contest layout: the QSO panel over the log, the Map beside them), chooses a contest and
 starts it:
 
@@ -767,7 +769,7 @@ The rules were read on 2026-10-25 from the organisers' own pages (cqww.com, cqwp
 contests.arrl.org, ncjweb.com, ssbsprint.com); check the current rules before a contest.
 
 The window lists this log's contest QSOs per band and mode. **Stop** ends it, and the QSO panel
-stops carrying the contest's fields. **Export… → Cabrillo** writes Field Day QSO lines
+stops carrying the contest's fields. **Export... → Cabrillo** writes Field Day QSO lines
 without reports, class and section as separate words (`W1AW 2A CT K1ABC 3A EMA`), and a known
 contest's lines with its exchange's words in order: `KW9D 12 A 72 IL W1AW 34 B 85 EMA` for
 Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
@@ -775,7 +777,8 @@ Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
 ### Spotting a QSO
 
 **Spot when logging**, above the QSO panel's buttons, has two boxes, and three more while their
-accounts are set up and on (Settings → Accounts). All are off at first, and each stays as you
+accounts are set up, switched on and usable (Settings → Accounts; ClubsOTA's and HRDLog.net's also while that source is
+on in Settings → Spot Sources), and each of those three goes as that account. All are off at first, and each stays as you
 leave it: while one is ticked, every QSO you log is spotted that way when you press **Log QSO**.
 The line under them says what was done, and what each service answered.
 
@@ -812,7 +815,7 @@ QSOs, and again when the band or mode changes or 10 minutes have passed.
 
 PSKReporter: reception reports of the stations you log by hand (your station as the
 receiver, marked as taken from your log) would need PSKReporter's author to welcome them,
-since its developer page is unclear about them; ADIF Lint doesn't send any yet.
+since its developer page is unclear about them; ADIF Lint doesn't send any.
 
 ## The Operating Console
 
