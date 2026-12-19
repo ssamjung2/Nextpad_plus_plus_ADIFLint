@@ -1126,41 +1126,44 @@ park ("KW9D · EN52wa · 5 W · Elecraft T1").
 
 ## Sync Activity: QSOs from WSJT-X and other programs
 
-**Sync Activity…** (it was Monitor External Applications…) adds the QSOs other programs log
+**Sync Activity...** adds the QSOs other programs log
 to a log you choose, as they log them, and shows what arrived and where it went. It is an
 operating panel: a window of its own, or a frame of the Operating Console, in its layouts
 and its Visible Panels, and in the Panels menu (**Show Sync Activity**). It listens for the message a program sends when you log a contact, or
 watches a log file a program adds to. The programs are set up in **Settings → Applications**
 (see [Applications](#applications) below); **Listens to** names them and **Applications…**
-opens that page. It only listens: it never sends anything, and it takes messages only from
+opens that page. It only listens to the programs and sends them nothing, and it takes messages only from
 this Mac unless you switch on **Accept from other computers** there.
 
 ![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/monitor.png)
 
-**Show** lists the applications above the list: **All**, then each one with a mark for what it
+**Show** lists the applications above the list: **All**, then each application that logs QSOs, with a mark for what it
 is doing (a check in a green circle hearing, an empty blue circle listening, an orange triangle
-needing attention, a grey circle with a bar stopped or off; VoiceOver says which) and how
-many of the rows are its. Choose one to see only its QSOs; choose it again, or All, to see them
+needing attention, a grey circle with a minus stopped or off; VoiceOver says which, in the words
+its card in Settings uses) and how many of the rows are its. Choose one to see only its QSOs; choose it again, or All, to see them
 all.
 
 **Add QSOs to**: **Choose…** an `.adi` log, or **Use the Open Log**. Where each QSO goes:
 
 - The log is the document in front: added at its end, one undo step per message, with the
-  caret left where it is.
+  caret left where it is. If it is read-only, the QSOs wait in the queue.
 - The log isn't open in Nextpad++: added to the file.
 - The log is open in another tab: kept in a queue (`ADIFLint-queue.adi` in the plugin
   config folder) and added when you switch to it, or with **Add N Queued QSOs**. The queue
-  survives quitting Nextpad++.
+  survives quitting Nextpad++. If the queue file can't be written, the QSOs are kept until
+  Nextpad++ quits, and the status line says so.
+- No log chosen yet: kept in the queue, and added to the first log you choose.
 
 A QSO the log already has (same call, band and mode, starting within 2 minutes) isn't
 added again. A log with broken structure (wrong lengths, a record without `<EOR>`) isn't
 touched: the QSOs wait in the queue until it's repaired. A message without a call, date,
 time, mode, or band or frequency is listed as **Not logged** and left out.
 
-**Start** listens and **Stop** stops; the switch **Start when Nextpad++ starts** starts it every time.
+**Start** listens and **Stop** stops; **Start when Nextpad++ starts** (here, or its switch in
+Settings → Sync) starts it every time.
 The headline says what it listens to, and the table lists every QSO that arrived and what
 became of it. Double-click one added to the open log to go to its record; **Copy as ADIF**
-copies the selected ones.
+copies the selected ones, and **Clear List** empties the list.
 
 **Sync** says what each online logbook of your Sync pipelines is doing (QSOs waiting, sent, or
 stopped), with **Send Now** and **Sync Settings…**. The log above (**Add QSOs to**) takes the
@@ -1169,9 +1172,10 @@ QSOs no pipeline takes.
 ### Sync
 
 **Settings → Sync** decides what happens to the QSOs your applications log, and when. Each
-**pipeline** is a card: **Add…** makes one, and its switch (the card's first row) turns it off without
+**pipeline** is a card: **Add…** makes one (QSOs from every application that logs them, with the
+Station fields and Country data steps, into Sync Activity's log), and its switch (the card's first row) turns it off without
 removing it; **Remove Pipeline**, a log file's **Remove** and a step's **Remove Step** each ask first, in a sheet. Open
-it: it is made of sub-cards, one for where its QSOs come from, one for each step, and one for each
+it: under its **Name**, it is made of sub-cards, one for where its QSOs come from, one for each step, and one for each
 place they go, each opening to its settings. Every change is kept as you make it.
 
 - **From** (**Sources**): the applications whose QSOs it takes (Settings → Applications; at first,
@@ -1181,9 +1185,9 @@ place they go, each opening to its settings. Every change is kept as you make it
 - **Then**: the steps, run in order on each QSO before it goes into the log. **Add Step** adds one,
   and a kind may come more than once; each step's sub-card has **Move Up**, **Move Down** and
   **Remove Step**.
-  - **Station fields**: the fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG...) from the station
+  - **Station fields**: the fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG…) from the station
     profile for its STATION_CALLSIGN, else the active profile.
-  - **Country data**: DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix.
+  - **Country data**: DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix, where the QSO has none.
   - **Park data**: the POTA or WWFF park the other station is activating, from its newest spot on
     the band up to an hour before the QSO (POTA_REF or WWFF_REF, SIG and SIG_INFO), or from SIG and
     SIG_INFO; for a POTA park, its grid square and (in the US) state where the QSO has none.
@@ -1198,11 +1202,12 @@ place they go, each opening to its settings. Every change is kept as you make it
   log at first, or **Choose…**, or **Use the Open Log**; a local log file it takes QSOs from can be
   its log too), a **Local logbook** (Settings → Database), and the online logbooks:
   **QRZ.com Logbook**, **Club Log** and **eQSL** in this version, each a sub-card with its switch,
-  its timing (**As logged**, **At the end of a session**, when you stop Sync or no QSO has come for
-  20 minutes, **Every 30 minutes**, **Daily at 23:00**, or **Only when I ask**: Send Now, or
-  Uploads & Confirmations), and **Wait N minutes after a QSO before sending it**, so that a
+  its timing (**When**: **As logged**, **At the end of a session**, when you stop Sync or no QSO has come for
+  20 minutes, **Every 30 minutes**, **Daily at 23:00** (the Mac's time), or **Only when I ask**: Send Now, or
+  Uploads & Confirmations), and **Wait** *N* **minutes after a QSO before sending it**, so that a
   correction you make in the program reaches the log first. None is on until you switch it on:
-  nothing is sent without your asking.
+  nothing is sent without your asking. Each sends as that service's account in Settings → Accounts:
+  the first one that is switched on and usable.
 
 **Start Sync** and **Stop Sync** are Sync Activity's Start and Stop. Sync runs while Nextpad++
 runs, whether or not Settings or Sync Activity is open. How it sends:
@@ -1220,12 +1225,14 @@ runs, whether or not Settings or Sync Activity is open. How it sends:
   its reason, and the others go on.
 - A QSO sent is marked in the log (QRZCOM_, CLUBLOG_ or EQSL_ upload status Y, with the date), as
   Uploads & Confirmations marks it: at once when the log is the open document or not open at all,
-  else when you next switch to its tab.
-- What waits is kept in ADIF Lint's database, so it is sent after Offline Mode ends or the next
+  else when you next switch to its tab. A QSO no longer in the log, or there twice, isn't marked,
+  and the service's line names it.
+- Nothing is sent while Offline Mode is on. What waits is kept in ADIF Lint's database, so it is sent after Offline Mode ends or the next
   time Nextpad++ starts.
 
-Each card's pill says **Running**, **N waiting**, **Ready** (Sync stopped), **No log** or **Needs
-attention**, and each online logbook its own line. The pipelines are kept in ADIFLint.ini
+Each card's pill says **Running**, **N waiting**, **Ready** (Sync stopped), **No log**, **Needs
+attention** or **Off**, and each online logbook its own pill (**Sending**, **N waiting**, **N sent**,
+**Ready**, **Needs attention** or **Off**, the words Sync Activity uses) and line. The pipelines are kept in ADIFLint.ini
 (`syncPipelines`, `sync.p1.…`).
 
 ### Applications
@@ -1241,15 +1248,19 @@ program up to send here. A card's heading has:
   - **Listening**: nothing heard yet.
   - **Hearing**: a message came in the last minute.
   - **Needs attention**: its port is in use, its multicast group isn't one, or its file
-    isn't there yet. The line in the card says which.
-- **What it gives**: **QSOs**, **Radio**, **Decodes** (WSJT-X's, as spots your station
-  heard on the Map) or **Spots**.
-- **A small switch.**
+    isn't chosen or isn't there yet. The line in the card says which.
 
-Opened, a card has its **Port** (empty is the program's usual one), WSJT-X's **Multicast
-group**, rigctld's **Address**, or the **File** to watch, with **Save** and **Remove** (it asks first: what the application sends stops coming in, its
-settings go, and New QSO stops following its radio if it did).
-Drag the cards into any order; Control-click a heading to move it a step.
+  rigctld's says **Connected**, **Connecting** or **Not answering** while it is asked, and **Ready**
+  when another radio is chosen.
+- **What it gives**: **QSOs**, **Radio** (**Used for the radio** when New QSO follows it),
+  **Decodes** (WSJT-X's and JTDX's, as spots your station heard on the Map) or **Spots**.
+
+Opened, a card has its switch first (off keeps its settings), then its **Port** (empty is the program's usual one), the
+**Multicast group** (WSJT-X, JTDX, JS8Call), rigctld's **Address**, or the **File** to watch (**Choose…**), N1MM Logger+'s
+and MacLoggerDX's **New QSO follows its radio**, and **Save** (not for a watched file) and **Remove** (it asks first: what
+the application sends stops coming in, its settings go, and New QSO stops following its radio if it did).
+Drag the cards into any order, or Control-click a heading for **Move Up**, **Move Down**, **Move to Top**, **Move to
+Bottom** and **Reset Card Order**; Option-Up Arrow and Option-Down Arrow move a card too.
 
 | Program | Port | What arrives |
 |---|---|---|
@@ -1266,9 +1277,9 @@ Drag the cards into any order; Control-click a heading to move it a step.
 Programs on the same port share it: WSJT-X and JTDX can both send to 2237, each message told
 apart by its sender, and each card counts its own. A program switched off has its messages
 dropped even when another on its port is on. A watched file catches the QSOs added to it from
-now on, not the ones already in it (**Import… → WSJT-X log file** adds those), and works
-however many other programs use WSJT-X's messages. Applications set up in Monitor before this
-version became cards the first time Settings opened.
+now on, not the ones already in it (**Import... → WSJT-X log file** adds those), and works
+however many other programs use WSJT-X's messages; the same QSO from WSJT-X's log file and its UDP Server is
+added once.
 
 #### Setting up the other programs
 
@@ -1281,43 +1292,43 @@ version became cards the first time Settings opened.
   interfaces. The other programs must join the group too.
 - **JS8Call**: Settings → Reporting: tick **Enable UDP Server API** and set the UDP Server
   to `127.0.0.1` and WSJT-X's port. Or, under N1MM Logger, tick **Enable
-  sending logged contacts to N1MM logging software** with port `2333`, and use the ADIF
-  source.
+  sending logged contacts to N1MM logging software** with port `2333`, and add the ADIF over UDP
+  card.
 - **N1MM Logger+** runs on Windows: in Config → Config Ports… → Broadcast Data, tick
-  **Contacts** and give this Mac's address and port, such as `192.168.1.20:12060`, then switch on
-  **Accept from other computers** on the Applications page
+  **Contacts** (and **Radio**, for New QSO to follow its radio) and give this Mac's address and port, such as
+  `192.168.1.20:12060`, then switch on **Accept from other computers** on the Applications page
   ([N1MM: External UDP Broadcasts](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/),
   read 2026-10-10).
 - **GridTracker**: log to DXKeeper with address `127.0.0.1` and port `52000` (GridTracker
   sends DXKeeper's log command to that port + 1, 52001), or to HRD Logbook with port
-  `52001`, and tick the TCP source. Logging to N1MM or Log4OM with port `2333` uses the ADIF
-  source instead.
+  `52001`, and add the GridTracker card. Logging to N1MM or Log4OM with port `2333` uses the ADIF
+  over UDP card instead.
 - **Ham Radio Deluxe** runs on Windows. Its Logbook's QSO Forwarding sends each QSO over
-  UDP: point it at this Mac's address and port `2333`, and tick **Accept from other
-  computers**. HRD doesn't publish the message's format and ADIF Lint reads ADIF records,
+  UDP: point it at this Mac's address and port `2333`, add the Ham Radio Deluxe card, and switch on
+  **Accept from other computers**. HRD doesn't publish the message's format and ADIF Lint reads ADIF records,
   so check that your first QSO arrives.
 
-- **MacLoggerDX**: Preferences → Station: tick **UDP Broadcast**, and tick the MacLoggerDX
-  source here. MacLoggerDX sends its reports to your network's broadcast address every 5
+- **MacLoggerDX**: Preferences → Station: tick **UDP Broadcast**, and add the MacLoggerDX
+  card here. MacLoggerDX sends its reports to your network's broadcast address every 5
   seconds and when you log a QSO
   ([MacLoggerDX Help: Scripting and UDP](https://dogparksoftware.com/MacLoggerDX%20Help/mldxfc_script.html),
   read 2026-11-07). A Log Report becomes a QSO: CALL, FREQ, BAND, MODE (FSK as RTTY, since
   ADIF has no FSK mode), TX_PWR, DXCC, COUNTRY, QTH, STATE, NAME, and the date and time it was
-  logged, in UTC. Its own N1MM option (port 12060) works with the N1MM source too.
+  logged, in UTC. Its own N1MM option (port 12060) works with the N1MM Logger+ card too.
 - **POTACAT**: Settings → Logging → **Send Data to Logbook**: choose **Ham Radio Deluxe**
-  (ADIF over UDP to 127.0.0.1, port `2333`) and keep the ADIF source on, or **DXKeeper** (TCP
-  port `52001`) and tick the TCP source. Avoid its WSJT-X option on 2237, which POTACAT
+  (ADIF over UDP to 127.0.0.1, port `2333`) and add the POTACAT card, or **DXKeeper** (TCP
+  port `52001`) and add the Logger commands over TCP card. Avoid its WSJT-X option on 2237, which POTACAT
   itself listens on ([POTACAT documentation](https://docs.potacat.com), read 2026-11-07).
 - **Wavelog** (through WaveLogGate): WaveLogGate's **UDP Emit** sends the ADIF of each QSO
-  logged in your Wavelog to 127.0.0.1:2334; set the ADIF source's port to `2334`. WaveLogGate
+  logged in your Wavelog to 127.0.0.1:2334; add the Wavelog (WaveLogGate) card, which uses port `2334`. WaveLogGate
   itself listens on 2333, so the two can't share that port. To send QSOs the other way, use
   Upload to Wavelog (Uploads & Confirmations).
 
 ### The radio
 
-**New QSO follows the radio** (on the Applications page) has New QSO follow your radio: when
-the radio's frequency or mode changes, New QSO's FREQ, BAND (and FREQ_RX when you work split),
-MODE and SUBMODE take the new ones. A value you type stays until the radio changes again. It
+**New QSO follows the radio** (on the Applications page; on at first) has New QSO follow your radio: when
+the radio's frequency or mode changes, New QSO's FREQ, BAND (and FREQ_RX when N1MM Logger+ or MacLoggerDX
+reports a split), MODE and SUBMODE take the new ones. A value you type stays until the radio changes again. It
 reads the radio and never sets anything on it. The radio is the first of these whose card is
 on, and its **Radio** pill says **Used for the radio**:
 
@@ -1330,7 +1341,8 @@ on, and its **Radio** pill says **Used for the radio**:
   while Sync Activity runs.
 
 A data mode the radio can't name (PKTUSB, DIGU) leaves MODE as it is. rigctld's card shows
-the radio now, or why there is nothing.
+the radio now, or why there is nothing. rigctld is asked whether or not Sync Activity is started, and Offline Mode
+doesn't stop it, wherever rigctld runs.
 
 **Accept from other computers** (on the Applications page) lets programs on other computers,
 or in a Windows virtual machine, reach Sync Activity: it then listens on every network interface. Anyone on your
@@ -1339,26 +1351,27 @@ macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting…** (or **Spots…** in the QSO panel) lists the activators spotted now,
-with band and mode filters and a search box. (The Map can also show spots, from Spothole, a
-DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The popup at the
-top chooses where from:
+**Spots & Hunting...** (or **Spots…** in the QSO panel) opens **Activations & Spots**, which lists the activators spotted now,
+with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
+Operating Console, and in the Panels menu. (The Map can also show spots, from Spothole, a
+DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at
+the top chooses where from:
 
 - **POTA** (`api.pota.app`) or **WWFF** (`spots.wwff.co`), refreshed every minute while the
-  window is open.
+  panel shows.
 - **More programs (Spothole)**: spots from [Spothole](https://spothole.app), which gathers
   them from dozens of programs: GMA, WWBOTA (bunkers), ZLOTA, IOTA, HEMA, SiOTA, castles,
-  lighthouses, beaches, mills, WAB and WAI, and more. A second popup shows one program at a
+  lighthouses, beaches, mills, WAB and WAI, and more. A second pop-up menu shows one program at a
   time. ADIF Lint asks for every program with references except POTA and WWFF (read from
   their own sites above) and SOTA, whose terms don't allow software like this to use its
   data without approval. It asks once every 2 minutes, as Spothole asks of the programs
   that use it, identifies itself, and never sends a login. Spothole is a volunteer's free
   service, so it may sometimes be down.
 - **ClubsOTA**: the spot board of [ClubsOTA](https://clubsota.app/), an independent club
-  awards programme, refreshed every minute while the window shows it. It holds ClubsOTA's
+  awards programme, refreshed every minute while the panel shows it. It holds ClubsOTA's
   own spots (with the club, when one is named), the RBN's and POTA's, one of each activation
   ([its API](https://clubsota.app/api/docs), read 2026-11-07). It needs no token. The
-  Area column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
+  **Area / Program** column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
   Its park references are POTA's, so **Use in New QSO** fills them as a POTA spot's. Park data
   is provided by Parks on the Air®; ClubsOTA is not affiliated with it.
 
@@ -1368,22 +1381,26 @@ top chooses where from:
   BAND, MODE and the reference: SIG (POTA or WWFF) and SIG_INFO, plus POTA_REF or
   WWFF_REF. A Spothole spot gives SIG the program (GMA, WWBOTA...) and SIG_INFO its
   references, IOTA for an IOTA spot, and GRIDSQUARE when the window shows it and Spothole
-  knows where the reference is. SSB becomes LSB below 10 MHz (except 60 m) and USB above;
+  knows where the reference is. SSB gets SUBMODE LSB below 10 MHz (except 60 m) and USB above;
   FT4 becomes MFSK with SUBMODE FT4; Spothole's DV becomes DIGITALVOICE, and its PHONE
-  leaves MODE for you to choose.
+  leaves MODE for you to choose. The status line says what was copied to New QSO, or why the
+  spots couldn't be fetched.
 - If the QSO panel shows none of SIG_INFO, POTA_REF and WWFF_REF, SIG and SIG_INFO rows are
   added so the reference is logged.
 - The **Worked** column says **NEW** (green) for a park or reference that isn't in this
   log or your logs folder, **worked** for one that is, and **today** (blue) for a station
-  already worked today on that band. References logged in SIG_INFO for any program, and
+  already worked today on that band. "Log:" above the table names the log it is worked out from:
+  the document in front. References logged in SIG_INFO for any program, and
   in IOTA, count as worked, and show on the Map's Other programs layer where the QSO has a grid.
+- **Refresh** fetches the spots again now.
 
 ![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/new-qso-spot.png)
 
 ## Log Table, Summary and Worked Before
 
-**Log Table…** shows every record in a table with a filter box, in its own window, and
-edits like a spreadsheet. Dates and times read as 2026-10-06 and 22:30. The `.adi` file
+**Log Table...** shows every record in a table with a filter box and a count of the records shown, and
+edits like a spreadsheet. It is an operating panel: a window of its own, or a frame of the Operating Console.
+Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
 [Uploading and confirmations](#uploading-and-confirmations)).
@@ -1399,14 +1416,14 @@ editor), each field with its length, and an uploaded QSO whose data changes beco
 
 Editing:
 
-- **Click a cell** to make it the active cell (highlighted); Left and Right move it along
+- **Click a cell** to make it the active cell (highlighted); Left and Right, Tab and Shift-Tab move it along
   the row. **Type** to replace its value, or press **Return** (or double-click) to edit
   it. While editing, **Tab** and **Shift-Tab** save and move to the next or previous
   cell, **Return** saves and moves down, and **Esc** cancels.
 - An empty value removes the field from the record. Dates and times may be typed as shown
   (2026-10-06, 22:30) or as ADIF writes them (20261006, 2230).
-- **Delete** removes the active column's field from the selected rows; **Command-Delete**
-  deletes the selected rows.
+- **Delete** removes the active column's field from the selected rows (with no active cell, it
+  clears nothing); **Command-Delete** deletes the selected rows.
 - **Command-D** (Fill Down) copies the first selected row's value in the active column to
   the other selected rows.
 - **Command-C** copies the selected rows as tab-separated text, with a heading row of field
@@ -1416,14 +1433,18 @@ Editing:
   with no row selected) become new QSOs.
 - **Add Row** appends a QSO with today's UTC date and time and the station fields the QSO panel
   would carry over from the last record, and starts editing its CALL.
-- Right-click the headings and choose **Add Field…** to add a column for any ADIF field
-  (one no record has yet starts empty, ready to fill in or paste into), or **Remove
+- Right-click the headings and choose **Add Field…** to add a column for any ADIF field (type or
+  choose it in the **Add field** row, then **Add Column**; one no record has yet starts empty, ready to
+  fill in or paste into), or **Remove
   *FIELD* from Every Record** to delete the field under the pointer from the whole log.
-- Right-click a row for the same commands: Copy, Paste, Fill Down, Clear Cells, Delete
-  Rows, Add Row, Add Field… and Remove This Column's Field from Every Record.
+- Right-click a row for the same commands: **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Delete
+  Rows**, **Add Row**, **Add Field…** and **Remove *FIELD* from Every Record** (the field of the
+  column under the pointer). A right-click on a row outside the selection chooses that row, and the
+  column clicked becomes the active one, so the commands act on what you right-clicked.
 - Editing needs the log the table shows to be the active document, writable, and free of
-  structural errors (run Fix Lengths first if needed); otherwise the table says why and
-  changes nothing.
+  structural errors (run Fix Field Lengths first if needed); otherwise the table says why and
+  changes nothing. If the log changes while you choose rows or type, nothing is written and
+  the status line says so ("Not written: …").
 
 Buttons:
 
@@ -1435,7 +1456,7 @@ Buttons:
 - **Bulk Edit Selected…** edits the selected rows, and **Export CSV…** saves the rows
   shown. The table follows your edits, in the table or in the editor.
 
-**Log Summary…** reports records, calls, date range, QSOs per band, mode and UTC day,
+**Log Summary...** reports records, calls, date range, QSOs per band, mode and UTC day,
 DXCC entities, states, grids, parks activated and parks worked (a hunter's tally), and how
 many QSOs are confirmed and uploaded to each service. **Copy** puts it on the clipboard.
 
@@ -1450,10 +1471,11 @@ blue, with no legend: its title says what it shows, and **Text** has the same nu
 
 ![Log Summary's charts of a sample log: QSOs by band, mode and continent, per week, by hour and weekday, and DXCC entities, states and grid squares reached](images/summary-charts.png)
 
-**Worked Before…** searches every `.adi` and `.adif` file in a folder you choose (and its
-subfolders) for a call, matching portable forms (`VE3/K1ABC/P` finds K1ABC). The folder
+**Worked Before...** searches every `.adi` and `.adif` file in a folder you choose (and its
+subfolders) for a call, matching portable forms (`VE3/K1ABC/P` finds K1ABC). The folder is
+your logs folder, also set in Settings → Station & Profiles: **Choose…** picks another. It
 is read in the background; files that changed are read again when you use it after a
-couple of minutes.
+couple of minutes, and **Rescan** reads it again now.
 
 ## Interactive Map
 
