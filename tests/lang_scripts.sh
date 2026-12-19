@@ -33,5 +33,20 @@ case_ unloaded 'echo "dlopen: no such file" >&2; exit 1' 1
 case_ stopped 'echo "UNTRANSLATED [x] y"' 1
 case_ crashed 'echo "UNTRANSLATED [x] y"; kill -SEGV $$' 1
 case_ failed_after_done 'echo "REPORT DONE"; exit 1' 1
-[ "$bad" = 0 ] && echo "lang_scripts: the language check fails on a harness that can't load, stops early or crashes"
+# The string extractor's comment stripper: a section's title is a comment in all but name, so an apostrophe in one must not
+# start a character literal that hides the strings after it, and a character literal never runs past its line.
+cat > "$dir/strip_probe.py" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from extract_strings import strip_comments
+src = "#pragma mark - The tests' interface\nT(@\"kept one\");\nint c = 'x'; // it's\nT(@\"kept two\");\n"
+out = strip_comments(src)
+print('ok' if 'kept one' in out and 'kept two' in out and 'interface' not in out and "it's" not in out else 'lost: ' + repr(out))
+PY
+probe=$(python3 -I "$dir/strip_probe.py" "$root/tools")
+if [ "$probe" != ok ]; then
+    echo "lang_scripts: extract_strings hides strings after an apostrophe in a #pragma mark title: $probe"
+    bad=1
+fi
+[ "$bad" = 0 ] && echo "lang_scripts: the language check fails on a harness that can't load, stops early or crashes; the string extractor reads a section's title as a comment"
 exit $bad

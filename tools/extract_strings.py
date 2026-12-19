@@ -88,6 +88,7 @@ def joined(seq, objc):
 
 # The number a ' follows, when it is C++14's digit separator (100'000, 0xFF'FF): it ends where the ' is.
 DIGITS = re.compile(r"(?<![\w.])[0-9][\w.']*$")
+PRAGMA_MARK = re.compile(r'#[ \t]*pragma[ \t]+mark\b')
 
 
 def strip_comments(src):
@@ -105,10 +106,13 @@ def strip_comments(src):
             i += 1
         elif c == "'":
             j = i + 1
-            while j < n and src[j] != "'":
+            while j < n and src[j] not in "'\n":  # a character literal ends on its line, so a stray apostrophe hides no more
                 j += 2 if src[j] == '\\' else 1
             out.append(src[i:j + 1])
             i = j + 1
+        elif c == '#' and PRAGMA_MARK.match(src, i) and not src[src.rfind('\n', 0, i) + 1:i].strip():
+            j = src.find('\n', i)  # a section's title is a comment in all but name: "The tests' interface" is no literal
+            i = n if j < 0 else j
         elif src.startswith('//', i):
             j = src.find('\n', i)
             i = n if j < 0 else j
