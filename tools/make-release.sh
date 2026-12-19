@@ -1,13 +1,15 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Builds the release zip that Nextpad++'s Plugins Admin installs, and prints the
 # two SHA-256 values and the entry for nppPluginList's pl.macos-arm64.json.
 #
 #   tools/make-release.sh [OWNER/REPO]        (default ssamjung2/Nextpad_plus_plus_ADIFLint)
 #
-# The zip holds one folder, ADIFLint/, with the dylib, the country file, the licence notices
-# the toolbar icons and the language tables (lang/):
-# Plugins Admin unpacks the whole zip into its plugins folder (ditto -xk) and
-# then loads ADIFLint/ADIFLint.dylib. No macOS metadata (._ files) goes in.
+# The zip holds one folder, ADIFLint/, with the dylib, the country file, the licence notices,
+# the Map's detail and terrain (map-detail.bin, relief.jpg), the toolbar icons and the
+# language tables (lang/): Plugins Admin unpacks the whole zip into its plugins folder
+# (ditto -xk) and then loads ADIFLint/ADIFLint.dylib. No macOS metadata (._ files) goes in.
 # id is the zip's SHA-256 and dylib-id the dylib's, as nppPluginList's
 # tools/update-macos-arm64-catalog.py computes them (checked 2026-10-08).
 set -eu

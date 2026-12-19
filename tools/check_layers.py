@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Checks that the plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3), that
 the log's text is written in one place only (section 10.5, "Write to the log"), and that every setting is read and written
 through its declaration in the settings registry (section 10.5, "Read or write a setting").
@@ -12,7 +14,7 @@ its own unit and any lower layer. Content units don't import each other: they re
 command, a notification or a model in Services.
 
 tools/layer_exceptions.txt lists the imports that break this today, one "importer -> imported" a line, each group
-under the step that removes it. An import that breaks the rule and isn't listed fails the check; so does a listed one
+under a comment naming the change that removes it. An import that breaks the rule and isn't listed fails the check; so does a listed one
 that no longer exists, so the list only shrinks.
 
 Writing to the log: a document's text changes only in editor::applyEdits (Editor/Lint.mm), which writes nothing unless the
@@ -272,7 +274,7 @@ NOTIFICATIONS = {
     'ADIFSyncChangedNotification': "the pipelines and their activity",
     'NSControlTextDidChangeNotification': "AppKit's, posted for a field filled in code",
 }
-# Retired: each told a setting's change, which the registry's notification now tells.
+# Retired: each told one setting's change, which is the registry's notification's to tell.
 RETIRED_NOTIFICATIONS = ['ADIFOfflineChangedNotification', 'ADIFSlowNetworkChangedNotification', 'ADIFNightModeChangedNotification',
                          'ADIFMapDisplayChangedNotification', 'ADIFOperatingStyleChangedNotification', 'ADIFStationProfileChangedNotification',
                          'ADIFShortcutsChangedNotification']
@@ -361,7 +363,8 @@ def settings_check():
                 reads[m.group(1)] += 1
     # Hand lists of settings, and notifications.
     names_re = '|'.join(sorted({d[0] for d in decls}, key=len, reverse=True))
-    declared = re.compile(r'^&?\s*(?:adif::)?settings::(?:' + names_re + r')\b(?:\s*\.\s*(?:of\s*\.\s*)?spec\b(?:\s*\(\s*\))?|\s*\.\s*key\s*\(\s*\))?$')
+    declared = re.compile(r'^&?\s*(?:adif::)?settings::(?:' + names_re +
+                          r')\b(?:\s*\.\s*(?:of\s*\.\s*)?spec\b(?:\s*\(\s*\))?|\s*\.\s*key\s*\(\s*\))?$')
     access = re.compile(r'\b(?:readerOf|writerOf|observe|observeOnMain|changed)\s*\(\s*$')  # a codec's keys; an observer's
     post = re.compile(r'postNotificationName:\s*([^\s\]]+)')
     for p in files:
@@ -387,8 +390,9 @@ def settings_check():
                 if what == 'ADIFSettingChangedNotification' and p == REGISTRY_POST:
                     continue
                 if what not in NOTIFICATIONS:
-                    out.append(f'{rel}:{line(m.start())}: {what} posted: a setting\'s change is told by the registry (ADIFSettingChangedNotification); '
-                               f'data or a state is named in tools/check_layers.py\'s NOTIFICATIONS')
+                    out.append(
+                        f'{rel}:{line(m.start())}: {what} posted: a setting\'s change is told by the registry (ADIFSettingChangedNotification); '
+                        f'data or a state is named in tools/check_layers.py\'s NOTIFICATIONS')
     for name, kind, key, suffix, state, line in decls:
         if not reads[name] and state not in ('stored', 'dropped'):
             out.append(f'{rel_h}:{line}: {name} ({key}) is declared but nothing reads it: read it, remove it, or mark it State::stored')
@@ -467,11 +471,12 @@ RETIRED_IDENTIFIERS.update({'settings.nav.profiles': 'settings.nav.station', 'se
                             'settings.nav.application': 'settings.nav.general', 'settings.page.application': 'settings.page.general',
                             'settings.nav.pota': 'settings.nav.data', 'settings.page.pota': 'settings.page.data',
                             'settings.nav.map': 'settings.nav.data', 'settings.page.map': 'settings.page.data'})
-# A Settings card's chevron at the trailing edge, now a disclosure triangle at the leading edge (HIG, Disclosure controls).
+# A Settings card's chevron at the trailing edge, replaced by a disclosure triangle at the leading edge (HIG, Disclosure controls).
 RETIRED_IDENTIFIERS.update({'account.chevron': 'account.disclosure', 'profile.chevron': 'profile.disclosure'})
 # Sync Activity's parts by its own prefix (once Monitor's).
 RETIRED_IDENTIFIERS.update({'monitor.applications': 'activity.applications', 'monitor.applications.open': 'activity.applications.open'})
-RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.', 'settings.spots.chevron.': 'settings.spots.disclosure.',
+RETIRED_PREFIXES = {'loggingLayout.': 'console.', 'map.operatingStyle.': 'map.operatingstyle.',
+                    'settings.spots.chevron.': 'settings.spots.disclosure.',
                     'settings.apps.chevron.': 'settings.apps.disclosure.', 'settings.sync.chevron.': 'settings.sync.disclosure.',
                     'settings.db.chevron.': 'settings.db.disclosure.'}
 # Any view identifier is lower case (10.1: <surface>.<part>[.<detail>]), a new one too: a string literal in src/plugin or tests/harness

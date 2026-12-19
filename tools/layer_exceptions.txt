@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Imports that break the layers of docs/WINDOWING_ARCHITECTURE.md (section 10.3) today, for tools/check_layers.py.
-# One "importer -> imported" a line, under the step of docs/WINDOWING_SPIKE.md that removes it. The check fails on
-# an import that breaks the rule and is not here, and on a line here whose import is gone: the list only shrinks.
+# One "importer -> imported" a line, under a comment naming the change that removes it. The check fails on an import
+# that breaks the rule and is not here, and on a line here whose import is gone: the list only shrinks.

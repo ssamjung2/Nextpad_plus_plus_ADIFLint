@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Opens every ADIF Lint window in a language and lists the texts its table didn't change,
 # any overlaps, and text cut short (CLIPPED: a label, button or popup narrower than its text; SHORTENED: a window's title
 # AppKit shortens in its toolbar's bar, said but not a failure). With no language, uses a pseudo-language that marks every

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read an ADIF 3 specification page (ADIF_3XX.htm) into the shape of the official JSON export.
 
 ADIF publishes its tables as exports (all.json) only from 3.1.5 on (3.1.5 as XML), so for older
@@ -317,7 +319,7 @@ def parse(page):
     return {"Adif": adif}
 
 
-# ── Comparison with an official export ────────────────────────────────────────
+# MARK: - Comparison with an official export
 
 def summary(adif):
     """What the generator uses, as sets that can be compared."""

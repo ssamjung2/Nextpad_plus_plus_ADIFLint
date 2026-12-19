@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build spec/adif-history.json: which ADIF 3 versions have each field, data type, enumeration,
 enumeration value and band edge, so ADIF Lint can check a log against any of them.
 

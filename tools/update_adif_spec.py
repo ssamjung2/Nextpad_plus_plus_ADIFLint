@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fetch a newer ADIF release into the repository, for the tables built into ADIF Lint and their tests.
 
 The plugin reads a newer release at run time (src/core/adif_spec_update.h); this brings it into the build, so it is

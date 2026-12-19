@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The Map benchmark's runs summed up: for each scenario, the median over the runs of its frames' median, 95th percentile and
 worst (tools/map-benchmark.sh writes one TSV a run), the runs' spread, and where the frame goes (each interval's mean, nested ones

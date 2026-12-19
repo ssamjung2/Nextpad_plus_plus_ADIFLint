@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Runs each surface of the whole host_harness run alone (ADIFLINT_TEST_SURFACES), one harness after another, and fails when any
 # fails: a surface that passes only after others have run depends on what they left. A release step (CONTRIBUTING.md, "Releasing").
 #   tools/surfaces-alone.sh [BUILD_DIR] [Surface ...]     the build: the folder given, else ADIFLINT_BUILD_DIR, else build/

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The Interactive Map's benchmark: its frames timed during a drag, a trackpad pan and its momentum, a pinch, a wheel zoom, a held
 # key, the globe turned and hover, on generated logs of 10,000, 30,000 and 100,000 QSOs, in each projection, zoom, palette and set of
 # layers, a frame and a layer at a time, and each gesture's end (its sharp frame, and when the list's refill lands) (the host harness's

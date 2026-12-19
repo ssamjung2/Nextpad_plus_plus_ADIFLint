@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds data/lang/<code>.json from translation batches, keeping what the tables already have.
 
     tools/merge_translations.py KEYS.json BATCH.txt...

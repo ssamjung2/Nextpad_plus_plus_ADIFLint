@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Fails when any language's table leaves text cut short or controls overlapping in a window, or a panel named otherwise than its
 # panel table's title somewhere (tools/lang-report.sh in each language; the lang_layout test runs this). A report that didn't reach
 # its end (no REPORT DONE line) or whose harness exited with an error fails too: the windows after a crash would go unchecked.

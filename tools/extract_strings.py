@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The texts ADIF Lint can show in another language, from its sources, and the state of each
 language's table (data/lang/<code>.json) and of the retired strings (data/lang-retired.json).
 
@@ -19,13 +21,14 @@ language's table (data/lang/<code>.json) and of the retired strings (data/lang-r
 A key is the English text. Found: T/TF/TP and N in the plugin (Objective-C literals), tr/trf/
 trp and N_ in the core (C++ literals), the integration catalog's names, lines, help, field
 names and notes (data/integrations/catalog.json), the plugin helpers' literal arguments (ADIFLabel,
-ADIFCheckbox, ADIFTextField, ADIFPopup items, addButton:, initWithTitle:, setStatus:, column
-titles, smallButton, pullDown, sectionTitle, wrapping, heading, syncHeading), the menu's names
-(setItem) and plural(n, "word") ("{n} word|{n} words").
+ADIFCheckbox, ADIFTextField, ADIFPopup items, addButton:, initWithTitle:, setStatus: and the other
+status setters, column titles, smallButton, pullDown, sectionTitle, wrapping, heading, syncHeading,
+rowItem, chooseOpen's message, menuItem, setSummary:), the menu's names (setItem) and
+plural(n, "word") ("{n} word|{n} words").
 
 The ellipsis: ADIF Lint's own windows (buttons, their menus and frames, labels, sheets, statuses) write the single "…" (U+2026),
 as Apple does; the commands' titles registered with Nextpad++ (setItem) keep three periods, in English and in every table, as
-their shortcuts are kept under them (D17); so do the few texts ELLIPSIS_KEPT names, which write code's own notation or mirror a
+their shortcuts are kept under them; so do the few texts ELLIPSIS_KEPT names, which write code's own notation or mirror a
 document. --check reads every literal of the plugin's and the core's sources (comments aside; the panel table, PanelTable.mm, among
 them) and every table's keys and texts.
 
@@ -165,11 +168,12 @@ def keys():
         if key and re.search(r'[A-Za-z]', key) and key not in found:
             found[key] = where
 
-    for path in sorted(glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) + glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True)):
+    for path in sorted(glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) +
+                       glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True)):
         rel = os.path.relpath(path, ROOT)
         src = strip_comments(open(path, encoding='utf-8').read())
         at = places(src, rel)
-        # T(@"...") TF(@"..." N(@"...") and the helpers' first literal
+        # T(@"..."), TF(@"..."), N(@"...") and the helpers' first literal
         for fn in [r'\bT', r'\bTF', r'\bN', r'ADIFLabel', r'ADIFCheckbox', r'ADIFTextField', r'smallButton', r'pullDown', r'sectionTitle',
                    r'wrapping', r'\bheading', r'syncHeading', r'rowItem']:
             for m in re.finditer(fn + r'\(', src):
@@ -257,7 +261,8 @@ def ellipsis_kept(rel, text):
 def ellipsis_problems(have):
     """Three periods where a window shows text, "…" in a command's title (its English or a table's), as the rule above says."""
     problems, commands = [], set()
-    paths = (glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) + glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True) +
+    paths = (glob.glob(os.path.join(ROOT, 'src/plugin/**/*.mm'), recursive=True) +
+             glob.glob(os.path.join(ROOT, 'src/plugin/**/*.h'), recursive=True) +
              glob.glob(os.path.join(ROOT, 'src/core/*.cpp')) + glob.glob(os.path.join(ROOT, 'src/core/*.h')))
     for path in sorted(paths):
         rel = os.path.relpath(path, ROOT)
