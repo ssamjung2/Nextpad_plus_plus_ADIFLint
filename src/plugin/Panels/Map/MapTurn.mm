@@ -135,7 +135,7 @@ float4 catmullRom(texture2d<float> t, sampler s, float2 uv, float lod) {
     return float4(min(c.rgb, c.a), c.a);
 }
 // A picture at `uv`, the pixel's footprint `gx`, `gy` (uv a pixel across and down): Catmull-Rom at the level the footprint needs where
-// it is about round (a tenth more of the sharp frame's edges kept than the GPU's trilinear reads: measured, report h8m2c section 3b);
+// it is about round (it keeps a tenth more of the sharp frame's edges than the GPU's trilinear reads, measured on the globe's turn);
 // the GPU's trilinear, anisotropic reads where it is drawn out (toward the rim).
 float4 pictureAt(texture2d<float> t, float2 uv, float2 gx, float2 gy, sampler hw, sampler one) {
     float2 size = float2(t.get_width(), t.get_height());
