@@ -1,3 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's view: see MapView.h for the interface. Its parts: the colours and the programs the map lists; the overlays,
+// Map Detail and the base map projected onto the plane; ADIFMapView itself: its data and settings, the plane and the view, the
+// colours of things, the scale bar, the spot rate, the information box, the legend and the layers' sections of it, the hit test
+// and its parts, the pointer and the keys (whose moves are a gesture's steps, MapGesture.mm).
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapCaches.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -38,13 +45,12 @@ os_log_t signposts() {
 
 TimingHook timingHook = nullptr;
 
-// ── Colours ──
+#pragma mark - Colours
 
 NSColor *rgb(unsigned hex, CGFloat a) {
     return [NSColor colorWithSRGBRed:((hex >> 16) & 0xFF) / 255.0 green:((hex >> 8) & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:a];
 }
 
-// The palettes and band colours live in adif_palette (the tests check them).
 const MapPalette &paletteAt(int i) { return adif::mapPalette(i); }
 
 void setFill(CGContextRef ctx, unsigned hex, CGFloat a) {
@@ -56,7 +62,6 @@ void setStroke(CGContextRef ctx, unsigned hex, CGFloat a) {
 
 static int bandIndex(const std::string &band) { return adif::bandOrder(band); }
 
-// Whether a marker in this colour needs a light edge to show on a dark map (60m's navy).
 bool darkColour(NSColor *c) {
     NSColor *s = [c colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
     return s && 0.2126 * s.redComponent + 0.7152 * s.greenComponent + 0.0722 * s.blueComponent < 0.22;
@@ -82,13 +87,16 @@ static ADIFLegendRow switchableRow(LegendMark mark, NSColor *color, const std::s
     return e;
 }
 
-// ── Programs ──
+#pragma mark - The programs the map lists
 
-const ProgramInfo kPrograms[] = {{"WWFF", N_("WWFF (parks)")},       {"SOTA", N_("SOTA (summits)")},       {"IOTA", N_("IOTA (islands)")},        {"GMA", N_("GMA (mountains)")},
+const ProgramInfo kPrograms[] = {{"WWFF", N_("WWFF (parks)")},       {"SOTA", N_("SOTA (summits)")},       {"IOTA", N_("IOTA (islands)")},
+                                 {"GMA", N_("GMA (mountains)")},
                                  {"WWBOTA", N_("WWBOTA (bunkers)")},   {"HEMA", N_("HEMA (hills)")},          {"SIOTA", N_("SiOTA (silos)")},
                                  {"WCA", N_("WCA (castles)")},         {"ILLW", N_("ILLW (lighthouses)")},    {"ARLHS", N_("ARLHS (lighthouses)")},
                                  {"MOTA", N_("MOTA (mills)")},         {"ZLOTA", N_("ZLOTA (New Zealand)")}, {"WOTA", N_("WOTA (Lake District)")}};
 const size_t kProgramCount = sizeof(kPrograms) / sizeof(kPrograms[0]);
+
+#pragma mark - The overlays, Map Detail and the base map on the plane
 
 const OverlayCache &overlay(adif::Overlay o) {
     static std::map<int, OverlayCache> all;
@@ -104,8 +112,7 @@ const OverlayCache &overlay(adif::Overlay o) {
     return c;
 }
 
-// The 1:10m detail, read once from map-detail.bin beside the plugin; empty without it (the
-// map then stays on the 1:50m maps).
+// map-detail.bin is found beside the plugin's own binary (dladdr).
 const adif::MapDetail &mapDetail() {
     static adif::MapDetail detail;
     static bool tried = false;
@@ -124,13 +131,12 @@ const adif::MapDetail &mapDetail() {
     return detail;
 }
 
-// Natural Earth's zoom levels are a web map's: the whole world is about 2 on ours at 1x.
 double webZoom(double zoom) { return std::log2(std::max(1.0, zoom)) + 2; }
 
 // A detail layer's shapes in a box of longitude and latitude, on the plane; `keep` decides by
 // a shape's rank.
-static CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east, double north,
-                            const std::function<bool(int)> &keep) {
+static CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south, double east,
+                                   double north, const std::function<bool(int)> &keep) {
     MAP_INTERVAL("detailPath");
     const adif::MapDetail &detail = mapDetail();
     CGMutablePathRef m = CGPathCreateMutable();
@@ -147,8 +153,8 @@ static CGMutablePathRef detailPath(const adif::Projector &pr, adif::DetailLayer 
     return m;
 }
 
-// detailPath's path, kept: made again only when the projection, the layer or the shapes it holds change (those in the box that
-// `keep` keeps, in the file's order: the same shapes give the same path). The cache owns the path, kept for this frame and the next.
+// Its key: the projection, the layer and the shapes in the box that `keep` keeps, in the file's order (the same shapes give the
+// same path). The newest first; past kDetailPaths the oldest is let go.
 CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::DetailLayer l, bool polygons, double west, double south,
                          double east, double north, const std::function<bool(int)> &keep) {
     ADIF_ASSERT_MAIN("Map Detail's kept paths used (MapCaches.h)");
@@ -175,9 +181,8 @@ CGPathRef keptDetailPath(MapCaches &caches, const adif::Projector &pr, adif::Det
     return caches.detail.front().path;
 }
 
-// A layer projected onto the plane, kept for the last few projections used (with the globe's turn): the view's, and the globe's
-// turn's picture of the world (MapTurn.mm, Equirectangular) beside the globe's, so neither throws the other's away.
-// On the globe, shapes are cut where they go behind (adif::projectShape).
+// Kept for the last few projections, not one, because of the globe's turn: its picture of the world (MapTurn.mm, Equirectangular)
+// is projected beside the globe's view, and neither may throw the other's away.
 CGPathRef projectedLayer(const adif::Projector &pr, adif::MapLayer l, int maxRank) {
     ADIF_ASSERT_MAIN("the base map's projected paths used (projectedLayer)");
     using Key = std::tuple<int, long, long>;
@@ -266,6 +271,8 @@ struct GestureStep {
 
 }  // namespace
 
+#pragma mark - The view, its data and its settings
+
 @implementation ADIFMapView
 
 + (void)setTimingHook:(mapview::TimingHook)hook {
@@ -306,8 +313,8 @@ struct GestureStep {
     [self markLayers:mapview::kAllPictureLayers];
 }
 
-// Drawn now, as the view's own drawing was (the marks placed, then the layers drawn): AppKit doesn't display a layer-backed
-// subview for its parent's display (measured).
+// Drawn at once when asked (the marks' mover, then the layers): AppKit doesn't display a layer-backed subview for its parent's
+// display (measured).
 - (void)displayIfNeeded {
     [super displayIfNeeded];
     [_marksMove displayIfNeeded];
@@ -505,8 +512,6 @@ struct GestureStep {
     return _info;
 }
 
-// The information box, bottom right (above the legend when that is there too): a heading, then each label and
-// its value, a long value wrapped; cut short with "..." when the map is too low for all of it.
 - (void)drawInfoBox {
     MAP_INTERVAL("drawInfoBox");
     const MapPalette &pal = paletteAt(_look.palette);
@@ -525,7 +530,8 @@ struct GestureStep {
     for (const ADIFInfoRow &r : _info) {
         NSString *text = ADIFString(r.heading ? r.label : r.value);
         CGFloat room = r.heading ? labelWidth + gap + valueWidth : valueWidth;
-        NSRect b = [text boundingRectWithSize:NSMakeSize(room, 1000) options:NSStringDrawingUsesLineFragmentOrigin attributes:r.heading ? head : value];
+        NSRect b = [text boundingRectWithSize:NSMakeSize(room, 1000) options:NSStringDrawingUsesLineFragmentOrigin
+                                   attributes:r.heading ? head : value];
         NSSize s = NSMakeSize(ceil(b.size.width) + (r.heading ? 0 : labelWidth + gap), ceil(b.size.height));
         sizes.push_back(s);
         width = std::max(width, s.width), height += s.height + lineGap;
@@ -624,7 +630,6 @@ struct GestureStep {
     [self fitPlaneWest:west south:south east:east north:north minSpan:0.06];
 }
 
-// The view as it is (the middle of what is clear, and the zoom), and back to it: a Home view.
 - (BOOL)viewLon:(double *)lon lat:(double *)lat zoom:(double *)zoom {
     NSRect clear = [self clearRect];
     if (![self lonLatAt:NSMakePoint(NSMidX(clear), NSMidY(clear)) lon:lon lat:lat] || !std::isfinite(*lon) || !std::isfinite(*lat)) return NO;
@@ -728,8 +733,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return out;
 }
 
-// Where the clicked thing is (a contact, square, park or DXCC entity) and what to call it;
-// with nothing clicked, the middle of the map.
 - (void)selectedPlace:(double *)lat lon:(double *)lon name:(std::string *)name {
     const ADIFMapHit &h = _selected;
     double la = 0, lo = 0;
@@ -766,7 +769,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self markChanges:mapview::kChangeParks];
 }
 
-// Only the layers that draw from the fields that changed (MapLayerTable.h's lookChanges); the Night filters with the palette.
 - (void)setLook:(ADIFMapLook)look {
     mapview::PictureLayers changed = mapview::lookChanges(_look, look);
     if (changed & mapview::kTurnedLayers) ++_turnGeneration;
@@ -819,9 +821,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self markChanges:mapview::kChangeChrome];  // the legend keeps clear of the zoom buttons
 }
 
-// ── The plane and the view ──
+#pragma mark - The plane and the view
 
-- (double)ppu {  // pixels per plane unit
+- (double)ppu {
     double minX, minY, maxX, maxY;
     _pr.bounds(&minX, &minY, &maxX, &maxY);
     NSRect b = self.bounds;
@@ -832,13 +834,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return _pr.kind() == adif::Projection::Globe;
 }
 
-// The zoom the view goes out to: on the globe a quarter (the whole Earth small, with the space round it), the flat maps their whole
-// world (1). A fit (fitPlaneWest) keeps 1 on the globe too: what it fits is shown as large as the view lets it.
+// On the globe a quarter: the whole Earth small, with the space round it. A fit (fitPlaneWest) keeps 1 on the globe too: what it
+// fits is shown as large as the view lets it.
 - (double)minZoom {
     return [self globe] ? 0.25 : 1.0;
 }
 
-// The globe turns rather than pans: the place at plane point (x, y) becomes the centre.
 - (void)turnTo:(double)x y:(double)y {
     double lon, lat;
     if (!_pr.inverse(x, y, &lon, &lat)) return;
@@ -846,9 +847,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self viewChanged];
 }
 
-// Turn the globe so its surface moves (dx, dy) plane units: exactly with the pointer at the
-// centre, where a unit is a degree of arc. North stays up, so it stops with a pole in the
-// middle; near a pole, sideways moves spin the globe about it.
 - (void)rotateBy:(double)dx y:(double)dy {
     double lat = std::clamp(_pr.centerLat() - dy, -90.0, 90.0);
     double lon = _pr.centerLon() - dx / std::max(std::cos(_pr.centerLat() * M_PI / 180), 0.2);
@@ -856,10 +854,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self viewChanged];
 }
 
-// The globe turned so the place under view point `from` comes under `to` (a drag's or a trackpad pan's step: the surface follows the
-// pointer), north kept up: the centre (lat, lon) solved for by Newton's method on the projection's forward (adif_projection.cpp),
-// from rotateBy:'s turn. Where it can't be (`from` off the disc, or no centre with north up puts the place there, near a pole),
-// rotateBy:'s turn, exact at the disc's centre.
+// A drag's or a trackpad pan's step, so the surface follows the pointer: the centre (lat, lon) solved for by Newton's method on the
+// projection's forward (adif_projection.cpp), from rotateBy:'s turn. Where it can't be (`from` off the disc, or no centre with
+// north up puts the place there, near a pole), rotateBy:'s turn, exact at the disc's centre.
 - (void)turnFrom:(NSPoint)from to:(NSPoint)to {
     double fx, fy, tx, ty, lon, lat;
     [self viewToPlane:from x:&fx y:&fy];
@@ -981,7 +978,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return [lines componentsJoinedByString:@"\n"];
 }
 
-// A point on the map in view coordinates; far outside the view when it has no place.
 - (NSPoint)viewPointForLon:(double)lon lat:(double)lat {
     double x, y;
     if (!_pr.forward(lon, lat, &x, &y)) return NSMakePoint(-1e6, -1e6);
@@ -994,9 +990,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return _pr.inverse(x, y, lon, lat);
 }
 
-// A run of (lon, lat) points as a path in view coordinates: on the globe, cut where it goes
-// behind (a closed shape follows the rim there); on a flat map, cut where it crosses the
-// 180th meridian when it `wraps` (paths and rings do, the grid doesn't).
 - (NSBezierPath *)viewPath:(const std::vector<std::pair<double, double>> &)pts close:(BOOL)close wraps:(BOOL)wraps {
     NSBezierPath *path = [NSBezierPath bezierPath];
     [self appendPieces:adif::projectShape(_pr, pts, close, wraps) to:path transform:[self viewTransform]];
@@ -1036,14 +1029,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
 }
 
-// A 4-character square's outline, its edges curved as the projection bends them.
 - (NSBezierPath *)squarePath:(const std::string &)grid {
     std::vector<std::pair<double, double>> pts;
     if (![self squareOutline:grid points:&pts]) return nil;
     return [self viewPath:pts close:YES wraps:NO];
 }
 
-// A 4-character square's outline as (lon, lat) points, in steps where the projection curves its edges; NO when it isn't a square.
 - (BOOL)squareOutline:(const std::string &)grid points:(std::vector<std::pair<double, double>> *)pts {
     double w, s, e, n;
     if (!adif::squareBounds(grid, &w, &s, &e, &n)) return NO;
@@ -1055,7 +1046,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return YES;
 }
 
-// Any 2 to 8 character locator's box, its edges curved as the projection bends them.
 - (NSBezierPath *)gridPath:(const std::string &)grid {
     double w, s, e, n;
     if (!adif::gridBounds(grid, &w, &s, &e, &n)) return nil;
@@ -1068,7 +1058,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return [self viewPath:pts close:YES wraps:NO];
 }
 
-// One box of an IOTA group (adif::iotaBoxes), its edges curved as the projection bends them.
 - (NSBezierPath *)iotaBoxPath:(const std::array<double, 4> &)box {
     bool straight = _pr.kind() == adif::Projection::Equirectangular || _pr.kind() == adif::Projection::Mercator;
     double w = box[0], s = box[1], e = box[2], n = box[3];
@@ -1081,12 +1070,10 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return [self viewPath:pts close:YES wraps:NO];
 }
 
-// The longitudes and latitudes in view (sampled; the whole world when it all shows).
 - (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north {
     [self visibleWest:west south:south east:east north:north in:self.bounds];
 }
 
-// The same for an area of the view's coordinates (the ground's, with its margin).
 - (void)visibleWest:(double *)west south:(double *)south east:(double *)east north:(double *)north in:(NSRect)b {
     *west = 180, *east = -180, *south = 90, *north = -90;
     int hits = 0;
@@ -1111,7 +1098,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     *south = std::max(-90.0, *south - 1), *north = std::min(90.0, *north + 1);
 }
 
-// Pixels across a span of longitude at a place, for sizing labels and the square grid.
 - (double)pixelsForLon:(double)lon lat:(double)lat span:(double)span {
     NSPoint a = [self viewPointForLon:lon - span / 2 lat:lat], b = [self viewPointForLon:lon + span / 2 lat:lat];
     if (a.x < -1e5 || b.x < -1e5) return 0;
@@ -1153,9 +1139,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self zoomBy:factor at:NSMakePoint(NSMidX(clear), NSMidY(clear))];
 }
 
-// What the window's floating controls leave clear of the view (all of it, when they leave too
-// little): fitting fits inside it, and the zoom buttons zoom about its middle. On the globe,
-// always turned to face the view's middle, as much each side of that as the narrower side has.
 - (NSRect)clearRect {
     NSRect b = self.bounds;
     NSRect clear = NSMakeRect(NSMinX(b) + _clearInsets.left, NSMinY(b) + _clearInsets.bottom, NSWidth(b) - _clearInsets.left - _clearInsets.right,
@@ -1176,8 +1159,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self viewChanged];
 }
 
-// Zoom to a box of longitudes and latitudes (a continent): the flat maps fit it, the globe
-// turns to face its middle (a pole, for a box that reaches one) and fits it.
 - (void)showWest:(double)w south:(double)s east:(double)e north:(double)n {
     if ([self globe]) {
         double clat = s <= -89.9 ? -90 : n >= 89.9 ? 90 : (s + n) / 2;
@@ -1196,7 +1177,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self fitPlaneWest:west south:south east:east north:north];
 }
 
-// The spots shown, and your station: zoomed to them (the log, without spots).
 - (void)fitSpots {
     if (_spots.empty()) return [self fitLog];
     _pr = _base;
@@ -1212,7 +1192,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self fitPlaneWest:west south:south east:east north:north];
 }
 
-// Your station in the middle, at the zoom the map has (the globe turned back to face it).
 - (void)goHome {
     if ([self globe]) {
         _pr = _base;
@@ -1246,8 +1225,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self fitPlaneWest:west south:south east:east north:north];
 }
 
-// Fit the view to a part of the plane; on the globe, centred where it is turned to. A region
-// shows at least 8 by 4 degrees; a place (minSpan) less.
 - (void)fitPlaneWest:(double)west south:(double)south east:(double)east north:(double)north {
     [self fitPlaneWest:west south:south east:east north:north minSpan:0];
 }
@@ -1269,10 +1246,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [self viewChanged];
 }
 
-// ── Colours of things ──
+#pragma mark - Colours of things
 
-// By band: PSKReporter's colours, or on the colour-blind safe palette its own set, given to
-// the log's most used bands.
 - (NSColor *)bandColor:(const std::string &)band {
     const MapPalette &p = paletteAt(_look.palette);
     if (!p.safeBands) return rgb(adif::pskReporterBandColour(band));
@@ -1338,8 +1313,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return rgb(p.qualitative[i % p.qualitative.size()]);
 }
 
-// A marker centred on p: kind 0 dot, 1 triangle, 2 diamond, 3 star, 4 pin (its point at p),
-// 5 crosshair; Style's shape overrides 0-2.
 - (NSBezierPath *)marker:(int)kind at:(NSPoint)p size:(double)r {
     if (kind < 3 && _look.shape == 1) kind = 0;
     if (kind < 3 && _look.shape == 2) return [NSBezierPath bezierPathWithRect:NSMakeRect(p.x - r * 0.85, p.y - r * 0.85, r * 1.7, r * 1.7)];
@@ -1391,18 +1364,13 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return std::min(8.0, 3.0 + std::log2((double)qsos + 1)) * _look.marker;
 }
 
-// An overlay area's outline as lines: each ring closed, its edges followed in steps of a
-// degree or so (zone lines run along parallels and meridians), but not along the 180th
-// meridian, where a shape is cut that goes on beyond, nor along 85 degrees north or south,
-// the edge of the web map the zone files were drawn for (no zone line runs there).
 - (NSBezierPath *)outlineOf:(const adif::OverlayArea &)a {
     NSBezierPath *path = [NSBezierPath bezierPath];
     [self appendPieces:[self outlineShape:a].pieces to:path transform:[self viewTransform]];
     return path;
 }
 
-// An overlay area's outline on the plane, kept for the projection by the area's address (the overlays' areas are read once and
-// kept while the plugin runs: overlay() and adif::areaIndex()).
+// Kept by the area's address: the overlays' areas are read once and kept while the plugin runs (overlay() and adif::areaIndex()).
 - (const mapview::PlaneShape &)outlineShape:(const adif::OverlayArea &)a {
     mapview::KeptOnPlane<uint64_t> &kept = [self caches].outlines;
     kept.use(_pr);
@@ -1437,7 +1405,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return shape;
 }
 
-// A line to a contact as Options sets it: solid, dashed or dotted; thin, medium or thick.
 - (void)styleLine:(NSBezierPath *)path {
     static const double kWidths[] = {0.6, 1.0, 1.8};
     double w = kWidths[std::clamp(_look.lineWidth, 0, 2)];
@@ -1452,7 +1419,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
 }
 
-// The contact marker's shape and size, by Map Display.
 - (NSBezierPath *)contactMarkerAt:(NSPoint)p {
     switch (_look.contact) {
         case 1: return [self marker:0 at:p size:3 * _look.marker];
@@ -1465,14 +1431,13 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return pk.program == "POTA" ? _look[kLayerPota].show : !_hiddenPrograms.count(pk.program);
 }
 
-// A POTA park the POTA layer marks at the park itself, so the Parks layer leaves it out.
 - (BOOL)parkPinned:(const adif::MapPark &)pk {
     if (!_look[kLayerPota].show || pk.program != "POTA") return NO;
     const adif::PotaPark *p = ADIFPotaParks().find(pk.reference);
     return p && p->placed;
 }
 
-// ── Drawing ──
+#pragma mark - The scale bar, the spot rate and the legend
 
 - (void)drawLabel:(NSString *)text at:(NSPoint)p size:(CGFloat)size alpha:(CGFloat)alpha {
     const MapPalette &pal = paletteAt(_look.palette);
@@ -1482,14 +1447,13 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [text drawAtPoint:NSMakePoint(p.x - s.width / 2, p.y - s.height / 2) withAttributes:attrs];
 }
 
-// A distance scale at the bottom left (beside the legend): four steps of a round distance, as
-// measured across the middle of the view, in kilometres or miles.
 - (void)drawScaleBar {
     MAP_INTERVAL("drawScaleBar");
     NSRect b = self.bounds;
     NSPoint mid = NSMakePoint(NSMidX(b), NSMidY(b));
     double lon1, lat1, lon2, lat2;
-    if (![self lonLatAt:NSMakePoint(mid.x - 50, mid.y) lon:&lon1 lat:&lat1] || ![self lonLatAt:NSMakePoint(mid.x + 50, mid.y) lon:&lon2 lat:&lat2]) return;
+    if (![self lonLatAt:NSMakePoint(mid.x - 50, mid.y) lon:&lon1 lat:&lat1] ||
+        ![self lonLatAt:NSMakePoint(mid.x + 50, mid.y) lon:&lon2 lat:&lat2]) return;
     double perPoint = adif::greatCircleKm(lat1, lon1, lat2, lon2) / 100 / (self.scaleInMiles ? 1.609344 : 1.0);
     if (!(perPoint > 0)) return;
     double raw = perPoint * 40, power = std::pow(10.0, std::floor(std::log10(raw)));
@@ -1539,8 +1503,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (_look.spotRate) [self markChanges:mapview::kChangeChrome];
 }
 
-// The Spots layer's rate, top right: the spots made in the last minute, and the last five minutes'
-// average a minute, so a burst shows against the usual.
+// The last five minutes' average beside the last minute's count, so a burst shows against the usual.
 - (void)drawSpotRate {
     MAP_INTERVAL("drawSpotRate");
     const MapPalette &pal = paletteAt(_look.palette);
@@ -1571,7 +1534,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     [average drawAtPoint:NSMakePoint(NSMaxX(box) - pad - ab.width, top - nb.height - gap - ab.height) withAttributes:small];
 }
 
-// Where the legend is now, for the window's cards to keep clear of; told after the drawing.
 - (void)legendAt:(NSRect)box {
     if (NSEqualRects(box, _legendFrame)) return;
     _legendFrame = box;
@@ -1580,8 +1542,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     });
 }
 
-// The key to the colours and markers, in a corner or across the map (in the PNG too). The spots' kinds
-// and bands, and the other programs, are entries a click turns off or on (faded while off).
 - (void)drawLegend {
     MAP_INTERVAL("drawLegend");
     const MapPalette &pal = paletteAt(_look.palette);
@@ -1592,7 +1552,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     using Entry = ADIFLegendRow;
     std::vector<Entry> rows;
     if ([self globe]) {
-        std::string centre = adif::squareAt(_pr.centerLon() >= 180 ? _pr.centerLon() - 360 : _pr.centerLon(), std::clamp(_pr.centerLat(), -89.999, 89.999));
+        std::string centre = adif::squareAt(_pr.centerLon() >= 180 ? _pr.centerLon() - 360 : _pr.centerLon(),
+                                            std::clamp(_pr.centerLat(), -89.999, 89.999));
         rows.push_back({LegendMark::Text, nil,
                         [self atHome] && _hasHome ? trf("Centre: {grid} (home)", {{"grid", centre}})
                         : _hasHome                ? trf("Centre: {grid}; World goes home", {{"grid", centre}})
@@ -1780,7 +1741,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
     boxH = std::min(boxH, NSHeight(view) - 2 * margin - topRoom);
     CGFloat bottom = NSMinY(view) + ([self creditLine].length && (atRight || wide) ? 22 : margin);
-    NSRect box = NSMakeRect(wide ? leftEdge : atRight ? NSMaxX(view) - margin - boxW : leftEdge, atTop ? NSMaxY(view) - margin - topRoom - boxH : bottom, boxW, boxH);
+    NSRect box = NSMakeRect(wide ? leftEdge : atRight ? NSMaxX(view) - margin - boxW : leftEdge,
+                            atTop ? NSMaxY(view) - margin - topRoom - boxH : bottom, boxW, boxH);
     if (_legendDragging) {  // following the pointer, kept on the map
         box.origin.x = std::clamp(_legendDragOrigin.x, NSMinX(view), std::max(NSMinX(view), NSMaxX(view) - boxW));
         box.origin.y = std::clamp(_legendDragOrigin.y, NSMinY(view), std::max(NSMinY(view), NSMaxY(view) - boxH));
@@ -1803,7 +1765,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         }
         if (!e.note) [self speakLegendRow:e at:rowRect];  // the hint under the rest says what VoiceOver's checkboxes say
         [NSGraphicsContext saveGraphicsState];
-        if (e.off) CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.35);
+        if (e.off)
+            CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext,
+                              NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.35);
         if (e.mark == LegendMark::ParkHunted || e.mark == LegendMark::ParkActivated || e.mark == LegendMark::ParkNotWorked) {
             [self drawParkBadgeAt:NSMakePoint(at.x + 6, y + lineH / 2)
                            radius:e.mark == LegendMark::ParkNotWorked ? 5.5 : 6.5
@@ -1891,7 +1855,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
 }
 
-#pragma mark - The layers' legend sections
+#pragma mark - Legend sections of the layers
 
 - (void)potaLegend:(std::vector<ADIFLegendRow> &)rows {
     const MapPalette &pal = paletteAt(_look.palette);
@@ -1934,7 +1898,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                 std::vector<std::string> bands = _legendSpotBands;  // those the legend hid too
                 for (const ADIFMapSpot &s : _spots)
                     if (!s.spot.band.empty() && std::find(bands.begin(), bands.end(), s.spot.band) == bands.end()) bands.push_back(s.spot.band);
-                std::sort(bands.begin(), bands.end(), [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
+                std::sort(bands.begin(), bands.end(),
+                          [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
                 if (bands.size() > 10) bands.resize(10);
                 rows.push_back({LegendMark::Spot, grey, tr("stations spotted (in their band's colour)")});
                 for (const std::string &b : bands) spotEntry(LegendMark::Spot, [self bandColor:b], b, "band." + b);
@@ -1992,7 +1957,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return [names componentsJoinedByString:@" "];
 }
 
-// ── Pointer and keys ──
+#pragma mark - The hit test
 
 - (ADIFMapHit)hitAt:(NSPoint)p {
     return [self hitAt:p by:nullptr];
@@ -2029,9 +1994,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                                       by->layer < kLayerCount ? mapview::mapLayer(by->layer).ident : NSStringFromSelector(by->method)];
 }
 
-#pragma mark - The hit test's parts
+#pragma mark - Parts of the hit test
 
-- (BOOL)hitSpot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // drawn on top
+- (BOOL)hitSpot:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
     size_t k = [self spotAt:p];
     if (k == (size_t)-1) return NO;
     h.kind = ADIFMapHit::Spot, h.index = k;
@@ -2052,7 +2017,6 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return YES;
 }
 
-// POTA: the badges of parks you worked (drawn last, on top), the others', then the outlines.
 - (BOOL)hitPotaPark:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
     [self placeParks];
     const ADIFParkSpot *best = nullptr;  // a worked park's badge first (they're on top), else the nearest other badge or dot within reach
@@ -2136,7 +2100,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return YES;
 }
 
-- (BOOL)hitEntityLand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // a shaded entity: the point is inside an odd number of its rings
+- (BOOL)hitEntityLand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
     if (!_look[layer].show) return NO;
     const OverlayCache &land = overlay(adif::Overlay::Subunits);
     for (size_t i = 0; i < _entities.size(); ++i) {
@@ -2146,7 +2110,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
             if (ref.area >= land.areas.size() || ref.ring >= land.areas[ref.area].rings.size()) continue;
             const auto &r = land.areas[ref.area].rings[ref.ring];
             for (size_t k = 0, j = r.size() - 1; k < r.size(); j = k++)
-                if ((r[k].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
+                if ((r[k].second > lat) != (r[j].second > lat) &&
+                    lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
                     in = !in;
         }
         if (in) {
@@ -2157,7 +2122,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     return NO;
 }
 
-- (BOOL)hitIotaGroup:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {  // the smallest IOTA box the point is in
+- (BOOL)hitIotaGroup:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
     if (!_look[layer].show && !_look[layer].overlay) return NO;
     const std::vector<adif::IotaGroup> &groups = ADIFIotaGroups();
     double best = 1e9;
@@ -2172,6 +2137,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
     return found;
 }
+
+#pragma mark - The pointer and the keys
 
 - (void)mouseMoved:(NSEvent *)event {
     _held = NO;
@@ -2202,7 +2169,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (self.onHover) self.onHover(h);
 }
 
-// The pointer over the map: what a gesture would show made ahead, if it is behind, once the pointer rests a moment (MapTurn.mm).
+// Made ahead once the pointer rests a moment (MapTurn.mm).
 - (void)pointerOverMap {
     if ([self gesturePartsBehind]) [self gestureWillComeLater];
 }
@@ -2382,7 +2349,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     NSMutableArray *out = [NSMutableArray array];
     for (size_t i = 0; i < _legendKeys.size() && i < _legendNames.size(); ++i) {
         std::string key = _legendKeys[i].second;
-        NSString *name = ADIFString(trf(_legendNames[i].second ? "Show in the legend: {entry}" : "Hide in the legend: {entry}", {{"entry", _legendNames[i].first}}));
+        NSString *name = ADIFString(trf(_legendNames[i].second ? "Show in the legend: {entry}" : "Hide in the legend: {entry}",
+                                        {{"entry", _legendNames[i].first}}));
         __weak ADIFMapView *weakSelf = self;
         [out addObject:[[NSAccessibilityCustomAction alloc] initWithName:name
                                                                  handler:^BOOL {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's signposts: an os_signpost interval for each frame, each layer it draws, the Night pass, the parks placed, the
@@ -29,10 +30,12 @@ extern TimingHook timingHook;
 
 /// The end of an interval MAP_INTERVAL began: its signpost, then the timing hook's call when one is set.
 struct IntervalEnd {
-    const char *name;
-    void (*end)();
-    uint64_t start;
+    const char *name;  ///< the interval's name, a string literal
+    void (*end)();     ///< ends its signpost interval (the os_signpost_interval_end MAP_INTERVAL wrote)
+    uint64_t start;    ///< its start for the timing hook (mach_absolute_time), 0 when the hook was off
+    /// Taken at the interval's start: its start read only while the timing hook is on.
     IntervalEnd(const char *n, void (*e)()) : name(n), end(e), start(timingHook ? mach_absolute_time() : 0) {}
+    /// The interval ended as the scope ends: its signpost, then the hook, when one is set.
     ~IntervalEnd() {
         end();
         if (timingHook) timingHook(name, start, mach_absolute_time());
@@ -57,13 +60,16 @@ inline void intervalEnded(const char *name, uint64_t start) {
         os_signpost_interval_begin(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal); \
         (start) = mapview::intervalStart();                                               \
     } while (0)
+/// The end of an interval MAP_INTERVAL_BEGIN began, with its name and the `start` it set: its signpost, then the timing hook.
 #define MAP_INTERVAL_END(literal, start)                                                  \
     do {                                                                                  \
         os_signpost_interval_end(mapview::signposts(), OS_SIGNPOST_ID_EXCLUSIVE, literal);  \
         mapview::intervalEnded(literal, start);                                           \
     } while (0)
 
+/// Pastes two tokens (MAP_INTERVAL_JOIN's step, so that its arguments are expanded first).
 #define MAP_INTERVAL_JOIN2(a, b) a##b
+/// Pastes two tokens, expanded: MAP_INTERVAL's variable named for its line, so several in one scope don't clash.
 #define MAP_INTERVAL_JOIN(a, b) MAP_INTERVAL_JOIN2(a, b)
 /// An interval named `literal` from here to the end of the enclosing scope. The name is a string literal, as os_signpost's macros
 /// need (os/signpost.h); intervals of one name never overlap (the main thread), so they share OS_SIGNPOST_ID_EXCLUSIVE.
