@@ -1,4 +1,12 @@
-// Sort and Organize: the records by any fields, and each record's fields in any order (logtools::cmdOrganize).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Sort and Organize: the records sorted by up to three fields, and each record's fields put in any order, in one undo step
+// (logtools::cmdOrganize, openOrganize: see LogTools.h). Data is copied byte for byte.
+//
+// Settings:    organizeSort ("FIELD:a,FIELD:d", the keys in order), organizeFields (a comma list), organizeDo ("sort",
+//              "fields", "sortfields" or ""): stored keys and formats, never changed.
+// Identifiers: organize.window (its frame is kept under it).
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
@@ -28,6 +36,9 @@ static struct {
     std::map<std::string, size_t> uses;  // records using each field
 } org;
 
+#pragma mark - The choices
+
+// A comma list's items, empty ones left out.
 static std::vector<std::string> splitList(const std::string &list) {
     std::vector<std::string> out;
     std::string item;
@@ -53,6 +64,7 @@ static std::vector<std::string> orgFieldOrder(const std::vector<std::string> &pr
     return out;
 }
 
+// The sort keys typed, trimmed and upper case, empty ones left out.
 static std::vector<adif::SortKey> orgKeys() {
     std::vector<adif::SortKey> keys;
     for (size_t i = 0; i < kSortKeys; ++i) {
@@ -85,6 +97,8 @@ static void orgStatus() {
     [org.w.pane setStatus:ADIFString(st) severity:-1];
     org.apply.enabled = (sort && !keys.empty()) || fields;
 }
+
+#pragma mark - The table of fields
 
 static void orgShow(const std::vector<std::string> &select) {
     std::vector<std::vector<std::string>> rows;
@@ -143,6 +157,8 @@ static void orgMove(int step) {
     orgStatus();
 }
 
+#pragma mark - Applying
+
 static void orgApply() {
     try {
         NppHandle h = scintilla();
@@ -190,7 +206,8 @@ static void orgApply() {
         // The sort keys and field order are names, not places: worked out from the log as it is, in this turn, never stale.
         if (!adifhost::apply(h, v, {adif::TextEdit{0, text.size(), merged}})) return;
         std::string st;
-        if (moved) st += trf("Sorted {records} by {keys}.", {{"records", plural(adif::recordCount(r.model), "record")}, {"keys", orgKeysText(keys)}}) + " ";
+        if (moved)
+            st += trf("Sorted {records} by {keys}.", {{"records", plural(adif::recordCount(r.model), "record")}, {"keys", orgKeysText(keys)}}) + " ";
         if (edited) st += trf("Put the fields of {records} in order.", {{"records", plural(edited, "record")}}) + " ";
         if (skipped)
             st += trf("{records} with a wrong length or text between fields left as they were.", {{"records", plural(skipped, "record")}}) + " ";
@@ -207,13 +224,16 @@ void orgDocumentChanged() {
 
 }  // namespace logtools::internal
 
+#pragma mark - The window
+
 namespace logtools {
 
-// Open the window. With `seeded`, the sort keys and field order come from the
-// arguments (the Log Table's), else from the last time.
+// Unseeded, the keys, the field order and what to do are those kept when Apply was last pressed (QSO_DATE then TIME_ON,
+// sorting only, the first time); seeded, both boxes are ticked, but Sort when no key is given.
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields) {
     if (!org.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Sort and Organize" identifier:@"organize.window" size:NSMakeSize(760, 600) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Sort and Organize" identifier:@"organize.window"
+                                                             size:NSMakeSize(760, 600) headline:NO];
         org.w = w;
         org.doSort = ADIFCheckbox(@"Sort the records by:", YES);
         for (size_t i = 0; i < kSortKeys; ++i) {
@@ -224,7 +244,7 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
             ADIFOnAction(org.dir[i], ^{ orgStatus(); });
             ui::observe(NSControlTextDidChangeNotification, org.key[i], nil, ^(NSNotification *n) { orgStatus(); });
         }
-        // The usual order in one click (the old Sort Records by Date and Time).
+        // The usual order in one click: QSO_DATE, then TIME_ON.
         NSButton *byTime = [NSButton buttonWithTitle:T(@"Date and Time") target:nil action:nil];
         byTime.toolTip = T(@"Sort by QSO_DATE, then TIME_ON");
         ADIFOnAction(byTime, ^{

@@ -1,4 +1,10 @@
-// Import CSV: QSOs from a spreadsheet's CSV file, added to the log (logtools::cmdImportCsv).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Import CSV: QSOs from a spreadsheet's CSV file, previewed in its task window, then added to the log in one undo step
+// (logtools::cmdImportCsv: see LogTools.h). The file is read by adif::importCsv (src/core/adif_formats.h).
+//
+// Identifiers: import.csv.window (its frame is kept under it).
 #import "Tools/LogTools.h"
 #import "Tools/Families.h"
 #import "Foundation/L10n.h"
@@ -24,6 +30,7 @@ static struct {
     intptr_t buffer = 0;
 } csvIn;
 
+// The file chosen, read again: its rows in the table (orange where the validator will mark them) and the columns used.
 static void csvPlan() {
     if (!csvIn.w) return;
     csvIn.add.enabled = NO;
@@ -74,6 +81,7 @@ static void csvPlan() {
     }
 }
 
+// The rows added at the log's end, in its layout (a new log's header first when it is blank), sorted when asked.
 static void csvAdd() {
     try {
         NppHandle h = scintilla();
@@ -130,7 +138,8 @@ namespace logtools {
 
 void cmdImportCsv() {
     if (!csvIn.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Import CSV" identifier:@"import.csv.window" size:NSMakeSize(860, 520) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Import CSV" identifier:@"import.csv.window"
+                                                             size:NSMakeSize(860, 520) headline:NO];
         csvIn.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, families::kImportCsv) ]];
         csvIn.from = ADIFLabel(@"");

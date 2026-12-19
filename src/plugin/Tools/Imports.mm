@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Import from a site: see Imports.h. Its parts: the account, the download planned against the log, downloading and applying
+// the ticked rows, the window, and the commands.
 #import "Tools/Imports.h"
 #import "Foundation/L10n.h"
 #import "Tools/Uploads.h"
@@ -18,6 +23,8 @@
 using namespace adifhost;
 
 namespace {
+
+#pragma mark - The account
 
 enum { kColAction, kColCall, kColDate, kColTime, kColBand, kColMode, kColConfirmed, kColRecord, kColChanges };
 
@@ -72,7 +79,8 @@ NSString *accountLine(adif::ImportSite s) {
         return T(@"DxQSO station and vendor tokens saved in your Keychain");
     }
     if (s == adif::ImportSite::EqslInfo)
-        return hasAccount(s) ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)") : T(@"No eQSL.info API key yet: add it in Settings.");
+        return hasAccount(s) ? T(@"eQSL.info API key saved in your Keychain (it is not eQSL.cc)")
+                             : T(@"No eQSL.info API key yet: add it in Settings.");
     ADIFSource src = accountSource(s);
     const integrations::Integration *in = integrations::forLegacySource((int)src);
     if (!in || !integrations::usableLabel(in->id))
@@ -81,6 +89,8 @@ NSString *accountLine(adif::ImportSite s) {
     // Its first account's name; the service's when only accounts labelled by a log's callsign are saved.
     return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), integrations::savedUser(*in, nil) ?: ADIFSourceName(src)];
 }
+
+#pragma mark - The plan
 
 // The log's first and last QSO_DATE, or false when it has none.
 bool logDates(const adif::LintResult &r, std::string_view text, std::string *lo, std::string *hi) {
@@ -192,9 +202,11 @@ void plan(Import &u, bool keepTicks, bool announce = false) {
             u.rowItem.push_back(k);
         }
         [u.w.pane.table setRows:rows severities:sev keys:keys ticks:ticks keepTicks:keepTicks];
-        std::string from = u.from.empty() ? trf("{qsos} downloaded from {site}", {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)}})
+        std::string from = u.from.empty() ? trf("{qsos} downloaded from {site}",
+                                                {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)}})
                                           : trf("{qsos} downloaded from {site} from {from} to {to}",
-                                                {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)}, {"from", dashed(u.from)}, {"to", dashed(u.to)}});
+                                                {{"qsos", plural(u.qsos.size(), "QSO")}, {"site", adif::importSiteName(u.site)},
+                                                 {"from", dashed(u.from)}, {"to", dashed(u.to)}});
         std::string st = from + ": " +
                          trf("{add} to add, {update} to update, {n} already in the log with nothing to add",
                              {{"add", plural(add, "QSO")}, {"update", plural(update, "record")}, {"n", std::to_string(inLog)}}) +
@@ -208,6 +220,8 @@ void plan(Import &u, bool keepTicks, bool announce = false) {
     updateApplyButton(u);
 }
 
+#pragma mark - Downloading and applying
+
 void setRunning(Import &u, bool running) {
     u.running = running;
     u.download.enabled = !running;
@@ -218,7 +232,8 @@ void setRunning(Import &u, bool running) {
 void startDownload(Import &u) {
     if (u.running) return;
     if (!hasAccount(u.site)) {
-        [u.w.pane setStatus:TF(@"No {site} account yet. Add it in Settings, then press Download.", @{@"site" : ADIFString(adif::importSiteName(u.site))})
+        [u.w.pane setStatus:TF(@"No {site} account yet. Add it in Settings, then press Download.",
+                               @{@"site" : ADIFString(adif::importSiteName(u.site))})
                    severity:2];
         return;
     }
@@ -334,7 +349,8 @@ void applyImport(Import &u) {
         }
         std::string st = trf(note.empty() ? "Added {qsos} and updated {records} from {site} (one undo step)."
                                           : "Added {qsos} and updated {records} from {site}, sorted by date and time (one undo step).",
-                             {{"qsos", plural(adds.size(), "QSO")}, {"records", plural(updated.size(), "record")}, {"site", adif::importSiteName(u.site)}});
+                             {{"qsos", plural(adds.size(), "QSO")}, {"records", plural(updated.size(), "record")},
+                              {"site", adif::importSiteName(u.site)}});
         u.downloaded = false;  // applied: download again to compare afresh
         u.qsos.clear();
         plan(u, false);
@@ -344,6 +360,8 @@ void applyImport(Import &u) {
         [u.w.pane setStatus:@"Something went wrong applying the import." severity:2];
     }
 }
+
+#pragma mark - The window
 
 void openImport(adif::ImportSite s) {
     Import &u = imp(s);
@@ -357,7 +375,8 @@ void openImport(adif::ImportSite s) {
                                                              size:NSMakeSize(900, 560) headline:NO];
         u.w = w;
         Import *pu = &u;
-        [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];  // the popup's first members are the sites
+        // The popup's first members are the sites, in ImportSite's order.
+        [w.pane addOptionRow:@[ ADIFLabel(@"Import from:"), families::popup(families::kImport, (NSInteger)s) ]];
         u.account = ADIFLabel(@"");
         u.account.lineBreakMode = NSLineBreakByTruncatingTail;
         NSButton *settings = [NSButton buttonWithTitle:T(@"Settings…") target:nil action:nil];
@@ -388,15 +407,16 @@ void openImport(adif::ImportSite s) {
         u.apply = [w.pane addButton:@"Apply Changes" trailing:YES action:^{ applyImport(*pu); }];
         [w.pane setDefaultButton:u.download];
         w.pane.table.onTicksChanged = ^{ updateApplyButton(*pu); };
-        [w.pane setStatus:ADIFString(s == adif::ImportSite::EqslInfo
-                                         ? tr("Download your QSOs from eQSL.info: QSOs this log lacks are added, and the ones it has are marked as on "
-                                              "eQSL.info. Nothing changes until you press Apply.")
-                                     : s == adif::ImportSite::DxQSO
-                                         ? tr("Download your QSOs from DxQSO: QSOs this log lacks are added, and the ones it has are marked as in "
-                                              "DxQSO. DxQSO sends your whole log; only the dates asked for are kept. Nothing changes until you press Apply.")
-                                         : trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's "
-                                               "confirmation. Nothing changes until you press Apply.",
-                                               {{"site", adif::importSiteName(s)}}))
+        [w.pane setStatus:ADIFString(
+                              s == adif::ImportSite::EqslInfo
+                                  ? tr("Download your QSOs from eQSL.info: QSOs this log lacks are added, and the ones it has are marked as on "
+                                       "eQSL.info. Nothing changes until you press Apply.")
+                              : s == adif::ImportSite::DxQSO
+                                  ? tr("Download your QSOs from DxQSO: QSOs this log lacks are added, and the ones it has are marked as in "
+                                       "DxQSO. DxQSO sends your whole log; only the dates asked for are kept. Nothing changes until you press Apply.")
+                                  : trf("Download your QSOs from {site}: QSOs this log lacks are added, and the ones it has gain the site's "
+                                        "confirmation. Nothing changes until you press Apply.",
+                                        {{"site", adif::importSiteName(s)}}))
               severity:-1];
         setRunning(u, false);
     }
@@ -405,6 +425,8 @@ void openImport(adif::ImportSite s) {
 }
 
 }  // namespace
+
+#pragma mark - The commands
 
 namespace imports {
 

@@ -1,5 +1,8 @@
-// Start Activation: its task window, starting an activation (a program's references, a profile, a new log) and finishing it
-// (Check Log and the export). The running activation is Services/Station's.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Start Activation: see StartActivation.h. Its parts: what the window shows, starting an activation (a program's
+// references, a profile, a new log or the open one), finishing it (Check Log and the export), and the window.
 #import "Tools/StartActivation.h"
 #import "Foundation/L10n.h"
 
@@ -25,6 +28,8 @@ using namespace station;
 namespace startactivation {
 namespace {
 
+#pragma mark - What the window shows
+
 struct Starter {
     ADIFTaskWindow *w = nil;
     NSPopUpButton *program = nil, *profile = nil, *target = nil;
@@ -37,6 +42,7 @@ adif::Program chosenProgram() {
     return i == 1 ? adif::Program::WWFF : i == 2 ? adif::Program::SOTA : adif::Program::POTA;
 }
 
+// The folder new activation logs go in: the one chosen, else the logs folder, else ~/Documents.
 std::string activationFolder() {
     std::string f = settings::activationFolder.get();
     if (f.empty()) f = settings::logsFolder.get();
@@ -44,6 +50,7 @@ std::string activationFolder() {
     return f;
 }
 
+// The callsign a new log is named for: the profile's STATION_CALLSIGN (index 0 is Your Station), else the one in Settings.
 std::string callFor(NSInteger profileIndex) {
     std::vector<adif::StationProfile> list = profiles();
     if (profileIndex >= 1 && (size_t)profileIndex <= list.size()) {
@@ -53,7 +60,7 @@ std::string callFor(NSInteger profileIndex) {
     return settings::stationCall.get();
 }
 
-// Refresh the window: what was typed, the file it would start, and the references' history.
+// The window made again: the profiles, the file it would start, each reference's line from your logs, and the status.
 void starterShow() {
     if (!st.w) return;
     [st.w.pane setTarget:TF(@"Open log: {name}", @{@"name" : ADIFString(documentName())})];
@@ -91,6 +98,8 @@ void starterShow() {
         status += " " + tr("No callsign yet: add it in Settings (Your Station) or a profile."), severity = 1;
     [st.w.pane setStatus:ADIFString(status) severity:severity];
 }
+
+#pragma mark - Starting and finishing
 
 void startActivation() {
     adif::Program p = chosenProgram();
@@ -144,7 +153,8 @@ void finishActivation() {
     if (!a.active) return;
     std::string log = settings::activationLog.get();
     if (!log.empty() && log != path()) {
-        [st.w.pane setStatus:ADIFString(trf("Switch to the activation's log ({file}) first, then Finish.", {{"file", ADIFStd(ADIFString(log).lastPathComponent)}}))
+        [st.w.pane setStatus:ADIFString(trf("Switch to the activation's log ({file}) first, then Finish.",
+                                            {{"file", ADIFStd(ADIFString(log).lastPathComponent)}}))
                 severity:2];
         return;
     }
@@ -155,20 +165,24 @@ void finishActivation() {
     std::string next = a.program == adif::Program::POTA ? tr("upload each park's file on pota.app (My Log Uploads)")
                        : a.program == adif::Program::WWFF ? tr("send the file to your national WWFF log manager")
                                                           : tr("upload the file to the SOTA database");
-    [st.w.pane setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload… sends the QSOs "
-                                        "to QRZ.com, LoTW, Club Log or eQSL.",
-                                        {{"refs", ADIFJoined(a.refs, ", ")}, {"next", next}}))
-            severity:3];
+    [st.w.pane
+        setStatus:ADIFString(trf("Finished {refs}. Repair anything Check Log lists, save the files in Export, then {next}. Upload… sends the QSOs "
+                                 "to QRZ.com, LoTW, Club Log or eQSL.",
+                                 {{"refs", ADIFJoined(a.refs, ", ")}, {"next", next}}))
+         severity:3];
     starterShow();
     st.pota.hidden = a.program != adif::Program::POTA;
 }
 
 }  // namespace
 
+#pragma mark - The window
+
 void cmdStartActivation() {
     console::openActivation();
     if (!st.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" identifier:@"startactivation.window" size:NSMakeSize(760, 460) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" identifier:@"startactivation.window"
+                                                             size:NSMakeSize(760, 460) headline:NO];
         st.w = w;
         st.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string last = settings::activationProgram.get();

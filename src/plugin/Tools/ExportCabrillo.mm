@@ -1,4 +1,10 @@
-// Export Cabrillo: the log as a contest's Cabrillo file (logtools::cmdExportCabrillo).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Export Cabrillo: the log as a contest's Cabrillo file, shown in its task window as the options change, then saved
+// (logtools::cmdExportCabrillo: see LogTools.h). The file is made by adif::toCabrillo (src/core/adif_formats.h).
+//
+// Identifiers: export.cabrillo.window (its frame is kept under it).
 #import "Tools/LogTools.h"
 #import "Tools/Families.h"
 #import "Foundation/L10n.h"
@@ -27,6 +33,7 @@ static struct {
     adif::CabrilloLog log;
 } cab;
 
+// The file made again from the log and the options, shown in the pane, with what it lacks in the status line.
 static void cabPlan() {
     if (!cab.w) return;
     try {
@@ -50,7 +57,8 @@ static void cabPlan() {
         [cab.w.pane setText:ADIFString(cab.log.text)];
         std::string st = plural(cab.log.qsos, "QSO line");
         if (cab.log.incomplete) st += "; " + trf("{lines} show - for a missing report or exchange", {{"lines", plural(cab.log.incomplete, "line")}});
-        if (cab.log.skipped) st += "; " + trf("{records} left out (no CALL, date, time, band or mode)", {{"records", plural(cab.log.skipped, "record")}});
+        if (cab.log.skipped)
+            st += "; " + trf("{records} left out (no CALL, date, time, band or mode)", {{"records", plural(cab.log.skipped, "record")}});
         st += ". " + tr("The sent and received exchange come from STX_STRING or STX and SRX_STRING or SRX: check the contest's own Cabrillo "
                         "template before you submit.");
         [cab.w.pane setStatus:ADIFString(st) severity:cab.log.incomplete || cab.log.skipped ? 1 : -1];
@@ -68,7 +76,8 @@ void cmdExportCabrillo() {
         const adif::LintResult &r = lint(h);
         std::vector<adif::Record> recs = adif::records(adifhost::text(h), r.model);
         if (!cab.w) {
-            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Cabrillo" identifier:@"export.cabrillo.window" size:NSMakeSize(900, 600) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Export Cabrillo" identifier:@"export.cabrillo.window"
+                                                                 size:NSMakeSize(900, 600) headline:NO];
             cab.w = w;
             [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportCabrillo) ]];
             cab.contest = ADIFComboBox(@[], 220);
@@ -79,7 +88,8 @@ void cmdExportCabrillo() {
             cab.power = ADIFPopup(@[ @"(power)", @"HIGH", @"LOW", @"QRP" ]);
             cab.grid = ADIFTextField(@"grid", 80);
             cab.location = ADIFTextField(@"ARRL section or DX", 130);
-            [w.pane addOptionRow:@[ ADIFLabel(@"Category:"), cab.op, cab.power, ADIFLabel(@"Grid:"), cab.grid, ADIFLabel(@"Location:"), cab.location ]];
+            [w.pane addOptionRow:@[ ADIFLabel(@"Category:"), cab.op, cab.power, ADIFLabel(@"Grid:"), cab.grid, ADIFLabel(@"Location:"),
+                                    cab.location ]];
             for (NSControl *c in @[ cab.op, cab.power, cab.contest ]) ADIFOnAction(c, ^{ cabPlan(); });
             ui::observe(NSControlTextDidChangeNotification, nil, nil, ^(NSNotification *n) {
                 NSView *v = n.object;
@@ -87,7 +97,7 @@ void cmdExportCabrillo() {
             });
             [w.pane addButton:@"Save…" trailing:YES action:^{
                 std::string name = stem(path().empty() ? std::string("log") : documentName()) + ".log";
-                std::string text = cab.log.text;  // now: the log may change while the panel is up
+                std::string text = cab.log.text;  // as shown at the click: the log may change while the save panel is up
                 const size_t qsos = cab.log.qsos;
                 chooseSave(cab.w.window, ADIFString(name), @[ @"log", @"cbr" ], ^(const std::string &dest) {
                     if (dest.empty()) return;

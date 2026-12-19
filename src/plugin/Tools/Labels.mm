@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Print QSL Labels: see Labels.h. Its parts: the labels made from the log, the PDF, Mark as Sent, and the window.
 #import "Tools/Labels.h"
 #import "Foundation/L10n.h"
 
@@ -20,6 +24,8 @@ using namespace adifhost;
 namespace labels {
 namespace {
 
+#pragma mark - The labels
+
 struct {
     ADIFTaskWindow *w = nil;
     NSPopUpButton *which = nil, *sheet = nil;
@@ -37,6 +43,7 @@ const adif::LabelSheet &chosenSheet() {
     return all[(size_t)(i >= 0 && (size_t)i < all.size() ? i : 0)];
 }
 
+// The callsign the labels are from: as typed, else the first record's station callsign, else the one in Settings.
 std::string myCall(std::string_view text, const adif::DocModel &m) {
     std::string typed = ADIFStd(lw.from.stringValue);
     if (!typed.empty()) return typed;
@@ -45,6 +52,7 @@ std::string myCall(std::string_view text, const adif::DocModel &m) {
     return settings::stationCall.get();
 }
 
+// The labels made again from the log and the options: the table, the buttons and the status line.
 void plan() {
     if (!lw.w) return;
     try {
@@ -83,18 +91,22 @@ void plan() {
         lw.save.enabled = !lw.labels.empty();
         lw.mark.enabled = !lw.groups.empty();
         lw.mark.title = lw.groups.empty() ? T(@"Mark as Sent") : ADIFString(trf("Mark {qsos} as Sent", {{"qsos", plural(lw.groups.size(), "QSO")}}));
-        std::string st = lw.labels.empty()
-                             ? (lw.which.indexOfSelectedItem == 1 ? tr("No records in the editor selection.")
-                                                                  : tr("No cards to send: no record has QSL_SENT R (requested) or Q (queued)."))
-                             : trf("{labels} for {qsos}, {pages}.", {{"labels", plural(lw.labels.size(), "label")}, {"qsos", plural(lw.groups.size(), "QSO")},
-                                                                    {"pages", plural(pages, "page")}}) +
-                                   " " +
-                                   tr("Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then "
-                                      "sets QSL_SENT Y and QSLSDATE today (one undo step).");
+        std::string st =
+            lw.labels.empty()
+                ? (lw.which.indexOfSelectedItem == 1 ? tr("No records in the editor selection.")
+                                                     : tr("No cards to send: no record has QSL_SENT R (requested) or Q (queued)."))
+                : trf("{labels} for {qsos}, {pages}.",
+                      {{"labels", plural(lw.labels.size(), "label")}, {"qsos", plural(lw.groups.size(), "QSO")},
+                       {"pages", plural(pages, "page")}}) +
+                      " " +
+                      tr("Save PDF… and print it at 100% (no scaling); try a page on plain paper against a sheet first. Mark as Sent then "
+                         "sets QSL_SENT Y and QSLSDATE today (one undo step).");
         [lw.w.pane setStatus:ADIFString(st) severity:lw.labels.empty() ? 1 : -1];
     } catch (...) {
     }
 }
+
+#pragma mark - The PDF
 
 // The labels drawn into a PDF, one sheet per page; `start` skips labels already used on the first sheet.
 bool writePdf(const std::string &path, const adif::LabelSheet &sheet, size_t start, const std::string &me, const std::string &closing,
@@ -188,6 +200,8 @@ void savePdfTo(const std::string &path, const std::string &me) {
     }
 }
 
+#pragma mark - Mark as Sent
+
 void markSent() {
     try {
         NppHandle h = scintilla();
@@ -211,7 +225,8 @@ void markSent() {
             return;
         }
         plan();
-        [lw.w.pane setStatus:ADIFString(trf("Marked {qsos} QSL_SENT Y with today's QSLSDATE (one undo step).", {{"qsos", plural(groups.size(), "QSO")}}))
+        [lw.w.pane setStatus:ADIFString(trf("Marked {qsos} QSL_SENT Y with today's QSLSDATE (one undo step).",
+                                            {{"qsos", plural(groups.size(), "QSO")}}))
                 severity:3];
     } catch (...) {
         [lw.w.pane setStatus:@"Something went wrong marking the QSOs." severity:2];
@@ -220,9 +235,12 @@ void markSent() {
 
 }  // namespace
 
+#pragma mark - The window
+
 void cmdQslLabels() {
     if (!lw.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Print QSL Labels" identifier:@"export.labels.window" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Print QSL Labels" identifier:@"export.labels.window"
+                                                             size:NSMakeSize(860, 480) headline:NO];
         lw.w = w;
         [w.pane addOptionRow:@[ ADIFLabel(@"Export:"), families::popup(families::kExport, families::kExportLabels) ]];
         lw.which = ADIFPopup(@[ @"Cards to send (QSL_SENT R or Q)", @"Records in the editor selection" ]);

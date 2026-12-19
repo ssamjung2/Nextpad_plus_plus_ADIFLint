@@ -1,4 +1,11 @@
-// Log Summary: the log's numbers, as text or as charts (logtools::cmdSummary).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Log Summary: the log's numbers, as text (adif::summaryReport, src/core/adif_tools.h) or as charts (adif::summaryStats,
+// src/core/adif_stats.h, drawn by UI/Charts.h), to copy or to save as a PNG (logtools::cmdSummary: see LogTools.h).
+//
+// Settings:    summaryView ("text" or "charts"; a stored key, never renamed).
+// Identifiers: summary.window (its frame is kept under it), summary.view, summary.charts.
 #import "Tools/LogTools.h"
 #import "UI/Charts.h"
 #import "Services/Country.h"
@@ -29,6 +36,7 @@ static struct {
 
 static bool summaryCharts() { return summary.view.selectedSegment == 1; }
 
+// The text or the charts made again from the log, with a warning when the log has errors.
 static void summaryRefresh() {
     if (!summary.w) return;
     try {
@@ -91,11 +99,12 @@ void cmdSummary() {
         summary.exportPng = [w.pane addButton:@"Export PNG…" trailing:NO action:^{
             std::string base = documentName();
             if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
-            NSData *png = [summary.charts pngData];  // now: the charts may be drawn again while the panel is up
+            NSData *png = [summary.charts pngData];  // taken at the click: the charts may be drawn again while the save panel is up
             chooseSave(summary.w.window, ADIFString(base + " summary.png"), @[ @"png" ], ^(const std::string &path) {
                 if (path.empty()) return;
                 bool ok = [png writeToFile:ADIFString(path) atomically:YES];
-                [summary.w.pane setStatus:ok ? TF(@"Saved {file}.", @{@"file" : ADIFString(path).lastPathComponent}) : T(@"Could not save the charts.")
+                [summary.w.pane setStatus:ok ? TF(@"Saved {file}.", @{@"file" : ADIFString(path).lastPathComponent})
+                                             : T(@"Could not save the charts.")
                                  severity:ok ? -1 : 2];
             });
         }];

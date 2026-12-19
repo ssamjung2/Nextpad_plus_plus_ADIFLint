@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The families of task windows: see Families.h. Its parts: each family's members, opening one in another's place, and the
+// popup.
 #import "Tools/Families.h"
 
 #import "Tools/Imports.h"
@@ -18,7 +23,7 @@ struct Member {
     NSString *label;       // in the popup
     NSString *identifier;  // the window's: found by it, as its title is in the language it was made in
     void (*open)();        // shows the window
-    bool remember = true;  // Import... opens it next time (not a window without the family popup)
+    bool remember = true;  // once chosen, the one its family's menu item opens next (not a window without the family popup)
 };
 
 const Member kImports[] = {
@@ -71,7 +76,8 @@ NSWindow *windowIdentified(NSString *identifier) {
     return nil;
 }
 
-// Open member `index`; with `from`, hiding it: where it was left, or in its place (same top-left corner) when it never was.
+// Opens member `index` (the first when out of range); with `from`, hides `from`, the member opening where it was left, or in
+// `from`'s place (the same top left corner) when it never was.
 void open(Family f, NSInteger index, NSWindow *from) {
     size_t n = 0;
     const Member *m = members(f, &n);

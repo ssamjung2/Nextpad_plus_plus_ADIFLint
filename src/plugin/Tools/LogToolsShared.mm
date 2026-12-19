@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The log tools' shared helpers: see Tools/LogToolsInternal.h.
 #import "Tools/LogToolsInternal.h"
 #import "Foundation/PluginHost.h"
@@ -22,7 +25,8 @@ std::vector<int> allRecords(const adif::DocModel &m) {
     return out;
 }
 
-// Records touching the editor selection; the record at the caret when nothing is selected.
+// An empty selection touches the record whose span holds the caret, its ends included; a selection, every record it
+// overlaps.
 std::vector<int> selectionRecords(NppHandle h, const adif::DocModel &m) {
     size_t b = (size_t)sci(h, SCI_GETSELECTIONSTART), e = (size_t)sci(h, SCI_GETSELECTIONEND);
     std::vector<int> out;
@@ -44,7 +48,6 @@ NSArray<NSString *> *nsList(const std::vector<std::string> &v) {
     return a;
 }
 
-// Field names for a field chooser: the log's own fields first, then every QSO field.
 std::vector<std::string> fieldChoices(std::string_view text, const adif::DocModel &m) {
     std::vector<std::string> out;
     std::set<std::string> seen;

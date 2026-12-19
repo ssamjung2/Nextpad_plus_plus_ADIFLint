@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Edit Scripts: see Scripts.h. Its parts: how a script's styles and modes read in the list, and the window (its list, its
+// fields, the preview and its buttons).
 #import "Tools/Scripts.h"
 
 #import "Services/AidScripts.h"
@@ -19,6 +24,8 @@ using aidscripts::all, aidscripts::save, aidscripts::textOf, aidscripts::titleOf
 
 namespace {
 
+#pragma mark - How a script reads in the list
+
 const adif::styles::OperatingStyle kStyles[] = {adif::styles::OperatingStyle::Social, adif::styles::OperatingStyle::Chasing,
                                                adif::styles::OperatingStyle::Contest, adif::styles::OperatingStyle::Portable};
 
@@ -36,7 +43,7 @@ std::string modesText(unsigned modes) {
     return out.empty() ? tr("none") : out;
 }
 
-// ── Edit Scripts ──
+#pragma mark - The window
 
 struct {
     ADIFTaskWindow *w = nil;
@@ -98,7 +105,8 @@ void fillFields() {
     ed.name.stringValue = s ? ADIFString(titleOf(*s)) : @"";
     ed.text.stringValue = s ? ADIFString(textOf(*s)) : @"";
     [ed.when selectItemAtIndex:s && s->before ? 1 : 0];
-    for (size_t i = 0; i < 4; ++i) ed.styles[i].state = s && (s->styles & adif::aids::styleBit(kStyles[i])) ? NSControlStateValueOn : NSControlStateValueOff;
+    for (size_t i = 0; i < 4; ++i)
+        ed.styles[i].state = s && (s->styles & adif::aids::styleBit(kStyles[i])) ? NSControlStateValueOn : NSControlStateValueOff;
     for (NSUInteger i = 0; i < ed.modes.count; ++i)
         ed.modes[i].state = s && (s->modes & sc::modeBit((sc::ModeGroup)i)) ? NSControlStateValueOn : NSControlStateValueOff;
     preview(nil);
@@ -168,7 +176,8 @@ void make() {
     ed.insert.menu.autoenablesItems = NO;
     for (const sc::Variable &v : sc::variables()) {
         NSString *token = [NSString stringWithFormat:@"{%s}", v.name];
-        NSMenuItem *mi = [ed.insert.menu addItemWithTitle:[NSString stringWithFormat:@"%@  %@", token, T(ADIFString(v.what))] action:nil keyEquivalent:@""];
+        NSMenuItem *mi = [ed.insert.menu addItemWithTitle:[NSString stringWithFormat:@"%@  %@", token, T(ADIFString(v.what))]
+                                                   action:nil keyEquivalent:@""];
         ADIFBlockMenuItem(mi, ^{
             // At the caret while it is being typed in, else at its end.
             NSText *editor = ed.text.currentEditor;
@@ -188,8 +197,8 @@ void make() {
     }
     ADIFOnAction(ed.when, ^{ apply(); });
     ui::observe(NSControlTextDidChangeNotification, ed.text, nil, ^(NSNotification *) { preview(ed.text.stringValue); });
-    [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150}, {"when", "When", 120},
-                                                            {"text", "Text", 420}}
+    [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150},
+                                                            {"when", "When", 120}, {"text", "Text", 420}}
         checkboxes:YES
           sortable:NO];
     w.pane.table.onSelectionChanged = ^{ fillFields(); };

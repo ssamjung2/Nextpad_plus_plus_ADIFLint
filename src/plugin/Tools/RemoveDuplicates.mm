@@ -1,4 +1,11 @@
-// Remove Duplicates: the QSOs logged more than once, and the record each keeps (logtools::cmdRemoveDuplicates).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Remove Duplicates: the QSOs logged more than once (the same CALL, band and mode, starting within the minutes given), the
+// record each keeps, and the others removed in one undo step (logtools::cmdRemoveDuplicates: see LogTools.h). The sets are
+// found by adif::findDuplicates (src/core/adif_tools.h).
+//
+// Identifiers: duplicates.window (its frame is kept under it).
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
@@ -27,6 +34,7 @@ static struct {
     Version planned;  // the log the duplicates were found in: Remove writes nothing into any other, or into it changed
 } dupes;
 
+// The options from the minutes typed, 0 to 1440.
 static adif::DupeOptions dupeOptions(NSTextField *f) {
     adif::DupeOptions o;
     long v = parseLong(f);
@@ -34,6 +42,7 @@ static adif::DupeOptions dupeOptions(NSTextField *f) {
     return o;
 }
 
+// The list emptied; `why` said only when it had duplicates in it.
 static void dupesClear(NSString *why) {
     if (!dupes.w) return;
     bool had = dupes.found > 0;
@@ -52,6 +61,7 @@ void dupesDocumentChanged() {
     dupesClear(N(@"The log changed. Find Duplicates again."));
 }
 
+// The duplicates found in the log as it is, listed with each set's record kept, those removed and the fields the kept one gains.
 static void dupesFind() {
     try {
         NppHandle h = scintilla();
@@ -107,6 +117,8 @@ static void dupesFindAgain() {
     [dupes.w.pane setNotWritten:ADIFString(notWrittenListChanged())];
 }
 
+// The ticked sets removed, found again in the log as it is first. With the copy box ticked, each kept record gains the fields
+// only its removed ones have, and one that gains QSO data is marked as changed since any upload.
 static void dupesRemove() {
     try {
         if (!dupes.found) return;
@@ -164,15 +176,16 @@ namespace logtools {
 
 void cmdRemoveDuplicates() {
     if (!dupes.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Remove Duplicates" identifier:@"duplicates.window" size:NSMakeSize(860, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Remove Duplicates" identifier:@"duplicates.window"
+                                                             size:NSMakeSize(860, 480) headline:NO];
         dupes.w = w;
         dupes.window = ADIFTextField(@"2", 44);
         dupes.window.stringValue = @"2";
         [w.pane addOptionRow:@[ ADIFLabel(@"Same CALL, band and mode, starting within"), dupes.window, ADIFLabel(@"minutes") ]];
         dupes.fill = ADIFCheckbox(@"Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept", YES);
         [w.pane addOptionRow:@[ dupes.fill ]];
-        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90}, {"date", "Date", 84},
-                                  {"time", "Time", 64}, {"band", "Band", 50}, {"mode", "Mode", 60}, {"adds", "Adds", 200}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"keep", "Keep", 50}, {"remove", "Remove", 80}, {"call", "Call", 90},
+                                  {"date", "Date", 84}, {"time", "Time", 64}, {"band", "Band", 50}, {"mode", "Mode", 60}, {"adds", "Adds", 200}}
             checkboxes:YES
               sortable:NO];
         dupes.find = [w.pane addButton:@"Find Duplicates" trailing:NO action:^{ dupesFind(); }];
