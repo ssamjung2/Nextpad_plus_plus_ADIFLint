@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Spots: see adif_spots.h. Its parts: the sources' names and places, band activity and the Map's filters, the running
+// list, spots as QSO fields and as shown, the DX cluster, PSKReporter's reports, query and live feed, WSJT-X, ClubsOTA,
+// times and signal reports, posting to a DX cluster, and comments and labels.
 #include "adif_spots.h"
 
 #include "adif_edit.h"
@@ -25,6 +31,8 @@
 namespace adif {
 using i18n::tr;
 
+// MARK: - Helpers
+
 namespace {
 
 std::string upper(std::string_view s) {
@@ -41,6 +49,8 @@ std::string trimmed(std::string_view s) {
 }
 
 }  // namespace
+
+// MARK: - Sources and places
 
 const char *spotSourceName(SpotSource s) {
     switch (s) {
@@ -122,6 +132,8 @@ MapQso spotQso(const Spot &s, const CountryTable *countries) {
     return q;
 }
 
+// MARK: - Band activity and the Map's filters
+
 std::vector<BandActivity> bandActivity(const std::vector<Spot> &spots, bool hasHome, double homeLat, double homeLon, double nearKm,
                                        const CountryTable *countries) {
     struct Tally {
@@ -141,7 +153,8 @@ std::vector<BandActivity> bandActivity(const std::vector<Spot> &spots, bool hasH
         t.stations.insert(station);
         t.newest = std::max(t.newest, s.epoch);
         CountryInfo info;
-        if (countries && !countries->empty() && countries->lookup(station, &info) && !info.continent.empty()) t.continents[info.continent].insert(station);
+        if (countries && !countries->empty() && countries->lookup(station, &info) && !info.continent.empty())
+            t.continents[info.continent].insert(station);
         if (s.spotter.empty()) continue;
         std::string by = spotterCall(s.spotter);
         t.spotters.insert(by);
@@ -185,6 +198,8 @@ bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const Countr
     return placeMatches(f.map, spotQso(s, countries), parks);
 }
 
+// MARK: - The running list
+
 void SpotList::add(Spot s) {
     auto it = std::find_if(spots_.begin(), spots_.end(), [&](const Spot &x) { return x.source == s.source && x.key == s.key; });
     if (it != spots_.end()) spots_.erase(it);
@@ -216,6 +231,8 @@ void SpotList::clear(SpotSource source) {
 void SpotList::trim() {
     if (spots_.size() > limit_) spots_.resize(limit_);
 }
+
+// MARK: - Spots as QSO fields and as shown
 
 std::vector<std::pair<std::string, std::string>> spotQsoFields(const Spot &s) {
     switch (s.source) {
@@ -271,6 +288,8 @@ std::string spotTime(long long epoch) {
     std::snprintf(buf, sizeof buf, "%02d:%02d", tm.tm_hour, tm.tm_min);
     return buf;
 }
+
+// MARK: - DX cluster
 
 void TelnetLines::feed(std::string_view bytes, std::vector<std::string> *lines, std::string *reply) {
     // RFC 854: IAC 255; WILL 251, WONT 252, DO 253, DONT 254 take an option byte; SB 250 starts a
@@ -454,6 +473,8 @@ ClusterPrompt clusterPrompt(std::string_view text) {
     return ClusterPrompt::None;
 }
 
+// MARK: - PSKReporter's reports
+
 namespace {
 
 // The attributes of one tag's text (after its name, before ">"): name="value", name='value' or
@@ -489,7 +510,8 @@ std::map<std::string, std::string> tagAttributes(std::string_view t) {
         std::string decoded;
         for (size_t k = 0; k < value.size(); ++k) {
             if (value[k] == '&') {
-                static const std::pair<const char *, char> kEnts[] = {{"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}};
+                static const std::pair<const char *, char> kEnts[] = {{"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'},
+                                                                      {"&quot;", '"'}, {"&apos;", '\''}};
                 bool done = false;
                 for (const auto &[ent, ch] : kEnts)
                     if (value.compare(k, std::strlen(ent), ent) == 0) {
@@ -553,6 +575,8 @@ bool parsePskReports(std::string_view xml, std::vector<Spot> *out, std::string *
     }
     return true;
 }
+
+// MARK: - PSKReporter's live feed
 
 std::string mqttConnect(std::string_view clientId, int keepAliveSeconds) {
     std::string id(clientId.substr(0, 64));
@@ -774,6 +798,8 @@ bool parsePskLive(std::string_view payload, Spot *out, std::string_view me) {
     return true;
 }
 
+// MARK: - WSJT-X
+
 namespace {
 
 // Big-endian QDataStream reader for WSJT-X's messages; an overrun makes ok false.
@@ -887,6 +913,8 @@ void WsjtxHeard::feed(std::string_view bytes, long long now, std::vector<Spot> *
     if (out) out->push_back(std::move(sp));
 }
 
+// MARK: - ClubsOTA
+
 bool parseClubsotaSpots(std::string_view text, std::vector<Spot> *out, std::string *why) {
     json::Value root;
     std::string err;
@@ -960,6 +988,8 @@ bool parseClubsotaSpots(std::string_view text, std::vector<Spot> *out, std::stri
     return true;
 }
 
+// MARK: - PSKReporter's query
+
 std::string pskQueryUrl(std::string_view callOrGrid, PskQuery query, long long seconds, std::string_view appcontact) {
     auto encode = [](std::string_view v) {
         std::string o;
@@ -982,6 +1012,8 @@ std::string pskQueryUrl(std::string_view callOrGrid, PskQuery query, long long s
     if (!contact.empty()) url += "&appcontact=" + encode(contact);
     return url;
 }
+
+// MARK: - Times and signal reports
 
 long long spotEpoch(std::string_view utc) {
     std::string t = trimmed(utc);
@@ -1023,8 +1055,10 @@ bool commentReport(std::string_view comment, int *snr) {
     return false;
 }
 
+// MARK: - Posting to a DX cluster
+
 namespace {
-// A callsign's shape: letters, digits and "/", 3 to 20 of them, with a letter and a digit.
+// A callsign's shape: letters, digits and "/" (not first or last), 3 to 20 of them, with a letter and a digit.
 bool callShaped(std::string_view c) {
     if (c.size() < 3 || c.size() > 20 || c.front() == '/' || c.back() == '/') return false;
     bool letter = false, digit = false;
@@ -1075,6 +1109,8 @@ ClusterPostAnswer clusterPostAnswer(std::string_view line, std::string_view myCa
         if (l.find(no) != std::string::npos) return ClusterPostAnswer::Refused;
     return ClusterPostAnswer::None;
 }
+
+// MARK: - Comments and labels
 
 std::string qsoSpotComment(const FieldList &fields) {
     auto get = [&](const char *k) {

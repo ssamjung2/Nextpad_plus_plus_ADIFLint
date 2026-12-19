@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Space weather's parsers: see adif_solar.h. Its parts: reading SWPC's JSON, a parser for each file, the flare class and Kp as
+// written, and the aurora grid.
 #include "adif_solar.h"
 
 #include "adif_json.h"

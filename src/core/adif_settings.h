@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The settings registry: every key ADIFLint.ini keeps, each declared once with its type, its default, its range or values, its
@@ -6,7 +7,8 @@
 // Settings:  every key the plugin keeps in ADIFLint.ini (stored keys: never renamed), each family of keys built at run time, and
 //            the keys only read to move them or only removed.
 // Threading: the store isn't locked: read and write it on the main thread (the plugin's Debug build asserts it through ThreadCheck).
-// See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting"; tools/check_layers.py, which keeps every key here.
+// See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting"; docs/SETTINGS_KEYS.md, every key printed;
+//            tools/check_layers.py, which keeps every key here.
 #pragma once
 
 #include <climits>
@@ -23,37 +25,58 @@ namespace adif::settings {
 
 // MARK: - What a declaration says
 
-/// What a key is for (the Settings plan's section 3.1): a choice made once and kept as a default; the state of a view, adjusted
-/// while working (a pane's size, a filter, a sort, the last thing used); or bookkeeping no one sets (offsets, last times).
-enum class Kind { setting, view, internal };
+/// What a key is for (docs/ADIF-Lint-Settings-Redesign-Plan.md, 3.1).
+enum class Kind {
+    setting,  ///< a choice made once and kept as a default
+    view,     ///< the state of a view, adjusted while working (a pane's size, a filter, a sort, the last thing used)
+    internal  ///< bookkeeping no one sets (offsets, last times)
+};
 
-/// How a key's text reads. A flag is "1" or "0"; a number, a whole one (a time in seconds since 1970 when large); a decimal, a
-/// fraction; a choice, one of a few words; a list, items with a separator; JSON, a document; text, anything.
-enum class Type { flag, number, decimal, choice, list, json, text, record };
+/// How a key's text reads.
+enum class Type {
+    flag,     ///< "1" or "0"
+    number,   ///< a whole number (a time in seconds since 1970 when large)
+    decimal,  ///< a fraction
+    choice,   ///< one of a few words
+    list,     ///< items with a separator
+    json,     ///< a JSON document
+    text,     ///< anything
+    record    ///< several keys under one prefix, which a codec reads and writes together (Record)
+};
 
-/// Where a key stands: read and written; read once to move it elsewhere (then cleared or removed); dropped when the file is
-/// read; or kept only for its stored value, which no code reads (written back as it is).
-enum class State { live, moved, dropped, stored };
+/// Where a key stands.
+enum class State {
+    live,     ///< read and written
+    moved,    ///< read once to move it elsewhere, then cleared or removed
+    dropped,  ///< dropped when the file is read
+    stored    ///< kept only for its stored value, which no code reads (written back as it is)
+};
 
-/// The groups a key is in: what else keeps it, a workflow of the Interactive Map (History, Live, DX Chase, POTA: its own value
-/// each, mapWf), an operating style (Social, Chasing, Contest, Portable: its own value each, mapStyle) or a Quick View you saved (its
-/// values, mapUserViews); and the Reset that puts it back as at first (kept as ""): Map Display's Reset to Defaults, the Map's Clear
-/// (the place filters), More Filters' Clear These Filters (those and the spots' stations and spotters named), the Map list's Reset
-/// Columns (a list kind's entry), Console Layout Options' Reset Tool Windows (where they were left).
+/// The groups a key is in: what else keeps it (a workflow, an operating style, a saved Quick View), and the Reset that puts it back
+/// as at first (kept as "").
 enum Groups : unsigned {
+    /// Kept by nothing but itself.
     kKeptByNone = 0,
+    /// Each workflow of the Interactive Map (History, Live, DX Chase, POTA) keeps its own value (mapWf).
     kKeptByWorkflow = 1u << 0,
+    /// Each operating style (Social, Chasing, Contest, Portable) keeps its own value (mapStyle).
     kKeptByStyle = 1u << 1,
+    /// A Quick View you saved keeps it among its values (mapUserViews).
     kKeptByView = 1u << 2,
+    /// Map Display's Reset to Defaults puts it back.
     kResetByMapDisplay = 1u << 8,
+    /// The Map's Clear (the place filters) puts it back.
     kResetByMapClear = 1u << 9,
+    /// More Filters' Clear These Filters (the place filters, and the spots' stations and spotters named) puts it back.
     kResetByMoreFilters = 1u << 10,
+    /// The Map list's Reset Columns puts a list kind's entry back.
     kResetByListColumns = 1u << 11,
+    /// Console Layout Options' Reset Tool Windows puts it back (where the windows were left).
     kResetByToolWindows = 1u << 12,
 };
 /// The Resets among a declaration's groups.
 inline constexpr unsigned kResets = 0xff00u;
-/// A Reset's name, as the printed registry shows it ("Map Display").
+/// A Reset's name, as the printed registry shows it ("Map Display"); "" for anything but one kResetBy… bit.
 const char *resetName(unsigned reset);
 
 /// The module that means a key, in the interface's words (docs/WINDOWING_ARCHITECTURE.md, 10.1).
@@ -66,23 +89,31 @@ enum class Owner {
 /// An owner's name, as the printed registry shows it ("Interactive Map").
 const char *ownerName(Owner o);
 
-/// How a flag reads: off unless "1"; on when empty or "1" (anything else off); on unless "0" (anything else on). The second and
-/// third differ only for a value the plugin never writes.
-enum class FlagDefault { off, on, onUnless0 };
+/// How a flag reads. `on` and `onUnless0` differ only for a value the plugin never writes.
+enum class FlagDefault {
+    off,       ///< off unless "1"
+    on,        ///< on when empty or "1"; anything else off
+    onUnless0  ///< on unless "0"; anything else on
+};
 
-/// The Settings pages that edit keys (settingspage::all()'s keys, Settings/PageTable.mm).
+/// The Settings pages that edit keys (settingspage::all()'s keys, Settings/PageTable.mm); none: "".
 namespace page {
+/// No page edits it.
 inline constexpr const char *none = "";
+/// Each page, by its key in the page table.
 inline constexpr const char *station = "station", *editor = "editor", *linting = "linting", *general = "general",
                              *accounts = "accounts", *applications = "applications", *sync = "sync", *database = "database",
                              *mapDisplay = "map-display", *referenceData = "data", *spotSources = "spot-sources";
 }  // namespace page
 
-/// The panels (adif_layout.h's ids) and the windows (by name) that edit keys, and the menu.
+/// The panels (adif_layout.h's ids) and the windows (by name) that edit keys, and the menu; none: "".
 namespace panel {
+/// No panel or window edits it.
 inline constexpr const char *none = "";
+/// Each panel, by its id.
 inline constexpr const char *map = "map", *logTable = "logtable", *newQso = "newqso", *activationsSpots = "spots", *staticMap = "contactmap",
                              *aids = "aids", *clocks = "clocks", *syncActivity = "activity", *spotSources = "spotsources", *station = "station";
+/// The menu, the console and each window, by its name.
 inline constexpr const char *menu = "Menu", *menuAndAids = "Menu, Operating Aids", *console = "Operating Console", *recordPanel = "Record Panel",
                              *qsoFields = "QSO Fields",
                              *checkLog = "Check Log", *awards = "Awards", *labels = "QSL Labels", *organize = "Sort and Organize",
@@ -92,32 +123,34 @@ inline constexpr const char *menu = "Menu", *menuAndAids = "Menu, Operating Aids
                              *families = "Import, Export and Upload", *settings = "Settings";
 }  // namespace panel
 
-/// A number's range, both ends kept; unbounded: none.
+/// A number's range, both ends kept.
 struct Range {
-    long long low, high;
+    long long low, high;  ///< the least and the most (low > high: no range)
 };
+/// No range: a number read as it is.
 inline constexpr Range unbounded{1, 0};
 
-/// What every declaration has: the facts the printed registry, the keep-it-so check and the plan's Reset and search read.
+/// What every declaration has: the facts the printed registry, tools/check_layers.py and the Resets read.
 struct Spec {
     const char *key;     ///< the stored key; a family's prefix
     const char *suffix;  ///< a family's text after the part that varies ("" none)
-    const char *varies;  ///< what varies in a family's key ("" a key of its own)
-    Type type;
-    Kind kind;
-    Owner owner;
+    const char *varies;  ///< what varies in a family's key ("" a key of its own); a record's fields
+    Type type;           ///< how its text reads
+    Kind kind;           ///< what it is for
+    Owner owner;         ///< the module that means it
     const char *page;       ///< the Settings page that edits it (page::), "" none
     const char *panel;      ///< the panel or window that edits it (panel::), "" none
     const char *byDefault;  ///< what reads when it is absent, as stored text (a number's: byNumber)
     long long byNumber;     ///< a number's default
     long long low, high;    ///< a number's range (low > high: none)
-    const char *values;     ///< a choice's values ("|" between), a list's separator
+    const char *values;     ///< a choice's values ("|" between), a list's separator; a retired key's reason
     unsigned groups;        ///< Groups: what else keeps it, the Reset that puts it back
-    State state;
+    State state;            ///< whether it is read and written, moved, dropped or only stored
     FlagDefault flag;  ///< a flag's reading
     /// Where the store keeps its text, found once while no key is added or removed (the reads that are hot: the Map's look, the
-    /// editor's options as each check runs, the spots' sources as New QSO types).
+    /// editor's options as each check runs, the spots' sources as New QSO types); nullptr when absent.
     mutable const std::string *cached = nullptr;
+    /// store::changes when `cached` was found: it holds while the count is the same.
     mutable unsigned long cachedAt = 0;
     /// Whether `k` is this key; a family's prefix, anything, then its suffix; a record's prefix and more.
     bool owns(std::string_view k) const;
@@ -130,15 +163,20 @@ struct Spec {
 /// plugin's Debug build sets one that asserts the main thread (Foundation/MainThread.h), and the core's tests one that notes what
 /// it is told; with none set (the plugin's Release build), each access costs a test of a null pointer. nullptr: none.
 using ThreadCheck = void (*)(const char *key, const char *doing);
+/// Sets the thread check the store tells of each read and write; nullptr: none.
 void setThreadCheck(ThreadCheck check);
 
-/// The store's own: how many keys it has added and removed (a cached place holds while it is the same), the text of an absent
-/// key, and the thread check set.
+/// The store's own, for textOf's inline read.
 namespace store {
+/// How many keys the store has added and removed: a declaration's cached place holds while it is the same.
 extern unsigned long changes;
+/// The text of an absent key: "".
 extern const std::string none;
+/// The thread check set (setThreadCheck); nullptr: none.
 extern ThreadCheck threadCheck;
-const std::string &find(const Spec &s);  // found, and cached
+/// A declaration's text found in the store, its place cached in the declaration.
+const std::string &find(const Spec &s);
+/// Tells the thread check, if one is set, of a read or a write.
 inline void reached(const char *key, const char *doing) {
     if (threadCheck) threadCheck(key, doing);
 }
@@ -150,10 +188,11 @@ inline const std::string &textOf(const Spec &s) {
     if (s.cachedAt != store::changes) return store::find(s);
     return s.cached ? *s.cached : store::none;
 }
-/// The text kept under one of a family's keys.
+/// The text kept under one of a family's keys ("" when absent).
 const std::string &textOf(const Spec &s, std::string_view varying);
-/// Keeps `value` under the key and saves ADIFLint.ini, unless it is kept so already.
+/// Keeps `value` under the key, saves ADIFLint.ini and tells the change, unless it is kept so already.
 void setTextOf(const Spec &s, const std::string &value);
+/// Keeps `value` under one of a family's keys, as the other setTextOf does.
 void setTextOf(const Spec &s, std::string_view varying, const std::string &value);
 /// A family's key for `varying`: its prefix, `varying`, its suffix.
 std::string keyOf(const Spec &s, std::string_view varying);
@@ -161,28 +200,32 @@ std::string keyOf(const Spec &s, std::string_view varying);
 /// The declaration that owns a key named in stored data (a saved Quick View's values, a style's settings, a workflow's keys), the
 /// most particular when two do; nullptr when none.
 const Spec *declarationOf(std::string_view key);
-/// A key named in stored data read and written through its declaration; one no declaration owns (a newer version's) is kept as
-/// any unknown key is.
+/// The text of a key named in stored data, read through its declaration; one no declaration owns (a newer version's) reads as any
+/// unknown key does.
 const std::string &textNamed(std::string_view key);
+/// Keeps the text of a key named in stored data, the change told as its declaration's; one no declaration owns (a newer version's)
+/// is kept as any unknown key is, and nothing told.
 void setTextNamed(std::string_view key, const std::string &value);
-/// A getter and a setter for a codec's keys (adif_sync's, adif_applications', adif_styles', adif_layout's, adif_integrations'):
-/// only keys these declarations own are read and written; any other reads as absent and isn't written.
+/// A getter for a codec's keys (adif_sync's, adif_applications', adif_styles', adif_layout's, adif_integrations'): only keys these
+/// declarations own are read; any other reads as absent.
 std::function<std::string(const std::string &key)> readerOf(std::initializer_list<const Spec *> owners);
+/// A setter for a codec's keys, as readerOf: only keys these declarations own are written; any other isn't.
 std::function<void(const std::string &key, const std::string &value)> writerOf(std::initializer_list<const Spec *> owners);
-/// Removes the keys these declarations own (a family's or a record's: all of them), and saves when any went; removeUnder, a
-/// record's entry: the keys starting with its prefix, `varying` and "." (a DX cluster node's, an application's).
+/// Removes the keys these declarations own (a family's or a record's: all of them; never the head's), saves when any went, and
+/// tells each that held a value.
 void remove(std::initializer_list<const Spec *> declared);
+/// Removes a record's entry: the keys starting with its prefix, `varying` and "." (a DX cluster node's, an application's); saves
+/// and tells as remove does.
 void removeUnder(const Spec &family, std::string_view varying);
 /// Removes the keys of an owner's declarations that are read once to move them (State::moved), once they are moved.
 void removeMoved(Owner owner);
 
 // MARK: - Changes, told
 
-/// A declared value changed (set to another text, or removed): its declaration and its key (a family's or a record's entry: the
-/// key made).
+/// A declared value changed (set to another text, or removed).
 struct Change {
-    const Spec *setting;
-    std::string key;
+    const Spec *setting;  ///< its declaration
+    std::string key;      ///< its key (a family's or a record's entry: the key made)
 };
 /// What is told of each change (the plugin posts ADIFSettingChangedNotification, Foundation/SettingChanged.h): at once, in the turn
 /// of the write, after the file is saved; or once for the changes made while a Batch lives. `madeBy`: the groups whose action made
@@ -194,7 +237,9 @@ void setTeller(std::function<void(const std::vector<Change> &changes, unsigned m
 /// before they are told. `madeBy`: what makes them, as setTeller tells it. Nothing changed, nothing told or saved. Main thread.
 class Batch {
   public:
+    /// Begins a Batch (or one inside another): `madeBy` is added to what the outermost tells.
     explicit Batch(unsigned madeBy = 0);
+    /// Ends it; the outermost saves the file and tells the changes kept.
     ~Batch();
     Batch(const Batch &) = delete;
     Batch &operator=(const Batch &) = delete;
@@ -202,9 +247,11 @@ class Batch {
 /// Every declaration in one of these groups (Groups' bits), in the order declared: a workflow's keys, a style's, a Quick View's, a
 /// Reset's.
 std::vector<const Spec *> inGroup(unsigned groups);
-/// A Reset: each declaration in one of these Resets kept as "" (read as at first), as one Batch told as those Resets'; with `varying`,
-/// each family's entry for it (a list kind's columns and sort).
+/// A Reset: each key of its own (not a family's or a record's) in one of these Resets kept as "" (read as at first), as one Batch
+/// told as those Resets'.
 void reset(unsigned resets);
+/// A Reset of each family's entry for `varying` in one of these Resets (a list kind's columns and sort), as one Batch told as those
+/// Resets'.
 void reset(unsigned resets, std::string_view varying);
 
 /// ADIFLint.ini's text read over what is kept (the plugin reads it at setInfo, and again at NPPN_READY): a line "key=value" for
@@ -220,15 +267,16 @@ std::map<std::string, std::string> parse(std::string_view fileText);
 std::string written();
 /// What saves the file after a change, or once when the outermost Batch ends (the plugin: adifhost::saveSettings).
 void setSaver(std::function<void()> save);
-/// Every key kept now, in byte order (the head's included), for the tests.
+/// Every key held, in byte order (the head's included), for the tests.
 std::vector<std::pair<std::string, std::string>> kept();
 /// Forgets every key (the tests' fresh start).
 void forgetAll();
 
 // MARK: - The kinds of declaration
 
-// The readers each kind of declaration shares (adif_settings.cpp).
+/// A list's text split at `separator`: each item's spaces trimmed from its ends, empty items left out.
 std::vector<std::string> splitItems(const std::string &text, char separator);
+/// Items joined with `separator`, none before the first.
 std::string joinItems(const std::vector<std::string> &items, char separator);
 /// A flag's text read as its FlagDefault says: "1", or anything but "0" (empty: `whenEmpty`).
 inline bool readFlag(const Spec &s, const std::string &text, bool whenEmpty) {
@@ -236,34 +284,43 @@ inline bool readFlag(const Spec &s, const std::string &text, bool whenEmpty) {
     bool one = text.size() == 1, zero = one && text[0] == '0';
     return s.flag == FlagDefault::onUnless0 ? !zero : one && text[0] == '1';
 }
+/// A number's text read: empty, `whenEmpty`; else the number it starts with (0 when none); clamped to the declaration's range, if
+/// it has one.
 int readNumber(const Spec &s, const std::string &text, long long whenEmpty);
+/// A flag's text: "1" or "0".
 std::string flagText(bool on);
+/// A number's text, in decimal.
 std::string numberText(long long n);
 
 /// A key of its own: its text and the common ways to change it.
 class Key {
   public:
+    /// What it is declared with.
     Spec spec;
     constexpr explicit Key(const Spec &s) : spec(s) {}
+    /// The stored key.
     constexpr const char *key() const { return spec.key; }
     /// Its stored text, "" when absent: for a reader with a rule of its own (said where it is used).
     std::string text() const { return textOf(spec); }
+    /// Keeps its text as it is given, as setTextOf does.
     void setText(const std::string &value) const { setTextOf(spec, value); }
     /// Kept as "" (the key's line stays, empty), as a writer that means "as at first" does.
     void clear() const { setTextOf(spec, std::string()); }
+    /// Whether its stored text is empty (or the key absent).
     bool empty() const { return textOf(spec).empty(); }
 };
 
 /// "1" or "0".
 class Flag : public Key {
   public:
-    constexpr Flag(const char *key, FlagDefault d, Kind kind, Owner owner, const char *page, const char *panel, unsigned groups = kKeptByNone,
-                   State state = State::live)
+    constexpr Flag(const char *key, FlagDefault d, Kind kind, Owner owner, const char *page, const char *panel,
+                   unsigned groups = kKeptByNone, State state = State::live)
         : Key({key, "", "", Type::flag, kind, owner, page, panel, d == FlagDefault::off ? "0" : "1", 0, 1, 0, "", groups, state, d}) {}
     /// On or off, as its FlagDefault reads its text.
     bool get() const { return readFlag(spec, textOf(spec), spec.flag != FlagDefault::off); }
     /// The same, with a reader's own default when it is empty (said where it is used).
     bool get(bool whenEmpty) const { return readFlag(spec, textOf(spec), whenEmpty); }
+    /// Kept as "1" or "0".
     void set(bool on) const;
     /// What it reads when empty.
     constexpr bool byDefault() const { return spec.flag != FlagDefault::off; }
@@ -281,7 +338,9 @@ class Number : public Key {
     int get(int whenEmpty) const;
     /// The same, read as a 64-bit number (a time in seconds), unclamped.
     long long get64() const;
+    /// Kept as its decimal text, unclamped.
     void set(long long n) const;
+    /// What it reads when empty.
     constexpr long long byDefault() const { return spec.byNumber; }
 };
 
@@ -293,7 +352,7 @@ class Decimal : public Key {
         : Key({key, "", "", Type::decimal, kind, owner, page, panel, "", 0, (long long)low, (long long)high, "", groups, State::live,
                FlagDefault::off}),
           low_(low), high_(high) {}
-    /// The number its text starts with (0 when none: empty too), clamped to its range.
+    /// The number its text starts with (0 when none: empty too), clamped to its range (none when low > high).
     double get() const;
     /// Kept as a whole number, rounded (as each writer kept it).
     void setRounded(double v) const;
@@ -310,6 +369,7 @@ class Text : public Key {
         : Key({key, "", "", type, kind, owner, page, panel, byDefault, 0, 1, 0, values, groups, state, FlagDefault::off}) {}
     /// Its text; its default when empty.
     std::string get() const;
+    /// Kept as it is given.
     void set(const std::string &v) const { setText(v); }
     /// A list's items: split at its separator, spaces trimmed from each end, empty items left out.
     std::vector<std::string> items() const;
@@ -322,21 +382,29 @@ class Text : public Key {
 template <class Of>
 class Family {
   public:
+    /// The entry every key of the family is read as, its spec carrying the family's suffix and what varies.
     Of of;
     constexpr Family(const Of &entry, const char *suffix, const char *varies) : of(withFamily(entry, suffix, varies)) {}
+    /// The key for `varying`: the prefix, `varying`, the suffix.
     std::string key(std::string_view varying) const { return keyOf(of.spec, varying); }
+    /// The stored text of the key for `varying`, "" when absent.
     std::string text(std::string_view varying) const { return textOf(of.spec, varying); }
+    /// Keeps the text of the key for `varying` as it is given.
     void setText(std::string_view varying, const std::string &value) const { setTextOf(of.spec, varying, value); }
+    /// Keeps the key for `varying` as "" (read as at first).
     void clear(std::string_view varying) const { setTextOf(of.spec, varying, std::string()); }
-    /// A list's items and its items kept, as Text's items and setItems are.
+    /// A list's items, as Text's items are.
     std::vector<std::string> items(std::string_view varying) const { return splitItems(text(varying), of.spec.values[0]); }
+    /// A list kept, as Text's setItems keeps it.
     void setItems(std::string_view varying, const std::vector<std::string> &items) const {
         setText(varying, joinItems(items, of.spec.values[0]));
     }
-    /// Each read and kept as `Of`'s get and set are.
+    /// The key for `varying` read as `Of`'s get reads.
     auto get(std::string_view varying) const;
+    /// The key for `varying` kept as `Of`'s set keeps it.
     template <class V>
     void set(std::string_view varying, const V &v) const;
+    /// What the family is declared with.
     const Spec &spec() const { return of.spec; }
 
   private:
@@ -356,7 +424,7 @@ class Record : public Key {
         : Key({prefix, "", fields, Type::record, kind, owner, page, panel, "", 0, 1, 0, "", kKeptByNone, state, FlagDefault::off}) {}
 };
 
-/// A key no code reads or writes any more: dropped when the file is read, or kept for its stored value.
+/// A key no code reads or writes: dropped when the file is read, or kept for its stored value. `why` names what it kept.
 class Retired : public Key {
   public:
     constexpr Retired(const char *key, State state, Owner owner, const char *why)
@@ -381,8 +449,11 @@ void Family<Of>::set(std::string_view varying, const V &v) const {
 
 // MARK: - Short names for the table
 
+/// FlagDefault's readings, by short names.
 inline constexpr FlagDefault kOff = FlagDefault::off, kOn = FlagDefault::on, kOnUnless0 = FlagDefault::onUnless0;
+/// Kind's values, by short names.
 inline constexpr Kind kSetting = Kind::setting, kView = Kind::view, kInternal = Kind::internal;
+/// The Types a Text can be, by short names.
 inline constexpr Type kText = Type::text, kChoice = Type::choice, kList = Type::list, kJson = Type::json;
 
 // MARK: - The editor (Settings → Editor and Linting, the menu): the head, written first
@@ -428,11 +499,16 @@ inline constexpr Text panelSort{"panelSort", kText, "", "", kView, Owner::record
 inline constexpr Text qsoLookup{"qsoLookup", kChoice, "", "off|country|qrz|hamqth", kSetting, Owner::qso, page::none, panel::newQso};
 /// The station profile New QSO uses (its name); empty none.
 inline constexpr Text qsoProfile{"qsoProfile", kText, "", "", kSetting, Owner::station, page::none, panel::newQso};
-/// Post a spot when logging: to the DX cluster, POTA, ClubsOTA, HRDLog.net, OpenHamClock (New QSO's menu).
+// Post a spot when logging, one switch for each place it goes (New QSO's menu).
+/// Post a spot to the DX cluster when logging.
 inline constexpr Flag spotClusterOnLog{"spotClusterOnLog", kOff, kSetting, Owner::postSpots, page::none, panel::newQso};
+/// Post a spot to POTA when logging.
 inline constexpr Flag spotPotaOnLog{"spotPotaOnLog", kOff, kSetting, Owner::postSpots, page::none, panel::newQso};
+/// Post a spot to ClubsOTA when logging.
 inline constexpr Flag spotClubsotaOnLog{"spotClubsotaOnLog", kOff, kSetting, Owner::postSpots, page::none, panel::newQso};
+/// Post a spot to HRDLog.net when logging.
 inline constexpr Flag spotHrdlogOnLog{"spotHrdlogOnLog", kOff, kSetting, Owner::postSpots, page::none, panel::newQso};
+/// Post a spot to OpenHamClock when logging.
 inline constexpr Flag spotOpenHamClockOnLog{"spotOpenHamClockOnLog", kOff, kSetting, Owner::postSpots, page::none, panel::newQso};
 
 // MARK: - Operating Aids
@@ -443,16 +519,32 @@ inline constexpr Flag aidsOpportunities{"aidsOpportunities", kOnUnless0, kSettin
 inline constexpr Text aidsScriptsMode{"aidsScriptsMode", kChoice, "", "|phone|cw|rtty|psk|js8", kSetting, Owner::aids, page::none, panel::aids};
 /// The suggestions dismissed, by id.
 inline constexpr Text aidsDismissed{"aidsDismissed", kList, "", ",", kView, Owner::aids, page::none, panel::aids};
-/// The look: text size, layout, font and colour, each one of its ids (an unknown one the first).
+// The look, each one of its ids (an unknown one reads as the first).
+/// The text size: small, medium or large.
 inline constexpr Text aidsTextSize{"aidsTextSize", kChoice, "small", "small|medium|large", kSetting, Owner::aids, page::none, panel::aids};
+/// The layout: list, cards or display.
 inline constexpr Text aidsLayout{"aidsLayout", kChoice, "list", "list|cards|display", kSetting, Owner::aids, page::none, panel::aids};
-inline constexpr Text aidsFont{"aidsFont", kChoice, "system", "system|rounded|monospaced|serif", kSetting, Owner::aids, page::none, panel::aids};
-inline constexpr Text aidsColour{"aidsColour", kChoice, "plain", "plain|style|accent|green|amber|blue", kSetting, Owner::aids, page::none, panel::aids};
-/// Each operating style's own (its id capitalised): how much the aids say, when, the topics off ("-" none), the earlier QSOs listed.
-inline constexpr Family<Text> aidsLevel{Text{"aidsLevel", kChoice, "", "off|minimal|standard|more", kSetting, Owner::aids, page::none, panel::aids}, "", "a style (Social)"};
-inline constexpr Family<Text> aidsTiming{Text{"aidsTiming", kChoice, "", "pauses|after|manual", kSetting, Owner::aids, page::none, panel::aids}, "", "a style (Social)"};
-inline constexpr Family<Text> aidsTopicsOff{Text{"aidsTopicsOff", kList, "", ",", kSetting, Owner::aids, page::none, panel::aids}, "", "a style (Social)"};
-inline constexpr Family<Text> aidsHistory{Text{"aidsHistory", kChoice, "", "0|1|3|10", kSetting, Owner::aids, page::none, panel::aids}, "", "a style (Social)"};
+/// The font: system, rounded, monospaced or serif.
+inline constexpr Text aidsFont{"aidsFont", kChoice, "system", "system|rounded|monospaced|serif", kSetting, Owner::aids, page::none,
+                               panel::aids};
+/// The colour: plain, style, accent, green, amber or blue.
+inline constexpr Text aidsColour{"aidsColour", kChoice, "plain", "plain|style|accent|green|amber|blue", kSetting, Owner::aids, page::none,
+                                 panel::aids};
+// Each operating style's own, after the key its id capitalised ("aidsLevelSocial").
+/// How much the aids say: off, minimal, standard or more.
+inline constexpr Family<Text> aidsLevel{Text{"aidsLevel", kChoice, "", "off|minimal|standard|more", kSetting, Owner::aids, page::none,
+                                             panel::aids},
+                                        "", "a style (Social)"};
+/// When the suggestions move on: at natural pauses, after each QSO, or only when asked (adif_aids.h's Timing).
+inline constexpr Family<Text> aidsTiming{Text{"aidsTiming", kChoice, "", "pauses|after|manual", kSetting, Owner::aids, page::none,
+                                              panel::aids},
+                                         "", "a style (Social)"};
+/// The topics turned off, by id ("-" none; empty: those off at first).
+inline constexpr Family<Text> aidsTopicsOff{Text{"aidsTopicsOff", kList, "", ",", kSetting, Owner::aids, page::none, panel::aids}, "",
+                                            "a style (Social)"};
+/// How many earlier QSOs with the station are listed: 0, 1, 3 or 10.
+inline constexpr Family<Text> aidsHistory{Text{"aidsHistory", kChoice, "", "0|1|3|10", kSetting, Owner::aids, page::none, panel::aids},
+                                          "", "a style (Social)"};
 
 // MARK: - Static Map
 
@@ -473,12 +565,13 @@ inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTab
 /// The program it lists: WWFF, SPOTHOLE, CLUBSOTA; anything else POTA.
 inline constexpr Text spotsProgram{"spotsProgram", kChoice, "", "POTA|WWFF|SPOTHOLE|CLUBSOTA", kView, Owner::activationsSpots, page::none,
                                    panel::activationsSpots};
-/// Spothole's activity chosen; empty all.
-inline constexpr Text spotsSpotholeProgram{"spotsSpotholeProgram", kText, "", "", kView, Owner::activationsSpots, page::none, panel::activationsSpots};
+/// Spothole's activity chosen; empty: all.
+inline constexpr Text spotsSpotholeProgram{"spotsSpotholeProgram", kText, "", "", kView, Owner::activationsSpots, page::none,
+                                           panel::activationsSpots};
 
 // MARK: - Clocks
 
-/// The time zones, in order: "UTC", "local" or IANA names; empty UTC and local.
+/// The time zones, in order: "UTC", "local" or IANA names; empty: UTC and local.
 inline constexpr Text clockZones{"clockZones", kList, "UTC,local", ",", kSetting, Owner::clocks, page::none, panel::clocks};
 /// Each clock's look: "UTC size=large;America/Chicago style=analog face=dial colour=red".
 inline constexpr Text clockLooks{"clockLooks", kText, "", "", kSetting, Owner::clocks, page::none, panel::clocks};
@@ -498,20 +591,27 @@ inline constexpr Family<Text> consoleStyleLayout{Text{"consoleStyleLayout", kJso
                                                  "a style (Social)"};
 /// An operating style arranges the panels (the Map's style menu, Arrange Panels).
 inline constexpr Flag stylesArrangePanels{"stylesArrangePanels", kOnUnless0, kSetting, Owner::console, page::none, panel::map};
-/// Before arrangements: the built-in layout chosen, by its index; read until the console's arrangement is first kept.
-inline constexpr Number layoutPreset{"layoutPreset", 0, unbounded, kSetting, Owner::console, page::none, panel::none, kKeptByNone, State::moved};
-/// Before arrangements: what each place showed (adif_layout's migrate).
-inline constexpr Text layoutItemsV3{"layoutItemsV3", kList, "", ",", kInternal, Owner::console, page::none, panel::none, kKeptByNone, State::moved};
-/// Before arrangements: the Map's panes shown ("1") or hidden ("0"); moved into the arrangement, then cleared.
+/// Kept by 1.7 and earlier, before the console's arrangement: the built-in layout chosen, by its index; read until the
+/// console's arrangement is first kept.
+inline constexpr Number layoutPreset{"layoutPreset", 0, unbounded, kSetting, Owner::console, page::none, panel::none, kKeptByNone,
+                                     State::moved};
+/// Kept by 1.7 and earlier, before the console's arrangement: what each place showed (adif_layout's migrate).
+inline constexpr Text layoutItemsV3{"layoutItemsV3", kList, "", ",", kInternal, Owner::console, page::none, panel::none, kKeptByNone,
+                                    State::moved};
+// Kept by 1.8 and earlier, before the Map's panes were in the arrangement: each shown ("1") or hidden ("0"); moved into the
+// arrangement, then cleared.
+/// The Map's sidebar shown, as 1.8 and earlier kept it.
 inline constexpr Flag mapSidebar{"mapSidebar", kOff, kView, Owner::console, page::none, panel::none, kKeptByNone, State::moved};
+/// The Map's list shown, as 1.8 and earlier kept it.
 inline constexpr Flag mapList{"mapList", kOff, kView, Owner::console, page::none, panel::none, kKeptByNone, State::moved};
+/// The Map's selected panel shown, as 1.8 and earlier kept it.
 inline constexpr Flag mapSelected{"mapSelected", kOff, kView, Owner::console, page::none, panel::none, kKeptByNone, State::moved};
 
 // MARK: - Interactive Map: its workflows, views and lists
 
 /// The workflow: 0 History, 1 Live, 2 DX Chase, 3 POTA.
 inline constexpr Number mapWorkflow{"mapWorkflow", 0, {0, 3}, kView, Owner::map, page::none, panel::map, kKeptByStyle};
-/// The Quick View chosen (its index in the workflow's); -1 the layers changed since.
+/// The Quick View chosen (its index in the workflow's); -1 when the layers changed after it was chosen.
 inline constexpr Number mapQuickView{"mapQuickView", 0, {-1, 99}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 /// Your Quick Views (JSON: each its name, workflow, lens and the settings it keeps).
 inline constexpr Text mapUserViews{"mapUserViews", kJson, "", "", kView, Owner::map, page::none, panel::map};
@@ -526,9 +626,11 @@ inline constexpr Text mapOperatingStyle{"mapOperatingStyle", kChoice, "", "|soci
 /// (Save) after "Mine".
 inline constexpr Record mapStyle{"mapStyle", "a style (Social), then a key, Saved, Mine, or Mine and a key", kSetting, Owner::map, page::none,
                                  panel::map};
-/// QSO markers, contact paths, the home station (the sidebar's Contacts, Lines and Mine).
+/// QSO markers shown (the sidebar's Contacts).
 inline constexpr Flag mapContacts{"mapContacts", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// Contact paths shown (the sidebar's Lines).
 inline constexpr Flag mapPaths{"mapPaths", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// The home station shown (the sidebar's Mine).
 inline constexpr Flag mapMine{"mapMine", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Colour by: 0 confirmation, 1 band, 2 mode, 3 QSO count, 4 the year first worked.
 inline constexpr Number mapColorBy{"mapColorBy", 0, {0, 4}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
@@ -544,26 +646,38 @@ inline constexpr Text mapListUnits{"mapListUnits", kChoice, "km", "mi|km", kSett
 inline constexpr Number mapListPageSize{"mapListPageSize", 0, unbounded, kView, Owner::map, page::none, panel::map};
 /// The list's Within (its popup's tag, kilometres or miles; another number Any).
 inline constexpr Number mapListWithin{"mapListWithin", 0, unbounded, kView, Owner::map, page::none, panel::map};
-/// Each list kind's columns, and its sort ("-" first: descending), after "mapListColumns" or "mapListSort" and the kind's number.
-inline constexpr Family<Text> mapListColumns{Text{"mapListColumns", kList, "", ",", kView, Owner::map, page::none, panel::map, kResetByListColumns},
+/// Each list kind's columns: "mapListColumns" and the kind's number.
+inline constexpr Family<Text> mapListColumns{Text{"mapListColumns", kList, "", ",", kView, Owner::map, page::none, panel::map,
+                                                  kResetByListColumns},
                                              "", "a list kind"};
-inline constexpr Family<Text> mapListSort{Text{"mapListSort", kText, "", "", kView, Owner::map, page::none, panel::map, kResetByListColumns}, "",
-                                          "a list kind"};
-/// The panes' sizes in points: the list's height, the sidebar's and the selected panel's widths (0: as at first).
+/// Each list kind's sort ("-" first: descending): "mapListSort" and the kind's number.
+inline constexpr Family<Text> mapListSort{Text{"mapListSort", kText, "", "", kView, Owner::map, page::none, panel::map, kResetByListColumns},
+                                          "", "a list kind"};
+// The panes' sizes in points (0: as at first).
+/// The list's height.
 inline constexpr Decimal mapListHeight{"mapListHeight", 0, 600, kView, Owner::map, page::none, panel::map};
+/// The sidebar's width.
 inline constexpr Decimal mapSidebarWidth{"mapSidebarWidth", 0, 380, kView, Owner::map, page::none, panel::map};
+/// The selected panel's width.
 inline constexpr Decimal mapSelectedWidth{"mapSelectedWidth", 0, 480, kView, Owner::map, page::none, panel::map};
-/// The sidebar's and the selected panel's cards: closed (open at first) and opened (closed at first), by name; their orders.
+// The sidebar's and the selected panel's cards, by name.
+/// The cards closed that are open at first.
 inline constexpr Text mapSectionsClosed{"mapSectionsClosed", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// The cards opened that are closed at first.
 inline constexpr Text mapSectionsOpen{"mapSectionsOpen", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// The sidebar's cards, in order.
 inline constexpr Text mapSidebarOrder{"mapSidebarOrder", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// The selected panel's cards, in order.
 inline constexpr Text mapPanelOrder{"mapPanelOrder", kList, "", ",", kView, Owner::map, page::none, panel::map};
 /// The Layers section's groups closed, by name.
 inline constexpr Text mapLayerGroupsClosed{"mapLayerGroupsClosed", kList, "", ",", kView, Owner::map, page::none, panel::map};
-/// The selected panel's cards: Details open; Recent, Bands and Awards closed.
+/// The selected panel's Details card open (closed at first).
 inline constexpr Flag mapDetailsOpen{"mapDetailsOpen", kOff, kView, Owner::map, page::none, panel::map};
+/// The selected panel's Recent card closed (open at first).
 inline constexpr Flag mapRecentClosed{"mapRecentClosed", kOff, kView, Owner::map, page::none, panel::map};
+/// The selected panel's Bands card closed (open at first).
 inline constexpr Flag mapBandsClosed{"mapBandsClosed", kOff, kView, Owner::map, page::none, panel::map};
+/// The selected panel's Awards card closed (open at first).
 inline constexpr Flag mapAwardsClosed{"mapAwardsClosed", kOff, kView, Owner::map, page::none, panel::map};
 /// The legend's entries hidden, by id.
 inline constexpr Text mapLegendHidden{"mapLegendHidden", kList, "", ",", kView, Owner::map, page::none, panel::map};
@@ -573,111 +687,157 @@ inline constexpr Text mapHomeView{"mapHomeView", kList, "", ",", kSetting, Owner
 inline constexpr Text mapWatch{"mapWatch", kText, "", "", kSetting, Owner::map, page::none, panel::map};
 /// The projection: 0 Equirectangular ... 3 the globe.
 inline constexpr Number mapProjection{"mapProjection", 0, {0, 3}, kSetting, Owner::map, page::none, panel::map};
-/// The base map's terrain: 0 none, 1 shaded, 2 strong (Layers → Base map); and its strength chosen (0, 1).
+/// The base map's terrain: 0 none, 1 shaded, 2 strong (Layers → Base map).
 inline constexpr Number mapTerrain{"mapTerrain", 0, {0, 2}, kSetting, Owner::map, page::none, panel::map};
+/// The terrain's strength chosen, kept while the terrain is off: 0 subtle, 1 strong (never chosen: mapTerrain's).
 inline constexpr Number mapTerrainStrength{"mapTerrainStrength", 0, {0, 1}, kSetting, Owner::map, page::none, panel::map};
-/// The programs (IOTA, SOTA...) hidden on the map; kept once you chose (mapHiddenProgramsSet: IOTA hidden till then); and those
-/// hidden before a Quick View showed them all.
+/// The programs (IOTA, SOTA...) hidden on the map, as kept once you chose (mapHiddenProgramsSet).
 inline constexpr Text mapHiddenPrograms{"mapHiddenPrograms", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// "1" once you chose the programs hidden; until then IOTA is hidden.
 inline constexpr Text mapHiddenProgramsSet{"mapHiddenProgramsSet", kText, "", "", kInternal, Owner::map, page::none, panel::map};
+/// The programs hidden before a Quick View showed them all.
 inline constexpr Text mapHiddenProgramsBefore{"mapHiddenProgramsBefore", kList, "", ",", kInternal, Owner::map, page::none, panel::map};
 
 // MARK: - Interactive Map: its layers (Layers' Show, Overlay and Labels boxes)
 
-/// Grid squares: worked, the grid, the names.
+/// Grid squares' Show: the squares worked.
 inline constexpr Flag mapSquares{"mapSquares", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// Grid squares' Overlay: the grid.
 inline constexpr Flag mapGrid{"mapGrid", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// Grid squares' Labels: the squares' names.
 inline constexpr Flag mapLabels{"mapLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// Countries: worked, all outlined, names.
+/// Countries' Show: the countries worked.
 inline constexpr Flag mapDxcc{"mapDxcc", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// Countries' Overlay: every country outlined.
 inline constexpr Flag mapCountries{"mapCountries", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// Countries' Labels: their names.
 inline constexpr Flag mapCountryLabels{"mapCountryLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// US states.
+/// US states' Show: the states worked.
 inline constexpr Flag mapShowStates{"mapShowStates", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// US states' Overlay: every state.
 inline constexpr Flag mapUsStates{"mapUsStates", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// US states' Labels.
 inline constexpr Flag mapStateLabels{"mapStateLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// US counties.
+/// US counties' Show: the counties worked.
 inline constexpr Flag mapShowCounties{"mapShowCounties", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// US counties' Overlay: every county.
 inline constexpr Flag mapCounties{"mapCounties", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// US counties' Labels.
 inline constexpr Flag mapCountyLabels{"mapCountyLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// CQ zones.
+/// CQ zones' Show: the zones worked.
 inline constexpr Flag mapShowCq{"mapShowCq", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// CQ zones' Overlay: every zone.
 inline constexpr Flag mapCqZones{"mapCqZones", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// CQ zones' Labels.
 inline constexpr Flag mapCqLabels{"mapCqLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// ITU zones.
+/// ITU zones' Show: the zones worked.
 inline constexpr Flag mapShowItu{"mapShowItu", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// ITU zones' Overlay: every zone.
 inline constexpr Flag mapItuZones{"mapItuZones", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// ITU zones' Labels.
 inline constexpr Flag mapItuLabels{"mapItuLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// POTA: the parks worked (on at first, as the Parks box was: mapParks), every park, references.
+/// POTA's Show: the parks worked (never set: mapParks).
 inline constexpr Flag mapShowPota{"mapShowPota", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// POTA's Overlay: every park.
 inline constexpr Flag mapPota{"mapPota", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// POTA's Labels: the parks' references.
 inline constexpr Flag mapPotaLabels{"mapPotaLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// Before the layers' boxes: POTA's Show was the Parks box. Read as mapShowPota's default, never written.
+/// The Parks box of versions before the layers' boxes, which POTA's Show took over: read as mapShowPota's default, never written.
 inline constexpr Flag mapParks{"mapParks", kOn, kView, Owner::map, page::none, panel::none, kKeptByNone, State::moved};
-/// IOTA.
+/// IOTA's Show: the IOTA groups worked.
 inline constexpr Flag mapShowIota{"mapShowIota", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// IOTA's Overlay: every IOTA group.
 inline constexpr Flag mapIota{"mapIota", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// IOTA's Labels.
 inline constexpr Flag mapIotaLabels{"mapIotaLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// Cities (no Show box).
+/// Cities' Overlay: the cities (they have no Show box).
 inline constexpr Flag mapCities{"mapCities", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// Cities' Labels: their names.
 inline constexpr Flag mapCityLabels{"mapCityLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-/// Spots: shown, the spotters' lines, the calls.
+/// Spots shown (their All box).
 inline constexpr Flag mapShowSpots{"mapShowSpots", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+/// The lines from the spotters (the Spots card's box).
 inline constexpr Flag mapSpotLines{"mapSpotLines", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// Spots' Labels: the calls.
 inline constexpr Flag mapSpotLabels{"mapSpotLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 /// The contact in New QSO, marked until it is logged. Kept by no workflow, view or style: choosing one leaves it as it is.
 inline constexpr Flag mapShowNewQso{"mapShowNewQso", kOn, kView, Owner::map, page::none, panel::map};
-/// The sun: the grey line, day and night (Settings → Map Display too).
+/// The grey line (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
                                   kKeptByWorkflow | kKeptByStyle | kResetByMapDisplay};
+/// Day and night shaded (Settings → Map Display too).
 inline constexpr Flag mapDayNight{"mapDayNight", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
                                   kKeptByWorkflow | kKeptByStyle | kResetByMapDisplay};
-/// Space weather (NOAA SWPC), aurora, the NCDXF beacons, the spots' heat map.
+/// Space weather (NOAA SWPC).
 inline constexpr Flag mapSolar{"mapSolar", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+/// The aurora.
 inline constexpr Flag mapAurora{"mapAurora", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+/// The NCDXF beacons.
 inline constexpr Flag mapBeacons{"mapBeacons", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+/// The spots' heat map.
 inline constexpr Flag mapSpotHeat{"mapSpotHeat", kOff, kView, Owner::map, page::none, panel::map};
 
 // MARK: - Interactive Map: More Filters, the dates and the spots' filters
 
-/// The places shown: continents, DXCC entities (";" between), CQ and ITU zones, US states, counties (";"), regions, POTA locations;
-/// within so many kilometres of home; the records (0 all, 1 confirmed, 2 not, 3 new); parks too.
+// The places shown (More Filters); each kept by a saved Quick View, and cleared by the Map's Clear and More Filters' Clear.
+/// The continents shown.
 inline constexpr Text mapFilterContinents{"mapFilterContinents", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                           kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The DXCC entities shown (";" between).
 inline constexpr Text mapFilterDxcc{"mapFilterDxcc", kList, "", ";", kView, Owner::map, page::none, panel::map,
                                     kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The CQ zones shown.
 inline constexpr Text mapFilterCq{"mapFilterCq", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                   kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The ITU zones shown.
 inline constexpr Text mapFilterItu{"mapFilterItu", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                    kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The US states shown.
 inline constexpr Text mapFilterStates{"mapFilterStates", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                       kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The US counties shown (";" between).
 inline constexpr Text mapFilterCounties{"mapFilterCounties", kList, "", ";", kView, Owner::map, page::none, panel::map,
                                         kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The regions shown.
 inline constexpr Text mapFilterRegions{"mapFilterRegions", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                        kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The POTA locations shown.
 inline constexpr Text mapFilterPota{"mapFilterPota", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                     kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// Only what is within so many kilometres of home.
 inline constexpr Decimal mapFilterWithinKm{"mapFilterWithinKm", 1, 0, kView, Owner::map, page::none, panel::map,
                                            kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The records shown: 0 all, 1 confirmed, 2 not confirmed, 3 new.
 inline constexpr Number mapFilterRecords{"mapFilterRecords", 0, {0, 3}, kView, Owner::map, page::none, panel::map,
                                          kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The place filters limit the POTA parks not worked too (POTA's Overlay).
 inline constexpr Flag mapFilterParks{"mapFilterParks", kOff, kView, Owner::map, page::none, panel::map, kKeptByView};
-/// The dates' own range, "YYYY-MM-DD" each.
+/// The dates' own range: from, "YYYY-MM-DD".
 inline constexpr Text mapDateFrom{"mapDateFrom", kText, "", "", kView, Owner::map, page::none, panel::map, kKeptByView};
+/// The dates' own range: to, "YYYY-MM-DD".
 inline constexpr Text mapDateTo{"mapDateTo", kText, "", "", kView, Owner::map, page::none, panel::map, kKeptByView};
-/// The spots: how old (an index of the ages, 4 30 minutes), the sources unticked, one station's (Who hears) and its call, the
-/// program ("" any, "-" plain DX, "POTA" or a program), Only DX (DX Chase's at first), the stations spotted and the spotters named.
+/// How old the spots shown may be: an index of the ages (4: 30 minutes).
 inline constexpr Number mapSpotsAgeAt{"mapSpotsAgeAt", 4, {0, 9}, kView, Owner::map, page::none, panel::map};
+/// The spots' sources unticked.
 inline constexpr Text mapSpotsHidden{"mapSpotsHidden", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// Only one station's spots (Who hears).
 inline constexpr Flag mapSpotsOnly{"mapSpotsOnly", kOff, kView, Owner::map, page::none, panel::map};
+/// The station Who hears shows, by its call.
 inline constexpr Text mapSpotsOnlyCall{"mapSpotsOnlyCall", kText, "", "", kView, Owner::map, page::none, panel::map};
-inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+/// The spots' program: "" any, "-" plain DX, "POTA" or another program.
+inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kView, Owner::map, page::none, panel::map,
+                                      kKeptByWorkflow};
+/// Only DX spots (DX Chase's at first).
 inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
-inline constexpr Text mapSpotsStations{"mapSpotsStations", kList, "", ",", kView, Owner::map, page::none, panel::map, kResetByMoreFilters};
-inline constexpr Text mapSpotsSpotters{"mapSpotsSpotters", kList, "", ",", kView, Owner::map, page::none, panel::map, kResetByMoreFilters};
-/// The parks shown: POTA's locations ("*" all), and counties (";" between).
+/// Only spots of the stations named here (More Filters' Spotted).
+inline constexpr Text mapSpotsStations{"mapSpotsStations", kList, "", ",", kView, Owner::map, page::none, panel::map,
+                                       kResetByMoreFilters};
+/// Only spots heard by the spotters named here (More Filters' Heard by).
+inline constexpr Text mapSpotsSpotters{"mapSpotsSpotters", kList, "", ",", kView, Owner::map, page::none, panel::map,
+                                       kResetByMoreFilters};
+/// The parks shown: POTA's locations ("*" all).
 inline constexpr Text mapParkPlaces{"mapParkPlaces", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// The parks shown: their counties (";" between).
 inline constexpr Text mapParkCounties{"mapParkCounties", kList, "", ";", kView, Owner::map, page::none, panel::map};
 
 // MARK: - Map Display (Settings → Map Display, and some in the Map's sidebar)
@@ -685,49 +845,88 @@ inline constexpr Text mapParkCounties{"mapParkCounties", kList, "", ";", kView, 
 /// The palette: 0 Standard ... 4 Night (red).
 inline constexpr Number mapPalette{"mapPalette", 0, {0, 4}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::map,
                                    kKeptByStyle | kResetByMapDisplay};
-/// Markers: size (0 small ... 3 extra large), shape (0 by layer, 1 circles, 2 squares), contacts' (0 pins, 1 dots, 2 crosshairs);
-/// grid squares' fill (0 solid, 1 see-through, 2 outlines); other areas' shade (0 light, 1 medium, 2 strong); hatch what isn't confirmed.
-inline constexpr Number mapMarkerSize{"mapMarkerSize", 1, {0, 3}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapMarkerShape{"mapMarkerShape", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapContactMarker{"mapContactMarker", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapSquareFill{"mapSquareFill", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapAreaShade{"mapAreaShade", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::map, kResetByMapDisplay};
+/// Markers' size: 0 small ... 3 extra large.
+inline constexpr Number mapMarkerSize{"mapMarkerSize", 1, {0, 3}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                      kResetByMapDisplay};
+/// Markers' shape: 0 by layer, 1 circles, 2 squares.
+inline constexpr Number mapMarkerShape{"mapMarkerShape", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                       kResetByMapDisplay};
+/// Contacts' markers: 0 pins, 1 dots, 2 crosshairs.
+inline constexpr Number mapContactMarker{"mapContactMarker", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                         kResetByMapDisplay};
+/// Grid squares' fill: 0 solid, 1 see-through, 2 outlines.
+inline constexpr Number mapSquareFill{"mapSquareFill", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                      kResetByMapDisplay};
+/// Other areas' shade: 0 light, 1 medium, 2 strong.
+inline constexpr Number mapAreaShade{"mapAreaShade", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::map,
+                                     kResetByMapDisplay};
+/// Hatch what isn't confirmed.
 inline constexpr Flag mapHatch{"mapHatch", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-/// Lines: style (0 solid, 1 dashed, 2 dotted), width (0 thin ... 2 thick), strength (0 faint ... 2 solid), arched over the globe.
-inline constexpr Number mapLineStyle{"mapLineStyle", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapLineWidth{"mapLineWidth", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapLineOpacity{"mapLineOpacity", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// Lines' style: 0 solid, 1 dashed, 2 dotted.
+inline constexpr Number mapLineStyle{"mapLineStyle", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                     kResetByMapDisplay};
+/// Lines' width: 0 thin ... 2 thick.
+inline constexpr Number mapLineWidth{"mapLineWidth", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                     kResetByMapDisplay};
+/// Lines' strength: 0 faint ... 2 solid.
+inline constexpr Number mapLineOpacity{"mapLineOpacity", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                       kResetByMapDisplay};
+/// Lines arched over the globe.
 inline constexpr Flag mapArcs{"mapArcs", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-/// Spots: the spotters (0 hidden, 1 faint grey, 2 markers, 3 with calls; at first as mapSpotters said), their lines (0 the spot's
-/// colour, 1 faint, 2 faint grey), what each call's label says, older spots faded, the spot rate shown.
-inline constexpr Number mapSpotterStyle{"mapSpotterStyle", 2, {0, 3}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Number mapSpotLineStyle{"mapSpotLineStyle", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapSpotLabelMode{"mapSpotLabelMode", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapSpotLabelFreq{"mapSpotLabelFreq", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapSpotLabelAge{"mapSpotLabelAge", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapSpotLabelTime{"mapSpotLabelTime", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapSpotLabelSnr{"mapSpotLabelSnr", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// The spotters: 0 hidden, 1 faint grey, 2 markers, 3 with calls (never set: as mapSpotters says).
+inline constexpr Number mapSpotterStyle{"mapSpotterStyle", 2, {0, 3}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                        kResetByMapDisplay};
+/// The spotters' lines: 0 the spot's colour, 1 faint, 2 faint grey.
+inline constexpr Number mapSpotLineStyle{"mapSpotLineStyle", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                         kResetByMapDisplay};
+/// A spot's label shows its mode.
+inline constexpr Flag mapSpotLabelMode{"mapSpotLabelMode", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                       kResetByMapDisplay};
+/// A spot's label shows its frequency.
+inline constexpr Flag mapSpotLabelFreq{"mapSpotLabelFreq", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                       kResetByMapDisplay};
+/// A spot's label shows the time since it was spotted.
+inline constexpr Flag mapSpotLabelAge{"mapSpotLabelAge", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                      kResetByMapDisplay};
+/// A spot's label shows when it was last heard.
+inline constexpr Flag mapSpotLabelTime{"mapSpotLabelTime", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                       kResetByMapDisplay};
+/// A spot's label shows its signal report.
+inline constexpr Flag mapSpotLabelSnr{"mapSpotLabelSnr", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                      kResetByMapDisplay};
+/// Older spots faded.
 inline constexpr Flag mapSpotFade{"mapSpotFade", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// The spot rate shown.
 inline constexpr Flag mapSpotRate{"mapSpotRate", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-/// Before "Faint grey" was a choice: 0 hidden, 1 markers, 2 with calls. Read as mapSpotterStyle's default, never written.
-inline constexpr Number mapSpotters{"mapSpotters", 0, {0, 2}, kSetting, Owner::mapDisplay, page::none, panel::none, kResetByMapDisplay, State::moved};
+/// The spotters as versions before "Faint grey" kept them: 0 hidden, 1 markers, 2 with calls. Read as mapSpotterStyle's default,
+/// never written.
+inline constexpr Number mapSpotters{"mapSpotters", 0, {0, 2}, kSetting, Owner::mapDisplay, page::none, panel::none, kResetByMapDisplay,
+                                    State::moved};
 /// Parks with an outline: 0 badge and outline, 1 outline only.
-inline constexpr Number mapParkOutlines{"mapParkOutlines", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+inline constexpr Number mapParkOutlines{"mapParkOutlines", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                        kResetByMapDisplay};
 /// The sun at: 0 now, 1 the selected QSO's time.
-inline constexpr Number mapSunTime{"mapSunTime", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+inline constexpr Number mapSunTime{"mapSunTime", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                   kResetByMapDisplay};
 /// The base map's lines: 0 strong, 1 subtle, 2 faint.
-inline constexpr Number mapReference{"mapReference", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-/// The legend: where (0 hidden, 1 bottom left ... 4), its layout (0 a column, 1 across the map).
+inline constexpr Number mapReference{"mapReference", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                     kResetByMapDisplay};
+/// Where the legend is: 0 hidden, 1 bottom left ... 4.
 inline constexpr Number mapLegend{"mapLegend", 1, {0, 4}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::map, kResetByMapDisplay};
-inline constexpr Number mapLegendLayout{"mapLegendLayout", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// The legend's layout: 0 a column, 1 across the map.
+inline constexpr Number mapLegendLayout{"mapLegendLayout", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                        kResetByMapDisplay};
 /// The map's text: 0 standard, 1 large.
 inline constexpr Number mapTextSize{"mapTextSize", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                     kKeptByStyle | kResetByMapDisplay};
-/// Country flags; what's chosen spotlit; distance rings from your grid.
+/// Country flags shown.
 inline constexpr Flag mapFlags{"mapFlags", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// What is chosen spotlit.
 inline constexpr Flag mapSpotlight{"mapSpotlight", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
-inline constexpr Flag mapRings{"mapRings", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kKeptByStyle | kResetByMapDisplay};
-/// Map Appearance's cards open, kept since Map Display's groups are always open; no code reads it.
+/// Distance rings from your grid.
+inline constexpr Flag mapRings{"mapRings", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                               kKeptByStyle | kResetByMapDisplay};
+/// Which of Map Appearance's cards were open, as earlier versions kept it; no code reads it (Map Display's groups are always open).
 inline constexpr Retired mapStyleGroupsOpen{"mapStyleGroupsOpen", State::stored, Owner::mapDisplay, "Map Appearance's cards open"};
 
 // MARK: - Sync Activity and capture (Applications, Sync)
@@ -740,35 +939,50 @@ inline constexpr Flag monitorRemote{"monitorRemote", kOff, kSetting, Owner::sync
 inline constexpr Text monitorTarget{"monitorTarget", kText, "", "", kSetting, Owner::syncActivity, page::none, panel::syncActivity};
 /// How far each watched file was read: its inode and offset, "inode:offset", "|" between.
 inline constexpr Text monitorFileOffsets{"monitorFileOffsets", kList, "", "|", kInternal, Owner::syncActivity, page::none, panel::none};
-/// Before Applications: Monitor's sources (each on or off, and its port), watched files ("|" between) and WSJT-X's multicast group;
-/// read once by adif_applications' load when no applications are kept, never written.
+// What Sync Activity listened to in 1.10 and earlier, before Settings → Applications (when it was Monitor): read once by
+// adif_applications' load when no applications are kept, never written.
+/// WSJT-X's source on, as 1.10 and earlier kept it.
 inline constexpr Flag monitorWsjtx{"monitorWsjtx", kOn, kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Number monitorWsjtxPort{"monitorWsjtxPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
-                                         State::moved};
+/// WSJT-X's port, as 1.10 and earlier kept it.
+inline constexpr Number monitorWsjtxPort{"monitorWsjtxPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none,
+                                         kKeptByNone, State::moved};
+/// The ADIF over UDP source on, as 1.10 and earlier kept it.
 inline constexpr Flag monitorAdif{"monitorAdif", kOn, kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Number monitorAdifPort{"monitorAdifPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
-                                        State::moved};
+/// The ADIF over UDP source's port, as 1.10 and earlier kept it.
+inline constexpr Number monitorAdifPort{"monitorAdifPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none,
+                                        kKeptByNone, State::moved};
+/// N1MM Logger+'s source on, as 1.10 and earlier kept it.
 inline constexpr Flag monitorN1mm{"monitorN1mm", kOff, kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Number monitorN1mmPort{"monitorN1mmPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
-                                        State::moved};
+/// N1MM Logger+'s port, as 1.10 and earlier kept it.
+inline constexpr Number monitorN1mmPort{"monitorN1mmPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none,
+                                        kKeptByNone, State::moved};
+/// The logger commands over TCP source on, as 1.10 and earlier kept it.
 inline constexpr Flag monitorTcp{"monitorTcp", kOff, kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Number monitorTcpPort{"monitorTcpPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
+/// The TCP source's port, as 1.10 and earlier kept it.
+inline constexpr Number monitorTcpPort{"monitorTcpPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none,
+                                       kKeptByNone, State::moved};
+/// MacLoggerDX's source on, as 1.10 and earlier kept it.
+inline constexpr Flag monitorMaclogger{"monitorMaclogger", kOff, kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
                                        State::moved};
-inline constexpr Flag monitorMaclogger{"monitorMaclogger", kOff, kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Number monitorMacloggerPort{"monitorMacloggerPort", 0, unbounded, kSetting, Owner::applications, page::none, panel::none,
-                                             kKeptByNone, State::moved};
-inline constexpr Text monitorFiles{"monitorFiles", kList, "", "|", kSetting, Owner::applications, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Text monitorMulticast{"monitorMulticast", kText, "", "", kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
-                                       State::moved};
-/// The applications set up, by id, in order; and each one's own ("application.", its id, "." and kind, on, port, multicast, path,
-/// address, radio: adif_applications.cpp).
+/// MacLoggerDX's port, as 1.10 and earlier kept it.
+inline constexpr Number monitorMacloggerPort{"monitorMacloggerPort", 0, unbounded, kSetting, Owner::applications, page::none,
+                                             panel::none, kKeptByNone, State::moved};
+/// The files watched ("|" between), as 1.10 and earlier kept them.
+inline constexpr Text monitorFiles{"monitorFiles", kList, "", "|", kSetting, Owner::applications, page::none, panel::none, kKeptByNone,
+                                   State::moved};
+/// WSJT-X's multicast group, as 1.10 and earlier kept it.
+inline constexpr Text monitorMulticast{"monitorMulticast", kText, "", "", kSetting, Owner::applications, page::none, panel::none,
+                                       kKeptByNone, State::moved};
+/// The applications set up, by id, in order.
 inline constexpr Text applications{"applications", kList, "", ",", kSetting, Owner::applications, page::applications, panel::none};
+/// Each application's own: "application.", its id, "." and kind, on, port, multicast, path, address or radio (adif_applications.cpp).
 inline constexpr Record application{"application.", "an application's id, then .kind, .on, .port, .multicast, .path, .address or .radio",
                                     kSetting, Owner::applications, page::applications, panel::none};
-/// The applications were kept once (Monitor's old settings aren't read again).
+/// The applications were kept once, so the settings of 1.10 and earlier aren't read again.
 inline constexpr Flag applicationsMoved{"applicationsMoved", kOff, kInternal, Owner::applications, page::none, panel::none};
-/// The sync pipelines, by id, in order; and each one's own ("sync.", its id, "." and its fields: adif_sync.cpp).
+/// The sync pipelines, by id, in order.
 inline constexpr Text syncPipelines{"syncPipelines", kList, "", ",", kSetting, Owner::sync, page::sync, panel::none};
+/// Each sync pipeline's own: "sync.", its id, "." and its fields (adif_sync.cpp).
 inline constexpr Record syncPipeline{"sync.", "a pipeline's id, then .name, .on, .sources, .sourceCount, .source.N, .steps, .stepCount, "
                                               ".step.N, .to, .to.N.kind ... .hold",
                                      kSetting, Owner::sync, page::sync, panel::none};
@@ -781,66 +995,96 @@ inline constexpr Text radioSource{"radioSource", kChoice, "", "|rigctld|maclogge
 inline constexpr Text radioRigctld{"radioRigctld", kText, "127.0.0.1:4532", "", kSetting, Owner::radio, page::applications, panel::none};
 /// New QSO follows the radio.
 inline constexpr Flag radioFollow{"radioFollow", kOnUnless0, kSetting, Owner::radio, page::applications, panel::none};
-/// The radio connection before it was removed: dropped when the file is read.
+// The radio connection of an earlier version, which it removed: dropped when the file is read.
+/// The removed radio connection's kind.
 inline constexpr Retired radioKind{"radioKind", State::dropped, Owner::radio, "the removed radio connection"};
+/// The removed radio connection's host.
 inline constexpr Retired radioHost{"radioHost", State::dropped, Owner::radio, "the removed radio connection"};
+/// The removed radio connection's port.
 inline constexpr Retired radioPort{"radioPort", State::dropped, Owner::radio, "the removed radio connection"};
-/// The keys whose being set says Monitor was set up before Applications: adif_applications' load moves Monitor's settings only then.
-inline constexpr const Spec *kMonitorSetUp[] = {&monitorTarget.spec,     &monitorWsjtx.spec, &monitorAdif.spec,       &monitorN1mm.spec,  &monitorTcp.spec,
-                                                &monitorMaclogger.spec, &monitorFiles.spec, &monitorAutoStart.spec, &radioSource.spec};
+/// The keys whose being set says Sync Activity (then Monitor) was set up in 1.10 or earlier, before Applications:
+/// adif_applications' load moves those settings only then.
+inline constexpr const Spec *kMonitorSetUp[] = {&monitorTarget.spec,     &monitorWsjtx.spec, &monitorAdif.spec,
+                                                &monitorN1mm.spec,       &monitorTcp.spec,   &monitorMaclogger.spec,
+                                                &monitorFiles.spec,      &monitorAutoStart.spec, &radioSource.spec};
 
 // MARK: - Your station, profiles and activations
 
-/// Your callsign and grid square.
+/// Your callsign.
 inline constexpr Text stationCall{"stationCall", kText, "", "", kSetting, Owner::station, page::station, panel::station};
+/// Your grid square.
 inline constexpr Text stationGrid{"stationGrid", kText, "", "", kSetting, Owner::station, page::station, panel::station};
 /// The folder of your logs (Worked Before's index, an activation's log).
 inline constexpr Text logsFolder{"logsFolder", kText, "", "", kSetting, Owner::station, page::station, panel::workedBefore};
 /// The default station profile (its name).
 inline constexpr Text profileDefault{"profileDefault", kText, "", "", kSetting, Owner::profiles, page::station, panel::none};
-/// An activation running: on, its program, its references (",") and its log; where new activations' logs go (else logsFolder).
+/// An activation is running.
 inline constexpr Flag activationActive{"activationActive", kOff, kView, Owner::activations, page::none, panel::startActivation};
-inline constexpr Text activationProgram{"activationProgram", kText, "", "", kSetting, Owner::activations, page::none, panel::startActivation};
+/// The activation's program.
+inline constexpr Text activationProgram{"activationProgram", kText, "", "", kSetting, Owner::activations, page::none,
+                                        panel::startActivation};
+/// The activation's references ("," between).
 inline constexpr Text activationRefs{"activationRefs", kList, "", ",", kView, Owner::activations, page::none, panel::startActivation};
+/// The activation's log (its path).
 inline constexpr Text activationLog{"activationLog", kText, "", "", kView, Owner::activations, page::none, panel::startActivation};
-inline constexpr Text activationFolder{"activationFolder", kText, "", "", kSetting, Owner::activations, page::none, panel::startActivation};
+/// Where new activations' logs go (empty: logsFolder).
+inline constexpr Text activationFolder{"activationFolder", kText, "", "", kSetting, Owner::activations, page::none,
+                                       panel::startActivation};
 /// The Activation Tracker's program.
 inline constexpr Text trackerProgram{"trackerProgram", kText, "", "", kView, Owner::activations, page::none, panel::tracker};
-/// POTA Export's folder and station.
+/// POTA Export's folder.
 inline constexpr Text potaFolder{"potaFolder", kText, "", "", kSetting, Owner::logTools, page::none, panel::potaExport};
+/// POTA Export's station.
 inline constexpr Text potaStation{"potaStation", kText, "", "", kSetting, Owner::logTools, page::none, panel::potaExport};
 
 // MARK: - Contest
 
-/// A contest running, and stopped (New QSO then empties its rows once).
+/// A contest is running.
 inline constexpr Flag contestActive{"contestActive", kOff, kView, Owner::contest, page::none, panel::contest};
+/// The contest was stopped: New QSO then empties its rows once.
 inline constexpr Flag contestStopped{"contestStopped", kOff, kView, Owner::contest, page::none, panel::contest};
-/// The contest: FD, WFD, SERIAL or DEF; the defined contest's CONTEST_ID; Serial's CONTEST_ID; a QSO party's; your exchange.
-inline constexpr Text contestPreset{"contestPreset", kChoice, "", "FD|WFD|SERIAL|DEF", kSetting, Owner::contest, page::none, panel::contest};
+/// The contest: FD, WFD, SERIAL or DEF.
+inline constexpr Text contestPreset{"contestPreset", kChoice, "", "FD|WFD|SERIAL|DEF", kSetting, Owner::contest, page::none,
+                                    panel::contest};
+/// The defined contest's CONTEST_ID (DEF).
 inline constexpr Text contestDef{"contestDef", kText, "", "", kSetting, Owner::contest, page::none, panel::contest};
+/// Serial's CONTEST_ID.
 inline constexpr Text contestId{"contestId", kText, "", "", kSetting, Owner::contest, page::none, panel::contest};
+/// A QSO party's id, with a defined contest (DEF).
 inline constexpr Text contestParty{"contestParty", kText, "", "", kSetting, Owner::contest, page::none, panel::contest};
+/// Your exchange, as sent.
 inline constexpr Text contestSent{"contestSent", kText, "", "", kSetting, Owner::contest, page::none, panel::contest};
 
 // MARK: - Uploads & Confirmations
 
-/// TQSL's path; eQSL's nickname (QTH); Club Log's callsign; Wavelog's station.
+/// TQSL's path.
 inline constexpr Text tqslPath{"tqslPath", kText, "", "", kSetting, Owner::uploads, page::none, panel::uploads};
+/// eQSL's nickname (its QTH).
 inline constexpr Text eqslNickname{"eqslNickname", kText, "", "", kSetting, Owner::uploads, page::none, panel::uploads};
+/// Club Log's callsign.
 inline constexpr Text clublogCall{"clublogCall", kText, "", "", kSetting, Owner::uploads, page::none, panel::uploads};
+/// Wavelog's station.
 inline constexpr Text wavelogStation{"wavelogStation", kText, "", "", kSetting, Owner::uploads, page::none, panel::uploads};
-/// The TQSL Station Location and certificate last used with no profile; and with a profile (its name in hex after ".").
+/// The TQSL Station Location last used with no profile.
 inline constexpr Text tqslLocation{"tqslLocation", kText, "", "", kView, Owner::uploads, page::none, panel::uploads};
+/// The TQSL certificate (its call) last used with no profile.
 inline constexpr Text tqslCall{"tqslCall", kText, "", "", kView, Owner::uploads, page::none, panel::uploads};
+/// The TQSL Station Location last used with a profile: "tqslLocation." and the profile's name in hex.
 inline constexpr Family<Text> tqslLocationFor{Text{"tqslLocation.", kText, "", "", kView, Owner::uploads, page::none, panel::uploads}, "",
                                               "a profile's name in hex"};
+/// The TQSL certificate last used with a profile: "tqslCall." and the profile's name in hex.
 inline constexpr Family<Text> tqslCallFor{Text{"tqslCall.", kText, "", "", kView, Owner::uploads, page::none, panel::uploads}, "",
                                           "a profile's name in hex"};
-/// When confirmations were last downloaded from each service ("YYYY-MM-DD HH:MM UTC").
+// When confirmations were last downloaded from each service ("YYYY-MM-DD HH:MM UTC").
+/// QRZ.com's last download.
 inline constexpr Text lastDownloadQRZ{"lastDownloadQRZ", kText, "", "", kInternal, Owner::uploads, page::none, panel::none};
+/// LoTW's last download.
 inline constexpr Text lastDownloadLoTW{"lastDownloadLoTW", kText, "", "", kInternal, Owner::uploads, page::none, panel::none};
+/// eQSL's last download.
 inline constexpr Text lastDownloadEQSL{"lastDownloadEQSL", kText, "", "", kInternal, Owner::uploads, page::none, panel::none};
+/// eQSL.info's last download.
 inline constexpr Text lastDownloadEqslInfo{"lastDownloadEqslInfo", kText, "", "", kInternal, Owner::uploads, page::none, panel::none};
+/// DXQSO's last download.
 inline constexpr Text lastDownloadDxqso{"lastDownloadDxqso", kText, "", "", kInternal, Owner::uploads, page::none, panel::none};
 /// QRZCQ's last upload (seconds since 1970).
 inline constexpr Number qrzcqLastUpload{"qrzcqLastUpload", 0, unbounded, kInternal, Owner::uploads, page::none, panel::none};
@@ -849,105 +1093,145 @@ inline constexpr Number qrzcqLastUpload{"qrzcqLastUpload", 0, unbounded, kIntern
 
 /// QRZ.com refused a lookup until then (seconds since 1970); empty it doesn't.
 inline constexpr Number qrzRefusedUntil{"qrzRefusedUntil", 0, unbounded, kInternal, Owner::lookups, page::none, panel::none};
-/// Before ADIFLint-integrations.json: the accounts' order, the lookup's default, each account on ("accountOn", the source's number,
-/// ":" and a label). Read once to move them there (adif_integrations' migrate), then removed.
+// Kept by 1.10 and earlier, before ADIFLint-integrations.json: read once to move them there (adif_integrations' migrate), then
+// removed.
+/// The accounts' order, as 1.10 and earlier kept it.
 inline constexpr Text accounts{"accounts", kList, "", ",", kSetting, Owner::accounts, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Text lookupDefault{"lookupDefault", kText, "", "", kSetting, Owner::accounts, page::none, panel::none, kKeptByNone, State::moved};
-inline constexpr Family<Flag> accountOn{Flag{"accountOn", kOnUnless0, kSetting, Owner::accounts, page::none, panel::none, kKeptByNone, State::moved},
+/// The lookup's default, as 1.10 and earlier kept it.
+inline constexpr Text lookupDefault{"lookupDefault", kText, "", "", kSetting, Owner::accounts, page::none, panel::none, kKeptByNone,
+                                    State::moved};
+/// Each account on, as 1.10 and earlier kept it: "accountOn", the source's number, ":" and a label.
+inline constexpr Family<Flag> accountOn{Flag{"accountOn", kOnUnless0, kSetting, Owner::accounts, page::none, panel::none, kKeptByNone,
+                                             State::moved},
                                         "", "a source's number, and \":\" and a label"};
 
 // MARK: - Spot Sources (Settings → Spot Sources, and as a panel)
 
-/// Spothole: on, its programs' spots, its DX spots.
+/// Spothole on.
 inline constexpr Flag spotsSpothole{"spotsSpothole", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
-inline constexpr Flag spotsSpotholePrograms{"spotsSpotholePrograms", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// Spothole's programs' spots.
+inline constexpr Flag spotsSpotholePrograms{"spotsSpotholePrograms", kOn, kSetting, Owner::spotSources, page::spotSources,
+                                            panel::spotSources};
+/// Spothole's DX spots.
 inline constexpr Flag spotsSpotholeDx{"spotsSpotholeDx", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
-/// The DX cluster nodes, by id, in order; each one's own after "spotsCluster.", its id and ".".
-inline constexpr Text spotsClusterIds{"spotsClusterIds", kList, "", ",", kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// The DX cluster nodes, by id, in order.
+inline constexpr Text spotsClusterIds{"spotsClusterIds", kList, "", ",", kSetting, Owner::spotSources, page::spotSources,
+                                      panel::spotSources};
+// Each DX cluster node's own: "spotsCluster.", its id, then the field.
+/// A node's name.
 inline constexpr Family<Text> clusterName{Text{"spotsCluster.", kText, "", "", kSetting, Owner::spotSources, page::spotSources,
                                                     panel::spotSources},
                                                ".name", "a node's id"};
+/// A node's host.
 inline constexpr Family<Text> clusterHost{Text{"spotsCluster.", kText, "", "", kSetting, Owner::spotSources, page::spotSources,
                                                     panel::spotSources},
                                                ".host", "a node's id"};
+/// A node's port.
 inline constexpr Family<Number> clusterPort{Number{"spotsCluster.", 0, unbounded, kSetting, Owner::spotSources, page::spotSources,
                                                         panel::spotSources},
                                                  ".port", "a node's id"};
+/// The login a node is given.
 inline constexpr Family<Text> clusterLogin{Text{"spotsCluster.", kText, "", "", kSetting, Owner::spotSources, page::spotSources,
                                                      panel::spotSources},
                                                 ".login", "a node's id"};
+/// The commands sent to a node after the login.
 inline constexpr Family<Text> clusterCommands{Text{"spotsCluster.", kText, "", "", kSetting, Owner::spotSources, page::spotSources,
                                                         panel::spotSources},
                                                    ".commands", "a node's id"};
+/// A node on.
 inline constexpr Family<Flag> clusterOn{Flag{"spotsCluster.", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources},
                                              ".on", "a node's id"};
+/// A node's skimmer spots (a spotter ending "-#") left out.
 inline constexpr Family<Flag> clusterNoSkimmer{Flag{"spotsCluster.", kOff, kSetting, Owner::spotSources, page::spotSources,
                                                          panel::spotSources},
                                                     ".noSkimmer", "a node's id"};
+/// Spots you post may go to the node (to the first one on with this).
 inline constexpr Family<Flag> clusterPost{Flag{"spotsCluster.", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources},
                                                ".post", "a node's id"};
 /// A node's keys, all of them: "spotsCluster.", its id and "." (removed with the node).
 inline constexpr Record clusterNode{"spotsCluster.", "a node's id, then .name, .host, .port, .login, .commands, .on, .noSkimmer, .post",
                                          kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
-/// Before 1.11, one node: its switch, host, port, login and commands; moved to the list once, then removed.
+// The one node 1.10 and earlier kept: moved to the list once, then removed.
+/// The one node's switch, as 1.10 and earlier kept it.
 inline constexpr Flag spotsCluster{"spotsCluster", kOff, kSetting, Owner::spotSources, page::none, panel::none, kKeptByNone, State::moved};
+/// The one node's host, as 1.10 and earlier kept it.
 inline constexpr Text spotsClusterHost{"spotsClusterHost", kText, "", "", kSetting, Owner::spotSources, page::none, panel::none, kKeptByNone,
                                           State::moved};
+/// The one node's port, as 1.10 and earlier kept it.
 inline constexpr Text spotsClusterPort{"spotsClusterPort", kText, "", "", kSetting, Owner::spotSources, page::none, panel::none, kKeptByNone,
                                           State::moved};
+/// The one node's login, as 1.10 and earlier kept it.
 inline constexpr Text spotsClusterLogin{"spotsClusterLogin", kText, "", "", kSetting, Owner::spotSources, page::none, panel::none, kKeptByNone,
                                            State::moved};
+/// The one node's commands, as 1.10 and earlier kept them.
 inline constexpr Text spotsClusterCommands{"spotsClusterCommands", kText, "", "", kSetting, Owner::spotSources, page::none, panel::none,
                                               kKeptByNone, State::moved};
+/// The one node was moved to the list.
 inline constexpr Flag spotsClustersMoved{"spotsClustersMoved", kOff, kInternal, Owner::spotSources, page::none, panel::none};
-/// PSKReporter: on, what it asks for (0 ... 3), the call and area asked about, the e-mail it is asked with, when it was last asked.
+/// PSKReporter on.
 inline constexpr Flag spotsPsk{"spotsPsk", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// What PSKReporter is asked for: 0 your call, 1 around your grid square, 2 your ARRL section's region, 3 your state.
 inline constexpr Number spotsPskQuery{"spotsPskQuery", 0, {0, 3}, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// The call PSKReporter is asked about.
 inline constexpr Text spotsPskCall{"spotsPskCall", kText, "", "", kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// The area PSKReporter is asked about.
 inline constexpr Text spotsPskArea{"spotsPskArea", kText, "", "", kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// The e-mail address PSKReporter is asked with.
 inline constexpr Text spotsPskEmail{"spotsPskEmail", kText, "", "", kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// When PSKReporter was last asked (seconds since 1970).
 inline constexpr Number spotsPskLast{"spotsPskLast", 0, unbounded, kInternal, Owner::spotSources, page::none, panel::none};
-/// ClubsOTA: added, on, its board's spots; HRDLog.net on.
+/// ClubsOTA added to the sources.
 inline constexpr Flag spotsClubsotaAdded{"spotsClubsotaAdded", kOff, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// ClubsOTA on.
 inline constexpr Flag spotsClubsota{"spotsClubsota", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// ClubsOTA's whole board, with POTA's spots (off: its own spots and the RBN's).
 inline constexpr Flag spotsClubsotaBoard{"spotsClubsotaBoard", kOff, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
+/// HRDLog.net on.
 inline constexpr Flag spotsHrdlog{"spotsHrdlog", kOn, kSetting, Owner::spotSources, page::spotSources, panel::spotSources};
 /// The sources' cards in order, by key.
 inline constexpr Text spotsOrder{"spotsOrder", kList, "", ",", kView, Owner::spotSources, page::spotSources, panel::spotSources};
 
 // MARK: - Database
 
-/// Record spots; keep them so many days (0 for ever); back up daily; the last backup ("YYYY-MM-DD HH:MM UTC", and in seconds); its
-/// file (empty: ADIFLint.sqlite in the config folder; no control sets it).
+/// Record spots in the database.
 inline constexpr Flag dbRecordSpots{"dbRecordSpots", kOff, kSetting, Owner::database, page::database, panel::none};
+/// Keep the spots recorded so many days (0: for ever).
 inline constexpr Number dbKeepSpotDays{"dbKeepSpotDays", 30, {0, INT_MAX}, kSetting, Owner::database, page::database, panel::none};
+/// Back the database up daily.
 inline constexpr Flag dbAutoBackup{"dbAutoBackup", kOff, kSetting, Owner::database, page::database, panel::none};
+/// The last backup: "YYYY-MM-DD HH:MM UTC".
 inline constexpr Text dbLastBackup{"dbLastBackup", kText, "", "", kInternal, Owner::database, page::none, panel::none};
+/// The last backup, in seconds since 1970.
 inline constexpr Number dbLastBackupEpoch{"dbLastBackupEpoch", 0, unbounded, kInternal, Owner::database, page::none, panel::none};
+/// The database's file (empty: ADIFLint.sqlite in the config folder); no control sets it.
 inline constexpr Text dbPath{"dbPath", kText, "", "", kSetting, Owner::database, page::none, panel::none};
 
-// MARK: - QSO Data and POTA
+// MARK: - Reference Data (the country data and the park outlines)
 
 /// The country data's release, as its file said it.
 inline constexpr Text countryRelease{"countryRelease", kText, "", "", kInternal, Owner::countryData, page::none, panel::none};
-/// The park outlines' location downloaded for (POTA's, "US-CO"); shown on the map.
+/// The location the park outlines were downloaded for (POTA's, "US-CO").
 inline constexpr Text outlinesLocation{"outlinesLocation", kText, "", "", kSetting, Owner::parkOutlines, page::referenceData, panel::none};
+/// The park outlines shown on the map.
 inline constexpr Flag parkOutlinesOn{"parkOutlinesOn", kOnUnless0, kSetting, Owner::parkOutlines, page::referenceData, panel::none};
 
 // MARK: - General (the Settings page)
 
 /// The language: a code ("de"), or empty Nextpad++'s.
 inline constexpr Text uiLanguage{"uiLanguage", kText, "", "", kSetting, Owner::preferences, page::general, panel::none};
-/// Night Mode; Offline Mode (written "1" or ""); a slow connection (the same).
+/// Night Mode.
 inline constexpr Flag nightMode{"nightMode", kOff, kSetting, Owner::preferences, page::general, panel::menuAndAids};
+/// Offline Mode (written "1" or "").
 inline constexpr Flag offline{"offline", kOff, kSetting, Owner::preferences, page::general, panel::menuAndAids};
+/// A slow connection (written "1" or "").
 inline constexpr Flag slowNetwork{"slowNetwork", kOff, kSetting, Owner::preferences, page::general, panel::none};
 /// A menu command's own keyboard shortcut: "shortcut." and the command's id.
 inline constexpr Family<Text> shortcut{Text{"shortcut.", kText, "", "", kSetting, Owner::shortcuts, page::general, panel::none}, "",
                                        "a menu command's id"};
 /// Written at the welcome (the first run); no code reads it (the file's being there says it isn't the first run).
-inline constexpr Flag firstRunDone{"firstRunDone", kOff, kInternal, Owner::preferences, page::none, panel::none, kKeptByNone, State::stored};
-/// Containment's switch before it was the only way; no code reads it.
+inline constexpr Flag firstRunDone{"firstRunDone", kOff, kInternal, Owner::preferences, page::none, panel::none, kKeptByNone,
+                                   State::stored};
+/// The switch earlier versions had for showing panels' content in their hosts, which is always so; no code reads it.
 inline constexpr Retired windowContainment{"windowContainment", State::stored, Owner::console, "panels' content in their hosts, now always"};
 
 // MARK: - The Settings window
@@ -958,32 +1242,40 @@ inline constexpr Text settingsPage{"settingsPage", kText, "station", "", kView, 
 
 // MARK: - Where the windows were left
 
-/// Each tool's window and Settings', where it was left, by its identifier ("checklog.window"): adif_layout's writeFrames. Once for every
-/// layout: a layout switch moves only the panels, whose own windows' frames are in the layouts (consoleLayout's "frames"). A key of its
-/// own, not a member of a layout: an earlier build writes it back as any key it doesn't know, and Restore Default Layout leaves it.
+/// Each tool's window and Settings', where it was left, by its identifier ("checklog.window"): adif_layout's writeFrames. One for
+/// every layout: a layout switch moves only the panels, whose own windows' frames are in the layouts (consoleLayout's "frames"). A
+/// key of its own, not a member of a layout: an earlier version writes it back as any key it doesn't know, and Restore Default
+/// Layout leaves it.
 inline constexpr Text windowFrames{"windowFrames", kJson, "", "", kView, Owner::logTools, page::none, panel::none, kResetByToolWindows};
 
 // MARK: - The log tools' windows
 
 /// Check Log: one row for a problem repeated in many records.
 inline constexpr Flag checkLogGroup{"checkLogGroup", kOnUnless0, kView, Owner::checkLog, page::none, panel::checkLog};
-/// Awards: the site's id, and what it shows (0 ... 2).
+/// Awards: the site's id.
 inline constexpr Text awardsSite{"awardsSite", kText, "", "", kView, Owner::awards, page::none, panel::awards};
+/// Awards: what it shows (0 ... 2).
 inline constexpr Number awardsShow{"awardsShow", 0, {0, 2}, kView, Owner::awards, page::none, panel::awards};
-/// QSL Labels: the sheet (its index) and the closing line (empty: "TNX QSO 73", translated).
+/// QSL Labels: the sheet (its index).
 inline constexpr Number labelSheet{"labelSheet", 0, unbounded, kView, Owner::labels, page::none, panel::labels};
+/// QSL Labels: the closing line (empty: "TNX QSO 73", translated).
 inline constexpr Text labelClosing{"labelClosing", kText, "", "", kSetting, Owner::labels, page::none, panel::labels};
-/// Sort and Organize: what it does ("sort", "fields", both), its sort and its field order.
+/// Sort and Organize: what it does ("sort", "fields", or both).
 inline constexpr Text organizeDo{"organizeDo", kText, "", "", kView, Owner::logTools, page::none, panel::organize};
+/// Sort and Organize: its sort.
 inline constexpr Text organizeSort{"organizeSort", kText, "", "", kView, Owner::logTools, page::none, panel::organize};
+/// Sort and Organize: its field order.
 inline constexpr Text organizeFields{"organizeFields", kList, "", ",", kView, Owner::logTools, page::none, panel::organize};
 /// Log Summary: "charts" or text.
 inline constexpr Text summaryView{"summaryView", kChoice, "text", "text|charts", kView, Owner::summary, page::none, panel::summary};
 /// Enrich Log's source last used (an ADIFSource).
 inline constexpr Number enrichLast{"enrichLast", 0, unbounded, kView, Owner::enrich, page::none, panel::enrich};
-/// Import, Export and Upload: each one's choice last used (its index), when it is kept.
+// Import, Export and Upload: each one's choice last used (its index), when it is kept.
+/// Import's choice last used.
 inline constexpr Number importLast{"importLast", 0, unbounded, kView, Owner::imports, page::none, panel::families};
+/// Export's choice last used.
 inline constexpr Number exportLast{"exportLast", 0, unbounded, kView, Owner::imports, page::none, panel::families};
+/// Upload's choice last used.
 inline constexpr Number uploadLast{"uploadLast", 0, unbounded, kView, Owner::imports, page::none, panel::families};
 /// Time Shift's time zone (its name).
 inline constexpr Text timeShiftZone{"timeShiftZone", kText, "", "", kView, Owner::logTools, page::none, panel::timeShift};
@@ -992,8 +1284,8 @@ inline constexpr Text timeShiftZone{"timeShiftZone", kText, "", "", kView, Owner
 
 /// A value a workflow or an operating style starts from.
 struct Preset {
-    const Spec *setting;
-    const char *value;
+    const Spec *setting;  ///< the declaration
+    const char *value;    ///< its text to start from
 };
 /// Live's first time, the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of spots
 /// (Workflows.mm's liveDefault: a key kept by a workflow that isn't here starts empty).
@@ -1005,29 +1297,37 @@ inline constexpr Preset kLiveFirst[] = {
     {&mapCities.spec, "0"}, {&mapContacts.spec, "0"}, {&mapPaths.spec, "0"}, {&mapMine.spec, "1"}, {&mapColorBy.spec, "0"},
     {&mapListKind.spec, "3"}, {&mapQuickView.spec, "0"}, {&mapGreyLine.spec, "1"}, {&mapDayNight.spec, "0"}};
 /// DX Chase's, over Live's: Needed on its band, plain DX spots, none of your own country's stations, no parks.
-inline constexpr Preset kDxChaseFirst[] = {{&mapQuickView.spec, "1"}, {&mapShowPota.spec, "0"}, {&mapSpotsProgram.spec, "-"}, {&mapSpotsDxOnly.spec, "1"}};
+inline constexpr Preset kDxChaseFirst[] = {{&mapQuickView.spec, "1"}, {&mapShowPota.spec, "0"}, {&mapSpotsProgram.spec, "-"},
+                                           {&mapSpotsDxOnly.spec, "1"}};
 /// POTA's, over Live's: POTA activators, every park, no DXCC shading.
 inline constexpr Preset kPotaFirst[] = {{&mapQuickView.spec, "6"}, {&mapShowPota.spec, "1"}, {&mapPota.spec, "1"}, {&mapPotaLabels.spec, "1"},
                                         {&mapDxcc.spec, "0"},      {&mapGreyLine.spec, "0"},  {&mapSpotsProgram.spec, "POTA"}};
-/// Each operating style's own defaults (adif_styles' defaults; docs/OPERATING_STYLES_PLAN.md, "Stage 0 definition"): History's Quick
-/// View 10 is Contacts; Live's 0 All spots, 1 Needed on its band; palette 0 Standard, 2 High contrast.
-inline constexpr Preset kSocialDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"}, {&mapPalette.spec, "0"}};
-inline constexpr Preset kChasingDefaults[] = {{&mapWorkflow.spec, "2"}, {&mapQuickView.spec, "1"}, {&mapGreyLine.spec, "1"}, {&mapPalette.spec, "0"}};
-/// Contest: nothing moves by itself (the beacons, which take turns every 10 seconds, off).
+// Each operating style's own defaults (adif_styles' defaults; docs/OPERATING_STYLES_PLAN.md, "Stage 0 definition"): History's Quick
+// View 10 is Contacts; Live's 0 All spots, 1 Needed on its band; palette 0 Standard, 2 High contrast.
+/// Social: History's Contacts, no spots, the Standard palette.
+inline constexpr Preset kSocialDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"},
+                                             {&mapPalette.spec, "0"}};
+/// Chasing: DX Chase's Needed on its band, the grey line, the Standard palette.
+inline constexpr Preset kChasingDefaults[] = {{&mapWorkflow.spec, "2"}, {&mapQuickView.spec, "1"}, {&mapGreyLine.spec, "1"},
+                                              {&mapPalette.spec, "0"}};
+/// Contest: Live's All spots with their calls, CQ zones, High contrast; nothing moves by itself (the beacons, which take turns
+/// every 10 seconds, off).
 inline constexpr Preset kContestDefaults[] = {{&mapWorkflow.spec, "1"}, {&mapQuickView.spec, "0"}, {&mapShowSpots.spec, "1"},
                                               {&mapSpotLabels.spec, "1"}, {&mapShowCq.spec, "1"},  {&mapCqZones.spec, "1"},
                                               {&mapDxcc.spec, "0"},       {&mapBeacons.spec, "0"}, {&mapPalette.spec, "2"}};
-/// Portable: no feed starts by itself (no spots, solar data or aurora), and no grid over the contacts.
-inline constexpr Preset kPortableDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"}, {&mapGreyLine.spec, "0"},
-                                               {&mapDayNight.spec, "0"}, {&mapSolar.spec, "0"},      {&mapAurora.spec, "0"},   {&mapGrid.spec, "0"},
-                                               {&mapPalette.spec, "2"},  {&mapTextSize.spec, "1"},   {&mapRings.spec, "1"}};
+/// Portable: no feed starts by itself (no spots, solar data or aurora), and no grid over the contacts; High contrast, large text
+/// and distance rings.
+inline constexpr Preset kPortableDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"},
+                                               {&mapGreyLine.spec, "0"}, {&mapDayNight.spec, "0"},   {&mapSolar.spec, "0"},
+                                               {&mapAurora.spec, "0"},   {&mapGrid.spec, "0"},       {&mapPalette.spec, "2"},
+                                               {&mapTextSize.spec, "1"}, {&mapRings.spec, "1"}};
 
 // MARK: - Every declaration
 
-/// Every declaration, in the order they are declared (grouped by owner), for the printed registry, the tests and the plan's Reset and
-/// search.
+/// Every declaration, in the order they are declared (grouped by owner), for the printed registry, the tests, declarationOf and the
+/// Resets.
 const std::vector<const Spec *> &all();
-/// The head: the editor's options, written first, in this order, whatever they hold (adifhost::Options before).
+/// The head: the editor's options, written first, in this order, whatever they hold.
 const std::vector<const Spec *> &writtenFirst();
 
 }  // namespace adif::settings

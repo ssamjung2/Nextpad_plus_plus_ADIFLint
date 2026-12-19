@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Styles: see adif_styles.h. Its parts: the styles (their defaults from the settings registry), their keys, saved
+// state and the operator's own defaults, and the transitions.
 #include "adif_styles.h"
 
 #include "adif_i18n.h"
@@ -8,6 +13,9 @@
 #include <set>
 
 namespace adif::styles {
+
+// MARK: - The styles
+
 namespace {
 
 struct Style {
@@ -46,6 +54,8 @@ std::optional<OperatingStyle> parse(std::string_view id) {
 }
 
 const char *title(OperatingStyle s) { return find(s).title; }
+
+// MARK: - Keys, saved state and the operator's own defaults
 
 const Settings &defaults(OperatingStyle s) {
     switch (s) {
@@ -97,6 +107,8 @@ Settings startingPoint(OperatingStyle s, const std::vector<std::string> &owned, 
     for (const std::string &k : owned) out[k] = get(mineKey(s, k));
     return out;
 }
+
+// MARK: - Transitions
 
 Settings target(OperatingStyle s, const std::vector<std::string> &owned, const Getter &get) {
     if (!hasSaved(s, get)) return startingPoint(s, owned, get);

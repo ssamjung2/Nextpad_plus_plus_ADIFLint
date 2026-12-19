@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Log Summary's numbers: see adif_stats.h. Its parts: a grid's square, and the counts, sorted, with the growth day by day.
 #include "adif_stats.h"
 
 #include "adif_geo.h"
@@ -69,7 +73,8 @@ SummaryStats summaryStats(std::string_view text, const DocModel &m, const Countr
         std::string vucc = r.get("VUCC_GRIDS");
         for (size_t at = 0; at < vucc.size();) {
             size_t comma = vucc.find(',', at);
-            if (std::string g = square4(vucc.substr(at, comma == std::string::npos ? std::string::npos : comma - at)); !g.empty()) d.grids.push_back(g);
+            if (std::string g = square4(vucc.substr(at, comma == std::string::npos ? std::string::npos : comma - at)); !g.empty())
+                d.grids.push_back(g);
             at = comma == std::string::npos ? vucc.size() : comma + 1;
         }
         if (when >= 0) dated.push_back(std::move(d));

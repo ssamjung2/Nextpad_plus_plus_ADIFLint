@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Where the sun is: see adif_sun.h. Its parts: the sun's place at a time, its elevation at a place, the circle where it
+// stands at an elevation, and the next time it crosses one.
 #include "adif_sun.h"
 
 #include "adif_projection.h"
@@ -43,7 +48,8 @@ SunPosition sunAt(double unixSeconds) {
 }
 
 double solarElevation(const SunPosition &sun, double lat, double lon) {
-    double cz = std::sin(rad(lat)) * std::sin(rad(sun.declination)) + std::cos(rad(lat)) * std::cos(rad(sun.declination)) * std::cos(rad(lon - sun.subLon));
+    double cz = std::sin(rad(lat)) * std::sin(rad(sun.declination)) +
+                std::cos(rad(lat)) * std::cos(rad(sun.declination)) * std::cos(rad(lon - sun.subLon));
     return deg(std::asin(std::fmax(-1.0, std::fmin(1.0, cz))));
 }
 

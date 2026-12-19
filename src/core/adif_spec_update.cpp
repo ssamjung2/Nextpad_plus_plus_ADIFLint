@@ -1,6 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // A newer ADIF version, read at run time: see adif_spec_update.h. This file also holds the table accessors adif_spec.h
 // declares (fieldTable, enumTable, bandTable, specVersions, dataTypeVersions): the generated ones (builtin...), or, once
-// a newer version is installed, tables holding it too.
+// a newer version is installed, tables holding it too. Its parts: the merged tables and their helpers, the accessors, and
+// the export read, compared and installed.
 #include "adif_spec_update.h"
 
 #include "adif_json.h"
@@ -23,6 +27,8 @@ const EnumDef *builtinEnumTable(size_t *count);
 const BandDef *builtinBandTable(size_t version, size_t *count);
 const SpecVersion *builtinSpecVersions(size_t *count);
 const DataTypeVersions *builtinDataTypeVersions(size_t *count);
+
+// MARK: - The merged tables
 
 namespace {
 
@@ -140,7 +146,7 @@ const specupdate::ExportEnum *exportEnum(const specupdate::Export &x, std::strin
 
 }  // namespace
 
-// ── The accessors ──
+// MARK: - The accessors
 
 const FieldDef *fieldTable(size_t *count) {
     if (const Merged *m = gMerged.load()) {
@@ -183,6 +189,8 @@ const DataTypeVersions *dataTypeVersions(size_t *count) {
     }
     return builtinDataTypeVersions(count);
 }
+
+// MARK: - The export read, compared and installed
 
 namespace specupdate {
 

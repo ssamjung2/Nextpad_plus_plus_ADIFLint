@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The ADIF specification's lookups: see adif_spec.h (the tables are generated, in adif_spec_tables.cpp). Its parts: the version in
+// use, the case-insensitive comparison, the lookups, and the data types' indicators and names.
 #include "adif_spec.h"
 
 #include <algorithm>
@@ -6,6 +11,8 @@
 #include <cstring>
 
 namespace adif {
+
+// MARK: - The version in use
 
 namespace {
 std::atomic<size_t> gVersion{SIZE_MAX};  // SIZE_MAX: the newest
@@ -80,6 +87,8 @@ bool dataTypeInSpecVersion(DataType t) {
     return true;
 }
 
+// MARK: - Case-insensitive comparison
+
 static inline unsigned char upperAscii(unsigned char c) {
     return (c >= 'a' && c <= 'z') ? (unsigned char)(c - 'a' + 'A') : c;
 }
@@ -98,6 +107,8 @@ int compareNoCase(std::string_view a, std::string_view b) {
 bool equalsNoCase(std::string_view a, std::string_view b) {
     return a.size() == b.size() && compareNoCase(a, b) == 0;
 }
+
+// MARK: - Lookups
 
 const FieldDef *findField(std::string_view name) {
     size_t n = 0;
@@ -171,6 +182,8 @@ const char *dxccEntityName(std::string_view code) {
     const DxccName *it = std::lower_bound(t, t + count, n, [](const DxccName &d, int key) { return d.code < key; });
     return (it != t + count && it->code == n) ? it->name : nullptr;
 }
+
+// MARK: - Data types
 
 DataType typeFromIndicator(char c) {
     switch (upperAscii((unsigned char)c)) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The settings registry's store and ADIFLint.ini's format: see adif_settings.h. Its parts: the owners' and Resets' names, what a
@@ -407,7 +408,7 @@ std::string Text::get() const {
 std::vector<std::string> Text::items() const { return splitItems(textOf(spec), spec.values[0]); }
 void Text::setItems(const std::vector<std::string> &items) const { setText(joinItems(items, spec.values[0])); }
 
-// A list read as the Map's lists always were: each item's spaces trimmed from its ends, empty items left out.
+// A list read in the format the Map's lists are stored in: each item's spaces trimmed from its ends, empty items left out.
 std::vector<std::string> splitItems(const std::string &v, char sep) {
     std::vector<std::string> out;
     for (size_t b = 0; b <= v.size();) {
@@ -421,7 +422,7 @@ std::vector<std::string> splitItems(const std::string &v, char sep) {
     }
     return out;
 }
-// Joined as the Map's lists always were: no separator before an item while the text so far is empty.
+// Joined in the same format: no separator before an item while the text so far is empty.
 std::string joinItems(const std::vector<std::string> &items, char sep) {
     std::string v;
     for (const std::string &i : items) v += (v.empty() ? "" : std::string(1, sep)) + i;
@@ -508,12 +509,13 @@ const std::vector<const Spec *> &all() {
         &spotsPskLast.spec, &spotsClubsotaAdded.spec, &spotsClubsota.spec, &spotsClubsotaBoard.spec, &spotsHrdlog.spec, &spotsOrder.spec,
         // Database
         &dbRecordSpots.spec, &dbKeepSpotDays.spec, &dbAutoBackup.spec, &dbLastBackup.spec, &dbLastBackupEpoch.spec, &dbPath.spec,
-        // QSO Data and POTA
+        // Reference Data (the country data and the park outlines)
         &countryRelease.spec, &outlinesLocation.spec, &parkOutlinesOn.spec,
         // General (the Settings page)
         &uiLanguage.spec, &nightMode.spec, &offline.spec, &slowNetwork.spec, &shortcut.of.spec, &firstRunDone.spec, &windowContainment.spec,
         // The Settings window
         &settingsPage.spec,
+        // Where the windows were left
         &windowFrames.spec,
         // The log tools' windows
         &checkLogGroup.spec, &awardsSite.spec, &awardsShow.spec, &labelSheet.spec, &labelClosing.spec, &organizeDo.spec, &organizeSort.spec,
