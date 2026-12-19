@@ -1,4 +1,8 @@
-// A spot source's card, which applications, logbooks and Sync's pipelines use too: see SettingsCards.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A spot source's card, which applications, Database's logbooks and Sync's pipelines use too: see SettingsCards.h. Its parts: the
+// card's heading and body, opening, VoiceOver, and its gap while dragged.
 #import "Settings/SettingsInternal.h"
 
 #import "UI/Theme.h"
@@ -9,7 +13,7 @@
 
 using namespace settingsinternal;
 
-// ── A spot source's card ──
+#pragma mark - The card
 
 @implementation ADIFSourceCard {
     ADIFCardLiftHeader *_header;
@@ -34,9 +38,12 @@ using namespace settingsinternal;
     _key = [key copy];
     _toggle = toggle;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    // Its views' identifiers: an application's under settings.apps (its page), a spot source's under settings.spots.
-    NSString *base = [key hasPrefix:@"app."] ? @"settings.apps." : [key hasPrefix:@"db."] ? @"settings.db." : [key hasPrefix:@"sync."] ? @"settings.sync."
-                                                                                                                                  : @"settings.spots.";
+    // Its views' identifiers, under its page's: an application's (app.) under settings.apps, a logbook's (db.) under settings.db, a
+    // Sync card's (sync.) under settings.sync, a spot source's under settings.spots.
+    NSString *base = [key hasPrefix:@"app."]    ? @"settings.apps."
+                     : [key hasPrefix:@"db."]   ? @"settings.db."
+                     : [key hasPrefix:@"sync."] ? @"settings.sync."
+                                                : @"settings.spots.";
     self.identifier = [base stringByAppendingFormat:@"card.%@", key];
     __weak ADIFSourceCard *card = self;
 
@@ -115,8 +122,10 @@ using namespace settingsinternal;
     [aboutLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     // Its switch, when it has one, is its body's first row (one setting a row, the Settings plan's section 5; not in the heading, whose
     // pill says Off while it is off), named as the card, what it is and does under it and the details behind the i; VoiceOver names the
-    // switch by the row, the card's title, as before. A card with no switch (a logbook's, a pipeline's part) opens to what it is.
-    NSView *aboutView = toggle ? settingRow(title, about, details, @[ toggle ]) : details.length ? explainedLabel(aboutLabel, details, title) : aboutLabel;
+    // switch by the row, the card's title. A card with no switch (a logbook's, a pipeline's part) opens to what it is.
+    NSView *aboutView = toggle           ? settingRow(title, about, details, @[ toggle ])
+                        : details.length ? explainedLabel(aboutLabel, details, title)
+                                         : aboutLabel;
     _statusLine = wrapping(@"", theme::small(), theme::faint());
     _statusLine.identifier = [base stringByAppendingFormat:@"status.%@", key];
     _body = [[NSStackView alloc] initWithFrame:NSZeroRect];
@@ -131,7 +140,8 @@ using namespace settingsinternal;
     [parts addObject:_statusLine];
     for (NSView *part in parts) {
         // A push button keeps its own size, at the trailing edge (Settings' button rows trail); the rest fill the card.
-        bool push = [part isKindOfClass:NSButton.class] && ![part isKindOfClass:ADIFWrappingCheckbox.class] && ![part isKindOfClass:NSPopUpButton.class];
+        bool push = [part isKindOfClass:NSButton.class] && ![part isKindOfClass:ADIFWrappingCheckbox.class] &&
+                    ![part isKindOfClass:NSPopUpButton.class];
         NSView *v = push ? trailingButtons(@[ part ]) : part;
         [_body addArrangedSubview:v];
         [v.widthAnchor constraintEqualToAnchor:_body.widthAnchor].active = YES;
@@ -190,7 +200,8 @@ using namespace settingsinternal;
     return [ADIFCardColumn moveActionsFor:self].count ? T(@"Option-Up Arrow and Option-Down Arrow move this card") : nil;
 }
 
-// While dragged, its place in the list: a gap with a dashed edge, as an account card's (see there).
+// While dragged, its place in the list: a gap with a dashed edge, its contents transparent rather than hidden, as an account card's
+// (AccountCard.mm says why).
 - (void)setPlaceholder:(BOOL)placeholder {
     _placeholder = placeholder;
     _root.alphaValue = placeholder ? 0 : 1;

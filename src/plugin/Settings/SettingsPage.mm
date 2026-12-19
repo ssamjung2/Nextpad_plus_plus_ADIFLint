@@ -1,5 +1,9 @@
-// The base of Settings' pages (SettingsPage.h): its view, its groups and its sections in panels of their own, and what it passes
-// on to Settings; and the rows, sections and cards the pages are made of.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A Settings page: see SettingsPage.h. Its parts: the rows, groups and cards the pages are made of (SettingsInternal.h), a group and
+// the reasons its rows share, a row and its dimming, and the base page (its view, its groups, its question sheet, the sections it
+// lends to section panels, and what it passes on to Settings).
 #import "Settings/SettingsPage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
@@ -22,6 +26,8 @@ using namespace settingsinternal;
 - (instancetype)initWithName:(NSString *)label note:(NSString *)note details:(NSString *)details controls:(NSArray<NSView *> *)controls;
 @end
 
+#pragma mark - The rows, groups and cards
+
 namespace settingsinternal {
 
 // The one setting's row a group's view is (a row, or a row with its note under it: withNoteBelow), else nil.
@@ -33,7 +39,6 @@ static ADIFSettingRow *soleRow(NSView *v) {
                : nil;
 }
 
-// A settings group has a persistent heading and a flat body; a push button goes in a row of its own, at the trailing edge.
 ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSView *> *views, NSString *identifier, BOOL card, NSView *control) {
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
     for (NSView *v in views) {
@@ -128,8 +133,6 @@ ADIFSettingsGroup *sectionGroup(NSString *title, NSString *symbol, NSArray<NSVie
     return group;
 }
 
-// A setting's row (SettingsInternal.h): the name over its note, leading, wrapping at the width left (a name with an i: one line, the
-// i right after it); the controls trailing, at their own size.
 ADIFSettingRow *settingRow(NSString *label, NSString *note, NSString *details, NSArray<NSView *> *controls) {
     return [[ADIFSettingRow alloc] initWithName:label note:note details:details controls:controls];
 }
@@ -159,7 +162,6 @@ ADIFWrapRow *trailingButtons(NSArray<NSView *> *buttons) {
     return row;
 }
 
-// A dataset's row (SettingsInternal.h): its settingRow with the pill and the actions, then its status and its parts under it.
 NSStackView *downloadRow(NSString *ident, NSString *name, NSString *purpose, NSString *details, NSArray<NSButton *> *actions,
                          NSTextField *status, NSView *parts) {
     ADIFStatusPill *pill = [ADIFStatusPill pill];  // empty: the group's summary, which the page fills (say:ofGroup:)
@@ -188,7 +190,6 @@ NSStackView *downloadRow(NSString *ident, NSString *name, NSString *purpose, NSS
     return block;
 }
 
-// A hairline between a page's sections.
 NSBox *settingsRule() {
     NSBox *rule = [NSBox new];
     rule.boxType = NSBoxSeparator;
@@ -205,7 +206,6 @@ NSArray<NSView *> *withRules(NSArray<NSView *> *rows) {
     return out;
 }
 
-// A card's explanation label, with an i beside it for the details (credits, licence, sources, instructions).
 NSView *explainedLabel(NSTextField *t, NSString *details, NSString *about) {
     if (!details.length) return t;
     ADIFInfoButton *info = [ADIFInfoButton infoWithDetails:details];
@@ -217,18 +217,12 @@ NSView *explainedLabel(NSTextField *t, NSString *details, NSString *about) {
     return row;
 }
 
-// A card's explanation: what its settings are for, and an i beside it for the details.
 NSView *explained(NSString *text, NSString *details) {
     return explainedLabel(wrapping(text, theme::small(), theme::faint()), details);
 }
 
-
-
-
-// A downloaded area as a card: its name and status pill (the pill at the heading's trailing edge), its summary, and a footnote
-// along the bottom with Remove at the lower right. A graphic, when given, sits at the leading edge, centred on the card's height.
 ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSString *summary, NSString *details,
-                                  NSString *footnote, NSView *graphic, NSButton *remove) {
+                           NSString *footnote, NSView *graphic, NSButton *remove) {
     NSTextField *title = [NSTextField labelWithString:name];
     title.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
     title.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -312,6 +306,8 @@ ADIFSettingsCard *areaCard(NSString *name, NSString *status, BOOL positive, NSSt
 @implementation ADIFAreaButton
 @end
 
+#pragma mark - A group
+
 @implementation ADIFSettingsGroup
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -353,6 +349,8 @@ static void collectRows(NSView *v, NSMutableArray<ADIFSettingRow *> *rows) {
 }
 
 @end
+
+#pragma mark - A row
 
 @implementation ADIFSettingRow {
     NSString *_ownNote;  // what the note says while the row is available
@@ -454,6 +452,8 @@ static void enable(NSView *v, BOOL on) {
 
 @end
 
+#pragma mark - The base page
+
 @implementation ADIFSettingsPage {
     NSMutableDictionary<NSString *, NSStackView *> *_groups;
     NSMutableDictionary<NSString *, NSStackView *> *_groupBodies, *_groupHeaders;
@@ -509,14 +509,12 @@ static void enable(NSView *v, BOOL on) {
     return _groups[ident];
 }
 
-// A group's summary, in its heading: hidden when there is nothing to say.
 - (void)say:(NSString *)text ofGroup:(NSString *)ident {
     NSTextField *summary = self->_groupSummaries[ident];
     summary.stringValue = text ?: @"";
     summary.hidden = summary.stringValue.length == 0;
 }
 
-// A group's status pill: green when what it covers is set up or on.
 - (void)markGroup:(NSString *)ident positive:(BOOL)positive {
     ADIFStatusPill *pill = (ADIFStatusPill *)self->_groupSummaries[ident];
     if ([pill isKindOfClass:ADIFStatusPill.class]) pill.positive = positive;
@@ -532,10 +530,9 @@ static void enable(NSView *v, BOOL on) {
     if ([pill isKindOfClass:ADIFStatusPill.class]) pill.failed = failed;
 }
 
-// A group's main button goes in its heading, beside its status pill, as a row's action does in System Settings.
 - (void)putInHeader:(NSButton *)button ofGroup:(NSString *)ident {
     NSStackView *body = _groupBodies[ident];
-    NSView *holder = button.superview;  // the row sectionStack put it in, if it is a push button's
+    NSView *holder = button.superview;  // the row sectionGroup put it in, if it is a push button's
     if ([holder isKindOfClass:ADIFWrapRow.class] && holder.superview == body) [holder removeFromSuperview];
     [button removeFromSuperview];
     button.translatesAutoresizingMaskIntoConstraints = NO;
@@ -557,9 +554,8 @@ static void enable(NSView *v, BOOL on) {
     return {};
 }
 
-// Every switch in Settings: the mini size, in proportion to the cards' headings, so that a row's switch (Editor,
-// General, Database) and a card's (accounts, applications, spot sources) are the same size. Its action is called
-// when it changes.
+// The mini size, in proportion to the cards' headings, so that a row's switch (Editor, General, Database) and a card's (accounts,
+// applications, spot sources) are the same size.
 - (NSSwitch *)toggleWithAction:(SEL)action {
     NSSwitch *toggle = [[NSSwitch alloc] initWithFrame:NSZeroRect];
     toggle.controlSize = NSControlSizeMini;
@@ -568,14 +564,13 @@ static void enable(NSView *v, BOOL on) {
     return toggle;
 }
 
-// Asks before what can't be taken back, as a sheet on the window the asking control is in: only that window waits for the answer, and
-// the question stays with what it is about (HIG, Sheets: "A sheet helps people perform a scoped task that's closely related to their
-// current context"). That is Settings' window, or a panel's (or the Operating Console's, docked) for a section lent to it, whose
-// controls aren't in Settings then. `action` is the button that does it, marked
-// destructive (HIG, Alerts: "Use the destructive style to identify a button that performs a destructive action"; NSButton's
-// hasDestructiveAction, macOS 11, which also keeps it from being pressed by accident: on this Mac it takes Return away from it); Cancel
-// answers Escape and is never the default (HIG, Alerts: "you don't want to make a Cancel button the default button"). `go` runs on the
-// first. A window that has a sheet up already queues this one until it ends (NSWindow's beginSheet:). With no window, app-modal.
+// A sheet on the window the asking control is in: only that window waits for the answer, and the question stays with what it is about
+// (HIG, Sheets: "A sheet helps people perform a scoped task that's closely related to their current context"). For a section lent to
+// a panel, whose controls aren't in Settings then, that is the panel's window, or the Operating Console's while the panel is in a
+// console frame. The action is marked destructive (HIG, Alerts: "Use the destructive style to identify a button that performs a
+// destructive action"; NSButton's hasDestructiveAction, macOS 11, which also keeps it from being pressed by accident: on this Mac it
+// takes Return away from it); Cancel answers Escape and is never the default (HIG, Alerts: "you don't want to make a Cancel button the
+// default button"). A window that has a sheet up already queues this one until it ends (NSWindow's beginSheet:).
 - (void)ask:(NSString *)message details:(NSString *)details action:(NSString *)action from:(NSView *)control then:(void (^)(void))go {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = message;
@@ -618,7 +613,7 @@ static void enable(NSView *v, BOOL on) {
     [self.settings openGroup:ident];
 }
 
-// ── Sections as panels of their own ──
+#pragma mark - Sections lent to section panels
 
 - (NSView *)takeSection:(NSString *)ident {
     if (!_taken) _taken = [NSMutableDictionary dictionary], _away = [NSMutableDictionary dictionary];
@@ -674,7 +669,9 @@ static void enable(NSView *v, BOOL on) {
 }
 
 - (void)offerPanel:(NSString *)ident tip:(NSString *)tip {
-    NSButton *b = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"macwindow.on.rectangle" accessibilityDescription:tip] target:nil action:nil];
+    NSButton *b = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"macwindow.on.rectangle" accessibilityDescription:tip]
+                                     target:nil
+                                     action:nil];
     b.bordered = NO;
     b.contentTintColor = theme::faint();
     b.toolTip = tip;
@@ -688,7 +685,7 @@ static void enable(NSView *v, BOOL on) {
     [_groupHeaders[ident] addView:b inGravity:NSStackViewGravityTrailing];
 }
 
-// Spot Sources and Your Station as panels of their own (through the Panels menu's calls).
+// Shown as the Panels menu shows a panel: Spot Configuration or Your Station.
 - (void)showSectionPanel:(NSString *)ident {
     for (const panels::Spec &s : panels::all())  // the panel that is this section (the panel table's)
         if (s.section && [ident isEqualToString:s.section]) {

@@ -1,5 +1,10 @@
-// A station profile's card: see SettingsCards.h. TQSL's certificates and Station Locations come from the status snapshot
-// (StatusSnapshot.h), read once for every card, never on the main thread.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A station profile's card: see SettingsCards.h. Its parts: the fields' and facts' names; the card, its heading and its body (station
+// fields, Station Facts, LoTW signing, logbook accounts); TQSL's certificates; the logbook accounts and the fields laid on a profile;
+// opening, and the buttons' actions. TQSL's certificates and Station Locations come from the status snapshot (StatusSnapshot.h), read
+// once for every card, never on the main thread.
 #import "Settings/SettingsInternal.h"
 #import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/StationPage.h"
@@ -20,7 +25,7 @@
 
 using namespace settingsinternal;
 
-// ── A station profile's card ──
+#pragma mark - The names of the fields
 
 // The station fields' names and hints, in adif::kProfileFields' order.
 static NSString *const kProfileFieldTitles[] = {N(@"Callsign"), N(@"Operator"), N(@"Grid"),    N(@"State"),
@@ -37,6 +42,8 @@ static NSString *const kFactHints[] = {N(@"As you give it, e.g. Andy"), N(@"e.g.
 static std::string trimmedStd(NSString *s) {
     return ADIFStd([s stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"");
 }
+
+#pragma mark - The card
 
 @implementation ADIFProfileCard {
     adif::StationProfile _saved;
@@ -88,7 +95,8 @@ static std::string trimmedStd(NSString *s) {
 }
 
 - (void)buildCard {
-    NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"person.crop.circle" accessibilityDescription:nil] ?: [NSImage new]];
+    NSImageView *icon =
+        [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:@"person.crop.circle" accessibilityDescription:nil] ?: [NSImage new]];
     icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:16 weight:NSFontWeightRegular];
     icon.contentTintColor = theme::faint();
     [icon.widthAnchor constraintEqualToConstant:22].active = YES;
@@ -251,7 +259,8 @@ static std::string trimmedStd(NSString *s) {
     [_body.widthAnchor constraintEqualToAnchor:root.widthAnchor].active = YES;
     [self addSubview:root];
     [NSLayoutConstraint activateConstraints:@[
-        [root.topAnchor constraintEqualToAnchor:self.topAnchor constant:12], [root.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-12],
+        [root.topAnchor constraintEqualToAnchor:self.topAnchor constant:12],
+        [root.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-12],
         [root.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
         [root.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
     ]];
@@ -303,7 +312,9 @@ static std::string trimmedStd(NSString *s) {
     _defaultPill.hidden = !isDefault;
     _makeDefault.hidden = isDefault;
     _lotwPill.hidden = _saved.tqslLocation.empty() && _saved.tqslCall.empty();
-    _lotwPill.toolTip = _saved.tqslLocation.empty() ? nil : TF(@"LoTW uploads sign with the TQSL Station Location {name}.", @{@"name" : ADIFString(_saved.tqslLocation)});
+    _lotwPill.toolTip = _saved.tqslLocation.empty()
+                            ? nil
+                            : TF(@"LoTW uploads sign with the TQSL Station Location {name}.", @{@"name" : ADIFString(_saved.tqslLocation)});
     [self refreshCertificates];
     _use.hidden = _chosen;
     [self refreshButtons];
@@ -312,6 +323,8 @@ static std::string trimmedStd(NSString *s) {
 - (void)refreshButtons {
     _revert.enabled = [self edited];
 }
+
+#pragma mark - The TQSL certificates
 
 // The popup: The Station Location's own, TQSL's certificates (the profile's chosen, even when TQSL no longer has it), then
 // Refresh List and Open TQSL; under it, what the chosen one's key needs, and the button for its passphrase. The
@@ -412,6 +425,8 @@ static std::string trimmedStd(NSString *s) {
     else [self.owner profileCard:self choseCertificate:c ask:YES];
 }
 
+#pragma mark - The logbook accounts, and the fields laid on a profile
+
 // Each per-logbook service's popup: by the log's callsign, then its accounts. A choice whose account is gone stays listed,
 // so saving doesn't lose it unnoticed.
 - (void)refreshAccounts {
@@ -436,7 +451,8 @@ static std::string trimmedStd(NSString *s) {
         }
         for (NSMenuItem *item in popup.itemArray)
             if ([item.representedObject isEqual:keep]) [popup selectItem:item];
-        popup.toolTip = accountsOf(*in).empty() ? TF(@"No {name} account is set up: add one in Accounts.", @{@"name" : T(ADIFString(in->name))}) : nil;
+        popup.toolTip =
+            accountsOf(*in).empty() ? TF(@"No {name} account is set up: add one in Accounts.", @{@"name" : T(ADIFString(in->name))}) : nil;
     }
     [self refreshButtons];
 }
@@ -466,6 +482,8 @@ static std::string trimmedStd(NSString *s) {
     return now.name != _saved.name || now.fields != _saved.fields || now.facts != _saved.facts || now.tqslLocation != _saved.tqslLocation ||
            now.links != _saved.links;
 }
+
+#pragma mark - Opening, and the buttons
 
 - (void)setExpanded:(BOOL)expanded {
     _expanded = expanded;
@@ -527,6 +545,5 @@ static std::string trimmedStd(NSString *s) {
 - (void)removeTapped:(id)sender {
     [self.owner profileCardRemove:self];
 }
-
 
 @end

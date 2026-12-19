@@ -1,5 +1,10 @@
-// An account's card: see SettingsCards.h. What is saved for it comes from the status snapshot (StatusSnapshot.h), never the
-// Keychain: until the snapshot knows the account, its pill says it is being checked.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// An account's card: see SettingsCards.h. Its parts: what search finds in a card, what Settings' cards share (a section's heading, the
+// disclosure triangle), and the card (its heading and body, VoiceOver, its gap while dragged, its state, its fields and its actions).
+// What is saved for it comes from the status snapshot (StatusSnapshot.h), never the Keychain: until the snapshot knows the account,
+// its pill says it is being checked.
 #import "Settings/SettingsInternal.h"
 #import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/AccountsPage.h"
@@ -13,6 +18,8 @@
 #import "Foundation/Signposts.h"
 
 using namespace settingsinternal;
+
+#pragma mark - What search finds in a card
 
 namespace {
 
@@ -55,9 +62,10 @@ settingssearch::Entries accountCardEntries(const Integration &in, NSString *card
 
 }  // namespace settingsinternal
 
+#pragma mark - What the cards in Settings share
+
 namespace settingsinternal {
 
-// A section's name inside a card: Station, Station Facts, LoTW Uploads...
 NSTextField *cardHeading(NSString *title) {
     NSTextField *t = [NSTextField labelWithString:T(title)];
     t.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightSemibold];
@@ -85,6 +93,8 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
 }
 
 }  // namespace settingsinternal
+
+#pragma mark - The card
 
 @implementation ADIFAccountCard {
     const integrations::Integration *_integration;
@@ -287,7 +297,8 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     }
 
     NSString *purposeText = T(ADIFString(in.purpose));
-    if (self.isNew && !canTest(in)) purposeText = [purposeText stringByAppendingFormat:@" %@", T(@"It has no sign-in test: the first time it is used checks the credentials.")];
+    if (self.isNew && !canTest(in))
+        purposeText = [purposeText stringByAppendingFormat:@" %@", T(@"It has no sign-in test: the first time it is used checks the credentials.")];
     NSTextField *purposeLabel = [NSTextField wrappingLabelWithString:purposeText];
     purposeLabel.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
     purposeLabel.textColor = theme::faint();
@@ -374,15 +385,12 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
     return self.label.length ? self.label : nil;
 }
 
-// Its name and state said, and why it failed: after Test Sign-In or Save the keyboard is on the button, away from the pill and the note.
 - (void)announceState {
     NSString *said = TF(@"{account}: {result}", @{@"account" : _title.stringValue ?: @"", @"result" : _statePill.stringValue ?: @""});
     if (_statePill.failed && self.note.length) said = [said stringByAppendingFormat:@" %@", self.note];
     ui::announce(said);
 }
 
-// The pills, the toggle, the buttons and the fields' placeholders, from what is saved (the status snapshot) and what the last action
-// left.
 - (void)refreshFromStore {
     const integrations::Integration &in = *_integration;
     SIGNPOST_INTERVAL_FOR(signposts::settings(), "refreshFromStore", in.id.c_str());
@@ -471,8 +479,9 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
         if (c == ai::kCallbookLookup && self.lookup && !off && !why) {
             pill.title = T(@"Used for lookup");
             pill.state = ADIFCapabilityActive;
-            pill.toolTip = [use stringByAppendingFormat:@" %@", T(@"Look up uses this account: the first callbook account in the list that is on. Drag another "
-                                                                  @"above it to change that.")];
+            pill.toolTip = [use stringByAppendingFormat:@" %@",
+                                T(@"Look up uses this account: the first callbook account in the list that is on. Drag another "
+                                  @"above it to change that.")];
         } else if (off) {
             pill.state = ADIFCapabilityOff;
             pill.toolTip = [why ?: T(@"The account is off: switch it on to use it.") stringByAppendingFormat:@" %@", use];
@@ -482,15 +491,15 @@ void setDisclosed(NSButton *disclosure, BOOL open) {
         } else {
             pill.state = ADIFCapabilityReady;
             pill.toolTip = c == ai::kCallbookLookup && lookupIn
-                               ? [use stringByAppendingFormat:@" %@", TF(@"Look up uses {name}, above it in the list: drag this one higher to use it instead.",
-                                                                         @{@"name" : T(ADIFString(lookupIn->name))})]
+                               ? [use stringByAppendingFormat:@" %@",
+                                      TF(@"Look up uses {name}, above it in the list: drag this one higher to use it instead.",
+                                         @{@"name" : T(ADIFString(lookupIn->name))})]
                                : use;
         }
     }
     [_capabilityRow setNeedsLayout:YES];
 }
 
-// The saved username; the password box is left blank, as the saved password is never shown.
 - (void)reloadFields {
     [self reloadUser];
     [self refreshFromStore];

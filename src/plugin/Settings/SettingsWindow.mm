@@ -1,14 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Settings window: ADIFSettingsWindow (the sidebar, search and its results, the page heading and the page table's pages, each
-// made the first time it is needed), the window round it, made and kept up to date, and opening it.
+// The Settings window (SettingsWindowInternal.h, SettingsWindow.h). Its parts: the page heading's tile, the sidebar's rows, the search
+// results list, ADIFSettingsWindow (the sidebar, search, the page heading and the page table's pages, each made the first time it is
+// needed) and its tests' interface; then the window round it, made and kept up to date, and the calls that open it.
 //
 // Identifiers: settings.window; settings (the split view); settings.sidebar (the pages' list), settings.nav.<key> (a page's row),
-//              settings.group (a heading's row); settings.search, .search.list, .search.results, .search.feedback;
+//              settings.group (a heading's row); settings.search, .search.list, .search.results, .search.result, .search.feedback;
 //              settings.heading.tile, settings.heading.title, settings.headingrule; settings.pages, settings.page.<key>.
 // Settings:    settingsPage (the page shown last).
-// Threading: the main thread. The accounts' and TQSL's statuses come from the status snapshot (StatusSnapshot.h), made off it.
-// See:       docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
+// Threading:   the main thread. The accounts' and TQSL's statuses come from the status snapshot (StatusSnapshot.h), made off it.
+// See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
 #import "Settings/SettingsWindowInternal.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPage.h"
@@ -376,9 +378,9 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _view = _split.view;
 
     for (NSUInteger i = 0; i < _categoryKeys.count; ++i) _categoryDescriptions[_categoryKeys[i]] = T(descriptions[i]);
-    // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"), a page's
-    // older key as the page it is now, which is kept under its own key once shown; its page is made when the window is about to be
-    // shown (showChosenPage), no other.
+    // The page shown last is chosen at first (Station the first time; HIG, Settings: "Restore the most recently viewed pane"), an older
+    // key as the page it leads to, kept under that page's key once shown; its page is made when the window is about to be shown
+    // (showChosenPage), no other.
     [self chooseCategory:settingspage::pageFor(ADIFString(settings::settingsPage.get())) ?: @"station"];
     [self summarize];
     // The statuses: asked for again when the accounts change; when they arrive, the pages made show them.
@@ -390,9 +392,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return self;
 }
 
-// A page of the page table, made the first time it is asked for: its view, with its sections and their groups, put in the pages'
-// stack at its place, hidden until chosen; then filled as Settings' refresh would fill it now (R8), and what was set for it before it
-// was made set (R7). nil: no such page.
+// Its view, with its sections and their groups, put in the pages' stack at its place, hidden until chosen; then filled as Settings'
+// refresh would fill it (the Settings plan's R8), and what was set for it before it was made set (R7).
 - (ADIFSettingsPage *)page:(NSString *)key {
     if (ADIFSettingsPage *made = _pages[key]) return made;
     NSUInteger index = [_categoryKeys indexOfObject:key];
@@ -517,7 +518,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return _settingsScroll;
 }
 
-// A page shown, by its key or an older one (R19: an old key's page, at the group its settings are in now).
 - (void)selectCategory:(NSString *)name {
     NSString *key = settingspage::pageFor(name);
     if (!key) return;
@@ -830,7 +830,8 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
         lines.alignment = NSLayoutAttributeLeading;
         lines.spacing = 1;
         lines.translatesAutoresizingMaskIntoConstraints = NO;
-        for (NSTextField *f in @[ title, place ]) [f setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+        for (NSTextField *f in @[ title, place ])
+            [f setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
         [cell addSubview:lines];
         [NSLayoutConstraint activateConstraints:@[
             [lines.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:6],
@@ -874,8 +875,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     }
 }
 
-// What each group's heading says is set in it, at a glance: each page made says its own groups', in the sidebar's order; Station's
-// line in the sidebar from the settings while its page isn't made.
 - (void)summarize {
     SIGNPOST_INTERVAL(signposts::settings(), "summarize");
     if (!_pages) return;
@@ -885,7 +884,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
                    ofPage:@"station"];
 }
 
-// A second line under a page's name in the sidebar: Station's callsign and grid (its summarizeGroups).
 - (void)setSubtitle:(NSString *)subtitle ofPage:(NSString *)key {
     NSUInteger index = [_categoryKeys indexOfObject:key];
     if (index == NSNotFound || [_subtitles[key] ?: @"" isEqualToString:subtitle ?: @""]) return;
@@ -898,8 +896,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     _following = NO;
 }
 
-// What is saved, read again into the pages made (R8; one made later is filled when it is), each account card once; the statuses
-// asked for again.
 - (void)refresh {
     SIGNPOST_INTERVAL(signposts::settings(), "refresh");
     settingsstatus::request();
@@ -959,8 +955,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     if (in) [(ADIFAccountsPage *)[self page:@"accounts"] showIntegration:ADIFString(in->id)];
 }
 
-// A setting by its identifier (a group's, or a control's: R18), shown as a search result is: its page, the control in view with the
-// keyboard on it, or the group; or a page by its key, or an older one (R19). NO: no page's table has it, and no page is called so.
+// The Settings plan's R18 (a setting by its identifier) and R19 (a page by an older key).
 - (BOOL)showSetting:(NSString *)ident {
     NSString *key = settingssearch::pageOf(ident);
     if (!key) {
@@ -993,7 +988,7 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return _window;
 }
 
-#pragma mark - The tests' interface
+#pragma mark - The interface for the tests
 
 // The harness reaches these through the runtime (as it reaches search: settingsResultsFor:); no header names them.
 
@@ -1036,7 +1031,6 @@ constexpr CGFloat kSidebarSymbolColumn = 22;  // the column the symbols are cent
     return keys;
 }
 
-// The window round Settings, made the first time it is asked for (settingswindow::settingsWindow()).
 - (NSWindow *)window {
     NSWindow *w = _window;
     if (w) return w;
@@ -1086,7 +1080,6 @@ void forget() {
     gSettings = nil;
 }
 
-// ADIF Lint Settings: made once (no page yet), with what they say now: set in each page made, kept for each page not made yet.
 void ensureSettings() {
     if (!gSettings) {
         gSettings = [[ADIFSettingsWindow alloc] init];
@@ -1094,8 +1087,8 @@ void ensureSettings() {
         [gSettings forPage:@"spot-sources" set:@"offerPanel" by:^(ADIFSpotSourcesPage *p) { [p offerPanel:@"settings.spots" tip:spotsTip]; }];
         NSString *stationTip = T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console");
         [gSettings forPage:@"station" set:@"offerPanel" by:^(ADIFStationPage *p) { [p offerPanel:@"settings.station" tip:stationTip]; }];
-        // The applications' list read at Settings' first open, as when every page was made with the window: its one-time move of
-        // Monitor's older settings is kept then (applicationsMoved), whether or not Applications is shown.
+        // The applications' list read when Settings is first made, whether or not Applications is shown, so that its one-time move of
+        // the sources 1.10.0 and earlier kept under the monitor… keys into the list (applicationsMoved) happens then.
         (void)applications::instances();
     }
     NSString *country = ADIFCountryDataStatus(), *lotw = ADIFLotwUsersStatus(), *iota = ADIFIotaGroupsStatus(), *pota = ADIFPotaParksStatus();
@@ -1103,7 +1096,8 @@ void ensureSettings() {
     [gSettings forPage:@"data" set:@"lotw" by:^(ADIFReferenceDataPage *p) { [p setLotwUsersStatus:lotw ok:YES]; }];
     [gSettings forPage:@"data" set:@"iota" by:^(ADIFReferenceDataPage *p) { [p setIotaStatus:iota ok:YES]; }];
     [gSettings forPage:@"data" set:@"pota" by:^(ADIFReferenceDataPage *p) { [p setPotaStatus:pota ok:YES]; }];
-    NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get()), *folder = ADIFString(settings::logsFolder.get());
+    NSString *call = ADIFString(settings::stationCall.get()), *grid = ADIFString(settings::stationGrid.get()),
+             *folder = ADIFString(settings::logsFolder.get());
     [gSettings forPage:@"station" set:@"station" by:^(ADIFStationPage *p) { [p setStationCall:call grid:grid logsFolder:folder]; }];
     if (!gSettings.station) [gSettings summarize];  // as the station's being set would: Station's line in the sidebar
     refreshSettingsOptions();
@@ -1164,8 +1158,7 @@ void refreshSettingsOptions() {
     [gSettings forPage:@"editor" set:@"record panel" by:^(ADIFEditorPage *p) { [p setRecordPanel:panel]; }];
 }
 
-// Settings → Reference Data, Map Detail: the regions to choose from, and the ones downloaded; worked out when its page is made, if it
-// isn't.
+// Worked out when its page is made, if it isn't (forPage:set:by:).
 void refreshMapDetail() {
     [gSettings forPage:@"data" set:@"mapDetail" by:^(ADIFReferenceDataPage *page) {
         std::array<double, 4> box{};

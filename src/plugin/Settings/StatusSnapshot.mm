@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Settings' status snapshot: see StatusSnapshot.h. Its parts: making one on the queue, keeping the last, and reading it.

@@ -1,5 +1,8 @@
-// The page table (SettingsPage.h's all()): Settings' pages in the sidebar's order, each with its key, group, title, about, symbol and
-// page; and the keys pages had before (aliases()), which still lead to them.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The page table (SettingsPage.h): Settings' pages in the sidebar's order, each with its key, group, title, about, symbol and page
+// class; and the aliases, the older keys and titles that still lead to a page; and looking a key up in them.
 #import "Settings/SettingsPage.h"
 
 #import "Settings/Pages/AccountsPage.h"
@@ -21,7 +24,7 @@ namespace settingspage {
 
 const std::vector<Entry> &all() {
     // The pages, in the sidebar's order, under five headings (You, Logging, Connections, Data & Display, App), each page where the
-    // Settings plan's pages will be: each one's key, group, title, description, symbol and page, together so they stay in step.
+    // Settings plan puts it: each one's key, group, title, description, symbol and page, together so they stay in step.
     static const Entry table[] = {
         {@"station", N(@"You"), N(@"Station & Profiles"),
          N(@"Your station's callsign, grid square and logs folder, and station profiles for the places, rigs and callsigns you operate from."),
@@ -61,11 +64,10 @@ const std::vector<Entry> &all() {
 }
 
 const std::vector<Alias> &aliases() {
-    // Profiles, merged into Station & Profiles, at its profiles; Preferences, titled General with its key; Online Accounts, titled
-    // Accounts. The old titles have no translation (each language showed them in English), so search finds them as they were shown.
-    // POTA and Map, merged into Reference Data: POTA at its Parks, Map (which held Map Detail) at its Map detail; QSO Data, Reference Data
-    // with its key, at its Lookups. Search finds each by its old title in the language shown (Map's is translated; QSO Data's has no
-    // translation, and POTA is POTA in each). The Settings plan's later Map page (display defaults, section 3) will take the key map back.
+    // Each leads to the page that holds its settings: profiles (Profiles) to Station & Profiles' profiles; application (Preferences) to
+    // General; Online Accounts to Accounts; pota (POTA) to Reference Data's Parks; map (Map, which held Map Detail) to its Map detail;
+    // QSO Data to its Lookups. Search finds each by its title in the language shown: Profiles, Preferences, Online Accounts and QSO
+    // Data have no translation (each language showed them in English), Map's is translated, and POTA is POTA in each.
     static const std::vector<Alias> table = {
         {@"profiles", @"station", @"settings.profiles", N(@"Profiles")},
         {@"application", @"general", nil, N(@"Preferences")},

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Settings' search: what each page shows, as its search table says it (the page table's pages, each its entries in the order it
@@ -42,8 +43,9 @@ struct Result {
 };
 
 /// Every match of `query` (case- and diacritic-insensitive, in the language shown): first each page's entries, in the sidebar's
-/// order and each page's own, matched by title or keywords; then the pages matched by their titles, the lines under them or a title
-/// they had (settingspage::aliases, at the group its settings are in now). The first is what Return takes. No page is built.
+/// order and each page's own, matched by title, keywords, placeholder or what the control shows; then the pages matched by their
+/// titles, the lines under them or a title they were shown with (settingspage::aliases, at the group their settings are in). The first
+/// is what Return takes. No page is built.
 std::vector<Result> find(NSString *query);
 
 /// The title an entry of `table` gives the control (or, `control` nil, the group's heading) with that identifier, English: what the

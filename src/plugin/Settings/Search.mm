@@ -1,7 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' search: see Search.h. Its parts: an entry's title in a table, and the search over the page table's pages' tables and
-// titles, the titles pages had among them.
+// Settings' search: see Search.h. Its parts: an entry's title, label and placeholder in a table, the page a group or control is on
+// (pageOf), and the search over the pages' tables, their titles and their aliases' titles.
 #import "Settings/Search.h"
 #import "Settings/SettingsPage.h"
 
@@ -74,8 +75,8 @@ std::vector<Result> find(NSString *query) {
             out.push_back({p.key, e.control ?: e.group, title, place});
         }
     }
-    // Then a page's own title, or the line under it, or a title it had (its alias's, Settings/PageTable.mm): the page, at the group the
-    // old title's settings are in now.
+    // Then a page's own title, or the line under it, or a title it was shown with (its alias's, PageTable.mm): the page, at the group
+    // that title's settings are in.
     for (const settingspage::Entry &p : settingspage::all()) {
         const settingspage::Alias *former = nullptr;
         for (const settingspage::Alias &a : settingspage::aliases())

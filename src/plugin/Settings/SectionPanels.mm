@@ -1,4 +1,12 @@
-// Settings sections as panels of their own: Spot Configuration and Your Station.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Section panels: Spot Configuration (Spot Sources' Spots section) and Your Station (Station & Profiles' section) as operating panels
+// of their own, in a window or a console frame, holding the controls their page lends them while they are open (SettingsWindow.h
+// declares the calls). Its parts: a section panel's content, and opening, asking and closing.
+//
+// Identifiers: settings.panel.<panel id> (each panel's window).
+// See:         docs/WINDOWING_ARCHITECTURE.md, 10.1 (Spot Configuration, Your Station as panels).
 #import "Settings/SettingsWindowInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -12,11 +20,10 @@
 #import "Foundation/Observe.h"
 #include "adif_layout.h"
 
+#pragma mark - The content of a section panel
 
-// ── Settings sections as panels of their own ──
-
-// A section panel's content (its window's, or its console frame's while docked): a scroll view with a top-aligned document,
-// which the section's controls move into while the panel is open. Their page is still their target.
+// A section panel's content (its window's, or its console frame's while it is in the console): a scroll view with a top-aligned
+// document, which the section's controls move into while the panel is open. Their page is still their target.
 @interface ADIFSectionPanel : NSViewController
 @property(nonatomic, readonly) NSView *document;  // where the section's controls go
 @end
@@ -45,13 +52,15 @@
 
 @end
 
+#pragma mark - Opening, asking and closing
+
 namespace settingswindow {
 
-// Spot Sources (Settings' Spots section) and Your Station: normal windows (they have fields to
-// type in) that dock, so they can be tabs in the Operating Console. Opened, the section's
-// controls move into the panel; closed, they go back to Settings.
+// Spot Configuration (Spot Sources' Spots section) and Your Station: normal windows (they have fields to type in, and HIG keeps typing
+// out of floating panels), which can also be frames of the Operating Console. Opened, the section's controls move into the panel;
+// closed, they go back to Settings.
 struct SectionPanel {
-    const char *id;  // its panel's (adif_layout.h); its Settings group and title are in the panel table (Panels.mm)
+    const char *id;  // its panel's (adif_layout.h); its Settings group and title are in the panel table (PanelTable.mm)
     ADIFSectionPanel *content;  // its window's content view's controller
     ADIFPanelHost *host;        // its content's host, which shows, hides and asks, and has its window
 };
