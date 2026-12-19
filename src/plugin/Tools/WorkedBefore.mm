@@ -1,4 +1,12 @@
-// Worked Before: a call's QSOs in the other logs, from the logs folder's index (Services/LogsFolder) (logtools::cmdWorkedBefore).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Worked Before: a call's QSOs in the other logs, from the logs folder's index (Services/LogsFolder.h). A log tool: its command,
+// logtools::cmdWorkedBefore, is declared in Tools/LogTools.h, and the helpers it shares in Tools/LogToolsInternal.h. Its parts:
+// the index's status line, the window's state and its refresh, and the command.
+//
+// Hosting:     a task window (Tools/TaskWindow.h), identifier workedbefore.window.
+// Settings:    logsFolder (stored key: never renamed), chosen here or on Settings → Station & Profiles.
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Services/LogsFolder.h"
@@ -66,7 +74,8 @@ namespace logtools {
 
 void cmdWorkedBefore() {
     if (!worked.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Worked Before" identifier:@"workedbefore.window" size:NSMakeSize(880, 480) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Worked Before" identifier:@"workedbefore.window"
+                                                             size:NSMakeSize(880, 480) headline:NO];
         worked.w = w;
         worked.folder = ADIFLabel(@"");
         worked.folder.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -92,7 +101,8 @@ void cmdWorkedBefore() {
         [worked.call.widthAnchor constraintEqualToConstant:200].active = YES;
         ADIFOnAction(worked.call, ^{ workedRefresh(); });
         [w.pane addOptionRow:@[ ADIFLabel(@"Call:"), worked.call, ADIFLabel(@"(portable forms match: VE3/K1ABC/P finds K1ABC)") ]];
-        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64}, {"call", "Call", 100}, {"band", "Band", 50},
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"log", "Log", 200}, {"date", "Date", 84}, {"time", "Time", 64},
+                                  {"call", "Call", 100}, {"band", "Band", 50},
                                   {"mode", "Mode", 60}, {"mypark", "My Park", 90}, {"park", "Their Park", 90}}
             checkboxes:NO
               sortable:YES];

@@ -1,4 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The sheet asking for a TQSL certificate's passphrase, when a station profile chooses the certificate: see TqslPassphrase.h.
+// Its parts: the sheet (made, checked, saved), and ensurePassphrase, which decides whether it is needed.
 #import "Tools/TqslPassphrase.h"
 
 #import <Cocoa/Cocoa.h>
@@ -125,7 +129,7 @@ void ensurePassphrase(NSWindow *parent, const adif::TqslCertificate &c, bool ask
         dispatch_async(dispatch_get_main_queue(), ^{ done(true); });
         return;
     }
-    // The TQSL password Settings kept before certificates had their own: it becomes this one's when it unlocks it.
+    // The one TQSL password 1.10 and earlier kept for every certificate: it becomes this one's when it unlocks it.
     if (s == State::NeedsPassphrase)
         if (NSString *old = ADIFTqslPassword(); old.length && check(c, old) == adif::TqslKeyCheck::Unlocked &&
                                                  ADIFSaveTqslPassphrase(ADIFString(c.call), old, nil)) {

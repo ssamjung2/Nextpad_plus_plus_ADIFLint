@@ -1,4 +1,7 @@
-// A task window: see TaskWindow.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A task window: see TaskWindow.h. Its parts: the window made through its host, and closing.
 #import "Tools/TaskWindow.h"
 #import "Foundation/L10n.h"
 #import "Windowing/WindowHost.h"

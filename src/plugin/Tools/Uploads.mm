@@ -1,3 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Upload to the online services, and Uploads & Confirmations: see Uploads.h. Its parts: a service window and its run, TQSL,
+// the window (the list of QSOs to send), the end of a run (the marks), sending service by service, starting an upload, the
+// window of a service, Uploads & Confirmations, and the entries Uploads.h declares.
+//
+// Network: the ticked QSOs, only when Upload is pressed, to the chosen service with its account's credential: as ADIF (inside
+//          JSON for Club Log and ClubsOTA; HamQTH's fields as JSON), through Services/Lookup.h's requests, which go through
+//          Foundation/Network.h's sessions and their one User-Agent. Wavelog's window asks it for its station locations, and a
+//          World Radio League run asks how its import goes. LoTW's QSOs go as a file TQSL signs and uploads itself.
 #import "Tools/Uploads.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
@@ -35,8 +46,10 @@ using namespace adifhost;
 
 namespace {
 
+#pragma mark - A service window and its run
+
 const size_t kServices = adif::kUploadServices;
-// How long TQSL may take to sign and upload (ADIFLINT_TEST_TQSL_SECONDS overrides it for tests).
+// How long TQSL may take to sign and upload, in seconds (ADIFLINT_TEST_TQSL_SECONDS overrides it for tests).
 double tqslSeconds() {
     const char *t = getenv("ADIFLINT_TEST_TQSL_SECONDS");
     return t ? std::atof(t) : 600;
@@ -84,7 +97,7 @@ Upload ups[kServices];
 
 Upload &up(adif::UploadService s) { return ups[(size_t)s]; }
 
-// ── TQSL ────────────────────────────────────────────────────────────────────
+#pragma mark - TQSL
 
 const adif::StationProfile *chosenProfile(std::vector<adif::StationProfile> &profiles) {
     NSInteger p = station::chosenProfile();
@@ -182,7 +195,7 @@ void runTqsl(const std::string &path, NSArray<NSString *> *args, Upload *u, void
     });
 }
 
-// ── The window ──────────────────────────────────────────────────────────────
+#pragma mark - The window
 
 NSString *accountLine(adif::UploadService s) {
     auto saved = [](const char *integration) { return integrations::usableLabel(integration) != nil; };
@@ -380,7 +393,8 @@ void plan(Upload &u, bool keepTicks = false) {
                                 {{"qsos", plural(done, "QSO")}, {"service", service}, {"records", plural(problems, "record")}})
                           : trf("Nothing to send: {qsos} already sent to {service}.", {{"qsos", plural(done, "QSO")}, {"service", service}});
         else
-            st = trf(done && !includeDone ? "{qsos} ticked to send to {service} ({n} already sent are not listed)." : "{qsos} ticked to send to {service}.",
+            st = trf(done && !includeDone ? "{qsos} ticked to send to {service} ({n} already sent are not listed)."
+                                          : "{qsos} ticked to send to {service}.",
                      {{"qsos", plural(wanted, "QSO")}, {"service", service}, {"n", std::to_string(done)}}) +
                  " " +
                  trf("Nothing is sent until you press Upload; afterwards each one sent gets {status} Y and {date}.",
@@ -392,8 +406,9 @@ void plan(Upload &u, bool keepTicks = false) {
                              {"file", ADIFStd(ADIFString(stationData).stringByAbbreviatingWithTildeInPath)}});
             severity = std::max(severity, 1);
         } else if (refused) {
-            st += " " + trf(certificate.empty() ? "{qsos} disagree with the Station Location {name} (call, grid, state, county or zones), so TQSL would refuse them"
-                                                : "{qsos} disagree with the certificate {call} or the Station Location {name} (call, grid, state, county or zones), so TQSL would refuse them",
+            st += " " + trf(certificate.empty()
+                                ? "{qsos} disagree with the Station Location {name} (call, grid, state, county or zones), so TQSL would refuse them"
+                                : "{qsos} disagree with the certificate {call} or the Station Location {name} (call, grid, state, county or zones), so TQSL would refuse them",
                             {{"qsos", plural(refused, "QSO")}, {"name", location->name}, {"call", certificate}}) +
                   (elsewhere ? "; " + trf("{n} match {location}: upload those with that location",
                                           {{"n", std::to_string(elsewhere)}, {"location", elsewhere == refused ? otherName : tr("another location")}})
@@ -415,11 +430,13 @@ void plan(Upload &u, bool keepTicks = false) {
     }
 }
 
+#pragma mark - The end of a run
+
 // The run is over: mark the records that the service accepted, in one undo step. The replies came later: each record sent is found
 // again in the log as it is now (by place while nothing that names a record changed, else by its key), and a record that went, can't
-// be told from another, was edited since it was sent or is in a log no longer active is marked nowhere and named. Another log is
-// never marked: the marks say what a service took from the log the user had open, so they wait for no other moment; sending again is
-// safe (a service answers that it has the QSO, and Uploads marks it then).
+// be told from another, was edited since it was sent, or is in a log no longer active or read-only, is marked nowhere and named.
+// Another log is never marked: the marks say what a service took from the log the user had open, so they wait for no other moment;
+// sending again is safe (a service answers that it has the QSO, and Uploads marks it then).
 void finish(Upload &u, const std::string &summary, int severity) {
     setRunning(u, false);
     u.results = true;
@@ -467,7 +484,8 @@ void finish(Upload &u, const std::string &summary, int severity) {
     }
     adif::UploadFields f = adif::uploadFields(u.service);
     std::string st = summary;
-    if (!groups.empty()) st += " " + trf("Marked {records} {status} Y (one undo step).", {{"records", plural(groups.size(), "record")}, {"status", f.status}});
+    if (!groups.empty())
+        st += " " + trf("Marked {records} {status} Y (one undo step).", {{"records", plural(groups.size(), "record")}, {"status", f.status}});
     if (unmarked.empty()) {
         [u.w.pane setStatus:ADIFString(st) severity:severity];
         [u.w.pane announce:ADIFString(st)];  // a run can take minutes: its end is heard, the window in front or not
@@ -487,6 +505,8 @@ void finish(Upload &u, const std::string &summary, int severity) {
     [u.w.pane setStatus:ADIFString(st + " " + notWritten) severity:2];
     [u.w.pane announce:ADIFString(st + " " + notWritten)];
 }
+
+#pragma mark - Sending, service by service
 
 void sendNext(Upload &u);
 
@@ -549,9 +569,9 @@ void wavelogSend(Upload &u, size_t i, void (^later)(void)) {
     });
 }
 
-// eQSL.info: the QSOs in imports of up to kEqslInfoBatch, one after another (it takes 120 requests a minute). Its reply
-// counts them (parsed, imported, skipped_duplicates, invalid) without naming them, so a batch's QSOs are marked only
-// when none of them was invalid.
+// eQSL.info: the QSOs in imports of up to kEqslInfoBatch, one after another (it takes 120 requests a minute: adif_services.h
+// has the source, read 2026-11-07). Its reply counts them (parsed, imported, skipped_duplicates, invalid) without naming them,
+// so a batch's QSOs are marked only when none of them was invalid.
 void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
     Upload *pu = &u;
     unsigned run = u.run;
@@ -561,7 +581,8 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
         std::string summary =
             u.fatal.empty()
                 ? (u.cancelled ? tr("Stopped.") + " " : "") +
-                      trf("eQSL.info imported {n} and skipped {d} it already had.", {{"n", std::to_string(u.imported)}, {"d", std::to_string(u.duplicates)}})
+                      trf("eQSL.info imported {n} and skipped {d} it already had.",
+                          {{"n", std::to_string(u.imported)}, {"d", std::to_string(u.duplicates)}})
                 : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
         if (u.invalid)
             summary += " " + trf("It found {n} invalid: the {qsos} sent with them were not marked, since eQSL.info doesn't say which.",
@@ -585,7 +606,8 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
                         : status == 403 ? tr("eQSL.info: the API key lacks the qso:write scope uploading needs.")
                         : status == 429 ? tr("eQSL.info: too many requests (it takes 120 a minute). Upload again in a minute.")
                                         : trf("eQSL.info refused the import: {why}.",
-                                              {{"why", e.message.empty() || e.message == "not an eQSL.info reply" ? "HTTP " + std::to_string(status) : e.message}});
+                                              {{"why", e.message.empty() || e.message == "not an eQSL.info reply" ? "HTTP " + std::to_string(status)
+                                                                                                                   : e.message}});
             eqslInfoBatch(*pu, header, to);
             return;
         }
@@ -603,11 +625,11 @@ void eqslInfoBatch(Upload &u, const std::string &header, size_t from) {
     });
 }
 
-// Club Log (REST API, adif_services.h): up to 100 QSOs a request (POST /qso/batch), each with its own result, a second
-// apart (an account may make 60 requests a minute, shared with the user's other programs). A 429 waits as long as Club
-// Log says when that is short; a refused token, callsign or request stops the run, as Club Log asks ("Do not retry a 401
-// in a loop"; after a 500, "Do not immediately repeat a write"). Counts: imported (created or updated), duplicates,
-// invalid (rejected), unmarked (checked by a test-mode token, so not stored).
+// Club Log (its REST API: adif_services.h has the source, read 2026-11-08): up to 100 QSOs a request (POST /qso/batch), each with
+// its own result, a second apart (an account may make 60 requests a minute, shared with the user's other programs). A 429 waits
+// as long as Club Log says when that is two minutes or less, three times at most; a refused token, callsign or request stops the
+// run, as Club Log asks ("Do not retry a 401 in a loop"; after a 500, "Do not immediately repeat a write"). Counts: imported
+// (created or updated), duplicates, invalid (rejected), unmarked (checked by a test-mode token, so not stored).
 std::string clublogProblem(const adif::services::ClubLogReply &r, const std::string &call, long long wait) {
     const std::string &why = r.message;
     if (r.code == "unauthorized" || r.http == 401)
@@ -701,7 +723,8 @@ void clublogBatch(Upload &u, const std::string &call, size_t from, int waits) {
                 recordResult(*pu, i, true, tr("already in Club Log"), 3);
                 ++pu->duplicates;
             } else {
-                recordResult(*pu, i, false, q.message.empty() ? trf("rejected ({status})", {{"status", q.status.empty() ? "no reason given" : q.status}})
+                recordResult(*pu, i, false, q.message.empty() ? trf("rejected ({status})",
+                                                                    {{"status", q.status.empty() ? "no reason given" : q.status}})
                                                               : trf("rejected: {why}", {{"why", q.message}}),
                              2);
                 ++pu->invalid;
@@ -732,10 +755,12 @@ void clubsotaLogs(Upload &u, std::shared_ptr<std::vector<adif::services::ParkLog
         }
         std::string summary = u.fatal.empty()
                                   ? (u.cancelled ? tr("Stopped.") + " " : "") +
-                                        trf("Sent {logs} to ClubsOTA ({qsos} taken).", {{"logs", plural(std::min(k, logs->size()), "park log")}, {"qsos", plural(ok, "QSO")}})
+                                        trf("Sent {logs} to ClubsOTA ({qsos} taken).",
+                                            {{"logs", plural(std::min(k, logs->size()), "park log")}, {"qsos", plural(ok, "QSO")}})
                                   : u.fatal + " " + trf("Sent {n} before that.", {{"n", plural(k, "park log")}});
         if (!u.lockedUntil.empty())
-            summary += " " + trf("Each can be withdrawn or replaced on clubsota.app until it locks ({date} for the first).", {{"date", u.lockedUntil}});
+            summary += " " + trf("Each can be withdrawn or replaced on clubsota.app until it locks ({date} for the first).",
+                                 {{"date", u.lockedUntil}});
         finish(u, summary, !u.fatal.empty() ? 2 : ok == u.sent.size() ? 3 : 1);
         return;
     }
@@ -792,7 +817,8 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
                 : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
         if (rejected) summary += " " + trf("It rejected {n}: see the list.", {{"n", std::to_string(rejected)}});
         if (u.unmarked)
-            summary += " " + trf("{qsos} were not marked, since DxQSO's reply didn't say what became of them.", {{"qsos", plural((size_t)u.unmarked, "QSO")}});
+            summary += " " + trf("{qsos} were not marked, since DxQSO's reply didn't say what became of them.",
+                                 {{"qsos", plural((size_t)u.unmarked, "QSO")}});
         finish(u, summary, !u.fatal.empty() ? 2 : rejected || u.unmarked || u.cancelled ? 1 : 3);
         return;
     }
@@ -809,7 +835,8 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
             for (size_t i = from; i < to; ++i) recordResult(*pu, i, false, tr("not sent"), 2);
             pu->fatal = error ? "DxQSO: " + ADIFStd(error) + "."
                         : status == 401 || status == 403
-                            ? trf("DxQSO refused the tokens (HTTP {n}): check your station token, and the vendor token DxQSO gave you.", {{"n", std::to_string(status)}})
+                            ? trf("DxQSO refused the tokens (HTTP {n}): check your station token, and the vendor token DxQSO gave you.",
+                                  {{"n", std::to_string(status)}})
                             : trf("DxQSO refused the upload: {why}.", {{"why", r.message}});
             dxqsoBatch(*pu, header, to);
             return;
@@ -846,8 +873,9 @@ void dxqsoBatch(Upload &u, const std::string &header, size_t from) {
     });
 }
 
-// QRZCQ (alpha): the ticked QSOs as one file, at most once a minute as it asks. Its reply only says the file was queued
-// (DATA_QUEUED); what QRZCQ then makes of each QSO isn't reported, so the QSOs are marked as sent to it.
+// QRZCQ (alpha): the ticked QSOs as one file, at most once a minute as it asks (adif_services.h has the source, read 2026-11-07).
+// Its reply only says the file was queued (DATA_QUEUED); what QRZCQ then makes of each QSO isn't reported, so the QSOs are marked
+// as sent to it.
 void qrzcqSend(Upload &u, const std::string &file) {
     Upload *pu = &u;
     unsigned run = u.run;
@@ -877,8 +905,8 @@ void qrzcqSend(Upload &u, const std::string &file) {
     });
 }
 
-// World Radio League: ask how the import goes every few seconds (honouring Retry-After) until it
-// is finished, Stop is pressed, or a quarter of an hour has passed.
+// World Radio League: ask how the import goes every few seconds, as its API says (adif_upload.h has the source, read
+// 2026-10-25), honouring Retry-After, until it is finished, Stop is pressed, or a quarter of an hour has passed.
 void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime started) {
     Upload *pu = &u;
     ADIFWrlImportStatus(ADIFString(importId), ^(const adif::WrlImport &imp, long long retryAfter, NSString *error) {
@@ -894,7 +922,9 @@ void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime start
             return;
         }
         if (error && retryAfter <= 0) {
-            finish(*pu, ADIFStd(error) + " " + tr("The file was sent: World Radio League's Activity Log shows how the import went. Records were not marked."), 1);
+            finish(*pu, ADIFStd(error) + " " +
+                            tr("The file was sent: World Radio League's Activity Log shows how the import went. Records were not marked."),
+                   1);
             return;
         }
         if (!error) [pu->w.pane setStatus:ADIFString(adif::wrlImportSummary(imp)) severity:-1];
@@ -906,7 +936,8 @@ void wrlPoll(Upload &u, std::string importId, unsigned run, CFAbsoluteTime start
             return;
         }
         double wait = std::max<double>(ADIFLookupFakeMode() ? 0.1 : 3, (double)retryAfter);  // "every few seconds is plenty"
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ wrlPoll(*pu, importId, run, started); });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(),
+                       ^{ wrlPoll(*pu, importId, run, started); });
     });
 }
 
@@ -965,30 +996,33 @@ void hamqthSend(Upload &u, size_t i, bool replace, void (^later)(void)) {
         } else if (status == 409) {
             recordResult(*pu, i, true, tr("already in the log"), 3);
         } else if (status == 403) {
-            recordResult(*pu, i, false, trf("refused: {why}", {{"why", why.empty() ? tr("the log of a callsign you don't manage on HamQTH") : why}}), 2);
+            recordResult(*pu, i, false,
+                         trf("refused: {why}", {{"why", why.empty() ? tr("the log of a callsign you don't manage on HamQTH") : why}}), 2);
         } else if (status == 401) {
             recordResult(*pu, i, false, tr("refused"), 2);
             pu->fatal = tr("HamQTH did not accept the sign-in: check the callsign and password in Settings.");
         } else {
             recordResult(*pu, i, false,
-                         why.empty() ? trf("rejected (HTTP {status})", {{"status", std::to_string((long)status)}}) : trf("rejected: {why}", {{"why", why}}),
+                         why.empty() ? trf("rejected (HTTP {status})", {{"status", std::to_string((long)status)}})
+                                     : trf("rejected: {why}", {{"why", why}}),
                          2);
         }
         later();
     });
 }
 
-// QRZ, eQSL, HRDLog and HamQTH take one QSO per request (the QRZ Logbook API's INSERT "is a
-// single record operation"; it has no batch insert, checked 2026-10-10). QRZ uploads go three
-// at a time; the others one after another.
+// QRZ, eQSL, HRDLog and HamQTH take one QSO per request (the QRZ Logbook API's INSERT "is a single record operation"; it has no
+// batch insert, checked 2026-10-10), and Wavelog's QSOs go one a request too. QRZ uploads go three at a time; the others one after
+// another, a quarter of a second apart.
 void sendNext(Upload &u) {
     if (u.cancelled || !u.fatal.empty() || u.next >= u.sent.size()) {
         if (u.inFlight) return;  // the last answers are still coming
         size_t ok = 0;
         for (const Upload::Sent &s : u.sent) ok += s.ok;
         std::string summary = u.fatal.empty() ? (u.cancelled ? tr("Stopped.") + " " : "") +
-                                                    trf("Sent {n} of {count} to {service}.", {{"n", std::to_string(ok)}, {"count", std::to_string(u.sent.size())},
-                                                                                             {"service", adif::uploadServiceName(u.service)}})
+                                                    trf("Sent {n} of {count} to {service}.",
+                                                        {{"n", std::to_string(ok)}, {"count", std::to_string(u.sent.size())},
+                                                         {"service", adif::uploadServiceName(u.service)}})
                                               : u.fatal + " " + trf("Sent {n} before that.", {{"n", std::to_string(ok)}});
         finish(u, summary, !u.fatal.empty() ? 2 : ok == u.sent.size() ? 3 : 1);
         return;
@@ -1029,7 +1063,8 @@ void sendNext(Upload &u) {
                                    "uploads through the Logbook API need a subscription.");
                 } else if (q.result.empty()) {
                     recordResult(*pu, i, false, tr("refused"), 2);
-                    pu->fatal = (q.reason.empty() ? tr("QRZ.com refused the upload.") : trf("QRZ.com refused the upload: {why}.", {{"why", q.reason}})) + " " +
+                    pu->fatal = (q.reason.empty() ? tr("QRZ.com refused the upload.")
+                                                  : trf("QRZ.com refused the upload: {why}.", {{"why", q.reason}})) + " " +
                                 tr("Check the API key in Settings.");
                 } else {
                     recordResult(*pu, i, false, trf("rejected: {why}", {{"why", q.reason}}), 2);
@@ -1066,6 +1101,8 @@ void sendNext(Upload &u) {
         });
     }
 }
+
+#pragma mark - Starting an upload
 
 void startUpload(Upload &u) {
     if (u.running) return;
@@ -1177,12 +1214,14 @@ void startUpload(Upload &u) {
                 std::string file = adif::uploadFile(text, r.model, groups, ADIFLINT_VERSION, utcNow("%Y%m%d %H%M%S"));
                 if ((long long)file.size() > adif::kWrlMaxBytes) {
                     setRunning(u, false);
-                    [u.w.pane setStatus:ADIFString(trf("The file would be {size} MB, and World Radio League takes up to 10 MB at a time: tick fewer QSOs.",
-                                                       {{"size", std::to_string((file.size() + 524288) / 1048576)}}))
+                    [u.w.pane setStatus:ADIFString(
+                        trf("The file would be {size} MB, and World Radio League takes up to 10 MB at a time: tick fewer QSOs.",
+                            {{"size", std::to_string((file.size() + 524288) / 1048576)}}))
                              severity:2];
                     return;
                 }
-                [u.w.pane setStatus:ADIFString(trf("Starting an import of {qsos} at World Radio League…", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
+                [u.w.pane setStatus:ADIFString(trf("Starting an import of {qsos} at World Radio League…", {{"qsos", plural(groups.size(), "QSO")}}))
+                           severity:-1];
                 unsigned run = u.run;
                 NSString *adi = ADIFString(file);
                 ADIFWrlStartImport(^(const adif::WrlImport &imp, NSString *error) {
@@ -1192,7 +1231,8 @@ void startUpload(Upload &u) {
                         finish(*pu, error ? ADIFStd(error) : tr("Stopped before the file was sent; nothing was imported."), error ? 2 : 1);
                         return;
                     }
-                    [pu->w.pane setStatus:ADIFString(trf("Sending {qsos} to World Radio League…", {{"qsos", plural(pu->sent.size(), "QSO")}})) severity:-1];
+                    [pu->w.pane setStatus:ADIFString(trf("Sending {qsos} to World Radio League…", {{"qsos", plural(pu->sent.size(), "QSO")}}))
+                                 severity:-1];
                     std::string importId = imp.id;
                     ADIFWrlUploadFile(ADIFString(imp.uploadUrl), adi, ^(NSString *err) {
                         if (pu->run != run) return;
@@ -1236,12 +1276,13 @@ void startUpload(Upload &u) {
                 chmod(tmp.fileSystemRepresentation, 0600);
                 u.tqslFile = tmp;
                 [u.w.pane setStatus:ADIFString(trf("TQSL is signing and uploading {qsos}…", {{"qsos", plural(groups.size(), "QSO")}})) severity:-1];
-                // -x batch, -d no date dialog, -u upload, -a compliant: sign valid QSOs, skip duplicates and out-of-range ones.
+                // TQSL's command line (adif_upload.h has the source): -x batch, -d no date dialog, -u upload, -a compliant: sign valid
+                // QSOs, skip duplicates and out-of-range ones.
                 NSMutableArray *args = [@[ @"-x", @"-d", @"-u", @"-a", @"compliant", @"-l", ADIFString(loc) ] mutableCopy];
                 // -c: sign with this callsign's certificate (and the location's DXCC entity) in place of the location's callsign.
                 if (!call.empty()) [args addObjectsFromArray:@[ @"-c", ADIFString(call) ]];
-                // TQSL's documented -p: the certificate's own passphrase (asked for when a profile chose it), else the one TQSL
-                // password Settings kept before certificates had their own, for a certificate not chosen again since.
+                // TQSL's documented -p: the certificate's own passphrase (asked for when a profile chose it), else, for a certificate
+                // with none saved, the one TQSL password 1.10 and earlier kept for every certificate.
                 std::string signer = call;
                 if (signer.empty())
                     for (const adif::TqslLocation &l : tqsl::tqslStationData())
@@ -1268,7 +1309,9 @@ void startUpload(Upload &u) {
                             std::string meaning = code < 0 ? ADIFStd(output) : adif::tqslExitMeaning(code);
                             std::string summary = "TQSL: " + meaning + "." +
                                                   (!ok && code >= 0 && !out.empty() ? " " + trf("Its report: {report}", {{"report", out}}) : "") +
-                                                  (code == 8 || code == 9 ? " " + tr("Records were not marked, since TQSL does not say which QSOs it skipped.") : "");
+                                                  (code == 8 || code == 9
+                                                       ? " " + tr("Records were not marked, since TQSL does not say which QSOs it skipped.")
+                                                       : "");
                             finish(*pu, summary, ok ? 3 : code == 9 ? 1 : 2);
                         });
                 break;
@@ -1280,6 +1323,8 @@ void startUpload(Upload &u) {
     }
 }
 
+#pragma mark - The window of a service
+
 void openUpload(adif::UploadService s) {
     Upload &u = up(s);
     u.service = s;
@@ -1287,7 +1332,8 @@ void openUpload(adif::UploadService s) {
         NSString *title = [NSString stringWithFormat:T(@"Upload to %s"), adif::uploadServiceName(s)];
         if (s == adif::UploadService::LoTW) title = N(@"Upload to LoTW (TQSL)");
         // Each service's window by an id of its own, which its frame is kept under (TaskWindow.h): in UploadService's order.
-        static const char *const kIds[] = {"qrz", "lotw", "clublog", "eqsl", "wrl", "hrdlog", "hamqth", "eqslinfo", "clubsota", "wavelog", "dxqso", "qrzcq"};
+        static const char *const kIds[] = {"qrz", "lotw", "clublog", "eqsl", "wrl", "hrdlog", "hamqth", "eqslinfo", "clubsota", "wavelog",
+                                           "dxqso", "qrzcq"};
         static_assert(std::size(kIds) == adif::kUploadServices);
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:title identifier:[NSString stringWithFormat:@"upload.%s.window", kIds[(size_t)s]]
                                                              size:NSMakeSize(860, 560) headline:NO];
@@ -1440,7 +1486,7 @@ void openUpload(adif::UploadService s) {
     [u.w show];
 }
 
-// ── Uploads & Confirmations: every service at a glance ──
+#pragma mark - Uploads & Confirmations: every service at a glance
 
 struct Overview {
     ADIFTaskWindow *w = nil;
@@ -1525,7 +1571,8 @@ void overviewRefresh() {
             sev.push_back(!account ? 0 : sum.toUpload ? 1 : 3);
             keys.push_back(serviceLabel(s));
             if (sum.toUpload)
-                waiting += (waiting.empty() ? "" : ", ") + trf("{n} for {service}", {{"n", std::to_string(sum.toUpload)}, {"service", adif::uploadServiceName(s)}});
+                waiting += (waiting.empty() ? "" : ", ") +
+                           trf("{n} for {service}", {{"n", std::to_string(sum.toUpload)}, {"service", adif::uploadServiceName(s)}});
         }
         [overview.w.pane.table setRows:rows severities:sev keys:keys ticks:std::vector<bool>() keepTicks:NO];
         std::string st = !adif::recordCount(r.model) ? tr("This document has no ADIF records.")
@@ -1557,6 +1604,8 @@ void overviewOpen(bool download) {
 
 }  // namespace
 
+#pragma mark - The entries
+
 namespace uploads {
 
 void cmdUploadQrz() { openUpload(adif::UploadService::QRZ); }
@@ -1574,7 +1623,8 @@ void cmdUploadQrzcq() { openUpload(adif::UploadService::QRZCQ); }
 
 void cmdUploadsAndConfirmations() {
     if (!overview.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" identifier:@"uploads.window" size:NSMakeSize(900, 330) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Uploads & Confirmations" identifier:@"uploads.window"
+                                                             size:NSMakeSize(900, 330) headline:NO];
         overview.w = w;
         [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"service", "Service", 130}, {"account", "Account", 64}, {"waiting", "To upload", 72},
                                                                 {"changed", "Changed", 64}, {"sent", "Uploaded", 68}, {"cannot", "Can't send", 72},
@@ -1585,7 +1635,8 @@ void cmdUploadsAndConfirmations() {
         w.pane.table.onSelectionChanged = ^{ overviewButtons(); };
         w.pane.table.onActivateRow = ^(NSInteger) { overviewOpen(false); };
         overview.download = [w.pane addButton:@"Download…" trailing:NO action:^{ overviewOpen(true); }];
-        overview.download.toolTip = T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
+        overview.download.toolTip =
+            T(@"LoTW, QRZ.com Logbook and eQSL: your confirmations; eQSL.info and DxQSO: your QSOs. It lists what would change first.");
         [w.pane addButton:@"Settings…" trailing:NO action:^{ openAccountSettings(serviceSelected()); }];
         overview.upload = [w.pane addButton:@"Upload…" trailing:YES action:^{ overviewOpen(false); }];
         [w.pane setDefaultButton:overview.upload];
