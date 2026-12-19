@@ -327,6 +327,7 @@ The panel is registry id `aids` in `src/plugin/PanelTable.mm`. Its suggestions, 
   - **Done 2026-12-15** (in the windowing spike, the Proof; base73): `scripts::Steps` (`src/core/adif_scripts.cpp`) keeps the
     open step and those copied; another call, style or mode starts again from the first. Tested in `tests/adif_tests.cpp`
     (`testScriptSteps`) and the harness's OperatingAidsPanel.
+
 ### Sync Activity Panel
 
 Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Panels/SyncActivity/SyncActivity.mm`.
@@ -386,7 +387,6 @@ Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and t
   - **Today:** a panel's own window opens where it was left in the layout in force (since 2026-12-13, in the windowing spike), but a layout doesn't yet open it: `Arrangement::windows`, the panels shown in windows of their own, is modelled and tested but never filled.
   - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Outside the console.
 
-
 ### Across Panels
 
 Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and docs/LAYOUT_STENCILS_PLAN.md.
@@ -422,6 +422,18 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
     Options' **Reset Tool Windows** and its tip use the retired "tool window" (the windows are task windows).
   - **Build:** reword each with its translations, then the guide and the README where they quote them. The full list is in
     the spike's trail (`review/r6-b-report.md`).
+- [ ] Texts that say what the code doesn't do. *(Added 2026-12-19, from the guide's check.)*
+  - **Today:** shown to the user today: VoiceOver's "Close this frame" (`ConsoleFrame.mm`), where with tabs it closes the
+    panel in front; Start Activation's "Upload… sends the QSOs to QRZ.com, LoTW, Club Log or eQSL" (no such command, and
+    more services); Sync Activity's "it never sends anything" beside Send Now; Settings' General page saying title bars
+    aren't tinted (Night Mode tints them), that Offline Mode refuses everything online (rigctld stays up) and that shown
+    windows change language only after a restart (titles and frames change at once); QSO Fields' tip leaving out
+    PROP_MODE, SAT_NAME, SAT_MODE and CONTEST_ID; `catalog.json`'s "QSL Sync's Upload to …" (the retired name).
+  - **Build:** reword each with its translations. Offline Mode's wording waits for the owner's answer on rigctld.
+- [ ] One name for each window and its command. *(Added 2026-12-19, from the guide's check.)*
+  - **Today:** the layout DX Chasing and the style Chasing; the command **Sort & Organize...** and its window Sort and
+    Organize; **Shift QSO Times...** and Time Shift; the Map's toolbar item Search and its command Find on Map.
+  - **Decide:** which name each takes. Command titles stay as they are, so the windows and items follow them.
 - [ ] Every text in the five languages. *(Added 2026-12-19.)*
   - **Today:** each language table has 3,493 of the 4,265 texts in the sources (81%); the other 772 show in English. Most
     are texts added since the tables were drafted in October 2026. All of them were drafted by Claude and wait for a native
@@ -602,7 +614,12 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** shown to the user today: "the header's QSL synced" (it is in the status bar); the place filters' "in the
     toolbar" (the filter bar); "in the list beside it" in `Panels/Map/MapHeader.mm` and `ParkFilter.mm` (the list is
     under the map); "No style" in `MapCommands.mm` and "No Style" in `OperatingStyles.mm`. The selected panel's "Hide
-    this panel" isn't checked against the panel.
+    this panel" isn't checked against the panel. From the guide's check: "the button at the right of the header"
+    (`SelectedPanel.mm`; it is in the toolbar); tips and VoiceOver names that speak of Show or Overlay boxes, which are
+    Worked, All and Labels (`MapLayerTable.h`, which also leaves out ClubsOTA; `SpotsSection.mm`, `Spots.mm`,
+    `MapList.mm`, `SelectedPanel.mm`, `MapDisplayPage.mm`; `MapSidebar.mm` says "Overlay" for All); "Only spots of", no
+    longer a control (`SpotsSection.mm`); "Set Home View" for the item Set Home View to This (`MapFloatingControls.mm`);
+    "honor" (`SelectedPanel.mm`).
   - **Build:** reword them, with their translations.
 
 #### Settings and services
@@ -675,6 +692,10 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** `adif_settings.h` declares `qsoProfile` on no page, though Station & Profiles edits it and Settings'
     search names it.
   - **Decide:** whether it belongs to that page, and so to its Reset.
+- [ ] **MacLoggerDX's Spots pill.** *(From the guide's check, S.)* Shown to the user today.
+  - **Today:** MacLoggerDX's card in Applications shows a Spots pill (`adif_applications.cpp`), but nothing takes its
+    spots.
+  - **Decide:** take its spots onto the Map and into Activations & Spots, or drop the pill.
 - [ ] **Logos on Add Account's services.** *(R5b, S.)*
   - **Today:** each service's card shows a symbol.
   - **Decide:** whether to show each service's logo, where its terms allow.
@@ -719,6 +740,21 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** a `tqslPath` naming TQSL's binary rather than its app (only a hand-edited ini does) counts as not
     installed.
   - **Build:** accept an executable file too.
+- [ ] **The upload windows' sentence counts the ticks the button counts.** *(Seen in the guide's pictures, S.)* Shown to
+  the user today.
+  - **Today:** "{n} QSOs ticked to send to {service}" in `Tools/Uploads.mm` is written at each refresh; Tick All, Untick
+    All and a box clicked change only the button, so the two can disagree (the guide's `upload-qrz.png`: 12 in the
+    sentence, Upload 13 QSOs on the button).
+  - **Build:** the sentence written with the button, in `updateUploadButton`.
+- [ ] **LoTW's row in Uploads & Confirmations without a website login.** *(From the guide's check, S.)* Shown to the
+  user today.
+  - **Today:** the row says "none" for LoTW when no website login is saved, though uploads go through TQSL and its
+    certificate (`Tools/Uploads.mm`).
+  - **Build:** the row says what uploads need (TQSL) apart from what downloads need (the login).
+- [ ] **TQSL's password fallback.** *(From the guide's check, S.)*
+  - **Today:** when no password is saved for the certificate's call, `Tools/Uploads.mm` falls back to a saved TQSL
+    password not tied to any certificate (an earlier version's).
+  - **Decide:** keep the fallback for upgrading users, or ask once and save it under the certificate.
 - [ ] **The upload family's last window.** *(R5c, S.)*
   - **Today:** `Tools/Families.mm` keeps `uploadLast`, but nothing reads it.
   - **Decide:** whether a command opens it, or the value goes.
@@ -745,6 +781,10 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **How often Activations & Spots says a failed fetch.** *(From P15, S.)*
   - **Today:** each failed fetch is said to VoiceOver; while offline that is every two minutes.
   - **Decide:** whether to say only failures after the user's own choice.
+- [ ] **Activations & Spots asks Spothole no sooner than its limit.** *(From the guide's check, S.)*
+  - **Today:** Refresh and the panel's opening ask Spothole at once (`ActivationsSpots.mm`), skipping the two-minute
+    check the Map's spots keep.
+  - **Build:** both go through the same limit, Refresh saying when the next ask can go.
 - [ ] **A JS8Call script in Operating Aids.** *(R5a, S.)*
   - **Today:** `adif_scripts.cpp` has JS8Call's mode group and its name, but no built-in script for it.
   - **Decide:** write one, or leave JS8Call out of the scripts' mode groups.
@@ -777,6 +817,12 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** 29 core files define their own `upper` and 24 their own `trim`, and they differ; the plugin writes ADIF
     dates for display by hand in places.
   - **Build:** one core header for text, and Foundation's `Strings` for the `NSString` ones.
+- [ ] **Every count in the Mac's region's format.** *(From C19 and the guide's check, S.)* Shown to the user today.
+  - **Today:** the counts the review moved follow the region, but these still write plain digits: `trp`'s `{n}`
+    (`adif_i18n.cpp`), and so the Map's "{shown} of {n} QSOs on the map"; Check Log's counts; Log Summary's text
+    (`adif_tools.cpp`); park outlines' sizes; and the information box's distance is always in kilometres
+    (`SelectedPanel.mm`), whatever the list's mi and km.
+  - **Build:** each through the region's number formatter, the distance in the unit chosen.
 - [ ] **The lint's section citations.** *(R5a, S.)*
   - **Today:** lint messages cite "§I.E", but ADIF 3.1.8's appendix headings stop at I.D; `adif_lint.cpp` says its
     references are to ADIF 3.1.7.
@@ -822,6 +868,14 @@ the review's: S (a day or less), M (a few days), L (a week or more).
     keeps an unused `accent`; `InteractiveMap/Parks.mm` sets `selectedSegment` twice in a row; `MapBenchmark.mm`, run
     by hand without `ADIFLINT_BENCH_OUT`, deletes its own results.
   - **Build:** check `redrawn` or drop it; remove the leftovers; keep the results where no folder is named.
+- [ ] **The guide's pictures as the user sees the windows.** *(Seen making the pictures, M.)*
+  - **Today:** `tools/docs-screenshots.sh` draws each panel's view, so a window's toolbar (the Map's, drawn by the
+    window's frame) is in none of them; in the dark console picture the Map row's selected mode is an empty pill, though
+    the light one shows its name; and the sample log's pictures use the harness's small country file, so Log Summary's
+    charts find a continent for 8 of the 257 QSOs and no US states.
+  - **Build:** decide between capturing the run's own windows by number (Screen Recording permission) and drawing the
+    toolbar's items into the picture; find why the dark segment loses its name (the appearance is set just before the
+    drawing); the full country file for the sample log.
 - [ ] **Doxygen's pedantic warnings.** *(R5e, S.)*
   - **Today:** `-Wdocumentation-pedantic` finds unknown commands in `src/core/adif_parks.h`, `adif_tools.h` (three),
     `adif_profiles.h` and `Foundation/PluginHost.h`.
