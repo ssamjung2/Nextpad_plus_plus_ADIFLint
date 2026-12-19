@@ -170,7 +170,10 @@ integration, not only for faults.
 | The layer table's other half, the panes' split view decided (h8m3b) | Opus 5.5 | Opus 5.5 |
 | Task windows as normal windows: the preview and the build (j6a, j6b) | Opus 5.5 | Opus 5.5 |
 | The Map's toolbar: the preview and the build (k2a, k2b) | Opus 5.5 | Opus 5.5 |
+| The Map's HIG items, its panes as split views, the full-height sidebar's preview, the strings step (j7, k3a, k3b's preview, strings) | Opus 5.5 (one look at Apple's documentation by a Haiku 5.5 page reader) | Opus 5.5 |
+| Windows' places kept by layout (s1) | Opus 5.5 | Opus 5.5 |
 | The Proof: the contact on the map and Operating Aids as blocks (mapqso, elmer2) | Opus 5.5 | Opus 5.5 (the replay onto base72, the docs) |
+| The Review: the ledger and the three reviews (R0 to R3), the fixes in waves (R4), the comments (R5), the docs (R6) | Opus 5.5 (one look at Apple's Metal tables by a Haiku 5.5 page reader) | Opus 5.5 (the triage, every merge and replay, the strings wave, `tools/check_comments.py`, the pictures) |
 
 ## Log
 

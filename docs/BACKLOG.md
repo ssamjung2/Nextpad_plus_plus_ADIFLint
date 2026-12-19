@@ -15,9 +15,9 @@ Each item states the behaviour requested in bold, then notes under these labels:
 
 Paths are relative to the repository root.
 
-**Paused (2026-11-13):** these items wait for the windowing spike (docs/WINDOWING_SPIKE.md), which rebuilds the
-windowing and UI code they build on. Their **Build** notes name today's files; the spike moves some of them
-(docs/WINDOWING_ARCHITECTURE.md, section 10.4).
+**After the windowing spike:** these items waited for it (docs/WINDOWING_SPIKE.md), from 2026-11-13, while it rebuilt
+the windowing and UI code they build on; they now build on its base. **Build** notes written before it may name files it
+moved or renamed (docs/WINDOWING_ARCHITECTURE.md, section 10.4); Code health and speed was written against its code.
 
 ## Items
 
