@@ -413,6 +413,12 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Today:** `lang_layout` checks the windows for clipped or overlapping text in five languages; appearance snapshots cover the dark appearance (docs/WINDOWING_ARCHITECTURE.md, gap G16).
   - **Constraint:** Night Mode uses red shades only, so no verdict or mark may be told by hue alone.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Appearances and languages.
+- [ ] Every text in the five languages. *(Added 2026-12-19.)*
+  - **Today:** each language table has 3,493 of the 4,265 texts in the sources (81%); the other 772 show in English. Most
+    are texts added since the tables were drafted in October 2026. All of them were drafted by Claude and wait for a native
+    speaker's review.
+  - **Build:** `tools/extract_strings.py --missing <language>` lists each table's missing texts as JSON to fill in; then a
+    native speaker reads each table.
 
 ### Interactive Map Panel
 
