@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Operating Console's toolbar: see ConsoleToolbar.h. Its parts: the layout menu, the panel buttons, and the delegate that makes
@@ -87,7 +88,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if (@available(macOS 13.0, *)) _toolbar.centeredItemIdentifiers = [NSSet setWithObject:kPanels];
     else _toolbar.centeredItemIdentifier = kPanels;
     __weak ADIFConsoleToolbar *me = self;
-    // After the change that posted it has taken (a window closes after its notification), as the Map's buttons do.
+    // After the change that posted it has taken (a window closes after its notification).
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
         dispatch_async(dispatch_get_main_queue(), ^{ [me followPanels]; });
     });
@@ -122,7 +123,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    // Two groups: the layout menu leading, the panel buttons in the middle; nothing trailing yet.
+    // Two groups: the layout menu leading, the panel buttons in the middle; nothing trailing.
     return @[ kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
 }
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A frame of the Operating Console: its header (the panel it shows, or its tabs; its title and close button; a handle to drag it by)
@@ -9,7 +10,7 @@
 // Identifiers:   frame.tabs, frame.actions and its items (frame.actions.addtab and the rest); none stored.
 // Drag and drop: a frame's header dragged within the console (org.nextpad.adiflint.frame, its index), onto another frame.
 // Threading:     the main thread.
-// See:           docs/WINDOWING_ARCHITECTURE.md, the Operating Console; HIG, Pull-down buttons, Menus.
+// See:           docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement"; HIG, Pull-down buttons, Menus.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

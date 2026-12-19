@@ -1,5 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Where the plugin's windows were left: see WindowFrames.h.
+
+// Where the plugin's windows were left: see WindowFrames.h. Its parts: the keeper (putting back, keeping, full screen), and the calls.
 //
 // A keeper goes with each window (an associated object) and tells a move of the user's from the plugin's own: `_given` is the frame the
 // keeper last gave the window, or last kept of it, so a frame that is any other was made since. The window's notifications say when
@@ -38,7 +40,7 @@ bool onAScreen(NSRect r) {
 
 @interface ADIFFrameKeeper : NSObject
 - (instancetype)initWithWindow:(NSWindow *)window panel:(NSString *)panel;
-@property(nonatomic, readonly) NSString *panel;  // its panel's id; nil: a tool's window, or Settings'
+@property(nonatomic, readonly) NSString *panel;  // its panel's id; nil: a task window's, or Settings'
 @property(nonatomic, readonly) BOOL astray;      // left somewhere, but nowhere kept now
 - (void)place;                      // where it was left, the first time; fitted to the screens, every time
 - (void)placeInLayout;              // the layout in force is another
@@ -57,7 +59,7 @@ bool onAScreen(NSRect r) {
     NSRect _before;    // its frame before full screen
     NSSize _first;     // its size as it first opened, before it was put back
     BOOL _placed;      // restored or centred once
-    BOOL _left;        // left somewhere by the user, now or in an earlier run: no longer simply centred
+    BOOL _left;        // left somewhere by the user, in this run or an earlier one: not simply centred
     BOOL _moving;      // a move is settling
     BOOL _unkept;      // left somewhere, but the layout in force has it nowhere yet
     BOOL _fullScreen;  // from before it enters until it is out again, or its entry failed
@@ -89,7 +91,7 @@ bool onAScreen(NSRect r) {
 
 #pragma mark - Put back
 
-// Where it was left: in the layout in force, or the tools' own store; all 0, nowhere.
+// Where it was left: in the layout in force, or the task windows' own store (windowFrames); all 0, nowhere.
 - (NSRect)kept {
     if (_panel) return console::panelFrame(_panel.UTF8String);
     if (!_identifier.length) return NSZeroRect;
@@ -265,6 +267,8 @@ bool onAScreen(NSRect r) {
 }
 
 @end
+
+#pragma mark - The calls
 
 namespace {
 

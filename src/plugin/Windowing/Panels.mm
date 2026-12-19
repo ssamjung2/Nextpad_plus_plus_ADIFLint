@@ -1,4 +1,7 @@
-// The panels: see Panels.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The panels: see Panels.h. Its parts: the Panels menu's target, the shown notification's post, and the table's calls.
 #import "Windowing/Panels.h"
 
 #import "Foundation/L10n.h"
@@ -14,7 +17,8 @@
     for (NSMenuItem *item in menu.itemArray) {
         const panels::Spec *spec = item.representedObject ? panels::find([item.representedObject UTF8String]) : nullptr;
         if (!spec) continue;
-        item.title = TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : T(spec->title)});  // HIG: the title says what it will do
+        // HIG: the title says what it will do.
+        item.title = TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : T(spec->title)});
     }
 }
 // Every panel of the table can be shown or hidden at any time; an item for none is unavailable.
@@ -83,8 +87,8 @@ NSMenuItem *menuItem() {
     if (item) return item;
     std::vector<const Spec *> every;
     for (const Spec &s : all()) every.push_back(&s);
-    // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). Map Appearance's, org.nextpad.adiflint.panels.mapstyle,
-    // left the menu with it when it became Settings' Map Display page (decision 8): it is reserved, never to be used again.
+    // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). org.nextpad.adiflint.panels.mapstyle is reserved,
+    // never to be used again: an earlier version's Map Appearance panel had it (its settings are Settings' Map Display page).
     NSMenu *menu = panels::menu(every, @"org.nextpad.adiflint.panels.");
     item = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
     item.identifier = @"org.nextpad.adiflint.menu.panels";

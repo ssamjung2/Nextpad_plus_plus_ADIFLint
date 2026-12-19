@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Operating Console's toolbar: the layout menu (Console Layout Options' own menu, titled by the layout in force), then a button
@@ -8,7 +9,7 @@
 //                console.toolbar.<panel id>, their Show and Hide items in the overflow menu console.toolbar.panels.<panel id> (none
 //                stored).
 // Notifications: follows ADIFPanelShownNotification (Windowing/Panels.h).
-// See:           docs/WINDOWING_ARCHITECTURE.md, the Operating Console; HIG, Toolbars.
+// See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

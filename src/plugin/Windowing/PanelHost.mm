@@ -1,4 +1,8 @@
-// The panel host: see PanelHost.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The panel host: see PanelHost.h. Its parts: the host (its title from its entry, showing and hiding through the console, the
+// keyboard kept while its content has no window, its content moved between its window and the console), and hostContent.
 #import "Windowing/PanelHost.h"
 
 #import "Foundation/L10n.h"

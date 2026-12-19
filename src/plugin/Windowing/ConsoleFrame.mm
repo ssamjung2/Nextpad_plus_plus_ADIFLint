@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A frame of the Operating Console: see ConsoleFrame.h. Its parts: the header (and its drag), the rule under it, the body that holds
@@ -112,7 +113,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSPopUpButton *_choice;
     NSSegmentedControl *_tabs;
     NSButton *_close;
-    NSPopUpButton *_more;  // the frame's actions: Add Tab, Move to Its Own Frame, Close
+    NSPopUpButton *_more;  // the ⋯ menu: the frame's actions (addActionsTo:)
     NSScrollView *_scroll;
     ADIFConsoleHeader *_header;
     NSView *_body;  // the scroll view's document: as big as the frame, or the content's least size when that is more
@@ -157,7 +158,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _choice.target = self;
     _choice.action = @selector(chosen:);
     // Tabs, when the frame holds more than one panel: a click brings that one to the front.
-    _tabs = [NSSegmentedControl segmentedControlWithLabels:@[] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(tabChosen:)];
+    _tabs = [NSSegmentedControl segmentedControlWithLabels:@[] trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                    target:self action:@selector(tabChosen:)];
     _tabs.controlSize = NSControlSizeSmall;
     _tabs.font = theme::small();
     _tabs.segmentStyle = NSSegmentStyleSeparated;
@@ -165,11 +167,12 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _tabs.translatesAutoresizingMaskIntoConstraints = NO;
     _tabs.hidden = YES;
     // A circled x drawn at the size it shows. Each of the header's controls is hit within 20 points square at least (HIG,
-    // Accessibility: 20 × 20 on macOS), its drawing as it was: the close button and ⋯ are 20-point squares round where they were 16
-    // points high (an image-only button draws its image at its own size, centred), the menu of what it shows and the tabs 20 high.
+    // Accessibility: 20 × 20 on macOS) and drawn at its own size: the close button and ⋯ are 20-point squares whose 12-point symbols
+    // are drawn centred (an image-only button draws its image at its own size), the menu of what it shows and the tabs 20 high.
     NSImage *x = [[NSImage imageWithSystemSymbolName:@"xmark.circle.fill" accessibilityDescription:nil]
         imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular]];
-    _close = [NSButton buttonWithImage:x ?: [NSImage imageNamed:NSImageNameStopProgressFreestandingTemplate] target:self action:@selector(closePressed:)];
+    _close = [NSButton buttonWithImage:x ?: [NSImage imageNamed:NSImageNameStopProgressFreestandingTemplate]
+                                target:self action:@selector(closePressed:)];
     _close.bordered = NO;
     _close.imagePosition = NSImageOnly;
     _close.imageScaling = NSImageScaleProportionallyDown;
@@ -317,7 +320,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _front = [front copy];
     // The window's title less the frame's name: "Interactive Map — test.adi" shows "— test.adi" beside the menu.
     NSString *name = nameOf(front), *extra = title ?: @"";
-    if ([extra hasPrefix:name]) extra = [[extra substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    if ([extra hasPrefix:name])
+        extra = [[extra substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     _title.stringValue = extra;
     self.accessibilityLabel = name;
     [_choice selectItemAtIndex:[self choiceOf:front]];
@@ -337,8 +341,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _close.toolTip = [self closeTip];
     if (content && content == _content && content.superview == _body) return;
     if (_content.superview == _body) [_content removeFromSuperview];  // not when another frame has taken it
-    // Its least size leaves with it, here or under another frame: the two constraints are on the content view itself, so
-    // removing the view from the frame keeps them, and an undocked window would keep the console's least size.
+    // Its least size leaves with it, here or under another frame: the two constraints are on the content view itself, so removing
+    // the view from the frame keeps them, and the panel's own window, given the content back, would keep the console's least size.
     [NSLayoutConstraint deactivateConstraints:_least ?: @[]];
     _least = nil;
     _content = content;
@@ -413,8 +417,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 - (void)moveFrameShown:(id)sender {
 }
 
-// The actions menu, as the frame is now: each panel not here to add as a tab; the tab in front
-// to a frame of its own (with more than one); close the one in front.
+// The actions menu, as the frame is now: Add Tab (each panel not here), Split Right and Split Down (any other panel), Move to Its
+// Own Frame (the tab in front), Side by Side and One Above the Other, Move Frame, the front panel's own commands and its settings
+// where the panel table has them, and Close for the one in front.
 - (void)addActionsTo:(NSMenu *)menu {
     NSString *front = nameOf(_front);
     NSMenu *add = [[NSMenu alloc] initWithTitle:T(@"Add Tab")];
@@ -430,7 +435,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     addItem.submenu = add;
     addItem.identifier = @"frame.actions.addtab";
     // Split Right and Split Down: a panel (another of its tabs, from another frame, or not shown) beside it.
-    for (auto [title, ident, side] : {std::tuple{N(@"Split Right"), @"frame.actions.splitright", 1}, std::tuple{N(@"Split Down"), @"frame.actions.splitdown", 3}}) {
+    for (auto [title, ident, side] : {std::tuple{N(@"Split Right"), @"frame.actions.splitright", 1},
+                                      std::tuple{N(@"Split Down"), @"frame.actions.splitdown", 3}}) {
         NSMenu *beside = [[NSMenu alloc] initWithTitle:T(title)];
         for (const panels::Spec &s : panels::all()) {
             NSString *panel = @(s.id);
@@ -445,12 +451,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         mi.submenu = beside;
         mi.identifier = ident;
     }
-    NSMenuItem *split = [menu addItemWithTitle:TF(@"Move {panel} to Its Own Frame", @{@"panel" : front}) action:@selector(splitChosen:) keyEquivalent:@""];
+    NSMenuItem *split = [menu addItemWithTitle:TF(@"Move {panel} to Its Own Frame", @{@"panel" : front}) action:@selector(splitChosen:)
+                                 keyEquivalent:@""];
     split.target = self;
     split.identifier = @"frame.actions.split";
     // The frames of its split side by side or one above the other; the frame to an edge of the console.
     [menu addItem:NSMenuItem.separatorItem];
-    for (auto [title, ident, kind] : {std::tuple{N(@"Side by Side"), @"frame.actions.sidebyside", 1}, std::tuple{N(@"One Above the Other"), @"frame.actions.oneabove", 2}}) {
+    for (auto [title, ident, kind] : {std::tuple{N(@"Side by Side"), @"frame.actions.sidebyside", 1},
+                                      std::tuple{N(@"One Above the Other"), @"frame.actions.oneabove", 2}}) {
         NSMenuItem *mi = [menu addItemWithTitle:T(title) action:@selector(alignChosen:) keyEquivalent:@""];
         mi.target = self;
         mi.tag = kind;
@@ -458,7 +466,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         mi.state = self.split == kind ? NSControlStateValueOn : NSControlStateValueOff;
     }
     NSMenu *edges = [[NSMenu alloc] initWithTitle:T(@"Move Frame")];
-    for (auto [title, side] : {std::pair{N(@"To the Left Edge"), 0}, std::pair{N(@"To the Right Edge"), 1}, std::pair{N(@"To the Top Edge"), 2}, std::pair{N(@"To the Bottom Edge"), 3}}) {
+    for (auto [title, side] : {std::pair{N(@"To the Left Edge"), 0}, std::pair{N(@"To the Right Edge"), 1},
+                               std::pair{N(@"To the Top Edge"), 2}, std::pair{N(@"To the Bottom Edge"), 3}}) {
         NSMenuItem *mi = [edges addItemWithTitle:T(title) action:@selector(moveFrameChosen:) keyEquivalent:@""];
         mi.target = self;
         mi.tag = side;

@@ -1,28 +1,34 @@
-// The window host: see WindowHost.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The window host: see WindowHost.h. Its parts: the two host classes (this file's own: callers hold the window makeHost returns, an
+// NSWindow that is an ADIFWindowHost, and ask for a panel or a floating one by its kind), what both are (ADIF_WINDOW_HOST), and
+// makeHost.
 #import "Windowing/WindowHost.h"
 
 #import "UI/Theme.h"
 #import "Windowing/Panels.h"
 #import "Windowing/WindowFrames.h"
 
-// The two classes a window host is made of, this file's own: callers hold the window makeHost returns, an NSWindow that is an
-// ADIFWindowHost, and ask for a panel or a floating one by its kind.
-
-// The panel the tool windows are.
+// The NSPanel a host of kind Panel or FloatingPanel is: the Static Map's, QSO Details' and “Elmer” Operating Aids' windows, and the
+// Record Panel's own window on a Nextpad++ whose docking manager can't hold it (before 1.0.3).
 @interface ADIFHostPanel : NSPanel <ADIFWindowHost>
-@property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);  // its panel's shortcuts before the app's menus see them (the Map's)
+@property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
 @end
 
-// A normal window: New QSO (HIG: no typing in floating panels).
+// The normal window a host of kind Window is: every task window, and the other panels' windows (New QSO, the Log Table, Activations &
+// Spots, the Map, Sync Activity, Clocks and Settings' section panels), as anything typed into is (HIG: no typing in floating panels).
 @interface ADIFHostWindow : NSWindow <ADIFWindowHost>
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
 @end
 
-// For an NSWindow or NSPanel subclass that is a window host: declare <ADIFWindowHost> and put this in its @implementation.
-// It is themed as it shows, and where it was left as it opens (WindowFrames.h); it keeps one full-screen behaviour (NSWindow.h: "You may specify at most one of
-// NSWindowCollectionBehaviorFullScreenPrimary, NSWindowCollectionBehaviorFullScreenAuxiliary, or NSWindowCollectionBehaviorFullScreenNone";
-// AppKit keeps both if asked, macOS 27.2), so a maker that asks for its window to go full screen itself, or never, replaces the auxiliary
-// one makeHost gives every host; the last is the Map's: its shortcuts before the app's menus see them (keyEquivalent).
+// What both host classes are: declare <ADIFWindowHost> on an NSWindow or NSPanel subclass and put this in its @implementation.
+// - orderWindow:relativeTo: themes it as it shows, and puts it where it was left as it opens (WindowFrames.h).
+// - setCollectionBehavior: keeps one full-screen behaviour (NSWindow.h: "You may specify at most one of
+//   NSWindowCollectionBehaviorFullScreenPrimary, NSWindowCollectionBehaviorFullScreenAuxiliary, or
+//   NSWindowCollectionBehaviorFullScreenNone"; AppKit keeps both if asked, macOS 27.2), so a maker that asks for its window to go full
+//   screen itself, or never, replaces the auxiliary one makeHost gives every host.
+// - performKeyEquivalent: asks its keyEquivalent block first (the Map's shortcuts), before the app's menus see the key.
 #define ADIF_WINDOW_HOST                                                                                        \
     @synthesize panelId = _panelId;                                                                            \
     -(void)orderWindow : (NSWindowOrderingMode)place relativeTo : (NSInteger)other {                           \
@@ -67,7 +73,8 @@ __kindof NSWindow<ADIFWindowHost> *makeHost(const char *panelId, HostKind kind, 
     host.collectionBehavior |= NSWindowCollectionBehaviorFullScreenAuxiliary;
     // HIG Windows: a panel becomes "the key window only when people click the window's title bar or a component that requires keyboard
     // input", so a click on an operating panel leaves the keyboard where it was (the editor's). AppKit makes it key then only for a
-    // view whose needsPanelToBecomeKey is YES (a text field's). Task windows' panels have fields to type in: they stay as they are.
+    // view whose needsPanelToBecomeKey is YES (a text field's). A panel that is no operating panel's (the Record Panel's own window,
+    // whose table is typed into) stays as it is.
     if (panelId && kind != HostKind::Window) ((ADIFHostPanel *)host).becomesKeyOnlyIfNeeded = YES;
     // A panel's window no smaller than its content needs, from its entry (Panels.h), before its keeper fits the frame it was left at.
     if (const panels::Spec *spec = panelId ? panels::find(panelId) : nullptr; spec && spec->windowLeast.width > 0)
