@@ -1,7 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's Map Detail: Settings cuts a region out of the made-up build (its size checked, downloaded, kept as a card),
-// and the Map draws it: the lake in the sea's colour, buildings apart from the land; Remove deletes it.
+// The Interactive Map's checks of Map Detail: Settings' Reference Data cuts a region out of the made-up build (its size checked,
+// downloaded, kept as a card), and the Map draws it past 1,024x, from tiles for the view: the lake in the sea's colour, buildings
+// apart from the land; offline, nothing is asked for; Remove deletes it.
+//
+// Never:    the network: the build's index and tiles come from the lookup fixtures' mapdetail folder (ADIFLINT_FAKE_LOOKUP_DIR).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -19,7 +23,6 @@ void zoomMap(double factor) {
 
 #pragma mark - Map Detail
 
-// Map Detail: Settings cuts a region out of the (made-up) build; the Map draws it
 void mapDetail() {
     menuAction(programsMenu, @"IOTA (islands)");
     pick(colour, @"Colour by confirmation");
@@ -47,7 +50,8 @@ void mapDetail() {
         };
         NSInteger wi = [region indexOfItemWithRepresentedObject:@"state:WI"];
         CHECK(region && wi >= 0 && [[region itemAtIndex:wi].title isEqualToString:@"Wisconsin (US)"] && level.segmentCount == 3 &&
-                  [region indexOfItemWithRepresentedObject:@"country:Italy"] > wi && [labelContaining(regionCards, @"None downloaded yet.") containsString:@"None"],
+                  [region indexOfItemWithRepresentedObject:@"country:Italy"] > wi &&
+                  [labelContaining(regionCards, @"None downloaded yet.") containsString:@"None"],
               "Map Detail: states, then countries; three levels; nothing downloaded yet");
         [region selectItemAtIndex:wi];
         level.selectedSegment = 2;  // Detailed: zoom 15, streets and buildings
@@ -84,7 +88,7 @@ void mapDetail() {
         CHECK(z11 && osmShown() && mapZoom() > 1024 && colourGap(lake, sea) < 0.03 && colourGap(building, land) > 0.04,
               "Map Detail drawn (zoom %.0f): the lake in the sea's colour (%.3f apart), a building apart from the land (%.3f)", mapZoom(),
               colourGap(lake, sea), colourGap(building, land));
-        // The tiles for the view, not for a box whole degrees wider (which took in hundreds of tiles and fell back to zoom 10).
+        // The tiles for the view, not for a box whole degrees wider (which would take in hundreds of tiles and fall back to zoom 10).
         CHECK(tileZoom >= (int)std::floor(std::log2(mapZoom())) - 1, "Map Detail at %.0fx draws zoom %d tiles", mapZoom(), tileZoom);
         snapshot(mapw, "map-detail");
         [findButton(mapw.contentView, @"World") performClick:nil];
@@ -97,7 +101,8 @@ void mapDetail() {
         CHECK(waitFor(@"Offline mode is on"), "offline: Map Detail asks for nothing: %s", detailStatus.stringValue.UTF8String);
         runItem("Offline Mode");
         [findButton(regionCards, @"Remove") performClick:nil];
-        CHECK(![[NSFileManager defaultManager] fileExistsAtPath:kept] && [labelContaining(regionCards, @"None downloaded yet.") containsString:@"None"] &&
+        CHECK(![[NSFileManager defaultManager] fileExistsAtPath:kept] &&
+                  [labelContaining(regionCards, @"None downloaded yet.") containsString:@"None"] &&
                   [detailStatus.stringValue isEqualToString:@"Removed."],
               "Remove deletes the region: %s", detailStatus.stringValue.UTF8String);
         showBox(-89.395, 43.066, -89.372, 43.079);

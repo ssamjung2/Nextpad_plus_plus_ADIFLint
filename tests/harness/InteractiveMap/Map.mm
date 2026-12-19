@@ -1,8 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's checks, opening: the Map on the map log in its own window (its status, Export PNG, the band filter, History at
-// first), its cards moved every way and put back, zoom, a click on a square, a hover, the list to the record, Contacts' pins; the Map
-// closed at the end of the full run's Map checks.
+// The Interactive Map's opening checks and the helpers its checks share: the Map on the map log in its own window, made from its
+// parts and given to its host (its status, Export PNG, the band filter, History at first), its cards moved every way and put back,
+// zoom, a click on a square, a hover, the list to the record, Contacts' pins; the Map closed at the end of the full run's Map checks.
 //
 // Shares:   the Map's window, view and controls, and its helpers (Parts.h), with the rest of InteractiveMap/ and the parts of other
 //           surfaces the Map's checks hold (Map Display, the Operating Console, Operating Aids).
@@ -20,7 +21,7 @@ NSView *mapView;
 NSTableView *qsoList;
 NSButton *contactsBox;
 NSPopUpButton *proj, *colour, *programsMenu, *regionMenu;
-NSString *mapSummary() {  // the log at a glance, as the selected panel's rows have it
+NSString *mapSummary() {
     return ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.situation")).stringValue;
 }
 
@@ -51,7 +52,8 @@ NSData *mapShown() {
         NSRect inWindow = [mapView convertRect:mapView.bounds toView:nil];
         CGFloat s = (CGFloat)CGImageGetWidth(img) / NSWidth(w.frame), frameH = NSHeight(w.frame);
         size_t width = (size_t)std::lround(NSWidth(inWindow) * s), height = (size_t)std::lround(NSHeight(inWindow) * s);
-        CGRect crop = CGRectMake(std::round(NSMinX(inWindow) * s), std::round((frameH - NSMaxY(inWindow)) * s), (CGFloat)width, (CGFloat)height);
+        CGRect crop = CGRectMake(std::round(NSMinX(inWindow) * s), std::round((frameH - NSMaxY(inWindow)) * s), (CGFloat)width,
+                                 (CGFloat)height);
         CGImageRef part = CGImageCreateWithImageInRect(img, crop);
         CGImageRelease(img);
         if (!part || !width || !height) return [NSData data];
@@ -91,7 +93,8 @@ size_t pixelsApart(NSData *a, NSData *b, NSRect part) {
     CGFloat s = mapw.backingScaleFactor;
     size_t w = (size_t)std::lround(NSWidth(mapView.bounds) * s), h = a.length / 4 / w;
     size_t x0 = (size_t)std::max(0.0, NSMinX(part) * s), x1 = std::min(w, (size_t)(NSMaxX(part) * s));
-    size_t y0 = (size_t)std::max(0.0, (NSHeight(mapView.bounds) - NSMaxY(part)) * s), y1 = std::min(h, (size_t)((NSHeight(mapView.bounds) - NSMinY(part)) * s));
+    size_t y0 = (size_t)std::max(0.0, (NSHeight(mapView.bounds) - NSMaxY(part)) * s),
+           y1 = std::min(h, (size_t)((NSHeight(mapView.bounds) - NSMinY(part)) * s));
     const uint8_t *x = (const uint8_t *)a.bytes, *y = (const uint8_t *)b.bytes;
     size_t n = 0;
     for (size_t row = y0; row < y1; ++row)
@@ -109,7 +112,6 @@ NSRect inWindow(NSString *ident) {
     return c ? [c convertRect:c.bounds toView:nil] : NSZeroRect;
 }
 
-// The layers' boxes: map.<show|overlay|labels>.<grid|countries|states|counties|cq|itu|pota|iota|cities>.
 NSButton *mapBox(NSString *kind, NSString *layer) {
     return (NSButton *)viewWithIdentifier(mapw.contentView, [NSString stringWithFormat:@"map.%@.%@", kind, layer]);
 }
@@ -164,7 +166,6 @@ bool menuState(NSPopUpButton *p, NSString *prefix) {
 
 #pragma mark - Opening
 
-// Map
 void opening() {
     H.doc = "map\n<ADIF_VER:5>3.1.7\n<EOH>\n"
             "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <GRIDSQUARE:6>FN31pr <MY_GRIDSQUARE:6>EN52wa "
@@ -177,8 +178,8 @@ void opening() {
     notify(NPPN_BUFFERACTIVATED);
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
-    // The Map in its own window, as these tests measure it: not in a frame the activation layout
-    // above left free (its size is the layout's, not the Map's).
+    // The Map in its own window, as these tests measure it: not in a frame an activation layout left free in the console (its size is
+    // the layout's, not the Map's).
     if (NSWindow *console = windowTitled(@"Operating Console")) {
         [console performClose:nil];
         pump(0.2);
@@ -188,8 +189,8 @@ void opening() {
     {  // The window made from its parts (Panels/Map/MapWindow.mm), each in it; given to its host, which shows it and which the
        // Map asks whether it is made and shown (the Panels menu's title is the Map's answer).
         NSMutableArray<NSString *> *missing = [NSMutableArray array];
-        for (NSString *part in @[ @"map.frame.bar", @"map.toolbar", @"map.sidebar", @"map.host", @"map.nav", @"map.list.kind", @"map.list.table",
-                                  @"map.selected", @"map.footer", @"map.body.split", @"map.middle.split" ])
+        for (NSString *part in @[ @"map.frame.bar", @"map.toolbar", @"map.sidebar", @"map.host", @"map.nav", @"map.list.kind",
+                                  @"map.list.table", @"map.selected", @"map.footer", @"map.body.split", @"map.middle.split" ])
             if (!viewWithIdentifier(mapw.contentView, part)) [missing addObject:part];
         CHECK(mapw && missing.count == 0,
               "the Map's window made from its parts, each in it: the frame's row (empty in its window) and the filter bar, the sidebar, the map with its floating controls, "
@@ -211,9 +212,11 @@ void opening() {
               mapw.visible, (unsigned long)windows, said.UTF8String ?: "none");
     }
     NSString *mapStatus = mapw ? mapSummary() : nil;
-    NSButton *othersPullDown = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.programs");  // the Others pull-down, in the Programs card
+    // The Others pull-down, in the Programs card.
+    NSButton *othersPullDown = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.programs");
     CHECK(mapw.visible && [mapStatus hasPrefix:@"4 grid squares (1 confirmed"] && [mapStatus containsString:@"1 POTA park"] &&
-              [mapStatus containsString:@"1 other reference (WWFF, IOTA"] && othersPullDown && othersPullDown.state == NSControlStateValueOff &&
+              [mapStatus containsString:@"1 other reference (WWFF, IOTA"] && othersPullDown &&
+              othersPullDown.state == NSControlStateValueOff &&
               [mapStatus containsString:@"1 DXCC (1 confirmed"] && [mapStatus containsString:@"1 QSO without GRIDSQUARE"] &&
               [mapStatus containsString:@"1 QSO with an exact place (Contacts)"],
           "the map's summary: %s", mapStatus.UTF8String);
@@ -223,7 +226,8 @@ void opening() {
     chooseMore(@"map.toolbar.export");  // More's Export PNG...
     unsetenv("ADIFLINT_TEST_SAVE_DIR");
     NSData *png = [NSData dataWithContentsOfFile:[mapDir stringByAppendingPathComponent:@"map map.png"]];
-    CHECK(png.length > 1000 && ((const unsigned char *)png.bytes)[1] == 'P', "the map exported as PNG (%lu bytes)", (unsigned long)png.length);
+    CHECK(png.length > 1000 && ((const unsigned char *)png.bytes)[1] == 'P', "the map exported as PNG (%lu bytes)",
+          (unsigned long)png.length);
     if (const char *snap = getenv("ADIFLINT_SNAPSHOT_DIR"))
         [png writeToFile:[@(snap) stringByAppendingPathComponent:@"map-export.png"] atomically:YES];
     NSPopUpButton *bandPopup = findPopupWith(mapw.contentView, @"All bands");
@@ -244,9 +248,9 @@ void opening() {
         snapshot(mapw, "map");
     }
 
-    // Cards that move: the sidebar's and the selected panel's, by a card's menu, the Option-arrow keys and VoiceOver's
-    // actions, and by a drag (as its destination is told of one: the window server isn't here to run a real one). The
-    // order is kept in the settings; Reset Card Order is the way back to the first.
+    // Cards that move: the sidebar's and the selected panel's, by a card's menu, the Option-arrow keys and VoiceOver's actions, and by a
+    // drag (as its destination is told of one: the window server isn't here to run a real one). The order is kept in the settings;
+    // Reset Card Order is the way back to the first.
     if (mapw) {
         NSStackView *side = (NSStackView *)viewWithIdentifier(mapw.contentView, @"map.group.views").superview;
         NSStackView *panel = (NSStackView *)viewWithIdentifier(mapw.contentView, @"map.group.selected").superview;
@@ -261,7 +265,8 @@ void opening() {
             return [names componentsJoinedByString:@","];
         };
         auto saved = [&](NSString *key) -> NSString * { return @(iniValue(key.UTF8String).c_str()); };  // as ADIFLint.ini has it
-        auto working = [&](NSString *name) -> NSString * {  // which of a card's menu items work (up, down, top, bottom, reset), as 1s and 0s
+        // Which of a card's menu items work (up, down, top, bottom, reset), as 1s and 0s.
+        auto working = [&](NSString *name) -> NSString * {
             NSMenu *menu = header(name).menu;
             [menu update];
             NSMutableString *s = [NSMutableString string];
@@ -281,9 +286,9 @@ void opening() {
         };
         auto press = [&](NSString *name, unichar arrow, NSEventModifierFlags flags) {  // an arrow key, at a card's header
             NSString *chars = [NSString stringWithCharacters:&arrow length:1];
-            NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0 windowNumber:mapw.windowNumber
-                                           context:nil characters:chars charactersIgnoringModifiers:chars isARepeat:NO
-                                           keyCode:arrow == NSUpArrowFunctionKey ? 126 : 125];
+            NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:0
+                                      windowNumber:mapw.windowNumber context:nil characters:chars charactersIgnoringModifiers:chars
+                                         isARepeat:NO keyCode:arrow == NSUpArrowFunctionKey ? 126 : 125];
             [header(name) keyDown:e];
             pump(0.4);
         };
@@ -291,8 +296,8 @@ void opening() {
             NSRect r = [h convertRect:h.bounds toView:nil];
             NSPoint down = NSMakePoint(NSMinX(r) + 40, NSMidY(r)), up = NSMakePoint(down.x + moved, down.y);
             auto event = [&](NSEventType type, NSPoint at) {
-                return [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber context:nil eventNumber:0
-                                        clickCount:1 pressure:1];
+                return [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
+                                           context:nil eventNumber:0 clickCount:1 pressure:1];
             };
             [h mouseDown:event(NSEventTypeLeftMouseDown, down)];
             if (moved) [h mouseDragged:event(NSEventTypeLeftMouseDragged, up)];
@@ -324,8 +329,9 @@ void opening() {
         NSString *awards = card(@"awards").hidden ? @"(awards)" : @"awards";  // not showing without a log, or in Live
         NSString *sideFirst = @"views,(spots),layers,map", *panelFirst = [NSString stringWithFormat:@"selected,situation,%@", awards];
 
-        CHECK(side && panel && [NSStringFromClass(side.class) isEqualToString:@"ADIFCardColumn"] && [NSStringFromClass(panel.class) isEqualToString:@"ADIFCardColumn"] &&
-                  [order(side) isEqualToString:sideFirst] && [order(panel) isEqualToString:panelFirst] && saved(@"mapSidebarOrder").length == 0 &&
+        CHECK(side && panel && [NSStringFromClass(side.class) isEqualToString:@"ADIFCardColumn"] &&
+                  [NSStringFromClass(panel.class) isEqualToString:@"ADIFCardColumn"] && [order(side) isEqualToString:sideFirst] &&
+                  [order(panel) isEqualToString:panelFirst] && saved(@"mapSidebarOrder").length == 0 &&
                   saved(@"mapPanelOrder").length == 0 && stacked(side) && stacked(panel),
               "Cards at first: the sidebar's (%s) and the selected panel's (%s) in the order they were made, laid out, nothing saved",
               order(side).UTF8String, order(panel).UTF8String);
@@ -335,7 +341,8 @@ void opening() {
         NSMenuItem *upItem = cardMenu.itemArray.firstObject;
         NSArray<NSString *> *menuTitles = @[ @"Move Up", @"Move Down", @"Move to Top", @"Move to Bottom", @"", @"Reset Card Order" ];
         CHECK([titles isEqualToArray:menuTitles] && upItem.keyEquivalent.length == 0 &&
-                  [working(@"views") isEqualToString:@"01010"] && [working(@"layers") isEqualToString:@"11110"] && [working(@"map") isEqualToString:@"10100"],
+                  [working(@"views") isEqualToString:@"01010"] && [working(@"layers") isEqualToString:@"11110"] &&
+                  [working(@"map") isEqualToString:@"10100"],
               "A card's menu: %s, no keys shown in it (HIG, Context menus; Option-Up and Option-Down are the header's: '%s'); what works for "
               "the first card (%s), one between (%s) and the last (%s)", [titles componentsJoinedByString:@" | "].UTF8String,
               upItem.keyEquivalent.UTF8String, working(@"views").UTF8String, working(@"layers").UTF8String, working(@"map").UTF8String);
@@ -356,7 +363,8 @@ void opening() {
             bool reset = choose(@"map", @"Reset Card Order");
             CHECK(reset && [order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0 && stacked(side) &&
                       [working(@"map") isEqualToString:@"10100"],
-                  "Reset Card Order: the cards as they were (%s), nothing kept (%s)", order(side).UTF8String, saved(@"mapSidebarOrder").UTF8String);
+                  "Reset Card Order: the cards as they were (%s), nothing kept (%s)", order(side).UTF8String,
+                  saved(@"mapSidebarOrder").UTF8String);
         }
         {  // A card that isn't showing (Spots, in History) goes with the one above it, and is in its place when it shows.
             bool down = choose(@"views", @"Move Down");
@@ -369,11 +377,12 @@ void opening() {
             CHECK(down && [now isEqualToString:@"layers,views,(spots),map"] && [keep isEqualToString:@"layers,views,spots,map"] &&
                       [showing isEqualToString:@"layers,views,spots,map"] && under && back && [order(side) isEqualToString:sideFirst] &&
                       saved(@"mapSidebarOrder").length == 0,
-                  "A card not showing goes with the one above it: %s (kept %s); showing: %s, under Quick Views (%d); and back: %s", now.UTF8String,
-                  keep.UTF8String, showing.UTF8String, under, order(side).UTF8String);
+                  "A card not showing goes with the one above it: %s (kept %s); showing: %s, under Quick Views (%d); and back: %s",
+                  now.UTF8String, keep.UTF8String, showing.UTF8String, under, order(side).UTF8String);
         }
         {  // The keyboard: Option-Down Arrow moves the card down, Option-Up Arrow up; at the end of the column nothing moves.
-            NSEventModifierFlags option = NSEventModifierFlagOption | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction;  // as an arrow key reports
+            // As an arrow key reports it.
+            NSEventModifierFlags option = NSEventModifierFlagOption | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction;
             press(@"views", NSUpArrowFunctionKey, option);
             bool first = [order(side) isEqualToString:sideFirst];
             press(@"views", NSDownArrowFunctionKey, option);
@@ -381,21 +390,24 @@ void opening() {
             press(@"views", NSUpArrowFunctionKey, option);
             CHECK(first && [now isEqualToString:@"layers,views,(spots),map"] && [keep isEqualToString:@"layers,views,spots,map"] &&
                       [order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0 && stacked(side),
-                  "Option-Up Arrow at the top does nothing; Option-Down Arrow: %s (kept %s); Option-Up Arrow: back to %s", now.UTF8String, keep.UTF8String,
-                  order(side).UTF8String);
+                  "Option-Up Arrow at the top does nothing; Option-Down Arrow: %s (kept %s); Option-Up Arrow: back to %s", now.UTF8String,
+                  keep.UTF8String, order(side).UTF8String);
         }
         {  // VoiceOver's actions: those that work for the card, and they move it.
             NSAccessibilityCustomAction *toTop = nil;
             for (NSAccessibilityCustomAction *a in header(@"layers").accessibilityCustomActions)
                 if ([a.name isEqualToString:@"Move to Top"]) toTop = a;
             CHECK([actionNames(@"layers") isEqualToString:@"Move Up,Move Down,Move to Top,Move to Bottom"] &&
-                      [actionNames(@"views") isEqualToString:@"Move Down,Move to Bottom"] && [actionNames(@"map") isEqualToString:@"Move Up,Move to Top"] &&
-                      [header(@"layers").accessibilityHelp isEqualToString:@"Option-Up Arrow and Option-Down Arrow move this card"] && toTop && toTop.handler,
+                      [actionNames(@"views") isEqualToString:@"Move Down,Move to Bottom"] &&
+                      [actionNames(@"map") isEqualToString:@"Move Up,Move to Top"] &&
+                      [header(@"layers").accessibilityHelp isEqualToString:@"Option-Up Arrow and Option-Down Arrow move this card"] && toTop &&
+                      toTop.handler,
                   "VoiceOver: the card's moves that work (layers: %s; first card: %s; last: %s)", actionNames(@"layers").UTF8String,
                   actionNames(@"views").UTF8String, actionNames(@"map").UTF8String);
             bool did = toTop && toTop.handler && toTop.handler();
             pump(0.4);
-            CHECK(did && [order(side) isEqualToString:@"layers,views,(spots),map"] && stacked(side), "VoiceOver: Move to Top (%s)", order(side).UTF8String);
+            CHECK(did && [order(side) isEqualToString:@"layers,views,(spots),map"] && stacked(side), "VoiceOver: Move to Top (%s)",
+                  order(side).UTF8String);
             choose(@"layers", @"Reset Card Order");
             NSControl *sub = (NSControl *)viewWithIdentifier(mapw.contentView, @"map.layergroup.areas.header");
             CHECK(sub && !sub.menu && sub.accessibilityCustomActions.count == 0 && !gripIn(sub) && [order(side) isEqualToString:sideFirst],
@@ -406,8 +418,8 @@ void opening() {
             NSView *grip = gripIn(h);
             bool hidden = grip && grip.alphaValue == 0;
             auto pointer = [&](NSEventType type) {  // the pointer entering or leaving the header
-                return [NSEvent enterExitEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber context:nil
-                                           eventNumber:0 trackingNumber:0 userData:NULL];
+                return [NSEvent enterExitEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:0
+                                          windowNumber:mapw.windowNumber context:nil eventNumber:0 trackingNumber:0 userData:NULL];
             };
             [h mouseEntered:pointer(NSEventTypeMouseEntered)];
             bool seen = grip.alphaValue == 1;
@@ -419,8 +431,8 @@ void opening() {
             click(h, 2);
             bool open2 = [[h valueForKey:@"open"] boolValue];
             CHECK(hidden && seen && gone && open1 != open0 && open2 == open0 && [order(side) isEqualToString:sideFirst],
-                  "A card's header: the grip shows for the pointer (%d, %d, %d); a click opens or closes it (%d, then %d), as before", hidden, seen, gone,
-                  open1 != open0, open2 == open0);
+                  "A card's header: the grip shows for the pointer (%d, %d, %d); a click opens or closes it (%d, then %d), as before", hidden,
+                  seen, gone, open1 != open0, open2 == open0);
         }
 
         // A drag, as its destination is told of it: the pointer's place in the window and the card on the pasteboard.
@@ -448,10 +460,12 @@ void opening() {
                 if ([NSStringFromClass(v.class) isEqualToString:@"ADIFDropLine"] && !v.hidden) return v;
             return nil;
         };
-        auto inGap = [&](NSView *line, NSString *above, NSString *below) {  // the line between those cards (top to bottom), not touching them
+        // The line between those cards (top to bottom), not touching them.
+        auto inGap = [&](NSView *line, NSString *above, NSString *below) {
             if (!line) return false;
             NSRect l = [line convertRect:line.bounds toView:nil];
-            NSRect a = inWindow([@"map.group." stringByAppendingString:above]), b = inWindow([@"map.group." stringByAppendingString:below]);
+            NSRect a = inWindow([@"map.group." stringByAppendingString:above]),
+                   b = inWindow([@"map.group." stringByAppendingString:below]);
             return NSMinY(l) >= NSMaxY(b) - 0.5 && NSMaxY(l) <= NSMinY(a) + 0.5 && NSWidth(l) > 100;
         };
         CHECK(cardType && [side.registeredDraggedTypes isEqualToArray:panel.registeredDraggedTypes] &&
@@ -481,13 +495,13 @@ void opening() {
             bool ok = drop(side);
             pump(0.4);
             NSString *now = order(side), *keep = saved(@"mapSidebarOrder");
-            CHECK(op == NSDragOperationMove && line && ok && [now isEqualToString:@"layers,views,(spots),map"] && [keep isEqualToString:@"layers,views,spots,map"] &&
-                      !lineOf(side) && stacked(side),
-                  "Quick Views dragged to Layers' lower half: a line between Layers and Map (%d), dropped (%d): %s (kept %s), no line left, laid out", line, ok,
-                  now.UTF8String, keep.UTF8String);
+            CHECK(op == NSDragOperationMove && line && ok && [now isEqualToString:@"layers,views,(spots),map"] &&
+                      [keep isEqualToString:@"layers,views,spots,map"] && !lineOf(side) && stacked(side),
+                  "Quick Views dragged to Layers' lower half: a line between Layers and Map (%d), dropped (%d): %s (kept %s), no line left, laid out",
+                  line, ok, now.UTF8String, keep.UTF8String);
             choose(@"views", @"Move Up");
-            CHECK([order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0, "Quick Views moved up again: back to the first order (%s)",
-                  order(side).UTF8String);
+            CHECK([order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0,
+                  "Quick Views moved up again: back to the first order (%s)", order(side).UTF8String);
         }
         {  // Below the last card is the end of the column; the scroll view round the column hands a drop on to it.
             pickUp(@"views");
@@ -498,15 +512,16 @@ void opening() {
             bool ok = drop(side);
             pump(0.4);
             NSString *now = order(side);
-            pickUp(@"views");  // the last card now, and the first place is above Layers
+            pickUp(@"views");  // the last card after that drop; the first place is above Layers
             NSDragOperation scrollOp = over(sideScroll, where(@"layers", 0.25));
             bool scrollLine = lineOf(side) != nil;
             bool viaScroll = [(id<NSDraggingDestination>)sideScroll prepareForDragOperation:info] && drop(sideScroll);
             pump(0.4);
-            CHECK(op == NSDragOperationMove && below && ok && [now isEqualToString:@"layers,map,views,(spots)"] && scrollOp == NSDragOperationMove && scrollLine &&
-                      viaScroll && [order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0 && stacked(side),
-                  "Below the cards: the end (%d, %d: %s); the scroll view hands a drop on (%d, %d), which brings back the first order (%s, kept %s)", below, ok,
-                  now.UTF8String, scrollLine, viaScroll, order(side).UTF8String, saved(@"mapSidebarOrder").UTF8String);
+            CHECK(op == NSDragOperationMove && below && ok && [now isEqualToString:@"layers,map,views,(spots)"] &&
+                      scrollOp == NSDragOperationMove && scrollLine && viaScroll && [order(side) isEqualToString:sideFirst] &&
+                      saved(@"mapSidebarOrder").length == 0 && stacked(side),
+                  "Below the cards: the end (%d, %d: %s); the scroll view hands a drop on (%d, %d), which brings back the first order (%s, kept %s)",
+                  below, ok, now.UTF8String, scrollLine, viaScroll, order(side).UTF8String, saved(@"mapSidebarOrder").UTF8String);
         }
         {  // A card of the other column, or anything else, is not taken: no drop, no line; the panel takes its own.
             pickUp(@"situation");
@@ -525,8 +540,9 @@ void opening() {
             pump(0.4);
             NSString *now = order(panel), *keep = saved(@"mapPanelOrder");
             NSString *expected = [NSString stringWithFormat:@"situation,selected,%@", awards];
-            CHECK(other == NSDragOperationNone && noLine && refused && nothing == NSDragOperationNone && empty == NSDragOperationNone && own == NSDragOperationMove &&
-                      line && ok && [now isEqualToString:expected] && [keep isEqualToString:@"situation,selected,awards"] &&
+            CHECK(other == NSDragOperationNone && noLine && refused && nothing == NSDragOperationNone && empty == NSDragOperationNone &&
+                      own == NSDragOperationMove && line && ok && [now isEqualToString:expected] &&
+                      [keep isEqualToString:@"situation,selected,awards"] &&
                       [order(side) isEqualToString:sideFirst] && saved(@"mapSidebarOrder").length == 0 && stacked(panel),
                   "The sidebar takes only its own cards (%ld, %d, %d, %ld, %ld); Situation dragged above Selected: line (%d), dropped (%d): %s (kept %s)",
                   (long)other, noLine, refused, (long)nothing, (long)empty, line, ok, now.UTF8String, keep.UTF8String);
@@ -538,15 +554,16 @@ void opening() {
             CHECK(top && [topNow isEqualToString:topFirst] &&
                       [topKeep isEqualToString:@"situation,selected,awards"] && reset && [order(panel) isEqualToString:panelFirst] &&
                       saved(@"mapPanelOrder").length == 0 && stacked(panel),
-                  "The panel: Situation moved to the top (%s, kept %s), and Reset Card Order (%s)", topNow.UTF8String, topKeep.UTF8String, order(panel).UTF8String);
+                  "The panel: Situation moved to the top (%s, kept %s), and Reset Card Order (%s)", topNow.UTF8String, topKeep.UTF8String,
+                  order(panel).UTF8String);
             [fake.draggingPasteboard releaseGlobally];
         }
         {  // A drag held near the bottom of what shows scrolls the panel down, near the top up; neither once it has moved away or ended.
             NSClipView *clip = panelScroll.contentView;
             NSRect wasFrame = mapw.frame;
             NSSize least = mapw.contentMinSize;
-            // Short enough for the panel's cards to scroll: with the toolbar in the title bar (K2) the content has the header's rows
-            // back, so shorter than its least size for this check.
+            // Short enough for the panel's cards to scroll: with the toolbar in the title bar, the content at its least size holds them
+            // all, so the window is made shorter than that for this check.
             mapw.contentMinSize = NSMakeSize(least.width, least.height - 160);
             [mapw setContentSize:mapw.contentMinSize];
             pump(0.3);
@@ -557,7 +574,8 @@ void opening() {
             CGFloat room = NSHeight(panelScroll.documentView.frame) - NSHeight(visible);
             fake.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
             pickUp(@"situation");
-            over(panelScroll, [clip convertPoint:NSMakePoint(NSMidX(visible), clip.isFlipped ? NSMaxY(visible) - 4 : NSMinY(visible) + 4) toView:nil]);
+            over(panelScroll,
+                 [clip convertPoint:NSMakePoint(NSMidX(visible), clip.isFlipped ? NSMaxY(visible) - 4 : NSMinY(visible) + 4) toView:nil]);
             pump(0.3);
             CGFloat down = fabs(clip.bounds.origin.y);
             leave(panelScroll);
@@ -565,7 +583,8 @@ void opening() {
             pump(0.2);
             bool stopped = clip.bounds.origin.y == parked && !lineOf(panel);
             visible = clip.bounds;
-            over(panelScroll, [clip convertPoint:NSMakePoint(NSMidX(visible), clip.isFlipped ? NSMinY(visible) + 4 : NSMaxY(visible) - 4) toView:nil]);
+            over(panelScroll,
+                 [clip convertPoint:NSMakePoint(NSMidX(visible), clip.isFlipped ? NSMinY(visible) + 4 : NSMaxY(visible) - 4) toView:nil]);
             pump(0.3);
             CGFloat up = fabs(clip.bounds.origin.y);
             leave(panelScroll);
@@ -584,8 +603,8 @@ void opening() {
             [s.contentView scrollToPoint:NSZeroPoint];
             [s reflectScrolledClipView:s.contentView];
         }
-        CHECK([order(side) isEqualToString:sideFirst] && [order(panel) isEqualToString:panelFirst] && saved(@"mapSidebarOrder").length == 0 &&
-                  saved(@"mapPanelOrder").length == 0 && overlaps(mapw.contentView) == 0,
+        CHECK([order(side) isEqualToString:sideFirst] && [order(panel) isEqualToString:panelFirst] &&
+                  saved(@"mapSidebarOrder").length == 0 && saved(@"mapPanelOrder").length == 0 && overlaps(mapw.contentView) == 0,
               "After moving cards about: the cards in their first order, nothing kept, nothing overlapping (%d)", overlaps(mapw.contentView));
     }
 
@@ -640,11 +659,12 @@ void opening() {
         bool back = !badge.hidden;
         click(fn31);
         bool again = !badge.hidden;
-        NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
-                                         context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
+        NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                    windowNumber:mapw.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b"
+                                       isARepeat:NO keyCode:53];
         [mapView keyDown:esc];
-        CHECK(chosen && sea && back && again && badge.hidden, "clicking off chooses nothing: the sea %d, FN31 again %d %d, Escape %d", sea, back, again,
-              badge.hidden);
+        CHECK(chosen && sea && back && again && badge.hidden, "clicking off chooses nothing: the sea %d, FN31 again %d %d, Escape %d", sea,
+              back, again, badge.hidden);
         click(fn31);
     }
     [findButton(mapw.contentView, @"World") performClick:nil];
@@ -667,8 +687,8 @@ void opening() {
     }
     if (mapw) snapshot(mapw, "map-great-lakes");
 
-    // Contacts: a pin at K1AB's own place (its 6-character grid, FN31pr); a click on the
-    // pin's head lists the QSO and says where the place came from.
+    // Contacts: a pin at K1AB's own place (its 6-character grid, FN31pr); a click on the pin's head lists the QSO and says where the
+    // place came from.
     contactsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.contacts");
     CHECK(contactsBox && contactsBox.state == NSControlStateValueOff, "Contacts starts off");
     contactsBox.state = NSControlStateValueOn;
@@ -700,12 +720,13 @@ void opening() {
     contactsBox.state = NSControlStateValueOff;
     [contactsBox sendAction:contactsBox.action to:contactsBox.target];
 
-    // Projections, colours and styles: each draws, and a click still finds its square.
+    // The projection, Colour by, Other programs and Region popups, which the parts after this one use.
     proj = findPopupWith(mapw.contentView, @"Equal Earth");
     colour = findPopupWith(mapw.contentView, @"Colour by band");
     programsMenu = findPopupWith(mapw.contentView, @"Show All");
     regionMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.region");
-    CHECK(proj && colour && [moreItem(@"map.display.open").title isEqualToString:@"Map Display…"] && !findPopupWith(mapw.contentView, @"Legend") &&
+    CHECK(proj && colour && [moreItem(@"map.display.open").title isEqualToString:@"Map Display…"] &&
+              !findPopupWith(mapw.contentView, @"Legend") &&
               programsMenu && regionMenu && (NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines") &&
               [proj itemAtIndex:3].enabled &&
               [[proj itemAtIndex:3].title isEqualToString:@"Globe from EN52WA"],

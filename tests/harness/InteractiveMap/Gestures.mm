@@ -1,19 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's gestures (Panels/Map/MapGesture.mm): during a drag, a trackpad's pan and its momentum, a pinch, a wheel's
-// turns and a held key's repeats the map's features (the surface's layers) are drawn for the view at each step on the flat maps, and
-// on the globe turned on the GPU (Panels/Map/MapTurn.mm) while its pictures cover the view, drawn where they don't; the marks already
-// drawn move where the steps' numbers put them (hidden past twice their scale, and on the globe); hover isn't worked out and the list
-// isn't filled. At the end the marks are drawn once, sharp, the picture one drawn with nothing kept would be, hover is worked out again
-// and the list is filled once. Every way a gesture ends: its own end, a quiet time, a momentum's, and what can't wait (the projection
-// changed, a resize, the Map put away, a command); what arrives meanwhile (a QSO, the spots) is drawn in the end's one frame. On the
-// globe, held arrow keys turned on the GPU once the region's picture is made again between their repeats, and drawn where they run
-// past it; the turn's pictures made in slices, the run loop's other work done between two. By Night the turn is recoloured once, by
-// the picture's frame's filter, as the frames before and after it are.
+// The Interactive Map's gesture checks (Panels/Map/MapGesture.mm): during a drag, a trackpad's pan and its momentum, a pinch, a wheel's
+// turns and a held key's repeats, the map's features are drawn for the view at each step (on the globe, turned on the GPU while its
+// pictures cover the view: Panels/Map/MapTurn.mm), the marks drawn already move where the steps put them, hover isn't worked out and
+// the list isn't filled; at each way a gesture ends, the marks are drawn once, sharp, the picture one drawn with nothing kept would
+// be, and hover and the list follow once.
 //
-// Needs:    the Map open on the map log (after caches), its list shown.
+// Needs:    the Map on the map log, as caches leaves it.
 // Leaves:   the projection, the palette and the view as they were (Equirectangular, by day, the world).
-// Reads:    the Map's signposts through its timing hook (Panels/Map/MapSignposts.h): drawRect, fillViewList and hitAt counted.
+// Reads:    the Map's intervals through its timing hook (Panels/Map/MapSignposts.h), counted by name: the layers' drawings,
+//           turnStep, viewChanged, fillViewList and hitAt.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -43,7 +40,9 @@ namespace {
 std::map<std::string, int> gCounts;  // the Map's intervals ended since the last reset, by name
 void counting(const char *name, uint64_t, uint64_t) { ++gCounts[name]; }
 using HookFn = void (*)(const char *, uint64_t, uint64_t);
-void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f); }
+void setHook(HookFn f) {
+    ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f);
+}
 int count(const char *name) { return gCounts.count(name) ? gCounts[name] : 0; }
 
 bool gesturing() { return ((BOOL (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"gesturing")); }
@@ -138,7 +137,9 @@ NSEvent *key(unichar k, bool repeat, NSEventType type = NSEventTypeKeyDown) {
                           characters:chars charactersIgnoringModifiers:chars isARepeat:repeat keyCode:code];
 }
 
-NSData *bytes(NSBitmapImageRep *rep) { return rep ? [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)] : [NSData data]; }
+NSData *bytes(NSBitmapImageRep *rep) {
+    return rep ? [NSData dataWithBytes:rep.bitmapData length:(NSUInteger)(rep.bytesPerRow * rep.pixelsHigh)] : [NSData data];
+}
 // The map drawn as the run loop draws it: what is marked, then committed.
 void settle() {
     pump(0.05);
@@ -160,7 +161,9 @@ std::string sharpAtEnd(int draws) {
     bool back = identity(), drawnNow = draws >= 1 && viewWithIdentifier(mapView, @"map.layer.map") && !interactivemap::layersMarked();
     NSData *kept = drawn(), *fresh = drawnAfresh();
     bool same = [kept isEqualToData:fresh];
-    return back && drawnNow && same ? "" : std::string("unmoved ") + (back ? "1" : "0") + ", drawn " + (drawnNow ? "1" : "0") + ", fresh " + (same ? "1" : "0");
+    return back && drawnNow && same ? ""
+                                    : std::string("unmoved ") + (back ? "1" : "0") + ", drawn " + (drawnNow ? "1" : "0") + ", fresh " +
+                                          (same ? "1" : "0");
 }
 
 void segment(NSString *ident, NSInteger i) {
@@ -218,7 +221,7 @@ void gestures() {
         NSString *hoverWas = [hoverText() copy];
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         [mapView mouseDragged:drag(40, 10)];
-        pump(0.35);  // the spots' and the list's timers, the run loop's display: none of them draws or fills now
+        pump(0.35);  // the spots' and the list's timers, the run loop's display: none of them draws or fills during the gesture
         [mapView mouseDragged:drag(30, -25)];
         [mapView mouseDragged:drag(-12, 4)];
         pump(0.35);
@@ -267,7 +270,8 @@ void gestures() {
         NSData *after = mapShown();
         marksMove().hidden = NO;
         settle();
-        NSRect strip = NSMakeRect(NSMinX(mapView.bounds) + 8, NSMidY(mapView.bounds) - 100, 180, 200);  // left of where the old view began
+        // Left of where the view began before the drag.
+        NSRect strip = NSMakeRect(NSMinX(mapView.bounds) + 8, NSMidY(mapView.bounds) - 100, 180, 200);
         size_t apart = pixelsApart(during, after, strip);
         CHECK(drawnThen >= 1 && apart == 0,
               "the edge a drag uncovers (%s): the map's features drawn there for the view during it (the map layer drawn %d), as the end's "
@@ -601,7 +605,7 @@ void gestures() {
             p = NSMakePoint(p.x + dx, p.y - dy);  // the mouse's deltas: down is +y
             [(id)mapView mouseDragged:dragAt(dx, dy, [mapView convertPoint:p toView:nil])];
             off = std::max(off, gap(at(lon, lat), p));
-            // This step's frame: the globe turned where the view's numbers now turn it (the place at the disc's middle).
+            // This step's frame: the globe turned where the view's numbers turn it after the step (the place at the disc's middle).
             char want[96];
             double clat = 0, clon = 0;
             ((BOOL (*)(id, SEL, NSPoint, double *, double *))objc_msgSend)(mapView, NSSelectorFromString(@"lonLatAt:lon:lat:"), mid(), &clon, &clat);
@@ -626,7 +630,7 @@ void gestures() {
               "drawn with nothing kept (%s)",
               draws, turned().substr(0, 7).c_str(), end.empty() ? "yes" : end.c_str());
         // Its look changed (Night) and dragged at once: its pictures behind, the steps draw the map's features for the view (the turn
-        // hidden), never the old picture moved.
+        // hidden), never the picture made before the change moved.
         segment(@"map.palette", 4);
         reset();
         bool behindNow = behind();
@@ -795,8 +799,8 @@ void gestures() {
 
         // The terrain over the open sea: the globe over the North Pacific, the turn's pictures made with the terrain off and on. A
         // tile with no land in it (its land path cut to nothing) keeps its ocean as it was, clear for the shader; the land beside it
-        // (Hawaii's) is drawn, opaque. (Quartz clips nothing to an empty path: the terrain laid the flat sea's white over such tiles,
-        // grey blocks over the ocean while the globe turned; the owner's report, 2026-11-30.)
+        // (Hawaii's) is drawn, opaque. (Quartz clips nothing to an empty path: unguarded, the terrain would lay the flat sea's white over
+        // such tiles, grey blocks over the ocean while the globe turns.)
         NSButton *terrainBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.terrain");
         NSControlStateValue terrainWas = terrainBox.state;
         auto texelsAt = [](double lon, double lat) {
@@ -851,7 +855,7 @@ void gestures() {
 
     // A large zoom on a flat map: the map's features drawn for the view at each step (never scaled); the marks scaled with the picture,
     // hidden past twice their scale, drawn for the view when the zoom pauses, and at its end; zooming out shows the map's features
-    // where the view now reaches, drawn for it. (A flat map chosen here: the globe's checks above leave the globe shown.)
+    // where the view reaches once zoomed out, drawn for it. (A flat map chosen here: the globe's checks above leave the globe shown.)
     {
         pick(proj, @"Equirectangular");
         east();
@@ -973,8 +977,8 @@ void gestures() {
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
         settle();
         NSString *after = said();
-        CHECK([before isEqualToString:during] && [before isEqualToString:after], "VoiceOver reads the map the same during a gesture and after it (%s)",
-              before.UTF8String);
+        CHECK([before isEqualToString:during] && [before isEqualToString:after],
+              "VoiceOver reads the map the same during a gesture and after it (%s)", before.UTF8String);
     }
 
     // The globe zooms out to 0.25 (the zoom shown so, in its label's room), and no further; the flat maps to 1. A Home view set at 0.25

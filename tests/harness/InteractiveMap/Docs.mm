@@ -1,9 +1,12 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The documentation's screenshots (ADIFLINT_DOCS=1 with ADIFLINT_SNAPSHOT_DIR; tools/docs-screenshots.sh): the Map and the Log Table
-// on the sample log, each look the guide shows.
+// The Interactive Map's part that takes the documentation's screenshots (ADIFLINT_DOCS=1 with ADIFLINT_SNAPSHOT_DIR): the Map in each
+// look the guide shows, the Log Table, Log Summary's charts and the Operating Console, on the sample log. Two checks only (a click
+// selects a square, terrain shows).
 //
-// Modes:    the full run, only with ADIFLINT_DOCS (no checks otherwise).
+// Modes:    the full run, only with ADIFLINT_DOCS (nothing otherwise); ADIFLINT_DOCS_MAPDETAIL, a downloaded region for Map Detail's.
+// See:      tools/docs-screenshots.sh.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -13,8 +16,6 @@ namespace interactivemap {
 #pragma mark - Screenshots
 
 void docs() {
-    // Documentation screenshots (ADIFLINT_DOCS=1, with ADIFLINT_SNAPSHOT_DIR): the map and
-    // the Log Table on the sample log above. tools/docs-screenshots.sh runs this.
     if (getenv("ADIFLINT_DOCS")) {
         H.doc = demoLog();
         H.path = std::string(tmp.UTF8String) + "/sample.adi";
@@ -32,7 +33,7 @@ void docs() {
             [spotsOf sendAction:spotsOf.action to:spotsOf.target];
         }
         auto box = [&](NSString *title, bool on) {
-            // The layer boxes by what the controls were once called; the rest by title.
+            // The layer boxes by their identifiers, named here by a title; any other box by its own title.
             NSDictionary *ids = @{@"Worked squares" : @"show.grid", @"DXCC" : @"show.countries", @"Parks" : @"show.pota",
                                   @"Worked states" : @"show.states",
                                   @"Grid squares" : @"overlay.grid", @"Countries" : @"overlay.countries", @"US states" : @"overlay.states",
@@ -104,10 +105,11 @@ void docs() {
             [inv invoke];
         }
         snapshot(mapw, "docs-map-city");
-        // Map Detail on real OpenStreetMap data, when given a downloaded region (it isn't
-        // in the repository): downtown Madison, with the contacts there.
+        // Map Detail on real OpenStreetMap data, when given a downloaded region (it isn't in the repository): downtown Springfield,
+        // Illinois, with the contacts there.
         if (const char *real = getenv("ADIFLINT_DOCS_MAPDETAIL")) {
-            NSString *maps = [tmp stringByAppendingPathComponent:@"maps"], *copy = [maps stringByAppendingPathComponent:@"Illinois z15 20261020.pmtiles"];
+            NSString *maps = [tmp stringByAppendingPathComponent:@"maps"],
+                     *copy = [maps stringByAppendingPathComponent:@"Illinois z15 20261020.pmtiles"];
             [[NSFileManager defaultManager] createDirectoryAtPath:maps withIntermediateDirectories:YES attributes:nil error:nil];
             [[NSFileManager defaultManager] copyItemAtPath:@(real) toPath:copy error:nil];
             pump(0.2);
@@ -135,8 +137,8 @@ void docs() {
         pick(proj, @"Equal Earth");
         [findButton(mapw.contentView, @"World") performClick:nil];
         snapshot(mapw, "docs-map-colour-blind");
-        // Day and night with the grey line, at the time of a QSO in Tokyo's square (PM95). The spots
-        // hidden: a fixture's spot (JA1XYZ) is in Tokyo, drawn over the square.
+        // Day and night with the grey line, at the time of a QSO in Tokyo's square (PM95). The spots hidden: a fixture's spot (JA1XYZ)
+        // is in Tokyo, drawn over the square.
         mapDisplayPick(@"palette", @"Standard");
         box(@"Contacts", false), box(@"Worked squares", true);
         NSButton *spotsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.spots");
@@ -218,8 +220,8 @@ void docs() {
             [viewSwitch sendAction:viewSwitch.action to:viewSwitch.target];
             [sumw orderOut:nil];
         }
-        // The Operating Console on the sample log: Start Logging's layout (the Map over the log, New QSO beside), QSO
-        // Details split in under New QSO and the Clocks under it, a call typed: the guide's and the README's picture.
+        // The Operating Console on the sample log: Start Logging's layout (the Map over the log, New QSO beside), QSO Details split in
+        // under New QSO and the Clocks under it, a call typed: the guide's and the README's picture.
         run("Start Logging");
         pump(0.5);
         if (NSWindow *console = windowTitled(@"Operating Console")) {

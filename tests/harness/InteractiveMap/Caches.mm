@@ -1,12 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's kept drawing (Panels/Map/MapCaches.h: shapes kept on the plane, the lines' ends and colours, Map Detail's
-// paths, the park labels' texts and places, the overlays' names): after each change that should make something it keeps stale (the
-// workflow, a QSO added, a grid edited, a filter, Colour by, the palette, Night, the text size, an operating style, a pan, a resize,
-// the backing scale, the projection, the language, Map Detail there and gone), the Map's picture is, byte for byte, the one it
-// draws with nothing kept, as a newly opened Map draws it. Each change shows in the picture, so a cache that missed it would not.
+// The Interactive Map's checks of its kept drawing (Panels/Map/MapCaches.h: shapes kept on the plane, the lines' ends and colours,
+// Map Detail's paths, the park labels' texts and places, the overlays' names): after each change that should make something it keeps
+// stale (the workflow, a QSO added, a grid edited, a filter, Colour by, the palette, Night, the text size, an operating style, a pan,
+// a resize, the backing scale, the projection, the language, Map Detail there and gone), the Map's picture is, byte for byte, the
+// one it draws with nothing kept, as a newly opened Map draws it. Each change shows in the picture, so a cache that missed it would not.
 //
-// Needs:    the Map open, after the styles' checks (stylesFirst: no style chosen, Arrange Panels off); POTA's park list (pota).
+// Needs:    the styles' checks (stylesFirst: no style chosen, Arrange Panels off); POTA's park list (pota).
 // Leaves:   the document, the layers, the view, the workflow and the language as they were.
 
 #import "Harness.h"
@@ -121,8 +122,8 @@ void caches() {
     pick(proj, @"Equirectangular");
     auto east = [] { showBox(-84, 9, -58, 46); };  // the east of North America and the Caribbean, at about 6x
     east();
-    CHECK([mapSummary() hasPrefix:@"10 grid squares"] && [mapSummary() containsString:@"3 DXCC"], "the kept drawing's checks: the Map on their own log (%s)",
-          mapSummary().UTF8String);
+    CHECK([mapSummary() hasPrefix:@"10 grid squares"] && [mapSummary() containsString:@"3 DXCC"],
+          "the kept drawing's checks: the Map on their own log (%s)", mapSummary().UTF8String);
     {  // Live, its own layers (the clock's off: the sun's shading moves between two pictures; put back before History again)
         std::vector<std::pair<NSButton *, NSControlStateValue>> liveWas;
         follows("the workflow (Live)", [&] {

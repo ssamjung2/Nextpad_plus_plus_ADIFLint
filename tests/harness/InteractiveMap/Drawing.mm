@@ -1,8 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's drawing checks: each projection draws and still finds its square; lines to contacts in their markers'
-// colours; Fit Log; the globe turned by keys and brought home; Region; the zones on the globe; the palettes, day and night, Night
-// (red); terrain on every projection, and its kept images; space weather, the aurora and the NCDXF beacons from the fixtures.
+// colours; Map Display's page in Settings' look, its Shape popup and Reset to Defaults; Fit Log; the globe turned by keys and
+// brought home; Region; the layers' rows and the zones on the globe; the palettes, day and night, Night (red); terrain on every
+// projection, and its kept grey images; space weather, the aurora and the NCDXF beacons.
+//
+// Needs:    the Map open on the map log (opening), for drawing(); terrain() and propagation() follow it.
+// Never:    the network: space weather and the aurora come from the lookup fixtures' NOAA SWPC files.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -11,7 +16,7 @@ namespace interactivemap {
 
 NSButton *linesBox;
 NSButton *cqBox, *ituBox, *statesBox;
-// The map as drawn now, and the colour at a window point in it (sRGB).
+
 NSBitmapImageRep *mapImage() {
     return drawnImage(mapView, mapView.window.backingScaleFactor);  // at the screen's scale, as it shows
 }
@@ -26,9 +31,9 @@ double colourGap(NSColor *a, NSColor *b) {
                              std::fabs(a.blueComponent - b.blueComponent)});
 }
 
-double regionMiddle(double lon, double lat) {  // from the middle of what the floating controls leave clear (on the globe,
-                                                      // the map's middle), now (the status line can change its height)
-    [mapw.contentView layoutSubtreeIfNeeded];
+// On the globe, what the floating controls leave clear is centred on the view's middle (MapView.mm's clearRect).
+double regionMiddle(double lon, double lat) {
+    [mapw.contentView layoutSubtreeIfNeeded];  // laid out first: the status line can change its height
     NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
     NSPoint p = pointFor(lon, lat), m = [mapView convertPoint:NSMakePoint(NSMidX(clear), NSMidY(clear)) toView:nil];
     return std::hypot(p.x - m.x, p.y - m.y);
@@ -71,8 +76,9 @@ void drawing() {
     snapshot(mapw, "map-mercator");
     pick(proj, [proj itemAtIndex:3].title);
     linesBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.lines");
-    CHECK(!mapDisplayControl(@"line").enabled && linesBox.state == NSControlStateValueOff && (setBox(linesBox, true), true) && mapDisplayControl(@"line").enabled &&
-              mapDisplayPick(@"line", @"Dashed") && mapDisplayPick(@"width", @"Thick") && mapDisplayControl(@"arcs").enabled &&
+    CHECK(!mapDisplayControl(@"line").enabled && linesBox.state == NSControlStateValueOff && (setBox(linesBox, true), true) &&
+              mapDisplayControl(@"line").enabled && mapDisplayPick(@"line", @"Dashed") && mapDisplayPick(@"width", @"Thick") &&
+              mapDisplayControl(@"arcs").enabled &&
               ((NSSwitch *)mapDisplayControl(@"arcs")).state == NSControlStateValueOn,
           "Lines to contacts (Markers), then their style and width (Style Options); arching over the globe starts on");
     CHECK(mapDisplaySet(@"rings", true), "distance rings on");
@@ -86,7 +92,8 @@ void drawing() {
             NSRect at = [group convertRect:group.bounds toView:nil];
             if (!group || NSMinX(at) < NSMinX(within) - 0.5 || NSMaxX(at) > NSMaxX(within) + 0.5) outside += std::string(" ") + g.UTF8String;
         }
-        CHECK(overlaps(sp) == 0 && mapDisplayControl(@"palette") && mapDisplayControl(@"daynight") && mapDisplayControl(@"reset") && outside.empty(),
+        CHECK(overlaps(sp) == 0 && mapDisplayControl(@"palette") && mapDisplayControl(@"daynight") && mapDisplayControl(@"reset") &&
+                  outside.empty(),
               "Map Display: Settings' page, its groups within it (outside:%s), with no overlaps (%d)", outside.c_str(), overlaps(sp));
         {  // Settings' own look: each group open, its heading summing up its popups' choices; each popup in a row beside its name
            // at Settings' 260 points, each switch a mini switch at a row's end beside its name; Reset at the page's foot, after them.
@@ -100,14 +107,15 @@ void drawing() {
                 NSTextField *name = settingRowName(row);  // Settings' row: its name over its note
                 NSRect n = [name convertRect:name.bounds toView:nil], at = [c convertRect:c.bounds toView:nil];
                 NSRect whole = [row convertRect:row.bounds toView:nil];
-                bool ok = row && row.orientation == NSUserInterfaceLayoutOrientationHorizontal && name.stringValue.length && NSMaxX(n) <= NSMinX(at) &&
-                          std::fabs(NSMidY(whole) - NSMidY(at)) < 2 && std::fabs(NSMaxX(at) - NSMaxX(whole)) < 1 &&
+                bool ok = row && row.orientation == NSUserInterfaceLayoutOrientationHorizontal && name.stringValue.length &&
+                          NSMaxX(n) <= NSMinX(at) && std::fabs(NSMidY(whole) - NSMidY(at)) < 2 && std::fabs(NSMaxX(at) - NSMaxX(whole)) < 1 &&
                           ([c isKindOfClass:NSSwitch.class] ? c.controlSize == NSControlSizeMini : std::fabs(NSWidth(at) - 260) < 0.5);
                 if (!ok) off += std::string(" ") + (c.identifier.UTF8String ?: "?");
             };
             for (NSControl *c in popups) inRow(c);
             for (NSControl *c in switches) inRow(c);
-            NSView *reset = viewWithIdentifier(page, @"settings.mapdisplay.reset"), *last = viewWithIdentifier(page, @"settings.mapdisplay.map");
+            NSView *reset = viewWithIdentifier(page, @"settings.mapdisplay.reset"),
+                   *last = viewWithIdentifier(page, @"settings.mapdisplay.map");
             bool foot = reset && last && NSMaxY([reset convertRect:reset.bounds toView:nil]) < NSMinY([last convertRect:last.bounds toView:nil]);
             CHECK(summed && popups.count == 17 && switches.count == 14 && off.empty() && foot,
                   "Map Display in Settings' look: its 8 groups open, each heading its popups' choices (%s); %zu popups and %zu mini switches, "
@@ -115,7 +123,7 @@ void drawing() {
                   said.c_str(), (size_t)popups.count, (size_t)switches.count, off.c_str(), foot);
         }
         snapshotView(page, "settings-map-display");
-        {  // The Shape popup (the owner's, 2026-11-20): "By layer" first, the shapes it gives each layer in its tooltip, as the Map
+        {  // The Shape popup: "By layer" first, the shapes it gives each layer in its tooltip, as the Map
            // draws them (MapView.mm's marker:at:size:); each choice kept as its index, as the Map reads mapMarkerShape. By layer after.
             NSPopUpButton *shape = (NSPopUpButton *)mapDisplayControl(@"shape");
             NSArray *items = [shape isKindOfClass:NSPopUpButton.class] ? shape.itemTitles : @[];
@@ -133,8 +141,8 @@ void drawing() {
                   [items componentsJoinedByString:@", "].UTF8String, shape.toolTip.UTF8String ?: "none", heading.UTF8String ?: "none",
                   kept.c_str());
         }
-        {  // Reset to Defaults at the foot's trailing edge (the owner's, 2026-11-20): its right edge on the groups' (their cards' edge),
-           // its left edge right of its row's middle; as the page shows, and at Settings' least width. Settings' size put back after.
+        {  // Reset to Defaults at the foot's trailing edge: its right edge on the groups' (their cards' edge), its left edge right of
+           // its row's middle; as the page shows, and at Settings' least width. Settings' size put back after.
             NSWindow *sw = mapDisplayWindow();
             NSRect was = sw.frame;
             auto atFoot = [&](std::string *said) {
@@ -176,8 +184,8 @@ void drawing() {
         NSColor *pin = colourAt(mapImage(), head);
         // The great circle's midpoint: the two places as unit vectors, averaged.
         double la1 = 42.0208 * M_PI / 180, lo1 = -88.125 * M_PI / 180, la2 = 41.7292 * M_PI / 180, lo2 = -72.7083 * M_PI / 180;
-        double x = std::cos(la1) * std::cos(lo1) + std::cos(la2) * std::cos(lo2), y = std::cos(la1) * std::sin(lo1) + std::cos(la2) * std::sin(lo2),
-               z = std::sin(la1) + std::sin(la2);
+        double x = std::cos(la1) * std::cos(lo1) + std::cos(la2) * std::cos(lo2),
+               y = std::cos(la1) * std::sin(lo1) + std::cos(la2) * std::sin(lo2), z = std::sin(la1) + std::sin(la2);
         double midLat = std::atan2(z, std::hypot(x, y)) * 180 / M_PI, midLon = std::atan2(y, x) * 180 / M_PI;
         for (int i = 0; i < 3; ++i) {
             NSPoint at = pointFor(midLon, midLat);
@@ -196,8 +204,8 @@ void drawing() {
         setBox(contactsBox, false);
         pick(proj, [proj itemAtIndex:3].title);
     }
-    // Fit Log fits the farthest QSO around home, where FN20's park sits beside FN31: zoom in on
-    // FN31 first (double-clicks turn the globe toward the pointer, keeping FN31 under it).
+    // Fit Log fits the farthest QSO around home, where FN20's park sits beside FN31: zoom in on FN31 first (double-clicks turn the
+    // globe toward the pointer, keeping FN31 under it).
     [findButton(mapw.contentView, @"Fit Log") performClick:nil];
     for (int i = 0; i < 2; ++i) {
         NSPoint at = pointFor(-73, 41.5);
@@ -220,8 +228,9 @@ void drawing() {
         return std::hypot(h.x - middle.x, h.y - middle.y) < 3;
     };
     NSString *right = [NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey];
-    NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
-                                     context:nil characters:right charactersIgnoringModifiers:right isARepeat:NO keyCode:124];
+    NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                windowNumber:mapw.windowNumber context:nil characters:right charactersIgnoringModifiers:right
+                                   isARepeat:NO keyCode:124];
     CHECK(homeAtMiddle(), "the globe starts on home");
     for (int i = 0; i < 6; ++i) [mapView keyDown:key];
     CHECK(!homeAtMiddle() && zoomShown() == "1.0×", "turned: home is no longer the centre");
@@ -231,12 +240,12 @@ void drawing() {
     snapshot(mapw, "map-globe-turned");
     [findButton(mapw.contentView, @"World") performClick:nil];
     CHECK(homeAtMiddle(), "World turns the globe back to home");
-    // To the far side, over New Zealand: Eurasia wraps round behind, so only its south-east
-    // shows (filled on the right side of its coast), and home is hidden.
+    // To the far side, over New Zealand: Eurasia wraps round behind, so only its south-east shows (filled on the right side of its
+    // coast), and home is hidden.
     auto press = [&](unichar k, int times) {
         NSString *ch = [NSString stringWithFormat:@"%C", k];
-        NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
-                                       context:nil characters:ch charactersIgnoringModifiers:ch isARepeat:NO keyCode:0];
+        NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                  windowNumber:mapw.windowNumber context:nil characters:ch charactersIgnoringModifiers:ch isARepeat:NO keyCode:0];
         for (int i = 0; i < times; ++i) [mapView keyDown:e];
     };
     [findButton(mapw.contentView, @"+") performClick:nil];
@@ -257,16 +266,18 @@ void drawing() {
     // Overlays: CQ and ITU zones on the globe, then US states on a flat map.
     cqBox = mapBox(@"overlay", @"cq"), ituBox = mapBox(@"overlay", @"itu"), statesBox = mapBox(@"overlay", @"states");
     CHECK(cqBox && ituBox && statesBox && cqBox.state == NSControlStateValueOff, "the overlay boxes, off at first");
-    // A row per layer: its Show, Overlay and Labels boxes side by side, under their titles; a
-    // Labels box works while its layer shows. Cities has no Show.
+    // A row per layer: its Show, Overlay and Labels boxes side by side, under their titles; a Labels box works while its layer shows.
+    // Cities has no Show.
     NSButton *gridShow = mapBox(@"show", @"grid"), *gridBox = mapBox(@"overlay", @"grid");
     NSButton *gridLabels = mapBox(@"labels", @"grid"), *cqLabels = mapBox(@"labels", @"cq"), *cqShow = mapBox(@"show", @"cq");
     CHECK(gridShow && gridBox && gridLabels && cqLabels && cqShow && gridBox != gridLabels && gridLabels.enabled && !cqLabels.enabled &&
               cqLabels.state == NSControlStateValueOn && !mapBox(@"show", @"cities") && mapBox(@"overlay", @"cities") &&
               !findButton(mapw.contentView, @"Maidenhead grid") && !findButton(mapw.contentView, @"Worked squares") &&
-              std::fabs(NSMidY(gridBox.frame) - NSMidY(gridLabels.frame)) < 1 && std::fabs(NSMidY(gridShow.frame) - NSMidY(gridBox.frame)) < 1 &&
+              std::fabs(NSMidY(gridBox.frame) - NSMidY(gridLabels.frame)) < 1 &&
+              std::fabs(NSMidY(gridShow.frame) - NSMidY(gridBox.frame)) < 1 &&
               NSMaxX(gridShow.frame) < NSMinX(gridBox.frame) && NSMaxX(gridBox.frame) < NSMinX(gridLabels.frame) &&
-              std::fabs(NSMidX(cqBox.frame) - NSMidX(gridBox.frame)) < 1 && std::fabs(NSMidX(cqLabels.frame) - NSMidX(gridLabels.frame)) < 1 &&
+              std::fabs(NSMidX(cqBox.frame) - NSMidX(gridBox.frame)) < 1 &&
+              std::fabs(NSMidX(cqLabels.frame) - NSMidX(gridLabels.frame)) < 1 &&
               std::fabs(NSMidY(cqShow.frame) - NSMidY(gridShow.frame)) > 10,
           "the layers: a row each with Show, Overlay and Labels side by side; Labels off while its layer is");
     for (NSButton *bx in @[ cqBox, ituBox ]) {
@@ -300,10 +311,12 @@ void drawing() {
         NSPoint night = pointFor(177, 6.3), day = pointFor(-20, 30);
         NSBitmapImageRep *before = mapImage();
         bool timeOff = !mapDisplayControl(@"suntime").enabled;
-        CHECK(timeOff && mapDisplaySet(@"daynight", true) && mapDisplaySet(@"greyline", true) && mapDisplayPick(@"suntime", @"The selected QSO's time"),
+        CHECK(timeOff && mapDisplaySet(@"daynight", true) && mapDisplaySet(@"greyline", true) &&
+                  mapDisplayPick(@"suntime", @"The selected QSO's time"),
               "Style Options: day and night, the grey line, at the selected QSO's time (Sun at: off until one is on)");
         NSBitmapImageRep *after = mapImage();
-        CHECK(brightness(after, night) < 0.75 * brightness(before, night) && std::fabs(brightness(after, day) - brightness(before, day)) < 0.02,
+        CHECK(brightness(after, night) < 0.75 * brightness(before, night) &&
+                  std::fabs(brightness(after, day) - brightness(before, day)) < 0.02,
               "night shaded where the sun is down, day left alone (night %.3f to %.3f, day %.3f to %.3f)", brightness(before, night),
               brightness(after, night), brightness(before, day), brightness(after, day));
         snapshot(mapw, "map-day-night");
@@ -326,7 +339,7 @@ void drawing() {
 
 #pragma mark - Terrain
 
-void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on every projection
+void terrain() {
     auto change = [&](NSBitmapImageRep *a, NSBitmapImageRep *b, NSPoint at) {  // the mean change over 21 by 21 points
         double sum = 0;
         int n = 0;
@@ -339,8 +352,8 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     };
     NSButton *terrainBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.terrain");
     NSPopUpButton *terrainStrength = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.terrain.strength");
-    CHECK(terrainBox && terrainStrength && terrainBox.state == NSControlStateValueOff && !terrainStrength.enabled && !mapDisplayControl(@"terrain") &&
-              [terrainBox isDescendantOf:viewWithIdentifier(mapw.contentView, @"map.group.layers")],
+    CHECK(terrainBox && terrainStrength && terrainBox.state == NSControlStateValueOff && !terrainStrength.enabled &&
+              !mapDisplayControl(@"terrain") && [terrainBox isDescendantOf:viewWithIdentifier(mapw.contentView, @"map.group.layers")],
           "Terrain: a layer (Layers, Base map), off at first, its strength dimmed; no longer in Style Options");
     mapDisplayPick(@"legend", @"Off");  // on a flat world map the legend (top right) covers part of the Himalaya
     for (NSString *projection in @[ @"Equirectangular", @"Mercator", @"Equal Earth", @"Globe" ]) {
@@ -357,8 +370,8 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
         setBox(terrainBox, true);
         NSBitmapImageRep *shaded = mapImage();
         double hills = change(flat, shaded, pointFor(84, 30)), sea = change(flat, shaded, pointFor(70, -30));
-        CHECK(hills > 0.03 && sea >= 0 && sea < 0.002, "Terrain on %s: the Himalaya shaded (%.3f), the sea unchanged (%.4f)", projection.UTF8String,
-              hills, sea);
+        CHECK(hills > 0.03 && sea >= 0 && sea < 0.002, "Terrain on %s: the Himalaya shaded (%.3f), the sea unchanged (%.4f)",
+              projection.UTF8String, hills, sea);
         if ([projection isEqualToString:@"Equirectangular"]) snapshot(mapw, "map-terrain");
         if ([projection isEqualToString:@"Globe"]) snapshot(mapw, "map-terrain-globe");
         setBox(terrainBox, false);
@@ -369,7 +382,7 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     // For the screen they are drawn where Core Animation enlarges the terrain, and the indexed images where it shrinks it (it shrinks
     // the kept ones on the GPU, otherwise): so the window server's picture, shrunk (the world) and enlarged (the Himalaya), is the one
     // the indexed images alone give, in the middle of the view (clear of the chrome's translucent parts, which the window server
-    // rounds a level or two otherwise from one picture to the next). Through a parent, the indexed images, as before.
+    // rounds a level or two otherwise from one picture to the next). Drawn through a parent, from the indexed images.
     pick(proj, @"Equirectangular");
     [findButton(mapw.contentView, @"World") performClick:nil];
     auto said = [](NSString *hook) {
@@ -411,7 +424,7 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     drawnAgain([&] { showBox(70, 20, 100, 40); });  // the Himalaya, about 12x
     long kept2 = count("drawn kept "), indexed2 = count("indexed ");
     size_t closeApart = apartFromIndexed();
-    // Drawn through a parent (a picture of the view, Export), the same view from the indexed images alone, as before.
+    // Drawn through a parent (a picture of the view, Export): from the indexed images alone.
     long kept3 = count("drawn kept "), indexed3 = count("indexed ");
     drawnImage(mapView, mapw.backingScaleFactor);
     bool parentIndexed = count("indexed ") > indexed3 && count("drawn kept ") == kept3;
@@ -446,7 +459,7 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
 
 #pragma mark - Propagation
 
-void propagation() {  // Propagation: space weather from NOAA SWPC (the fixtures), the aurora, the NCDXF beacons
+void propagation() {
     closeMapDisplay();
     NSButton *tile = (NSButton *)mapControl(@"map.solar");
     auto inPopover = [&](NSString *ident) -> NSView * {
@@ -498,8 +511,9 @@ void propagation() {  // Propagation: space weather from NOAA SWPC (the fixtures
               [named hasSuffix:@"4U1UN"],
           "a click on a beacon: %s; %s, %s", hover.UTF8String, badge.UTF8String, named.UTF8String);
     snapshot(mapw, "map-propagation");
-    NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
-                                     context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53];
+    NSEvent *esc = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                windowNumber:mapw.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b"
+                                   isARepeat:NO keyCode:53];
     [mapView keyDown:esc];
     setBox(auroraBox, false), setBox(beaconsBox, false);
 }

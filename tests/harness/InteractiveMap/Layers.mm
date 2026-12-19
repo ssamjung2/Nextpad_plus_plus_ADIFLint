@@ -1,8 +1,12 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's layers: Region with the zones and states, Countries, worked states shaded, More Filters' places, US counties
-// and cities to city level, IOTA (its groups downloaded in Settings); then the other programs' box, the Layers section's groups, and
-// the layer table (each layer's entry, its row and its boxes' settings).
+// The Interactive Map's layer checks: Region with the zones and states, Countries, worked states shaded, More Filters' places, US
+// counties and cities to city level, IOTA (its groups downloaded in Settings); then the Map's texts naming Settings' pages, the other
+// programs' box, the Layers section's groups, and the layer table (each layer's entry, its row, its boxes' settings, its legend row
+// and its hit test).
+//
+// Never:    the network: IOTA's group list comes from the lookup fixtures.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -87,7 +91,8 @@ void overlays() {
     NSButton *countyLabels = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.labels.counties");
     NSButton *cityLabels = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.labels.cities");
     CHECK(countiesBox && citiesBox && countyLabels && cityLabels && countiesBox != countyLabels && citiesBox != cityLabels &&
-              countiesBox.state == NSControlStateValueOff && citiesBox.state == NSControlStateValueOff && !countyLabels.enabled && !cityLabels.enabled,
+              countiesBox.state == NSControlStateValueOff && citiesBox.state == NSControlStateValueOff && !countyLabels.enabled &&
+              !cityLabels.enabled,
           "US counties and Cities start off, and their Labels boxes with them");
     setBox(countiesBox, true), setBox(citiesBox, true);
     CHECK(countyLabels.enabled && cityLabels.enabled, "US counties and Cities on: their Labels boxes work");
@@ -148,7 +153,6 @@ void overlays() {
     snapshot(mapw, "map-iota-globe");
     pick(proj, @"Equirectangular");
     setBox(iotaBox, false), setBox(iotaShow, false);
-
 }
 
 #pragma mark - The layer table
@@ -184,8 +188,9 @@ static std::vector<std::vector<std::string>> layerTable() {
     return out;
 }
 
-// The sidebar's layers come from their table: each layer's entry has the identifier, name, sub-card and settings it had and words
-// for VoiceOver; the sidebar shows them in the table's order, each in its sub-card; each box keeps its own layer's setting, no other.
+// The sidebar's layers come from their table: each layer's entry has its identifier, name, sub-card and stored keys (kLayersKept) and
+// words for VoiceOver; the sidebar shows them in the table's order, each in its sub-card; each box keeps its own layer's setting, no
+// other.
 static void layerTableBoxes() {
     std::vector<std::vector<std::string>> table = layerTable();
     std::string wrong;
@@ -204,7 +209,8 @@ static void layerTableBoxes() {
         if (t[8] != "1") wrong += std::string(" ") + k[1] + ": no words for VoiceOver;";
     }
     if (table.size() != std::size(kLayersKept)) wrong += " " + std::to_string(table.size()) + " entries;";
-    CHECK(wrong.empty(), "the layer table: its %zu layers in order, each with its identifier, name, sub-card, settings and words for VoiceOver (%s)",
+    CHECK(wrong.empty(),
+          "the layer table: its %zu layers in order, each with its identifier, name, sub-card, settings and words for VoiceOver (%s)",
           std::size(kLayersKept), wrong.empty() ? "all" : wrong.c_str());
 
     // The sidebar's rows: the layers' names in the table's order, each in its sub-card (the programs' Others row after them).
@@ -220,8 +226,8 @@ static void layerTableBoxes() {
         for (const std::vector<std::string> &t : table)
             if (t.size() > 3 && t[3] == card.UTF8String) expected += " " + t[1];
     }
-    CHECK(order == expected && table.size() == std::size(kLayersKept), "the sidebar shows the table's layers in its order, each in its sub-card (%s)",
-          order.c_str());
+    CHECK(order == expected && table.size() == std::size(kLayersKept),
+          "the sidebar shows the table's layers in its order, each in its sub-card (%s)", order.c_str());
 
     // Each box keeps its own layer's setting: ticked or not, its key follows and no other layer's key changes. (Not the spots' All,
     // which starts their feeds: the table's line above holds its key.)
@@ -256,7 +262,8 @@ static void layerTableBoxes() {
                 bool on = boxes[b].state != NSControlStateValueOn;
                 setBox(boxes[b], on);
                 std::map<std::string, std::string> now = values();
-                if (now[key] != (on ? "1" : "0")) strays += std::string(" ") + k[1] + "'s " + kinds[b].UTF8String + " box: " + key + " is " + now[key] + ";";
+                if (now[key] != (on ? "1" : "0"))
+                    strays += std::string(" ") + k[1] + "'s " + kinds[b].UTF8String + " box: " + key + " is " + now[key] + ";";
                 for (const std::string &other : keys)
                     if (now[other] != then[other] && other != k[3] && other != k[4] && other != k[5])
                         strays += std::string(" ") + k[1] + "'s " + kinds[b].UTF8String + " box changed " + other + ";";
@@ -290,9 +297,10 @@ static void layerTableLegend() {
     std::vector<std::vector<std::string>> table = layerTable();
     std::string none;
     for (const std::vector<std::string> &t : table)
-        if (t.size() < 12 || (t[5] != "-" && t[9] == "-" && (t[10] == "0" || t[11] != "1"))) none += " " + (t.size() > 2 ? t[2] : "?") + ";";
-    CHECK(table.size() == std::size(kLayersKept) && none.empty(), "each layer with a Show box has its legend row: a colour key or a section of its own (%s)",
-          none.empty() ? "all" : none.c_str());
+        if (t.size() < 12 || (t[5] != "-" && t[9] == "-" && (t[10] == "0" || t[11] != "1")))
+            none += " " + (t.size() > 2 ? t[2] : "?") + ";";
+    CHECK(table.size() == std::size(kLayersKept) && none.empty(),
+          "each layer with a Show box has its legend row: a colour key or a section of its own (%s)", none.empty() ? "all" : none.c_str());
     {  // The programs' sections before the spots': POTA, IOTA, then Spots, as the sidebar lists the programs before the places
         std::map<std::string, std::string> place;
         for (const std::vector<std::string> &t : table)
@@ -307,7 +315,8 @@ static void layerTableLegend() {
     NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
     std::map<std::string, std::vector<NSControlStateValue>> was;
     for (const auto &k : kLayersKept)
-        for (NSString *kind in kinds) was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
+        for (NSString *kind in kinds)
+            was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
     NSControlStateValue contactsWere = contactsBox.state;
     setBox(contactsBox, false);
     auto allOff = [&] {
@@ -339,7 +348,8 @@ static void layerTableLegend() {
     allOff();
     for (const auto &k : kLayersKept)
         for (NSUInteger b = 0; b < kinds.count; ++b)
-            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b]) setBox(box, was[k[0]][b] == NSControlStateValueOn);
+            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b])
+                setBox(box, was[k[0]][b] == NSControlStateValueOn);
     setBox(contactsBox, contactsWere == NSControlStateValueOn);
 }
 
@@ -351,8 +361,8 @@ static void layerTableHits() {
     std::string none;
     for (const std::vector<std::string> &t : table)
         if (t.size() < 14 || (t[5] != "-" && (t[12] == "-" || t[13] != "1"))) none += " " + (t.size() > 2 ? t[2] : "?") + ";";
-    CHECK(table.size() == std::size(kLayersKept) && none.empty(), "each layer with a Show box has its hit test parts, each a method the view has (%s)",
-          none.empty() ? "all" : none.c_str());
+    CHECK(table.size() == std::size(kLayersKept) && none.empty(),
+          "each layer with a Show box has its hit test parts, each a method the view has (%s)", none.empty() ? "all" : none.c_str());
     SEL hitSel = NSSelectorFromString(@"hitForTests:");
     auto hit = [&](double lon, double lat) -> std::string {
         if (![mapView respondsToSelector:hitSel]) return "(none)";
@@ -362,7 +372,8 @@ static void layerTableHits() {
     NSArray<NSString *> *kinds = @[ @"show", @"overlay", @"labels" ];
     std::map<std::string, std::vector<NSControlStateValue>> was;
     for (const auto &k : kLayersKept)
-        for (NSString *kind in kinds) was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
+        for (NSString *kind in kinds)
+            was[k[0]].push_back(mapBox(kind, @(k[0])) ? mapBox(kind, @(k[0])).state : NSControlStateValueOff);
     NSControlStateValue contactsWere = contactsBox.state;
     setBox(contactsBox, false);
     auto allOff = [&] {
@@ -391,9 +402,11 @@ static void layerTableHits() {
     allOff();
     for (const auto &k : kLayersKept)
         for (NSUInteger b = 0; b < kinds.count; ++b)
-            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b]) setBox(box, was[k[0]][b] == NSControlStateValueOn);
+            if (NSButton *box = mapBox(kinds[b], @(k[0])); box && box.state != was[k[0]][b])
+                setBox(box, was[k[0]][b] == NSControlStateValueOn);
     setBox(contactsBox, contactsWere == NSControlStateValueOn);
-    CHECK(found.empty() && nothing == "empty", "each layer shown alone: a click on what it worked is found by its own part (%s; nothing shown: %s)",
+    CHECK(found.empty() && nothing == "empty",
+          "each layer shown alone: a click on what it worked is found by its own part (%s; nothing shown: %s)",
           found.empty() ? "each its own" : found.c_str(), nothing.c_str());
 }
 
@@ -406,13 +419,14 @@ void programs() {
     CHECK(!menuState(programsMenu, @"IOTA (islands): 1") && menuAction(programsMenu, @"IOTA (islands)") &&
               menuState(programsMenu, @"IOTA (islands): 1") && menuState(programsMenu, @"SOTA (summits): none"),
           "Other programs: IOTA starts hidden and can be shown; the common programs are listed");
-    {  // The Map's texts that send people to Settings name its pages as they are now (Reference Data and its datasets), none by a page
-       // or card it had before (POTA Parks, IOTA Groups, Map Detail, QSO Data, Park Outlines): every label, button and tooltip in the Map.
+    {  // The Map's texts that send people to Settings name its pages (Reference Data and its datasets), none by an earlier version's
+       // page or card (POTA Parks, IOTA Groups, Map Detail, QSO Data, Park Outlines): every label, button and tooltip in the Map.
         NSString *potaTip = viewWithIdentifier(mapw.contentView, @"map.show.pota").toolTip ?: @"";
         NSMutableArray *views = [NSMutableArray array];
         collect(mapw.contentView, NSView.class, views);
-        NSRegularExpression *before = [NSRegularExpression regularExpressionWithPattern:@"Settings[^.]{0,4}(POTA Parks|IOTA Groups|Map Detail|QSO Data|Park Outlines)"
-                                                                              options:0 error:nil];
+        NSRegularExpression *before =
+            [NSRegularExpression regularExpressionWithPattern:@"Settings[^.]{0,4}(POTA Parks|IOTA Groups|Map Detail|QSO Data|Park Outlines)"
+                                                      options:0 error:nil];
         std::string old;
         for (NSView *v in views) {
             NSMutableArray<NSString *> *texts = [NSMutableArray arrayWithObject:v.toolTip ?: @""];
@@ -426,7 +440,7 @@ void programs() {
               old.empty() ? " none" : old.c_str());
     }
     auto setting = [&](NSString *key) -> NSString * { return @(iniValue(key.UTF8String).c_str()); };  // as ADIFLint.ini has it
-    {  // Other programs' own box: off hides them all, on brings back those shown before (IOTA too, now).
+    {  // Other programs' own box: off hides them all, on brings back those shown before (IOTA too, shown above).
         NSButton *others = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.others");
         bool wasOn = others.state == NSControlStateValueOn;
         setBox(others, false);
@@ -436,8 +450,8 @@ void programs() {
                   others.state == NSControlStateValueOn,
               "Other programs' box: off hides them all, on brings them back as they were");
     }
-    {  // The Layers section's groups close on their own (remembered); a Labels box off for a hidden
-       // layer is faded; the palettes are a click each, as Map Display has them.
+    {  // The Layers section's groups close on their own (remembered); a Labels box off for a hidden layer is faded; the palettes are a
+       // click each, as Map Display has them.
         NSControl *areas = (NSControl *)viewWithIdentifier(mapw.contentView, @"map.layergroup.areas.header");
         NSControl *sun = (NSControl *)viewWithIdentifier(mapw.contentView, @"map.layergroup.sun.header");
         NSButton *gridBox = mapBox(@"show", @"grid");
@@ -446,19 +460,20 @@ void programs() {
         [areas performClick:nil];
         [sun performClick:nil];
         [mapw.contentView layoutSubtreeIfNeeded];
-        bool closed = hiddenIn(gridBox) && hiddenIn(viewWithIdentifier(mapw.contentView, @"map.greyline")) && !hiddenIn(mapBox(@"show", @"pota")) &&
-                      [setting(@"mapLayerGroupsClosed") isEqualToString:@"areas,sun"];
+        bool closed = hiddenIn(gridBox) && hiddenIn(viewWithIdentifier(mapw.contentView, @"map.greyline")) &&
+                      !hiddenIn(mapBox(@"show", @"pota")) && [setting(@"mapLayerGroupsClosed") isEqualToString:@"areas,sun"];
         [areas performClick:nil];
         [sun performClick:nil];
         [mapw.contentView layoutSubtreeIfNeeded];
         CHECK(openFirst && closed && !hiddenIn(gridBox) && setting(@"mapLayerGroupsClosed").length == 0,
               "Worked areas and Sun closed on their own, then open again (%s)", setting(@"mapLayerGroupsClosed").UTF8String);
-        NSButton *stateLabels = mapBox(@"labels", @"counties"), *stateShow = mapBox(@"show", @"counties"), *stateAll = mapBox(@"overlay", @"counties");
+        NSButton *stateLabels = mapBox(@"labels", @"counties"), *stateShow = mapBox(@"show", @"counties"),
+                 *stateAll = mapBox(@"overlay", @"counties");
         CHECK(stateShow.state == NSControlStateValueOff && stateAll.state == NSControlStateValueOff && !stateLabels.enabled &&
                   stateLabels.alphaValue < 0.6 && mapBox(@"labels", @"grid").alphaValue == 1,
               "a Labels box for a hidden layer is faded (%.2f), a working one isn't", stateLabels.alphaValue);
-        {  // Spots in Places: never worked, so nothing under Worked; All shows them, Labels their calls; the lines from the
-           // spotters a box of their own in the Spots section
+        {  // Spots in Places: never worked, so nothing under Worked; All shows them, Labels their calls; the lines from the spotters a
+           // box of their own in the Spots section
             NSGridView *places = (NSGridView *)viewWithIdentifier(mapw.contentView, @"map.layers.places");
             NSInteger spotsRow = -1;
             for (NSInteger r = 0; places && r < places.numberOfRows; ++r)
