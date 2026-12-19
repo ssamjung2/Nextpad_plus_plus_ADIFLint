@@ -1,20 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// VoiceOver on the map: what the view draws, as elements VoiceOver can read and press (HIG VoiceOver: "Add labels to any custom
-// elements your app defines"; "Support the VoiceOver rotor when possible"). The view is a group named the map, its value the
-// information box. Its children: the legend, a group of sections (each a layer's, from its entry's title, or a heading's), whose
-// rows are text or, those a click turns off or on, checkboxes a press turns as the click does; the contact in hand while its marker
-// shows; the selection, named by the layer whose part it is; then the view's own subviews. A point VoiceOver asks about is named the
-// same way, by the layer whose hit test part finds something there; a rotor goes through the spots, the best opportunities first, and a
-// press chooses one as a click does.
-// The elements are made only when VoiceOver asks, from what the drawing kept (each legend row's text and place), so neither a gesture
-// nor the spots' tick makes any. The view keeps those it gave out (ADIFMapSpoken): whoever vends an element owns it, and a rotor's
-// result holds its own weakly. A spot's element knows its spot by its station and band, as the selection does, so a refresh of the
-// spots leaves it on the same one.
+// VoiceOver on the Interactive Map: what the view draws, as elements VoiceOver can read and press (HIG VoiceOver: "Add labels to any
+// custom elements your app defines"; "Support the VoiceOver rotor when possible"). Its parts: the elements, those the view keeps, the
+// legend as drawn, hits, the view's NSAccessibility answers and the spots' rotor (MapView.h, the category Accessibility).
 //
-// See:  docs/WINDOWING_ARCHITECTURE.md G12; the HIG's VoiceOver page and NSAccessibilityElement (macOS 10.10: "the vendor of
-//       NSAccessibilityElements must maintain ownership"), NSAccessibilityCustomRotor (10.13: an item result's targetElement is
-//       weak) in the macOS 27.2 SDK's headers, read 2026-12-13.
+// Threading:  the main thread (the elements read the view's drawing).
+// See:        the HIG's VoiceOver page; NSAccessibilityElement (macOS 10.10: "the vendor of NSAccessibilityElements must maintain
+//             ownership") and NSAccessibilityCustomRotor (10.13: an item result's targetElement is weak) in the macOS 27.2 SDK's
+//             headers, read 2026-12-13.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -38,6 +32,7 @@
 @property(nonatomic, copy) BOOL (^press)(void);
 @end
 
+// Ahead of the category, for the elements, which read their places from the view as it is.
 @interface ADIFMapView (AccessibilityRows)
 - (NSRect)spokenRowRect:(NSInteger)row;
 - (NSRect)spokenSpotRect:(NSString *)spot;
@@ -73,10 +68,14 @@
 
 @end
 
-#pragma mark - The view's
+#pragma mark - The elements the view keeps
 
 // The elements the view keeps: the legend's, with what it read when they were made; the contact in hand's and the selection's; the
 // spots' that the rotor or a point gave, by the spot's name; the other points' parts, the last asked for at the end.
+// The elements are made only when VoiceOver asks, from what the drawing kept (each legend row's text and place), so neither a gesture
+// nor the spots' tick makes any. The view keeps those it gave out: whoever vends an element owns it, and a rotor's result holds its
+// own weakly. A spot's element knows its spot by its station and band, as the selection does, so a refresh of the spots leaves it on
+// the same one.
 @interface ADIFMapSpoken : NSObject
 @property(nonatomic) NSString *said;
 @property(nonatomic) ADIFMapElement *legend, *inHand, *selection;
@@ -336,6 +335,10 @@ NSString *spotName(const adif::Spot &s) { return ADIFString(s.activator + '|' + 
     return T(@"Map");
 }
 
+// The view is a group named the map, its value the information box (MapView.mm). Its children: the legend, a group of sections (each
+// a layer's, from its entry's title, or a heading's), whose rows are text or, those a click turns off or on, checkboxes a press turns
+// as the click does; the contact in hand while its marker shows; the selection, named by the layer whose part it is; then the view's
+// own subviews.
 - (NSArray *)accessibilityChildren {
     NSMutableArray *out = [NSMutableArray array];
     if (ADIFMapElement *legend = [self spokenLegend]) [out addObject:legend];
@@ -355,7 +358,8 @@ NSString *spotName(const adif::Spot &s) { return ADIFString(s.activator + '|' + 
     return out;
 }
 
-// What is at a point: a legend row, else what the map's hit test finds there, named by its layer; else the map.
+// What is at a point: a subview VoiceOver reads (a control, or an element), else a legend row, else what the map's hit test finds
+// there, named by its layer (the contact in hand its own element); else the map.
 - (id)accessibilityHitTest:(NSPoint)point {
     NSPoint inWindow = [self.window convertPointFromScreen:point];
     NSPoint p = [self convertPoint:inWindow fromView:nil];

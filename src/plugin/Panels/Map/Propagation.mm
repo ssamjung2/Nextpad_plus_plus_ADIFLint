@@ -1,4 +1,13 @@
-// The Map's propagation: space weather (NOAA SWPC) in the header and its popover, and the beacons' timer.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's propagation: space weather (NOAA SWPC) in its toolbar's tile and the tile's popover, and the beacons' timer. Its
+// parts: solarSummary, fillSolarTile, the popover, updatePropagation (interface in MapInternal.h).
+//
+// Settings:     mapSolar, the popover's switch (stored key: never renamed).
+// Identifiers:  map.solar.on, map.solar.facts, map.solar.status (the popover's); the tile, map.solar, is the header's.
+// Network:      none of its own: Services/Solar.h fetches from services.swpc.noaa.gov every 15 minutes while it is wanted
+//               (updatePropagation); the popover's link opens www.swpc.noaa.gov in the browser.
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"
@@ -15,9 +24,8 @@
 
 namespace map {
 
-// ── Propagation: space weather (NOAA SWPC) and the NCDXF beacons ──
+#pragma mark - Space weather and the NCDXF beacons
 
-// "SFI 101 · K 2- · A 11", or "" before any.
 std::string solarSummary() {
     const adif::SpaceWeather &w = solar::weather();
     std::string out;
@@ -31,8 +39,7 @@ std::string solarSummary() {
 void showSituation();
 void fillBandConditions();
 
-// The header's space weather: the indices, coloured by the NOAA geomagnetic storm scale; or the
-// offer to turn it on.
+// The indices coloured by NOAA's geomagnetic storm scale: G1 and G2 a warning, G3 and above an error.
 void fillSolarTile() {
     if (!mw.solarTile) return;
     bool on = settings::mapSolar.get();
@@ -43,7 +50,8 @@ void fillSolarTile() {
                                     : w.g >= 3 ? theme::error()
                                     : w.g >= 1 ? theme::warning()
                                                : NSColor.labelColor;
-    mw.solarTile.toolTip = ADIFString(on ? solar::status() + (w.g >= 0 ? "; " + trf("geomagnetic storms G{g} ({text})", {{"g", std::to_string(w.g)}, {"text", w.gText}}) : "") +
+    mw.solarTile.toolTip = ADIFString(on ? solar::status() + (w.g >= 0 ? "; " + trf("geomagnetic storms G{g} ({text})",
+                                                                                    {{"g", std::to_string(w.g)}, {"text", w.gText}}) : "") +
                                                ". " + tr("Click for more")
                                          : tr("Solar flux, the K and A indices, X-rays and the NOAA scales from NOAA SWPC: click to turn on"));
 }
@@ -79,10 +87,11 @@ static NSView *solarPopoverView() {
     });
     [parts addObject:box];
     if (on) {
-        auto day = [](const std::string &iso) {  // "2026-10-23T20:00:00" as "Oct 23, 20:00 UTC"
+        auto day = [](const std::string &iso) {  // "2026-10-23T20:00:00" as "2026-10-23 20:00 UTC"
             if (iso.size() < 16) return iso;
             struct tm tm{};
-            tm.tm_year = std::atoi(iso.substr(0, 4).c_str()) - 1900, tm.tm_mon = std::atoi(iso.substr(5, 2).c_str()) - 1, tm.tm_mday = std::atoi(iso.substr(8, 2).c_str());
+            tm.tm_year = std::atoi(iso.substr(0, 4).c_str()) - 1900, tm.tm_mon = std::atoi(iso.substr(5, 2).c_str()) - 1,
+                tm.tm_mday = std::atoi(iso.substr(8, 2).c_str());
             tm.tm_hour = std::atoi(iso.substr(11, 2).c_str()), tm.tm_min = std::atoi(iso.substr(14, 2).c_str());
             return utcAt((long long)timegm(&tm), "%Y-%m-%d %H:%M UTC");
         };
@@ -92,7 +101,9 @@ static NSView *solarPopoverView() {
         if (!w.kpRecent.empty()) rows.push_back({tr("K, the last 24 hours"), kpBars(w)});
         rows.push_back({tr("A index"), w.ap >= 0 ? std::to_string(w.ap) + "  (" + w.apDate + ")" : ""});
         rows.push_back({tr("X-rays"), w.xray > 0 ? adif::flareClass(w.xray) + "  (" + day(w.xrayTime) + ")" : ""});
-        auto scale = [](const char *letter, int n, const std::string &text) { return n < 0 ? std::string() : letter + std::to_string(n) + " " + text; };
+        auto scale = [](const char *letter, int n, const std::string &text) {
+            return n < 0 ? std::string() : letter + std::to_string(n) + " " + text;
+        };
         std::string scales = scale("R", w.r, w.rText);
         for (const std::string &x : {scale("S", w.s, w.sText), scale("G", w.g, w.gText)})
             if (!x.empty()) scales += (scales.empty() ? "" : "  \u00B7  ") + x;
@@ -102,7 +113,8 @@ static NSView *solarPopoverView() {
         grid.columnSpacing = 10;
         grid.identifier = @"map.solar.facts";
         for (const auto &[label, value] : rows) {
-            NSTextField *l = [NSTextField labelWithString:ADIFString(label)], *v = [NSTextField labelWithString:ADIFString(value.empty() ? tr("Unavailable") : value)];
+            NSTextField *l = [NSTextField labelWithString:ADIFString(label)],
+                        *v = [NSTextField labelWithString:ADIFString(value.empty() ? tr("Unavailable") : value)];
             l.textColor = theme::faint();
             v.font = theme::digits(NSFont.systemFontSize, NSFontWeightRegular);
             [grid addRowWithViews:@[ l, v ]];
@@ -155,8 +167,8 @@ void showSolarPopover() {
     }
 }
 
-// What propagation wants while the Map is open: space weather (the tile's switch, the Aurora layer)
-// and the beacons' timer, which redraws them as they take turns.
+// The beacons' timer ticks each second but marks the beacons only as a new 10-second slot starts (each NCDXF/IARU beacon sends
+// for 10 seconds on a band, then the next takes its turn: adif_beacons.h), with the chosen beacon's facts.
 void updatePropagation() {
     bool open = mapShown();
     solar::setWanted(open && settings::mapSolar.get(), open && settings::mapAurora.get());

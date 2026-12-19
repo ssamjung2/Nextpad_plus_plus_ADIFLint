@@ -1,5 +1,11 @@
-// The Map's propagation layers: the aurora (NOAA SWPC's OVATION nowcast, Solar.mm), the spots
-// shown as a heat map, and the NCDXF/IARU beacons with the ones sending now picked out.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's propagation layers: the aurora (NOAA SWPC's OVATION nowcast, Services/Solar.h), the spots shown as a heat map, and the
+// NCDXF/IARU beacons with the ones sending now picked out. Its parts: a raster drawn over the view, the spots' heat, and the
+// category's drawing and hit test (MapView.h, the category Propagation).
+//
+// Drawing:  the aurora and the heat map in the sky's picture layer, the beacons in Live's (MapPicture.mm).
 
 #import "Panels/Map/MapView.h"
 
@@ -109,8 +115,7 @@ double heatAt(double lon, double lat) {
 
 @implementation ADIFMapView (Propagation)
 
-// The aurora: SWPC's chance of seeing it overhead, from 5% faint green to 50% and more red, as
-// SWPC's own maps colour it.
+// SWPC's chance of seeing the aurora overhead, coloured as SWPC's own maps colour it: from 5% faint green to 50% and more red.
 - (void)drawAurora:(MapDrawCtx &)d {
     MAP_INTERVAL("drawAurora");
     if (!_look.aurora) return;
@@ -126,8 +131,7 @@ double heatAt(double lon, double lat) {
     });
 }
 
-// The spots shown (the filters' and the Quick View's), as a heat map: where many stations are
-// spotted now, warmer.
+// Only the spots shown count (the filters' and the Quick View's): where many stations are spotted, warmer.
 - (void)drawSpotHeat:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotHeat");
     if (!_look.spotHeat || !_look[kLayerSpots].show || _spots.empty()) return;
@@ -148,8 +152,8 @@ double heatAt(double lon, double lat) {
     return [self viewPointForLon:lon lat:lat];
 }
 
-// The beacons: each a small mast; the ones sending now (on the band picked out, else on each
-// band) ringed in their band's colour with the frequency.
+// Each beacon a small mast; the ones sending now (on the band picked out, else on each band) ringed in their band's colour, with
+// the frequency.
 - (void)drawBeacons:(MapDrawCtx &)d {
     MAP_INTERVAL("drawBeacons");
     if (!_look.beacons) return;

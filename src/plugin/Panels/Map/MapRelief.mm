@@ -1,29 +1,15 @@
-// The Map's terrain: Natural Earth's 1:50m shaded relief (public domain), as relief.jpg beside
-// the plugin (tools/gen_relief.py made it): 8,192 x 4,096 8-bit grey in plate carrée, -180..180
-// and -90..90, 128 where the ground is flat. Drawn twice over the land just filled, read through
-// two tables (indexed colour spaces over the same pixels): the shadows (below 128, as 0 to 1, flat ground white) multiplied, darkening the
-// slopes away from the light; the lit slopes (above 128, flat ground black) screened, lightening
-// those facing it. Flat ground keeps the palette's colour in every palette. The flat maps draw the
-// image itself (in bands of latitude for Mercator and Equal Earth, whose rows aren't evenly
-// spaced); the globe samples it for each few points of the view, again only when the view moves.
-// A gesture's frame on a flat map and a tile of the globe's turn's picture (MapTurn.mm) draw a cut
-// of it instead: the part they show, from the copy whose pixels are no farther apart than the
-// device's (never magnified past what the image itself gives): drawing the whole image costs its
-// conversion, some 180 ms (measured, report h8m2c), whatever part of it shows.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's terrain: Natural Earth's 1:50m shaded relief (public domain), as relief.jpg beside the plugin (tools/gen_relief.py
+// made it): 8,192 x 4,096 8-bit grey in plate carrée, -180..180 and -90..90, 128 where the ground is flat. Drawn over the land just
+// filled as shadows multiplied and light screened, so flat ground keeps the palette's colour in every palette. Its parts: the image
+// and its smaller copies, the shades and cuts of them, the images kept for the screen, and the category's drawing and the tests'
+// entries (MapView.h, the category Relief).
 //
-// Kept converted, for the screen: the full image's shadows and light are also kept as grey images
-// (the tables applied once; 64 MB, made the first time the screen shows the terrain). Their bytes
-// are mapped for them and given back to the system when the terrain is turned off and Core
-// Animation's drawings let go of them (malloc keeps a freed block this large for its next use: the
-// 64 MB stayed the process's while the terrain was off, measured). On the screen Core Animation
-// renders a layer's queued drawing, and takes the two otherwise: a grey image it puts on the GPU as
-// it is, an indexed one it has CoreGraphics expand (and, shrunk, resample) on the CPU, some 150 to
-// 300 ms at each new zoom. Enlarged, the two give the same pixels; shrunk (a flat map from 1x to
-// about 3x), the GPU's filter and CoreGraphics' differ, up to some 30 levels in the slopes, whatever
-// the grey images' colour space (measured on macOS 27). So the screen's drawing takes the kept
-// images where they are enlarged and the indexed ones where they are shrunk: the screen shows the
-// indexed images' picture at every zoom. Drawn by CoreGraphics itself (through a parent, Export, the
-// turn's tiles) the terrain is the indexed images', as before.
+// Drawing:    with the base map (MapLayers.mm's drawBase: the ground's picture layer, or the map's), and the globe's turn's tiles.
+// Memory:     the image and its copies, some 43 MB once read; 64 MB more kept for the screen while the terrain shows.
+// Threading:  the main thread; Core Animation's queued drawing may hold a kept image past its owner, on its own thread.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -37,6 +23,8 @@
 #include <string>
 #include <sys/mman.h>
 #include <vector>
+
+#pragma mark - The image, its copies and their shades
 
 namespace {
 
@@ -55,16 +43,17 @@ struct Relief {
 };
 
 // A cut of a level's pixels (columns x0 to x1, rows y0 to y1 from the top) as shadows and light: parts of the level's own images
-// (measured faster than images of their own over the same rows: 32 against 63 ms a 4x pinch's step, heavy, report h8m2c section 3b),
-// released by the caller.
+// (measured faster than images of their own over the same rows: 32 against 63 ms a step of a 4x pinch, with the benchmark's heavy
+// layers), released by the caller.
 struct Cut {
     CGImageRef shadow = nullptr, light = nullptr;
     CGRect onPlane = CGRectNull;  // where they go, Equirectangular (west, south, width, height in degrees)
     CGRect part = CGRectNull;     // the level's pixels they hold
 };
 
-// The grey read as shadows (0 black to 128 and over white) and as light (128 and under black, 255
-// white).
+// The grey read as shadows (0 black to 128 and over white) and as light (128 and under black, 255 white). The terrain is drawn twice
+// through them (indexed colour spaces over the same pixels): the shadows multiplied, darkening the slopes away from the light; the lit
+// slopes screened, lightening those facing it. Flat ground, white in the one and black in the other, keeps the palette's colour.
 struct ShadeTables {
     unsigned char dark[256], lit[256];
 };
@@ -238,7 +227,18 @@ double sample(const Relief::Level &l, double lon, double lat) {
 
 }  // namespace
 
-// The full image's shadows and light kept as grey images, and each a degree of latitude at a time, north first (as relief()'s).
+#pragma mark - Kept for the screen
+
+// The full image's shadows and light kept as grey images for the screen (the tables applied once; 64 MB, made the first time the
+// screen shows the terrain), and each a degree of latitude at a time, north first (as relief()'s). On the screen Core Animation
+// renders a layer's queued drawing and takes the two kinds otherwise: a grey image it puts on the GPU as it is, an indexed one it has
+// CoreGraphics expand (and, shrunk, resample) on the CPU, some 150 to 300 ms at each new zoom. Enlarged, the two give the same pixels;
+// shrunk (a flat map from 1x to about 3x), the GPU's filter and CoreGraphics' differ, up to some 30 levels in the slopes, whatever the
+// grey images' colour space (measured on macOS 27). So the screen's drawing takes the kept images where they are enlarged and the
+// indexed ones where they are shrunk, and shows the indexed images' picture at every zoom; drawn by CoreGraphics itself (through a
+// parent, Export, the turn's tiles) the terrain is the indexed images'. Their bytes are mapped for them and given back to the system
+// when the terrain is turned off and Core Animation's drawings let go of them (malloc keeps a freed block this large for its next use:
+// measured, the 64 MB stay the process's while the terrain is off).
 struct ReliefKept {
     CGImageRef shadow = nullptr, light = nullptr;
     std::vector<CGImageRef> shadowBands, lightBands;
@@ -279,13 +279,15 @@ struct ReliefShown {
     ~ReliefShown() { letGo(); }
 };
 
+#pragma mark - Drawing the terrain
+
 @implementation ADIFMapView (Relief)
 
 - (void)drawRelief:(CGContextRef)ctx land:(CGPathRef)land {
     MAP_INTERVAL("drawRelief");
     // No land to shade: a tile of the globe's turn's pictures with none (turnBasePath's cut leaves its path empty). Quartz clips
     // nothing to an empty path, so the terrain would cover the tile's clear ocean, its Multiply over the clear pixels laying the
-    // shadow image's white (the flat sea) on it: grey blocks over the ocean while the globe turned (the owner, 2026-11-30).
+    // shadow image's white (the flat sea) on it: grey blocks over the ocean while the globe turns.
     if (_look.terrain <= 0 || !land || CGPathIsEmpty(land)) return;
     // Zoomed in past the relief's own detail (some 23 pixels a degree), it fades out.
     double fade = std::clamp((48 - _zoom) / (48 - 16), 0.0, 1.0);
@@ -293,9 +295,9 @@ struct ReliefShown {
     const Relief &r = relief();
     if (!r.shadow || !r.light) return;
     // The kept images for the screen alone, where Core Animation enlarges a part (it shrinks a kept image on the GPU, otherwise than an
-    // indexed one); everywhere else the indexed images, as before: through a parent (a picture, Export) and the turn's tiles, drawn
-    // by CoreGraphics itself (from the kept images the Map's picture through a parent at a pinch's end was a level or two apart in a
-    // row, measured, though CoreGraphics alone draws the two to the same bytes).
+    // indexed one); everywhere else the indexed images: through a parent (a picture, Export) and the turn's tiles, drawn by
+    // CoreGraphics itself (drawn from the kept images, the Map's picture through a parent at a pinch's end differs by a level or two
+    // in a row, measured, though CoreGraphics alone draws the two to the same bytes).
     const ReliefKept *kept = _drawingForScreen ? [self keptRelief] : nullptr;
     bool usedKept = false, usedIndexed = false;
     auto shade = [&](CGRect rect, CGImageRef keptShadow, CGImageRef keptLight, CGImageRef shadow, CGImageRef light, double strength) {
@@ -323,7 +325,8 @@ struct ReliefShown {
     double strength = (_look.terrain >= 2 ? 0.9 : 0.5) * fade;
     CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
     // A gesture's frame on a flat map, a tile of the turn's picture: a cut of the copy whose pixels a device pixel at most apart (by
-    // the context's own scale: a device pixel a plane unit), of the part it shows.
+    // the context's own scale: a device pixel a plane unit), of the part it shows, never magnified past what the image itself gives.
+    // Drawing the whole image costs its conversion, some 180 ms (measured), whatever part of it shows.
     bool cutting = (self.gesturing && !_drawingOne) || _drawingTurn;
     if (cutting && !_drawingTurn && _pr.kind() != adif::Projection::Globe) _gesture.cut = true;  // its end draws the whole image again
     size_t cutLevel = 0;
@@ -334,8 +337,11 @@ struct ReliefShown {
     }
     const Relief::Level &cutFrom = r.levels[cutLevel];
     auto columns = [&](double west, double east, long *x0, long *x1) {
-        *x0 = (long)std::floor((std::max(west, -180.0) + 180) / 360 * cutFrom.w) - 2, *x1 = (long)std::ceil((std::min(east, 180.0) + 180) / 360 * cutFrom.w) + 2;
+        *x0 = (long)std::floor((std::max(west, -180.0) + 180) / 360 * cutFrom.w) - 2,
+            *x1 = (long)std::ceil((std::min(east, 180.0) + 180) / 360 * cutFrom.w) + 2;
     };
+    // The flat maps draw the image itself (in bands of latitude for Mercator and Equal Earth, whose rows aren't evenly spaced); the
+    // globe samples it for each few points of the view, again only when the view moves.
     switch (_pr.kind()) {
         case adif::Projection::Equirectangular:
             if (cutting) {
@@ -426,6 +432,8 @@ struct ReliefShown {
     if (usedIndexed) ++_reliefDrawn[1];
 }
 
+#pragma mark - The kept images, made and let go
+
 // The full image's shadows and light kept as grey images, made the first time the screen draws the terrain after it was off; nil
 // when the image is missing (and for the harness's reference, setReliefIndexedForTests:).
 - (const ReliefKept *)keptRelief {
@@ -454,6 +462,8 @@ struct ReliefShown {
     _reliefKept.reset();
     ++_reliefFreed;
 }
+
+#pragma mark - For the harness and the benchmark
 
 - (NSString *)reliefStoresForTests {
     if (!gReliefRead) return @"relief.grey 0.0, relief.kept 0.0";  // not read until the terrain is first drawn

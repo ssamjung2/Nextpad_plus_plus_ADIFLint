@@ -1,10 +1,15 @@
-// Map Detail on the Map: OpenStreetMap's land, water, land use, buildings, roads, rail,
-// boundaries and place and street names, from the regions downloaded in Settings → Reference Data → Offline map regions
-// (MapDetail.h), drawn over the Natural Earth base where a region has tiles. Each tile is
-// decoded once (adif_mvt) into paths on the map's plane, by kind, and kept for the next frames
-// (on the globe, while it isn't turned). The layers and kinds are those of Protomaps' basemap
-// v4 (docs.protomaps.com/basemaps/layers, read 2026-10-18); the colours follow the Map's
-// palette, so worked areas and markers stay readable over them.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Map Detail on the Interactive Map: OpenStreetMap's land, water, land use, buildings, roads, rail, boundaries and place and street
+// names, from the regions downloaded in Settings → Reference Data → Offline map regions (Services/MapDetail.h), drawn over the
+// Natural Earth base where a region has tiles. Each tile is decoded once (adif_mvt) into paths on the map's plane, by kind, and kept
+// for the next frames (on the globe, while it isn't turned). The layers and kinds are those of Protomaps' basemap v4
+// (docs.protomaps.com/basemaps/layers, read 2026-10-18); the colours follow the Map's palette, so worked areas and markers stay
+// readable over them. Its parts: the tiles and their cache, a tile decoded, and the category's drawing (MapView.h, the category Osm).
+//
+// Drawing:  the paths and names in the map's picture layer; the credit line in the chrome's (MapPicture.mm).
+// See:      docs/USER_GUIDE.md, "Map Detail: streets and buildings".
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
 
@@ -20,6 +25,8 @@
 
 using namespace mapview;
 namespace pm = adif::pmtiles;
+
+#pragma mark - Tiles decoded and kept
 
 namespace {
 
@@ -192,16 +199,18 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
 
 }  // namespace
 
+#pragma mark - Drawing and the credit line
+
 @implementation ADIFMapView (Osm)
 
-// Map Detail's regions installed, updated or removed: the layers that draw its paths (the ground's base map and the globe's turn
-// with them), as IOTA's list marks its own change, not every layer.
+// Marks only the layers that draw its paths (kChangeDetail: the ground's base map and the globe's turn with them), as IOTA's list
+// marks its own change, not every layer.
 - (void)osmChanged {
     _osm.reset();
     [self markChanges:kChangeDetail];
 }
 
-// Zoomed in up to 16,384× where a downloaded region is (its zoom 15 needs it), else 1,024×.
+// Asked at the view's centre: 16,384× inside a downloaded region's bounds (its zoom 15 needs it), else kMaxZoom (1,024×).
 - (double)maxZoomHere {
     double lon, lat;
     NSRect b = self.bounds;
@@ -409,10 +418,8 @@ NSColor *mix(unsigned base, unsigned with, double f) { return [rgb(base) blended
     }
 }
 
-// The credit OpenStreetMap's licence asks for, in the corner, whenever its data shows (also
-// in an exported PNG). OSMF Attribution Guidelines (osmfoundation.org, read 2026-10-18).
-// The credits for what the map shows: OpenStreetMap (its detail, or park outlines from it), PAD-US
-// and pota-map.info for park outlines.
+// OpenStreetMap (its detail, or park outlines made from it), PAD-US and pota-map.info (park outlines). OpenStreetMap's licence asks
+// for its credit whenever its data shows, an exported PNG included: OSMF Attribution Guidelines (osmfoundation.org, read 2026-10-18).
 - (NSString *)creditLine {
     NSMutableArray *parts = [NSMutableArray array];
     if (_osmDrawn || (_outlineCredit & 1)) [parts addObject:@"© OpenStreetMap contributors"];

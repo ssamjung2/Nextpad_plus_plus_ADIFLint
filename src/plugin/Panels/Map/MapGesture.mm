@@ -1,19 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's picture and its gestures (a drag, a trackpad's pan and its momentum, a pinch, a wheel's turns, a held key's repeats): the
-// picture's frame, which clips its layers (MapPicture.mm) to the map view, and a gesture's state from its first step to its end.
-//   - The surface (the ground, the map and the sky layers: the map's features, the terrain, day and night, the grey line, the aurora)
-//     follows each step drawn again for the view as it is (marked at the step, drawn in the run loop's turn: one drawing a display frame
-//     however many events came). On the globe the turn (MapTurn.mm) shows it instead, turned on the GPU, while its pictures cover the view
-//     at the sharpness kept; a step they don't cover draws the surface; meanwhile the region's picture is made again, between the
-//     steps, where the turn is heading.
-//   - The marks (the lines, the spot lines, the markers, live, the selection) are moved and scaled by their mover's transform with the
-//     picture on the flat maps, hidden while scaled past twice and drawn for the view when a zoom pauses; on the globe hidden.
-//   - At its end the layers the gesture left behind the view are drawn once, sharp: the marks, hover and the chrome, the surface if a
-//     turn or a cut terrain showed it.
+// picture's frame, which clips its layers (MapPicture.mm) to the map view, and a gesture's state from its first step to its end: the
+// surface drawn again at each step (on the globe turned on the GPU instead, MapTurn.mm), the marks moved and scaled by their mover,
+// and the layers left behind drawn sharp at its end. Its parts: the marks' mover and the picture's frame, the picture, a gesture's
+// steps and quiet time, and its end (MapView.h, the category Gesture).
 //
-// Hosting:  ADIFMapView's own subviews (MapView.h, the category Gesture); the pointer passes through them to the view.
-// See:      docs/WINDOWING_ARCHITECTURE.md, G5; Panels/Map/MapSignposts.h for the gesture's intervals.
+// Hosting:  ADIFMapView's own subviews; the pointer passes through them to the view.
+// See:      Panels/Map/MapLayerTable.h (how each layer follows a gesture); Panels/Map/MapSignposts.h (the gesture's intervals).
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -51,6 +46,8 @@ void stillLayer(CALayer *l) {
 }
 
 }  // namespace
+
+#pragma mark - The mover of the marks, and the frame
 
 // What moves the marks: a view that draws nothing, whose layer's transform is its placement (the identity but while a gesture is
 // under way). Core Animation then scales and moves the picture already rasterized: a step's commit under a millisecond whatever the
@@ -158,7 +155,7 @@ void stillLayer(CALayer *l) {
     if (std::isfinite(p.x)) _pointer = p;
     if (_gesture.kind == Kind::None) {
         // The picture a gesture follows must be the view as it is: while a layer in the picture's frame is marked (a step or a change
-        // not drawn yet: a gesture begun in the run loop's turn that ends another), the step is drawn as one always was, and the
+        // not drawn yet: a gesture begun in the run loop's turn that ends another), the step is drawn as any change is, and the
         // gesture begins with a later step. A layer-backed view's mark is its layer's (its own needsDisplay reads NO: measured):
         // read here, never set.
         if (![self gestureCanBegin] || (self.layersMarked & kFrameLayers)) return;
@@ -209,6 +206,8 @@ void stillLayer(CALayer *l) {
     }
 }
 
+#pragma mark - The quiet time
+
 // The quiet time after a step, counted from when the run loop is next about to wait: after the turn's commit, which for a zoom's
 // step on a large log can take longer than the quiet time itself (measured: 0.2 to 0.7 s on the 100k log's heavy set), and would
 // otherwise end the gesture before its next step could arrive. A run loop sleeps only once it has nothing left to do (Apple's
@@ -255,7 +254,8 @@ void stillLayer(CALayer *l) {
     [NSRunLoop.currentRunLoop addTimer:_gestureQuiet forMode:NSRunLoopCommonModes];  // in a menu's or a resize's tracking too
 }
 
-// The view as it is now, as a picture drawn for it would be kept.
+#pragma mark - A step drawn
+
 - (DrawnView)drawnNow {
     DrawnView v;
     v.kind = (int)_pr.kind(), v.cx = _cx, v.cy = _cy, v.ppu = [self ppu], v.zoom = _zoom, v.lat = _pr.centerLat(), v.lon = _pr.centerLon();
@@ -293,6 +293,13 @@ void stillLayer(CALayer *l) {
     if (layers & kMarksLayers) _gesture.marks = now, [self placeMarks:1 offset:NSZeroPoint], _marksMove.alphaValue = 1;
 }
 
+// The surface (the ground, the map and the sky layers: the map's features, the terrain, day and night, the grey line, the aurora)
+// follows each step drawn again for the view as it is (marked at the step, drawn in the run loop's turn: one drawing a display frame
+// however many events came). On the globe the turn (MapTurn.mm) shows it instead, turned on the GPU, while its pictures cover the view
+// at the sharpness kept; a step they don't cover draws the surface; meanwhile the region's picture is made again, between the steps,
+// where the turn is heading. The marks (the lines, the spot lines, the markers, live, the selection) are moved and scaled by their
+// mover's transform with the picture on the flat maps, hidden while scaled past twice and drawn for the view when a zoom pauses; on
+// the globe hidden.
 - (void)moveGesturePicture {
     MAP_INTERVAL("gestureStep");
     if (_gesture.kind == Kind::None) return;
@@ -322,6 +329,8 @@ void stillLayer(CALayer *l) {
     CGFloat shown = k >= kMarksFactor || k <= 1 / kMarksFactor ? 0 : 1;
     if (_marksMove.alphaValue != shown) _marksMove.alphaValue = shown;
 }
+
+#pragma mark - The end
 
 - (void)gestureEndedBy:(Kind)kind {
     if (_gesture.kind == kind) [self endGesture];
