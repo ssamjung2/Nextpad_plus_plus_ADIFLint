@@ -1,8 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's floating controls: the buttons over the map's top left, as on other maps (zoom in, the zoom, zoom out; Home, Fit
-// Log, World), in a translucent view of their own, and the map with them on it. Its parts: ADIFFloatingControlsView (interface
-// in MapInternal.h), makeFloatingControls.
+// Log, World), in a translucent view of their own, and the map with them on it. Its parts: ADIFFloatingControlsView,
+// makeFloatingControls (interface in MapInternal.h).
 //
 // Hosting:      the map's area (map.host), the top of the panes' middle (MapPanes.mm).
 // Identifiers:  map.nav (the controls' view), map.host, map.home (its menu: Set Home View, filled by the list's delegate).
@@ -16,7 +17,7 @@ using namespace adifhost;
 
 using namespace mapview;
 
-#pragma mark - The controls' view
+#pragma mark - The translucent view
 
 @implementation ADIFFloatingControlsView
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -92,7 +93,8 @@ NSView *makeFloatingControls() {
     NSBox *navRule = [[NSBox alloc] initWithFrame:NSZeroRect];
     navRule.boxType = NSBoxSeparator;
     [navRule.widthAnchor constraintEqualToConstant:24].active = YES;
-    NSStackView *navStack = controlRows(@[ in, mw.zoomLabel, out, navRule, home, fit, world ], 6);  // the buttons' frames reach 3 points past their faces
+    // 6 apart: the buttons' frames reach 3 points past their faces.
+    NSStackView *navStack = controlRows(@[ in, mw.zoomLabel, out, navRule, home, fit, world ], 6);
     navStack.alignment = NSLayoutAttributeCenterX;
     mw.nav = [[ADIFFloatingControlsView alloc] initWithFrame:NSZeroRect];
     mw.nav.identifier = @"map.nav";

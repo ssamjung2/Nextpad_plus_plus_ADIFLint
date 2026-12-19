@@ -1,7 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The list's next and previous row, chosen on the map (Next in List and Previous in List, MapCommands.mm, whose table has the Map's
-// keys; the focused map's plain ] and [, MapView.mm), and a layer's own menu (right-click its name).
+// keys; the focused map's plain ] and [, MapView.mm), and a layer's own menu (right-click its name). Its parts: stepList,
+// fillLayerMenu (interface in MapInternal.h).
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -16,9 +18,9 @@ using namespace adifhost;
 
 namespace map {
 
-#pragma mark - The list's rows
+#pragma mark - Stepping through the list
 
-// The list's next or previous row (the first when none is), chosen on the map as a click on it would.
+// The row's selection chooses it on the map, through the list's delegate (onChoose), as a click would.
 bool stepList(int by) {
     NSInteger n = mw.listTable.numberOfRows;
     if (!n || mw.listPanel.hidden) return false;
@@ -29,10 +31,9 @@ bool stepList(int by) {
     return true;
 }
 
-#pragma mark - A layer's menu
+#pragma mark - The menu of a layer
 
-// A layer's own menu (right-click its name): its boxes; this layer only; how strongly worked
-// areas are shaded.
+// Each box's item acts as a click on the box does (its action sent), so the sidebar and the map follow alike.
 void fillLayerMenu(NSMenu *menu) {
     [menu removeAllItems];
     std::string ident = ADIFStd(menu.title).substr(6);  // "layer:grid"

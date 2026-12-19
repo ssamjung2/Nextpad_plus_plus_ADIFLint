@@ -1,14 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's header: its controls, which its toolbar shows (MapToolbar.mm: the window's NSToolbar, or the frame's row), and the
-// filter bar under them, in the content (the QSO and spot filters, their tags, More Filters, Clear). Its parts: the QSO filters'
-// action, makeHeader, placeHeader (interface in MapInternal.h).
+// filter bar under them, in the content (the QSO and spot filters, their tags, More Filters, Clear). Its parts: ADIFPrefixPopUpCell
+// (file-private), the QSO filters' action, makeHeader, placeHeader (interface in MapInternal.h).
 //
 // Hosting:      the Map's root view, at its top (MapWindow.mm): the frame's row, then the filter bar; the toolbar's controls in the
 //               window's toolbar or that row (MapToolbar.mm).
 // Identifiers:  map.toolbar (the filter bar), map.filter.*, map.chips, map.workflow, map.operatingstyle(.menu), the panes'
 //               map.*.toggle, map.solar, map.find, map.bell; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
-// See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2.
+// See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -29,6 +30,8 @@
 using namespace adifhost;
 
 using namespace mapview;
+
+#pragma mark - A filter popup that names its filter
 
 // A filter's popup that names what it filters while it filters ("Band: 20m"; "All bands" as it is).
 @interface ADIFPrefixPopUpCell : NSPopUpButtonCell
@@ -52,7 +55,8 @@ using namespace mapview;
 - (NSSize)cellSize {
     NSSize size = [super cellSize];
     if (self.prefix.length && self.indexOfSelectedItem > 0)
-        size.width += std::ceil([[self.prefix stringByAppendingString:@" "] sizeWithAttributes:@{NSFontAttributeName : self.font ?: [NSFont systemFontOfSize:0]}].width);
+        size.width += std::ceil(
+            [[self.prefix stringByAppendingString:@" "] sizeWithAttributes:@{NSFontAttributeName : self.font ?: [NSFont systemFontOfSize:0]}].width);
     return size;
 }
 @end
@@ -61,7 +65,6 @@ namespace map {
 
 #pragma mark - The QSO filters
 
-// The toolbar's band, mode, dates and confirmation and the sidebar's QSO markers share it: each saves the markers' box too.
 void qsoFilterChanged(NSControl *c) {
     settings::mapContacts.set(mw.contacts.state == NSControlStateValueOn);
     if (c == mw.dates && mw.dates.indexOfSelectedItem == 4) showDateRange();
@@ -229,7 +232,7 @@ MapHeader makeHeader() {
     mw.workflow.identifier = @"map.workflow";
     ADIFOnAction(mw.workflow, ^{ switchWorkflow((int)mw.workflow.selectedSegment); });
     // The operating style: what the Map shows for a way of operating, a segment each, like the
-    // workflows'; the chosen one clicked again is no style. Its menu beside: Reset, Restore, What Changed.
+    // workflows'; the chosen one clicked again is no style. Its menu beside: No Style, Reset, Save, Info..., Arrange Panels.
     mw.operatingStyleBar = [NSSegmentedControl segmentedControlWithLabels:@[ @"", @"", @"", @"" ]
                                                              trackingMode:NSSegmentSwitchTrackingSelectAny
                                                                    target:nil
@@ -329,8 +332,8 @@ MapHeader makeHeader() {
     mw.chips = [[NSStackView alloc] initWithFrame:NSZeroRect];
     mw.chips.spacing = 4;
     mw.chips.identifier = @"map.chips";
-    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.moreFilters,
-                            mw.clearFilters ]) {
+    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
+                            mw.moreFilters, mw.clearFilters ]) {
         c.controlSize = NSControlSizeSmall;
         c.font = theme::small();
     }
@@ -345,14 +348,16 @@ MapHeader makeHeader() {
     toolbar.spacing = toolbar.lineSpacing = 15;
     toolbar.rules = YES;
     toolbar.identifier = @"map.toolbar";
-    // The filters, then their tags and Clear. The workflows, the styles and the panes' buttons are the toolbar's (MapToolbar.mm),
-    // and so is what was at the toolbar's end (Save View, Copy Map, Focus Map: in More).
-    for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
-                                    mw.moreFilters ]),
+    // The filters, then their tags and Clear. The workflows, the styles and the panes' buttons are the toolbar's (MapToolbar.mm);
+    // Save View, Copy Map and Focus Map are in its More.
+    for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar,
+                                    mw.continentPopup, mw.moreFilters ]),
                          cluster(@[ mw.chips, mw.clearFilters ]) ])
         [toolbar addSubview:v];
     return MapHeader{nil, toolbar};
 }
+
+#pragma mark - Placing the header
 
 // `v`'s trailing edge at `root`'s, giving way (below required) to the frame's row's cap (capRow, MapToolbar.mm).
 static NSLayoutConstraint *trailingUnlessCapped(NSView *v, NSView *root) {

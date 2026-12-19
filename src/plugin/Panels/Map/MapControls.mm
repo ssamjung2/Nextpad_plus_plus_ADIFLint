@@ -1,4 +1,9 @@
-// The Map's controls: the token fields' completions, and menu items, swatches, lines and rows of views, and icon buttons made alike.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's controls made alike: the token fields' completions, swatches, menu items, lines and rows of views, and icon buttons.
+// Its parts: ADIFTokenCompleter, swatch, menuItem, controlLine, controlRows, iconOnly (interface in MapInternal.h).
+
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "UI/Controls.h"
@@ -17,7 +22,8 @@
         else if (r.location != NSNotFound) [contains addObject:c];
         if (starts.count >= 40) break;
     }
-    [starts addObjectsFromArray:[contains subarrayWithRange:NSMakeRange(0, std::min<NSUInteger>(contains.count, 40 - std::min<NSUInteger>(40, starts.count)))]];
+    [starts addObjectsFromArray:[contains subarrayWithRange:NSMakeRange(0, std::min<NSUInteger>(contains.count,
+                                                                                    40 - std::min<NSUInteger>(40, starts.count)))]];
     if (selectedIndex) *selectedIndex = starts.count ? 0 : -1;
     return starts;
 }

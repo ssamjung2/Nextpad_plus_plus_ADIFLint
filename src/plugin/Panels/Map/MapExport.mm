@@ -1,4 +1,9 @@
-// The map as a picture: Export PNG and Copy Map.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The map as a picture: Export PNG and Copy Map. Its parts: exportPng, copyMap (interface in MapInternal.h); the picture and its
+// saving, file-private.
+
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
@@ -22,10 +27,9 @@ static void savePng(NSBitmapImageRep *picture, const std::string &path) {
     setStatus("Saved " + ADIFStd(ADIFString(path).lastPathComponent) + ".");
 }
 
-// Export PNG: the map as it is when chosen, saved where the save panel says. The panel a sheet on the window the Map is in: its own,
-// or the Operating Console's when the Map is in a frame there (ui::chooseSave, as every plugin window's: HIG Sheets, a sheet for a
-// task in one window, which stays usable elsewhere); app-modal only when the Map is in no window that shows. The harness's
-// ADIFLINT_TEST_SAVE_DIR answers at once.
+// The save panel a sheet on the window the Map is in: its own, or the Operating Console's when the Map is in a frame there
+// (ui::chooseSave, as every plugin window's: HIG Sheets, a sheet for a task in one window, which stays usable elsewhere); app-modal
+// only when the Map is in no window that shows. The harness's ADIFLINT_TEST_SAVE_DIR answers at once.
 void exportPng() {
     std::string base = documentName();
     if (size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
@@ -35,7 +39,7 @@ void exportPng() {
     });
 }
 
-// Copy Map: the picture Export PNG saves, on the clipboard (a test's own pasteboard in the tests).
+// On clipboard::pasteboard(): the general pasteboard, or a test's own in the tests.
 void copyMap() {
     NSBitmapImageRep *rep = mapImage();
     NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];

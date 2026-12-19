@@ -1,5 +1,11 @@
-// The Map's footer, its status bar: what the map shows, what is under the pointer, the log and when its QSLs were last synced; and
-// the map centred on what was chosen.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's footer, its status bar: what the map shows, what is under the pointer, the log and when its confirmations were last
+// downloaded; and the map centred on what was chosen. Its parts: showHover, makeFooter, centerChosen (interface in MapInternal.h).
+//
+// Identifiers:  map.footer, map.scope, map.hover, map.summary, map.synced.
+
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/MapView.h"
 #import "Foundation/PluginHost.h"
@@ -8,7 +14,7 @@
 
 namespace map {
 
-// ── The footer: what the map shows, what is under the pointer, the log and its last confirmations download ──
+#pragma mark - The footer
 
 void showHover(const std::string &text) {
     mw.hover.stringValue = ADIFString(text);
@@ -58,13 +64,15 @@ NSView *makeFooter() {
     return footer;
 }
 
-// The map centred on what was chosen, at the zoom it has.
+#pragma mark - The map centred on the choice
+
 void centerChosen() {
     ADIFMapHit h = mw.view.selectedHit;
     double lat = 0, lon = 0;
     std::string name;
     if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) lat = mw.view.spots[h.index].lat, lon = mw.view.spots[h.index].lon;
-    else if (h.kind == ADIFMapHit::Spotter && h.index < mw.view.spotters.size()) lat = mw.view.spotters[h.index].lat, lon = mw.view.spotters[h.index].lon;
+    else if (h.kind == ADIFMapHit::Spotter && h.index < mw.view.spotters.size())
+        lat = mw.view.spotters[h.index].lat, lon = mw.view.spotters[h.index].lon;
     else [mw.view selectedPlace:&lat lon:&lon name:&name];
     [mw.view centerOnLon:lon lat:lat];
 }

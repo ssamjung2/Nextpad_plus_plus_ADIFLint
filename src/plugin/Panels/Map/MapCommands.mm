@@ -1,26 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's commands: one table of what the Map does from the menu bar and its frame's ⋯ menu, each with its title, where it is
-// offered and whether it can run now (HIG Toolbars: "Make every toolbar item available as a command in the menu bar"; HIG Menus: an
-// item that can't run now is dimmed, not hidden). The menu bar's are a submenu of the plugin's Map & Spots section: what the Map's
-// keys do, its toolbar's items and More's actions, each enabled only while the Map shows and acting on it wherever it is, its own
-// window or a console frame; and, as a View menu has them, its own window's Show Toolbar and Customize Toolbar… (the host's View
-// menu has neither). A frame's ⋯ menu has More's actions while the Map is its front panel (its Settings item is Map Display,
-// and the console's toolbar has the panels). Built once with the plugin's menu, each item titled as the language is when it opens.
-//
-// Keys: the table's, shown in the menu bar's items (not the ⋯ menu's, which is the frame's context menu too: HIG Context menus): ⌥⌘F
-// Find on Map (HIG Keyboards: "Jump to the search field control"); ⌥⌘G and ⌥⇧⌘G the opportunities; ⌥⌘] and ⌥⌘[ the list's rows
-// (the focused map's plain ] and [ too, MapView.mm); ⌘L, ⌘D, ⌘↩; ⌥⌘T the toolbar (HIG Keyboards: "Show or hide a toolbar"); ⌥⌘K
-// Focus Map. While the Map has the keyboard (its own window key, or the console's routing while the keyboard is in it) it takes them
-// before the menu bar does, and ⌘F as Find on Map, so that Nextpad++'s own of the same key (Duplicate Line's ⌘D, Go to…'s ⌥⌘G,
-// Find…'s ⌘F) isn't sent to the document behind it; one that can't run now beeps. Elsewhere a key is the menu bar's, where
-// Nextpad++'s menus come first.
+// offered and whether it can run now, and the Map's keys. Its parts: the table, the keys, ADIFMapCommands (their target and
+// validation), the submenus, the menus: commandItem, refreshCommandItems, fillWorkflows, fillStyles, mapShortcut (interface in
+// MapInternal.h) and addCommands (Map.h).
 //
 // Hosting:      the plugin's menu (ADIFLint.mm) and the Map's frame's ⋯ menu (Console.mm), through the panel table's `commands`.
-// Identifiers:  each command map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow,
-//               previousrow, center, watch, newqso, workflow, operatingstyle, spaceweather, alerts, toolbar, customizetoolbar, focus,
-//               sidebar, list, selected, saveview, copy, export, display.
-// See:          docs/WINDOWING_ARCHITECTURE.md G24; HIG Menus, Toolbars, Keyboards (developer.apple.com, read 2026-12-11).
+// Identifiers:  map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow, previousrow, center,
+//               watch, newqso, workflow, operatingstyle, spaceweather, alerts, toolbar, customizetoolbar, focus, sidebar, list,
+//               selected, saveview, copy, export, display; the submenus' items map.command.workflow.<n>, map.command.operatingstyle.<n>.
+// See:          HIG Menus, Toolbars, Keyboards (developer.apple.com, read 2026-12-11).
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -35,6 +25,12 @@ namespace {
 
 #pragma mark - The table
 
+// What is offered where (HIG Toolbars: "Make every toolbar item available as a command in the menu bar"; HIG Menus: an item that
+// can't run now is dimmed, not hidden). The menu bar's are a submenu of the plugin's Map & Spots section: what the Map's keys do, its
+// toolbar's items and More's actions, each enabled only while the Map shows and acting on it wherever it is, its own window or a
+// console frame; and, as a View menu has them, its own window's Show Toolbar and Customize Toolbar… (the host's View menu has
+// neither). A frame's ⋯ menu has More's actions while the Map is its front panel (its Settings item is Map Display, and the
+// console's toolbar has the panels). Built once with the plugin's menu, each item titled as the language is when it opens.
 enum Where : unsigned { kMenuBar = 1, kFrame = 2 };
 
 // A command: its identifier; its title (English, for T()), and while `on` says so its other title, else a tick; where it is offered;
@@ -118,6 +114,13 @@ bool runnable(const Command &c) { return mapShown() && (!c.can || c.can()); }
 
 #pragma mark - The keys
 
+// The keys are shown in the menu bar's items, not the ⋯ menu's, which is the frame's context menu too (HIG Context menus): ⌥⌘F
+// Find on Map (HIG Keyboards: "Jump to the search field control"); ⌥⌘G and ⌥⇧⌘G the opportunities; ⌥⌘] and ⌥⌘[ the list's rows
+// (the focused map's plain ] and [ too, MapView.mm); ⌘L, ⌘D, ⌘↩; ⌥⌘T the toolbar (HIG Keyboards: "Show or hide a toolbar"); ⌥⌘K
+// Focus Map. While the Map has the keyboard (its own window key, or the console's routing while the keyboard is in it) it takes them
+// before the menu bar does, and ⌘F as Find on Map, so that Nextpad++'s own of the same key (Duplicate Line's ⌘D, Go to…'s ⌥⌘G,
+// Find…'s ⌘F) isn't sent to the document behind it; one that can't run now beeps. Elsewhere a key is the menu bar's, where
+// Nextpad++'s menus come first.
 constexpr NSEventModifierFlags kCmd = NSEventModifierFlagCommand, kOpt = NSEventModifierFlagOption, kShift = NSEventModifierFlagShift;
 
 // A command's key: the character (unshifted) and the modifiers, as the menu bar's item shows them.
@@ -220,7 +223,6 @@ ADIFMapCommands *target() {
 
 #pragma mark - The submenus
 
-// The workflows, as the toolbar's control names them, the one in force ticked.
 void fillWorkflows(NSMenu *menu) {
     [menu removeAllItems];
     for (NSInteger s = 0; s < mw.workflow.segmentCount; ++s) {
@@ -231,7 +233,6 @@ void fillWorkflows(NSMenu *menu) {
     }
 }
 
-// The operating styles, then No Style; the one in force ticked.
 void fillStyles(NSMenu *menu) {
     [menu removeAllItems];
     auto add = [&](NSString *title, NSInteger tag) {
@@ -286,8 +287,7 @@ void addCommands(NSMenu *menu, bool inFrame) {
     }
 }
 
-// A key while the Map has the keyboard: a command's from the table, or ⌘F as Find on Map; taken even where the command can't run now
-// (a beep), so that Nextpad++'s command of the same key isn't sent to the document behind the Map.
+// Taken even where the command can't run now, so that Nextpad++'s command of the same key isn't sent to the document behind the Map.
 bool mapShortcut(NSEvent *e) {
     ADIF_ASSERT_MAIN("a key in the Map");
     const NSEventModifierFlags mods = e.modifierFlags & (kCmd | kOpt | kShift | NSEventModifierFlagControl);

@@ -1,14 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's window, made once from its parts and shown (cmdMap, Map.h): the window and its root view, given to its host; the map
 // view and its callbacks to the other parts; the frame (the header's rows, the panes, a rule, the footer); the observers that live
 // with the window, and the sun's timer; the first show. The parts are made in their own files (MapInternal.h): the list first, as
 // its menu delegate fills the menus the others make, and the map view before the header, whose bell reads its look. Its parts:
-// cmdMap; makeWindow, makeMapView, placeParts, observeWindow, file-private.
+// cmdMap (Map.h); makeWindow, makeMapView, placeParts, fitLeastSize, observeWindow, file-private.
 //
 // Hosting:      its own window (windowing::makeHost) or a frame in the Operating Console, through its host (mw.host).
 // Identifiers:  map.window; each part's in its own file.
-// See:          docs/WINDOWING_ARCHITECTURE.md 10.1 and 10.2.
+// See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"
@@ -35,7 +36,7 @@ namespace map {
 
 namespace {
 
-NSTimer *sunTimer = nil;  // day and night, while it shows now
+NSTimer *sunTimer = nil;  // each minute from the first show: the sun, the spots' ages and Situation, while the Map shows
 
 #pragma mark - The window
 
@@ -188,9 +189,8 @@ void observeWindow() {
         fillLook();
         fillPrograms();
     });
-    // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once, as its control did
-    // beside the Map, a popup's (a number) and Reset's with the programs' swatches. The Map's own changes are drawn where it makes
-    // them.
+    // Settings' Map Display page changed the look (a change named as another's, settings::From): drawn at once; after a popup's
+    // change (a number) or Reset's, the programs' swatches too. The Map's own changes are drawn where it makes them.
     ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
         if (!note.object || note.object == mw.view || !settings::changedOf(note, settings::Owner::mapDisplay)) return;
         bool reset = [note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kResets, popup = false;

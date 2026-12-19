@@ -1,3 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's shared parts: the window's state (mw), the look read from the settings, the status line, the log read into
+// the map's data (refresh), and the calls Map.h declares for the rest of the plugin. Its parts: the look and the programs hidden;
+// the status line and the feeds' state; the projection and the look applied; Other programs; home and Only DX; the log read into
+// the map; going to a record; the window through its host (its title, the keyboard, VoiceOver); the calls Map.h declares
+// (interface in Map.h and MapInternal.h).
+//
+// Settings:   mapHiddenPrograms, mapHiddenProgramsSet, mapHiddenProgramsBefore (stored keys: never renamed); the Map's other keys
+//             read through their declarations (src/core/adif_settings.h).
+// Threading:  the main thread; the calls that read the spots for New QSO and Operating Aids check it (ADIF_ASSERT_MAIN).
+
 #import "Panels/Map/Map.h"
 #import "Foundation/MainThread.h"
 #import "Panels/Map/MapInternal.h"
@@ -39,7 +52,8 @@ namespace map {
 
 MapWindowState mw;
 
-// Faint text, as faint as the system's Increase contrast (Accessibility) allows: secondary then.
+#pragma mark - The look and the programs hidden
+
 bool moreContrast() { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast; }
 NSColor *faintInk() { return moreContrast() ? theme::faint() : theme::fainter(); }
 
@@ -115,11 +129,13 @@ ADIFMapLook savedLook() {
     return s;
 }
 
-void setStatus(const std::string &text) { mw.hover.stringValue = ADIFString(tr(text)); }  // in the footer; a fixed text is translated
+#pragma mark - The status line
 
-// The feeds' state before the status line's text: a symbol for each, in its colour (a tick in green up to date, a triangle in orange
-// late or not answering, a minus in grey off: the pills' symbols for the same states, UI/Pills.mm), so that the state isn't told by
-// colour alone; the symbol named for VoiceOver.
+void setStatus(const std::string &text) { mw.hover.stringValue = ADIFString(tr(text)); }
+
+// A symbol for each state, in its colour (a tick in green up to date, a triangle in orange late or not answering, a minus in grey
+// off: the pills' symbols for the same states, UI/Pills.mm), so that the state isn't told by colour alone; the symbol named for
+// VoiceOver.
 NSAttributedString *withFeedState(const std::string &text, FeedState state, NSFont *font) {
     NSMutableAttributedString *out = [[NSMutableAttributedString alloc] init];
     if (state != FeedState::None) {
@@ -136,7 +152,8 @@ NSAttributedString *withFeedState(const std::string &text, FeedState state, NSFo
         [out appendAttributedString:[[NSAttributedString alloc] initWithString:@"  " attributes:@{NSFontAttributeName : font}]];
     }
     [out appendAttributedString:[[NSAttributedString alloc] initWithString:ADIFString(text)
-                                                                attributes:@{NSFontAttributeName : font, NSForegroundColorAttributeName : NSColor.labelColor}]];
+                                                                attributes:@{NSFontAttributeName : font,
+                                                                             NSForegroundColorAttributeName : NSColor.labelColor}]];
     return out;
 }
 
@@ -150,7 +167,6 @@ NSString *feedStateSaid(FeedState state) {
     return nil;
 }
 
-// A moment (Unix seconds) in UTC, as strftime writes it.
 std::string utcAt(long long epoch, const char *format) {
     char out[40];
     time_t t = (time_t)epoch;
@@ -160,7 +176,6 @@ std::string utcAt(long long epoch, const char *format) {
     return out;
 }
 
-// The contact panel with nothing under the pointer or chosen: how to use the map.
 std::string idleStatus() {
     switch (workflow()) {
         case 1:
@@ -178,10 +193,11 @@ std::string idleStatus() {
     }
 }
 
+#pragma mark - The projection and the look applied
+
 void showSituation();
 std::string entityName(int dxcc, const std::string &call);
 
-// The DXCC entity of a call (its DXCC field, else the country file's), 0 when unknown.
 int entityOf(int dxcc, const std::string &call) {
     adif::CountryInfo info;
     if (dxcc > 0) return dxcc;
@@ -189,7 +205,6 @@ int entityOf(int dxcc, const std::string &call) {
     return !countries.empty() && countries.lookup(call, &info) ? info.dxcc : 0;
 }
 
-// A flag and a space before a DXCC entity's name or a call, when Map Display shows flags.
 std::string flagged(int dxcc, const std::string &text) {
     std::string f = mw.view.look.flags ? adif::dxccFlag(dxcc) : "";
     return f.empty() || text.empty() ? text : f + " " + text;
@@ -202,7 +217,6 @@ void updateZoomLabel() {
                                         : [NSString stringWithFormat:@"%.0f×", z];
 }
 
-// The map's projection; the globe is centred on home, else on the log's squares.
 void applyProjection() {
     double lat = 0, lon = 0;
     bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &lat, &lon);
@@ -250,7 +264,6 @@ void applyLook() {
     fillOperatingStyleBar();  // its title says when the style's settings were changed
 }
 
-// The look's settings shown again in the Map's sidebar; Settings' Map Display page follows (Services/MapDisplay.h).
 void fillLook() {
     ADIFMapLook s = savedLook();
     mw.greyLineBox.state = s.greyLine ? NSControlStateValueOn : NSControlStateValueOff;  // the sidebar's, as Map Display left them
@@ -273,6 +286,8 @@ void fillPrograms();
 adif::MapFilter savedPlaceFilter();
 void updateFilterButton();
 
+#pragma mark - Other programs
+
 // Every other program: the common ones and any other SIG in the log.
 static std::set<std::string> allPrograms() {
     std::set<std::string> all;
@@ -282,7 +297,6 @@ static std::set<std::string> allPrograms() {
     return all;
 }
 
-// The Other programs list: the common programs, then any other SIG in the log, each with its count.
 void fillPrograms() {
     NSMenu *menu = mw.programs.menu;
     menu.autoenablesItems = NO;
@@ -329,7 +343,6 @@ void fillPrograms() {
     mw.otherBox.state = any ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
-// Other programs' box: off hides them all; on brings back those shown before.
 void otherProgramsChanged() {
     std::set<std::string> all = allPrograms();
     if (mw.otherBox.state == NSControlStateValueOn) {
@@ -347,6 +360,8 @@ void otherProgramsChanged() {
     applyLook();
     fillPrograms();
 }
+
+#pragma mark - Home and Only DX
 
 // Home: Settings → Your Station's grid, else the log's most used MY_GRIDSQUARE (`myGrids`: the
 // whole log's, so that the filters, the distance from home among them, can't move it).
@@ -375,8 +390,7 @@ static const std::map<int, std::vector<adif::RingRef>> &entityLand() {
     return land;
 }
 
-// Your DXCC entity, whose stations Only DX leaves out: the one whose land holds home (Your
-// Station's grid, else the log's MY_GRIDSQUARE), else your callsign's; 0 when neither says.
+// Worked out again only when home, your callsign or the country file changes.
 int homeEntity() {
     static std::string forHome, forCall;
     static size_t forCountries = 0;
@@ -391,20 +405,19 @@ int homeEntity() {
     return entity;
 }
 
-// Only DX: your own country's stations left out of the spots. DX Chase's at first ("" there).
 bool dxOnly() {
     return settings::mapSpotsDxOnly.get(workflow() == 2);
 }
 
-// The entity Only DX leaves out now: yours, while it is on and you haven't named the stations
-// (Who hears, or Stations spotted: those are shown whatever their country); 0 none.
 int dxOnlyEntity() { return dxOnly() && !settings::mapSpotsOnly.get() && settings::mapSpotsStations.get().empty() ? homeEntity() : 0; }
 
-// The Mode filter's choices: the common modes, then the log's and the spots' (as they are heard),
-// each once. Kept by title when it is still there.
+#pragma mark - The log read into the map
+
+// The log's modes, as refresh found them, for the Mode filter's choices (the spots' are added as they are heard).
 static std::set<std::string> gLogModes;
 void fillModeChoices() {
-    static const char *const kCommonModes[] = {"CW", "SSB", "FM", "AM", "FT8", "FT4", "RTTY", "PSK31", "JS8", "JT65", "JT9", "Q65", "MFSK", "OLIVIA", "SSTV", "DIGITALVOICE"};
+    static const char *const kCommonModes[] = {"CW", "SSB", "FM", "AM", "FT8", "FT4", "RTTY", "PSK31", "JS8", "JT65", "JT9", "Q65",
+                                               "MFSK", "OLIVIA", "SSTV", "DIGITALVOICE"};
     std::set<std::string> modes(gLogModes);
     for (const char *m : kCommonModes) modes.insert(m);
     for (const adif::Spot &sp : spotfeeds::spots().spots())
@@ -461,10 +474,12 @@ void refresh() {
             if (!sp.band.empty() && !sp.heardMe) {
                 std::string b = sp.band;
                 for (char &c : b) c = (char)tolower((unsigned char)c);
-                if (!std::any_of(bands.begin(), bands.end(), [&](const std::string &x) { return strcasecmp(x.c_str(), b.c_str()) == 0; })) bands.insert(b);
+                if (!std::any_of(bands.begin(), bands.end(), [&](const std::string &x) { return strcasecmp(x.c_str(), b.c_str()) == 0; }))
+                    bands.insert(b);
             }
         std::vector<std::string> bandChoices(bands.begin(), bands.end());
-        std::stable_sort(bandChoices.begin(), bandChoices.end(), [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
+        std::stable_sort(bandChoices.begin(), bandChoices.end(),
+                         [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
         fill(mw.band, @[ N(@"All bands") ], bandChoices);
         gLogModes = modes;
         fillModeChoices();
@@ -475,7 +490,8 @@ void refresh() {
         if (customDates) {
             [mw.dates selectItemAtIndex:4];
             auto shown = [](const std::string &d) { return d.size() == 8 ? d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2) : d; };
-            [mw.dates itemAtIndex:4].title = ADIFString(trf("{from} to {to}", {{"from", shown(settings::mapDateFrom.get())}, {"to", shown(settings::mapDateTo.get())}}));
+            [mw.dates itemAtIndex:4].title = ADIFString(trf("{from} to {to}", {{"from", shown(settings::mapDateFrom.get())},
+                                                                                {"to", shown(settings::mapDateTo.get())}}));
         }
         adif::MapFilter f;
         f.band = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
@@ -578,9 +594,10 @@ void refresh() {
             mw.summary += trp("{n} QSO without GRIDSQUARE isn't on the squares.", "{n} QSOs without GRIDSQUARE aren't on the squares.",
                               (long long)mw.data.withoutGrid) +
                           " ";
-        mw.summary += mw.data.unusedLatLon ? trf("{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).",
-                                                 {{"qsos", plural(located, "QSO")}, {"n", std::to_string(mw.data.unusedLatLon)}})
-                                           : trf("{qsos} with an exact place (Contacts).", {{"qsos", plural(located, "QSO")}});
+        mw.summary += mw.data.unusedLatLon
+                          ? trf("{qsos} with an exact place (Contacts; {n} LAT/LON not used: a placeholder, or far from the QSO's grid).",
+                                {{"qsos", plural(located, "QSO")}, {"n", std::to_string(mw.data.unusedLatLon)}})
+                          : trf("{qsos} with an exact place (Contacts).", {{"qsos", plural(located, "QSO")}});
         mw.chosen.clear();
         mw.chosenHit = ADIFMapHit();
         showContact(ADIFMapHit(), idleStatus());  // nothing chosen in the new data: the title and slots go too
@@ -593,7 +610,8 @@ void refresh() {
         mw.actions.needsLayout = YES;
         std::string call = settings::stationCall.get();
         {  // the status bar's log: the station, the log and its QSOs (the window's title says what this is)
-            NSString *line = ADIFString((call.empty() ? "" : call + "  \u00B7  ") + documentName() + "  \u00B7  " + plural(mw.data.qsos.size(), "QSO"));
+            NSString *line = ADIFString((call.empty() ? "" : call + "  \u00B7  ") + documentName() + "  \u00B7  " +
+                                        plural(mw.data.qsos.size(), "QSO"));
             mw.summaryLabel.stringValue = line;
             mw.summaryLabel.toolTip = line;
         }
@@ -623,7 +641,8 @@ void refresh() {
     }
 }
 
-// A QSO's record in the log (an index into data.qsos).
+#pragma mark - Going to a record
+
 void goToQso(size_t qi) {
     if (qi >= mw.data.qsos.size()) return;
     const adif::MapQso &q = mw.data.qsos[qi];
@@ -636,7 +655,6 @@ void goToQso(size_t qi) {
     if (q.group >= 0 && (size_t)q.group < r.model.groups.size()) goTo(h, adif::groupStart(r.model, r.model.groups[(size_t)q.group]), true);
 }
 
-// A problem in the list's Issues: the caret on it in the log.
 void goToIssue(size_t i) {
     if (i >= mw.issues.size()) return;
     if (buffer() != mw.buffer) {
@@ -647,15 +665,17 @@ void goToIssue(size_t i) {
     if (mw.issues[i].start < adifhost::text(h).size()) goTo(h, mw.issues[i].start, true);
 }
 
-bool mapShown() { return mw.host.shown; }  // none until it is first made
+#pragma mark - The window, through its host
+
+bool mapShown() { return mw.host.shown; }  // no host until it is first made
 
 void closeMap() {
     if (mapShown()) [mw.host hide];  // in the console, its frame closes
 }
 
-// In its own window, "Interactive Map", the log its subtitle (NSWindow.subtitle, 11.0; HIG Windows: the title names the window, the
-// subtitle adds context, here the log); in a console frame, which has no subtitle, "Interactive Map — {log}", the frame showing what
-// follows the panel's name. Through its host: the frame's too, which its window's title doesn't reach.
+// The log as its own window's subtitle (NSWindow.subtitle, macOS 11.0; HIG Windows: the title names the window, the subtitle adds
+// context); a console frame has no subtitle, so its title shows the log after the panel's name. Through its host, so that the
+// frame's title follows too, which its window's title doesn't reach.
 void showTitle() {
     if (!mw.host) return;
     NSString *log = ADIFString(documentName());
@@ -668,23 +688,22 @@ bool makeFirstResponder(NSResponder *responder) { return [mw.host makeFirstRespo
 
 static NSWindow *contentWindow() { return mw.host.contentWindow; }
 
-// Said by VoiceOver, posted with the window its content is in (Apple's example posts with the main window): in the console, the
-// console's, not its own, which is hidden; behind a tab, where its content is in none, its own.
+// Posted with the window its content is in, not the main window as Apple's example does: in the console, the console's, not its
+// own, which is hidden; behind a tab, where its content is in none, its own.
 void announce(NSString *said) {
     if (NSWindow *w = contentWindow() ?: mw.host.window)
         NSAccessibilityPostNotificationWithUserInfo(w, NSAccessibilityAnnouncementRequestedNotification,
-                                                    @{NSAccessibilityAnnouncementKey : said, NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
+                                                    @{NSAccessibilityAnnouncementKey : said,
+                                                      NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh)});
 }
 
-// Live Map...: the Map showing who is on the air now. DX Chase and POTA are Live already.
+#pragma mark - The calls Map.h declares
+
 void cmdLiveMap() {
     cmdMap();
     if (!live()) switchWorkflow(1);
 }
 
-// Start Logging's Map: Live, All spots of the last five minutes, plain DX (no POTA parks, no
-// activators at them: the toolbar's program menu brings them back), at 2.5× about the Home View
-// you set, or about where the map is (your station when that can't be told yet).
 void showForLogging() {
     if (!mw.host) return;
     if (workflow() != 1) switchWorkflow(1);
@@ -712,9 +731,6 @@ void showForLogging() {
 
 void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields)) { mw.spotHandler = handler; }
 
-
-// The list is out of the way while the Log Table is in the console with the Map, and back after (the saved
-// choice of showing it stays as it was).
 void setListSuppressed(bool on) {
     static bool wasShown = false;
     if (!mw.host || !mw.listPanel || on == gListSuppressed) return;
