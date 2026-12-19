@@ -607,6 +607,41 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **Worked Before's index behind an accessor.** *(From S18, S.)*
   - **Today:** `Tools/WorkedBefore.mm` reads the index's status fields directly, so the index cannot be file-private.
   - **Build:** a status accessor, then the index private to its file.
+- [ ] **Each service's daily limit.** *(R5a, S.)*
+  - **Today:** `src/core/adif_sync.h` holds each service's `perDay` (Club Log 1,000 a day, WRL 5,000), but Sync's bucket
+    counts only the shorter limits. Sync's batches make the daily ones hard to reach.
+  - **Decide:** whether Sync counts each service's sends per UTC day and holds the rest to the next, said in Sync
+    Activity.
+- [ ] **POTA's locations filter without POTA's park list.** *(R5a, S.)* Shown to the user today.
+  - **Today:** with the filter on, `placeMatches` in `adif_world.cpp` passes a QSO only through POTA's park list. Without
+    the list, or for a park missing from it, no QSO passes, even one whose log wrote "US-1234@US-WI".
+  - **Build:** read the location the log wrote when the list doesn't know the park.
+- [ ] **The local logbook's ADIF version.** *(R5a, S.)*
+  - **Today:** `exportAdif` in `adif_db.cpp` writes ADIF_VER 3.1.7 by hand; the core checks ADIF 3.1.8.
+  - **Build:** write the version the core checks, from one constant.
+- [ ] **Logbook errors with the database closed.** *(R5a, S.)* Shown to the user today.
+  - **Today:** `createLogbook` and `renameLogbook` say "a logbook needs a name" when the database is closed.
+  - **Build:** say that the database is closed.
+- [ ] **Spothole's status names the interval in use.** *(R5c, S.)* Shown to the user today.
+  - **Today:** `Services/Spots.mm` says "(every 2 minutes)" also when the Portable style or a slow connection asks
+    every 5.
+  - **Build:** the interval in use.
+- [ ] **Park outlines' download checks its last step.** *(R5c, S.)* Shown to the user today.
+  - **Today:** `finish()` in `Services/ParkOutlines.mm` doesn't check `std::rename`, so a failed rename reports success
+    and leaves a `.part` file.
+  - **Build:** check it and say the failure.
+- [ ] **Messages shown in English in every language.** *(R5a, R5c, S.)* Shown to the user today.
+  - **Today:** `sync::summary` (shown in Settings, Sync), park outlines' reasons, Uploads' "unexpected reply", Capture's
+    "Stopped." and its joined "N QSOs waiting" line, and ClubsOTA's reasons (which `Services/Spots.mm` compares as
+    English text) don't pass through the translations. `Tools/Imports.mm` calls `T()` on a string made at run time.
+  - **Build:** whole translatable sentences, as for T18; ClubsOTA's reasons as codes, not text.
+- [ ] **The active profile's page.** *(R5b, S.)*
+  - **Today:** `adif_settings.h` declares `qsoProfile` on no page, though Station & Profiles edits it and Settings'
+    search names it.
+  - **Decide:** whether it belongs to that page, and so to its Reset.
+- [ ] **Logos on Add Account's services.** *(R5b, S.)*
+  - **Today:** each service's card shows a symbol.
+  - **Decide:** whether to show each service's logo, where its terms allow.
 
 #### Tools
 
@@ -632,6 +667,25 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **Sync Activity's announcements.** *(From T19, S.)*
   - **Today:** Sync Activity's changes are shown but not said to VoiceOver.
   - **Build:** announce them as the tool panes do, at a rate that doesn't flood.
+- [ ] **Uploads says its errors.** *(R5c, S.)* Shown to the user today.
+  - **Today:** `Tools/Uploads.mm` drops errors in empty `catch (...)` blocks in its plan, finish, Copy ADIF and overview
+    refresh; `downloaded()` maps sites by number, anything unknown counting as eQSL.
+  - **Build:** each error said in the window's status line; sites mapped through the service table (with T23).
+- [ ] **Export Cabrillo's preview follows edits.** *(R5c, S.)* Shown to the user today.
+  - **Today:** Export Cabrillo has no part in `logtools::documentChanged`, so its preview keeps the log as it was; Export
+    CSV's follows.
+  - **Build:** join it.
+- [ ] **Enrich's source tooltip.** *(R5c, S.)* Shown to the user today.
+  - **Today:** a tooltip in `Tools/EnrichLogWindow.mm` names LoTW as a source Enrich reads, which it isn't; the window
+    compares the source with 0 and 1, not the `ADIFSource` names.
+  - **Build:** the tooltip names the sources Enrich reads; compare by name.
+- [ ] **TQSL named by its binary.** *(R5c, S.)*
+  - **Today:** a `tqslPath` naming TQSL's binary rather than its app (only a hand-edited ini does) counts as not
+    installed.
+  - **Build:** accept an executable file too.
+- [ ] **The upload family's last window.** *(R5c, S.)*
+  - **Today:** `Tools/Families.mm` keeps `uploadLast`, but nothing reads it.
+  - **Decide:** whether a command opens it, or the value goes.
 
 #### Other panels
 
@@ -655,6 +709,13 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **How often Activations & Spots says a failed fetch.** *(From P15, S.)*
   - **Today:** each failed fetch is said to VoiceOver; while offline that is every two minutes.
   - **Decide:** whether to say only failures after the user's own choice.
+- [ ] **A JS8Call script in Operating Aids.** *(R5a, S.)*
+  - **Today:** `adif_scripts.cpp` has JS8Call's mode group and its name, but no built-in script for it.
+  - **Decide:** write one, or leave JS8Call out of the scripts' mode groups.
+- [ ] **Why a clock once had no font or colour.** *(R5d, S.)*
+  - **Today:** `canDrawText` in `Panels/Clocks/Clocks.mm` guards against a nil font or colour, seen once; the cause
+    isn't known.
+  - **Build:** find where they're set without a value (a Debug assertion there), then drop the guard.
 
 #### Core
 
@@ -676,6 +737,14 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** 29 core files define their own `upper` and 24 their own `trim`, and they differ; the plugin writes ADIF
     dates for display by hand in places.
   - **Build:** one core header for text, and Foundation's `Strings` for the `NSString` ones.
+- [ ] **The lint's section citations.** *(R5a, S.)*
+  - **Today:** lint messages cite "§I.E", but ADIF 3.1.8's appendix headings stop at I.D; `adif_lint.cpp` says its
+    references are to ADIF 3.1.7.
+  - **Build:** check each citation against 3.1.8 and cite its sections.
+- [ ] **ClubsOTA's spot parser as the others.** *(R5a, S.)*
+  - **Today:** `parseClubsotaSpots` in `adif_spots.cpp` doesn't check its output pointer, and adds to and sorts the
+    list without clearing it first (its callers pass empty lists).
+  - **Build:** as every other parser.
 
 #### Tests and checks
 
@@ -696,3 +765,28 @@ the review's: S (a day or less), M (a few days), L (a week or more).
     only after another surface has built the General page); `SyncActivity.mm`'s local-file part waits a fixed time for
     Sync's first look; NewQso and Settings each fail one check in some subsets.
   - **Build:** each surface sets up what it needs, and Sync gives the harness a way to see its first look.
+- [ ] **Check messages without history.** *(R5a, R5d, S.)*
+  - **Today:** some check messages in `tests/adif_tests.cpp` and the harness name spike steps ("base40", "base42"),
+    retired words ("docked", "Monitor", "tool windows"), or the Map's toolbar buttons, which are gone
+    (`tests/harness/PanelTable.mm`).
+  - **Build:** reword them; the checks stay as they are.
+- [ ] **The tools' small faults.** *(R5a, S.)*
+  - **Today:** `tools/gen_map_overlays.py` and `tools/gen_world_outline.py` work only from the repository's root (the
+    other generators find it); `tools/pmtiles_dev.cpp`'s usage lists two of its four commands.
+  - **Build:** both find the root; the usage lists all four.
+
+#### Names and leftovers
+
+- [ ] **Names that read badly.** *(R5a to R5d, M.)*
+  - **Today:** the comments pass listed names left from retired words, or that say less than they do: `dockItemPanel`
+    and `LegacyPreset` in the core, `resetToolWindows` and `ws` in Windowing, a Settings page called a "category",
+    `openSettings` and `showSource:` taking negative numbers for pages, one-letter file-wide state (`m`, `s`, `r`), and
+    namespaces not named for their files (`syncengine`, `spotfeeds`, `adifupdates`, `tqslcert`, `settingsstatus`).
+    The full lists are in the spike's trail.
+  - **Build:** rename area by area. Stored keys, ids and command titles never change.
+- [ ] **Leftovers.** *(R5a to R5d, S.)*
+  - **Today:** functions and values nothing uses (among them `logtable::window()`,
+    `-[ADIFSettingsPage putInHeader:ofGroup:]`, `stationProfiles:`, the task pane's sheet branch, Applications' and
+    Capture's message counters); a `saveSettings()` straight after a setting's own save (ADIFLint.mm, NewQso.mm); page
+    methods in headers that no other file uses.
+  - **Build:** remove them, and make the page-only methods private.
