@@ -112,12 +112,15 @@ CIContext *nightContext() {
     [self.map drawPictureLayer:self.pictureLayer];
 }
 // AppKit's marks as well as the Map's: held while a gesture is under way, drawn at its end (but for its steps' surface, and the
-// marks at a pause).
+// marks at a pause). Hidden, none: a hidden layer that is marked is drawn all the same, its store made again (seen in Picture.mm's
+// check); showLayers marks it when it shows.
 - (void)setNeedsDisplay:(BOOL)flag {
+    if (flag && self.hidden) return;
     if (flag && self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
     [super setNeedsDisplay:flag];
 }
 - (void)setNeedsDisplayInRect:(NSRect)rect {
+    if (self.hidden) return;
     if (self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
     [super setNeedsDisplayInRect:rect];
 }
