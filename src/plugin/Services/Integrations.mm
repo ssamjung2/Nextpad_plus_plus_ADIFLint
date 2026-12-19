@@ -80,13 +80,18 @@ NSMutableDictionary<NSString *, NSArray<NSString *> *> *candidates() {
     return store;
 }
 
-// Test mode: an in-memory store instead of the Keychain, every integration starting with a TEST account.
+// Test mode: an in-memory store instead of the Keychain, every integration starting with a TEST account. Each also holds a second
+// account's credential, labelled TEST2, which no account uses until a test lists it in the accounts file: Settings can't add a second
+// account to an integration that has only one, and the tests need two to show which one a request signs in with.
 NSMutableDictionary<NSString *, NSArray<NSString *> *> *fakeStore() {
     static NSMutableDictionary *store;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         store = [NSMutableDictionary dictionary];
-        for (const Integration &in : ai::builtinCatalog().integrations) store[service(in, nil)] = @[ @"TEST", @"test" ];
+        for (const Integration &in : ai::builtinCatalog().integrations) {
+            store[service(in, nil)] = @[ @"TEST", @"test" ];
+            store[service(in, @"TEST2")] = @[ @"TEST2", @"test2" ];
+        }
     });
     return store;
 }

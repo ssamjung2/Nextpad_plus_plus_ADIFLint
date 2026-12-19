@@ -3,8 +3,8 @@
 
 // Uploads & Confirmations' checks: Settings' upload accounts; each service's upload, what it sends and keeps and what its status
 // line says; LoTW through a stand-in TQSL, checked first against TQSL's Station Locations and certificates; the overview per
-// service, with a Keychain that refuses; Awards; and the marks for replies that come after the log changed, in their own records or
-// named.
+// service, with a Keychain that refuses; Awards; the marks for replies that come after the log changed, in their own records or
+// named; and the account each upload goes as, never one switched off.
 //
 // Needs:    the log the log tools and Activations & Spots leave (it adds two QSOs to it).
 // Never:    the network (the lookup fixtures answer every service, each upload noted in their uploads.log), the real TQSL (a
@@ -905,6 +905,111 @@ void marks() {
     notify(NPPN_BUFFERACTIVATED);
     shown(was);
     [[NSFileManager defaultManager] removeItemAtPath:logPath error:nil];
+}
+
+#pragma mark - The account an upload goes as
+
+// An upload goes as the account its window and the overview name: the first of the service's accounts that is on, never one switched
+// off. Club Log, eQSL, HRDLog.net, World Radio League and HamQTH, each with its first account off: with no other, nothing goes; with a
+// second on (TEST2, whose credential the stand-in Keychain holds), each sends as the second, and nothing as the first. The accounts
+// file is written as a hand-edited one would be, then put back; the log is one of its own, put back after.
+void accountUsed() {
+    const std::string was = H.doc, wasPath = H.path;
+    NSString *logPath = [@(argv[2]) stringByAppendingPathComponent:@"uploads.log"];
+    NSString *accountsPath = [tmp stringByAppendingPathComponent:@"ADIFLint-integrations.json"];
+    NSData *accountsWere = [NSData dataWithContentsOfFile:accountsPath];
+    if (!NEED(accountsWere != nil, "Uploads, the account used: the accounts file is there to change")) return;
+    auto logText = [&] {
+        return std::string(([NSString stringWithContentsOfFile:logPath encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String);
+    };
+    auto count = [](const std::string &hay, const std::string &needle) {
+        size_t n = 0;
+        for (size_t p = hay.find(needle); p != std::string::npos; p = hay.find(needle, p + 1)) ++n;
+        return n;
+    };
+    auto status = [](NSWindow *w) { return std::string(labelWithLines(w.contentView, 4).UTF8String); };
+    auto shown = [&](const std::string &doc) {
+        int checked = gDocChecks;
+        H.doc = doc;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    struct Service {
+        NSString *integration;
+        const char *command, *title;
+        std::string first, second;  // its line in uploads.log as the first account sends it, and as TEST2 does
+        NSString *named;            // what its window's account line says of TEST2's ("" when it names no account)
+    };
+    const Service services[] = {
+        {@"clublog", "Upload to Club Log...", "Upload to Club Log", "CLUBLOG {", "CLUBLOG as TEST2 {", @""},
+        {@"eqsl", "Upload to eQSL...", "Upload to eQSL", "EQSL ADIF", "EQSL as TEST2 ADIF", @"TEST2 (saved in your Keychain)"},
+        {@"hrdlog", "Upload to HRDLog.net...", "Upload to HRDLog.net", "HRDLOG <", "HRDLOG as TEST2 <",
+         @"TEST2 (upload code saved in your Keychain)"},
+        {@"wrl", "Upload to World Radio League...", "Upload to World Radio League", "WRL START", "WRL as TEST2 START", @""},
+        {@"hamqth", "Upload to HamQTH...", "Upload to HamQTH", "HAMQTH POST", "HAMQTH as TEST2 POST", @"TEST2 (saved in your Keychain)"},
+    };
+    // The accounts file with each service's first account off, and with a second on when asked.
+    auto writeAccounts = [&](bool second) {
+        NSMutableDictionary *json = [NSJSONSerialization JSONObjectWithData:accountsWere options:NSJSONReadingMutableContainers error:nil];
+        NSMutableArray *list = [json isKindOfClass:NSDictionary.class] ? json[@"accounts"] : nil;
+        for (NSMutableDictionary *a in list)
+            for (const Service &s : services)
+                if ([a[@"integration"] isEqualToString:s.integration] && !a[@"label"]) a[@"enabled"] = @NO;
+        if (second)
+            for (const Service &s : services) [list addObject:@{@"integration" : s.integration, @"label" : @"TEST2", @"enabled" : @YES}];
+        NSData *d = json ? [NSJSONSerialization dataWithJSONObject:json options:NSJSONWritingPrettyPrinted error:nil] : nil;
+        return d && [d writeToFile:accountsPath atomically:YES];
+    };
+    // Each service's upload of the one QSO: what it wrote to uploads.log, and what its window named.
+    auto upload = [&](const Service &s, std::string *named) {
+        size_t from = logText().size();
+        run(s.command);
+        NSWindow *w = windowTitled(@(s.title));
+        if (!w) return std::string("(no window)");
+        if (named) *named = str(labelContaining(w.contentView, @"TEST2"));
+        [findButton(w.contentView, @"Upload 1 QSO") performClick:nil];
+        // Sending, or World Radio League's steps ("…"), until the run is over.
+        waitUntil([&] {
+            std::string st = status(w);
+            return !st.empty() && st.find("Sending") == std::string::npos && st.rfind("…") != st.size() - 3;
+        });
+        [w orderOut:nil];
+        std::string text = logText();
+        return text.size() > from ? text.substr(from) : std::string();
+    };
+    auto firstLine = [](const std::string &text) { return text.substr(0, text.find('\n')); };
+    // A log of one QSO no service has: each part has its own, so what one sent can't leave the next nothing to send.
+    auto oneQso = [&](const char *call) {
+        shown(std::string("accounts\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>") + call +
+              " <QSO_DATE:8>20261006 <TIME_ON:4>2330 <BAND:3>20m <MODE:3>SSB <STATION_CALLSIGN:4>KW9D <EOR>\n");
+    };
+    H.path = "/tmp/accounts.adi";
+    oneQso("W2XX");
+
+    // The first account off, and no other: nothing goes.
+    std::string sentAnyway;
+    if (NEED(writeAccounts(false), "Uploads, the account used: the accounts file written with the first accounts off"))
+        for (const Service &s : services)
+            if (std::string sent = upload(s, nullptr); !sent.empty()) sentAnyway += "\n  " + firstLine(sent);
+    CHECK(sentAnyway.empty(), "Uploads, each service's only account switched off: nothing sent (sent:%s)",
+          sentAnyway.empty() ? " none" : sentAnyway.c_str());
+
+    // A second account on: each sends as it, as its window says, and nothing as the first.
+    oneQso("W3XX");
+    std::string wrong;
+    if (NEED(writeAccounts(true), "Uploads, the account used: the accounts file written with a second account on"))
+        for (const Service &s : services) {
+            std::string named, sent = upload(s, &named);
+            bool asSecond = count(sent, s.second) >= 1 && count(sent, s.first) == 0 && named == str(s.named);
+            if (!asSecond)
+                wrong += "\n  " + str(s.integration) + " (its window: \"" + named + "\"): " + (sent.empty() ? "nothing sent" : firstLine(sent));
+        }
+    CHECK(wrong.empty(), "Uploads, the first account off and a second on: each upload goes as the second, which its window names, and "
+                         "none as the first (wrong:%s)", wrong.empty() ? " none" : wrong.c_str());
+
+    [accountsWere writeToFile:accountsPath atomically:YES];
+    H.path = wasPath;
+    shown(was);
 }
 
 }  // namespace uploads

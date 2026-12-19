@@ -161,6 +161,8 @@ namespace uploads {
 void uploads();
 /// The marks for replies that come later: in each record sent, found in the log as it is; none in another log; the rest named.
 void marks();
+/// The account an upload goes as: the one its window names, never one switched off.
+void accountUsed();
 }  // namespace uploads
 
 #pragma mark - Imports

@@ -41,8 +41,9 @@ typedef NS_ENUM(NSInteger, ADIFSource) {
 NSString *ADIFSourceName(ADIFSource source);
 /// Test mode: ADIFLINT_FAKE_LOOKUP_DIR is set (the harness sets it). Requests are then answered from the fixtures in that
 /// folder (the paths beside each function; <dir>/uploads.log notes what would have been sent), and credentials live in memory,
-/// not in the Keychain (every source starts with a "TEST" account). In Offline Mode the requests are refused as outside the
-/// tests.
+/// not in the Keychain (every source starts with a "TEST" account, and holds a "TEST2" one's credential for a test to list). An
+/// upload's line names the account it went as when that isn't the first (" as TEST2"). In Offline Mode the requests are refused as
+/// outside the tests.
 BOOL ADIFLookupFakeMode(void);
 
 /// A callbook lookup's answer: whether the call was found, the record's fields as the service names them, an error, and
@@ -50,7 +51,8 @@ BOOL ADIFLookupFakeMode(void);
 typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal);
 
 /// A callbook client (QRZ.com XML or HamQTH), one per Enrich run: keeps the session, signing in once for the lookups running
-/// at a time, and a cache of answers. Test mode: answers from <dir>/qrz/<CALL>.xml or <dir>/hamqth/<CALL>.xml.
+/// at a time (as the source's first usable account, integrations::usableLabel), and a cache of answers. Test mode: answers from
+/// <dir>/qrz/<CALL>.xml or <dir>/hamqth/<CALL>.xml.
 @interface ADIFCallbookClient : NSObject
 /// `agent` is the program's name the callbook is told (QRZ.com XML's agent=, HamQTH's prg=); the User-Agent header is the
 /// session's (Foundation/Network.h).
@@ -68,7 +70,9 @@ void ADIFFetchPotaSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *e
 
 #pragma mark - Uploads
 
-// Completion on the main queue.
+// Completion on the main queue. The saved credentials below are those of the account the windows and Sync check for: QRZ.com
+// Logbook's, the logbook account integrations::logbookLabel chooses; the others', the integration's first usable account
+// (integrations::usableLabel). Never an account switched off: with none usable, each fails at once, saying so.
 
 /// QRZ.com Logbook: one INSERT (with `replace`, its REPLACE option), with the API key of the logbook account for the ADI's
 /// STATION_CALLSIGN (else Your Station's). `reply` is the body ("RESULT=OK&LOGID=..."). Test mode: noted in uploads.log;
@@ -121,8 +125,8 @@ void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger stat
 // The catalog services without an ADIFSource, and HRDLog.net On Air. Completion on the main queue. adif_services.h and
 // adif_upload.h say what each documents. `message` is why it failed (nil on success).
 
-/// HRDLog.net On Air (adif::hrdlogOnAirBody): your frequency (Hz), mode and rig, with the saved callsign and upload code;
-/// `station` when the log's station callsign isn't the account's. Test mode: noted in uploads.log, without the code.
+/// HRDLog.net On Air (adif::hrdlogOnAirBody): your frequency (Hz), mode and rig, with the first usable account's callsign and
+/// upload code; `station` when the log's station callsign isn't the account's. Test mode: noted in uploads.log, without the code.
 void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message));
 /// ClubsOTA: a spot (adif::services::clubsotaSpotJson, POST /spots) with the saved token. Test mode: noted in uploads.log.
 void ADIFClubsotaSpot(NSString *json, void (^done)(BOOL ok, NSString *message));

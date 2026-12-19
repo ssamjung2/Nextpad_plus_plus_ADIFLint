@@ -80,22 +80,24 @@ static NSString *fakeNet() { return ADIFOffline() ? nil : fakeDir(); }
 
 // Integrations.h keeps them.
 
-// A source's account (nil label: its first): its saved username (an API key's "API key") and secret, or nil; during Test
-// Sign-In, the ones typed.
-static NSString *savedUser(ADIFSource source, NSString *label = nil) {
+// A source's account (nil or "" label: its first): its saved username (an API key's "API key") and secret, or nil; during Test
+// Sign-In, the ones typed. No default label: each caller names the account it means.
+static NSString *savedUser(ADIFSource source, NSString *label) {
     const integrations::Integration *in = entry(source);
     return in ? integrations::savedUser(*in, label) : nil;
 }
 
-static NSString *savedSecret(ADIFSource source, NSString *label = nil) {
+static NSString *savedSecret(ADIFSource source, NSString *label) {
     const integrations::Integration *in = entry(source);
     return in ? integrations::savedSecret(*in, label) : nil;
 }
 
-// The source has an account its code can use (integrations::usableLabel).
-static BOOL hasAccount(ADIFSource source) {
+// The label of the account a request signs in with when no log or station profile chooses one: the one the gates check before they
+// offer it (integrations::usableLabel, the first that is on and has its credential), so that a request never goes as an account switched
+// off, nor as another than the window names. "" for the first account; nil when none can be used.
+static NSString *usableLabel(ADIFSource source) {
     const integrations::Integration *in = entry(source);
-    return in && integrations::usableLabel(in->id) != nil;
+    return in ? integrations::usableLabel(in->id) : nil;
 }
 
 // The account a log with this callsign uses (QRZ.com Logbook, LoTW): integrations::logbookLabel.
@@ -225,10 +227,11 @@ static NSString *noteQrzRefused() {
     return qrzRefusedMessage(until);
 }
 
-// Sign in to a callbook. Completion: the session key, or an error; `notice`
-// carries a message the service wants shown (QRZ <Message>, non-subscriber).
-static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSString *session, NSString *notice, NSString *error)) {
-    NSString *user = savedUser(source), *pass = savedSecret(source);
+// Sign in to a callbook as the account `label` names ("" the first; nil none, so it fails saying so). Completion: the session key,
+// or an error; `notice` carries a message the service wants shown (QRZ <Message>, non-subscriber).
+static void callbookLogin(ADIFSource source, NSString *label, NSString *agent,
+                          void (^done)(NSString *session, NSString *notice, NSString *error)) {
+    NSString *user = label ? savedUser(source, label) : nil, *pass = label ? savedSecret(source, label) : nil;
     if (!user.length || !pass.length) {
         dispatch_async(dispatch_get_main_queue(), ^{
             done(nil, nil, [NSString stringWithFormat:T(@"No %@ account. Add one in Settings."), ADIFSourceName(source)]);
@@ -368,7 +371,7 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
         }];
         if (_signingIn) return;
         _signingIn = YES;
-        callbookLogin(_source, _agent, ^(NSString *session, NSString *notice, NSString *error) {
+        callbookLogin(_source, usableLabel(_source), _agent, ^(NSString *session, NSString *notice, NSString *error) {
             self->_signingIn = NO;
             if (!error) {
                 self->_session = session;
@@ -401,7 +404,7 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
         return;
     }
     if (NSString *dir = fakeNet()) {
-        if (!savedUser(_source)) {  // tests can remove the account to check the message
+        if (!usableLabel(_source)) {  // tests can remove the account to check the message
             dispatch_async(dispatch_get_main_queue(), ^{
                 done(NO, std::map<std::string, std::string>(),
                      [NSString stringWithFormat:T(@"No %@ account. Add one in Settings."), ADIFSourceName(self->_source)], YES);
@@ -423,8 +426,9 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
 
 #pragma mark - LoTW
 
+// `label`: the account logbookLabel chose; nil, none (never the first account in its place, which may be off).
 static NSURL *lotwURL(NSString *query, NSString *label) {
-    NSString *user = savedUser(ADIFSourceLoTW, label), *pass = savedSecret(ADIFSourceLoTW, label);
+    NSString *user = label ? savedUser(ADIFSourceLoTW, label) : nil, *pass = label ? savedSecret(ADIFSourceLoTW, label) : nil;
     if (!user.length || !pass.length) return nil;
     // The LoTW API takes the login as query parameters (over HTTPS); that is its documented form.
     return [NSURL URLWithString:[NSString stringWithFormat:@"%@?login=%@&password=%@&%@", kLotwBase, encode(user), encode(pass), query]];
@@ -447,7 +451,7 @@ static void lotwDownload(NSString *from, NSString *to, void (^done)(NSString *ad
     NSString *const kBadLogin = T(@"LoTW did not return a report. Check your LoTW username and password in Settings.");
     NSString *label = logbookLabel(ADIFSourceLoTW, yourCall());  // the LoTW account for Your Station's log
     if (NSString *dir = fakeNet()) {
-        NSData *body = savedUser(ADIFSourceLoTW, label)
+        NSData *body = label && savedUser(ADIFSourceLoTW, label)
                            ? [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"lotw/lotwreport.adi"]]
                            : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -478,7 +482,7 @@ static void lotwDownload(NSString *from, NSString *to, void (^done)(NSString *ad
 
 #pragma mark - Sign-in tests
 
-static void wrlRequest(NSString *method, NSString *path, NSData *json,
+static void wrlRequest(NSString *key, NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error));
 static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message));
 static NSString *fakeText(NSString *relative);
@@ -549,7 +553,7 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
             dispatch_async(dispatch_get_main_queue(), ^{ handle(data, 0, data ? nil : @"bad test data"); });
             return;
         }
-        wrlRequest(@"GET", @"/v1/me", nil, handle);
+        wrlRequest(savedSecret(source, label), @"GET", @"/v1/me", nil, handle);
         return;
     }
     if (!canTest(source)) {
@@ -576,8 +580,9 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
         });
         return;
     }
-    // agent: "the product name and version of the client program" (QRZ XML spec 1.34), as the lookups send it.
-    callbookLogin(source, @"ADIFLint-" ADIFLINT_VERSION, ^(NSString *session, NSString *notice, NSString *error) {
+    // agent: "the product name and version of the client program" (QRZ XML spec 1.34), as the lookups send it. It signs in as the
+    // account under test, usable yet or not: its typed credentials stand in for the saved ones.
+    callbookLogin(source, label ?: @"", @"ADIFLint-" ADIFLINT_VERSION, ^(NSString *session, NSString *notice, NSString *error) {
         if (error) done(NO, error);
         else done(YES, notice.length ? [T(@"Signed in.") stringByAppendingFormat:@" %@", notice] : T(@"Signed in."));
     });
@@ -686,6 +691,10 @@ static void fakeUploadLog(NSString *line) {
     [h closeFile];
 }
 
+// Test mode: who a request went as, in its line, when it isn't the integration's first account (" as K1ABC", its label; never a
+// secret), so the tests can tell which account signed it.
+static NSString *fakeAs(NSString *label) { return label.length ? [@" as " stringByAppendingString:label] : @""; }
+
 // Send and hand back the status, body and headers whatever the status (Club Log explains its 403 and 400 in the body).
 static void httpExchangeHeaders(NSURLRequest *request, void (^done)(NSInteger status, NSData *body, NSDictionary *headers, NSString *error)) {
     if (ADIFOffline()) {
@@ -784,14 +793,15 @@ static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *messag
 }
 
 void ADIFClubLogBatch(NSString *json, void (^done)(NSInteger status, NSString *body, long long retryAfter, NSString *error)) {
-    NSString *token = savedSecret(ADIFSourceClubLog);
+    NSString *label = usableLabel(ADIFSourceClubLog);
+    NSString *token = label ? savedSecret(ADIFSourceClubLog, label) : nil;
     if (!token.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, 0, T(@"No Club Log token yet. Add it in Settings.")); });
         return;
     }
     if (fakeNet()) {
         // Club Log's answer as its pages describe it: each QSO created with an id, or a duplicate (a CALL of DUPE).
-        fakeUploadLog([@"CLUBLOG " stringByAppendingString:json]);
+        fakeUploadLog([NSString stringWithFormat:@"CLUBLOG%@ %@", fakeAs(label), json]);
         NSDictionary *sent = [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
         NSMutableArray *results = [NSMutableArray array];
         static long long qsoid = 80000;
@@ -814,13 +824,14 @@ void ADIFClubLogBatch(NSString *json, void (^done)(NSInteger status, NSString *b
 }
 
 void ADIFEqslUpload(NSString *adiFile, NSString *fileName, void (^done)(NSString *reply, NSString *error)) {
-    NSString *user = savedUser(ADIFSourceEQSL), *password = savedSecret(ADIFSourceEQSL);
+    NSString *label = usableLabel(ADIFSourceEQSL);
+    NSString *user = label ? savedUser(ADIFSourceEQSL, label) : nil, *password = label ? savedSecret(ADIFSourceEQSL, label) : nil;
     if (!user.length || !password.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No eQSL account yet. Add it in Settings.")); });
         return;
     }
     if (fakeNet()) {
-        fakeUploadLog([@"EQSL " stringByAppendingString:adiFile]);
+        fakeUploadLog([NSString stringWithFormat:@"EQSL%@ %@", fakeAs(label), adiFile]);
         NSString *reply = [adiFile containsString:@"<CALL:4>DUPE"]
                               ? @"Result: 0 out of 1 records added<BR>Warning: Y=2026 M=10 D=06 DUPE Bad record: Duplicate<BR>"
                               : @"<!-- Reply form eQSL.cc ADIF Real-time Interface -->Result: 1 out of 1 records added<BR>";
@@ -840,7 +851,10 @@ void ADIFEqslUpload(NSString *adiFile, NSString *fileName, void (^done)(NSString
 
 #pragma mark - TQSL passwords and passphrases
 
-NSString *ADIFTqslPassword(void) { return hasAccount(ADIFSourceTqsl) ? savedSecret(ADIFSourceTqsl) : nil; }
+NSString *ADIFTqslPassword(void) {
+    NSString *label = usableLabel(ADIFSourceTqsl);
+    return label ? savedSecret(ADIFSourceTqsl, label) : nil;
+}
 
 // One Keychain item per certificate callsign: the service names the use, the account the callsign.
 static NSString *const kTqslPassphraseService = @"ADIF Lint: TQSL certificate passphrase";
@@ -1004,7 +1018,8 @@ static BOOL fakeWrl(NSString *name, NSInteger *status, NSData **body, long long 
 static NSString *const kHrdlogNewEntry = @"https://robot.hrdlog.net/NewEntry.aspx";
 
 void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error)) {
-    NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
+    NSString *label = usableLabel(ADIFSourceHRDLog);
+    NSString *call = label ? savedUser(ADIFSourceHRDLog, label) : nil, *code = label ? savedSecret(ADIFSourceHRDLog, label) : nil;
     if (!call.length || !code.length) {
         dispatch_async(dispatch_get_main_queue(), ^{
             done(adif::HrdlogReply(), T(@"No HRDLog.net callsign and upload code yet. Add them in Settings."));
@@ -1012,7 +1027,8 @@ void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::Hrdlo
         return;
     }
     if (fakeNet()) {
-        fakeUploadLog(key.length ? [NSString stringWithFormat:@"HRDLOG UPDATE %@ %@", key, adi] : [@"HRDLOG " stringByAppendingString:adi]);
+        fakeUploadLog(key.length ? [NSString stringWithFormat:@"HRDLOG%@ UPDATE %@ %@", fakeAs(label), key, adi]
+                                 : [NSString stringWithFormat:@"HRDLOG%@ %@", fakeAs(label), adi]);
         NSString *xml = [NSString
             stringWithFormat:@"<?xml version=\"1.0\"?><HRDLOG xmlns=\"http://xml.hrdlog.com\"><NewEntry><%@>%d</%@></NewEntry></HRDLOG>",
                              key.length ? @"update" : @"insert", [adi containsString:@"<CALL:4>DUPE"] ? 0 : 1,
@@ -1038,6 +1054,7 @@ void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::Hrdlo
 static NSString *const kHamqthApi = @"https://www.hamqth.com/api/v2/";
 static NSString *hamqthToken;  // kept until it runs out (expiresIn, an hour when not given), as HamQTH asks
 static NSDate *hamqthTokenUntil;
+static NSString *hamqthTokenAccount;  // the account it was signed in as (label and callsign): another account signs in again
 
 // The problem's detail (RFC 7807 JSON), or "".
 static NSString *problemDetail(NSData *body) {
@@ -1048,20 +1065,26 @@ static NSString *problemDetail(NSData *body) {
     return [[d substringToIndex:[d rangeOfComposedCharacterSequenceAtIndex:300].location] stringByAppendingString:@"…"];  // between letters
 }
 
-static void hamqthLogin(void (^done)(NSString *token, NSString *error)) {
-    if (hamqthToken && [hamqthTokenUntil timeIntervalSinceNow] > 60) {
-        done(hamqthToken, nil);
+// The token of the account the gates chose (usableLabel), and its label: one kept for another account (switched off since, or
+// another made first) isn't used.
+static void hamqthLogin(void (^done)(NSString *token, NSString *label, NSString *error)) {
+    NSString *label = usableLabel(ADIFSourceHamQTH);
+    NSString *call = label ? savedUser(ADIFSourceHamQTH, label) : nil;
+    NSString *account = call ? [NSString stringWithFormat:@"%@\n%@", label, call] : nil;
+    if (hamqthToken && account && [hamqthTokenAccount isEqualToString:account] && [hamqthTokenUntil timeIntervalSinceNow] > 60) {
+        done(hamqthToken, label, nil);
         return;
     }
-    NSString *call = savedUser(ADIFSourceHamQTH), *password = savedSecret(ADIFSourceHamQTH);
+    NSString *password = call ? savedSecret(ADIFSourceHamQTH, label) : nil;
     if (!call.length || !password.length) {
-        done(nil, T(@"No HamQTH account yet. Add it in Settings."));
+        done(nil, nil, T(@"No HamQTH account yet. Add it in Settings."));
         return;
     }
     if (fakeNet()) {
         hamqthToken = @"fake";
         hamqthTokenUntil = [NSDate dateWithTimeIntervalSinceNow:3600];
-        done(hamqthToken, nil);
+        hamqthTokenAccount = account;
+        done(hamqthToken, label, nil);
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[kHamqthApi stringByAppendingString:@"login"]]];
@@ -1070,7 +1093,7 @@ static void hamqthLogin(void (^done)(NSString *token, NSString *error)) {
     r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"callsign" : call, @"password" : password} options:0 error:nil];
     httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
         if (error) {
-            done(nil, [@"HamQTH: " stringByAppendingString:error]);
+            done(nil, nil, [@"HamQTH: " stringByAppendingString:error]);
             return;
         }
         id obj = status == 200 && body ? [NSJSONSerialization JSONObjectWithData:body options:0 error:nil] : nil;
@@ -1078,16 +1101,18 @@ static void hamqthLogin(void (^done)(NSString *token, NSString *error)) {
         if ([token isKindOfClass:NSString.class] && [token length]) {
             hamqthToken = token;
             hamqthTokenUntil = [NSDate dateWithTimeIntervalSinceNow:[expires isKindOfClass:NSNumber.class] ? [expires doubleValue] : 3600];
-            done(token, nil);
+            hamqthTokenAccount = account;
+            done(token, label, nil);
             return;
         }
         long long retry = 0;
         for (NSString *h in headers)
             if ([h caseInsensitiveCompare:@"Retry-After"] == NSOrderedSame) retry = [headers[h] longLongValue];
-        done(nil, status == 401   ? T(@"HamQTH did not accept the callsign and password: check them in Settings.")
-                  : status == 429 ? TF(@"HamQTH refuses sign-in for a while after wrong passwords: try again in {seconds} seconds.",
-                                      @{@"seconds" : @(retry)})
-                                  : [NSString stringWithFormat:T(@"HTTP %ld from HamQTH"), (long)status]);
+        done(nil, nil,
+             status == 401   ? T(@"HamQTH did not accept the callsign and password: check them in Settings.")
+             : status == 429 ? TF(@"HamQTH refuses sign-in for a while after wrong passwords: try again in {seconds} seconds.",
+                                 @{@"seconds" : @(retry)})
+                             : [NSString stringWithFormat:T(@"HTTP %ld from HamQTH"), (long)status]);
     });
 }
 
@@ -1095,14 +1120,14 @@ void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger stat
     __block BOOL retried = NO;
     __block void (^attempt)(void);
     attempt = ^{
-        hamqthLogin(^(NSString *token, NSString *error) {
+        hamqthLogin(^(NSString *token, NSString *label, NSString *error) {
             if (error) {
                 done(0, nil, error);
                 attempt = nil;
                 return;
             }
             if (fakeNet()) {
-                fakeUploadLog([NSString stringWithFormat:@"HAMQTH %@ %@", replace ? @"PUT" : @"POST", json]);
+                fakeUploadLog([NSString stringWithFormat:@"HAMQTH%@ %@ %@", fakeAs(label), replace ? @"PUT" : @"POST", json]);
                 NSInteger status = [json containsString:@"\"call\":\"DUPE\""] && !replace ? 409 : replace ? 200 : 201;
                 dispatch_async(dispatch_get_main_queue(), ^{ done(status, status == 409 ? @"The QSO is in the log already." : @"", nil); });
                 attempt = nil;
@@ -1138,9 +1163,9 @@ void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger stat
 static NSString *fakeWrlFile;  // test mode: the last file sent, for the import's counts
 static int fakeWrlPolls;
 
-static void wrlRequest(NSString *method, NSString *path, NSData *json,
+// A request signed with `key`: the account under test's in Test Sign-In, else the one the gates chose (usableLabel).
+static void wrlRequest(NSString *key, NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error)) {
-    NSString *key = savedSecret(ADIFSourceWRL);
     if (!key.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, 0, T(@"No World Radio League API key yet. Add it in Settings.")); });
         return;
@@ -1168,8 +1193,11 @@ void ADIFWrlStartImport(void (^done)(const adif::WrlImport &imp, NSString *error
         if (!error && (imp.id.empty() || imp.uploadUrl.empty())) error = T(@"World Radio League gave no import or upload address.");
         done(imp, error);
     };
-    if (fakeNet() && savedSecret(ADIFSourceWRL).length) {
-        fakeUploadLog([@"WRL START " stringByAppendingString:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]]);
+    NSString *label = usableLabel(ADIFSourceWRL);
+    NSString *key = label ? savedSecret(ADIFSourceWRL, label) : nil;
+    if (fakeNet() && key.length) {
+        NSString *sent = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+        fakeUploadLog([NSString stringWithFormat:@"WRL%@ START %@", fakeAs(label), sent]);
         NSInteger status;
         NSData *body;
         long long retry;
@@ -1183,7 +1211,7 @@ void ADIFWrlStartImport(void (^done)(const adif::WrlImport &imp, NSString *error
         dispatch_async(dispatch_get_main_queue(), ^{ wrlReply(status, body, retry, nil, handle); });
         return;
     }
-    wrlRequest(@"POST", @"/v1/imports", json, handle);
+    wrlRequest(key, @"POST", @"/v1/imports", json, handle);
 }
 
 static void wrlPut(NSURL *url, NSData *file, int tries, void (^done)(NSString *error)) {
@@ -1230,7 +1258,9 @@ void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport 
     void (^handle)(NSDictionary *, long long, NSString *) = ^(NSDictionary *data, long long retryAfter, NSString *error) {
         done(data ? wrlImportFrom(data) : adif::WrlImport(), retryAfter, error);
     };
-    if (fakeNet() && savedSecret(ADIFSourceWRL).length) {
+    NSString *label = usableLabel(ADIFSourceWRL);
+    NSString *key = label ? savedSecret(ADIFSourceWRL, label) : nil;
+    if (fakeNet() && key.length) {
         NSInteger status;
         NSData *body;
         long long retry;
@@ -1253,7 +1283,7 @@ void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport 
         dispatch_async(dispatch_get_main_queue(), ^{ wrlReply(status, body, retry, nil, handle); });
         return;
     }
-    wrlRequest(@"GET", [@"/v1/imports/" stringByAppendingString:importId], nil, handle);
+    wrlRequest(key, @"GET", [@"/v1/imports/" stringByAppendingString:importId], nil, handle);
 }
 
 #pragma mark - Imports: your QSOs from the sites
@@ -1344,7 +1374,8 @@ static void eqslDownload(NSString *from, NSString *to, void (^done)(NSString *ad
         dispatch_async(dispatch_get_main_queue(), ^{ done(adif, adif ? nil : @"no test InBox"); });
         return;
     }
-    NSString *user = savedUser(ADIFSourceEQSL), *password = savedSecret(ADIFSourceEQSL);
+    NSString *label = usableLabel(ADIFSourceEQSL);
+    NSString *user = label ? savedUser(ADIFSourceEQSL, label) : nil, *password = label ? savedSecret(ADIFSourceEQSL, label) : nil;
     if (!user.length || !password.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, T(@"No eQSL account yet. Add it in Settings.")); });
         return;
@@ -1636,7 +1667,7 @@ static NSString *const kHrdlogOnAir = @"https://robot.hrdlog.net/OnAir.aspx";
 static NSString *qrzcqAgent() { return [NSString stringWithFormat:@"ADIFLint/%s", ADIFLINT_VERSION]; }
 
 // An account's saved secret (the token or key), or nil; during Test Sign-In, the one typed.
-static NSString *secretOf(const char *id, NSString *label = nil) {
+static NSString *secretOf(const char *id, NSString *label) {
     const integrations::Integration *in = integrations::find(id);
     return in ? integrations::savedSecret(*in, label) : nil;
 }
@@ -1780,8 +1811,9 @@ static void testOpenHamClock(NSString *label, void (^done)(BOOL ok, NSString *me
 #pragma mark - Spots and the QSO you log
 
 void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message)) {
-    NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
-    if (!call.length || !code.length || !hasAccount(ADIFSourceHRDLog)) {
+    NSString *label = usableLabel(ADIFSourceHRDLog);
+    NSString *call = label ? savedUser(ADIFSourceHRDLog, label) : nil, *code = label ? savedSecret(ADIFSourceHRDLog, label) : nil;
+    if (!call.length || !code.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(NO, T(@"No HRDLog.net callsign and upload code yet. Add them in Settings.")); });
         return;
     }
@@ -2266,8 +2298,8 @@ void ADIFPotaProfileGet(NSString *call, void (^done)(NSInteger status, NSString 
 }
 
 void ADIFLotwDxccCredits(void (^done)(NSInteger status, NSString *body, NSString *error)) {
-    NSString *label = logbookLabel(ADIFSourceLoTW, yourCall());  // the LoTW account for Your Station's log
-    NSString *user = savedUser(ADIFSourceLoTW, label), *pass = savedSecret(ADIFSourceLoTW, label);
+    NSString *label = logbookLabel(ADIFSourceLoTW, yourCall());  // the LoTW account for Your Station's log; nil, none usable
+    NSString *user = label ? savedUser(ADIFSourceLoTW, label) : nil, *pass = label ? savedSecret(ADIFSourceLoTW, label) : nil;
     if (!user.length || !pass.length) {
         dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"No LoTW account. Add one in Settings.")); });
         return;

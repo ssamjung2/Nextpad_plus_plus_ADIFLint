@@ -86,8 +86,11 @@ NSString *accountLine(adif::ImportSite s) {
     if (!in || !integrations::usableLabel(in->id))
         return [NSString stringWithFormat:T(@"No %@ account yet: add it in Settings."), ADIFSourceName(src)];
     if (s == adif::ImportSite::QRZLogbook) return T(@"QRZ.com Logbook API key saved in your Keychain");
-    // Its first account's name; the service's when only accounts labelled by a log's callsign are saved.
-    return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), integrations::savedUser(*in, nil) ?: ADIFSourceName(src)];
+    // The name of the account the download signs in with (Services/Lookup.mm): LoTW's for Your Station's log, eQSL's first usable one.
+    NSString *label = s == adif::ImportSite::LoTW ? integrations::logbookLabel(*in, ADIFString(settings::stationCall.get()))
+                                                  : integrations::usableLabel(in->id);
+    NSString *user = label ? integrations::savedUser(*in, label) : nil;
+    return [NSString stringWithFormat:T(@"%@ (saved in your Keychain)"), user ?: ADIFSourceName(src)];
 }
 
 #pragma mark - The plan

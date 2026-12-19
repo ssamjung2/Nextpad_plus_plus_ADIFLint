@@ -160,6 +160,7 @@ const std::vector<Mode> &modes() {
         {"EnrichLog", "stale", enrichlog::stale, {}},
         {"Imports", "stale", imports::stale, {"Settings.accounts"}},
         {"Uploads", "marks", uploads::marks, {"Settings.accounts"}},
+        {"Uploads", "accountUsed", uploads::accountUsed, {"Settings.accounts"}},
         {"LogTools", "windows", logtools::windows, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"WindowFrames", "identifiers", windowframes::identifiers, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"Shell", "exports", shell::exports, {}},

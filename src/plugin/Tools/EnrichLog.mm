@@ -62,11 +62,11 @@ static bool enrichVisible() { return gEnrich.panel && gEnrich.panel.window.visib
 // Any source but a callbook describes each QSO (the country data, from its call's prefix); a callbook gives a station's home.
 static bool perQsoSource(ADIFSource s) { return s != ADIFSourceQRZ && s != ADIFSourceHamQTH; }
 
-// The source's account as Enrich names it: its first account's username, when it or another of its accounts can be used; else nil.
+// The source's account as Enrich names it: the username of the account its lookups sign in with (integrations::usableUser, as the
+// callbook client's sign-in), or nil when none can be used.
 static NSString *enrichAccount(ADIFSource src) {
     const integrations::Integration *in = integrations::forLegacySource((int)src);
-    NSString *user = in ? integrations::savedUser(*in, nil) : nil;
-    return user && integrations::usableLabel(in->id) ? user : nil;
+    return in ? integrations::usableUser(in->id) : nil;
 }
 
 static void enrichUpdateAccount() {
