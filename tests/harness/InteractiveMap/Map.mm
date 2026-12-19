@@ -667,18 +667,33 @@ void opening() {
               back, again, badge.hidden);
         click(fn31);
     }
-    {  // the row's own menu: Zoom to It zooms to the QSO, where a double-click goes to its record
-        [qsoList selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    {  // a Recent row's own menu: Zoom to It zooms to the QSO, where a double-click goes to its record (a Selected row, already
+       // chosen on the map, has no Center or Zoom to It)
+        NSSegmentedControl *kinds = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+        const NSInteger kindWas = kinds.selectedSegment;
+        kinds.selectedSegment = 4;  // Recent
+        [kinds sendAction:kinds.action to:kinds.target];
+        pump(0.2);
+        NSInteger k1ab = -1;
+        for (NSInteger row = 0; row < [qsoList.dataSource numberOfRowsInTableView:qsoList]; ++row)
+            if ([cell(qsoList, row, @"call") isEqualToString:@"K1AB"]) k1ab = row;
+        NSInteger zoomItem = -1;
         NSMenu *rowMenu = qsoList.menu;
-        [rowMenu.delegate menuNeedsUpdate:rowMenu];
-        NSInteger zoomItem = [rowMenu indexOfItemWithTitle:@"Zoom to It"];
+        if (k1ab >= 0) {
+            [qsoList selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)k1ab] byExtendingSelection:NO];
+            [rowMenu.delegate menuNeedsUpdate:rowMenu];
+            zoomItem = [rowMenu indexOfItemWithTitle:@"Zoom to It"];
+        }
         const std::string zoomWas = zoomShown();
         H.pos = 0;
         if (zoomItem >= 0) [rowMenu performActionForItemAtIndex:zoomItem];
         pump(0.2);
-        CHECK(zoomItem >= 0 && H.pos == 0 && std::atof(zoomShown().c_str()) > std::atof(zoomWas.c_str()),
-              "Zoom to It on a QSO's row zooms to it (%s to %s) and stays on the map (record at %ld)", zoomWas.c_str(), zoomShown().c_str(),
-              (long)H.pos);
+        CHECK(k1ab >= 0 && zoomItem >= 0 && H.pos == 0 && std::atof(zoomShown().c_str()) > std::atof(zoomWas.c_str()),
+              "Zoom to It on K1AB's Recent row (%ld, item %ld) zooms to it (%s to %s) and stays on the map (record at %ld)", (long)k1ab,
+              (long)zoomItem, zoomWas.c_str(), zoomShown().c_str(), (long)H.pos);
+        kinds.selectedSegment = kindWas;
+        [kinds sendAction:kinds.action to:kinds.target];
+        pump(0.2);
     }
     [findButton(mapw.contentView, @"World") performClick:nil];
     [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(12.43, 41.90), 0)];  // 1A's centre in the test country file
