@@ -413,6 +413,15 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Today:** `lang_layout` checks the windows for clipped or overlapping text in five languages; appearance snapshots cover the dark appearance (docs/WINDOWING_ARCHITECTURE.md, gap G16).
   - **Constraint:** Night Mode uses red shades only, so no verdict or mark may be told by hue alone.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Appearances and languages.
+- [ ] The QSO panel called by its name in every window. *(Added 2026-12-19.)*
+  - **Today:** shown to the user today: the panel New QSO became the QSO panel, but about 55 window texts still name it New
+    QSO: Settings' Applications ("New QSO follows the radio"), Your Station, Profiles, Spot Sources and Accounts pages, the
+    Map's selected panel, Activations & Spots ("Use in New QSO"), Operating Aids, QSO Fields ("In the New QSO window", "Add
+    to New QSO"), the Static Map, Start Activation, Sync, and the operating layouts' descriptions (`adif_layout.cpp`). The
+    command **New QSO...** keeps its title (command titles never change); these texts name the panel. Console Layout
+    Options' **Reset Tool Windows** and its tip use the retired "tool window" (the windows are task windows).
+  - **Build:** reword each with its translations, then the guide and the README where they quote them. The full list is in
+    the spike's trail (`review/r6-b-report.md`).
 - [ ] Every text in the five languages. *(Added 2026-12-19.)*
   - **Today:** each language table has 3,493 of the 4,265 texts in the sources (81%); the other 772 show in English. Most
     are texts added since the tables were drafted in October 2026. All of them were drafted by Claude and wait for a native
