@@ -83,9 +83,10 @@ const Command kCommands[] = {
     {@"map.command.spaceweather", N(@"Space Weather…"), nil, kMenuBar, nullptr, nullptr, [] { forward(); showSolarPopover(); }},
     {@"map.command.alerts", N(@"Watch List Alerts"), nil, kMenuBar, nullptr, nullptr, nullptr, fillBellMenu},
     {},
-    {@"map.command.toolbar", N(@"Show Toolbar"), N(@"Hide Toolbar"), kMenuBar, [] { return ownToolbar() != nil; },
-     [] { return ownToolbar().visible; }, [] { [mw.host.window toggleToolbarShown:nil]; }},
-    {@"map.command.customizetoolbar", N(@"Customize Toolbar…"), nil, kMenuBar, [] { return ownToolbar().allowsUserCustomization; }, nullptr,
+    {@"map.command.toolbar", N(@"Show Toolbar"), N(@"Hide Toolbar"), kMenuBar, []() -> bool { return ownToolbar() != nil; },
+     []() -> bool { return ownToolbar().visible; }, [] { [mw.host.window toggleToolbarShown:nil]; }},
+    {@"map.command.customizetoolbar", N(@"Customize Toolbar…"), nil, kMenuBar,
+     []() -> bool { return ownToolbar().allowsUserCustomization; }, nullptr,
      [] {
          forward();
          [mw.host.window runToolbarCustomizationPalette:nil];
