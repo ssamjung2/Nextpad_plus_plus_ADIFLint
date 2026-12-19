@@ -4,10 +4,13 @@ Status: **accepted direction** (2026-10-31). Phases A to G are built (2026-10-31
 Progress). Decisions 1 to 5 are made, and 6 to 12 (2026-11-18); 13 to 17 are proposals, 13 to 16 the basis
 of Phase H (see Decisions to make). Re-checked on
 2026-11-13 against the code, Apple's Human Interface Guidelines and AppKit's documentation: the
-principles, surfaces, counts and line references below are as found that day. New in this revision:
-principles 9 and 10, section 10 (the interface in code), gaps G18 to G31, and phases H to K, which
-replace the H to J proposed on 2026-11-09 (see Plan). A spike builds G18, then H, J and K, with I after
-the base is built (decided 2026-11-13); it is tracked in [WINDOWING_SPIKE.md](WINDOWING_SPIKE.md).
+principles' statuses, "Where we are", the surfaces' count, the gaps and their line references are as found
+that day, with later notes. New in that revision: principles 9 and 10, section 10 (the interface in code), gaps
+G18 to G31, and phases H to K, which replace the H to J proposed on 2026-11-09 (see Plan). A spike built G18,
+then H, J and K, and two features on the new base (2026-11-13 to 2026-12-15), then reviewed the work (to
+2026-12-19); it is tracked in [WINDOWING_SPIKE.md](WINDOWING_SPIKE.md). Section 10 says what the code is at the
+end of that review (checked 2026-12-19). Left for after the spike: Phase I, decision 17, J8 and K6
+(WINDOWING_SPIKE.md, Status).
 
 ## Purpose
 
@@ -36,7 +39,8 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    *Partly.* The id is a string in `adif_layout.h`, but the same panel is also an `ADIFDockItem`
    value, a `Spec`, a `callsFor` entry, a least size and, for two panels, a `gSectionPanels` entry:
    seven places (G1). Since H6c (2026-11-23) the `ADIFDockItem` value is gone: one id names the panel in the
-   console, the panel table, the window host and the harness, and a new panel takes six places (10.6).
+   console, the panel table, the window host and the harness. A new panel took six places then, and five since
+   2026-12-17, when its Visible Panels group and its window's least size joined its entry (10.6).
 2. **The arrangement is data.** Which panels show, where, at what size, is one serializable,
    versioned value (Qt's `saveState(version)`; JetBrains "Save Current Layout as New"; Eclipse
    perspectives). Presets are stored arrangements. *Holds for the console.*
@@ -52,7 +56,8 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    their target (`validateMenuItem:`, `NSUserInterfaceValidations`, `NSToolbarItem validate`); VS Code
    binds UI to context keys. A button never decides what is open. *Partly.* Panel menus set their
    titles in `menuNeedsUpdate:` (seven delegates), and one class implements `validateMenuItem:`
-   (G11).
+   (G11). Since J4a (2026-12-02) the plugin's own menus are enabled by `validateMenuItem:` on their targets (the
+   Panels menu, Console Layout Options, the frames' menus; the Map's commands since J7).
 5. **Every control can be reached from a menu, not only from a toolbar button.** HIG Toolbars: it
    "doesn't make sense to provide a toolbar item for every menu item". The requirement is that
    keyboard and VoiceOver users reach every action: each panel is in the Panels menu, and each frame's
@@ -70,7 +75,7 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    tool windows are floating panels, most of them tables or forms (G6), and the Record panel, Enrich
    and QSO Fields are floating panels made outside the panel classes (G26). Since J6 (2026-12-09) every task
    window is a normal window from the window host, Enrich and QSO Fields among them; the Record panel, an
-   inspector, is still a floating panel made directly (G26).
+   inspector, is still a floating panel, made by the window host since 2026-12-17 (`HostKind::FloatingPanel`; G26).
 8. **Theme once, at the host.** Appearance, Night Mode, contrast and the style colours come from
    shared definitions applied by whatever hosts a panel, not by each panel's own code. *Partly.*
    Every ADIF Lint window and popover is hosted: `theme::host` and `theme::hostPopover`
@@ -78,25 +83,30 @@ status on 2026-11-13: **holds**, **partly** or **not yet**.
    it shows. Nextpad++'s own windows are tinted by a sweep (section 6). `theme::host` is still called
    directly in six files (11 calls), 24 numeric font sizes (two below Apple's 10-point minimum) and 15
    hard-coded colours bypass the tokens, and the Map's Night palette is a mechanism of its own (G5,
-   G8).
+   G8). Since then a window is hosted as its window host shows it (`ADIF_WINDOW_HOST`, which replaced the dock
+   macro), the Map's Night is a filter on the GPU (h8m2e, 2026-12-02), and every text size outside the Map is a
+   text style's token (J5, 2026-12-05).
 9. **The code is shaped like the interface.** Each kind of surface (section 1) is one type in code,
    made one way, in one place, under the name the interface uses; where a stored id differs, one table
    maps it. AppKit draws the same lines: a view controller owns a view and its subviews, and a window
    takes one as its `contentViewController` (macOS 10.10, verified 2026-11-13); VS Code declares each
    view once, by id. *Not yet.* "Panel" names an `NSPanel` subclass, five controller objects, a view
    and a menu delegate; windows are made seven ways; three classes wrap a row of controls; two card
-   systems each have their own drag-to-reorder (G25 to G28).
+   systems each have their own drag-to-reorder (G25 to G28). Since Phase H each kind of surface is
+   made one way (10.2), under the names of 10.1, which `layer_check` keeps (10.7).
 10. **Dependencies point one way.** The core knows nothing of AppKit; services know nothing of
     windows; the UI kit knows nothing of panels; hosts know nothing of what they host; panels know
     nothing of each other. Each layer imports only the layers below it (section 10.3). *Partly.* The
     core holds. Nine service modules import the tool window's header for two string converters; the
     console's file holds two panels' views; the Sync Activity file is also the capture engine; the
     plugin's entry file holds the Settings window, two section panels and the Operating Aids page (G29
-    to G31).
+    to G31). Holds since 2026-11-18: `tools/layer_exceptions.txt` lists no exception (10.3).
 
 ## Where we are (verified 2026-11-13)
 
-Pieces of this model exist, but each grew separately:
+This is the record of 2026-11-13: its file names and line references are that day's, most since renamed or
+retired (section 10 and `tools/check_layers.py`'s retired names say what replaced each). Pieces of this model
+existed, but each grew separately:
 
 | Concern | Today | Problem |
 |---|---|---|
@@ -129,7 +139,7 @@ Every surface is one of these kinds, each with its own rules and its own type in
 | **Pane** | A part of one panel that can be hidden | Inside its panel (sidebar, inspector, list) | The Map's sidebar, list and selected panel |
 | **Inspector** | Details or settings of the thing in view | A pane of its panel, or an operating panel of its own | The Record panel (the record at the editor's caret), a floating panel today. Map Appearance was an operating panel until 2026-11-19 (Settings' Map Display page now, decision 8); no pane is an inspector yet |
 | **Task window** | Does one job, then closes (HIG: an auxiliary window "presents a specific task") | Its own window | Bulk Edit, Sort and Organize, Remove Duplicates, Enrich, imports, exports and uploads |
-| **Settings page** | Preferences that persist across the app | The Settings window; two can also be operating panels | Station, Profiles, Accounts, Applications, Sync, Database, Map, QSO Data, POTA, Spot Sources |
+| **Settings page** | Preferences that persist across the app | The Settings window; two can also be operating panels | The eleven in the page table: Station & Profiles, Editor, Linting, Accounts, Spot Sources, Applications, Sync, Reference Data, Database, Map Display, General (a section of Station & Profiles is also Your Station, and Spot Sources' Spots section Spot Configuration) |
 | **Card** | A group of related settings or facts, with a header that discloses it | A page or a panel | Settings' cards; the Map's sidebar and selected-panel sections |
 | **Transient** | Quick choices next to a control | Popover or menu | Info, Watch List, Save View |
 | **Alert / sheet** | Needs an answer | Modal, attached to its window | About, confirmations, Add Account |
@@ -144,17 +154,18 @@ Rules that follow (HIG):
   Clocks, wanted in sight while another application is in front, is a normal window (D14, J4b).
 - Settings that apply app-wide belong in Settings; settings of what is in view belong in an
   inspector; a quick one-off choice belongs in a popover.
-- Task windows are never docked and never part of a layout.
+- Task windows are never in the console and never part of a layout.
 - Each kind has one type in code, made one way (section 10).
 
 ### 2. Panel registry
 
-Today's `Spec` (`src/plugin/Panels.h`) has six fields: `id`, `title`, `symbol`, `tip`, `identifier`
-(the toolbar button) and `mapToolbar` (named `toolbar` since K1, 2026-12-01: the console's toolbar shows the
-panels too). Its least size is elsewhere (`itemMinimum`, `Workspace.mm`),
-its calls in `callsFor()`, its dock item in an enum (gone since H6c). It has no kind, host or content factory: each
-module creates its own window and content (`openNewQso`, `cmdLogTable` and so on), wired in through
-`callsFor()`.
+Today's `Spec` (`Windowing/Panels.h`; the table itself is the shell's, `PanelTable.mm`) holds each panel's `id`,
+`title`, `symbol`, `tip`, its `group` in Console Layout Options' Visible Panels, `toolbar` (a button in the
+console's toolbar and an item in the Map's More ▸ Panels), its least sizes in a frame (`least`, and the Map's
+`leastWithList`) and in its own window (`windowLeast`), its module's calls (`shown`, `open`, `close`), the
+Settings `section` it is (for the two section panels), the page of its `settings`, `ownTitle` and its own
+`commands` for the menus. It has no kind or content factory: each module's `open` makes its window
+(`windowing::makeHost`, which takes the kind) and hosts its content (`windowing::hostContent`).
 
 The target (Phase H) is one table describing every operating panel and pane:
 
@@ -168,25 +179,27 @@ PanelSpec (target)
   symbol        "square.and.pencil"  (toolbar and menu image)
   tip, toolbar  its toolbar buttons' tooltip and whether the console's toolbar shows it (and the Map's More, its Panels submenu,
                 since K2)
-  settings      the Settings page for its own settings (a page key), for its frames' "{Panel} Settings..." (J4a)
+  settings      the Settings page for its own settings (a page key), for its frames' "{panel} Settings…" (J4a)
   ownTitle      its module titles its window (the Map's: "Interactive Map", the log its subtitle; in a frame
                 "Interactive Map — {log}", since K2); else its panel host
                 does, from title, in the language chosen and again on each change (J4b)
   size          least and ideal, for frames and windows
-  make          creates its content: an NSViewController, independent of where it is shown
-  calls         shown, open and close (today in callsFor())
+  make          creates its content: an NSViewController, independent of where it is shown (not built:
+                each module's open makes its content)
+  calls         shown, open and close (its module's)
   shortcut      optional
 ```
 
 The content is a view controller that never knows its host. A **host** puts it in a window, a console
-frame or (for panes) a slot of its panel, and applies the theme. Today's `ADIF_DOCKABLE_WINDOW`
-becomes the window host and the console frame host; the Map's sidebar, list and selected panel become
-panes with the same commands. Ids are stored in layouts and never renamed; titles and code names
+frame or (for panes) a slot of its panel, and applies the theme. `ADIF_DOCKABLE_WINDOW` (retired) became
+the window host and its panel host (`Windowing/WindowHost`, `Windowing/PanelHost`) and the console frame
+(`Windowing/ConsoleFrame`); the Map's sidebar, list and selected panel are panes (`Panels/Map/MapPanes.mm`)
+with the same commands. Ids are stored in layouts and never renamed; titles and code names
 follow the interface (section 10.1).
 
-Adding a panel is not yet one entry. Today it touches each list in G1. Phase H reduces that to one
-table. Moving content (the Map's Style Options into an inspector, say) still means giving it its own
-entry and controller; its callers don't change.
+Adding a panel is not yet one entry: on 2026-11-13 it touched each list in G1; since Phase H it takes five
+places, the table entry among them (10.6). Moving content (a card of the Map's into an inspector, say) still
+means giving it its own entry and controller; its callers don't change.
 
 ### 3. Arrangement
 
@@ -239,13 +252,14 @@ saveLayout(name)  layouts()  applyLayout(name)  undo()
 
 Every control is bound to it, not to the panels:
 - **Menu** (Plugins → ADIF Lint): a **Panels** submenu with **Show/Hide <Panel>** for each, and
-  **Console Layout Options** (`Workspace.mm:1981`) with the built-in and your layouts, a tick on the
-  current one, Save Layout As..., Delete Layout, Restore Default Layout and Reset Panel Sizes. Titles
-  and ticks are set in `menuNeedsUpdate:` when a menu opens, not by `validateMenuItem:`, which one
-  class implements (`Accordion.mm`; G11). Nextpad++ owns the app's View, Window and Edit menus; the
-  plugin's menu is where its commands live.
+  **Console Layout Options** (`Windowing/Console.mm`): the Standard Layouts, the Operating Layouts and yours, a
+  tick on the current one, Save Layout As…, Delete Saved Layout…, Visible Panels, Restore Default Layout, Reset
+  Panel Sizes and Reset Tool Windows. Titles and ticks are set in `menuNeedsUpdate:` when a menu opens; each item
+  is enabled by `validateMenuItem:` on its target (J4a; 10.5). Nextpad++ owns the app's View, Window and Edit
+  menus; the plugin's menu is where its commands live.
 - **Map toolbar** (K2, 2026-12-10, `Panels/Map/MapToolbar.mm`): its panel buttons went to the console's toolbar
-  (D7); More's Panels submenu (`panels::menu`) calls `toggle(id)` and is ticked from the controller as it opens.
+  (D7); More's Panels submenu (`panels::menu`) calls `toggle(id)` and is titled Show or Hide from the controller
+  as it opens.
 - **Console toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`): its layout menu is Console Layout
   Options' own menu, named for the layout in force; its panel buttons call `toggle(id)` and are lit from the
   controller on its notification and as the toolbar validates, keeping no state of their own.
@@ -262,7 +276,7 @@ Every control is bound to it, not to the panels:
   `NSAccessibilityUIElementsKey`. A frame's set-once texts are `retitle`'s (its names, tooltips, tabs), run again
   for every frame on a language change (`retitleMenu`); its title is its window's, which `console::retitle` follows.
 - **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
-  `shortcut.<command>` and applied at every start (`Shortcuts.mm:72`).
+  `shortcut.<command>` and applied at every start (`Services/Shortcuts.mm`).
 
 One flow, in one direction: a command changes the controller's state; the controller tells the hosts
 and posts its notification; controls redraw from the state. No control reads another control, so none
@@ -299,17 +313,18 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 |---|---|
 | Spacing | margin, gutter between groups, between rows; the console's frame padding |
 | Type | HIG's text styles at the sizes the system gives (`preferredFontForTextStyle:`, macOS 11): `largeTitle` 26, `title1` 22, `title2` 17, `title3` 15, `headline` 13 bold, `body` 13, `callout` 12, `small` (Subheadline) 11, `footnote` 10, `caption2` 10 medium, each in its style's weight unless the place asks for the emphasized one; `monospaced(style)`; monospaced digits (the clocks, frequencies) |
-| Semantic colours | accent (per style), status (fine, note, warning, error), suggestion, link, faint; the Static Map's land, your station and the contact; one hex helper, `srgb` |
+| Semantic colours | accent (and each style's, `styleAccent`), status (`fine`, `warning`, `error`; a finding's by `severity`), `faint` and `fainter`; a reason's symbol and colour (`interestSymbol`, `markColour`); the Static Map's land, your station and the contact; the status displays' colours; one hex helper, `srgb` |
 | Surfaces | panel, card, frame header; `separator`; an inset card's fill, edge and band (the edge stronger with Increase Contrast); a lifted card's shadow |
-| Accessibility | Reduce Motion, Increase Contrast, Reduce Transparency, read in one place (target; three files read Reduce Motion each for themselves today); a state shown by colour has its own symbol too (`ui::stateSymbol`) and says itself in words to VoiceOver (J5) |
+| Accessibility | Reduce Motion, Increase Contrast, Reduce Transparency, read in one place (target; today three files read Reduce Motion and two Increase Contrast, each for themselves: `UI/Cards.mm` and four of the Map's); a state shown by colour has its own symbol too (`ui::stateSymbol`) and says itself in words to VoiceOver (J5) |
 
 - The **appearance** (system light or dark, Increase Contrast, Night Mode's red) is applied by the
   hosts. Two paths today:
   - ADIF Lint's windows and popovers are tinted when hosted: `theme::host` for windows and
-    `theme::hostPopover` for popovers, the dock macro for docked windows (docked, a window takes the
-    console's look through `theme::retint`).
+    `theme::hostPopover` for popovers; the window host tints its window as it shows (`ADIF_WINDOW_HOST`,
+    `Windowing/WindowHost.mm`). A panel's content in a console frame is in the console's window and takes its
+    look; its own window, given the content back, takes its own again (`theme::retint`).
   - Nextpad++'s own windows, and anything not hosted, are found by a sweep over `NSApp.windows`
-    every second while Night Mode is on, and whenever a window becomes key (`Night.mm:83-93`). Each
+    every second while Night Mode is on, and whenever a window becomes key (`UI/Night.mm`). Each
     keeps its own appearance, restored when Night Mode goes off. Window sheets are hosted before they
     are run, so the sweep leaves them alone; an alert run as a sheet (Edit Scripts' confirmation) is found
     this way and treated as Nextpad++'s (corrected 2026-11-15).
@@ -319,10 +334,10 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   toolbar are red with the rest (macOS 27.2: the container is there before a toolbar is set and keeps its filter
   when one is). Only the menu bar is left to macOS's Color Filters. Apple: setting
   `layerUsesCoreImageFilters` is needed only for filters set "on the layer directly", and it moves
-  rendering of the layer tree into the app's process; `Night.mm:33` sets it anyway (G5).
-- The Map's Night palette is a separate mechanism: a CPU loop over every pixel at the backing scale on
-  each draw (`MapView.mm:1103-1135`). The window tint's mechanism, a colour matrix as the view's
-  content filter, does the same job on the GPU (G5).
+  rendering of the layer tree into the app's process; `UI/Night.mm` sets it anyway (G5).
+- The Map's Night is a filter too, on the GPU (h8m2e, 2026-12-02): its layers by Night are drawn as by day and
+  recoloured by one Core Image chain, set as `contentFilters` on the picture's frame and on the views above it
+  (`nightFilteredViews`, `Panels/Map/MapPicture.mm`). The CPU loop over every pixel that it replaced is gone (G5).
 - The Map's palettes stay in the core (`adif_palette`) and draw from the same semantic colours.
 - A token change is one edit; a new panel is themed by being hosted.
 
@@ -335,7 +350,7 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   panel's buttons and More (Save View, Copy Map, Export PNG, Focus Map, Map Display, a Panels submenu, Help). Space
   weather and the bell are the last to go into the overflow (D11); the filter bar is under the toolbar; the log,
   its QSOs and QSL sync are in the status bar (D11); the window's title is "Interactive Map", the log its
-  subtitle. The person arranges it (Customize Toolbar..., in its own menu; HIG: "consider letting people
+  subtitle. The person arranges it (Customize Toolbar…, in its own menu; HIG: "consider letting people
   customize the toolbar"): AppKit keeps the arrangement in the host's defaults ("NSToolbar Configuration
   map.window.toolbar"), not `ADIFLint.ini`, and Map Display's Reset to Defaults puts it back. One item table,
   two renderers: the toolbar is made once and stays with the Map's own window, shown or not; in a console frame
@@ -378,15 +393,16 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 
 Each move is a registry entry and a view controller; the controller doesn't change the hosts' code.
 Map Appearance became a panel rather than a Settings page by decision 4; decision 8 (2026-11-18) moved it
-into Settings as a page of its own, Map Display (built 2026-11-19), which the Map's Map Display... button opens.
+into Settings as a page of its own, Map Display (built 2026-11-19), which the Map's Map Display… command opens
+(in More, in its own window, and in the menu bar's Interactive Map submenu, since K2 and J7).
 
 ### 9. Focus and events
 
 - Opening a panel doesn't take focus from a field being typed in; **Show** brings it into view,
   **focus(id)** moves the keyboard there on request (HIG Focus and selection: "Avoid changing focus
   without people's interaction").
-- Return and Escape belong to the frame with the focus (`ADIFWorkspaceWindow`'s key routing,
-  `Workspace.mm:1320`).
+- Return and Escape belong to the frame with the focus (the console's key routing, `ADIFConsole`'s
+  `keyEquivalent:`, `Windowing/Console.mm`).
 - The controller's notification is coalesced: a style applying many changes posts once.
 - A drag that changes the arrangement can be undone (HIG Drag and drop: "Prefer letting people undo a
   drag-and-drop operation"; G23).
@@ -408,9 +424,9 @@ autosave name) never change; the panel table maps each id to its name.
 | Operating Console | `Workspace.{h,mm}`, `workspace::`, `ADIFWorkspace`, `ADIFWorkspaceWindow`; identifiers `loggingLayout.*`; "layout" in comments | `Console.{h,mm}`, `console::`, `ADIFConsole`; identifiers `console.*`. The `console…` settings keys and the `ADIFLoggingLayout` frame name stay |
 | Panel | dock item (`ADIFDockItem`, `kDock…`), "item", panel id | Panel and its id; `ADIFDockItem` retired (G1), done 2026-11-23 (H6c) |
 | Frame | `ADIFDockFrame`, `ADIFDockHeader`, `ADIFDockBody` | `ADIFConsoleFrame` and its parts |
-| QSO | `NewQsoPanel.{h,mm}`, `ADIFNewQsoPanel` (an `NSObject`), `kDockNewQso`; its logic in `ADIFLint.mm` | `Panels/Qso/`, `ADIFQsoPanel`; id `newqso` stays |
-| Static Map | `kDockContactMap`, `ADIFContactMapView` (in `Workspace.mm`), `toggleContactMap` | `Panels/StaticMap/`, `ADIFStaticMapPanel`; id `contactmap` stays |
-| QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `ADIFQsoDetailsPanel` |
+| QSO | `NewQsoPanel.{h,mm}`, `ADIFNewQsoPanel` (an `NSObject`), `kDockNewQso`; its logic in `ADIFLint.mm` | `Panels/Qso/`: the panel's window and view `ADIFQsoPanel` (`QsoPanel`), New QSO's logic `newqso::` (`NewQso`); id `newqso` stays |
+| Static Map | `kDockContactMap`, `ADIFContactMapView` (in `Workspace.mm`), `toggleContactMap` | `Panels/StaticMap/`, `staticmap::`, its view `ADIFStaticMapView`; id `contactmap` stays |
+| QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `qsodetails::`, its view `ADIFQsoDetailsView` |
 | Interactive Map | `Map.{h,mm}`, `worldmap::`, `ADIFMapWindow`; `MapView.{h,mm}`, `mapkit::` | `Panels/Map/`, `map::`; `mapview::` (not the name of Apple's framework) |
 | Map layer (the sidebar's) | `MapLayerId` with per-layer arrays; a layer named in 8 files (G34) | `MapLayerSpec`, one entry each in `mapLayers()` (`Panels/Map/MapLayerTable.h`): its row and boxes, their settings and tooltips, its legend row, its hit test and its words for VoiceOver; drawn by the picture layers (`PictureLayerSpec`) whose entries name it (h8m3b, 2026-12-07) |
 | Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |
@@ -427,8 +443,14 @@ autosave name) never change; the panel table maps each id to its name.
 
 Type names end in their kind: `…Panel` is an operating panel's content (a view controller); `…Page` a
 Settings page; `…Window` a window and what it holds (a task window, Settings); `…Card` a card; `…View`
-a custom view; `…Host` what shows content (a window or a console frame). `NSPanel` is a detail of a
-host, never part of a name. Namespaces are the file's name in lower case. Identifiers are
+a custom view; `…Host` what shows content (a window or a console frame). The `…Panel`s that are view
+controllers are `ADIFAidsPanel` and `ADIFSectionPanel`; the other panels' content is a view, put in a plain view
+controller by `windowing::hostContent`, and `ADIFQsoPanel` and `ADIFRecordPanel` are `NSObject`s that make their
+views. `NSPanel` is a detail of a host, never part of a name (the window host's private `ADIFHostPanel` aside).
+Namespaces are the file's name in lower case, but for a few named for what they hold (`spotfeeds` in
+`Services/Spots`, `syncengine` in `Services/Sync`, `adifupdates` in `Services/SpecUpdate`, `tqslcert` in
+`Services/TqslCertificates`, `settingsstatus` and `settingssearch` in `Settings/`, `scriptsui` in `Tools/Scripts`,
+`layertable` in `Panels/Map/MapLayerTable.h`, and `map` and `mapview` for the Map's files). Identifiers are
 `<surface>.<part>[.<detail>]`, lower case, as most already are (`map.toolbar.saveview`,
 `settings.sync.<id>.from`); menu command identifiers keep their reverse-DNS form
 (`org.nextpad.adiflint.…`), because shortcuts are stored under them.
@@ -441,27 +463,31 @@ stored); H6c (2026-11-23) named every panel by its id (`ADIFDockItem` retired). 
 `ADIFAidsPanel` since the Proof (elmer2, base73, 2026-12-15; it was a plain `NSViewController`). Since h8m3a (2026-12-06) the Map's floating controls' view is
 `ADIFFloatingControlsView` (it was `ADIFMapPanel`; that name is left free for the Map's own view controller, so it is
 not a retired name), and the parts of the Map's window are named by what they make: `makeHeader`, `makeSidebar`,
-`makeList`, `makeSelectedPanel`, `makeFloatingControls`, `makeFooter`, `makePanes` (`MapInternal.h`). The vocabulary
-check (10.7) keeps retired names out.
+`makeList`, `makeSelectedPanel`, `makeFloatingControls`, `makeFooter`, `makePanes` (`MapInternal.h`). The review
+(2026-12-17) retired more: `kADIFMargin` and `kADIFSpacing` (now `theme::kMargin` and
+`theme::kSpacing`), `ADIFSeverityColor` (`theme::severity`), Monitor's commands (`kCmdSyncActivity`,
+`cmdSyncActivity`) and identifiers (`activity.*`), QSL Sync's (`cmdUploadsAndConfirmations`), `ADIFToolColumn`
+(`ADIFRecordsColumn`) and `ADIFPanelClosedInConsoleNotification`
+(`ADIFPanelClosedNotification`). The vocabulary check (10.7) keeps retired names out.
 
 #### 10.2 One type for each kind of surface
 
 | Kind | One type | Made by | Hosted by | In code on 2026-11-13 |
 |---|---|---|---|---|
-| Operating panel | `ADIF…Panel : NSViewController`, and its panel-table entry | The table's `make` | `ADIFWindowHost` (a window of its own) or `ADIFConsoleFrame` | Each module makes a window (`ADIFDockPanel`, `ADIFDockWindow`, `ADIFMapWindow` or `ADIFToolWindow`) and the console borrows its content view |
-| Pane | An `NSSplitViewItem` of its panel's `NSSplitViewController` | Its panel | Its panel | Two `NSSplitViewController`s in `MapPanes.mm` since K3a (2026-12-13; the owner's four choices of 2026-12-10), `ADIFSplitKeeper` gone; a full-height sidebar is a preview for the owner |
-| Inspector | A pane, or a panel of its own | As those | As those | The Record panel: an `NSPanel` made in `ADIFLint.mm` |
-| Task window | `ADIFTaskWindow` (never docks, never in a layout) | Its menu command | Itself | 23 `ADIFToolWindow`s; `NSPanel`s made directly (Enrich, QSO Fields); an `NSWindow` (TQSL). Since J6 (2026-12-09) all 37 are normal windows from `makeHost` (`HostKind::Window`), Enrich and QSO Fields included; labelled options in one aligned form (`ADIFFormView`) |
+| Operating panel | Its content as a view controller (an `ADIF…Panel : NSViewController` where it has a class of its own; else its view in a plain one, `windowing::hostContent`), and its panel-table entry | Its module's `open` (its entry's), through `windowing::makeHost` and `windowing::hostContent`; the table has no `make` | `ADIFPanelHost` in its own window (`ADIFWindowHost`) or an `ADIFConsoleFrame` | Each module makes a window (`ADIFDockPanel`, `ADIFDockWindow`, `ADIFMapWindow` or `ADIFToolWindow`) and the console borrows its content view |
+| Pane | An `NSSplitViewItem` of its panel's `NSSplitViewController` | Its panel | Its panel | Two `NSSplitViewController`s in `MapPanes.mm` since K3a (2026-12-13; the owner's four choices of 2026-12-10), `ADIFSplitKeeper` gone; a full-height sidebar was previewed and declined (2026-12-13) |
+| Inspector | A pane, or a panel of its own | As those | As those | The Record panel: an `NSPanel` made in `ADIFLint.mm`. Since 2026-12-17 a `FloatingPanel` from `makeHost` (`Editor/RecordPanelGlue.mm`), its place kept; still neither a pane nor a panel of the table |
+| Task window | `ADIFTaskWindow` (never in the console, never in a layout) | Its menu command | Itself | 23 `ADIFToolWindow`s; `NSPanel`s made directly (Enrich, QSO Fields); an `NSWindow` (TQSL). Since J6 (2026-12-09) all 37 are normal windows from `makeHost` (`HostKind::Window`), Enrich and QSO Fields included; labelled options in one aligned form (`ADIFFormView`) |
 | Settings page | `ADIF…Page : NSViewController`, and its page-table entry (key, group, title, about, symbol, page class), done 2026-11-18; the group since 2026-11-28 (J1), the sidebar's heading it sits under; a page renamed or merged since J2a (2026-11-28): its old key an alias in the page table (`settingspage::aliases`), with its old title for search; a row is `settingRow`, a downloaded dataset's `downloadRow` (its pill and action through `showRow`) since J2b (2026-11-29); since J3a (2026-11-29) `settingRow` makes an `ADIFSettingRow` (its name, note and controls), `setAvailable:reason:` dims one that can't be used now and says why, `steady` holds a control's 260 points and `trailingButtons` makes a button row; since J3b (2026-12-01) on every page (`field` gone), `sectionGroup` makes an `ADIFSettingsGroup` that says once why all its rows are dimmed, and a question is the base page's `ask:details:action:from:then:`, a sheet on the asking control's window (J3c, 2026-12-02) | The Settings window, when first shown (each when first needed, since 2026-11-22: h12a, G20) | The Settings window; a section of it lent to a section panel (`ADIFSectionPanel`), the page staying its controls' target | Methods of `ADIFSettingsPanel`; all 12 built at first open |
 | Card | `ADIFCard`: header (Settings': a disclosure triangle at the leading edge, since J3b; the Map's: a chevron; title, summary, accessory), body; reorderable in an `ADIFCardColumn`, with its keys, menu and VoiceOver's actions (`+move:by:`, `+moveMenuFor:`, `+moveActionsFor:`, J3b) | Its page or panel | Its page or panel | `ADIFAccordion` and `ADIFSettingsCard`, each with its own drag-to-reorder (G27) |
-| Transient | `NSPopover` through `ui::popover` (hosted, transient) | Its control | Itself | 9 allocations, 8 in `Map.mm`, each hosting itself |
-| Sheet, alert | `ui::sheet`, `ui::confirm` (hosted with their window) | Its window | Its window | 7 `beginSheet` calls, each hosting its sheet itself; alerts run as sheets are tinted by the sweep as if Nextpad++'s (corrected 2026-11-15) |
+| Transient | `NSPopover` through `ui::popover` (hosted, transient) | Its control | Itself | 9 allocations, 8 in `Map.mm`, each hosting itself. Since H4c through `ui::popover`, but the Map's toolbar's Filters (n) and Find popovers (`MapToolbar.mm`), made there and hosted with `theme::hostPopover` |
+| Sheet, alert | `ui::sheet` (hosted, run on its window); an `NSAlert` run as a sheet on its window (`ui::tellNotOpened`; Settings' `ask:details:action:from:then:`) | Its window | Its window | 7 `beginSheet` calls, each hosting its sheet itself; alerts run as sheets are tinted by the sweep as if Nextpad++'s (corrected 2026-11-15) |
 
-The window host and the console frame take the same view controller, so docking moves a view
-controller between two hosts (`addChildViewController:` and `contentViewController`, both macOS
+The window host and the console frame take the same view controller, so moving a panel into the console moves a
+view controller between two hosts (`addChildViewController:` and `contentViewController`, both macOS
 10.10, verified 2026-11-13) rather than a window answering for a frame (decisions 6 and 15).
 
-Windows are made seven ways today: `ADIFDockPanel` (5 sites), `ADIFDockWindow` (3), `ADIFMapWindow`,
+Windows were made seven ways on 2026-11-13: `ADIFDockPanel` (5 sites), `ADIFDockWindow` (3), `ADIFMapWindow`,
 `ADIFWorkspaceWindow`, `ADIFToolWindow` (23), `NSPanel` directly (3: the Record panel, Enrich, QSO
 Fields) and `NSWindow` directly (7: the Settings window, TQSL, and sheets) (G26).
 
@@ -481,7 +507,9 @@ only when needed (`becomesKeyOnlyIfNeeded`, set by `makeHost`). Task windows are
 so none is a panel. Clocks' window is a `Window` (D14). Every host `makeHost` makes is shown beside a full-screen
 window (`FullScreenAuxiliary`, J6); a maker that asks for `FullScreenPrimary` or `FullScreenNone` replaces it, since
 the host classes keep one full-screen behaviour (NSWindow.h allows at most one), so the Map's own window goes full
-screen itself. The console keeps `FullScreenPrimary` and Settings `FullScreenNone`.
+screen itself. The console keeps `FullScreenPrimary` and Settings `FullScreenNone`. Since 2026-12-17 the Record panel's
+own window comes from `makeHost` too (`FloatingPanel`); made directly are only the console's window
+(`ADIFConsoleWindow`), Settings' window and the sheets.
 
 Where each window is (S1, 2026-12-13): `makeHost` gives each window a keeper (`Windowing/WindowFrames.mm`), so no maker
 centres one. As the window opens it is put where it was left, at least its least size and in sight on a screen there is
@@ -494,14 +522,17 @@ every layout, by its identifier (`windowFrames`). Restore Default Layout forgets
 #### 10.3 Layers
 
 ```text
-  Shell        ADIFLint.mm: the plugin's exports, its menu and commands; it builds the tables
+  Shell        ADIFLint.mm: the plugin's exports, its menu and commands, how one module reaches
+               another; PanelTable.mm: the panel table
   Content      Panels/, Settings/, Tools/, Editor/
-  Windowing    the panel table and controller, the window host, the console and its frames
-  UI kit       theme, Night Mode, controls, cards, the wrapping row, the records table,
-               popover and sheet helpers, charts, badge art
+  Windowing    the panel table's type and controller, the window host and panel host, the windows'
+               frames kept, the console, its frames and its toolbar
+  UI kit       theme, Night Mode, controls, cards, the wrapping row, the records table and tool
+               pane, pills, popover, sheet and file-panel helpers, charts, badge art
   Services     network clients, lookups, spots, sync, capture, the database, the radio,
-               station profiles, the spec updater
-  Foundation   PluginHost.h, strings, L10n, the network layer
+               station profiles, the spec updater, the models panels share
+  Foundation   PluginHost.h, strings, files, the clipboard, L10n, the network layer, observers, timers and
+               chores, the main-thread check, signposts, the settings' change notification
   Core         src/core (C++17, no AppKit)
 ```
 
@@ -529,55 +560,58 @@ One folder per layer, and inside Content one per surface. Imports name the folde
 "UI/Theme.h"`), so a file's first lines show what it depends on and a script can check the rule
 (10.7). CMake lists the files by folder.
 
-| Folder | Files (from today's; → a new name or a split) |
+| Folder | Files (and, for one moved or split in Phase H, the file it came from) |
 |---|---|
-| `Foundation/` | `PluginHost.h`, `NppPluginInterfaceMac.h`, `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `L10n`, `Network`, `Observe`, `Timers` |
+| `Foundation/` | `PluginHost` (and Nextpad++'s `NppPluginInterfaceMac.h`, which stays in `third_party/nextpad/`), `Strings` (from `ToolWindow.h`), `Files` (from the log tools), `Clipboard`, `L10n`, `Network`, `Observe`, `Timers`, `Chores`, `MainThread`, `Signposts`, `SettingChanged` |
 | `Services/` | `Lookup`, `Integrations`, `Country`, `LotwUsers`, `PotaParks`, `IotaGroups`, `ParkOutlines`, `Spots`, `Solar`, `Radio`, `Sync`, `Capture` (from `Monitor`), `LocalDB`, `SpecUpdate`, `Station`, `Applications`, `LogSpot`, `Shortcuts`; `CurrentQso` (the QSO New QSO hands the Interactive Map, the Static Map and QSO Details, with where it is and when it has settled), `Tqsl` (from `Uploads`), `TqslCertificates` (from `Tools/TqslCertificate`), `MapDetail` (the downloads, from `Panels/Map`), `MapDisplay` (what the Map and Settings' Map Display page share: the look's settings helpers and one notification posted both ways), `LogsFolder` (Worked Before's index, from the log tools), `Opportunities` (what other panels ask of the Map's spots), `RunningContest` (from `Contest`), `AidScripts` (the scripts file, from `Scripts`) |
 | `UI/` | `Theme`, `Night`, `Controls` (the control factories), `Cards` (from `Accordion` and Settings' cards), `WrapRow`, `RecordsTable` (from `ToolWindow`), `ToolPane`, `AidsView` (from `NewQsoPanel.h`), `Presenting`, `Pills`, `Charts`, `BadgeArt` |
-| `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `Console` (from `Workspace`), `ConsoleToolbar` (the console's toolbar, K1), `ConsoleFrame` |
-| `Panels/` | `Map/` (`Map` split by part, `MapView`, `MapLayers`, `MapRelief`, `MapPropagation`, `MapOsm`, `MapDetail`; Map Appearance left for Settings' `Pages/MapDisplayPage`, decision 8), `Qso/` (`NewQsoPanel` and New QSO's logic from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
-| `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `SettingsPage` and `PageTable` (the base page and the page table), `Pages/` (one file a page, from `SettingsPanel`; `MapDisplayPage` from the Map's Map Appearance, 2026-11-19), `Cards/`, `SectionPanels`; done 2026-11-18 |
-| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslPassphrase` (the passphrase sheet, from `TqslCertificate`), `Enrich` |
-| `Editor/` | `Lint` (indicators, colouring, validation, autocomplete and hover, from `ADIFLint.mm`), `RecordPanel` |
+| `Windowing/` | `Panels` (the table's type, the controller, the Panels menu), `WindowHost` (from `ADIF_DOCKABLE_WINDOW`), `PanelHost` (a panel's content in its window or a frame), `WindowFrames` (each window where it was left, S1), `Console` (from `Workspace`), `ConsoleToolbar` (the console's toolbar, K1), `ConsoleFrame` (from `Console`, 2026-12-17) |
+| `Panels/` | `Map/` (`Map` split by part: `MapWindow` and a maker a file, 10.6; `MapView`, `MapLayerTable.h`, `MapPicture`, `MapLayers`, `MapGesture`, `MapTurn`, `MapRelief`, `MapPropagation`, `MapOsm`, `ContactInHand`, `MapCommands`, `MapAccessibility`; Map Detail's downloads went to `Services/MapDetail`, Map Appearance to Settings' `Pages/MapDisplayPage`, decision 8), `Qso/` (`QsoPanel`, from `NewQsoPanel`, and New QSO's logic, `NewQso`, from `ADIFLint.mm`; its field chooser `QsoFieldsWindow`, from `Tools/`), `LogTable/`, `Spots/`, `StaticMap/`, `QsoDetails/`, `Clocks/`, `SyncActivity/`; Operating Aids in `Qso/` (with New QSO: the Aids read its live values, and it drives them) |
+| `Settings/` | `SettingsWindow` (from `SettingsPanel` and `ADIFLint.mm`'s `settingsWindow()`), `SettingsPage` and `PageTable` (the base page and the page table), `Pages/` (one file a page, from `SettingsPanel`; `MapDisplayPage` from the Map's Map Appearance, 2026-11-19), `Cards/`, `SectionPanels`, `Search` (each page's `+searchEntries`), `StatusSnapshot` (the Keychain and TQSL, read off the main thread); done 2026-11-18 |
+| `Tools/` | `TaskWindow` (from `ToolWindow`), the log tools one file each (from `LogTools.mm`), `Uploads`, `Imports`, `CheckLog`, `Families`, `Contest`, `Labels`, `Awards`, `Scripts`, `StartActivation` (from `Station`), `TqslPassphrase` (the passphrase sheet, from `TqslCertificate`), `EnrichLog` and `EnrichLogWindow` |
+| `Editor/` | `Editor.h` (what the shell calls), `Lint` (indicators, colouring, validation and hover, from `ADIFLint.mm`), `LintCommands`, `Autocomplete`, `RecordPanel` and `RecordPanelGlue` |
 | (top) | `ADIFLint.mm`: the exports, the menu and the commands, and how one module reaches another; `PanelTable.mm`: the panel table |
 
-The four large files already divide along these lines: each is split by section comments (`ADIFLint.mm`
-19, `SettingsPanel.mm` 15, `Map.mm` 15, `LogTools.mm` 15), so splitting them is moving text, not
-rewriting it.
+The four large files of 2026-11-13 were divided along these lines by section comments (`ADIFLint.mm`
+19, `SettingsPanel.mm` 15, `Map.mm` 15, `LogTools.mm` 15), so splitting them was moving text, not
+rewriting it (H3 and H5, 2026-11-14).
 
 #### 10.5 One way to do each common thing
 
 | Need | One way | Today |
 |---|---|---|
-| Show, hide or toggle a panel | `panels::setShown(id, on)`, `toggle(id)` | Holds for the menus, the console's toolbar, the Map's buttons and the frames; some modules keep their own (G1) |
-| Theme a window or popover | Be hosted: `ADIFWindowHost`, `ADIFConsoleFrame`, `ui::popover`, `ui::sheet` | `theme::host` called by content in six files (11 calls) |
-| Make a control | `ui::` factories in `UI/Controls` | 22 factories in six files: `ToolWindow.h` 6, `SettingsPanel.mm` 11, `Map.mm` 2, and one each in `RecordPanel.mm`, `QsoFieldsPanel.mm` and `Families.mm` |
-| Group settings or facts | `ADIFCard` | Two card systems |
-| Reorder cards | One drag-to-reorder, with its menu, Option-Up and Option-Down and VoiceOver's actions (Settings' since J3b, 2026-12-01: one move, `ADIFCardColumn`'s, under two headings, the Map's `ADIFCardHeader` and Settings' `ADIFCardLiftHeader`) | Two implementations (`ADIFCardColumn`; `ADIFDraggableCard` in Settings) |
-| Wrap a row of controls | `ADIFWrapRow` | Three classes |
-| Observe a notification | `ui::observe(name, owner, block)`: delivered as now (synchronously), the main thread asserted in debug builds (and, since 2026-11-22, every `ADIF…` post and every observer added: h12b, G17), removed with its owner | 64 block observers, 49 on the posting thread and 15 on the main queue, most tokens dropped |
-| Repeat work | `ui::every(seconds, owner, block)`: a tolerance of at least 10% of the interval, paused while its window is hidden or covered; one shared tick on the second for every clock | 20 timers made four ways (G28) |
-| Enable a menu item of the plugin's own | `validateMenuItem:` on its target (the Panels menu's `ADIFPanelsMenu`, the console for Console Layout Options, the frame for its menus), the menu auto-enabling; titles and ticks in `menuNeedsUpdate:`, which ends with `[menu update]`. An item holding a submenu that must be disabled has an action of its own (AppKit's `submenuAction:` asks no target). The host's commands (`FuncItem`s) are Nextpad++'s, its `NppPluginManager` their target, never validated by the plugin | Done for the panels' and the console's menus (J4a, 2026-12-02); Cards, Clocks, the Map and other menus still set enablement by hand (G11) |
+| Show, hide or toggle a panel | `panels::setShown(id, on)`, `toggle(id)` | Holds for the Panels menu, the console's toolbar, the Map's More ▸ Panels, the frames and a panel that opens another; the plugin menu's own commands for a panel (Log Table..., Spots & Hunting..., Sync Activity...) call its module's `open` straight (G1) |
+| Theme a window or popover | Be hosted: `ADIFWindowHost`, `ADIFConsoleFrame`, `ui::popover`, `ui::sheet` | Done: `theme::host` is called only by the hosts (the window host, the console, Settings' window, `ui::sheet`) and `theme::hostPopover` by `ui::popover`, and again where a popover's content is new (the Map's Filters (n), Find and space weather) |
+| Make a control | `ui::` factories in `UI/Controls` | Done (H4a, 2026-11-14): the shared factories in `UI/Controls` (`smallButton`, `pullDown`, `wrapping`, `menuHeading`, …); Settings' rows from its base page (`settingRow`, `downloadRow`) |
+| Group settings or facts | `ADIFCard` | Done (H4b, 2026-11-15): `ADIFCard` and its kinds (`ADIFSettingsCard`, `ADIFChoiceCard`; Settings' account, source and profile cards in `Settings/Cards/`) |
+| Reorder cards | One drag-to-reorder, with its menu, Option-Up and Option-Down and VoiceOver's actions (Settings' since J3b, 2026-12-01: one move, `ADIFCardColumn`'s, under two headings, the Map's `ADIFCardHeader` and Settings' `ADIFCardLiftHeader`) | Done (H4b; the moves without a pointer since J3b, the Map's through the same column since 2026-12-17): one engine, `ADIFCardColumn`, with two drag looks (`ADIFCardDragLine`, the Map's; a gap, Settings', whose cards adopt `ADIFDraggableCard`) |
+| Wrap a row of controls | `ADIFWrapRow` | Done (H4a, 2026-11-14): `UI/WrapRow` |
+| Observe a notification | `ui::observe(name, object, owner, block)`: delivered as now (synchronously), the main thread asserted in debug builds (and, since 2026-11-22, every `ADIF…` post and every observer added: h12b, G17), removed with its owner | Done (H4c, 2026-11-16): through `ui::observe` and `ui::observeOnMain` (`Foundation/Observe.h`), and a setting's through `settings::observe`. Left their own: three observers in the Map's toolbar (`MapToolbar.mm`) and the locale's in `Foundation/Strings.mm`, which may be asked off the main thread |
+| Repeat work | `ui::every(seconds, owner, block)` (`Foundation/Timers.h`): a tolerance of at least 10% of the interval, stopped once its owner is gone; its caller pauses it while what it shows isn't seen; one shared tick on the second for every clock (`ui::onTheSecond`) | Done (H4c, 2026-11-16; the shared tick 2026-12-17): every timer is `ui::every` or `ui::after` but five; the clocks, the console's too, are on `ui::onTheSecond`, and Clocks stops its tick while its window isn't on screen (closed, minimised or hidden; still ticking when covered). The five: the Map's two gesture timers (`MapGesture.mm`, single shots whose time moves while a gesture goes on) and three dispatch timers in `Services/Capture` and `Services/Sync`, each with a leeway |
+| Enable a menu item of the plugin's own | `validateMenuItem:` on its target (the Panels menu's `ADIFPanelsMenu`, the console for Console Layout Options, the frame for its menus), the menu auto-enabling; titles and ticks in `menuNeedsUpdate:`, which ends with `[menu update]`. An item holding a submenu that must be disabled has an action of its own (AppKit's `submenuAction:` asks no target). The host's commands (`FuncItem`s) are Nextpad++'s, its `NppPluginManager` their target, never validated by the plugin | Done for the panels', the console's and the frames' menus (J4a, 2026-12-02) and the Map's commands, toolbar and More (`ADIFMapCommands`, J7 and K2). A menu made afresh with each item's state turns `autoenablesItems` off, saying so beside it (the Clocks', the cards', the Map's list and sidebar menus, among others) |
 | Head a group of a menu's items | `ui::menuHeading`: a section header (macOS 14 and later), else a disabled item; no action, no command | Done (J4a, 2026-12-02): the ADIF Lint menu and Console Layout Options |
 | Do a chore (hourly, daily, weekly) | `chores::schedule(name, interval, tolerance, work)` (`Foundation/Chores.h`): an `NSBackgroundActivityScheduler` per chore, identifier `org.nextpad.adiflint.chore.<name>` (never renamed), its work handed to the main thread and put off, where it can stop safely, when the system asks; stopped at NPPN_SHUTDOWN. A first run soon after start, where one is needed, is a `ui::after` | Done (K5, 2026-12-02): the local database's upkeep (hourly: old spots removed, the daily backup) and the weekly ADIF check (asked daily, a look when a week has passed). Still their own: Solar's 15-minute fetch (`ui::every`), the LoTW users list's weekly refresh (at a lookup) and Sync's hourly outbox prune (inside its 5-second tick) |
-| Read Reduce Motion, Increase Contrast, Reduce Transparency | `theme::` accessors and one observer on `NSWorkspace`'s notification centre | Read in four files |
-| Convert strings | `Foundation/Strings.h` | `ToolWindow.h` |
-| Keep UI state | The arrangement (panels, panes, frames, windows); a setting for an option; nothing kept in a view | The Map's pane sizes as separate settings (`mapListHeight`, `mapSidebarWidth`, `mapSelectedWidth`) |
-| Measure | `os_signpost` intervals, read in Instruments | In part (h8mb, 2026-11-22): the Interactive Map's drawing, 48 intervals on `org.nextpad.adiflint` / `map` (`Panels/Map/MapSignposts.h`), timed on generated logs by `tools/map-benchmark.sh`; the caches' misses too (h8m1) |
+| Read Reduce Motion, Increase Contrast, Reduce Transparency | `theme::` accessors and one observer on `NSWorkspace`'s notification centre | Not yet: read where used, in five files (`UI/Cards.mm`; the Map's `Map.mm`, `MapView.mm`, `MapLayers.mm`, `MapPanes.mm`) |
+| Convert strings | `Foundation/Strings.h` | Done (H1, 2026-11-14) |
+| Keep UI state | The arrangement (panels, panes, frames, windows); a setting for an option; nothing kept in a view | The windows' frames in the arrangement (`Arrangement::frames`) and the `windowFrames` setting (S1, 2026-12-13); the Map's pane sizes still separate settings (`mapListHeight`, `mapSidebarWidth`, `mapSelectedWidth`) |
+| Measure | `os_signpost` intervals, read in Instruments | In part: the Interactive Map's drawing, an interval for each drawing method (`MAP_INTERVAL`, `Panels/Map/MapSignposts.h`; subsystem `org.nextpad.adiflint`, category `map`), timed on generated logs by `tools/map-benchmark.sh`, the caches' misses too (h8mb, h8m1); Settings' window, its pages' filling and its status snapshot (`SIGNPOST_INTERVAL`, `Foundation/Signposts.h`, category `settings`). The console's rebuild and a filter's keystroke have none yet |
 | Write to the log | `adifhost::apply` with the version of the log its edits were made against; a stale write refused and said | Done (H10, 2026-11-21): every writer through it, `layer_check` keeping it so (G32) |
 | Read or write a setting | Its declaration in the settings registry: type, default, range, owner | Done (h11a, 2026-11-21): every read and write through its declaration in `src/core/adif_settings.h`, `layer_check` keeping it so; one change notification (`ADIFSettingChangedNotification`, `Foundation/SettingChanged.h`), Reset, search and the styles' lists from the declarations: done (h11b, 2026-11-22) |
-| Add to the Map's drawing | A layer type: its data, its cached drawing, hit testing, legend entry and accessibility | The drawing side done 2026-11-24 (h8m2b): a part of a picture layer is its method in that layer's run of parts, the changes and look fields it shows in the layer's entry (`Panels/Map/MapLayerTable.h`), and a new picture layer is an entry and a view; since h8m2c (2026-11-28) the entry also says how the layer follows a gesture (`Follows`: drawn again at each step, moved by the marks' mover, or neither) and whether the globe's turn draws it (`kTurnedLayers`); its hit testing, legend entry and accessibility still by hand, a layer named in 8 files (G34; h8m3). Since h8m2e (2026-12-02) a picture layer draws the same by day and by Night, Night being its view's or the frame's filter; a new picture layer above the frame takes the filter too (`nightFilteredViews`) |
+| Ask a server | `ADIFSession(kind)` (`Foundation/Network.h`): every HTTP request through `Network.mm`'s sessions, which send the one User-Agent (`ADIFUserAgent`); Offline Mode and Slow Network Connection over them; the project's address is `ADIFProjectURL` (`ADIFProjectPage` for a file of it) | Done (2026-12-18): `layer_check` fails on a session or connection made anywhere else in `src/`, and on a User-Agent header or the project's address in a string outside `Network.mm` |
+| Add to the Map's drawing | A layer type: its data, its cached drawing, hit testing, legend entry and accessibility | The drawing side done 2026-11-24 (h8m2b): a part of a picture layer is its method in that layer's run of parts, the changes and look fields it shows in the layer's entry (`Panels/Map/MapLayerTable.h`), and a new picture layer is an entry and a view; since h8m2c (2026-11-28) the entry also says how the layer follows a gesture (`Follows`: drawn again at each step, moved by the marks' mover, or neither) and whether the globe's turn draws it (`kTurnedLayers`). Since h8m3b (2026-12-07) the rest follows the layer's entry in the sidebar's table (`mapLayers()`): its row and boxes, legend row, hit test and words for VoiceOver (10.6); J7 (2026-12-13) made them VoiceOver's elements (`MapAccessibility.mm`). Since h8m2e (2026-12-02) a picture layer draws the same by day and by Night, Night being its view's or the frame's filter; a new picture layer above the frame takes the filter too (`nightFilteredViews`) |
 
 #### 10.6 Adding a surface
 
-- **A panel**: an entry in the panel table (its id in `adif_layout.h`, title, symbol, tip, toolbar
-  flag, least size, `make`, and `settings`: its Settings page, if it has settings of its own) and its `…Panel` view
-  controller in `Panels/<Name>/`. The Panels menu,
-  the console's frame menus, the layouts, the console's toolbar (and the Map's More, its Panels submenu, since K2), theming and the harness's
-  per-panel checks
-  follow from the entry. Since H6c it takes six places (G1): its id in `adif_layout.h` and in `knownPanels()` (at
-  the end: the console's order), its table entry, its group in Console Layout Options' Visible Panels, its module,
-  and a line in the harness's containment list; the last two could follow from the entry. Its first check, the
+- **A panel**: an entry in the panel table (its id in `adif_layout.h`, title, symbol, tip, its group in Console Layout
+  Options' Visible Panels, toolbar flag, least sizes in a frame and in its own window, its module's `shown`, `open` and
+  `close`, and `settings`: its Settings page, if it has settings of its own) and its module in `Panels/<Name>/`, whose
+  `open` makes its window (`windowing::makeHost`) and hosts its content (`windowing::hostContent`: a view controller of
+  its own, or its view in a plain one). The Panels menu, the console's frame menus, Visible Panels, the layouts, the
+  console's toolbar (and the Map's More, its Panels submenu, since K2), its window's least size and title, theming and
+  the harness's per-panel checks follow from the entry. Since H6c it took six places (G1), and since 2026-12-17 five: its
+  id in `adif_layout.h` and in `knownPanels()` (at the end: the console's order), its table entry (its Visible Panels
+  group and window least size among its fields now), its module, and a line in the harness's containment list, which
+  could follow from the entry. Its first check, the
   “Elmer” Operating Aids rename (2026-11-24): a panel's new name took its entry (title and tip), the five tables, its window and the
   sentences that name it; every place that shows the name, its window's title included (by its panel host since J4b,
   2026-12-02, following the language), follows from the entry. The Proof's panel (elmer2, base73, 2026-12-15): Operating Aids as
@@ -593,7 +627,8 @@ rewriting it.
   same base); a new surface's parts declared, registered and listed in three harness files (a surface registering itself
   from its own file); the view controller's class and least size repeated in `PanelHosts.mm` (read from the panel table);
   and `Unopened.mm`'s wait for a call to count (one shared "type a call and wait until it counts" helper; there are three).
-  Its view, `UI/AidsView`, is the panel's alone and could move to `Panels/Qso/`.
+  The first is paid off since 2026-12-17: each panel's own window takes its least size from its entry (`windowLeast`,
+  set by `makeHost`). Its view, `UI/AidsView`, is the panel's alone and could move to `Panels/Qso/`.
 - **A Settings page**: an entry in the page table and its `…Page` in `Settings/Pages/`; the sidebar,
   search and section panels follow. A page renamed or merged keeps its old key as an alias in the
   page table, with its old title for search (J2a, 2026-11-28); nothing compares page keys by hand.
@@ -610,7 +645,10 @@ rewriting it.
   `cmdMap()` (`MapWindow.mm`) in its place in the making order: the list first (its menu delegate fills the other parts'
   menus, so a part sets `mw.listRows` as the delegate of a menu it makes), the map view before the header. A pane goes
   through `makePanes()`, a toolbar control through `makeHeader()` and an entry in `MapToolbar.mm`'s item table (its
-  menu form, its priority), which the window's `NSToolbar` and a console frame's row both read (since K2), a sidebar card through `makeSidebar()` and `sectionCard()`. Since h8m3a (2026-12-06). A part's state that
+  menu form, its priority), which the window's `NSToolbar` and a console frame's row both read (since K2), a sidebar
+  card through `makeSidebar()` and `sectionCard()` (the makers since h8m3a, 2026-12-06). What the Map does from a menu or
+  a key is an entry in `MapCommands.mm`'s table, which fills the menu bar's Interactive Map submenu, the frame's ⋯ menu
+  and More, and holds the keys (`kKeys`; since J7, More since 2026-12-17). A part's state that
   no other part reads is its file's own (a file-local struct: the park filter's in `ParkFilter.mm`, the watch list's
   editor in `WatchList.mm`), and a helper only its file calls is `static` there, not in `MapInternal.h` (since h8m3b,
   2026-12-07).
@@ -656,7 +694,10 @@ rewriting it.
   layer has nothing to show); what the marker follows (New QSO, the park list, the look) wired by hand (an entry
   naming the notifications it follows); and four copies of the layers' lists in the tests and the benchmark (the
   tables printed by the test hook). The contact's place, "settled" and "logged" are the feature's own, in
-  `Services/CurrentQso` and `adif_place`, for every panel that shows the contact.
+  `Services/CurrentQso` and `adif_place`, for every panel that shows the contact. Paid off since (2026-12-19): the
+  picture's layer sets and what marks each stale come from its table (`follows`, `draws`, `reads`); a hit's layer from
+  the part that finds its kind (`HitPart::finds`, `mapview::layerOf`); and a legend row's picture is named
+  (`LegendMark`), though still drawn in one switch.
 - **A setting**: one declaration in the settings registry; its default, Reset, search and the styles' key lists follow
   (H11, done 2026-11-22); its change is told by `ADIFSettingChangedNotification`.
 
@@ -664,23 +705,36 @@ rewriting it.
 
 Checks that fail the suite, so the structure doesn't depend on review:
 
-- **Layers**: `tools/check_layers.py`, run by CTest, reads every `#import` of a plugin header and fails
-  on one that goes up a layer or across content folders.
+- **Layers**: `tools/check_layers.py`, run by CTest as `layer_check`, reads every `#import` of a plugin header and fails
+  on one that goes up a layer or across content folders, and on an exception still listed in
+  `tools/layer_exceptions.txt` (none is).
 - **Vocabulary**: the same script fails on a name 10.1 retired, in code (comments and strings aside), as a view
   identifier in a string literal, or as a file, naming what replaced it (H6b), and on any view identifier with a
   capital that isn't data (an ADIF field, a continent code, a profile's or an account's name). Stored data spelt
   like a retired name is listed in it with its reason (`STORED`), and an entry no longer needed fails too.
   Since H6c it also fails on the panel's index (`ADIFDockItem`, `kDock…`, `panelItem`, `itemOf`, `panelOf`,
   `itemName`) and on a name private to one file (`ADIFHostPanel`, `ADIFHostWindow`; `ADIFConsoleLayoutItem` since K1) used outside it.
-- **The panel table**: the harness opens, docks, undocks and closes every entry by every route that
+- **One way to write to the log**: the same script fails on a Scintilla or Nextpad++ message that writes a document's
+  text anywhere but `editor::applyEdits` (`Editor/Lint.mm`), which checks the version first (10.5).
+- **Settings**: it fails on a stored key's text outside the registry (`src/core/adif_settings.h`), a key declared twice,
+  a declaration nothing reads, a hand list of settings, and a notification posted in `src/plugin` that its
+  `NOTIFICATIONS` list doesn't name (a setting's change is `ADIFSettingChangedNotification` alone).
+- **Asking a server**: it fails on an HTTP session or connection made outside `Foundation/Network.mm`, and on a
+  User-Agent header or the project's address in a string elsewhere (10.5).
+- **Comments**: `tools/check_comments.py` (`comment_check`) fails on a source file without the copyright and licence
+  lines and the block of facts at its top, on a banner of box-drawing rules, and on a comment that names a step of
+  the work (CONTRIBUTING.md, "Comments and documentation").
+- **The main thread**: not a test but an assertion: in a Debug build `ADIF_ASSERT_MAIN` (`Foundation/MainThread.h`)
+  stops the harness where main-thread state is entered from a queue (CONTRIBUTING.md, "Threading").
+- **The panel table**: the harness opens, moves into the console and out, and closes every entry by every route that
   shows, hides, moves or arranges a panel, and after each checks that every entry says the same in every
   place: its menu title, its window or frame, its controller and view, the console's toolbar buttons (lit since
-  K1), the Map's buttons, the frame's
+  K1), the Map's More ▸ Panels (since K2), the frame's
   header and menus, Console Layout Options (G16, `tests/harness/PanelTable.mm`). An entry is then all a
   panel needs; a new route goes in that file. Since H6c it also checks that every entry's window host and console
   frame name the entry's id, in place of a compile-time count. Since the “Elmer” rename it also checks that every place
   that names a panel says its entry's title (its window, the frames' menus and tabs, Console Layout Options, the console's
-  and the Map's buttons and their tooltips), after each command in English and once in each table's language through
+  toolbar buttons and their tooltips, the Map's More ▸ Panels), after each command in English and once in each table's language through
   `lang_layout` (`noteTitles()`, `titles()`). Since K1 (2026-12-01) the console's toolbar buttons are a route too: each
   panel's, on and off, doing what its Panels menu item does. Since J4b (2026-12-02): after a language change to each of
   the five tables and back, every panel's own window is titled by its entry and each frame's title is what its window
@@ -689,7 +743,7 @@ Checks that fail the suite, so the structure doesn't depend on review:
 - **No visual change from a structural step**: `host_harness`, `lang_check` and `lang_layout` pass,
   and snapshots (`ADIFLINT_SNAPSHOT_DIR`) are unchanged.
 
-## macOS notes (deployment target macOS 11.0, `CMakeLists.txt:10`)
+## macOS notes (deployment target macOS 11.0, `CMAKE_OSX_DEPLOYMENT_TARGET` in `CMakeLists.txt`)
 
 | Need | API | Available |
 |---|---|---|
@@ -724,7 +778,7 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
 - **Core** (`adif_layout`): arrangements round-trip; an unknown version restores nothing and is kept as it is; migration
   from the earlier settings; presets valid (every id known, shares sum to 1). `testLayouts`
   (`tests/adif_tests.cpp`) covers the 13 presets, round trips, the version check, tidying, closed
-  places, adjusted layouts and `showInWindow`.
+  places, adjusted layouts, `showInWindow`, and the windows' frames (`frames`, `fitted`).
 - **Host harness** (`host_harness`, a CTest test): the Panels menu titles, the console's least size,
   the Apple order of the Map toolbar (its controls found wherever they are: the fixture's `mapControl`,
   `moreItem` and `chooseMore`); its arrangement kept and put back by Reset; Night Mode switched on and off, with a
@@ -737,7 +791,7 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
   Layout Options and saved layouts, Start Logging, Activation and Contest, a style with Arrange Panels,
   the console closed), one check that each panel says the same in every place that shows it (G16). A
   disagreement not yet fixed is listed exactly in `kKnown` at the top of the file (none today); the check
-  fails when a listed one stops happening. Docking leaves no least sizes on a panel's view (checked in
+  fails when a listed one stops happening. Moving a panel into the console leaves no least sizes on its view (checked in
   the containment mode for each panel, and in `OperatingConsole.mm`, G18); 1, 5 and 20 moves of the
   Clocks, the Map and the Log Table leave every constraint count in both windows the same (measured
   2026-11-21).
@@ -749,9 +803,13 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
   own and says itself in words (`Settings.accounts`, `SyncActivity.capture`).
 - **Structure**: the layer check and the panel-table loop of section 10.7 (Phase H).
 - **Performance**: `os_signpost` intervals around the console's rebuild, the Map's draw, a filter
-  keystroke and Settings' first open, measured in Instruments before and after each Phase I change.
+  keystroke and Settings' first open, measured in Instruments before and after each Phase I change. The Map's
+  drawing and Settings' have theirs (10.5, Measure); the console's rebuild and a filter's keystroke not yet.
 
 ## Progress
+
+The record of Phases A to G as built, in the code's names of the time: most were renamed or retired in Phase H
+(section 10.1; `tools/check_layers.py`'s retired names say what replaced each).
 
 - **Phase A** (2026-10-31): `src/core/adif_layout` with `testLayouts`.
 - **Phase B, first part** (2026-10-31): the registry and controller (`src/plugin/Panels`), the Panels
@@ -780,8 +838,9 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
   keeps the keyboard. Start Logging, Start Activation and Start Contest are profiles (`openProfile`).
   The Map's list is hidden beside the spots' table as beside the Log Table, and the Map's least height
   includes its list where it shows.
-- **Phase E** (2026-11-01): `src/plugin/Theme.{h,mm}`: spacing (`kMargin`, `kSpacing`; the older
-  `kADIFMargin` and `kADIFSpacing` are these), type (`small`, `body`, `digits`: the 91 hand-set small
+- **Phase E** (2026-11-01): `src/plugin/Theme.{h,mm}` (now `UI/Theme`): spacing (`kMargin`, `kSpacing`; the
+  older aliases `kADIFMargin` and `kADIFSpacing` are retired since 2026-12-17, replaced by `theme::kMargin` and
+  `theme::kSpacing`), type (`small`, `body`, `digits`: the 91 hand-set small
   and monospaced-digit fonts moved to them), colours (`styleAccent`, `fine`, `warning`, `error`,
   `faint`) and hosting. A window that docks is hosted when it shows (`orderWindow:relativeTo:` in
   `ADIF_DOCKABLE_WINDOW`), with no call of its own; docked, it takes the console's look
@@ -923,6 +982,8 @@ of Phase H, which the owner chose to build on 2026-11-13 (WINDOWING_SPIKE.md), a
 
 ## Gaps and issues (2026-11-13)
 
+The evidence column's file names and line references are 2026-11-13's, most since renamed or retired (section 10
+and `tools/check_layers.py`'s retired names say what replaced each); the last column says what was done since.
 How this was checked: the code was read at the lines cited; counts come from `grep` over `src/plugin`
 and `src/core`; HIG text and API availability were read from Apple's documentation JSON (Sources). G18
 was confirmed by a separate 30-line AppKit program that repeats what `showItems:` does. No plugin code
