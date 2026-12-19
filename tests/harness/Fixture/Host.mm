@@ -1,7 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The simulated Nextpad++ and Scintilla: the messages the plugin sends, answered from the document and state in H (any other noted
-// as one the host doesn't model), the notifications sent to it, and typing as Scintilla would.
+// The fixture's host: the simulated Nextpad++ and Scintilla. The messages the plugin sends, answered from the document and state in H
+// (any other noted as one the host doesn't model, a failure at the end of the run); the notifications sent to it; the whole text
+// replaced and typing as Scintilla tells them; the indicators and the autocompletion list as the checks read them. The declarations
+// are in Harness.h.
 
 #import "Harness.h"
 
@@ -188,7 +191,6 @@ void replaceDocument(const std::string &text) {
     gNotify(&n);
 }
 
-// Type one character at the caret as Scintilla would: insert, SCN_MODIFIED, SCN_CHARADDED.
 void type(char c) {
     H.doc.insert((size_t)H.pos, 1, c);
     ++H.pos;

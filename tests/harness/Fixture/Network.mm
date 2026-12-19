@@ -1,11 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The network's stand-ins the checks drive: UDP and TCP to loopback ports, and WSJT-X's messages, as other programs send them to Sync
-// Activity; and a file's bytes.
+// The fixture's senders: what other programs send Sync Activity (WSJT-X, N1MM, GridTracker), sent as they send it, over UDP and TCP
+// to loopback ports only; WSJT-X's messages in its own layout; and a file's bytes. The declarations are in Harness.h.
 
 #import "Harness.h"
 
-// Network senders for Sync Activity's tests: what WSJT-X, N1MM or GridTracker would send.
 void sendUdp(int port, const std::string &bytes) {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};
@@ -35,7 +35,8 @@ bool sendTcp(int port, const std::string &bytes) {
     close(fd);
     return ok;
 }
-// WSJT-X's NetworkMessage.hpp layout: big endian, utf8 = length + bytes, QDateTime = Julian day, ms, timespec.
+// WSJT-X's NetworkMessage.hpp layout: big endian; a string its length, then its UTF-8 bytes; a QDateTime its Julian day, its
+// milliseconds after midnight, then its time spec (1: UTC).
 void bigEndian(std::string &o, uint64_t v, int n) {
     for (int i = n - 1; i >= 0; --i) o.push_back((char)((v >> (8 * i)) & 0xff));
 }
@@ -51,7 +52,7 @@ std::string wsjtxMessage(uint32_t type) {
     bigEndian(o, type, 4);
     return o + qString("WSJT-X");
 }
-std::string qDateTime(uint32_t ms) {  // 2026-10-09 (Julian day 2461323), UTC
+std::string qDateTime(uint32_t ms) {
     std::string o;
     bigEndian(o, 2461323, 8);
     bigEndian(o, ms, 4);

@@ -1,7 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Logs and dates the checks use: today's date as ADIF writes it, the documentation's sample log, and the document and ADIFLint.ini
-// as they are now.
+// The fixture's logs and dates: today's date as ADIF writes it, the documentation's sample log, a table's rows, a window's status
+// line, the document's text, and a review window's Apply. The declarations are in Harness.h.
 
 #import "Harness.h"
 
@@ -14,9 +15,6 @@ std::string utcDate() {
     return b;
 }
 
-// A sample log for the documentation's screenshots: a few hundred QSOs with stations in
-// cities worldwide (approximate places), generated calls, bands, modes and confirmations
-// from a fixed seed so the pictures don't change from run to run. No real log.
 std::string demoLog() {
     struct City {
         double lat, lon;
@@ -79,7 +77,9 @@ std::string demoLog() {
             const char *band = bands[next() % (sizeof bands / sizeof *bands)], *mode = modes[next() % (sizeof modes / sizeof *modes)];
             std::string rec = field("QSO_DATE", date) + field("TIME_ON", time) + field("CALL", call) + field("BAND", band);
             if (std::string(mode) == "FT4") rec += field("MODE", "MFSK") + field("SUBMODE", "FT4");
-            else if (std::string(mode) == "SSB") rec += field("MODE", "SSB") + field("SUBMODE", std::string(band) == "40m" || std::string(band) == "80m" || std::string(band) == "160m" ? "LSB" : "USB");
+            else if (std::string(mode) == "SSB")
+                rec += field("MODE", "SSB") +
+                       field("SUBMODE", std::string(band) == "40m" || std::string(band) == "80m" || std::string(band) == "160m" ? "LSB" : "USB");
             else rec += field("MODE", mode);
             rec += field("GRIDSQUARE", grid(lat, lon)) + field("STATION_CALLSIGN", "KW9D") + field("MY_GRIDSQUARE", "EN52wa");
             if (next() % 100 < 55) rec += field("LOTW_QSL_RCVD", "Y");

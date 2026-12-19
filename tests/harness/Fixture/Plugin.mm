@@ -1,8 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The plugin loaded as Nextpad++ loads it (dlopen and its five exports), its menu entries run by name (and through the Import,
-// Export, Upload and Enrich windows that took commands over), the run's folder, and the run set up (a first run: NPPN_READY) and
-// torn down (NPPN_SHUTDOWN, the messages the host doesn't model, the general pasteboard untouched).
+// The fixture's plugin and run: the plugin loaded as Nextpad++ loads it (dlopen and its five exports), its menu entries run by name
+// (and through the Import, Export, Uploads & Confirmations and Enrich Log windows that took commands over), Check Log's headline,
+// the run's folder, and the run set up (a first run: NPPN_READY) and torn down (NPPN_SHUTDOWN, the messages the host doesn't model,
+// the general pasteboard untouched). The declarations are in Harness.h.
 
 #import "Harness.h"
 
@@ -24,11 +26,11 @@ void runItem(const char *name) {
     if (f && f->_pFunc) f->_pFunc();
 }
 
-// Windows reached through Import..., Export..., Upload... and Enrich Log...: the menu
-// item opens the one used last, and its popup switches (the way a user gets there).
+// The commands the Import..., Export..., Uploads & Confirmations... and Enrich Log... windows took over: the window's menu item opens
+// it, then its popup (or Uploads & Confirmations' row) chooses the command's item, the way a person gets there.
 struct Hub {
-    const char *old, *menu;
-    NSString *item;
+    const char *old, *menu;  // the command's own menu title; its window's menu item
+    NSString *item;          // the item that chooses it in the window
 };
 // An item only that family's popup has (Import and Upload both offer eQSL; New QSO's lookup popup offers HamQTH).
 static NSString *marker(const char *menu) {
@@ -115,7 +117,6 @@ void run(const char *name) {
     runItem(name);
 }
 
-// Check Log's headline (it replaced Validate Now): "No problems found." or the counts.
 std::string checkLogHeadline() {
     run("Check Log...");
     NSWindow *w = nil;
@@ -185,10 +186,12 @@ bool setUp(void (*seedIni)()) {
         CHECK(items[i]._pShKey == nullptr, "no default shortcuts (host ignores them)");
     }
     if (!getenv("ADIFLINT_TEST_LANG_REPORT")) {
-        for (const char *name : {"New QSO...", "Spots & Hunting...", "Start Activation...", "Start Logging", "Log Table...", "Check Log...", "Fix Field Lengths", "Next Problem",
+        for (const char *name : {"New QSO...", "Spots & Hunting...", "Start Activation...", "Start Logging", "Log Table...", "Check Log...",
+                                 "Fix Field Lengths", "Next Problem",
                                  "Previous Problem", "Bulk Edit...", "Shift QSO Times...", "Sort & Organize...", "Remove Duplicates...",
                                  "Compare and Merge Logs...", "Log Summary...", "Activation Tracker...", "Worked Before...", "Map & Explorer...",
-                                 "Import...", "Export...", "Uploads & Confirmations...", "Enrich Log...", "Sync Activity...", "Record Panel", "Reformat: One Record per Line",
+                                 "Import...", "Export...", "Uploads & Confirmations...", "Enrich Log...", "Sync Activity...",
+                                 "Record Panel", "Reformat: One Record per Line",
                                  "Live Map...", "Start Contest...", "Awards...", "Open Log...", "Save Log As...",
                                  "Reformat: One Field per Line", "Check ADI Files While Typing", "Offline Mode", "Settings...", "About ADIF Lint..."})
             CHECK(byName.count(name), "menu item %s", name);

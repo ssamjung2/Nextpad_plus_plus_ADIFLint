@@ -1,11 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The host harness's fixture: the simulated Nextpad++ and Scintilla document the plugin is loaded into, the plugin's exports and
 // menu, the run's folder and pasteboard, and the helpers every surface's checks share (waits, view finders, windows, Settings,
-// snapshots). Every surface's file imports this header; the runner (main.mm) sets the fixture up and tears it down.
+// snapshots). Every surface's file imports this header; the runner (main.mm) sets the fixture up and tears it down (Fixture/).
 //
-// Environment: ADIFLINT_TEST_VERBOSE=1 prints each passing check too; the modes' variables are in main.mm.
-// See:         CONTRIBUTING.md, "Test".
+// Verbose:  ADIFLINT_TEST_VERBOSE=1 prints each passing check too; the modes' variables are in main.mm.
+// Never:    the real Keychain (with ADIFLINT_FAKE_LOOKUP_DIR set, accounts and passphrases are kept in memory), the network (the
+//           lookup fixtures answer, argv[2]), TQSL's own data (a folder in the run's, ADIFLINT_TEST_TQSL_DIR), the general
+//           pasteboard's contents (the run's own pasteboard, ADIFLINT_TEST_PASTEBOARD; only its change count is read).
+// See:      CONTRIBUTING.md, "Test".
 #pragma once
 
 #include <sys/stat.h>
@@ -38,7 +42,7 @@
 
 #pragma mark - Checks
 
-/// The checks made so far, and how many of them failed; quiet ones (gQuiet) are in neither.
+/// How many checks failed (gFailures) and how many were made (gChecks) so far; quiet ones (gQuiet) are in neither.
 extern int gFailures, gChecks;
 /// Whether passing checks are printed too ("ok <file>:<line>: <message>"): ADIFLINT_TEST_VERBOSE set, and not "0".
 extern bool gVerbose;
@@ -81,42 +85,47 @@ const char *harnessPath(const char *file);
 #pragma mark - The simulated host and its document
 
 /// The handles Nextpad++ gives the plugin: itself, and its two Scintilla views.
-enum : uintptr_t { kNpp = 1, kSciMain = 2, kSciSecond = 3 };
+enum : uintptr_t {
+    kNpp = 1,       ///< Nextpad++ itself
+    kSciMain = 2,   ///< the main Scintilla view
+    kSciSecond = 3  ///< the second Scintilla view
+};
 
 /// What the simulated Nextpad++ and Scintilla hold: the active document and its path, the caret and selection, the indicators the
 /// plugin fills, the call tip, undo, autocompletion, the docking panel, the toolbar, the files asked to open, and any message the
 /// host doesn't model (each a failure at the end of the run).
 struct Host {
-    std::string doc;
-    bool modified = false;  // the document has changes not saved (SCI_GETMODIFY)
-    bool readOnly = false;  // the document can't be edited (SCI_GETREADONLY)
-    std::string path = "/tmp/test.adi";
-    std::string configDir;
-    intptr_t pos = 0;
-    intptr_t selStart = -1, selEnd = -1;  // -1: an empty selection at the caret
-    int indicatorCurrent = 0;
-    std::map<int, std::vector<std::pair<intptr_t, intptr_t>>> fills;  // indicator -> [start, end)
-    std::string tip;
-    int undoDepth = 0, undoActions = 0;
-    intptr_t targetStart = 0, targetEnd = 0;
-    std::map<uintptr_t, intptr_t> dwell;
-    std::map<uintptr_t, intptr_t> checks;  // cmdID -> checked
-    // autocompletion
-    bool acActive = false;
-    char acSeparator = ' ';
-    std::string acList;
-    intptr_t acEntered = 0;
-    int acShows = 0, acCancels = 0;
-    // docking panel
-    bool docksPanels = true;  // NPPM_DMM_REGISTERPANEL answered: a host before Nextpad++ 1.0.3 has none (the Record panel then floats)
-    NSView *panelView = nil;
-    NSWindow *panelWindow = nil;
-    std::vector<std::pair<uintptr_t, std::string>> toolbar;  // NPPM_ADDTOOLBARICON_FORDARKMODE: command, icon hint
-    std::vector<std::string> opened;     // NPPM_DOOPEN requests
-    std::vector<std::string> openFiles;  // what NPPM_GETOPENFILENAMES lists besides the active document
-    intptr_t bufferId = 1;               // NPPM_GETCURRENTBUFFERID: the active document's (a test may open another)
-    int view = 0;                        // NPPM_GETCURRENTSCINTILLA: the view the user is in (1: the second; both show doc)
-    std::vector<uint32_t> unknown;
+    std::string doc;                      ///< the active document's text (SCI_GETCHARACTERPOINTER)
+    bool modified = false;                ///< the document has changes not saved (SCI_GETMODIFY)
+    bool readOnly = false;                ///< the document can't be edited (SCI_GETREADONLY)
+    std::string path = "/tmp/test.adi";   ///< the active document's path (NPPM_GETFULLCURRENTPATH); "" for none
+    std::string configDir;                ///< the plugins' config folder (NPPM_GETPLUGINSCONFIGDIR): the run's folder
+    intptr_t pos = 0;                     ///< the caret (SCI_GETCURRENTPOS)
+    intptr_t selStart = -1, selEnd = -1;  ///< the selection's ends; -1: an empty selection at the caret
+    int indicatorCurrent = 0;             ///< the indicator the plugin fills and clears (SCI_SETINDICATORCURRENT)
+    std::map<int, std::vector<std::pair<intptr_t, intptr_t>>> fills;  ///< each indicator's ranges filled, [start, end)
+    std::string tip;                      ///< the call tip shown, "" none
+    int undoDepth = 0, undoActions = 0;   ///< undo actions open now, and begun in all
+    intptr_t targetStart = 0, targetEnd = 0;  ///< the target SCI_REPLACETARGET replaces
+    std::map<uintptr_t, intptr_t> dwell;  ///< each Scintilla view's dwell time (SCI_SETMOUSEDWELLTIME)
+    std::map<uintptr_t, intptr_t> checks;  ///< each command's tick, by its cmdID (NPPM_SETMENUITEMCHECK)
+    // Autocompletion (SCI_AUTOC…).
+    bool acActive = false;                ///< the list shows
+    char acSeparator = ' ';               ///< the separator between its items
+    std::string acList;                   ///< its items
+    intptr_t acEntered = 0;               ///< the length of the word typed before it showed
+    int acShows = 0, acCancels = 0;       ///< how many times it was shown, and cancelled
+    // Nextpad++'s docking manager (NPPM_DMM_…).
+    /// NPPM_DMM_REGISTERPANEL answered: a host before Nextpad++ 1.0.3 has none (the Record Panel then has a window of its own).
+    bool docksPanels = true;
+    NSView *panelView = nil;              ///< the view the plugin registered as a docking panel
+    NSWindow *panelWindow = nil;          ///< the window that shows it (NPPM_DMM_SHOWPANEL)
+    std::vector<std::pair<uintptr_t, std::string>> toolbar;  ///< NPPM_ADDTOOLBARICON_FORDARKMODE: command, icon hint
+    std::vector<std::string> opened;      ///< NPPM_DOOPEN requests
+    std::vector<std::string> openFiles;   ///< what NPPM_GETOPENFILENAMES lists besides the active document
+    intptr_t bufferId = 1;                ///< NPPM_GETCURRENTBUFFERID: the active document's (a test may open another)
+    int view = 0;                         ///< NPPM_GETCURRENTSCINTILLA: the view the user is in (1: the second; both show doc)
+    std::vector<uint32_t> unknown;        ///< the messages the host doesn't model, each a failure at the end of the run
 };
 /// The host the plugin is loaded into (one per run).
 extern Host H;
@@ -142,7 +151,7 @@ size_t countFills(int indicator);
 /// Whether the autocompletion list shown has `item`.
 bool listHas(const char *item);
 
-#pragma mark - The plugin, its menu and the run's folder
+#pragma mark - The plugin, its menu and the folder of the run
 
 /// The run's own folder (a new one under the temporary folder): the plugins' config folder, where ADIFLint.ini is written. Removed at
 /// the end of the run.
@@ -152,8 +161,9 @@ extern NSString *tqslDir;
 /// The harness's arguments: argv[1] the plugin, argv[2] the lookup fixtures' folder (ADIFLINT_FAKE_LOOKUP_DIR, which a check that
 /// points the stand-in network elsewhere puts back to argv[2]).
 extern char **argv;
-/// The plugin's menu entries as getFuncsArray gives them (separators included), and how many.
+/// The plugin's menu entries as getFuncsArray gives them (separators included).
 extern FuncItem *items;
+/// How many menu entries there are in `items`.
 extern int n;
 /// The plugin's menu entries by name.
 extern std::map<std::string, FuncItem *> byName;
@@ -201,8 +211,9 @@ void watchDocument();
 /// Waits until the panels and tools that follow the document (the Log Table, the log tools, Activations & Spots) have followed a
 /// check made after `since` (gDocChecks before the change).
 bool documentFollowed(int since, double limit = 15);
-/// The timers +[NSTimer timerWithTimeInterval:repeats:block:] makes while captureTimers is on (ui::every's, in the common modes), and
-/// those +scheduledTimerWithTimeInterval:repeats:block: makes (the Map's sun minute and beacons, the spot feeds', NOAA SWPC's).
+/// The timers made while captureTimers is on: gTimersMade, those +[NSTimer timerWithTimeInterval:repeats:block:] makes (ui::every's,
+/// in the common modes); gScheduledMade, those +scheduledTimerWithTimeInterval:repeats:block: makes (the Map's sun minute and
+/// beacons, the spot feeds', NOAA SWPC's).
 extern NSMutableArray<NSTimer *> *gTimersMade, *gScheduledMade;
 /// Starts (the lists emptied) or stops capturing the timers the plugin makes, so a check can fire a panel's own timer.
 void captureTimers(bool on);
@@ -304,7 +315,7 @@ NSWindow *windowTitled(NSString *title);
 /// The window with that identifier ("map.window", "console.window"…).
 NSWindow *windowIdentified(NSString *ident);
 /// A panel's view controller while the console holds it (PanelHost.h): a child of the console window's, titled as its panel is. Its
-/// own window then has no content and says it is hidden (G2), so a check asks the panel, not the window. Nil while the panel is in
+/// own window then has no content and says it is hidden, so a check asks the panel, not the window. Nil while the panel is in
 /// its own window, or for a window that is no panel's.
 NSViewController *panelController(NSWindow *w);
 /// A panel's view, asked of the panel: its view controller's while the console holds it (behind a tab too), else its window's content.
@@ -313,7 +324,8 @@ NSView *panelView(NSWindow *w);
 bool panelShown(NSWindow *w);
 /// The console's window, while the console holds the panel of `w` (its view controller's parent's window); else nil.
 NSWindow *consoleOf(NSWindow *w);
-/// A panel shown from the Panels menu ("clocks", "contactmap"…) as a person would, unless it shows already; then its window.
+/// A panel shown from the Panels menu ("clocks", "contactmap"…) as a person would, unless it shows already; then its window, nil if it
+/// doesn't show.
 NSWindow *showPanel(NSString *panel, NSString *title);
 /// The window the plugin is told is key, while given (nil: AppKit's own answer). The harness's application is never active, so it
 /// has no key window; the console finds the field being typed in in the key window.
@@ -334,9 +346,11 @@ NSTextField *qsoControl(NSWindow *w, NSString *name);
 std::vector<std::string> qsoRowNames(NSWindow *w);
 /// New QSO's "Look up:" row (its label and popup).
 NSStackView *lookupRow(NSWindow *w);
-/// A lookup's facts, "Name: fact" each, " | " between: New QSO's (`qso.facts`), or QSO Details' (`qsodetails.facts`).
+/// A lookup's facts, "Name: fact" each, " | " between: New QSO's (`qso.facts`), or QSO Details' (`qsodetails.facts`); "(no lookup
+/// facts)" when there is no such grid.
 std::string lookupInfo(NSWindow *w, NSString *grid = @"qso.facts");
-/// The lookup's facts, where they are now: QSO Details (opened from the Panels menu when it isn't; it works them out while open).
+/// The lookup's facts, where they are now: QSO Details (opened from the Panels menu when it isn't; it works them out while open);
+/// "(no QSO Details)" when it doesn't show.
 std::string detailsFacts();
 /// What the plugin last said to VoiceOver as an announcement (ui::announce, reached through the runtime: +[ADIFToolPane
 /// lastAnnouncedForTests]); "(no record)" when it keeps none.
@@ -346,11 +360,11 @@ std::string lastAnnounced();
 
 /// An account's card in the Accounts list: its username and password fields, its status pill and its title.
 struct SettingsRow {
-    NSTextField *user = nil;
-    NSSecureTextField *secret = nil;
-    NSTextField *pill = nil;  // the group's status pill, in its heading
-    NSTextField *title = nil;
-    NSView *box = nil;
+    NSTextField *user = nil;          ///< its username field (account.user)
+    NSSecureTextField *secret = nil;  ///< its password field (account.secret)
+    NSTextField *pill = nil;          ///< its status pill, in its heading (account.pill)
+    NSTextField *title = nil;         ///< its title (account.title)
+    NSView *box = nil;                ///< the card itself; nil when there is none
 };
 /// Settings' window, once made (nil before).
 NSWindow *settingsWindow();
@@ -374,10 +388,11 @@ NSString *settingsPageChosen();
 NSArray<NSString *> *settingsSidebarPages();
 /// A page's row in the sidebar (settings.nav.<key>, the row's cell), made if it isn't; nil when the sidebar has none.
 NSTableCellView *settingsNavRow(NSString *key);
-/// A setting's row (settingRow's ADIFSettingRow): the row a control is in (itself, or the nearest view round it that is one; nil: none),
-/// its name and its note (nil when the view isn't one).
+/// A setting's row (settingRow's ADIFSettingRow) that a view is in: itself, or the nearest view round it that is one; nil: none.
 NSStackView *settingRowOf(NSView *view);
+/// A setting's row's name; nil when `row` isn't one.
 NSTextField *settingRowName(NSStackView *row);
+/// A setting's row's note, under its name; nil when `row` isn't one.
 NSTextField *settingRowNote(NSStackView *row);
 /// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map
 /// Display alone, chosen in the sidebar and named in the heading, the keyboard on its palette popup. What it shows, in `said`.
@@ -387,10 +402,11 @@ std::string ini(NSString *dir = nil);
 /// A setting as ADIFLint.ini in `dir` (nil: the run's own) has it now, read as the plugin reads the file (adif_settings.h's parse),
 /// "" none.
 std::string iniValue(const std::string &key, NSString *dir = nil);
-/// The ini's mapStyleGroupsOpen (a stored key): the cards Map Appearance remembered open, reserved since Map Display's groups are always
-/// open.
+/// The ini's mapStyleGroupsOpen (a stored key), where 1.10.0 and earlier kept which of Map Appearance's cards were open: reserved,
+/// never written, as Map Display's groups are always open.
 std::string mapDisplayGroupsOpen(NSString *dir);
-/// The sidebar's page that holds a settings group ("settings.station", "settings.account.qrz-xml"…) chosen.
+/// The sidebar's page that holds a settings group ("settings.station", "settings.account.qrz-xml"…) chosen; a dataset's in parts on
+/// Reference Data (park outlines, Map Detail's regions) with its parts shown, as its Manage... shows them.
 void openSettingsGroup(NSWindow *w, NSString *ident);
 /// An account's card by its identifier ("settings.account.qrz-xml"; "settings.account.qrz-logbook.W1AW" for a log's), in Settings'
 /// list or in Add Account's sheet (".new" for the one being set up).
@@ -401,19 +417,20 @@ NSString *integrationId(NSInteger source);
 SettingsRow settingsRow(NSWindow *w, NSInteger source);
 /// An account's card opened, as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r);
+/// How askInSheet's question came.
+struct SheetAsked {
+    bool ok = false;   ///< a sheet on `w`, its action destructive, Cancel there and not the default
+    std::string said;  ///< what came: "a sheet, Delete destructive, Cancel not the default", or "app-modal", "nothing asked"
+};
 /// A question Settings asks before what can't be taken back (Database's Delete and Restore, Sync's Remove Pipeline), asked by its button
 /// on `page` and answered by `answer`'s (the action's title, or Cancel): `ok` when it came as a sheet on `w`, its action marked
 /// destructive and Cancel not the default (HIG, Alerts); what it was, in `said`. App-modal, it is closed unanswered and said so.
-struct SheetAsked {
-    bool ok = false;
-    std::string said;
-};
 SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *answer);
 /// A question one of Settings' Removes asks (the base page's ask:), as it came and as it was answered.
 struct SheetQuestion {
     bool shown = false;  ///< a sheet on the window, not an app-modal alert
     bool ok = false;     ///< shown, its action titled as asked and marked destructive, Cancel there, answering Escape, not the default
-    std::string message, details;
+    std::string message, details;  ///< the alert's message (its bold text) and its informative text
     std::string said;  ///< "a sheet, Remove destructive, Cancel not the default" (askInSheet's words), or what came instead
 };
 /// `button` pressed (its own window `w`, or the one given: Settings', a panel's), a sheet waited for on `w`, then answered with
@@ -433,10 +450,10 @@ std::string profileNameOf(const std::string &record);
 std::string profileNames();
 /// A row of buttons in Settings (its page, its buttons in order; the Manage... that shows them, or the card they are in, opened first).
 struct SettingsButtonRow {
-    NSString *page;
-    NSArray<NSString *> *buttons;
-    NSString *manage = nil;
-    NSString *card = nil;
+    NSString *page;                ///< the page's key
+    NSArray<NSString *> *buttons;  ///< the buttons' identifiers, in order
+    NSString *manage = nil;        ///< the Manage... button that shows them, clicked first and again after; nil: none
+    NSString *card = nil;          ///< the card they are in, opened first and put back after; nil: none
 };
 /// Each row of buttons at its group's (or card's) trailing edge: its last button's right edge on the body's, the others close up to it
 /// on its left, each line of a row that wraps the same. What isn't so ("" none); the rows, in `seen`.
@@ -457,8 +474,9 @@ void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::stri
 /// left as found. What isn't so, returned ("" none); what was done, in `said`.
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said);
 
-/// The page Settings showed before Map Display... showed it (put back by closeMapDisplay), and whether Settings was open then.
+/// The page Settings showed before Map Display... showed it, put back by closeMapDisplay; nil when none is kept.
 extern NSString *mapDisplayPageWas;
+/// Whether Settings was open before Map Display... showed it (closeMapDisplay closes it if not).
 extern bool mapDisplaySettingsWasOpen;
 /// Settings' window, where Map Display is.
 NSWindow *mapDisplayWindow();
@@ -497,10 +515,10 @@ NSColor *drawnColour(NSBitmapImageRep *rep, NSView *v, NSPoint at);
 NSColor *drawnPixel(NSBitmapImageRep *rep, NSInteger x, NSInteger y);
 /// A state as it shows (a capability pill's, a Sync Activity source's): the mark drawn for it, and what VoiceOver says of it.
 struct StateLook {
-    std::string state;  // the state, as a check names it: "ready", "hearing"...
-    NSImage *mark;      // the symbol drawn for it
-    std::string said;   // what VoiceOver says: the element's label and value
-    std::string words;  // the words `said` must hold
+    std::string state;  ///< the state, as a check names it: "ready", "hearing"...
+    NSImage *mark;      ///< the symbol drawn for it
+    std::string said;   ///< what VoiceOver says: the element's label and value
+    std::string words;  ///< the words `said` must hold
 };
 /// What keeps states from telling apart without their colour (as under Night Mode, where every window is red): each pair whose marks
 /// have one shape ("ready = in use": the marks' alpha, fitted into 32 by 32 pixels, differing in fewer than 12), and each state whose
@@ -527,7 +545,7 @@ std::string status(NSWindow *w);
 /// A review window's "Apply N Change(s)" pressed (a check that it is there).
 void applyAll(NSWindow *ew, size_t n);
 
-#pragma mark - The network's stand-ins
+#pragma mark - Messages other programs send, and files
 
 /// A UDP datagram sent to a loopback port, as WSJT-X, N1MM or GridTracker would send it.
 void sendUdp(int port, const std::string &bytes);

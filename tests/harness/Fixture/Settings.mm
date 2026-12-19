@@ -1,7 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings as the checks reach it: its window and pages, ADIFLint.ini and a setting in it, the account cards, and Map Display's page
-// as the Map's Map Display... button shows it (the page Settings showed before put back after).
+// The fixture's Settings, as the checks reach it: its window, pages and sidebar, a setting's row, ADIFLint.ini and a setting in it,
+// the account cards; the checks that its rows, cards' switches, rows of buttons and reorderable cards are alike; its questions in
+// sheets; a section's panel; the station profiles file; and Map Display's page as the Map's Map Display... shows it (the page Settings
+// showed before put back after). The declarations are in Harness.h.
 
 #import "Harness.h"
 
@@ -9,26 +12,25 @@
 
 #include <memory>
 
-// Settings: its own window (it was a card in the Map), and done with it (the window closed).
+#pragma mark - The window, its pages and sidebar
+
 NSWindow *settingsWindow() {
     for (NSWindow *w in NSApp.windows)
         if ([w.identifier isEqualToString:@"settings.window"] && viewWithIdentifier(w.contentView, @"settings")) return w;
     return nil;
 }
 void doneWithSettings() { [settingsWindow() orderOut:nil]; }
-// Settings' window object (ADIFSettingsWindow, its search field's target), nil before it is made.
 id settingsObject() {
     NSSearchField *search = (NSSearchField *)viewWithIdentifier(settingsWindow().contentView.superview, @"settings.search");
     return search.target;
 }
-// A page made as Settings makes one the first time it is needed (its window's page:), the page shown left as it was.
+// Through the window's page:, by the runtime.
 NSView *madeSettingsPage(NSString *key) {
     id window = settingsObject();
     if (window) ((id (*)(id, SEL, NSString *))objc_msgSend)(window, NSSelectorFromString(@"page:"), key);
     return viewWithIdentifier(settingsWindow().contentView, [@"settings.page." stringByAppendingString:key]);
 }
 void closeSettings() { doneWithSettings(); }
-// The page Settings shows ("station", "map-display"...), nil before it is made; and a page shown, as a click on its name does.
 NSString *settingsPageShown() {
     NSStackView *pages = (NSStackView *)viewWithIdentifier(settingsWindow().contentView, @"settings.pages");
     for (NSView *page in pages.arrangedSubviews)
@@ -39,10 +41,11 @@ void showSettingsPage(NSString *key) {
     NSWindow *w = settingsWindow();
     NSOutlineView *sidebar = settingsSidebar();
     for (NSInteger r = 0; r < sidebar.numberOfRows; ++r)
-        if ([[sidebar itemAtRow:r] isEqual:key]) [sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
+        if ([[sidebar itemAtRow:r] isEqual:key])
+            [sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
     [w.contentView layoutSubtreeIfNeeded];
 }
-// The sidebar: its rows' items are the page table's keys (and, for a group's heading, the group's title).
+// The sidebar's rows' items are the page table's keys (and, for a group's heading, the group's title).
 NSOutlineView *settingsSidebar() { return (NSOutlineView *)viewWithIdentifier(settingsWindow().contentView, @"settings.sidebar"); }
 NSString *settingsPageChosen() {
     NSOutlineView *sidebar = settingsSidebar();
@@ -53,7 +56,8 @@ NSArray<NSString *> *settingsSidebarPages() {
     NSOutlineView *sidebar = settingsSidebar();
     NSMutableArray *keys = [NSMutableArray array];
     for (NSInteger r = 0; r < sidebar.numberOfRows; ++r)
-        if (![sidebar.delegate respondsToSelector:@selector(outlineView:isGroupItem:)] || ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]])
+        if (![sidebar.delegate respondsToSelector:@selector(outlineView:isGroupItem:)] ||
+            ![sidebar.delegate outlineView:sidebar isGroupItem:[sidebar itemAtRow:r]])
             [keys addObject:[sidebar itemAtRow:r]];
     return keys;
 }
@@ -63,7 +67,7 @@ NSTableCellView *settingsNavRow(NSString *key) {
         if ([[sidebar itemAtRow:r] isEqual:key]) return [sidebar viewAtColumn:0 row:r makeIfNecessary:YES];
     return nil;
 }
-// A setting's row, as Settings makes it (ADIFSettingRow, the plugin's): the row round a view, its name and its note.
+// ADIFSettingRow is the plugin's class, found by its name; its name and note by key-value coding.
 NSStackView *settingRowOf(NSView *view) {
     Class row = NSClassFromString(@"ADIFSettingRow");
     for (NSView *v = view; v; v = v.superview)
@@ -72,9 +76,7 @@ NSStackView *settingRowOf(NSView *view) {
 }
 NSTextField *settingRowName(NSStackView *row) { return settingRowOf(row) == row && row ? [row valueForKey:@"name"] : nil; }
 NSTextField *settingRowNote(NSStackView *row) { return settingRowOf(row) == row && row ? [row valueForKey:@"note"] : nil; }
-// Settings as the Map's Map Display... leaves it (watchFront() called before the click): asked in front as the key window, at Map Display
-// alone, chosen in the sidebar and named in the heading, the keyboard on its first control, the palette popup (its group is always
-// open). What it shows, in `said`.
+// The keyboard on Map Display's first control, the palette popup: its group is always open.
 bool settingsAtMapDisplay(std::string *said) {
     NSWindow *w = settingsWindow();
     NSMutableArray<NSString *> *shown = [NSMutableArray array];
@@ -91,7 +93,8 @@ bool settingsAtMapDisplay(std::string *said) {
            [settingsPageChosen() isEqualToString:@"map-display"] &&
            [heading isEqualToString:@"Map Display"] && focused;
 }
-// ADIFLint.ini, as the checks read it: its text, and a setting in it read as the plugin reads the file.
+#pragma mark - ADIFLint.ini
+
 std::string ini(NSString *dir) {
     NSString *f = [NSString stringWithContentsOfFile:[dir ?: tmp stringByAppendingPathComponent:@"ADIFLint.ini"] encoding:NSUTF8StringEncoding
                                                error:nil];
@@ -102,10 +105,10 @@ std::string iniValue(const std::string &key, NSString *dir) {
     auto it = kept.find(key);
     return it == kept.end() ? std::string() : it->second;
 }
-// The ini's mapStyleGroupsOpen: the cards Map Appearance remembered open, reserved since Map Display's groups are always open.
 std::string mapDisplayGroupsOpen(NSString *dir) { return iniValue("mapStyleGroupsOpen", dir); }
-// Select the sidebar category containing a settings group ("settings.station", "settings.account.qrz-xml"...); a dataset's in parts on
-// Reference Data (park outlines, Map Detail's regions) with its parts shown, as its Manage... shows them.
+#pragma mark - Groups and account cards
+
+// Each group's page by its identifier's start; General when none matches.
 void openSettingsGroup(NSWindow *w, NSString *ident) {
     NSString *category = [ident hasPrefix:@"settings.station"] ? @"station"
                          : [ident hasPrefix:@"settings.profile"] || [ident hasPrefix:@"settings.tqsl"] ? @"station"
@@ -115,8 +118,9 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
                              ? @"linting"
                          : [ident hasPrefix:@"settings.accounts"] || [ident hasPrefix:@"settings.account."] ? @"accounts"
                          : [ident hasPrefix:@"settings.country"] || [ident hasPrefix:@"settings.lotwusers"] || [ident hasPrefix:@"settings.iota"] ||
-                                 [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] || [ident hasPrefix:@"settings.mapdetail"] ||
-                                 [ident hasPrefix:@"settings.lookups"] || [ident hasPrefix:@"settings.parks"] || [ident hasPrefix:@"settings.mapregions"]
+                                 [ident hasPrefix:@"settings.pota"] || [ident hasPrefix:@"settings.outlines"] ||
+                                 [ident hasPrefix:@"settings.mapdetail"] || [ident hasPrefix:@"settings.lookups"] ||
+                                 [ident hasPrefix:@"settings.parks"] || [ident hasPrefix:@"settings.mapregions"]
                              ? @"data"
                          : [ident hasPrefix:@"settings.spots"] ? @"spot-sources"
                          : [ident hasPrefix:@"settings.applications"] || [ident hasPrefix:@"settings.apps."] ? @"applications"
@@ -129,8 +133,6 @@ void openSettingsGroup(NSWindow *w, NSString *ident) {
     if (button.state == NSControlStateValueOff && !button.hidden) [button performClick:nil];
     [w.contentView layoutSubtreeIfNeeded];
 }
-// An account's card, by its identifier ("settings.account.qrz-xml", or "settings.account.qrz-logbook.W1AW" for a log's): in
-// Settings' lists, or in Add Account's sheet (".new" for the one being set up).
 SettingsRow accountRow(NSWindow *w, NSString *ident) {
     SettingsRow r;
     r.box = viewWithIdentifier(w.contentView, ident);
@@ -141,7 +143,6 @@ SettingsRow accountRow(NSWindow *w, NSString *ident) {
     r.title = (NSTextField *)viewWithIdentifier(r.box, @"account.title");
     return r;
 }
-// The integration catalog's id for each of the plugin's sources (Lookup.h's ADIFSource; data/integrations/catalog.json).
 NSString *integrationId(NSInteger source) {
     switch (source) {
         case 0: return @"qrz-xml";
@@ -159,16 +160,16 @@ NSString *integrationId(NSInteger source) {
 SettingsRow settingsRow(NSWindow *w, NSInteger source) {
     return accountRow(w, [@"settings.account." stringByAppendingString:integrationId(source)]);
 }
-// Opens a card as a click on its disclosure triangle does, if it is closed.
 void openAccount(const SettingsRow &r) {
     NSView *body = viewWithIdentifier(r.box, @"account.body");
     if (body && body.hidden) [(NSButton *)viewWithIdentifier(r.box, @"account.disclosure") performClick:nil];
 }
 
-// Each setting's control on a page in Settings' row (the Settings plan's section 5, settingRow): a 13-point medium name, a 12-point note
-// in the secondary colour (dimmed with its row), the control at the row's trailing edge, a popup, a field or a segmented control at 260
-// points, a switch the mini size. What isn't so, by its identifier (a closed card's rows by their fonts alone). A control in a card's
-// heading isn't a row's (a switch there: "The switches that were in a card's heading").
+#pragma mark - Rows, switches and buttons alike
+
+// Settings' rows as docs/ADIF-Lint-Settings-Redesign-Plan.md, 5 "UI conventions", has them. A row's note is in the secondary colour,
+// dimmed with its row. A closed card's rows are not checked for trailing (nothing in them is laid out). A control in a card's heading
+// is not a row's: cardSwitchesUnlike checks that none is there.
 std::string settingRowsUnlike(NSView *page) {
     std::string off;
     NSMutableArray *views = [NSMutableArray array];
@@ -177,7 +178,7 @@ std::string settingRowsUnlike(NSView *page) {
         bool setting = [c isKindOfClass:NSSwitch.class] || ([c isKindOfClass:NSPopUpButton.class] && !((NSPopUpButton *)c).pullsDown) ||
                        [c isKindOfClass:NSSegmentedControl.class] || ([c isKindOfClass:NSTextField.class] && ((NSTextField *)c).editable);
         if (!setting || [c.superview isKindOfClass:NSTableCellView.class]) continue;
-        bool heading = false;  // a card's heading's control: the header switches check's
+        bool heading = false;  // a card's heading's control
         for (NSView *v = c.superview; v && !heading; v = v.superview) heading = [v isKindOfClass:NSClassFromString(@"ADIFCardLiftHeader")];
         if (heading) continue;
         NSStackView *row = settingRowOf(c);
@@ -189,7 +190,8 @@ std::string settingRowsUnlike(NSView *page) {
         }
         NSDictionary *traits = [name.font.fontDescriptor objectForKey:NSFontTraitsAttribute];
         bool available = [[row valueForKey:@"available"] boolValue];
-        if (!name.stringValue.length || std::fabs(name.font.pointSize - 13) > 0.1 || std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) > 0.05)
+        if (!name.stringValue.length || std::fabs(name.font.pointSize - 13) > 0.1 ||
+            std::fabs([traits[NSFontWeightTrait] doubleValue] - NSFontWeightMedium) > 0.05)
             off += what + " (its name)";
         if (std::fabs(note.font.pointSize - 12) > 0.1 ||
             (!note.hidden && ![note.textColor isEqual:available ? NSColor.secondaryLabelColor : NSColor.disabledControlTextColor]))
@@ -223,8 +225,8 @@ void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::stri
             ++cards;
             NSStackView *row = settingRowOf(t);
             NSString *name = settingRowName(row).stringValue;
-            if (!row || !name.length || ![t.accessibilityLabel isEqualToString:name] || ![name isEqualToString:card.accessibilityLabel] || !t.action ||
-                ![t.target respondsToSelector:t.action])
+            if (!row || !name.length || ![t.accessibilityLabel isEqualToString:name] || ![name isEqualToString:card.accessibilityLabel] ||
+                !t.action || ![t.target respondsToSelector:t.action])
                 *off += std::string(" ") + key.UTF8String + ":" + (t.identifier.UTF8String ?: "?") + " (" + (name.UTF8String ?: "no row") + ")";
             // Closed, the card still shows whether it is on: its heading says Off (its pill, or the line under its name) while it is off.
             NSMutableArray *heads = [NSMutableArray array], *labels = [NSMutableArray array];
@@ -233,7 +235,8 @@ void cardSwitchesUnlike(NSArray<NSString *> *pages, std::string *seen, std::stri
             bool saysOff = false;
             for (NSTextField *f in labels) saysOff |= !f.hidden && [f.stringValue isEqualToString:@"Off"];
             if (saysOff != (t.state == NSControlStateValueOff))
-                *off += std::string(" ") + key.UTF8String + ":" + (t.identifier.UTF8String ?: "?") + (saysOff ? " (on, its heading says Off)" : " (off, its heading doesn't say so)");
+                *off += std::string(" ") + key.UTF8String + ":" + (t.identifier.UTF8String ?: "?") +
+                        (saysOff ? " (on, its heading says Off)" : " (off, its heading doesn't say so)");
         }
         if (inHeading) *off += std::string(" ") + key.UTF8String + ": " + std::to_string(inHeading) + " in a heading";
         *seen += std::string("; ") + key.UTF8String + ": " + std::to_string(cards) + " cards' switches";
@@ -264,7 +267,9 @@ std::string buttonRowsUnlike(NSWindow *w, const std::vector<SettingsButtonRow> &
             right = NSMinX(at), line = NSMidY(at);
             NSString *shown = [ident hasPrefix:@"settings."] ? [ident substringFromIndex:9] : ident;
             said.insert(0, std::string(shown.UTF8String) + (said.empty() ? "" : " "));
-            if (!trailing) off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " + std::to_string((int)NSWidth(body.bounds)) + ")";
+            if (!trailing)
+                off += std::string(" ") + ident.UTF8String + " (" + std::to_string((int)NSMaxX(at)) + " of " +
+                       std::to_string((int)NSWidth(body.bounds)) + ")";
         }
         *seen += std::string(seen->empty() ? "" : "; ") + said;
         if (r.manage) [(NSButton *)viewWithIdentifier(page, r.manage) performClick:nil];
@@ -274,10 +279,9 @@ std::string buttonRowsUnlike(NSWindow *w, const std::vector<SettingsButtonRow> &
     return off;
 }
 
-// One of Settings' questions (Database's Delete and Restore, Sync's Remove Pipeline), asked by its button and answered by `answer`'s (its
-// action's title, or Cancel): whether
-// it came as a sheet on Settings' window, its action marked destructive and Cancel not the default (HIG, Alerts), and what it showed.
-// Were it app-modal, it is closed unanswered (nothing done) and said so, rather than holding the run.
+#pragma mark - Questions in sheets
+
+// An app-modal alert is aborted by a timer that runs in the modal loop too, rather than holding the run.
 SheetAsked askInSheet(NSWindow *w, NSView *page, NSString *button, NSString *answer) {
     SheetAsked a;
     __block bool modal = false;
@@ -360,6 +364,8 @@ SheetQuestion askedBy(NSButton *button, NSString *action, NSString *answer, NSWi
     return answerSheet(w, action, answer);
 }
 
+#pragma mark - Section panels and station profiles
+
 NSWindow *openSectionPanel(NSString *panel) {
     NSString *menuId = [@"org.nextpad.adiflint.panels." stringByAppendingString:panel];
     NSString *windowId = [@"settings.panel." stringByAppendingString:panel];
@@ -403,6 +409,8 @@ std::string profileNames() {
     return out;
 }
 
+#pragma mark - Reorderable cards
+
 std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent, std::function<std::string()> stored, std::string *said) {
     NSMutableArray<NSView *> *cards = [NSMutableArray array];
     for (NSView *v in list.arrangedSubviews)
@@ -442,7 +450,8 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
     };
     auto actionsOf = [&](NSView *v) {
         std::string out;
-        for (NSAccessibilityCustomAction *a in v.accessibilityCustomActions ?: @[]) out += std::string(out.empty() ? "" : ", ") + a.name.UTF8String;
+        for (NSAccessibilityCustomAction *a in v.accessibilityCustomActions ?: @[])
+            out += std::string(out.empty() ? "" : ", ") + a.name.UTF8String;
         return out;
     };
     auto said_ = [&]() { return std::string([[NSClassFromString(@"ADIFCardColumn") valueForKey:@"lastMoveSaid"] UTF8String] ?: ""); };
@@ -471,9 +480,10 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
     auto key = [&](unsigned short code) {
         unichar c = code == 126 ? NSUpArrowFunctionKey : NSDownArrowFunctionKey;
         NSString *s = [NSString stringWithCharacters:&c length:1];
-        [w sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad |
-                                                   NSEventModifierFlagFunction timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
-                                         context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:code]];
+        [w sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                                 modifierFlags:NSEventModifierFlagOption | NSEventModifierFlagNumericPad | NSEventModifierFlagFunction
+                                     timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
+                                       context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:code]];
         pump(0.3);
     };
     key(125);
@@ -493,8 +503,9 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
     [card0 scrollRectToVisible:card0.bounds];
     [w.contentView layoutSubtreeIfNeeded];
     auto mouse = [&](NSEventType type, NSPoint p) {
-        return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
-                                   context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+        return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                              windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1
+                                  pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
     };
     NSView *title = viewWithIdentifier(card1, titleIdent);
     NSRect t = [title convertRect:title.bounds toView:nil];
@@ -520,7 +531,8 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
         if ([a.name isEqualToString:@"Move to Top"]) toTop = a;
     bool topped = toTop && toTop.handler() && index(card0) == index(card1) - 1 && said_() == position(card0, 1);
     pump(0.3);
-    if (!bottomed || !topped) off += std::string(" (Move to Bottom ") + (bottomed ? "ok" : "not") + ", VoiceOver's Move to Top " + (topped ? "ok" : "not") + ")";
+    if (!bottomed || !topped)
+        off += std::string(" (Move to Bottom ") + (bottomed ? "ok" : "not") + ", VoiceOver's Move to Top " + (topped ? "ok" : "not") + ")";
     for (NSUInteger i = 0; i < order.count; ++i)
         if (index(order[i]) != index(order.firstObject) + (NSInteger)i) off += " (not left in its order)";
     if (stored() != was) off += " (its stored order not as found: '" + stored() + "', was '" + was + "')";
@@ -530,13 +542,13 @@ std::string cardMovesUnlike(NSWindow *w, NSStackView *list, NSString *titleIdent
 }
 
 #pragma mark - Map Display
-// Map Display: Settings' page (it was the Map's Map Appearance panel, the Style Options card before), opened by the Map's More menu;
-// its controls by identifier (settings.mapdisplay.<name>: a popup, or a switch where Map Appearance had a checkbox). Settings put
-// back after as it was before More's item: its page, and closed unless it was open, so that the checks after that open Settings see
-// what they did.
+
+// Map Display is Settings' page, opened by the Map's More menu (map.display.open); its controls by identifier
+// (settings.mapdisplay.<name>: a popup or a switch). Settings is put back after as it was before More's item (its page, and closed
+// unless it was open), so the checks after that open Settings see what they did.
 NSWindow *mapDisplayWindow() { return settingsWindow(); }
 
-NSString *mapDisplayPageWas = nil;  // the page Settings showed before More's item (kept while Map Display shows for it), and if it was open
+NSString *mapDisplayPageWas = nil;  // kept while Map Display shows for More's item, so opening it again keeps the first page
 bool mapDisplaySettingsWasOpen = false;
 NSView *mapDisplayPage() {
     if (!mapDisplayPageWas || ![settingsPageShown() isEqualToString:@"map-display"])
@@ -566,7 +578,7 @@ bool mapDisplayPick(NSString *name, NSString *title) {
     return (bool)[((NSPopUpButton *)mapDisplayControl(name)).titleOfSelectedItem isEqualToString:title];
 }
 
-bool mapDisplaySet(NSString *name, bool on) {  // a switch, as a click turns it
+bool mapDisplaySet(NSString *name, bool on) {
     NSSwitch *b = (NSSwitch *)mapDisplayControl(name);
     if (![b isKindOfClass:NSSwitch.class] || !b.enabled) return false;
     b.state = on ? NSControlStateValueOn : NSControlStateValueOff;
@@ -574,8 +586,7 @@ bool mapDisplaySet(NSString *name, bool on) {  // a switch, as a click turns it
     return (((NSSwitch *)mapDisplayControl(name)).state == NSControlStateValueOn) == on;
 }
 
-// Map Display's groups (settings.mapdisplay.<group>), each open, its heading's summary its popups' choices with " · " between,
-// as the page shows them now (it isn't opened again): a group's summary, and whether every group's is right (what each says).
+// A group (settings.mapdisplay.<group>) is a stack: its heading, then its content. The page isn't opened again.
 NSString *groupSummary(NSView *page, NSString *g) {
     NSStackView *group = (NSStackView *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:g]);
     NSMutableArray *labels = [NSMutableArray array];

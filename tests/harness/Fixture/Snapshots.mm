@@ -1,27 +1,26 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pictures: a window or view saved as a PNG under ADIFLINT_SNAPSHOT_DIR, a view drawn into an sRGB bitmap so a check reads the
-// colours drawn, unconverted, and the shapes of the marks that tell states apart.
+// The fixture's pictures: a window or view saved as a PNG under ADIFLINT_SNAPSHOT_DIR (nothing without it), a view drawn into an sRGB
+// bitmap so a check reads the colours drawn, unconverted, the shapes of the marks that tell states apart, and what VoiceOver says of
+// a view. The declarations are in Harness.h.
 
 #import "Harness.h"
 
-// With ADIFLINT_SNAPSHOT_DIR set, save a window as a PNG (dark appearance, like
-// the user's setup) so its layout can be looked at without the real editor.
 void snapshot(NSWindow *w, const char *name) {
     if (!getenv("ADIFLINT_SNAPSHOT_DIR") || !w) return;
     w.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     snapshotView(panelView(w), name);  // in the console its window has no content: the panel's view
 }
 
-// A view as a PNG, all of it (scrolled out of sight or not), in its window's appearance.
 void snapshotView(NSView *v, const char *name) {
     const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR");
     if (!dir || !v) return;
     [v layoutSubtreeIfNeeded];
     NSBitmapImageRep *rep = [v bitmapImageRepForCachingDisplayInRect:v.bounds];
     [v cacheDisplayInRect:v.bounds toBitmapImageRep:rep];
-    // The window background is drawn by the window frame, not the content view:
-    // compose the content over a dark-mode window colour so light text shows.
+    // The window's background is drawn by its frame, not by the content view: the content goes over a dark window colour, so light
+    // text shows.
     NSBitmapImageRep *out = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
                                                                     pixelsWide:rep.pixelsWide
                                                                     pixelsHigh:rep.pixelsHigh
@@ -49,7 +48,8 @@ void snapshotView(NSView *v, const char *name) {
 }
 
 NSBitmapImageRep *drawnImage(NSView *v, CGFloat scale) {
-    NSInteger wide = v ? (NSInteger)std::lround(NSWidth(v.bounds) * scale) : 0, high = v ? (NSInteger)std::lround(NSHeight(v.bounds) * scale) : 0;
+    NSInteger wide = v ? (NSInteger)std::lround(NSWidth(v.bounds) * scale) : 0,
+              high = v ? (NSInteger)std::lround(NSHeight(v.bounds) * scale) : 0;
     if (wide <= 0 || high <= 0) return nil;
     NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
                                                                     pixelsWide:wide

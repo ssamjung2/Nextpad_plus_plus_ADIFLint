@@ -1,10 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Finding views, their texts and their layout: tables, buttons, popups, labels, a view by its identifier, the review tables' rows,
-// a toolbar's items and the Interactive Map's (its controls wherever they are, its More menu), and the overlap check; and the
-// stand-in for a drag in progress.
+// The fixture's views: finding views and their texts (tables, buttons, popups, labels, a view by its identifier, the review tables'
+// rows), a window's toolbar items (clicked, its overflow menu), the Interactive Map's controls wherever they are and its More menu,
+// the overlap check, and the stand-in for a drag in progress. The declarations are in Harness.h.
 
 #import "Harness.h"
+
+#pragma mark - Views and their texts
 
 NSTableView *findTable(NSView *v) {
     if ([v isKindOfClass:NSTableView.class]) return (NSTableView *)v;
@@ -41,14 +44,13 @@ NSButton *findButton(NSView *v, NSString *title) {
     return nil;
 }
 
-NSTextField *summaryLabel(NSView *v) {  // the wrapping label under the grid
+NSTextField *summaryLabel(NSView *v) {
     for (NSView *s in v.subviews)
         if ([s isKindOfClass:NSTextField.class] && !((NSTextField *)s).editable && ((NSTextField *)s).maximumNumberOfLines == 4)
             return (NSTextField *)s;
     return nil;
 }
 
-// The popup offering `item` (a window can have several).
 NSPopUpButton *findPopupWith(NSView *v, NSString *item) {
     if ([v isKindOfClass:NSPopUpButton.class] && [(NSPopUpButton *)v itemWithTitle:item]) return (NSPopUpButton *)v;
     for (NSView *s in v.subviews)
@@ -63,20 +65,19 @@ NSPopUpButton *findPopup(NSView *v) {
     return nil;
 }
 
-// A visible label containing `text`, or nil.
-// The switch in the row of the setting named `title` (a toggle row: its name, then its switch).
 NSSwitch *toggleBeside(NSView *v, NSString *title) {
     if ([v isKindOfClass:NSTextField.class] && [((NSTextField *)v).stringValue isEqualToString:title])
-        for (NSView *sibling in (settingRowName(settingRowOf(v)) == v ? settingRowOf(v) : v.superview).subviews)  // a settingRow's name: its row's
+        // A settingRow's name: the switch is its row's; else its superview's.
+        for (NSView *sibling in (settingRowName(settingRowOf(v)) == v ? settingRowOf(v) : v.superview).subviews)
             if ([sibling isKindOfClass:NSSwitch.class]) return (NSSwitch *)sibling;
     for (NSView *child in v.subviews)
         if (NSSwitch *found = toggleBeside(child, title)) return found;
     return nil;
 }
 
-// The ? beside a card's explanation (its details are in a popover).
 NSButton *infoButtonIn(NSView *v) {
-    if ([v isKindOfClass:NSButton.class] && [v.accessibilityLabel hasPrefix:@"More information"]) return (NSButton *)v;  // "… about {setting}" when named
+    // VoiceOver's name for it: "More information", with " about {setting}" when it is named.
+    if ([v isKindOfClass:NSButton.class] && [v.accessibilityLabel hasPrefix:@"More information"]) return (NSButton *)v;
     for (NSView *child in v.subviews)
         if (NSButton *found = infoButtonIn(child)) return found;
     return nil;
@@ -91,14 +92,13 @@ NSString *labelContaining(NSView *v, NSString *text) {
     return nil;
 }
 
-NSString *labelWithLines(NSView *v, NSInteger lines) {  // the status label (wrapping, N lines)
+NSString *labelWithLines(NSView *v, NSInteger lines) {
     for (NSView *s in v.subviews)
         if ([s isKindOfClass:NSTextField.class] && !((NSTextField *)s).editable && ((NSTextField *)s).maximumNumberOfLines == lines)
             return ((NSTextField *)s).stringValue;
     return @"";
 }
 
-// The review table as "record CALL FIELD=value" strings.
 std::vector<std::string> reviewRows(NSTableView *t) {
     std::vector<std::string> out;
     NSInteger n = [t.dataSource numberOfRowsInTableView:t];
@@ -127,6 +127,9 @@ NSView *viewWithIdentifier(NSView *v, NSString *ident) {
         if (NSView *f = viewWithIdentifier(s, ident)) return f;
     return nil;
 }
+
+#pragma mark - Toolbars
+
 NSToolbarItem *toolbarItem(NSWindow *w, NSString *ident, NSToolbarItemGroup **group, NSInteger *index) {
     for (NSToolbarItem *item in w.toolbar.items) {
         if ([item.itemIdentifier isEqualToString:ident]) return item;
@@ -182,7 +185,8 @@ std::vector<std::string> toolbarOverflow(NSWindow *w) {
     id button = nil;
     std::function<void(id)> seek = [&](id el) {
         if (button || !el) return;
-        if ([el respondsToSelector:@selector(accessibilityRole)] && [[el accessibilityRole] isEqual:NSAccessibilityPopUpButtonRole]) button = el;
+        if ([el respondsToSelector:@selector(accessibilityRole)] && [[el accessibilityRole] isEqual:NSAccessibilityPopUpButtonRole])
+            button = el;
         if ([el respondsToSelector:@selector(accessibilityChildren)])
             for (id k in [el accessibilityChildren]) seek(k);
     };
@@ -205,7 +209,8 @@ std::vector<std::string> toolbarOverflow(NSWindow *w) {
             if (NSMenu *sub = mi.submenu) {
                 [sub.delegate menuNeedsUpdate:sub];
                 line += " >";
-                for (NSUInteger i = 0; i < sub.itemArray.count; ++i) line += std::string(i ? " | " : " ") + (sub.itemArray[i].title.UTF8String ?: "");
+                for (NSUInteger i = 0; i < sub.itemArray.count; ++i)
+                    line += std::string(i ? " | " : " ") + (sub.itemArray[i].title.UTF8String ?: "");
             }
             out.push_back(line);
         }
@@ -221,7 +226,7 @@ std::vector<std::string> toolbarOverflow(NSWindow *w) {
     return out;
 }
 
-#pragma mark - The Map's toolbar
+#pragma mark - The controls and More menu of the Map
 
 NSView *mapControl(NSString *ident) {
     NSWindow *w = windowIdentified(@"map.window");
@@ -269,8 +274,8 @@ bool chooseMore(NSString *ident) {
     return true;
 }
 
-// A view's area in window coordinates, clipped by the scroll views it is in:
-// table rows scrolled out of sight are hidden, not overlapping.
+#pragma mark - Layout
+
 NSRect visibleInWindow(NSView *v) {
     NSRect r = [v convertRect:v.bounds toView:nil];
     for (NSView *p = v.superview; p; p = p.superview)
@@ -278,8 +283,6 @@ NSRect visibleInWindow(NSView *v) {
     return r;
 }
 
-// Overlapping controls are the symptom of a broken layout: no two sibling
-// controls in a window may intersect.
 int overlaps(NSView *root) {
     NSMutableArray *controls = [NSMutableArray array];
     collect(root, NSControl.class, controls);
@@ -297,12 +300,15 @@ int overlaps(NSView *root) {
                 ++n;
                 if (getenv("ADIFLINT_DEBUG_OVERLAPS"))
                     std::printf("  overlap: %s %s %s / %s %s %s\n", NSStringFromClass([a class]).UTF8String, NSStringFromRect(ra).UTF8String,
-                                ([a isKindOfClass:NSButton.class] ? ((NSButton *)a).title : a.identifier).UTF8String, NSStringFromClass([b class]).UTF8String,
-                                NSStringFromRect(rb).UTF8String, ([b isKindOfClass:NSButton.class] ? ((NSButton *)b).title : b.identifier).UTF8String);
+                                ([a isKindOfClass:NSButton.class] ? ((NSButton *)a).title : a.identifier).UTF8String,
+                                NSStringFromClass([b class]).UTF8String, NSStringFromRect(rb).UTF8String,
+                                ([b isKindOfClass:NSButton.class] ? ((NSButton *)b).title : b.identifier).UTF8String);
             }
         }
     return n;
 }
+
+#pragma mark - Lists and the stand-in for a drag
 
 NSInteger tableRowNamed(NSTableView *t, NSString *name) {
     NSInteger n = [t.dataSource numberOfRowsInTableView:t];

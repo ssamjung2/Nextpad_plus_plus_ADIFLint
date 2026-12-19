@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The surfaces' parts, each a function in its surface's namespace (the namespace is the file's name in lower case; the Interactive
@@ -12,8 +13,8 @@
 namespace shell {
 /// The menu's sections in order, none a command; Reformat Log in Edit & Transform.
 void sections();
-/// The Logging & Operating and Map & Spots items; Settings above About; Integrations & Sync; the Panels menu, Map Appearance no panel, and
-/// Settings' sections as panels of their own.
+/// The Logging & Operating and Map & Spots items; Settings above About; Integrations & Sync; the Panels menu, no Map Appearance (an
+/// earlier version's panel), and Settings' sections as panels of their own.
 void panelsMenu();
 /// The submenus' commands and the checkable preference keep their native state.
 void nativeState();
@@ -58,10 +59,11 @@ void found();
 /// What Settings tells VoiceOver (search's count, Test Sign-In's result, Check Size's outcome); each i named by what it explains.
 void said();
 /// Settings made with no page, each page made when first shown and kept; what is set for a page not made yet set when it is made; search
-/// making no page; each deep link as the first thing, landing as base42's; Spot Configuration and Your Station before Settings.
+/// making no page; each deep link as the first thing, landing on its page and control; Spot Configuration and Your Station before
+/// Settings.
 void lazy();
-/// No Keychain query or certificate read on the main thread while Settings opens; Checking... until the status snapshot, then base42's
-/// pills; the certificates read once an open; a Keychain refusing, TQSL missing, an unreadable accounts file.
+/// No Keychain query or certificate read on the main thread while Settings opens; Checking... until the status snapshot, then each
+/// account's status; the certificates read once an open; a Keychain refusing, TQSL missing, an unreadable accounts file, each settled.
 void statuses();
 /// Each Remove of something you made asks first, in a sheet on the window its button is in (Settings', Spot Configuration's for the
 /// section lent to it; Settings' for a station profile, Your Station's panel open or not): its words; Cancel keeps the thing and
@@ -90,7 +92,7 @@ void recordPanel();
 void settings();
 /// Check Log on an ADI file's first activation, when the switch asks; not again, nor for a text file.
 void checkLogOnOpen();
-/// The ADIF version the checks follow (Settings, Editor).
+/// The ADIF version the checks follow (Settings' Linting page).
 void adifVersion();
 }  // namespace editor
 
@@ -140,7 +142,8 @@ void distance();
 void sort();
 /// Bulk Edit, Remove Duplicates and Compare and Merge: a list made before the log changed writes nothing, and says so.
 void stale();
-/// Every task window the run opened: a normal window (HIG Windows), minimisable, never a tab, shown with a full-screen window.
+/// Every task window the run opened: a normal window (HIG Windows), minimisable, never a tab, shown with a full-screen window; its
+/// labelled option rows in an aligned form.
 void windows();
 }  // namespace logtools
 
@@ -177,8 +180,8 @@ void stale();
 
 namespace logtable {
 /// The Log Table's edit checks: an edit goes into the record edited, or into none, as rows arrive, the log changes and the table is sorted,
-/// deleted from or made again. `where` names the table in the messages; `paneOf` finds its pane; `closeFrame`, docked, closes its frame and
-/// shows it again (nullptr on its own).
+/// deleted from or made again; New File... and Open File... as sheets. `where` names the table in the messages; `paneOf` finds its pane;
+/// `closeFrame`, in a console frame, closes the frame and shows it again (nullptr in its own window).
 void editChecks(const char *where, std::function<NSView *()> paneOf, std::function<void()> closeFrame);
 /// The features log in the Log Table: readable dates, an edit written back, a column hidden and shown.
 void features();
@@ -230,7 +233,7 @@ void capture();
 #pragma mark - Contest
 
 namespace contest {
-/// Field Day's exchange, then serial numbers.
+/// Field Day's exchange, its dupes and bands; serial numbers; no contest fields after Stop; a contest known by its rules (CQ WW SSB).
 void fieldDay();
 }  // namespace contest
 
@@ -245,13 +248,14 @@ extern NSView *mapView;
 extern NSTableView *qsoList;
 /// The Contacts box.
 extern NSButton *contactsBox;
-/// The projection, Colour by, Other programs and Region popups.
+/// The projection (proj), Colour by (colour), Other programs (programsMenu) and Region (regionMenu) popups.
 extern NSPopUpButton *proj, *colour, *programsMenu, *regionMenu;
 /// The log at a glance, as the selected panel's rows have it (map.situation).
 NSString *mapSummary();
 /// Whether the Map's view with that identifier shows.
 bool shown(NSString *ident);
-/// Whether a layer of the Map's picture (map.layer.*; a build before the layers: its canvas) is marked and not drawn yet.
+/// Whether a layer of the Map's picture (map.layer.*, or map.canvas, the one view of a plugin built before the picture had layers) is
+/// marked and not drawn yet.
 bool layersMarked();
 /// The map as the window server shows it now: the Map window's own picture (CGWindowListCreateImage, looked up at run time: only
 /// this process's window), cut to the map view, its bytes; read until two readings agree (the window server shows a commit a frame
@@ -285,7 +289,7 @@ bool menuState(NSPopUpButton *p, NSString *prefix);
 void opening();
 /// The Lines box.
 extern NSButton *linesBox;
-/// The CQ zones', ITU zones' and US states' Overlay boxes.
+/// The Overlay boxes of the CQ zones (cqBox), the ITU zones (ituBox) and the US states (statesBox).
 extern NSButton *cqBox, *ituBox, *statesBox;
 /// The map as drawn now.
 NSBitmapImageRep *mapImage();
@@ -347,7 +351,7 @@ void pictureLayers();
 /// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
 void arrangePanels();
 /// The Map's own window's toolbar: its items in Apple's order in three groups, the styles centred; no panel's button (the console's
-/// toolbar has them, K1), More's Panels menu instead; not customisable.
+/// toolbar has them), More's Panels menu instead; not customisable.
 void toolbarPanels();
 /// The documentation's screenshots (ADIFLINT_DOCS only).
 void docs();
@@ -366,7 +370,8 @@ namespace mapdisplay {
 void button();
 /// The Map follows Map Display live, the page open and never opened again.
 void live();
-/// Reset to Defaults: the headings follow at once; the cards' old memory never written.
+/// Reset to Defaults: the headings follow at once; mapStyleGroupsOpen (where 1.10.0 and earlier kept Map Appearance's open cards)
+/// never written.
 void defaults();
 /// Map Display's groups always open: mapStyleGroupsOpen never written through the run.
 void neverWritten();
@@ -379,7 +384,8 @@ namespace operatingconsole {
 extern NSWindow *qwL;
 /// Start Logging's layout: the Map, the Log Table and New QSO; its Map put back for the checks after.
 void startLogging();
-/// The layouts at the least size, frames into tabs, least sizes left behind, Start Contest.
+/// A long note wrapping; the Log Table's New File and Open File; the layouts and the console's toolbar, each layout at the window's least
+/// size; frames into tabs, their actions, kept; Night Mode; Save Layout As; no least size left on a panel's own view; Start Contest.
 void layouts();
 /// The layout versions mode's ini (a newer build's layouts, of another version, beside yours), written before the plugin reads it.
 void seedIni();
@@ -397,7 +403,8 @@ void panel();
 #pragma mark - OperatingAids
 
 namespace operatingaids {
-/// Operating Aids in Social and Portable: before, notes, suggestions, scripts, Copy, options, Prompt Style.
+/// Operating Aids in Social, Contest, Portable and Chasing: before, notes, suggestions, scripts, Copy, Station Facts, options, Prompt
+/// Style.
 void aids();
 }  // namespace operatingaids
 
@@ -478,7 +485,8 @@ void benchmark();
 #pragma mark - Looks
 
 namespace looks {
-void matrix();  // ADIFLINT_SNAPSHOT_DIR only: each panel but the Map, each Settings page, the tool windows and sheets in each look
+/// ADIFLINT_SNAPSHOT_DIR only: each panel but the Map, each Settings page, the task windows and sheets pictured in each look.
+void matrix();
 /// ADIFLINT_SNAPSHOT_DIR only: Operating Aids' view `v` in its window `w`, in each text size and layout, in each look; `choose` picks an
 /// item of their menu ("Large", "Cards"). Called from Operating Aids' checks, where the aids have lines to show.
 void aids(NSWindow *w, NSView *v, const std::function<void(NSString *)> &choose);
@@ -494,13 +502,15 @@ void report();
 #pragma mark - WindowFrames
 
 namespace windowframes {
+/// The window frames mode's ini (the first run done, so no welcome) and a host with no docking manager, before the plugin reads them.
 void seedIni();
 /// Windows opened for the first time, moved, closed, opened again and left about, in two layouts; then the next run (seedAgain, again).
 void left();
+/// The next run's ini: the one left() left (ADIFLINT_TEST_WINDOW_FRAMES_AGAIN), and the same host, before the plugin reads them.
 void seedAgain();
 /// Each window where the run before left it, or fitted to the screens there are.
 void again();
-/// The tool windows' identifiers, which their frames are kept under.
+/// The task windows' identifiers, which their frames are kept under.
 void identifiers();
 }  // namespace windowframes
 

@@ -1,7 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Waiting: the run loop run for a fixed time, or until what is awaited has come (waitUntil, for anything a fixture, timer or the
-// window server answers), the plugin's queued follow-ups, the document's follow-ups, and the timers the plugin makes, captured.
+// The fixture's waits: the run loop run for a fixed time, or until what is awaited has come (waitUntil, for anything a fixture, timer
+// or the window server answers); the plugin's queued follow-ups; the document's follow-ups; the timers the plugin makes, captured;
+// and a status line's words. The declarations are in Harness.h.
 
 #import "Harness.h"
 
@@ -9,9 +11,6 @@ void pump(double seconds) {
     [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
 }
 
-// Runs the run loop until `arrived` holds or `seconds` have passed, and says which: for what comes when it comes (a fixture's answer
-// through the network's stand-ins, a timer, the window server), so a slow run waits longer instead of checking too soon. At the time
-// limit the check after it fails, as it would have after a fixed wait.
 bool waitUntil(const std::function<bool()> &arrived, double seconds) {
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
     while (!arrived()) {
@@ -36,17 +35,16 @@ static int gDocFollowed = 0;
 void watchDocument() {
     [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFDocumentChanged" object:nil queue:nil usingBlock:^(NSNotification *) {
         int n = ++gDocChecks;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ gDocFollowed = std::max(gDocFollowed, n); });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(),
+                       ^{ gDocFollowed = std::max(gDocFollowed, n); });
     }];
 }
 bool documentFollowed(int since, double limit) {
     return waitUntil([&] { return gDocFollowed > since; }, limit);
 }
 
-// The timers +[NSTimer timerWithTimeInterval:repeats:block:] makes while captureTimers is on (ui::every's, in the common modes): a
-// check fires a panel's own timer (Activations & Spots' minute) rather than wait for it. Those +scheduledTimerWithTimeInterval:repeats:
-// block: makes (ui::every's in the default mode: the Map's sun minute and beacons, the spot feeds', NOAA SWPC's) are kept apart, in
-// gScheduledMade.
+// Captured so that a check fires a panel's own timer (Activations & Spots' minute) rather than wait for it. The scheduled ones
+// (ui::every's in the default mode, Foundation/Timers.mm) are kept apart.
 NSMutableArray<NSTimer *> *gTimersMade, *gScheduledMade;
 @interface NSTimer (HarnessCapture)
 @end
