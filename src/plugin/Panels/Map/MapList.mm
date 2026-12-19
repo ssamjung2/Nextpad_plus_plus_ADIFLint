@@ -969,7 +969,7 @@ void showListRow(const ADIFMapHit &h) {
 
 void useSelectedSpot();
 void centerChosen();
-static void openRow(const ADIFViewRow &r);
+static void zoomToRow(const ADIFViewRow &r);
 
 // A row's own menu (right-click): for a spot New QSO; for a QSO View QSO; for a problem Go to Problem and View QSO; Center and Zoom
 // to It for what the map can choose; Watch or Stop Watching.
@@ -1005,7 +1005,7 @@ static void fillRowMenu(NSMenu *menu) {
             choose(r);
             centerChosen();
         });
-        add(@"Zoom to It", ^{ openRow(r); });
+        add(@"Zoom to It", ^{ zoomToRow(r); });
     }
     if (std::string token = watchTokenFor(r.hit); !token.empty()) {
         NSMenuItem *item = [menu addItemWithTitle:ADIFString(onWatchList(token) ? trf("Stop Watching {what}", {{"what", token}})
@@ -1016,11 +1016,9 @@ static void fillRowMenu(NSMenu *menu) {
     }
 }
 
-// Double-click (and Zoom to It): a QSO in Selected or Recent goes to its record, a problem to its place in the log; anything else
-// fills the map (a park's outline where downloaded, a square, else a little round it), chosen.
-static void openRow(const ADIFViewRow &r) {
-    if (mw.listKind.selectedSegment == kListSelected || mw.listKind.selectedSegment == kListRecent) return goToQso(r.item);
-    if (mw.listKind.selectedSegment == kListIssues) return goToIssue(r.item);
+// Zoom to It, and a double-click on a row that is neither a QSO in Selected or Recent nor a problem: the map filled with it (a
+// park's outline where downloaded, a square, else a little round it), chosen.
+static void zoomToRow(const ADIFViewRow &r) {
     double w, s, e, n;
     const adif::PotaParks &list = ADIFPotaParks();
     const adif::ParkOutline *o =
@@ -1033,6 +1031,13 @@ static void openRow(const ADIFViewRow &r) {
     mw.choosingFromList = true;
     [mw.view selectHit:r.hit];
     mw.choosingFromList = false;
+}
+
+// Double-click: a QSO in Selected or Recent goes to its record, a problem to its place in the log; anything else is zoomed to.
+static void openRow(const ADIFViewRow &r) {
+    if (mw.listKind.selectedSegment == kListSelected || mw.listKind.selectedSegment == kListRecent) return goToQso(r.item);
+    if (mw.listKind.selectedSegment == kListIssues) return goToIssue(r.item);
+    zoomToRow(r);
 }
 
 #pragma mark - The list, made with the window
