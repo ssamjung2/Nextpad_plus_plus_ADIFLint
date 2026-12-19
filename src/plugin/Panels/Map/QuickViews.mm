@@ -377,9 +377,9 @@ void chooseQuickView(NSInteger row) {
     for (const MapLayerSpec &l : mapLayers()) {
         if (!l.showSetting || l.boxes != LayerBoxes::WorkedAllLabels) continue;  // a layer with Worked: not the cities, nor the spots
         bool focus = v.layer == -1 || v.layer == -3 ? l.id == kLayerSquares || l.id == kLayerCountries || l.id == kLayerPota : l.id == v.layer;
-        if (l.showSetting) l.showSetting->set(focus);
-        l.overlaySetting->set(focus && v.layer >= 0 ? true : l.overlaySetting->byDefault());
-        if (focus) l.labelsSetting->set(true);
+        l.showSetting->set(focus);
+        if (l.overlaySetting) l.overlaySetting->set(focus && v.layer >= 0 ? true : l.overlaySetting->byDefault());
+        if (focus && l.labelsSetting) l.labelsSetting->set(true);
     }
     settings::mapContacts.set(v.layer == -2);
     settings::mapPaths.set(v.layer == -2);

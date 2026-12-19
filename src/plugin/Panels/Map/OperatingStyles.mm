@@ -246,9 +246,10 @@ static std::pair<std::string, std::string> describeStyleSetting(const std::strin
         bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // All is Show; the overlay is the lines from the spotters
         if (l.showSetting && key == l.showSetting->key())
             return {spots ? layer : trf("{layer}: worked", {{"layer", layer}}), onOff(l.showSetting->byDefault())};
-        if (key == l.overlaySetting->key())
+        if (l.overlaySetting && key == l.overlaySetting->key())
             return {spots ? tr("Lines from the spotters") : trf("{layer}: all", {{"layer", layer}}), onOff(l.overlaySetting->byDefault())};
-        if (key == l.labelsSetting->key()) return {trf("{layer}: labels", {{"layer", layer}}), onOff(l.labelsSetting->byDefault())};
+        if (l.labelsSetting && key == l.labelsSetting->key())
+            return {trf("{layer}: labels", {{"layer", layer}}), onOff(l.labelsSetting->byDefault())};
     }
     return {key, value.empty() ? tr("as at first") : value};
 }
