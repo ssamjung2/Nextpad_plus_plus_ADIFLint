@@ -287,7 +287,8 @@ static void callbookLogin(ADIFSource source, NSString *label, NSString *agent,
 @implementation ADIFCallbookClient {
     ADIFSource _source;
     NSString *_agent;
-    NSString *_session;  // QRZ Key or HamQTH session_id
+    NSString *_session;       // QRZ Key or HamQTH session_id
+    NSString *_sessionLabel;  // the account it signed in as (usableLabel at the time)
     NSString *_notice;
     std::map<std::string, std::pair<bool, std::map<std::string, std::string>>> _cache;
     // Lookups run several at a time but share one session: while a sign-in is under
@@ -361,6 +362,9 @@ static void callbookLogin(ADIFSource source, NSString *label, NSString *agent,
 }
 
 - (void)request:(NSString *)call retried:(BOOL)retried done:(ADIFCallbookDone)done {
+    // A client lives as long as its panel: signed in as an account that is no longer the usable one (switched off, removed, or
+    // another now first), it signs in again as the one the gates choose, so that no lookup goes as an account switched off.
+    if (NSString *now = usableLabel(_source); _session && !(now && [now isEqualToString:_sessionLabel])) _session = nil;
     if (!_session) {
         if (!_waiting) _waiting = [NSMutableArray array];
         __weak ADIFCallbookClient *weakSelf = self;
@@ -371,10 +375,12 @@ static void callbookLogin(ADIFSource source, NSString *label, NSString *agent,
         }];
         if (_signingIn) return;
         _signingIn = YES;
-        callbookLogin(_source, usableLabel(_source), _agent, ^(NSString *session, NSString *notice, NSString *error) {
+        NSString *label = usableLabel(_source);
+        callbookLogin(_source, label, _agent, ^(NSString *session, NSString *notice, NSString *error) {
             self->_signingIn = NO;
             if (!error) {
                 self->_session = session;
+                self->_sessionLabel = label;
                 self->_notice = notice;
             }
             NSArray *waiting = [self->_waiting copy];

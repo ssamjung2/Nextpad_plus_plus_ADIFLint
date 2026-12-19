@@ -50,9 +50,9 @@ BOOL ADIFLookupFakeMode(void);
 /// whether the error should stop the run.
 typedef void (^ADIFCallbookDone)(BOOL found, const std::map<std::string, std::string> &raw, NSString *error, BOOL fatal);
 
-/// A callbook client (QRZ.com XML or HamQTH), one per Enrich run: keeps the session, signing in once for the lookups running
-/// at a time (as the source's first usable account, integrations::usableLabel), and a cache of answers. Test mode: answers from
-/// <dir>/qrz/<CALL>.xml or <dir>/hamqth/<CALL>.xml.
+/// A callbook client (QRZ.com XML or HamQTH), one per Enrich run or panel: keeps the session, signing in once for the lookups
+/// running at a time (as the source's first usable account, integrations::usableLabel), and again when that account changes;
+/// and a cache of answers. Test mode: answers from <dir>/qrz/<CALL>.xml or <dir>/hamqth/<CALL>.xml.
 @interface ADIFCallbookClient : NSObject
 /// `agent` is the program's name the callbook is told (QRZ.com XML's agent=, HamQTH's prg=); the User-Agent header is the
 /// session's (Foundation/Network.h).

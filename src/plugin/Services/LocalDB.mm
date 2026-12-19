@@ -96,8 +96,10 @@ chores::Ended chore(chores::ShouldDefer shouldDefer) {
     long long last = settings::dbLastBackupEpoch.get64();
     if (time(nullptr) - last < 24 * 3600) return chores::Ended::Done;
     if (shouldDefer && shouldDefer()) return chores::Ended::Deferred;
-    [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(backupFolder()) withIntermediateDirectories:YES attributes:nil error:nil];
-    std::string file = backupFolder() + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite", error;
+    const std::string folder = backupFolder();
+    if (folder.empty()) return chores::Ended::Done;  // no config folder from Nextpad++: nowhere to keep a backup
+    [[NSFileManager defaultManager] createDirectoryAtPath:ADIFString(folder) withIntermediateDirectories:YES attributes:nil error:nil];
+    std::string file = folder + "/ADIF Lint " + adifhost::utcNow("%Y-%m-%d %H%M") + ".sqlite", error;
     if (!backupTo(file, &error)) return chores::Ended::Done;
     std::vector<std::string> all = autoBackups();
     for (size_t i = 0; i + kKeepBackups < all.size(); ++i) [[NSFileManager defaultManager] removeItemAtPath:ADIFString(all[i]) error:nil];
