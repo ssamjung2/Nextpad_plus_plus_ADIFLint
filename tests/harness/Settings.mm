@@ -1,10 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' checks: its search (a setting found on its page, Map Display's in their groups, the Tab order), its switches and pages, the
-// sidebar's order, Database; the first run's welcome and Your Station; the Accounts list (cards, pills, sign-in tests, Add, reorder,
-// Off and On); the country file updated (the run's partial country table from then on); the LoTW users list.
+// Settings' checks: its search and results list, its rows, switches and pages, the sidebar, Database; the first run's welcome; the
+// Accounts list; the country file and LoTW users; a setting's change notice; what is typed and not saved; quiet while closed; pages
+// made when first needed and the statuses off the main thread; Reference Data's rows and downloads; each Remove's question.
 //
 // Needs:    Enrich Log's window, for the accounts' effect on Find Data (EnrichLog's ew, findData and choose).
+// Never:    the Keychain (test mode's accounts, in memory; ADIFLINT_TEST_KEYCHAIN_REFUSES for one that refuses), the network (the
+//           lookup fixtures; a cluster node at 127.0.0.1:1), the real TQSL (its certificates the run's own, in ADIFLINT_TEST_TQSL_DIR).
+// See:      docs/ADIF-Lint-Settings-Redesign-Plan.md ("the plan" here, R7 and R19 its requirements), 5 "UI conventions".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -25,8 +29,8 @@ static void welcomeMade() { waitUntil([] { return windowIdentified(@"settings.wi
 
 // Settings' rule for a row that can't be used now (ADIFSettingRow's setAvailable:reason:): each row of the page whose control is off is
 // dimmed, its name and its note, and says why in its note, or once under its group when other rows of the group are dimmed for the
-// same reason, its tooltip saying it too; a row whose controls are on is not. The dimmed rows by their
-// controls' identifiers in `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
+// same reason, its tooltip saying it too; a row whose controls are on is not. The dimmed rows by their controls' identifiers in
+// `dimmed`; what isn't so returned. A note over rows ("Labels show") is dimmed when all of them are.
 static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
     std::string off;
     NSMutableArray *stacks = [NSMutableArray array];
@@ -66,7 +70,8 @@ static std::string dimmedUnlike(NSView *page, std::string *dimmed) {
         bool all = true;
         for (NSString *n in @[ @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr" ])
             all &= !((NSControl *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:n])).enabled;
-        if (all != [((NSTextField *)labels).textColor isEqual:NSColor.disabledControlTextColor]) off += " spots.note (Labels show not dimmed with its switches)";
+        if (all != [((NSTextField *)labels).textColor isEqual:NSColor.disabledControlTextColor])
+            off += " spots.note (Labels show not dimmed with its switches)";
     }
     return off;
 }
@@ -77,7 +82,8 @@ void search() {
        // page would); a search with no database yet makes none.
         id finder = settingsObject();
         auto results = [&](NSString *query) {
-            return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"), query);
+            return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"),
+                                                                                              query);
         };
         NSString *file = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
         const bool had = [NSFileManager.defaultManager fileExistsAtPath:file];
@@ -90,7 +96,8 @@ void search() {
         NSString *card = [NSString stringWithFormat:@"settings.db.disclosure.db.book.%lld", book];
         bool named = false;
         for (NSArray<NSString *> *r in results(@"Field Day 2026")) named |= [r[0] isEqualToString:@"database"] && [r[1] isEqualToString:card];
-        NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"madePagesForTests"));
+        NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"),
+                                                                            NSSelectorFromString(@"madePagesForTests"));
         const bool pageUnmade = ![made containsObject:@"database"];
         if (db.open(file.UTF8String, &error)) db.deleteLogbook(book, &error);  // as it was: no logbook (the page's checks below)
         db.close();
@@ -119,8 +126,9 @@ void search() {
     NSView *spotsPage = viewWithIdentifier(setW.contentView, @"settings.page.spot-sources");
     bool spotsFound = !spotsPage.hidden && viewWithIdentifier(spotsPage, @"settings.spots.psk") != nil;
     {  // Map Display's settings are found where they are, in its groups (always open): Grey line shows its page, its switch in
-       // view in the Sun group, and the keyboard can reach it (in the window's Tab order, and it takes the keyboard). The cards'
-       // old memory, mapStyleGroupsOpen, is never written (reserved): none in this run's ini. The search put back as it was.
+       // view in the Sun group, and the keyboard can reach it (in the window's Tab order, and it takes the keyboard).
+       // mapStyleGroupsOpen, where 1.10.0 and earlier kept which cards of Map Appearance (that version's panel) were open, is
+       // reserved and never written: none in this run's ini. The search put back as it was.
         std::string openWas = mapDisplayGroupsOpen(tmp);
         search.stringValue = @"Grey line";
         [search sendAction:search.action to:search.target];
@@ -182,8 +190,8 @@ void search() {
     CHECK(sidebarSized, "Settings sidebar category labels have visible widths (content %.1f, root %.1f, sidebar %.1f, Station %.1f, Editor %.1f)",
           NSWidth(setW.contentView.bounds), NSWidth(settingsRoot.frame), NSWidth(sidebar.frame),
           NSWidth(stationNav.frame), NSWidth(editorNav.frame));
-    {  // No label on any of Settings' pages ends in a colon (the Settings plan's section 5: "no trailing colons on row labels"): every
-       // page, made, and each label in it, shown or not (a closed card's rows too).
+    {  // No label on any of Settings' pages ends in a colon (the plan's section 5: "no trailing colons on row labels"): every page,
+       // made, and each label in it, shown or not (a closed card's rows too).
         std::string colons;
         for (NSString *category in categories) {
             NSMutableArray *labels = [NSMutableArray array];
@@ -227,8 +235,9 @@ void search() {
                 NSString *named = triangle.accessibilityLabel;
                 if (!leading || !state || !toggled || !back || !named.length || ![named isEqualToString:card.accessibilityLabel ?: named] ||
                     !triangle.refusesFirstResponder || ![triangle.accessibilityRole isEqualToString:NSAccessibilityDisclosureTriangleRole])
-                    off += what + " (leading " + std::to_string(leading) + ", state " + std::to_string(state) + ", opens " + std::to_string(toggled && back) +
-                           ", named '" + (named.UTF8String ?: "") + "' as its card '" + (card.accessibilityLabel.UTF8String ?: "") + "', a Tab stop " +
+                    off += what + " (leading " + std::to_string(leading) + ", state " + std::to_string(state) + ", opens " +
+                           std::to_string(toggled && back) + ", named '" + (named.UTF8String ?: "") + "' as its card '" +
+                           (card.accessibilityLabel.UTF8String ?: "") + "', a Tab stop " +
                            std::to_string(!triangle.refusesFirstResponder) + ", " + (triangle.accessibilityRole.UTF8String ?: "no role") + ")";
             }
         }
@@ -237,7 +246,8 @@ void search() {
         CHECK(off.empty() && !counted.empty(), "Settings' cards open by a disclosure triangle at the leading edge, closed pointing inward and open "
               "down, AppKit's, named by its card (%s) (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
-    {  // Settings' rows alike (the Settings plan's section 5): each setting's control on the pages reworked so far in a row of settingRow's.
+    {  // Settings' rows alike (the plan's section 5): each setting's control, on every page but Reference Data (referenceData()
+       // checks its rows), in a row of settingRow's.
         NSArray<NSString *> *reworked = @[ @"station", @"editor", @"linting", @"general", @"map-display", @"database", @"accounts", @"spot-sources",
                                            @"applications", @"sync" ];
         std::string off;
@@ -302,7 +312,8 @@ void search() {
                     if (!title && ![NSStringFromClass(f.class) isEqualToString:@"ADIFStatusPill"]) title = f;
                 collect(g.arrangedSubviews.count > 1 ? g.arrangedSubviews[1] : nil, NSClassFromString(@"ADIFSettingRow"), rows);
                 bool sole = rows.count == 1 && [settingRowName(rows.firstObject).stringValue isEqualToString:title.stringValue];
-                std::string what = std::string(" ") + ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
+                std::string what = std::string(" ") +
+                                   ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
                 if (sole) once += what;
                 if (sole != heading.hidden) off += what + (sole ? " (its name twice)" : " (its heading hidden)");
             }
@@ -323,7 +334,8 @@ void search() {
                 collect(g, NSClassFromString(@"ADIFSettingRow"), rows);
                 NSCountedSet *reasons = [NSCountedSet set], *notes = [NSCountedSet set];
                 for (NSView *r in rows)
-                    if (![[r valueForKey:@"available"] boolValue] && [[r valueForKey:@"reason"] length]) [reasons addObject:[r valueForKey:@"reason"]];
+                    if (![[r valueForKey:@"available"] boolValue] && [[r valueForKey:@"reason"] length])
+                        [reasons addObject:[r valueForKey:@"reason"]];
                 NSMutableArray<NSString *> *shared = [NSMutableArray array];
                 for (NSStackView *r in rows) {
                     NSString *why = [r valueForKey:@"reason"];
@@ -336,12 +348,15 @@ void search() {
                         off += std::string(" ") + settingRowName(r).stringValue.UTF8String + " (its note or tooltip)";
                 }
                 for (NSString *n in notes)
-                    if ([notes countForObject:n] > 1) off += std::string(" '") + n.UTF8String + "' (said " + std::to_string([notes countForObject:n]) + " times)";
+                    if ([notes countForObject:n] > 1)
+                        off += std::string(" '") + n.UTF8String + "' (said " + std::to_string([notes countForObject:n]) + " times)";
                 NSTextField *line = [g valueForKey:@"reasonNote"];
                 NSString *want = [shared componentsJoinedByString:@"\n"];
-                std::string what = std::string(" ") + category.UTF8String + " " + ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
+                std::string what = std::string(" ") + category.UTF8String + " " +
+                                   ([g.identifier hasPrefix:@"settings."] ? [g.identifier substringFromIndex:9] : g.identifier).UTF8String;
                 if (shared.count) {
-                    for (NSString *why in shared) once += what + " '" + why.UTF8String + "' (" + std::to_string([reasons countForObject:why]) + " rows)";
+                    for (NSString *why in shared)
+                        once += what + " '" + why.UTF8String + "' (" + std::to_string([reasons countForObject:why]) + " rows)";
                     if (line.hidden || ![line.stringValue isEqualToString:want]) off += what + " (its line)";
                 } else if (!line.hidden) {
                     off += what + " (says a reason)";
@@ -352,9 +367,9 @@ void search() {
               "A reason a group's dimmed rows share is said once, under the group, each row's tooltip carrying it:%s (not:%s)", once.c_str(),
               off.empty() ? " none" : off.c_str());
     }
-    {  // Search finds each switch of every page by its row's name, which is also its name for VoiceOver (its entry names it: the switches
-       // that were in a card's heading too, a card's by the card's name, which its row has), the result the switch (a card's, as
-       // "<card>/<switch>" where its cards share the switch's identifier); and "Map" still finds Map detail first.
+    {  // Search finds each switch of every page by its row's name, which is also its name for VoiceOver (its entry names it; a card's
+       // switch by the card's name, which its row has), the result the switch (a card's, as "<card>/<switch>" where its cards share
+       // the switch's identifier); and "Map" finds Map detail first.
         id finder = search.target;
         SEL results = NSSelectorFromString(@"settingsResultsFor:");
         std::string unfound;
@@ -370,7 +385,8 @@ void search() {
                 NSString *path = card ? [NSString stringWithFormat:@"%@/%@", card.identifier, t.identifier] : nil;
                 bool listed = false;
                 for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(finder, results, name ?: @""))
-                    listed |= [r[1] isEqualToString:t.identifier ?: @"?"] || (path && [r[1] isEqualToString:path]);  // a page's own result names no control
+                    listed |= [r[1] isEqualToString:t.identifier ?: @"?"] ||
+                              (path && [r[1] isEqualToString:path]);  // a page's own result names no control
                 if (!listed || ![t.accessibilityLabel isEqualToString:name]) unfound += std::string(" ") + (t.identifier.UTF8String ?: "?");
             }
         }
@@ -391,9 +407,9 @@ void search() {
         CHECK(over.find("a rule") == std::string::npos,
               "Station & Profiles: one hairline at its top, the heading's (over Your Station:%s)", over.empty() ? " nothing" : over.c_str());
     }
-    {  // Switches that were in a card's heading are rows of their cards (the Settings plan's section 5, one setting a row): each in
-       // a settingRow in its group's body, not in its heading, named for VoiceOver by its row's name, its action the page's as before
-       // (what each writes and does: General's Night Mode and Slow Network checks below, OfflineMode, Reference Data's).
+    {  // A group's or card's own switch is a row of it, never its heading's control (the plan's section 5, one setting a row): each
+       // in a settingRow in its group's body, named for VoiceOver by its row's name, its action the page's (what each writes and does:
+       // General's Night Mode and Slow Network checks below, OfflineMode, Reference Data's).
         struct Former {
             NSString *page, *group, *control;
         };
@@ -439,8 +455,7 @@ void search() {
         std::string seen, off = buttonRowsUnlike(setW, rows, &seen);
         CHECK(off.empty(), "Settings' button rows at the trailing edge: %s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
     }
-    {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them,
-       // its checkboxes before Settings' own look).
+    {  // Every switch in Settings is the one size: the mini one the cards use, rows and cards alike (Map Display's 14 among them).
         NSMutableArray *switches = [NSMutableArray array], *display = [NSMutableArray array];
         collect(setW.contentView, NSSwitch.class, switches);
         collect(viewWithIdentifier(setW.contentView, @"settings.page.map-display"), NSSwitch.class, display);
@@ -595,7 +610,8 @@ void search() {
                     one.font = ver.font;
                     CGFloat need = one.intrinsicContentSize.width;
                     if (need > widest) widest = need, widestSaid = [NSString stringWithFormat:@"%@ '%@'", code, shown];
-                    if (need > NSWidth(ver.frame) + 0.5) cut += std::string(" ") + code.UTF8String + " '" + shown.UTF8String + "' (" + std::to_string((int)need) + ")";
+                    if (need > NSWidth(ver.frame) + 0.5)
+                        cut += std::string(" ") + code.UTF8String + " '" + shown.UTF8String + "' (" + std::to_string((int)need) + ")";
                 }
             }
             showSettingsPage(shownWas);
@@ -623,7 +639,8 @@ void search() {
                 }
                 NSString *heading = ((NSTableCellView *)[list viewAtColumn:0 row:r makeIfNecessary:YES]).textField.stringValue ?: @"?";
                 [rows addObject:[heading stringByAppendingString:@":"]];
-                if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item]) unlike += std::string(" ") + heading.UTF8String;
+                if ([list.delegate outlineView:list shouldSelectItem:item] || ![list isItemExpanded:item])
+                    unlike += std::string(" ") + heading.UTF8String;
             }
             NSString *want = @"You: station Logging: editor linting Connections: accounts spot-sources applications sync Data & Display: data "
                              @"database map-display App: general";
@@ -646,11 +663,13 @@ void search() {
                 NSString *shown = settingsPageShown();
                 return std::string(shown.UTF8String ?: "none") + ([settingsPageChosen() isEqualToString:shown] ? "" : " (not chosen)");
             };
-            NSString *down = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey], *up = [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey];
+            NSString *down = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                             *up = [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey];
             std::string once = press(down, 125), twice = press(down, 125), back = press(up, 126), typed;
             for (NSString *c in @[ @"M", @"a", @"p", @" ", @"D" ]) typed = press(c, 0);
             NSDictionary<NSString *, NSString *> *titles = @{
-                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General", @"accounts" : @"Accounts",
+                @"station" : @"Station & Profiles", @"editor" : @"Editor", @"linting" : @"Linting", @"general" : @"General",
+                @"accounts" : @"Accounts",
                 @"applications" : @"Applications", @"sync" : @"Sync", @"database" : @"Database", @"map-display" : @"Map Display",
                 @"data" : @"Reference Data", @"spot-sources" : @"Spot Sources"
             };
@@ -661,12 +680,14 @@ void search() {
                 if (![name.stringValue isEqualToString:titles[key]]) unnamed += std::string(" ") + key.UTF8String;
                 [starts addObject:@(std::round(NSMinX([name convertRect:name.bounds toView:nil])))];
             }
-            bool outline = [list.accessibilityRole isEqualToString:NSAccessibilityOutlineRole] && list.accessibilityRows.count == (NSUInteger)list.numberOfRows;
+            bool outline = [list.accessibilityRole isEqualToString:NSAccessibilityOutlineRole] &&
+                           list.accessibilityRows.count == (NSUInteger)list.numberOfRows;
             CHECK(once == "editor" && twice == "linting" && back == "editor" && typed == "map-display" && outline && unnamed.empty() &&
                       starts.count == 1,
                   "The sidebar from the keyboard: Down shows %s, Down %s, Up %s, typing Map D %s; VoiceOver: an outline of its %ld rows (%d), "
                   "each page's named by its title (not:%s); the names start at one x (%lu)",
-                  once.c_str(), twice.c_str(), back.c_str(), typed.c_str(), (long)list.numberOfRows, outline, unnamed.empty() ? " none" : unnamed.c_str(),
+                  once.c_str(), twice.c_str(), back.c_str(), typed.c_str(), (long)list.numberOfRows, outline,
+                  unnamed.empty() ? " none" : unnamed.c_str(),
                   (unsigned long)starts.count);
             bool editing = [keyboardWas isKindOfClass:NSTextView.class] && ((NSTextView *)keyboardWas).fieldEditor;
             [setW makeFirstResponder:editing ? (NSResponder *)((NSTextView *)keyboardWas).delegate : keyboardWas];
@@ -715,14 +736,15 @@ void search() {
                 bool tinted = row.imageView.contentTintColor == nil && [row.imageView.image isTemplate];
                 if (!tile || NSWidth(tile.frame) != 36 || NSHeight(tile.frame) != 36 || !accent || title.font.pointSize != 22 || !bold ||
                     ![title.stringValue isEqualToString:row.textField.stringValue] || !tinted)
-                    off += std::string(" ") + key.UTF8String + " (tile " + NSStringFromSize(tile.frame.size).UTF8String + (accent ? "" : ", not accent") +
-                           ", title " + std::to_string((int)title.font.pointSize) + (bold ? "" : " not bold") + (tinted ? "" : ", its sidebar symbol tinted") + ")";
+                    off += std::string(" ") + key.UTF8String + " (tile " + NSStringFromSize(tile.frame.size).UTF8String +
+                           (accent ? "" : ", not accent") +
+                           ", title " + std::to_string((int)title.font.pointSize) + (bold ? "" : " not bold") +
+                           (tinted ? "" : ", its sidebar symbol tinted") + ")";
             }
             CHECK(off.empty(), "Each page's heading: a 36-point tile of the accent colour, its name in Title 1, 22 points bold; the sidebar's "
                   "symbols in the sidebar's accent colour (not:%s)", off.empty() ? " none" : off.c_str());
         }
-        {  // Reference Data: what QSO Data, POTA and Map held, each dataset once (POTA Parks no longer moves between two pages), in the
-           // Settings plan's order; nothing of it on another page.
+        {  // Reference Data: its six datasets, each once, in the plan's order; nothing of it on another page.
             showSettingsPage(@"data");
             NSView *page = viewWithIdentifier(setW.contentView, @"settings.page.data");
             NSMutableArray<NSString *> *found = [NSMutableArray array];
@@ -736,7 +758,8 @@ void search() {
             for (NSString *key in categories)
                 if (![key isEqualToString:@"data"])
                     for (NSString *ident in @[ @"settings.country", @"settings.pota", @"settings.outlines", @"settings.mapdetail" ])
-                        elsewhere += viewWithIdentifier(viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:key]), ident) != nil;
+                        elsewhere += viewWithIdentifier(viewWithIdentifier(setW.contentView, [@"settings.page." stringByAppendingString:key]),
+                                                        ident) != nil;
             NSString *order = [found componentsJoinedByString:@" "];
             CHECK([order isEqualToString:@"settings.country settings.lotwusers settings.iota settings.pota settings.outlines settings.mapdetail"] &&
                       elsewhere == 0,
@@ -749,7 +772,7 @@ void search() {
         [night sendAction:night.action to:night.target];
         pump(0.1);
         bool nightOn = H.checks[(uintptr_t)byName["Night Mode"]->_cmdID] == 1;
-        // Every window of the application, not only ADIF Lint's: one the host opens now (as Nextpad++'s editor) turns red.
+        // Every window of the application, not only ADIF Lint's: one the host opens once Night Mode is on (as Nextpad++'s editor) turns red.
         NSWindow *hostWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 120) styleMask:NSWindowStyleMaskTitled
                                                              backing:NSBackingStoreBuffered defer:NO];
         hostWindow.releasedWhenClosed = NO;
@@ -848,7 +871,8 @@ void search() {
         [(NSButton *)viewWithIdentifier(again.contentView, @"settings.keyboard.cancel") performClick:nil];
         pump(0.1);
         for (NSInteger r = 0; r < [kbTable.dataSource numberOfRowsInTableView:kbTable]; ++r)
-            if ([[(NSTextField *)[kbTable.delegate tableView:kbTable viewForTableColumn:kbTable.tableColumns[0] row:r] stringValue] isEqualToString:@"Log Table..."])
+            if ([[(NSTextField *)[kbTable.delegate tableView:kbTable viewForTableColumn:kbTable.tableColumns[0] row:r] stringValue]
+                isEqualToString:@"Log Table..."])
                 [kbTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
         [(NSButton *)viewWithIdentifier(setW.contentView, @"settings.keyboard.remove") performClick:nil];
         pump(0.1);
@@ -863,7 +887,8 @@ void search() {
         [(NSButton *)viewWithIdentifier(dbPage, @"settings.database.add") performClick:nil];
         pump(0.1);
         NSTextField *bookName = (NSTextField *)viewWithIdentifier(dbPage, @"settings.db.book.1.name");
-        CHECK([bookName.stringValue isEqualToString:@"New Logbook"], "Add makes a logbook, its card open to name it (%s)", bookName.stringValue.UTF8String);
+        CHECK([bookName.stringValue isEqualToString:@"New Logbook"], "Add makes a logbook, its card open to name it (%s)",
+              bookName.stringValue.UTF8String);
         bookName.stringValue = @"Home";
         [(NSButton *)viewWithIdentifier(dbPage, @"settings.db.book.1.rename") performClick:nil];
         pump(0.1);
@@ -877,7 +902,8 @@ void search() {
         [[NSFileManager defaultManager] createDirectoryAtPath:dbOut withIntermediateDirectories:YES attributes:nil error:nil];
         setenv("ADIFLINT_TEST_SAVE_DIR", dbOut.UTF8String, 1);
         [(NSButton *)viewWithIdentifier(dbPage, @"settings.db.book.1.export") performClick:nil];
-        NSString *exported = [NSString stringWithContentsOfFile:[dbOut stringByAppendingPathComponent:@"Home.adi"] encoding:NSUTF8StringEncoding error:nil];
+        NSString *exported = [NSString stringWithContentsOfFile:[dbOut stringByAppendingPathComponent:@"Home.adi"] encoding:NSUTF8StringEncoding
+                                                          error:nil];
         CHECK([exported containsString:@"<PROGRAMID:9>ADIF Lint"] && [exported containsString:@"<EOH>"], "exported as Home.adi");
         NSSwitch *recordSw = (NSSwitch *)viewWithIdentifier(dbPage, @"settings.db.spots.switch");
         recordSw.state = NSControlStateValueOn;
@@ -928,8 +954,8 @@ void search() {
                 std::string error;
                 std::vector<adif::Spot> two(2);
                 for (size_t i = 0; i < two.size(); ++i)
-                    two[i].key = "clear-" + std::to_string(i), two[i].epoch = (long long)time(nullptr), two[i].activator = "K5ABC", two[i].khz = "14062",
-                    two[i].band = "20m", two[i].mode = "CW";
+                    two[i].key = "clear-" + std::to_string(i), two[i].epoch = (long long)time(nullptr), two[i].activator = "K5ABC",
+                    two[i].khz = "14062", two[i].band = "20m", two[i].mode = "CW";
                 if (d.open(file.UTF8String, &error)) d.addSpots(two, (long long)time(nullptr), &error);
                 d.close();
             }
@@ -941,7 +967,8 @@ void search() {
             long long afterClear = spotsNow();
             std::string expected = "Clear " + std::to_string(planted) + " recorded spots?";
             CHECK(planted == was + 2 && keepThem.ok && keepThem.message == expected &&
-                      keepThem.details == "They come back only from a backup that has them." && afterCancel == planted && clearThem.ok && afterClear == 0,
+                      keepThem.details == "They come back only from a backup that has them." && afterCancel == planted && clearThem.ok &&
+                      afterClear == 0,
                   "Clear Recorded Spots asks first: %s; \"%s\" \"%s\"; Cancel keeps the %lld spots (%lld), Clear removes them (%lld)",
                   keepThem.said.c_str(), keepThem.message.c_str(), keepThem.details.c_str(), planted, afterCancel, afterClear);
         }
@@ -958,7 +985,7 @@ void search() {
 
 #pragma mark - The welcome and Your Station
 
-void welcome() {   // The welcome: Settings, with Your Station at the top.
+void welcome() {
     pump(0.2);
     NSWindow *sw = settingsWindow();
     if (sw) showSettingsPage(@"station");
@@ -1004,7 +1031,6 @@ void welcome() {   // The welcome: Settings, with Your Station at the top.
 
 #pragma mark - Accounts
 
-// Settings: accounts, one card each in the Accounts list
 void accounts() {
     using namespace enrichlog;
     run("Settings...");
@@ -1022,7 +1048,8 @@ void accounts() {
             id json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
             NSMutableArray *out = [NSMutableArray array];
             for (NSDictionary *a in [json isKindOfClass:NSDictionary.class] ? json[@"accounts"] : @[])
-                [out addObject:[NSString stringWithFormat:@"%@%@%@", a[@"integration"], a[@"label"] ? [@":" stringByAppendingString:a[@"label"]] : @"",
+                [out addObject:[NSString stringWithFormat:@"%@%@%@", a[@"integration"],
+                                                          a[@"label"] ? [@":" stringByAppendingString:a[@"label"]] : @"",
                                                           [a[@"enabled"] boolValue] ? @"" : @"(off)"]];
             return [out componentsJoinedByString:@" "];
         };
@@ -1068,7 +1095,8 @@ void accounts() {
                   [pillsOf(2) isEqualToString:@"Upload Download Confirmations Awards"] && [pillsOf(4) isEqualToString:@"Upload"],
               "each card's pills say what it does: QRZ.com %s; HamQTH %s; QRZ.com Logbook %s; eQSL %s; LoTW %s; Club Log %s", pillsOf(0).UTF8String,
               pillsOf(1).UTF8String, pillsOf(3).UTF8String, pillsOf(6).UTF8String, pillsOf(2).UTF8String, pillsOf(4).UTF8String);
-        CHECK(stateOf(capability(3, @"logbook.upload")) == 0 && [capability(3, @"logbook.import").toolTip hasPrefix:@"Import from QRZ.com Logbook downloads"] &&
+        CHECK(stateOf(capability(3, @"logbook.upload")) == 0 &&
+              [capability(3, @"logbook.import").toolTip hasPrefix:@"Import from QRZ.com Logbook downloads"] &&
                   [capability(2, @"logbook.upload").toolTip containsString:@"TQSL"],
               "ready, each saying where ADIF Lint does it (LoTW's upload is TQSL's: %s)", capability(2, @"logbook.upload").toolTip.UTF8String);
         {  // Each pill's state tells apart without its colour (Night Mode draws every window red): a symbol of its own after its
@@ -1097,7 +1125,8 @@ void accounts() {
                   looks[0].said.c_str(), looks[1].said.c_str(), looks[2].said.c_str(), looks[3].said.c_str(), (unsigned long)pills.count,
                   off.empty() ? " none" : off.c_str());
         }
-        // The services added with the catalog: what each does in this version, or that it signs in only for now.
+        // ClubsOTA, HRDLog.net, OpenHamClock, Wavelog, eQSL.info, DxQSO, QRZCQ Logbook and QRZCQ: what each does in this version, or
+        // that it only signs in.
         auto pillsOfId = [&](NSString *ident) {
             NSMutableArray *names = [NSMutableArray array];
             NSView *box = accountRow(sw, [@"settings.account." stringByAppendingString:ident]).box;
@@ -1126,7 +1155,8 @@ void accounts() {
         std::string club = testSignIn(@"clubsota"), info = testSignIn(@"eqsl-info"), dx = testSignIn(@"dxqso"), cq = testSignIn(@"qrzcq"),
                     ohc = testSignIn(@"openhamclock"), wl = testSignIn(@"wavelog");
         CHECK(club == "Signed in: ClubsOTA accepted the token (TEST)." && info == "Signed in: eQSL.info accepted the key (TEST)." &&
-                  dx == "Signed in: DxQSO accepted the vendor and station tokens." && cq.find("Signed in: Signed in. QRZCQ subscription until") == 0 &&
+                  dx == "Signed in: DxQSO accepted the vendor and station tokens." &&
+                  cq.find("Signed in: Signed in. QRZCQ subscription until") == 0 &&
                   ohc == "Signed in: OpenHamClock answered (test data)." && wl == "Signed in: Wavelog accepted the key; it can add QSOs.",
               "Test Sign-In: %s | %s | %s | %s | %s | %s", club.c_str(), info.c_str(), dx.c_str(), cq.c_str(), ohc.c_str(), wl.c_str());
         // DxQSO needs its vendor token: switched off, the station token's test says so.
@@ -1180,9 +1210,11 @@ void accounts() {
         // Off keeps the credential and says so, and Look up moves on to the next callbook; On brings both back.
         NSSwitch *qrzOn = (NSSwitch *)viewWithIdentifier(qrz.box, @"account.switch");
         [qrzOn performClick:nil];
-        CHECK([qrz.pill.stringValue isEqualToString:@"Off"] && [accountsOrder() hasPrefix:@"qrz-xml(off) hamqth"] && lookupShown(1) && !lookupShown(0) &&
+        CHECK([qrz.pill.stringValue isEqualToString:@"Off"] && [accountsOrder() hasPrefix:@"qrz-xml(off) hamqth"] && lookupShown(1) &&
+              !lookupShown(0) &&
                   stateOf(capability(0, @"callbook.lookup")) == 3,
-              "switched off: the pill says Off, its Lookup is off too, the file keeps it, and Look up uses HamQTH: %s", qrz.pill.stringValue.UTF8String);
+              "switched off: the pill says Off, its Lookup is off too, the file keeps it, and Look up uses HamQTH: %s",
+              qrz.pill.stringValue.UTF8String);
         [qrzOn performClick:nil];
         CHECK([qrz.pill.stringValue isEqualToString:@"Saved"] && lookupShown(0), "switched on again: %s", qrz.pill.stringValue.UTF8String);
         openAccount(qrz);
@@ -1219,7 +1251,8 @@ void accounts() {
         pump(0.1);
         NSWindow *sheet = sw.attachedSheet;
         auto addRow = [&](NSString *ident) -> NSButton * {
-            return sw.attachedSheet ? (NSButton *)viewWithIdentifier(sw.attachedSheet.contentView, [@"accounts.add." stringByAppendingString:ident]) : nil;
+            return sw.attachedSheet ? (NSButton *)viewWithIdentifier(sw.attachedSheet.contentView, [@"accounts.add." stringByAppendingString:ident])
+                                    : nil;
         };
         CHECK(sheet && [sheet.identifier isEqualToString:@"settings.accounts.add.window"] && addRow(@"qrz-xml") && addRow(@"lotw") &&
                   addRow(@"qrz-logbook") && !addRow(@"clublog") && !addRow(@"hrdlog") && !addRow(@"tqsl"),
@@ -1261,7 +1294,8 @@ void accounts() {
         [saveNew performClick:nil];
         pump(0.3);
         SettingsRow qrzAgain = settingsRow(sw, 0);
-        CHECK(!sw.attachedSheet && qrzAgain.box && [qrzAgain.pill.stringValue isEqualToString:@"Signed in"] && qrzAgain.secret.stringValue.length == 0 &&
+        CHECK(!sw.attachedSheet && qrzAgain.box && [qrzAgain.pill.stringValue isEqualToString:@"Signed in"] &&
+              qrzAgain.secret.stringValue.length == 0 &&
                   [accountsOrder() hasSuffix:@"openhamclock wavelog qrzcq-log qrz-xml"] && list.arrangedSubviews.lastObject == qrzAgain.box,
               "added after the sign-in: the sheet closes, the account at the end of the list, password cleared: %s",
               qrzAgain.pill.stringValue.UTF8String);
@@ -1276,7 +1310,8 @@ void accounts() {
             [sw.contentView layoutSubtreeIfNeeded];
             auto mouse = [&](NSEventType type, NSPoint p) {
                 return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                                      windowNumber:sw.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+                                      windowNumber:sw.windowNumber context:nil eventNumber:0 clickCount:1
+                                          pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
             };
             // A press on a card's title, then moves toward the top of `target` until `card` is first (or `steps` run out), and a release.
             auto drag = [&](NSView *card, NSView *target, bool *lifted, bool *gap, bool *followed) {
@@ -1351,7 +1386,8 @@ void accounts() {
         [findButton(logKey.box, @"Add Account") performClick:nil];
         pump(0.05);
         SettingsRow logKeyNow = accountRow(sheet, @"settings.account.qrz-logbook.new");
-        CHECK([logKeyNow.pill.stringValue isEqualToString:@"Not saved"] && [logKeyNow.pill.toolTip isEqualToString:@"Enter the callsign of the log this key is for."],
+        CHECK([logKeyNow.pill.stringValue isEqualToString:@"Not saved"] &&
+              [logKeyNow.pill.toolTip isEqualToString:@"Enter the callsign of the log this key is for."],
               "no callsign, no save: %s", logKeyNow.pill.toolTip.UTF8String);
         ((NSTextField *)viewWithIdentifier(logKeyNow.box, @"account.log")).stringValue = @"w1aw";
         [findButton(logKeyNow.box, @"Add Account") performClick:nil];
@@ -1394,7 +1430,6 @@ void accounts() {
 #pragma mark - The country file
 
 void countryFile() {
-    // Settings: Update the country file (fixture), saved beside ADIFLint.ini.
     run("Settings...");
     NSWindow *setw = settingsWindow();
     NSView *country = setw ? viewWithIdentifier(setw.contentView, @"settings.country") : nil;
@@ -1417,7 +1452,6 @@ void countryFile() {
 
 #pragma mark - LoTW users
 
-// LoTW users: downloaded with Download, then in New QSO's lookup line
 void lotwUsers() {
     run("Settings...");
     NSWindow *sw = settingsWindow();
@@ -1458,7 +1492,7 @@ void lotwUsers() {
     CHECK(recent.find("QSL: LoTW user (last upload 2026-09-30)") != std::string::npos &&
               old.find("LoTW: last upload 2019-01-02") != std::string::npos && none.find("LoTW") == std::string::npos,
           "LoTW in the lookup line: %s | %s | %s", recent.c_str(), old.c_str(), none.c_str());
-    [findButton(panelView(qwl), @"Close") performClick:nil];  // docked in the activation layout left open: its frame closed
+    [findButton(panelView(qwl), @"Close") performClick:nil];  // in a console frame, in the activation layout left open: the frame closed
 
     // The Log Table's LoTW column, from the headings' menu.
     H.doc = "lotw\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <EOR>\n"
@@ -1467,7 +1501,7 @@ void lotwUsers() {
     pump(0.3);
     run("Log Table...");
     NSWindow *ltw = windowTitled(@"Log Table");
-    NSTableView *ltt = ltw ? findTable(panelView(ltw)) : nil;  // docked: in the activation layout above
+    NSTableView *ltt = ltw ? findTable(panelView(ltw)) : nil;  // in the console, in the activation layout above
     NSMenu *headings = ltt.headerView.menu;
     NSInteger lotwItem = [headings indexOfItemWithTitle:@"LoTW (last upload)"];
     CHECK(lotwItem >= 0, "the headings' menu offers the LoTW column");
@@ -1556,7 +1590,8 @@ void changes() {
     [hatch sendAction:hatch.action to:hatch.target];
     posts.start();
     [(NSButton *)viewWithIdentifier(page, @"settings.mapdisplay.reset") performClick:nil];
-    bool resetOnce = posts.keys.size() == 1 && posts.madeBy[0] == (1u << 8) && std::count(posts.keys[0].begin(), posts.keys[0].end(), "mapHatch") == 1;
+    bool resetOnce = posts.keys.size() == 1 && posts.madeBy[0] == (1u << 8) &&
+                     std::count(posts.keys[0].begin(), posts.keys[0].end(), "mapHatch") == 1;
     bool hatchOff = hatch.state == NSControlStateValueOff && iniValue("mapHatch").empty();
     CHECK(resetOnce && hatchOff, "Map Display's Reset: one post, made by its Reset, naming what it put back (%zu posts, %zu keys); Hatch off "
           "and kept as at first ('%s', was '%s')", posts.keys.size(), posts.keys.empty() ? (size_t)0 : posts.keys[0].size(),
@@ -1609,7 +1644,8 @@ void results() {
     NSTableCellView *first = table.numberOfRows ? [table viewAtColumn:0 row:0 makeIfNecessary:YES] : nil;
     NSMutableArray *labels = [NSMutableArray array];
     collect(first, NSTextField.class, labels);
-    NSString *title = labels.count > 0 ? ((NSTextField *)labels[0]).stringValue : @"", *place = labels.count > 1 ? ((NSTextField *)labels[1]).stringValue : @"";
+    NSString *title = labels.count > 0 ? ((NSTextField *)labels[0]).stringValue : @"",
+                      *place = labels.count > 1 ? ((NSTextField *)labels[1]).stringValue : @"";
     bool listed = !list.hidden && sidebar.hiddenOrHasHiddenAncestor && table.numberOfRows >= 1 && [title isEqualToString:@"Grey line"] &&
                   [place isEqualToString:@"Map Display › Sun"] && [first.accessibilityLabel isEqualToString:@"Grey line, Map Display › Sun"] &&
                   [table.accessibilityLabel isEqualToString:@"Search results"] && NSHeight(list.frame) > 100;
@@ -1624,7 +1660,8 @@ void results() {
     [setW.contentView layoutSubtreeIfNeeded];
     NSView *grey = viewWithIdentifier(setW.contentView, @"settings.mapdisplay.greyline");
     NSClipView *clip = grey.enclosingScrollView.contentView;
-    bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden && !sidebar.hiddenOrHasHiddenAncestor && clip &&
+    bool chosen = [settingsPageShown() isEqualToString:@"map-display"] && setW.firstResponder == grey && list.hidden &&
+                  !sidebar.hiddenOrHasHiddenAncestor && clip &&
                   NSContainsRect([clip convertRect:clip.bounds toView:nil], [grey convertRect:grey.bounds toView:nil]);
     // Up from the first row goes back to the field; nothing, the sidebar; no match, the sidebar and "No matching settings.".
     type(@"grey");
@@ -1636,7 +1673,8 @@ void results() {
     type(@"");
     bool emptyBack = list.hidden && !sidebar.hiddenOrHasHiddenAncestor && feedback.hidden;
     type(@"zzqqxx");
-    bool none = list.hidden && !sidebar.hiddenOrHasHiddenAncestor && !feedback.hidden && [feedback.stringValue isEqualToString:@"No matching settings."];
+    bool none = list.hidden && !sidebar.hiddenOrHasHiddenAncestor && !feedback.hidden &&
+                [feedback.stringValue isEqualToString:@"No matching settings."];
     type(@"");
     // Each page's search table and the page agree: every entry names a view the page has, and shows its title (or its placeholder)
     // there, as a label, a heading, a button's title or a field's placeholder.
@@ -1664,7 +1702,8 @@ void results() {
         // its title, its placeholder, or a title it has in another state (Download, or Update once downloaded: its keywords)
         bool titled = [shown containsObject:e[2]] || (e[3].length && [shown containsObject:e[3]]) || (e[4].length && [shown containsObject:e[4]]) ||
                       !e[2].length;
-        if (!v || !titled) strays += std::string(" ") + e[0].UTF8String + ":" + e[1].UTF8String + " '" + e[2].UTF8String + "'" + (v ? "" : " (no view)") + ";";
+        if (!v || !titled)
+            strays += std::string(" ") + e[0].UTF8String + ":" + e[1].UTF8String + " '" + e[2].UTF8String + "'" + (v ? "" : " (no view)") + ";";
     }
     CHECK(entries > 100 && strays.empty(), "Search's tables and the pages agree: each of %zu entries names a view its page has and shows its "
           "title there (not:%s)", entries, strays.empty() ? " none" : strays.c_str());
@@ -1676,38 +1715,42 @@ void results() {
         for (NSUInteger i = 2; i <= 4; ++i) {
             if (!e[i].length) continue;
             bool found = false;
-            for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), e[i]))
+            for (NSArray<NSString *> *r :
+                 ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), e[i]))
                 found = found || ([r[0] isEqualToString:e[0]] && [r[1] isEqualToString:e[1]]);
             if (!found) unfound += std::string(" ") + e[0].UTF8String + ":" + e[1].UTF8String + " '" + e[i].UTF8String + "' (" + what[i - 2] + ");";
         }
     CHECK(unfound.empty(), "Search finds each entry by its title, its placeholder and its keywords, in the language shown (%s) (not:%s)", language,
           unfound.empty() ? " none" : unfound.c_str());
-    // The titles pages had (Profiles, Preferences, Online Accounts, shown in English in every language) find the pages they are now, at
-    // the group their settings are in (the profiles'); Return on each shows that page.
+    // Each page's older title (Profiles, Preferences, Online Accounts, in English in every language) finds the page that holds its
+    // settings, at their group where they have one (the profiles'); Return on each shows that page.
     std::string formerly;
     bool former = true;
     for (NSArray<NSString *> *want in @[ @[ @"Profiles", @"station", @"settings.profiles" ], @[ @"Preferences", @"general", @"" ],
                                          @[ @"Online Accounts", @"accounts", @"" ] ]) {
         bool inList = false;
-        for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0]))
+        for (NSArray<NSString *> *r :
+             ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0]))
             inList = inList || ([r[0] isEqualToString:want[1]] && [r[1] isEqualToString:want[2]]);
         search.stringValue = want[0];
         [search sendAction:search.action to:search.target];
         NSString *shown = settingsPageShown();
         former &= inList && [shown isEqualToString:want[1]];
-        formerly += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " + (shown.UTF8String ?: "none") + ";";
+        formerly += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " +
+                    (shown.UTF8String ?: "none") + ";";
     }
     type(@"");
     CHECK(former, "Search finds each page by the title it had:%s", formerly.c_str());
-    {  // The titles Reference Data's pages had (QSO Data, POTA, Map) find it, at the group their settings are in now; Return shows it for
-       // QSO Data and Map (POTA's first result is Spot Sources' Spothole, as before); Map Display's own results for Map stay, its page
-       // among them.
+    {  // Reference Data's older titles (QSO Data, POTA, Map) find it, at the group that holds their settings; Return shows it for QSO
+       // Data and Map (POTA's first result is Spot Sources' Spothole); Map Display's own results for Map stay, its page among them.
         std::string said;
         bool all = true;
-        for (NSArray<NSString *> *want in @[ @[ @"QSO Data", @"settings.lookups" ], @[ @"POTA", @"settings.parks" ], @[ @"Map", @"settings.mapdetail" ] ]) {
+        for (NSArray<NSString *> *want in @[ @[ @"QSO Data", @"settings.lookups" ], @[ @"POTA", @"settings.parks" ],
+                                            @[ @"Map", @"settings.mapdetail" ] ]) {
             bool inList = false;
             int display = 0;
-            for (NSArray<NSString *> *r : ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0])) {
+            for (NSArray<NSString *> *r :
+                 ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(window, NSSelectorFromString(@"settingsResultsFor:"), want[0])) {
                 inList = inList || ([r[0] isEqualToString:@"data"] && [r[1] isEqualToString:want[1]] && [r[2] isEqualToString:@"Reference Data"]);
                 display += [r[0] isEqualToString:@"map-display"];
             }
@@ -1716,7 +1759,8 @@ void results() {
             NSString *shown = settingsPageShown();
             bool ok = inList && [shown isEqualToString:[want[0] isEqualToString:@"POTA"] ? @"spot-sources" : @"data"];
             all &= ok;
-            said += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " + (shown.UTF8String ?: "none") +
+            said += std::string(" ") + want[0].UTF8String + ": " + (inList ? "listed" : "not listed") + ", Return shows " +
+                    (shown.UTF8String ?: "none") +
                     ([want[0] isEqualToString:@"Map"] ? ", Map Display's " + std::to_string(display) + " listed too" : "") + ";";
             all &= ![want[0] isEqualToString:@"Map"] || display > 0;
         }
@@ -1772,7 +1816,8 @@ std::string mainThreadReads(uint64_t t0, uint64_t t1) {
         if (!r.main || !isStoreRead(r) || r.start < t0 || r.end > t1) continue;
         const Signpost *in = nullptr;
         for (const Signpost &o : all)  // (saved is the Keychain's own wrapper)
-            if (o.main && !isStoreRead(o) && o.name != "saved" && &o != &r && o.start <= r.start && r.end <= o.end && (!in || o.start >= in->start)) in = &o;
+            if (o.main && !isStoreRead(o) && o.name != "saved" && &o != &r && o.start <= r.start && r.end <= o.end && (!in || o.start >= in->start))
+                in = &o;
         ++found[r.name + "(" + r.detail + ")" + (in ? " in " + in->name + (in->detail.empty() ? "" : "(" + in->detail + ")") : "")];
     }
     std::string out;
@@ -1795,7 +1840,8 @@ void openLink(NSString *link) {
     ((void (*)(id, SEL, NSString *))objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"openForTests:"), link);
 }
 std::string madePages() {
-    NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"), NSSelectorFromString(@"madePagesForTests"));
+    NSArray<NSString *> *made = ((NSArray * (*)(id, SEL)) objc_msgSend)(NSClassFromString(@"ADIFSettingsWindow"),
+                                                                        NSSelectorFromString(@"madePagesForTests"));
     return [made componentsJoinedByString:@","].UTF8String;
 }
 // Each account card's pill, and each profile card's certificate, still being checked.
@@ -1829,10 +1875,10 @@ std::string keyboardIn(NSWindow *w) {
 }  // namespace
 
 // Settings is made with no page; a page is made when first shown, then kept; what is set for a page not made yet is set when it is
-// made (R7); a deep link works as the first thing, each landing where base42's did; search makes no page.
+// made (R7); a deep link works as the first thing, each landing on its page and control (the table below); search makes no page.
 void lazy() {
-    // Settings dropped, as before its first open, with Station the page shown last: Settings opens at that page, so each first open
-    // here is a first open as it was before Settings remembered its page.
+    // Settings dropped, as before its first open, with Station the page shown last: Settings opens at that page, so each open here
+    // starts at Station, as a first open with no page kept does.
     auto forgetAtStation = [] {
         if (settingsWindow()) showSettingsPage(@"station");
         forgetSettings(false);
@@ -1871,9 +1917,11 @@ void lazy() {
     }
     for (NSString *key in keys) {
         showSettingsPage(key);
-        if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key]) unkept += std::string(" ") + key.UTF8String;
+        if (viewWithIdentifier(w.contentView, [@"settings.page." stringByAppendingString:key]) != views[key])
+            unkept += std::string(" ") + key.UTF8String;
     }
-    CHECK(unmade.empty() && unkept.empty() && madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,database,map-display,general",
+    CHECK(unmade.empty() && unkept.empty() &&
+          madePages() == "station,editor,linting,accounts,spot-sources,applications,sync,data,database,map-display,general",
           "Each page made when first shown, and kept (not shown:%s; made again:%s)", unmade.empty() ? " none" : unmade.c_str(),
           unkept.empty() ? " none" : unkept.c_str());
     {  // The window's title names the page shown, each page (HIG, Settings); the Window menu names the window ADIF Lint Settings among
@@ -1882,7 +1930,8 @@ void lazy() {
         for (NSString *key in keys) {
             showSettingsPage(key);
             NSString *name = settingsNavRow(key).textField.stringValue ?: @"";
-            if (!name.length || ![w.title isEqualToString:name]) untitled += std::string(" ") + key.UTF8String + " (" + (w.title.UTF8String ?: "") + ")";
+            if (!name.length || ![w.title isEqualToString:name])
+                untitled += std::string(" ") + key.UTF8String + " (" + (w.title.UTF8String ?: "") + ")";
         }
         NSMenu *menuWas = NSApp.windowsMenu, *windows = [[NSMenu alloc] initWithTitle:@"Window"];
         NSApp.windowsMenu = windows;
@@ -1913,9 +1962,9 @@ void lazy() {
         showSettingsPage(@"station");
     }
 
-    {  // A page's older key leads to it (the Settings plan's R19), from each way in: showSetting (profiles at the profiles' group, in view,
-       // the keyboard in no field above it; application at General; a page's own key too), selectCategory:, and a page an older build
-       // remembered (settingsPage): shown, made alone, and kept under its key now.
+    {  // A page's older key leads to it (R19), from each way in: showSetting (profiles at the profiles' group, in view, the keyboard in
+       // no field above it; application at General; a page's own key too), selectCategory:, and a page remembered under its older key
+       // (settingsPage): shown, made alone, and kept under its own key.
         std::string said;
         auto at = [&](std::string how, NSString *want) {
             NSString *shown = settingsPageShown();
@@ -1956,9 +2005,9 @@ void lazy() {
         showSettingsPage(@"station");
         CHECK(all, "A page's older key leads to it (R19):%s", said.c_str());
     }
-    {  // Reference Data's older keys (R19): pota at its Parks group, map at its Map detail group (the regions' parts shown, as the Map
-       // page showed them), each in view, from a deep link and from selectCategory:; and a page an older build remembered (settingsPage):
-       // Reference Data, made alone, and kept under its key now.
+    {  // Reference Data's older keys (R19): pota at its Parks group, map at its Map detail group (the regions' parts shown), each in
+       // view, from a deep link and from selectCategory:; and a page remembered under its older key (settingsPage): Reference Data,
+       // made alone, and kept under its own key.
         std::string said;
         bool all = true;
         auto at = [&](std::string how, NSString *group) {
@@ -1967,7 +2016,8 @@ void lazy() {
             NSStackView *g = (NSStackView *)viewWithIdentifier(sw.contentView, group);
             NSView *heading = g.arrangedSubviews.firstObject;
             NSClipView *clip = g.enclosingScrollView.contentView;
-            bool inView = heading && clip && NSContainsRect([clip convertRect:clip.bounds toView:nil], [heading convertRect:heading.bounds toView:nil]);
+            bool inView = heading && clip &&
+                          NSContainsRect([clip convertRect:clip.bounds toView:nil], [heading convertRect:heading.bounds toView:nil]);
             bool parts = !viewWithIdentifier(sw.contentView, @"settings.mapdetail.parts").hidden;
             NSString *shown = settingsPageShown();
             bool ok = [shown isEqualToString:@"data"] && [settingsPageChosen() isEqualToString:@"data"] && sw.visible && inView &&
@@ -1996,7 +2046,8 @@ void lazy() {
             std::string made = madePages(), kept = iniValue("settingsPage");
             bool ok = [settingsPageShown() isEqualToString:@"data"] && made == "data" && kept == "data";
             all &= ok;
-            said += " remembered " + was + " " + (settingsPageShown().UTF8String ?: "none") + ", made " + made + ", kept " + kept + (ok ? "" : " (wrong)") + ";";
+            said += " remembered " + was + " " + (settingsPageShown().UTF8String ?: "none") + ", made " + made + ", kept " + kept +
+                    (ok ? "" : " (wrong)") + ";";
         }
         showSettingsPage(@"station");
         CHECK(all, "Reference Data's older keys lead to it (R19):%s", said.c_str());
@@ -2017,7 +2068,8 @@ void lazy() {
     for (NSTextField *f in labels)
         if (!f.editable && f.stringValue.length > 20 && f.hidden == NO && ![f.stringValue hasPrefix:@"Works out"]) countryStatus = f.stringValue;
     NSView *update = viewWithIdentifier(country, @"settings.country.update");
-    bool inHeading = update && [update.superview isKindOfClass:NSStackView.class] && update.superview == ((NSStackView *)country).arrangedSubviews.firstObject;
+    bool inHeading = update && [update.superview isKindOfClass:NSStackView.class] &&
+                     update.superview == ((NSStackView *)country).arrangedSubviews.firstObject;
     showSettingsPage(@"general");
     NSSwitch *offline = (NSSwitch *)viewWithIdentifier(w.contentView, @"settings.offline.switch") ?: toggleBeside(w.contentView, @"Offline Mode");
     bool offlineShown = offline.state == NSControlStateValueOn;
@@ -2042,7 +2094,7 @@ void lazy() {
     search.stringValue = @"";
     [search sendAction:search.action to:search.target];
 
-    // Each deep link as the first thing Settings does: its page made, the keyboard where base42 put it.
+    // Each deep link as the first thing Settings does: its page made and shown, the keyboard where the table says.
     struct Link {
         NSString *link;
         const char *page, *keyboard;
@@ -2102,8 +2154,7 @@ void lazy() {
     }
     {  // Station & Profiles: one page, Your Station (the default station) above Station Profiles, their Add in its heading; with Your
        // Station in its panel, the page keeps the profiles. The first run's welcome lands there, Your Station's callsign with the
-       // keyboard (the Settings plan's Phase 3); Station Profiles' link at the profiles' group, its heading in view, the keyboard in no
-       // field above it.
+       // keyboard; Station Profiles' link at the profiles' group, its heading in view, the keyboard in no field above it.
         openLink(@"closePanels");
         pump(0.2);
         forgetAtStation();
@@ -2121,7 +2172,8 @@ void lazy() {
         w = settingsWindow();
         [w.contentView layoutSubtreeIfNeeded];
         page = viewWithIdentifier(w.contentView, @"settings.page.station");
-        NSStackView *yours = (NSStackView *)viewWithIdentifier(page, @"settings.station"), *theirs = (NSStackView *)viewWithIdentifier(page, @"settings.profiles");
+        NSStackView *yours = (NSStackView *)viewWithIdentifier(page, @"settings.station"),
+                             *theirs = (NSStackView *)viewWithIdentifier(page, @"settings.profiles");
         NSRect above = [yours convertRect:yours.bounds toView:nil], below = [theirs convertRect:theirs.bounds toView:nil];
         bool onePage = [settingsPageShown() isEqualToString:@"station"] && yours && theirs && NSMinY(above) >= NSMaxY(below) - 0.5 &&
                        viewWithIdentifier(theirs.arrangedSubviews.firstObject, @"settings.profiles.add") != nil;
@@ -2147,8 +2199,9 @@ void lazy() {
 }
 
 // The accounts' and TQSL's statuses off the main thread: no Keychain query and no read of TQSL's certificates on the main thread while
-// Settings opens or refreshes; the pills say Checking... until the status snapshot comes, then what base42's said; the certificates
-// read once an open, however many profiles; a Keychain refusing, TQSL missing and an unreadable accounts file end as they did.
+// Settings opens or refreshes; the pills say Checking... until the status snapshot comes, then each account's status; the
+// certificates read once an open, however many profiles; a Keychain refusing, TQSL missing and an unreadable accounts file each
+// settled, nothing left checking.
 void statuses() {
     // Three profiles at least, and TQSL's certificates, for the profile cards.
     {
@@ -2166,7 +2219,8 @@ void statuses() {
         using namespace tqslfixture;
         if (![NSFileManager.defaultManager fileExistsAtPath:[tqslDir stringByAppendingPathComponent:@"certs/user"]]) {
             Key club = makeKey();
-            [NSFileManager.defaultManager createDirectoryAtPath:[tqslDir stringByAppendingPathComponent:@"certs"] withIntermediateDirectories:YES attributes:nil error:nil];
+            [NSFileManager.defaultManager createDirectoryAtPath:[tqslDir stringByAppendingPathComponent:@"certs"] withIntermediateDirectories:YES
+                                                     attributes:nil error:nil];
             std::string user = pem("CERTIFICATE", certificate(club, "W9CLB", 4242, "2015-01-01", "", 291));
             [[NSData dataWithBytes:user.data() length:user.size()] writeToFile:[tqslDir stringByAppendingPathComponent:@"certs/user"] atomically:YES];
         }
@@ -2214,7 +2268,7 @@ void statuses() {
     CHECK([again isEqualToString:@"Saved"] && reads.empty() && certs == 1,
           "Opened again: the last statuses at once ('%s'), nothing read on the main thread (%s), the certificates read once for the open (%d)",
           again.UTF8String, reads.empty() ? "none" : reads.c_str(), certs);
-    // Off: its pill says so once the statuses are in, as base42's.
+    // Off: its pill says so once the statuses are in.
     NSView *hamqth = viewWithIdentifier(w.contentView, @"settings.account.hamqth");
     NSSwitch *toggle = (NSSwitch *)viewWithIdentifier(hamqth, @"account.switch");
     [toggle performClick:nil];
@@ -2229,7 +2283,7 @@ void statuses() {
     CHECK([off isEqualToString:@"Off"], "An account switched off: its pill 'Off' once the statuses are in (%s)", off.UTF8String);
     (void)t2;
 
-    // A Keychain that refuses (locked, its unlock cancelled): no account found, as base42 showed it, and nothing left checking.
+    // A Keychain that refuses (locked, its unlock cancelled): no account found, and nothing left checking.
     setenv("ADIFLINT_TEST_KEYCHAIN_REFUSES", "1", 1);
     forgetSettings(true);
     runItem("Settings...");
@@ -2241,7 +2295,7 @@ void statuses() {
     bool refusedOk = settled && !none.hidden && [none.stringValue isEqualToString:@"No accounts are set up. Choose Add to set one up."] &&
                      ((NSStackView *)list).arrangedSubviews.count == 0;
     unsetenv("ADIFLINT_TEST_KEYCHAIN_REFUSES");
-    // TQSL not installed (no certificates): each profile's popup as base42's, nothing left checking.
+    // TQSL not installed (no certificates): each profile's popup without them, Refresh List in it, nothing left checking.
     NSString *certs1 = [tqslDir stringByAppendingPathComponent:@"certs"], *away = [tqslDir stringByAppendingPathComponent:@"certs-h12"];
     [NSFileManager.defaultManager moveItemAtPath:certs1 toPath:away error:nil];
     forgetSettings(true);
@@ -2277,8 +2331,8 @@ void statuses() {
 
 namespace {
 
-// A dataset's row on Reference Data as a person reads it (the Settings plan's section 5): its name and the purpose under it, the i
-// beside the name, its pill (its text and colour), the one action shown in it, and its status under it.
+// A dataset's row on Reference Data as a person reads it (the plan's section 5): its name and the purpose under it, the i beside
+// the name, its pill (its text and colour), the one action shown in it, and its status under it.
 struct DataRow {
     NSStackView *row = nil;
     NSTextField *name = nil, *purpose = nil, *pill = nil, *status = nil;
@@ -2331,13 +2385,15 @@ void referenceData() {
     NSWindow *w = settingsWindow();
     showSettingsPage(@"data");
     [w.contentView layoutSubtreeIfNeeded];
-    NSArray<NSString *> *rows = @[ @"settings.country", @"settings.lotwusers", @"settings.iota", @"settings.pota", @"settings.outlines", @"settings.mapregions" ];
+    NSArray<NSString *> *rows = @[ @"settings.country", @"settings.lotwusers", @"settings.iota", @"settings.pota", @"settings.outlines",
+                                  @"settings.mapregions" ];
     std::string groups;
     for (NSString *g in @[ @"settings.lookups", @"settings.parks", @"settings.mapdetail" ]) {
         NSStackView *group = (NSStackView *)viewWithIdentifier(w.contentView, g);
         NSString *heading = @"?";
         for (NSView *v in ((NSStackView *)group.arrangedSubviews.firstObject).arrangedSubviews)
-            if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).stringValue.length && ![v isKindOfClass:NSClassFromString(@"ADIFStatusPill")])
+            if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).stringValue.length &&
+                ![v isKindOfClass:NSClassFromString(@"ADIFStatusPill")])
                 heading = ((NSTextField *)v).stringValue;
         groups += std::string(groups.empty() ? "" : "; ") + heading.UTF8String + ":";
         for (NSString *r in rows)
@@ -2378,19 +2434,23 @@ void referenceData() {
        // among them show them too.
         std::string said;
         bool all = true;
-        for (NSArray<NSString *> *d in @[ @[ @"settings.outlines", @"settings.outlines.manage", @"settings.outlines.parts", @"settings.outlines.location" ],
-                                          @[ @"settings.mapregions", @"settings.mapregions.manage", @"settings.mapdetail.parts", @"settings.mapdetail.region" ] ]) {
+        for (NSArray<NSString *> *d in @[ @[ @"settings.outlines", @"settings.outlines.manage", @"settings.outlines.parts",
+                                            @"settings.outlines.location" ],
+                                          @[ @"settings.mapregions", @"settings.mapregions.manage", @"settings.mapdetail.parts",
+                                            @"settings.mapdetail.region" ] ]) {
             NSButton *manage = (NSButton *)viewWithIdentifier(w.contentView, d[1]);
             NSView *parts = viewWithIdentifier(w.contentView, d[2]), *control = viewWithIdentifier(w.contentView, d[3]);
             bool closed = parts.hidden && manage.state == NSControlStateValueOff && !manage.accessibilityExpanded;
             [manage performClick:nil];
             [w.contentView layoutSubtreeIfNeeded];
-            bool open = !parts.hidden && !control.hiddenOrHasHiddenAncestor && manage.state == NSControlStateValueOn && manage.accessibilityExpanded &&
+            bool open = !parts.hidden && !control.hiddenOrHasHiddenAncestor && manage.state == NSControlStateValueOn &&
+                        manage.accessibilityExpanded &&
                         [dataRow(w, d[0]).action isEqual:manage];
             [manage performClick:nil];
             bool closedAgain = parts.hidden && manage.state == NSControlStateValueOff;
             all &= closed && open && closedAgain;
-            said += std::string(" ") + [d[0] substringFromIndex:9].UTF8String + (closed ? " hidden" : " shown") + (open ? ", Manage... shows them" : ", not shown") +
+            said += std::string(" ") + [d[0] substringFromIndex:9].UTF8String + (closed ? " hidden" : " shown") +
+                    (open ? ", Manage... shows them" : ", not shown") +
                     (closedAgain ? ", and hides them" : ", not hidden again") + ";";
         }
         NSSearchField *search = (NSSearchField *)viewWithIdentifier(w.contentView.superview, @"settings.search");
@@ -2420,7 +2480,7 @@ void downloads() {
     // Each dataset in each state the fixtures give, by its row's action as a person uses it (never the network): present, busy, failed
     // (Offline Mode's refusal, the reason under the row) and present again; the parts' downloads, Stop and Remove; and a download under
     // way when the window closes, its result shown when it opens again. The run's activity (setUp) keeps it out of App Nap: napped, the
-    // run loop woke too seldom for Map Detail's check (a dozen answers through it) to end within its wait.
+    // run loop wakes too seldom for Map Detail's check (a dozen answers through it) to end within its wait.
     run("Settings...");
     NSWindow *w = settingsWindow();
     openSettingsGroup(w, @"settings.lookups");
@@ -2442,8 +2502,9 @@ void downloads() {
         press(dataRow(w, ident).action);
         settle(ident);
         DataRow refused = dataRow(w, ident);
-        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"] ? ", its reason under it in red"
-                                                                                                                                         : ", no reason");
+        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"]
+                                               ? ", its reason under it in red"
+                                               : ", no reason");
         runItem("Offline Mode");
         press(dataRow(w, ident).action);
         settle(ident);
@@ -2468,7 +2529,8 @@ void downloads() {
         [@"{\"version\":0.6,\"elements\":[{\"type\":\"way\",\"id\":1,\"geometry\":[{\"lat\":41.03,\"lon\":-74.63},{\"lat\":41.03,\"lon\":-74.57},"
          @"{\"lat\":41.08,\"lon\":-74.57},{\"lat\":41.03,\"lon\":-74.63}],\"tags\":{\"communication:amateur_radio:pota\":\"US-2001\"}}]}"
             writeToFile:[outDir stringByAppendingPathComponent:@"outlines/interpreter"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-        [@"{\"features\":[]}" writeToFile:[outDir stringByAppendingPathComponent:@"outlines/query"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        [@"{\"features\":[]}" writeToFile:[outDir stringByAppendingPathComponent:@"outlines/query"] atomically:YES encoding:NSUTF8StringEncoding
+                                    error:nil];
         std::string fixtures = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", outDir.UTF8String, 1);
         NSComboBox *where = (NSComboBox *)viewWithIdentifier(w.contentView, @"settings.outlines.location");
@@ -2485,8 +2547,9 @@ void downloads() {
         runItem("Offline Mode");
         press(download);
         DataRow refused = dataRow(w, @"settings.outlines");
-        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"] ? ", its reason under it in red"
-                                                                                                                                         : ", no reason");
+        std::string failed = refused.said() + (refused.statusRed() && [refused.status.stringValue containsString:@"Offline mode is on"]
+                                               ? ", its reason under it in red"
+                                               : ", no reason");
         runItem("Offline Mode");
         press((NSButton *)viewWithIdentifier(w.contentView, @"settings.outlines.remove"));
         DataRow removed = dataRow(w, @"settings.outlines");
@@ -2515,7 +2578,8 @@ void downloads() {
             std::string dimmed, off = dimmedUnlike(parts, &dimmed);
             NSString *note = settingRowNote(settingRowOf(region)).stringValue;
             if (note.length && [note isEqualToString:settingRowNote(settingRowOf(level)).stringValue]) off += " (both notes say it)";
-            return (dimmed.empty() ? std::string(" none") : dimmed + ", under the card '" + (under.hidden ? "" : under.stringValue.UTF8String ?: "") + "'") +
+            return (dimmed.empty() ? std::string(" none")
+                                   : dimmed + ", under the card '" + (under.hidden ? "" : under.stringValue.UTF8String ?: "") + "'") +
                    (off.empty() ? "" : " (not:" + off + ")");
         };
         press(check);
@@ -2545,7 +2609,8 @@ void downloads() {
         bool removed = says(@"Removed.");
         CHECK(checked && downloaded && removed,
               "Map Detail's regions by its row: %s | checking: %s | %s | downloading: %s | %s | %s | stopped: %s | removed: %s", before.c_str(),
-              checking.c_str(), ready.c_str(), during.c_str(), after.c_str(), failed.c_str(), stopped.c_str(), dataRow(w, @"settings.mapregions").said().c_str());
+              checking.c_str(), ready.c_str(), during.c_str(), after.c_str(), failed.c_str(), stopped.c_str(),
+              dataRow(w, @"settings.mapregions").said().c_str());
     }
     {  // R7: a download under way when the window closes, its result shown when the window opens again (the page lives on with it);
        // one still under way, shown under way; and a region removed while the window is closed, gone when it opens.
@@ -2569,7 +2634,9 @@ void downloads() {
         std::string regionAfter = dataRow(w, @"settings.mapregions").said();
         doneWithSettings();
         for (NSString *f in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:[tmp stringByAppendingPathComponent:@"maps"] error:nil])
-            if ([f hasSuffix:@".pmtiles"]) [[NSFileManager defaultManager] removeItemAtPath:[[tmp stringByAppendingPathComponent:@"maps"] stringByAppendingPathComponent:f] error:nil];
+            if ([f hasSuffix:@".pmtiles"])
+                [[NSFileManager defaultManager] removeItemAtPath:[[tmp stringByAppendingPathComponent:@"maps"] stringByAppendingPathComponent:f]
+                                                           error:nil];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ADIFMapDetailChanged" object:nil];  // as Map Detail posts it
         run("Settings...");
         std::string regionGone = dataRow(w, @"settings.mapregions").said();
@@ -2655,7 +2722,7 @@ void removes() {
     if (!w) return;
     [w makeKeyAndOrderFront:nil];
 
-    // ── A DX cluster node ──
+    // A DX cluster node.
     showSettingsPage(@"spot-sources");
     NSView *page = viewWithIdentifier(w.contentView, @"settings.page.spot-sources");
     NSSet *nodesBefore = identifiersFrom(page, @"settings.spots.card.node.");
@@ -2716,7 +2783,7 @@ void removes() {
               inPanel.said.c_str(), settingsFree, keptThere, ids.c_str(), goneExactly);
     }
 
-    // ── ClubsOTA, added without its account (its Remove is shown then) ──
+    // ClubsOTA, added without its account (its Remove is shown then).
     openSettingsGroup(w, @"settings.accounts");
     SettingsRow club = accountRow(w, @"settings.account.clubsota");
     openAccount(club);
@@ -2750,7 +2817,7 @@ void removes() {
           "ClubsOTA added without its account: its Remove asks first (%s; \"%s\" \"%s\"); Cancel keeps it and the ini (%d); Remove takes it out of "
           "the list (%d)", clubKept.said.c_str(), clubKept.message.c_str(), clubKept.details.c_str(), clubStays, clubOut);
 
-    // ── Applications: N1MM Logger+ followed for the radio, and a file ──
+    // Applications: N1MM Logger+ followed for the radio, and a file.
     showSettingsPage(@"applications");
     page = viewWithIdentifier(w.contentView, @"settings.page.applications");
     std::string appsBefore = iniValue("applications");
@@ -2811,7 +2878,7 @@ void removes() {
           "a watched file's Remove says so: \"%s\" \"%s\"; removed, the applications as they were (%s)", fileKept.message.c_str(),
           fileKept.details.c_str(), iniValue("applications").c_str());
 
-    // ── A pipeline's log files and steps ──
+    // A pipeline's log files and steps.
     showSettingsPage(@"sync");
     page = viewWithIdentifier(w.contentView, @"settings.page.sync");
     NSSet *pipesBefore = identifiersFrom(page, @"settings.sync.card.sync.");
@@ -2874,7 +2941,7 @@ void removes() {
               stepKept.details == "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.",
           "A pipeline's step's Remove Step asks first: %s; \"%s\" \"%s\"; Cancel keeps it and the ini (%d)", stepKept.said.c_str(),
           stepKept.message.c_str(), stepKept.details.c_str(), stepStays);
-    {  // Moved down while its question is up (Station fields, first, now second): Remove removes Station fields, not what took its place.
+    {  // Moved down while its question is up (Station fields, first, then second): Remove removes Station fields, not what took its place.
         SheetQuestion asked = askedBy((NSButton *)syncControl(@"step.0.remove"), @"Remove", nil, w);
         act(syncControl(@"step.0.down"));
         std::string moved = iniList("step");
@@ -2924,7 +2991,7 @@ void removes() {
     }
     askInSheet(w, page, [NSString stringWithFormat:@"settings.sync.%@.remove", pipe], @"Remove");  // the pipeline gone again
 
-    // ── A station profile (Station & Profiles): two added, Removes A and Removes B ──
+    // A station profile (Station & Profiles): two added, Removes A and Removes B.
     showSettingsPage(@"station");
     page = viewWithIdentifier(w.contentView, @"settings.page.station");
     std::string inUseWas = iniValue("qsoProfile"), defaultWas = iniValue("profileDefault"), namesWas = profileNames();
@@ -3087,14 +3154,17 @@ void kept() {
     NSString *node = [card substringFromIndex:@"settings.spots.card.node.".length];
     NSString *loginId = [NSString stringWithFormat:@"settings.spots.%@.login", node];
     NSView *cardView = viewWithIdentifier(page, card);
-    NSTextField *login = (NSTextField *)viewWithIdentifier(page, loginId), *pskCall = (NSTextField *)viewWithIdentifier(page, @"settings.spots.pskcall");
+    NSTextField *login = (NSTextField *)viewWithIdentifier(page, loginId),
+                         *pskCall = (NSTextField *)viewWithIdentifier(page, @"settings.spots.pskcall");
     NSString *pskWas = pskCall.stringValue ?: @"";
     login.stringValue = @"k9typed";
     pskCall.stringValue = @"K9TYPED";
     std::vector<std::string> through;
     auto still = [&](const char *what) {
-        if (viewWithIdentifier(page, card) != cardView || viewWithIdentifier(page, loginId) != login || ![login.stringValue isEqualToString:@"k9typed"])
-            through.push_back(std::string(what) + ": the node's login \"" + (((NSTextField *)viewWithIdentifier(page, loginId)).stringValue.UTF8String ?: "") + "\"");
+        if (viewWithIdentifier(page, card) != cardView || viewWithIdentifier(page, loginId) != login ||
+            ![login.stringValue isEqualToString:@"k9typed"])
+            through.push_back(std::string(what) + ": the node's login \"" +
+                              (((NSTextField *)viewWithIdentifier(page, loginId)).stringValue.UTF8String ?: "") + "\"");
         if (![pskCall.stringValue isEqualToString:@"K9TYPED"])
             through.push_back(std::string(what) + ": PSKReporter's callsign \"" + (pskCall.stringValue.UTF8String ?: "") + "\"");
     };
@@ -3116,7 +3186,8 @@ void kept() {
     std::string said, lost;
     for (NSUInteger c : counts) said += (said.empty() ? "" : ", ") + std::to_string(c);
     for (const std::string &t : through) lost += (lost.empty() ? "" : "; ") + t;
-    CHECK(card && login && cardView && through.empty(), "Spot Sources keeps what is typed and not saved (a node's login, PSKReporter's callsign) through %s",
+    CHECK(card && login && cardView && through.empty(),
+          "Spot Sources keeps what is typed and not saved (a node's login, PSKReporter's callsign) through %s",
           through.empty() ? "a status snapshot, Settings opened again and Your Station's panel opened" : lost.c_str());
     CHECK(doc && counts.size() == 4 && counts[0] > 0 && counts[1] == counts[0] - 1 && counts[2] == counts[0] && counts[3] == counts[1],
           "Your Station's panel holds its section while open, and leaves nothing once closed, each time (views in its document, open and closed "
@@ -3145,8 +3216,8 @@ void kept() {
         [spothole scrollRectToVisible:spothole.bounds];
         [w.contentView layoutSubtreeIfNeeded];
         auto mouse = [&](NSEventType type, NSPoint p) {
-            return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber
-                                       context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+            return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                  windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
         };
         NSView *title = viewWithIdentifier(psk, @"source.title");
         NSRect t = [title convertRect:title.bounds toView:nil];
@@ -3189,13 +3260,14 @@ void kept() {
         [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFDatabaseChanged" object:nil];
         NSTextField *now = (NSTextField *)viewWithIdentifier(dbPage, @"settings.db.book.1.name");
         CHECK(name && now == name && [now.stringValue isEqualToString:@"Typed, not renamed"],
-              "A logbook's name being typed stays through a batch of recorded spots (\"%s\"; its field kept %d)", now.stringValue.UTF8String, now == name);
+              "A logbook's name being typed stays through a batch of recorded spots (\"%s\"; its field kept %d)", now.stringValue.UTF8String,
+              now == name);
         name.stringValue = was;
     }
     doneWithSettings();
 }
 
-#pragma mark - Each account's rows in search
+#pragma mark - Rows of each account in search
 
 // Search's rows of the accounts set up: each placed in its card by the name the card shows, so the same row of two accounts reads
 // apart (to VoiceOver too, which reads a result's name and place); none for a row its card hides (Log callsign, a new card's; the
@@ -3205,7 +3277,8 @@ void found() {
     if (!settingsWindow()) return;
     id finder = settingsObject();
     auto results = [&](NSString *query) {
-        return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"), query);
+        return ((NSArray<NSArray<NSString *> *> * (*)(id, SEL, NSString *)) objc_msgSend)(finder, NSSelectorFromString(@"settingsResultsFor:"),
+                                                                                          query);
     };
     NSMutableArray<NSString *> *places = [NSMutableArray array];
     NSMutableSet<NSString *> *distinct = [NSMutableSet set];
@@ -3250,7 +3323,8 @@ void said() {
     search.stringValue = @"Test Sign-In";
     [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:search];
     std::string some = lastSaid();
-    NSUInteger found = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(settingsObject(), NSSelectorFromString(@"settingsResultsFor:"), @"Test Sign-In").count;
+    NSUInteger found = ((NSArray * (*)(id, SEL, NSString *)) objc_msgSend)(settingsObject(), NSSelectorFromString(@"settingsResultsFor:"),
+                                                                           @"Test Sign-In").count;
     search.stringValue = @"";
     [search sendAction:search.action to:search.target];
     // QRZ.com's Test Sign-In (test data): its result said with its name.
@@ -3272,7 +3346,8 @@ void said() {
     bool checked = waitUntil([&] { return [status.stringValue containsString:@"Press Download"]; }, 40);
     std::string sizeSaid = lastSaid();
     std::string expectSome = std::to_string(found) + " matching settings";
-    CHECK(none == "No matching settings." && some == expectSome && tested == "QRZ.com: Signed in" && checked && sizeSaid == (status.stringValue.UTF8String ?: ""),
+    CHECK(none == "No matching settings." && some == expectSome && tested == "QRZ.com: Signed in" && checked &&
+          sizeSaid == (status.stringValue.UTF8String ?: ""),
           "Said to VoiceOver: a search with none '%s', one with %lu '%s'; QRZ.com's Test Sign-In '%s'; Check Size's outcome '%s'", none.c_str(),
           (unsigned long)found, some.c_str(), tested.c_str(), sizeSaid.c_str());
     // Each i in the pages made: named by what it explains, its details its help; one's tracking area its own.
@@ -3285,15 +3360,18 @@ void said() {
     for (NSButton *b in infos)
         if (![b.accessibilityLabel hasPrefix:@"More information about "] || b.accessibilityLabel.length <= @"More information about ".length ||
             ![b.accessibilityHelp isEqualToString:[b valueForKey:@"details"]] || !b.accessibilityHelp.length)
-            unnamed += std::string(unnamed.empty() ? "" : "; ") + (b.accessibilityLabel.UTF8String ?: "") + " (help " + (b.accessibilityHelp.length ? "set" : "none") + ")";
+            unnamed += std::string(unnamed.empty() ? "" : "; ") + (b.accessibilityLabel.UTF8String ?: "") + " (help " +
+                       (b.accessibilityHelp.length ? "set" : "none") + ")";
     NSButton *one = infos.firstObject;
-    NSTrackingArea *another = [[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+    NSTrackingArea *another = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                           options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
                                                              owner:w userInfo:nil];
     [one addTrackingArea:another];
     [one updateTrackingAreas];
     const bool kept = [one.trackingAreas containsObject:another];
     [one removeTrackingArea:another];
-    CHECK(infos.count >= 3 && unnamed.empty() && kept, "%lu i buttons, each named by what it explains, its help the details (not: %s); another's tracking "
+    CHECK(infos.count >= 3 && unnamed.empty() && kept,
+          "%lu i buttons, each named by what it explains, its help the details (not: %s); another's tracking "
           "area left on one as it updates its own (%d); first: '%s'", (unsigned long)infos.count, unnamed.empty() ? "none" : unnamed.c_str(), kept,
           one.accessibilityLabel.UTF8String);
     doneWithSettings();

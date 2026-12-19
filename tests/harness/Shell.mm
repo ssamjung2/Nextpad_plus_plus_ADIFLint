@@ -1,10 +1,12 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The shell's checks (ADIFLint.mm, docs/WINDOWING_ARCHITECTURE.md 10.3): the ADIF Lint menu's sections and submenus, the Panels
-// menu (each panel's Show or Hide, Map Appearance no panel, Spot Configuration and Your Station as panels of their own), the
-// preferences' native ticks, the four toolbar buttons and their icons, and messageProc.
+// The shell's checks (ADIFLint.mm): the ADIF Lint menu's sections, headings and submenus; the Panels menu (each panel's Show or
+// Hide, no Map Appearance, Spot Configuration and Your Station as panels of their own); the preferences' native ticks; the four
+// toolbar buttons and their icons; messageProc; and ADIFLint.ini saved whole or not at all.
 //
-// Modes:    the full run; its sections also in the language report's.
+// Modes:    the full run; sections() also in the language report's (ADIFLINT_TEST_LANG_REPORT).
+// See:      docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -21,7 +23,7 @@ static NSInteger menuIndexWithIdentifier(NSString *identifier) {
     return (NSInteger)-1;
 }
 
-#pragma mark - The menu's sections
+#pragma mark - The sections of the menu
 
 void sections() {
     CHECK(pluginMenu.numberOfItems > 0 && menuIndexWithIdentifier(@"org.nextpad.adiflint.section.operating") == 0 &&
@@ -30,8 +32,9 @@ void sections() {
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.edit") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.validate") &&
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.organize") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.edit") &&
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.explore") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.organize") &&
-              menuIndexWithIdentifier(@"org.nextpad.adiflint.section.integrations") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.explore") &&
-              menuIndexWithIdentifier(@"org.nextpad.adiflint.section.preferences") < 0 &&  // its switches are in Settings now
+              menuIndexWithIdentifier(@"org.nextpad.adiflint.section.integrations") >
+                  menuIndexWithIdentifier(@"org.nextpad.adiflint.section.explore") &&
+              menuIndexWithIdentifier(@"org.nextpad.adiflint.section.preferences") < 0 &&  // none: its switches are in Settings
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.help") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.integrations"),
           "native menu has ordered, non-command section headings");
     editMenu = menuIndexWithIdentifier(@"org.nextpad.adiflint.section.edit") >= 0
@@ -90,7 +93,8 @@ void sections() {
                                                               {@"org.nextpad.adiflint.layouts.visible", @"Visible Panels"}};
         for (int k = 0; k < 2; ++k) {
             NSMenu *menu = k ? options : pluginMenu;
-            for (const auto &[ident, english] : (k ? std::vector(std::begin(kOptions), std::end(kOptions)) : std::vector(std::begin(kPlugin), std::end(kPlugin)))) {
+            for (const auto &[ident, english] : (k ? std::vector(std::begin(kOptions), std::end(kOptions)) :
+                    std::vector(std::begin(kPlugin), std::end(kPlugin)))) {
                 NSMenuItem *item = nil;
                 for (NSMenuItem *mi in menu.itemArray)
                     if ([mi.identifier isEqualToString:ident]) item = mi;
@@ -101,7 +105,8 @@ void sections() {
                 else header = !item.enabled;
                 if (!item || !header || item.action || plain(item.title) != plain(expected) || commands.count(plain(item.title)))
                     bad += std::string("; ") + english.UTF8String + ": " + (!item ? "none" : !header ? "not a heading" : item.action ? "an action" :
-                                                                        commands.count(plain(item.title)) ? "a command's title" : "titled " + plain(item.title));
+                                                                        commands.count(plain(item.title)) ? "a command's title" :
+                                                                        "titled " + plain(item.title));
             }
         }
         CHECK(options && bad.empty(),
@@ -129,7 +134,7 @@ void panelsMenu() {
     // New QSO isn't listed (Start Logging and the toolbar open it): hidden, kept for the toolbar and shortcuts.
     NSMenuItem *newQsoItem = [pluginMenu itemWithTitle:@"New QSO..."];
     CHECK(newQsoItem && newQsoItem.hidden, "New QSO is not in the menu (hidden: %d)", newQsoItem ? (int)newQsoItem.hidden : -1);
-    // Settings sits right above About; Preferences & Appearance is gone, its switches in Settings (Editor, General).
+    // Settings sits right above About; no Preferences & Appearance submenu, its switches being in Settings (Editor, General).
     NSInteger settingsAt = [pluginMenu indexOfItemWithTitle:@"Settings..."], aboutAt = [pluginMenu indexOfItemWithTitle:@"About ADIF Lint..."];
     std::function<bool(NSMenu *, NSString *)> inMenu = [&](NSMenu *menu, NSString *title) {
         for (NSMenuItem *mi in menu.itemArray)
@@ -168,13 +173,14 @@ void panelsMenu() {
     CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 11 &&
               [closedTitle isEqualToString:@"Show Log Table"] && table.visible == NO && [openTitle isEqualToString:@"Hide Log Table"] &&
               [panelsMenuItem(@"logtable").title isEqualToString:@"Show Log Table"] &&
-              [panelsMenuItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ? @"Hide Interactive Map" : @"Show Interactive Map"],  // the welcome's Settings is the Map's
+              [panelsMenuItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ?
+                  @"Hide Interactive Map" : @"Show Interactive Map"],
           "the Panels menu in Logging & Operating: eleven panels, Show or Hide as each is (%s, then %s), the Log Table opened and closed",
           closedTitle.UTF8String, openTitle.UTF8String);
     CHECK(tableNormal, "the Log Table: a normal window (its cells are typed in), which minimizes to the Dock");
-    {  // Map Appearance left the Panels menu (decision 8: it is Settings' Map Display page), its item's identifier with it, reserved:
-       // no menu item anywhere carries it. Settings: a window of its own (the welcome's). Neither is a card in the Map, opened here
-       // as Map Appearance's item opened it.
+    {  // No Map Appearance (an earlier version's panel, whose settings are Settings' Map Display page): its item's identifier is
+       // reserved, and no menu item anywhere carries it. Settings is a window of its own (the welcome's); neither it nor the Map's
+       // look is a card in the Map, which is opened here as that panel's item opened it.
         bool mapWas = windowIdentified(@"map.window").visible;
         run("Map & Explorer...");
         pump(0.3);
@@ -199,12 +205,13 @@ void panelsMenu() {
         if (!mapWas) [mapW performClose:nil];  // as it was
         pump(0.2);
     }
-    {  // Spot Sources: Settings' Spots section in a panel of its own, its place in Settings saying so; back when it closes
+    {  // Spot Configuration: Spot Sources' Spots section in a panel of its own, its place in Settings saying so; back when it closes
         [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"spotsources")]];
         pump(0.3);
         NSWindow *sourcesW = windowIdentified(@"settings.panel.spotsources"), *setW = windowIdentified(@"settings.window");
         bool out = sourcesW.visible && viewWithIdentifier(sourcesW.contentView, @"settings.spots.spothole") &&
-                   !viewWithIdentifier(setW.contentView, @"settings.spots.spothole") && viewWithIdentifier(setW.contentView, @"settings.spots.away") &&
+                   !viewWithIdentifier(setW.contentView, @"settings.spots.spothole") &&
+                   viewWithIdentifier(setW.contentView, @"settings.spots.away") &&
                    [panelsMenuItem(@"spotsources").title isEqualToString:@"Hide Spot Configuration"] && ![sourcesW isKindOfClass:NSPanel.class];
         [sourcesW performClose:nil];
         pump(0.3);
@@ -212,22 +219,24 @@ void panelsMenu() {
                   !viewWithIdentifier(setW.contentView, @"settings.spots.away") && viewWithIdentifier(setW.contentView, @"settings.spots.openpanel"),
               "Spot Sources: Settings' Spots section in a window of its own, Settings saying where; closed, back in Settings");
     }
-    {  // Your Station: Settings' Station section in a panel of its own, its place in Settings saying so; back when it closes
+    {  // Your Station: Station & Profiles' Station section in a panel of its own, its place in Settings saying so; back when it closes
         [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"station")]];
         pump(0.3);
         NSWindow *stationW = windowIdentified(@"settings.panel.station"), *setW = windowIdentified(@"settings.window");
         bool out = stationW.visible && viewWithIdentifier(stationW.contentView, @"settings.station.call") &&
-                   !viewWithIdentifier(setW.contentView, @"settings.station.call") && viewWithIdentifier(setW.contentView, @"settings.station.away") &&
+                   !viewWithIdentifier(setW.contentView, @"settings.station.call") &&
+                   viewWithIdentifier(setW.contentView, @"settings.station.away") &&
                    [panelsMenuItem(@"station").title isEqualToString:@"Hide Your Station"] && ![stationW isKindOfClass:NSPanel.class];
         [stationW performClose:nil];
         pump(0.3);
         CHECK(out && !stationW.visible && viewWithIdentifier(setW.contentView, @"settings.station.call") &&
-                  !viewWithIdentifier(setW.contentView, @"settings.station.away") && viewWithIdentifier(setW.contentView, @"settings.station.openpanel"),
+                  !viewWithIdentifier(setW.contentView, @"settings.station.away") &&
+                  viewWithIdentifier(setW.contentView, @"settings.station.openpanel"),
               "Your Station: Settings' Station section in a window of its own, Settings saying where; closed, back in Settings");
     }
 }
 
-#pragma mark - The menu's native state
+#pragma mark - The native state of the menu
 
 void nativeState() {
     if (!getenv("ADIFLINT_TEST_LANG_REPORT"))
@@ -242,7 +251,8 @@ void nativeState() {
 
 #pragma mark - Toolbar buttons
 
-void toolbar() {   // Toolbar buttons: New QSO, Log Table, Check Log, Spots, each with a light and dark icon.
+// New QSO, Log Table, Check Log and Spots, in that order.
+void toolbar() {
     notify(NPPN_TBMODIFICATION);
     std::vector<std::string> hints;
     for (const auto &t : H.toolbar) hints.push_back(t.second);
@@ -315,7 +325,7 @@ void settingsFile() {
           "'%s')", iniValue("autoValidate").c_str(), typingNow.c_str(), iniValue("nightMode").c_str(), nightWas.c_str());
     night->_pFunc();  // both as they were: the typing check's second change put it back
     pump(0.1);
-    const bool nightOn = iniValue("nightMode") == "1";  // off: written as 0 now, perhaps not written before
+    const bool nightOn = iniValue("nightMode") == "1";  // off is written as 0 once changed, and may not have been written at first
     CHECK(iniValue("autoValidate") == typingWas && nightOn == (nightWas == "1"), "ADIFLint.ini: both settings as they were after "
           "(autoValidate '%s', was '%s'; nightMode '%s', was '%s')", iniValue("autoValidate").c_str(), typingWas.c_str(),
           iniValue("nightMode").c_str(), nightWas.c_str());

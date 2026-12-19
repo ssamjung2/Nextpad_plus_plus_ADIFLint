@@ -1,9 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Uploads & Confirmations' checks, with no network (the fixtures) and a stand-in TQSL: each service's upload, what it sends and
-// keeps, the confirmations downloaded; and the marks for replies that come after the log changed, in their own records or named.
+// Uploads & Confirmations' checks: Settings' upload accounts; each service's upload, what it sends and keeps and what its status
+// line says; LoTW through a stand-in TQSL, checked first against TQSL's Station Locations and certificates; the overview per
+// service, with a Keychain that refuses; Awards; and the marks for replies that come after the log changed, in their own records or
+// named.
 //
 // Needs:    the log the log tools and Activations & Spots leave (it adds two QSOs to it).
+// Never:    the network (the lookup fixtures answer every service, each upload noted in their uploads.log), the real TQSL (a
+//           script of the run's own, its data in ADIFLINT_TEST_TQSL_DIR), the Keychain (test mode's accounts, in memory).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -12,7 +17,6 @@ namespace uploads {
 
 #pragma mark - Uploads
 
-// Uploads (test mode: no network; fake TQSL)
 void uploads() {
     NSString *fake = @(argv[2]);
     NSString *logPath = [fake stringByAppendingPathComponent:@"uploads.log"];
@@ -89,7 +93,8 @@ void uploads() {
         H.doc += "\n";
         notify(SCN_MODIFIED, 0, (intptr_t)H.doc.size() - 1, SC_MOD_INSERTTEXT);
         pump(1.2);
-        CHECK(![qz.contentView isHidden] && findButton(qz.contentView, less) != nil && ![(NSButton *)[qt viewAtColumn:0 row:0 makeIfNecessary:YES] state],
+        CHECK(![qz.contentView isHidden] && findButton(qz.contentView, less) != nil &&
+                  ![(NSButton *)[qt viewAtColumn:0 row:0 makeIfNecessary:YES] state],
               "an unticked QSO stays unticked after an edit to the log");
         [findButton(qz.contentView, @"Tick All") performClick:nil];
         send = findButton(qz.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]);
@@ -183,7 +188,7 @@ void uploads() {
     // World Radio League: start an import, send the file to its address, ask until it is done.
     run("Upload to World Radio League...");
     NSWindow *wl = windowTitled(@"Upload to World Radio League");
-    auto waitWrl = [&](NSWindow *w) {  // its steps say "..." until the run is over
+    auto waitWrl = [&](NSWindow *w) {  // its steps end in "…" until the run is over
         waitUntil([&] { return !status(w).empty() && status(w).rfind("…") != status(w).size() - 3; });
     };
     if (NEED(wl, "Upload to World Radio League opens")) {
@@ -217,7 +222,8 @@ void uploads() {
         std::string beforeW = H.doc;
         [findButton(wl.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitWrl(wl);
-        CHECK(H.doc == beforeW && status(wl).find("Another import is running") == 0 && status(wl).find("It says: An ADIF import is already running") != std::string::npos,
+        CHECK(H.doc == beforeW && status(wl).find("Another import is running") == 0 &&
+                  status(wl).find("It says: An ADIF import is already running") != std::string::npos,
               "WRL conflict: %s", status(wl).c_str());
         // A rejected file: its reason, nothing marked.
         [[NSFileManager defaultManager] removeItemAtPath:[wrlDir stringByAppendingPathComponent:@"start.txt"] error:nil];
@@ -305,7 +311,8 @@ void uploads() {
               "Wavelog's station locations: %ld, %s", (long)station.numberOfItems, station.titleOfSelectedItem.UTF8String);
         [findButton(ww.contentView, [NSString stringWithFormat:@"Upload %zu QSOs", records - 1]) performClick:nil];
         waitDone(ww);
-        CHECK(count(uploadsLog(), "WAVELOG QSO station=1 <CALL:") == records - 1 && count(H.doc, "<APP_ADIFLINT_WAVELOG_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
+        CHECK(count(uploadsLog(), "WAVELOG QSO station=1 <CALL:") == records - 1 &&
+                  count(H.doc, "<APP_ADIFLINT_WAVELOG_QSO_UPLOAD_STATUS:1>Y") == records - 1 &&
                   status(ww).find("Sent " + std::to_string(records - 1) + " of " + std::to_string(records - 1) + " to Wavelog") == 0 &&
                   uploadsLog().find("wl") == std::string::npos,
               "Wavelog: %s", status(ww).c_str());
@@ -402,7 +409,8 @@ void uploads() {
             std::string cl = uploadsLog();
             CHECK(count(cl, "CLUBSOTA LOG {\"adif\":") == 2 && cl.find("\"park_reference\":\"US-1234\"}") != std::string::npos &&
                       cl.find("\"park_reference\":\"US-5678\"}") != std::string::npos &&
-                      count(H.doc, "<APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_STATUS:1>Y") == 2 && status(cw).find("Sent 2 park logs to ClubsOTA (2 QSOs taken).") == 0 &&
+                      count(H.doc, "<APP_ADIFLINT_CLUBSOTA_QSO_UPLOAD_STATUS:1>Y") == 2 &&
+                      status(cw).find("Sent 2 park logs to ClubsOTA (2 QSOs taken).") == 0 &&
                       status(cw).find("2026-12-07") != std::string::npos,
                   "ClubsOTA: %s", status(cw).c_str());
             [cw.contentView layoutSubtreeIfNeeded];
@@ -635,19 +643,23 @@ void uploads() {
                [awardsView.accessibilityLabel containsString:@"POTA: 3 of 5 awards earned"];
     });
     NSString *spokenAwards = awardsView.accessibilityLabel ?: @"";
-    CHECK(awardsView && [spokenAwards containsString:@"ClubsOTA: 2 of 5 awards earned"] && [spokenAwards containsString:@"not affiliated with Parks on the Air"] &&
+    CHECK(awardsView && [spokenAwards containsString:@"ClubsOTA: 2 of 5 awards earned"] &&
+              [spokenAwards containsString:@"not affiliated with Parks on the Air"] &&
               [spokenAwards containsString:@"eQSL.info: 1 of 3 awards earned"] && NSHeight(awardsView.frame) > 300,
           "Awards: %s (%.0f points tall)", spokenAwards.UTF8String, NSHeight(awardsView.frame));
-    CHECK([spokenAwards containsString:@"LoTW: 0 of 18 awards earned"] && [spokenAwards containsString:@"DXCC record W1AW, 4 credits, updated 2026-10-15"],
+    CHECK([spokenAwards containsString:@"LoTW: 0 of 18 awards earned"] &&
+              [spokenAwards containsString:@"DXCC record W1AW, 4 credits, updated 2026-10-15"],
           "LoTW's DXCC credits (qslcards.php): %s", spokenAwards.UTF8String);
     CHECK([spokenAwards containsString:@"POTA: 3 of 5 awards earned"] && [spokenAwards containsString:@"W1AW: 12 parks activated, 36 parks hunted"] &&
               [spokenAwards containsString:@"POTA documents no interface for programs"],
           "POTA's profile, said to be undocumented: %s", spokenAwards.UTF8String);
-    CHECK([spokenAwards containsString:@"QRZ.com: QRZ.com's own awards"] && [spokenAwards containsString:@"are confirmed on QRZ.com (APP_QRZLOG_STATUS C)"],
+    CHECK([spokenAwards containsString:@"QRZ.com: QRZ.com's own awards"] &&
+              [spokenAwards containsString:@"are confirmed on QRZ.com (APP_QRZLOG_STATUS C)"],
           "QRZ.com: nothing confirmed there in this log, said so: %s", spokenAwards.UTF8String);
     CHECK(awardsView.accessibilityChildren.count == 31, "8 badges of ClubsOTA's and eQSL.info's, 18 of LoTW's, 5 of POTA's: %lu",
           (unsigned long)awardsView.accessibilityChildren.count);
-    {  // The badges' tooltips: the view owns them and gives each one's text (a string as owner was gone when the tip showed: a crash)
+    {  // The badges' tooltips: the view owns them and gives each one's text (a string given as owner can be released before the tip
+       // shows, which crashes)
         NSString *tip = [awardsView conformsToProtocol:@protocol(NSViewToolTipOwner)]
                             ? [(id<NSViewToolTipOwner>)awardsView view:awardsView stringForToolTip:0 point:NSZeroPoint userData:(void *)0]
                             : nil;
@@ -656,11 +668,14 @@ void uploads() {
     NSString *badges = [[awardsView.accessibilityChildren valueForKey:@"accessibilityLabel"] componentsJoinedByString:@" | "];
     CHECK([badges containsString:@"Activator Bronze. Activator · 10 unique parks. Earned 2026-10-01"] &&
               [badges containsString:@"Worked All States. Zones & states · 50. Earned 2026-10-30 · certificate EQI-2026-000123"] &&
-              [badges containsString:@"DXCC 100. DXCC & geography · 100. 42 of 100 · 42%"] && [badges containsString:@"Activator Silver. Activator · 25 unique parks. Not yet"],
+              [badges containsString:@"DXCC 100. DXCC & geography · 100. 42 of 100 · 42%"] &&
+              [badges containsString:@"Activator Silver. Activator · 25 unique parks. Not yet"],
           "each badge says what it takes and where you stand: %s", badges.UTF8String);
-    CHECK([badges containsString:@"DXCC Mixed. DXCC · 100 entities. 4 of 100"] && [badges containsString:@"DXCC 20 m. Band · 100 entities. 2 of 100"] &&
+    CHECK([badges containsString:@"DXCC Mixed. DXCC · 100 entities. 4 of 100"] &&
+              [badges containsString:@"DXCC 20 m. Band · 100 entities. 2 of 100"] &&
               [badges containsString:@"DXCC Challenge. Challenge · 1000 band-entities. 4 of 1,000"] &&
-              [badges containsString:@"Hunter Gold. Earned 2026-09-20"] && [badges containsString:@"Activator Silver. Next · 20 parks activated. 12 of 20"] &&
+              [badges containsString:@"Hunter Gold. Earned 2026-09-20"] &&
+              [badges containsString:@"Activator Silver. Next · 20 parks activated. 12 of 20"] &&
               [badges containsString:@"Hunter Platinum. Next · 40 parks hunted. 36 of 40"],
           "LoTW's and POTA's badges: %s", badges.UTF8String);
     NSPopUpButton *awardsShow = (NSPopUpButton *)viewWithIdentifier(aw.contentView, @"awards.show"),
@@ -698,7 +713,8 @@ void uploads() {
                   [qrzSpoken containsString:@"QRZ.com has no interface for programs to read your awards"] &&
                   [qrzBadges containsString:@"World Continents Award. 6 continents. 2 of 6"] &&
                   [qrzBadges containsString:@"United States Award. 50 states. 1 of 50"] &&
-                  [qrzBadges containsString:@"Grid Squared Award. 100 grid squares. 2 of 100"] && [qrzBadges containsString:@"DX World Award. 100 DXCC entities. 2 of 100"],
+                  [qrzBadges containsString:@"Grid Squared Award. 100 grid squares. 2 of 100"] &&
+                  [qrzBadges containsString:@"DX World Award. 100 DXCC entities. 2 of 100"],
               "QRZ.com, counted from the log: %s | %s", qrzSpoken.UTF8String, qrzBadges.UTF8String);
         NSString *qrzPage = findButton(aw.contentView, @"Open Awards Page").toolTip;
         CHECK([qrzPage isEqualToString:@"https://www.qrz.com/db/KW9D"], "QRZ.com's page is your callsign's: %s", qrzPage.UTF8String);
@@ -783,7 +799,7 @@ void marks() {
           "Uploads, a QSO sent deleted before the replies: the other marked, it named: %s", status(qz).c_str());
 
     // One sent corrected before the replies (K1AB's station callsign, the key unchanged): the other marked; it, found by its key but
-    // no longer what QRZ took, left unmarked and named, so the next upload sends it again.
+    // not what QRZ took, left unmarked and named, so the next upload sends it again.
     shown(base);
     sent = start();
     size_t station = H.doc.find("<STATION_CALLSIGN:4>KW9D", H.doc.find("K1AB"));

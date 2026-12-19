@@ -1,14 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Every window where it was left: each tool's window and Settings' once for every layout, by its identifier; a panel's own window in the
-// layout in force; a first opening centred; the Record panel's own window on a host that can't dock it; full screen, a quit with no window
-// closed, the screens there are as the next run starts; and the two Resets that forget them.
+// Window frames' checks: every window where it was left. Each task window and Settings once for every layout, by its identifier; a
+// panel's own window in the layout in force; a first opening centred; the Record Panel's own window on a host that can't dock it;
+// full screen, a quit with no window closed, the screens there are as the next run starts; and the two Resets that forget them.
 //
-// Runs:   ADIFLINT_TEST_WINDOW_FRAMES: `left`, which leaves windows about, quits the plugin and runs the harness again on its ini, as
-//         Nextpad++ starts again (ADIFLINT_TEST_WINDOW_FRAMES_AGAIN, the ini's path): `again`, which looks where they come back.
-//         The full run: `identifiers`, the tool windows' ids, which their frames are kept under.
-// Moves:  setFrame:display: on a window on screen, which posts what a drag posts (NSWindowDidMoveNotification); a resize by the mouse
-//         also posts NSWindowDidEndLiveResizeNotification, posted here.
+// Modes:    ADIFLINT_TEST_WINDOW_FRAMES: left() leaves windows about, quits the plugin and runs the harness again on its ini, as
+//           Nextpad++ starts again (ADIFLINT_TEST_WINDOW_FRAMES_AGAIN, the ini's path), where again() looks where they come back.
+//           The full run: identifiers(), the task windows' identifiers, which their frames are kept under.
+// Moves:    setFrame:display: on a window on screen posts what a drag posts (NSWindowDidMoveNotification); a resize by the mouse
+//           also posts NSWindowDidEndLiveResizeNotification, which is posted here.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -23,7 +24,7 @@ namespace windowframes {
 
 namespace layout = adif::layout;
 
-static const double kSettled = 0.8;  // a move is kept once nothing moved for half a second
+static const double kSettled = 0.8;  // past the half second with nothing moved, after which a move is kept
 
 static NSRect visible() { return NSScreen.screens.firstObject.visibleFrame; }
 // A frame `x`, `y` in from the main screen's visible part, as the plugin's windows are moved here: all in sight.
@@ -49,7 +50,7 @@ static void moveTo(NSWindow *w, NSRect frame) {
     pump(kSettled);
 }
 
-// The ini's tool windows' frames, and the frame a layout has for a panel's own window (all 0: none).
+// The ini's task windows' frames, and the frame a layout has for a panel's own window (all 0: none).
 static std::map<std::string, layout::Frame> toolFrames() { return layout::readFrames(iniValue("windowFrames")); }
 static NSRect toolFrame(const char *identifier) {
     std::map<std::string, layout::Frame> all = toolFrames();
@@ -188,7 +189,7 @@ void left() {
           "Window frames: a window only opened, fitted to its content or brought in front is nowhere in the ini (%s)",
           iniValue("windowFrames").c_str());
 
-    // A tool's window, moved and resized: kept once it rests, with nothing closed; the same when it opens again.
+    // A task window, moved and resized: kept once it rests, with nothing closed; the same when it opens again.
     moveTo(check, checkLogAt());
     CHECK(same(toolFrame("checklog.window"), checkLogAt()), "Window frames: Check Log moved: its frame is kept in half a second (%s)",
           iniValue("windowFrames").c_str());
@@ -256,7 +257,7 @@ void left() {
               same(toolFrame("settings.window"), settingsAt) && same(settings.frame, settingsAt),
           "Window frames: Enrich Log, New QSO Fields and Settings each keep theirs (%s)", iniValue("windowFrames").c_str());
 
-    // A panel's own window: in the layout in force. The tools' windows stay where they are.
+    // A panel's own window: in the layout in force. The task windows stay where they are.
     moveTo(clocks, clocksAt());
     moveTo(activity, activityAt());
     std::string tools = iniValue("windowFrames");
@@ -462,7 +463,7 @@ void again() {
           "Window frames: a window only fitted to this screen keeps the place it was left in, for when its own is back");
 
     // Restore Default Layout: the layout in force (Logging) as it comes, its panels' own windows centred at their first size. Another
-    // layout's, and the tools' windows, stay as they are.
+    // layout's, and the task windows, stay as they are.
     auto first = [](NSWindow *w, CGFloat wide, CGFloat high) {  // centred, its content the size it was made
         NSSize size = [w contentRectForFrameRect:w.frame].size;
         return w.visible && same(w.frame, centred(w.frame)) && std::fabs(size.width - wide) < 1 && std::fabs(size.height - high) < 1;
@@ -481,7 +482,7 @@ void again() {
     CHECK(same(clocks.frame, clocksQuit()), "Window frames: and that layout chosen puts Clocks where it was left in it (%s)",
           said(clocks.frame).UTF8String);
 
-    // Reset Tool Windows: each tool's window and Settings as at first, now or as it next opens; the panels' stay.
+    // Reset Tool Windows: each task window and Settings as at first, at once or, closed, as it next opens; the panels' stay.
     [clubLog performClose:nil];
     pump(0.1);
     NSMenuItem *reset = layoutItem(@"Reset Tool Windows");
@@ -499,7 +500,7 @@ void again() {
 
 #pragma mark - In the full run
 
-// The tool windows' identifiers, which their frames are kept under (the windowFrames setting): one more when there is another window,
+// The task windows' identifiers, which their frames are kept under (the windowFrames setting): one more when there is another window,
 // never another for the same one.
 void identifiers() {
     static const std::map<std::string, std::string> kIds = {

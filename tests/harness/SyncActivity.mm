@@ -1,9 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Sync Activity's checks: the QSOs other programs announce (WSJT-X, N1MM, Logger32, MacLoggerDX over UDP and TCP; a watched file)
-// taken into the chosen log, queued while it is in another tab; the radio card; and Sync's Logs pipelines.
+// Sync Activity's checks: the QSOs other programs announce (WSJT-X and JS8Call, ADIF over UDP, N1MM, HRD Logbook's commands over
+// TCP, MacLoggerDX; a watched file) taken into the chosen log, queued while it is in another tab; Settings' Applications and their
+// cards; MacLoggerDX's radio, which New QSO follows; and Sync's Logs pipelines, which send to two online logbooks.
 //
 // Needs:    New QSO made (New QSO's logging), for New QSO following the radio.
+// Never:    the network: the programs' messages go to loopback ports away from the real ones (ADIFLINT_TEST_PORTS), and the
+//           uploads to the lookup fixtures' stand-ins (ADIFLINT_FAKE_LOOKUP_DIR).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -12,7 +16,6 @@ namespace syncactivity {
 
 #pragma mark - QSOs other programs announce
 
-// Sync Activity: QSOs other programs announce, into the chosen log
 void capture() {
     NSString *work = [tmp stringByAppendingPathComponent:@"monitor"];
     [[NSFileManager defaultManager] createDirectoryAtPath:work withIntermediateDirectories:YES attributes:nil error:nil];
@@ -72,10 +75,12 @@ void capture() {
     bool addedAll = true;
     for (NSString *appId in @[ @"wsjtx", @"adif-udp", @"n1mm", @"logger-tcp", @"maclogger" ]) addedAll &= addApp(appId);
     auto appState = [&](NSString *id_) {
-        return std::string(((NSTextField *)viewWithIdentifier(aset.contentView, [@"settings.apps.state.app." stringByAppendingString:id_])).stringValue.UTF8String ?: "");
+        return std::string(((NSTextField *)viewWithIdentifier(aset.contentView,
+            [@"settings.apps.state.app." stringByAppendingString:id_])).stringValue.UTF8String ?: "");
     };
     CHECK(addedAll && viewWithIdentifier(aset.contentView, @"settings.apps.card.app.a5") && appState(@"a1") == "Ready" &&
-              [((NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1")).stringValue containsString:@"press Start in Sync Activity"],
+              [((NSTextField *)viewWithIdentifier(aset.contentView, @"settings.apps.status.app.a1")).stringValue
+                  containsString:@"press Start in Sync Activity"],
           "five applications added from Add Application; WSJT-X's card Ready while Sync Activity is stopped (%s)", appState(@"a1").c_str());
     if (aset) {
         [aset.contentView layoutSubtreeIfNeeded];
@@ -84,8 +89,10 @@ void capture() {
         {  // Each application's settings a row of Settings' (its Port, Multicast group, File...), its Save and Remove at its card's
            // trailing edge.
             std::string seen, off = settingRowsUnlike(appsPage);
-            off += buttonRowsUnlike(aset, {{@"applications", @[ @"settings.apps.a1.save", @"settings.apps.a1.remove" ], nil, @"settings.apps.card.app.a1"},
-                                           {@"applications", @[ @"settings.apps.a5.save", @"settings.apps.a5.remove" ], nil, @"settings.apps.card.app.a5"}},
+            off += buttonRowsUnlike(aset, {{@"applications", @[ @"settings.apps.a1.save", @"settings.apps.a1.remove" ], nil,
+                                            @"settings.apps.card.app.a1"},
+                                           {@"applications", @[ @"settings.apps.a5.save", @"settings.apps.a5.remove" ], nil,
+                                            @"settings.apps.card.app.a5"}},
                                     &seen);
             CHECK(off.empty(), "Applications' cards: each setting a row alike, their buttons at the trailing edge: %s (not:%s)", seen.c_str(),
                   off.empty() ? " none" : off.c_str());
@@ -259,7 +266,8 @@ void capture() {
     activate(otherPath, otherDoc, {logPath});
     sendUdp(base + 1, "<CALL:5>K5QU2 <QSO_DATE:8>20261009 <TIME_ON:4>1222 <BAND:3>20m <MODE:2>CW <EOR>");
     pump(0.3);
-    waitUntil([&] { return lastResult().find("station.adi is open in another tab") != std::string::npos && [cell(mt, 0, @"2") containsString:@"K5QU2"]; });
+    waitUntil([&] { return lastResult().find("station.adi is open in another tab") != std::string::npos &&
+                    [cell(mt, 0, @"2") containsString:@"K5QU2"]; });
     NSString *keptLine = labelWithLines(mw.contentView, 4);
     bool keptInMemory = findButton(mw.contentView, @"Add 1 Queued QSO") != nil && [keptLine containsString:@"kept only until Nextpad++ quits"];
     activate(logPath, withQueued, {otherPath});
@@ -280,7 +288,7 @@ void capture() {
               lastResult().find("(in the file)") != std::string::npos,
           "written to the log's file when it isn't open (%s)", lastResult().c_str());
 
-    // A watched file: QSOs added to it from now on.
+    // A watched file: only the QSOs added to it once it is watched.
     const std::string watchPath = std::string(work.UTF8String) + "/wsjtx_log.adi";
     std::string watched = "WSJT-X ADIF Export<eoh>\n<call:4>OLD1 <qso_date:8>20261008 <time_on:6>100000 <band:3>20m <mode:3>FT8 <eor>\n";
     [[NSData dataWithBytes:watched.data() length:watched.size()] writeToFile:@(watchPath.c_str()) atomically:NO];
@@ -338,11 +346,11 @@ void capture() {
         CHECK(overlaps(mw.contentView) == 0, "Sync Activity does not overlap");
     }
 
-    // ── Sync: a Logs pipeline taking WSJT-X's QSOs into a log of its own, through its steps, sent to QRZ.com Logbook and
-    // Club Log as logged, and marked sent in that log; then a local log file as a source too ──
+    // Sync: a Logs pipeline taking WSJT-X's QSOs into a log of its own, through its steps, sent to QRZ.com Logbook and Club Log as
+    // logged, and marked sent in that log; then a local log file as a source too.
     if (aset) {
         NSString *syncLog = [tmp stringByAppendingPathComponent:@"sync-ft8.adi"];
-        auto uploadsLog = [&]() {  // what the fake services were sent (Lookup.mm's test mode)
+        auto uploadsLog = [&]() {  // what the services' stand-ins were sent (Services/Lookup.mm's test mode)
             NSString *f = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "") stringByAppendingPathComponent:@"uploads.log"];
             return std::string(([NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String);
         };
@@ -359,8 +367,10 @@ void capture() {
         [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.sync.add") performClick:nil];
         pump(0.1);
         // Each change is kept at once and the cards are made again: a control is looked up afresh each time.
-        auto syncControl = [&](NSString *rest) { return (NSControl *)viewWithIdentifier(aset.contentView, [@"settings.sync.p1." stringByAppendingString:rest]); };
-        auto subCard = [&](NSString *rest) { return viewWithIdentifier(aset.contentView, [@"settings.sync.card.sync.p1." stringByAppendingString:rest]); };
+        auto syncControl = [&](NSString *rest) { return (NSControl *)viewWithIdentifier(aset.contentView,
+            [@"settings.sync.p1." stringByAppendingString:rest]); };
+        auto subCard = [&](NSString *rest) { return viewWithIdentifier(aset.contentView,
+            [@"settings.sync.card.sync.p1." stringByAppendingString:rest]); };
         auto act = [&](NSControl *c) {
             [c sendAction:c.action to:c.target];
             pump(0.05);
@@ -370,7 +380,8 @@ void capture() {
                   subCard(@"to.logbook") && subCard(@"to.qrz-logbook") && subCard(@"to.clublog") &&
                   ((NSButton *)syncControl(@"from.a1")).state == NSControlStateValueOn &&
                   [syncControl(@"log.path").stringValue containsString:@(baseName(logPath).c_str())] &&
-                  [syncControl(@"to.qrz-logbook") isKindOfClass:NSSwitch.class] && ((NSSwitch *)syncControl(@"to.qrz-logbook")).state == NSControlStateValueOff,
+                  [syncControl(@"to.qrz-logbook") isKindOfClass:NSSwitch.class] &&
+                  ((NSSwitch *)syncControl(@"to.qrz-logbook")).state == NSControlStateValueOff,
               "Add: a card of sub-cards (sources, two steps, the log, a logbook, each online logbook), every application, Sync Activity's log, "
               "no online logbook on (%s)", syncControl(@"log.path").stringValue.UTF8String);
         for (NSString *other in @[ @"a2", @"a3", @"a4", @"a5", @"a6" ])
@@ -409,7 +420,8 @@ void capture() {
         {  // The cards' switches (each application's, the pipeline's, each online logbook's): a row of its card named as it, none in a heading.
             std::string seen, off;
             cardSwitchesUnlike(@[ @"applications", @"sync" ], &seen, &off);
-            CHECK(off.empty(), "Applications' and Sync's switches, each a row of its card%s (not:%s)", seen.c_str(), off.empty() ? " none" : off.c_str());
+            CHECK(off.empty(), "Applications' and Sync's switches, each a row of its card%s (not:%s)",
+                  seen.c_str(), off.empty() ? " none" : off.c_str());
         }
         {  // A pipeline's settings each a row of Settings' (its Name, a step's Field and Value, the logbook, an online logbook's When and
            // Wait), its buttons at the trailing edge of its card and its parts.
@@ -417,8 +429,10 @@ void capture() {
             NSString *card = @"settings.sync.card.sync.p1";
             std::string seen, off = settingRowsUnlike(syncPage);
             off += buttonRowsUnlike(aset, {{@"sync", @[ @"settings.sync.p1.sendnow", @"settings.sync.p1.remove" ], nil, card},
-                                           {@"sync", @[ @"settings.sync.p1.log.choose", @"settings.sync.p1.log.useopen" ], nil, [card stringByAppendingString:@".to.log"]},
-                                           {@"sync", @[ @"settings.sync.p1.step.0.up", @"settings.sync.p1.step.0.down", @"settings.sync.p1.step.0.remove" ], nil,
+                                           {@"sync", @[ @"settings.sync.p1.log.choose", @"settings.sync.p1.log.useopen" ], nil,
+                                            [card stringByAppendingString:@".to.log"]},
+                                           {@"sync", @[ @"settings.sync.p1.step.0.up", @"settings.sync.p1.step.0.down",
+                                                        @"settings.sync.p1.step.0.remove" ], nil,
                                             [card stringByAppendingString:@".step.0"]},
                                            {@"sync", @[ @"settings.sync.p1.steps.add" ], nil, card}},
                                     &seen);
@@ -430,14 +444,16 @@ void capture() {
         sendUdp(base, wsjtxMessage(12) + qString("<call:6>9A5SYN <mode:3>FT8 <qso_date:8>20261009 <time_on:6>130000 <band:3>20m "
                                                  "<freq:9>14.074000 <station_callsign:4>KW9D <eor>"));
         waitUntil([&] { return fileText(std::string(syncLog.UTF8String)).find("<CLUBLOG_QSO_UPLOAD_STATUS:1>Y") != std::string::npos; });
-        std::string inPipe = fileText(std::string(syncLog.UTF8String)), sentNow = uploadsLog().substr(std::min(uploadsBefore.size(), uploadsLog().size()));
+        std::string inPipe = fileText(std::string(syncLog.UTF8String)),
+                    sentNow = uploadsLog().substr(std::min(uploadsBefore.size(), uploadsLog().size()));
         CHECK(count(inPipe, "<CALL:6>9A5SYN") == 1 && inPipe.find("<DXCC:3>497") != std::string::npos &&
                   inPipe.find("<COMMENT:13>via Sync, FT8") != std::string::npos && H.doc.find("9A5SYN") == std::string::npos &&
                   lastResult().find("in sync-ft8.adi") != std::string::npos,
               "WSJT-X's QSO went into the pipeline's own log, through its steps (%s):\n%s", lastResult().c_str(), inPipe.c_str());
         CHECK(sentNow.find("QRZ <") != std::string::npos && sentNow.find("<CALL:6>9A5SYN") != std::string::npos &&
                   sentNow.find("CLUBLOG {\"qsos\":[{\"call\":\"KW9D\"") != std::string::npos &&
-                  inPipe.find("<QRZCOM_QSO_UPLOAD_STATUS:1>Y") != std::string::npos && inPipe.find("<CLUBLOG_QSO_UPLOAD_STATUS:1>Y") != std::string::npos,
+                  inPipe.find("<QRZCOM_QSO_UPLOAD_STATUS:1>Y") != std::string::npos &&
+                  inPipe.find("<CLUBLOG_QSO_UPLOAD_STATUS:1>Y") != std::string::npos,
               "sent to QRZ.com Logbook and Club Log as logged, and marked sent in the log:\n%s\n%s", sentNow.c_str(), inPipe.c_str());
         pump(0.1);
         NSString *qrzLine = syncControl(@"status.qrz-logbook").stringValue ?: @"";
@@ -538,14 +554,16 @@ void capture() {
         bool switched = setOn(@"a6", false);
         NSFileHandle *jh = [NSFileHandle fileHandleForWritingAtPath:@(jtdxPath.c_str())];
         [jh seekToEndOfFile];
-        [jh writeData:[@"<call:5>K7JTD <qso_date:8>20261009 <time_on:6>124500 <band:3>20m <mode:3>FT8 <eor>\n" dataUsingEncoding:NSUTF8StringEncoding]];
+        [jh writeData:[@"<call:5>K7JTD <qso_date:8>20261009 <time_on:6>124500 <band:3>20m <mode:3>FT8 <eor>\n"
+                          dataUsingEncoding:NSUTF8StringEncoding]];
         [jh closeFile];
         [findButton(mw.contentView, @"Start") performClick:nil];
         bool caught = waitUntil([&] { return (H.doc + fileText(logPath)).find("K7JTD") != std::string::npos; });
         [findButton(mw.contentView, @"Stop") performClick:nil];
         pump(0.1);
         setOn(@"a6", true);
-        SheetAsked removed = askInSheet(aset, viewWithIdentifier(aset.contentView, @"settings.page.applications"), @"settings.apps.a7.remove", @"Remove");
+        SheetAsked removed = askInSheet(aset, viewWithIdentifier(aset.contentView, @"settings.page.applications"),
+                                        @"settings.apps.a7.remove", @"Remove");
         CHECK(second && switched && caught && removed.ok,
               "the first watched file switched off while stopped: the second's QSO logged meanwhile comes in at Start (%s)", removed.said.c_str());
     }
