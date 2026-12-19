@@ -203,6 +203,9 @@ if(PYTHON3)
     # written through its declaration, no retired name, and every request through Network.mm's sessions
     # (tools/check_layers.py; docs/WINDOWING_ARCHITECTURE.md, sections 10.3, 10.5 and 10.7).
     add_test(NAME layer_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/check_layers.py)
+    # The comments standard where a tool can see it: the licence lines and a block at every file's top, no banners, no
+    # history of the work (tools/check_comments.py; CONTRIBUTING.md, "Comments and documentation").
+    add_test(NAME comment_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/check_comments.py)
 endif()
 add_test(NAME adiflint_tools COMMAND sh ${CMAKE_SOURCE_DIR}/tests/cli_tools.sh $<TARGET_FILE:adiflint_cli> ${OFFICIAL_ADI}
          ${CMAKE_BINARY_DIR}/cli_tools)
