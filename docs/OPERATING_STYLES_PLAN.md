@@ -368,9 +368,9 @@ primary goal.
 
 Primary integration points:
 
-- [`Map.h`](../src/plugin/Map.h)
-- [`Map.mm`](../src/plugin/Map.mm)
-- [`MapView.h`](../src/plugin/MapView.h)
+- [`Map.h`](../src/plugin/Panels/Map/Map.h)
+- [`Map.mm`](../src/plugin/Panels/Map/Map.mm)
+- [`MapView.h`](../src/plugin/Panels/Map/MapView.h)
 - `ADIFLint.mm` for shared window/layout coordination
 
 ### Stage 2 — Toolbar and reversible transitions
@@ -412,7 +412,7 @@ distinguish a spot from a worked or confirmed contact.
 - Test incomplete and invalid exchanges without network access.
 
 The existing contest implementation is in
-[`Contest.mm`](../src/plugin/Contest.mm). Style selection must prepare the UI
+[`Contest.mm`](../src/plugin/Tools/Contest.mm). Style selection must prepare the UI
 without silently starting or changing the active contest.
 
 ### Stage 6 — Cross-window orchestration
