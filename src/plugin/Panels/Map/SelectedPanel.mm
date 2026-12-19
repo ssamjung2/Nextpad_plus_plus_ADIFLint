@@ -1,4 +1,17 @@
-// The selected panel: what was chosen on the map, its facts and its description; Situation and Awards.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's selected panel: what was chosen on the map, its facts, why a spot is worth working and its description;
+// Situation (the log at a glance, today, the spots most wanted, the bands, the sun); History's Awards. Its parts: the facts,
+// showContact, describe, showList, spotInfo, selected, the awards, showSituation, makeSelectedPanel (interface in MapInternal.h).
+//
+// Hosting:      the body's third pane (MapPanes.mm), a column of cards the person rearranges, scrolling.
+// Settings:     mapPanelOrder, mapDetailsOpen, mapRecentClosed, mapBandsClosed, mapAwardsClosed (stored keys: never renamed).
+// Network:      the operator's name, from the callbook New QSO looks calls up in (QRZ.com or HamQTH), once a call (operatorName).
+// Identifiers:  map.selected(.close), map.chosen.*, map.contact.*, map.why.<n>, map.details*, map.status, map.spots.use, map.center, map.viewqso,
+//               map.watch, map.next, map.actions, map.situation, map.stat*, map.today, map.wanted*, map.air, map.bands.*, map.recent.*, map.awards*.
+// See:          docs/USER_GUIDE.md, "The selected panel and the situation" and "Awards".
+
 #import "Panels/Map/MapInternal.h"
 #import "Services/ParkOutlines.h"
 #import "Foundation/L10n.h"
@@ -36,8 +49,10 @@ using namespace mapview;
 
 namespace map {
 
-// The contact panel's second line: the band slots of a DXCC entity (green confirmed, orange
-// worked, grey not yet), its mode groups the same way, and your QSOs with the call.
+#pragma mark - What was chosen
+
+// The Selected card's last line: the band slots of a DXCC entity (in the palette's confirmed and worked colours, faint for not
+// yet), its mode groups the same way, and your QSOs with the call.
 static void showSlots(int dxcc, const std::string &entity, const std::string &call) {
     if (!mw.slots) return;
     mw.slots.hidden = dxcc <= 0;
@@ -59,7 +74,8 @@ static void showSlots(int dxcc, const std::string &entity, const std::string &ca
     };
     add(entity + ":  ", theme::faint(), theme::small(NSFontWeightSemibold));
     for (const auto &[band, st] : adif::bandSlots(w, dxcc)) {
-        std::string b = band.size() > 1 && band.back() == 'm' && isdigit((unsigned char)band[band.size() - 2]) ? band.substr(0, band.size() - 1) : band;
+        std::string b = band.size() > 1 && band.back() == 'm' && isdigit((unsigned char)band[band.size() - 2]) ? band.substr(0, band.size() - 1)
+                                                                                                               : band;
         add(b + " ", colourOf(st), st == adif::SlotState::None ? font : bold);
     }
     auto entityIt = w.entities.find(dxcc);
@@ -84,8 +100,8 @@ static void showSlots(int dxcc, const std::string &entity, const std::string &ca
 
 static std::string callsOf(const std::vector<size_t> &qsos);
 
-// What the contact panel is about, in a few words: a spot's call, frequency and mode; a park's
-// reference and name; a square; a contact's calls; an entity, area or IOTA group's name.
+// What was chosen, in a few words (the Selected card's title): a spot's call, frequency and mode; a spotter's, a beacon's or the
+// contact in hand's call; a park's reference and name; a square; a contact's calls; an entity, area or IOTA group's name.
 static std::string contactTitle(const ADIFMapHit &h) {
     switch (h.kind) {
         case ADIFMapHit::Spot: {
@@ -150,7 +166,6 @@ static std::string describeInHand(const ADIFMapInHand &c) {
 
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
 
-// "1,234 km" (or miles, as the list measures) from your station to a place; "" without a home.
 std::string homeDistance(double lat, double lon) {
     double hlat, hlon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &hlat, &hlon)) return "";
@@ -214,8 +229,7 @@ static std::string operatorName(const std::string &call) {
     return trf("asking {service}…", {{"service", service}});
 }
 
-// The selected panel's badge, the line under the name, the facts (a label and a value a row), and
-// for a spot the reasons to work it: what is chosen, at a glance; the description stays under them.
+// Each fact a label and a value a row; for a spot, its Details too. The description stays under them (showContact).
 void showChosenFacts(const ADIFMapHit &h) {
     if (!mw.chosenBadge) return;
     struct Kind {
@@ -259,7 +273,8 @@ void showChosenFacts(const ADIFMapHit &h) {
             kind = {sp.heardMe ? N_("Your signal") : sp.hearer ? N_("Heard the station") : N_("Live spot"), NSColor.systemGreenColor};
             std::string where = st.entity;
             if (!sp.grid.empty()) where += (where.empty() ? "" : "  \u00B7  ") + sp.grid;
-            if (std::string d = homeDistance(ms.lat, ms.lon); !d.empty()) where += (where.empty() ? "" : "  \u00B7  ") + std::string(ms.rough ? "\u2248 " : "") + d;
+            if (std::string d = homeDistance(ms.lat, ms.lon); !d.empty())
+                where += (where.empty() ? "" : "  \u00B7  ") + std::string(ms.rough ? "\u2248 " : "") + d;
             subtitle = where;
             // What an operator needs first, as the station's own facts; then the rest as the map's
             // information box has them.
@@ -283,9 +298,11 @@ void showChosenFacts(const ADIFMapHit &h) {
                 facts.push_back({@"person", sp.hearer ? tr("It heard") : tr("Spotter"), by});
             }
             facts.push_back({@"globe", tr("DXCC"), st.entity.empty() ? "" : st.entity + (st.dxcc > 0 ? " (" + std::to_string(st.dxcc) + ")" : "")});
-            facts.push_back({@"square.grid.3x3", tr("Grid"), sp.grid.empty() && ms.rough ? tr("none in the spot: on the map at its country's centre") : sp.grid});
+            facts.push_back({@"square.grid.3x3", tr("Grid"),
+                             sp.grid.empty() && ms.rough ? tr("none in the spot: on the map at its country's centre") : sp.grid});
             if (!sp.reference.empty())
-                facts.push_back({@"leaf", sp.program.empty() ? tr("Reference") : sp.program, sp.reference + (sp.park.empty() ? "" : "  \u00B7  " + sp.park)});
+                facts.push_back({@"leaf", sp.program.empty() ? tr("Reference") : sp.program,
+                                 sp.reference + (sp.park.empty() ? "" : "  \u00B7  " + sp.park)});
             facts.push_back({@"tray.and.arrow.down", tr("Source"), adif::spotSourceName(sp.source)});
             for (const ADIFInfoRow &r : spotInfo(h))
                 if (!r.heading && (r.label == tr("Continent") || r.label == tr("Zones") || r.label == tr("Distance") || r.label == tr("Comment")))
@@ -298,16 +315,26 @@ void showChosenFacts(const ADIFMapHit &h) {
                 why.push_back({symbol, text, tr("This entity's bands and modes in your log (the list's DXCC)"), ^{ showDxccRow(entity); }});
             };
             if (!ms.watched.empty())
-                why.push_back({@"star.fill", trf("On your watch list ({what})", {{"what", ms.watched}}), tr("The watch list"), ^{ showWatchList(mw.whyBox); }});
+                why.push_back({@"star.fill", trf("On your watch list ({what})", {{"what", ms.watched}}),
+                               tr("The watch list"), ^{ showWatchList(mw.whyBox); }});
             switch (st.need) {
                 case adif::SpotNeed::NewDxcc:
-                    why.push_back({@"star.circle.fill", trf("New DXCC entity ({entity})", {{"entity", st.entity}}), tr("Every spot of a new DXCC entity (New DXCC)"),
+                    why.push_back({@"star.circle.fill", trf("New DXCC entity ({entity})", {{"entity", st.entity}}),
+                                   tr("Every spot of a new DXCC entity (New DXCC)"),
                                    ^{ chooseQuickView(2); }});
                     break;
-                case adif::SpotNeed::NewBand: inDxcc(@"plus.circle.fill", trf("Needed on {band}: {entity} not worked there", {{"band", sp.band}, {"entity", st.entity}})); break;
-                case adif::SpotNeed::NewMode: inDxcc(@"plus.circle", trf("A new mode for {entity} on {band}", {{"band", sp.band}, {"entity", st.entity}})); break;
-                case adif::SpotNeed::Worked: inDxcc(@"checkmark.circle", trf("{entity} worked on {band}, not confirmed", {{"band", sp.band}, {"entity", st.entity}})); break;
-                case adif::SpotNeed::Confirmed: inDxcc(@"checkmark.circle.fill", trf("{entity} confirmed on {band}", {{"band", sp.band}, {"entity", st.entity}})); break;
+                case adif::SpotNeed::NewBand:
+                    inDxcc(@"plus.circle.fill", trf("Needed on {band}: {entity} not worked there", {{"band", sp.band}, {"entity", st.entity}}));
+                    break;
+                case adif::SpotNeed::NewMode:
+                    inDxcc(@"plus.circle", trf("A new mode for {entity} on {band}", {{"band", sp.band}, {"entity", st.entity}}));
+                    break;
+                case adif::SpotNeed::Worked:
+                    inDxcc(@"checkmark.circle", trf("{entity} worked on {band}, not confirmed", {{"band", sp.band}, {"entity", st.entity}}));
+                    break;
+                case adif::SpotNeed::Confirmed:
+                    inDxcc(@"checkmark.circle.fill", trf("{entity} confirmed on {band}", {{"band", sp.band}, {"entity", st.entity}}));
+                    break;
                 default: break;
             }
             if (st.newPark && !sp.reference.empty())
@@ -320,7 +347,8 @@ void showChosenFacts(const ADIFMapHit &h) {
                 for (const ADIFSpotHeard &by : ms.heard) near += adif::greatCircleKm(hlat, hlon, by.lat, by.lon) <= 1500;
                 if (near)
                     why.push_back({@"dot.radiowaves.left.and.right",
-                                   trp("Heard by {n} station within 1,500 km of you", "Heard by {n} stations within 1,500 km of you", (long long)near),
+                                   trp("Heard by {n} station within 1,500 km of you",
+                                       "Heard by {n} stations within 1,500 km of you", (long long)near),
                                    tr("How the bands are doing near you (Band conditions)"), ^{ revealBands(); }});
             }
             if (st.callQsos) {  // what you have with the station already, beside what it means now
@@ -353,7 +381,9 @@ void showChosenFacts(const ADIFMapHit &h) {
                     std::string line = by.call;
                     if (by.epoch > 0) line += "  \u00B7  " + adif::spotAge(by.epoch, now);
                     if (by.hasSnr) line += "  \u00B7  " + std::string(by.snr > 0 ? "+" : "") + std::to_string(by.snr) + " dB";
-                    if (home) line += "  \u00B7  " + trf("{distance} from you", {{"distance", adif::distanceText(adif::greatCircleKm(hl, ho, by.lat, by.lon), settings::mapListUnits.get() == "mi")}});
+                    if (home) line += "  \u00B7  " + trf("{distance} from you",
+                                                         {{"distance", adif::distanceText(adif::greatCircleKm(hl, ho, by.lat, by.lon),
+                                                                                          settings::mapListUnits.get() == "mi")}});
                     details += line + "\n";
                 }
                 if (ms.heard.empty() && !sp.spotter.empty())  // where the spotter is isn't known: the spot's own
@@ -363,10 +393,12 @@ void showChosenFacts(const ADIFMapHit &h) {
                 std::vector<const adif::MapQso *> mine;
                 for (const adif::MapQso &q : mw.data.qsos)
                     if (adif::lookupCall(q.call) == key) mine.push_back(&q);
-                std::stable_sort(mine.begin(), mine.end(), [](const adif::MapQso *a, const adif::MapQso *b) { return a->date8 + a->time > b->date8 + b->time; });
+                std::stable_sort(mine.begin(), mine.end(),
+                                 [](const adif::MapQso *a, const adif::MapQso *b) { return a->date8 + a->time > b->date8 + b->time; });
                 details += "# " + trf("Your QSOs with {call}", {{"call", key}}) + "\n";
                 for (size_t i = 0; i < mine.size() && i < 6; ++i)
-                    details += mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode + (mine[i]->confirmed ? "  \u2713" : "") + "\n";
+                    details += mine[i]->date + "  " + mine[i]->time + "  " + mine[i]->band + "  " + mine[i]->mode +
+                               (mine[i]->confirmed ? "  \u2713" : "") + "\n";
                 if (mine.empty()) details += tr("none yet") + "\n";
                 else if (mine.size() > 6) details += trf("and {n} more", {{"n", std::to_string(mine.size() - 6)}}) + "\n";
                 if (!sp.refs.empty()) {
@@ -418,16 +450,19 @@ void showChosenFacts(const ADIFMapHit &h) {
         }
         case ADIFMapHit::Square:
         case ADIFMapHit::Empty:
-            if (!h.square.empty()) kind = {h.kind == ADIFMapHit::Square ? N_("Grid square") : N_("Grid square, not worked"), NSColor.systemIndigoColor};
+            if (!h.square.empty())
+                kind = {h.kind == ADIFMapHit::Square ? N_("Grid square") : N_("Grid square, not worked"), NSColor.systemIndigoColor};
             break;
         case ADIFMapHit::Dxcc:
             kind = {N_("DXCC entity"), NSColor.systemPurpleColor};
             if (h.index < mw.dxcc.size())
-                subtitle = trf("DXCC {n}", {{"n", std::to_string(mw.dxcc[h.index].dxcc)}}) + "  \u00B7  " + plural(mw.dxcc[h.index].qsos.size(), "QSO") +
+                subtitle = trf("DXCC {n}", {{"n", std::to_string(mw.dxcc[h.index].dxcc)}}) + "  \u00B7  " +
+                           plural(mw.dxcc[h.index].qsos.size(), "QSO") +
                            (mw.dxcc[h.index].confirmed ? "  \u00B7  " + tr("confirmed") : "");
             break;
         case ADIFMapHit::Area: {
-            static const char *const kAreaKinds[] = {N_("Grid square"), N_("DXCC entity"), N_("US state"), N_("US county"), N_("CQ zone"), N_("ITU zone")};
+            static const char *const kAreaKinds[] = {N_("Grid square"), N_("DXCC entity"), N_("US state"),
+                                                     N_("US county"), N_("CQ zone"), N_("ITU zone")};
             kind = {h.layer >= 0 && h.layer < 6 ? kAreaKinds[h.layer] : N_("Area"), NSColor.systemPurpleColor};
             break;
         }
@@ -466,7 +501,8 @@ void showChosenFacts(const ADIFMapHit &h) {
     for (NSView *v in [mw.chosenFacts.subviews copy]) [v removeFromSuperview];  // a row removed keeps its views
     while (mw.chosenFacts.numberOfRows > 0) [mw.chosenFacts removeRowAtIndex:0];
     for (const Fact &f : facts) {
-        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:f.symbol accessibilityDescription:nil] ?: [[NSImage alloc] init]];
+        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:f.symbol accessibilityDescription:nil]
+                                                            ?: [[NSImage alloc] init]];
         icon.contentTintColor = theme::faint();
         icon.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
         [icon.widthAnchor constraintEqualToConstant:16].active = YES;
@@ -493,7 +529,8 @@ void showChosenFacts(const ADIFMapHit &h) {
     for (const Reason &reason : why) {
         NSString *symbol = reason.symbol;
         const std::string &text = reason.text;
-        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil] ?: [[NSImage alloc] init]];
+        NSImageView *icon = [NSImageView imageViewWithImage:[NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil]
+                                                            ?: [[NSImage alloc] init]];
         icon.contentTintColor = theme::markColour(symbol);  // as QSO Details colours the same reason
         [icon.widthAnchor constraintEqualToConstant:16].active = YES;
         NSTextField *t = [NSTextField wrappingLabelWithString:ADIFString(text)];
@@ -540,8 +577,7 @@ void showChosenFacts(const ADIFMapHit &h) {
     }
 }
 
-// The contact panel for what's under the pointer, or chosen, or nothing: its description, and
-// for a station (a spot, a contact, a DXCC entity) its entity's band slots.
+// A station is a spot (not your own signal), a contact, a DXCC entity or the contact in hand; the title carries its entity's flag.
 void showContact(const ADIFMapHit &h, const std::string &text) {
     mw.status.stringValue = ADIFString(text);
     showChosenFacts(h);
@@ -577,14 +613,16 @@ void showContact(const ADIFMapHit &h, const std::string &text) {
 static std::string callsOf(const std::vector<size_t> &qsos) {
     std::vector<std::string> calls;
     for (size_t i : qsos)
-        if (i < mw.data.qsos.size() && std::find(calls.begin(), calls.end(), mw.data.qsos[i].call) == calls.end()) calls.push_back(mw.data.qsos[i].call);
+        if (i < mw.data.qsos.size() && std::find(calls.begin(), calls.end(), mw.data.qsos[i].call) == calls.end())
+            calls.push_back(mw.data.qsos[i].call);
     std::string out;
     for (size_t k = 0; k < calls.size() && k < 5; ++k) out += (out.empty() ? "" : ", ") + calls[k];
     if (calls.size() > 5) out += ", +" + std::to_string(calls.size() - 5);
     return out;
 }
 
-// "{km} km at {bearing}° from {home}." from home to a place, or "" without a home.
+#pragma mark - The description
+
 // A spotted station in this log: worked on its band, on others, or not at all.
 static std::string inLog(const adif::Spot &sp) {
     bool band = false, other = false;
@@ -594,6 +632,7 @@ static std::string inLog(const adif::Spot &sp) {
     return band ? trf("worked on {band}", {{"band", sp.band}}) : other ? tr("worked on other bands") : tr("not in this log");
 }
 
+// " {km} km at {bearing}° from {home}." from home to a place, or "" without a home.
 static std::string fromHome(double lat, double lon) {
     double hlat, hlon;
     if (mw.home.empty() || !adif::gridToLatLon(mw.home, &hlat, &hlon)) return "";
@@ -623,7 +662,8 @@ std::string describe(const ADIFMapHit &h) {
             if (h.index >= adif::kBeaconCount) break;
             const adif::Beacon &b = adif::kBeacons[h.index];
             double now = [[NSDate date] timeIntervalSince1970], lat = 0, lon = 0;
-            size_t sending = adif::beaconBand(h.index, now), band = mw.view.beaconBand >= 0 ? (size_t)mw.view.beaconBand : sending < adif::kBeaconBands ? sending : 0;
+            size_t sending = adif::beaconBand(h.index, now),
+                   band = mw.view.beaconBand >= 0 ? (size_t)mw.view.beaconBand : sending < adif::kBeaconBands ? sending : 0;
             std::string when = beaconNext(h.index, band, now);
             std::string text = trf("NCDXF beacon {call}, {place} ({grid})", {{"call", b.call}, {"place", b.location}, {"grid", b.grid}}) + ": " +
                                (when == tr("now") ? trf("sending on {mhz} MHz now.", {{"mhz", beaconMHz(band)}})
@@ -640,13 +680,15 @@ std::string describe(const ADIFMapHit &h) {
             for (const adif::MapPark &o : mw.data.parks) n += o.reference == p.reference && o.program == p.program;
             const adif::MapQso &q = mw.data.qsos[p.qso];
             return trf("{program} {ref}: {qsos}, in {grid} ({call} {date})",
-                       {{"program", p.program}, {"ref", p.reference}, {"qsos", plural(n, "QSO")}, {"grid", p.grid}, {"call", q.call}, {"date", q.date}});
+                       {{"program", p.program}, {"ref", p.reference}, {"qsos", plural(n, "QSO")},
+                        {"grid", p.grid}, {"call", q.call}, {"date", q.date}});
         }
         case ADIFMapHit::Contact: {
             const ADIFMapContact &c = mw.view.contacts[h.index];
             const adif::MapQso &q = mw.data.qsos[c.qsos[0]];
             return trf("{calls}: {qsos} at {place} (from {source}).",
-                       {{"calls", callsOf(c.qsos)}, {"qsos", plural(c.qsos.size(), "QSO")}, {"place", degreesText(c.lat, c.lon)}, {"source", q.locatedBy}}) +
+                       {{"calls", callsOf(c.qsos)}, {"qsos", plural(c.qsos.size(), "QSO")},
+                        {"place", degreesText(c.lat, c.lon)}, {"source", q.locatedBy}}) +
                    fromHome(c.lat, c.lon);
         }
         case ADIFMapHit::Pota: {
@@ -682,7 +724,10 @@ std::string describe(const ADIFMapHit &h) {
                 if (qi >= mw.data.qsos.size()) continue;
                 const adif::QsoAreas &a = mw.data.qsos[qi].areas;
                 confirmed |= mw.data.qsos[qi].confirmed;
-                adif::AreaFrom from = h.layer == kLayerStates ? a.stateFrom : h.layer == kLayerCounties ? a.countyFrom : h.layer == kLayerCq ? a.cqFrom : a.ituFrom;
+                adif::AreaFrom from = h.layer == kLayerStates     ? a.stateFrom
+                                      : h.layer == kLayerCounties ? a.countyFrom
+                                      : h.layer == kLayerCq       ? a.cqFrom
+                                                                  : a.ituFrom;
                 byField += from == adif::AreaFrom::Field, byPlace += from == adif::AreaFrom::Location, byCty += from == adif::AreaFrom::CountryFile;
             }
             static const char *const kField[] = {"", "", "STATE", "CNTY", "CQZ", "ITUZ"};
@@ -712,12 +757,14 @@ std::string describe(const ADIFMapHit &h) {
             const ADIFMapSpot &ms = mw.view.spots[h.index];
             const adif::Spot &sp = ms.spot;
             std::string what = sp.khz + " kHz" + (sp.mode.empty() ? "" : " " + sp.mode);
-            std::string ref = sp.reference.empty() ? "" : " " + trf("at {ref}", {{"ref", sp.program.empty() ? sp.reference : sp.program + " " + sp.reference}}) +
+            std::string ref = sp.reference.empty() ? "" : " " + trf("at {ref}",
+                                                                    {{"ref", sp.program.empty() ? sp.reference : sp.program + " " + sp.reference}}) +
                                                         (sp.park.empty() ? "" : " (" + sp.park + ")");
             long long age = sp.epoch > 0 ? std::max<long long>(0, (long long)time(nullptr) - sp.epoch) / 60 : -1;
             std::string when = age < 0 ? "" : age == 0 ? tr("just now") : trp("{n} minute ago", "{n} minutes ago", age);
             std::string by = sp.spotter.empty() ? tr(adif::spotSourceName(sp.source))
-                                                : trf("by {spotter} ({source})", {{"spotter", sp.spotter}, {"source", tr(adif::spotSourceName(sp.source))}});
+                                                : trf("by {spotter} ({source})", {{"spotter", sp.spotter},
+                                                                                  {"source", tr(adif::spotSourceName(sp.source))}});
             std::string log = inLog(sp);
             if (sp.hearer) {  // Who hears: this station heard the one chosen (the spotter, turned around)
                 std::string text = trf("{call} heard {station} on {what}, {when} ({source}); {log}.",
@@ -773,9 +820,10 @@ std::string describe(const ADIFMapHit &h) {
 void fillViewList();
 void showListKind(int kind);
 
-// The QSOs of what was chosen, for the list's Selected: shown there when a click on the map chose
-// them, unless the list shows that kind of thing already (a park clicked while it lists parks,
-// a spot while it lists spots, a contact or square while it lists contacts).
+#pragma mark - The list and the information box
+
+// That kind of thing: a park while the list shows parks, a spot or spotter while it shows spots, a contact or square while it shows
+// contacts, a DXCC entity while it shows DXCC. A choice made from the list itself leaves the list as it is.
 void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind) {
     mw.listed = qsos;
     mw.listPage[0] = 0;
@@ -806,7 +854,6 @@ static std::string spotNeedLine(const adif::SpotStatus &st, const std::string &b
     return out;
 }
 
-// The information box for a clicked spot or spotter: everything known about the station.
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
     std::vector<ADIFInfoRow> rows;
@@ -818,7 +865,10 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
     auto position = [&](double lat, double lon, const std::string &from) {
         char b[64];
         snprintf(b, sizeof b, "%.2f\u00B0 %c, %.2f\u00B0 %c", std::fabs(lat), lat >= 0 ? 'N' : 'S', std::fabs(lon), lon >= 0 ? 'E' : 'W');
-        std::string how = from == "grid" ? tr("from its grid") : from == "country data" ? tr("the country's, from the country data") : from == "spot" ? tr("from the spot") : "";
+        std::string how = from == "grid"           ? tr("from its grid")
+                          : from == "country data" ? tr("the country's, from the country data")
+                          : from == "spot"         ? tr("from the spot")
+                                                   : "";
         row(N_("Position"), std::string(b) + (how.empty() ? "" : " (" + how + ")"));
     };
     auto country = [&](const std::string &call) {
@@ -918,6 +968,8 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
 
 void showListRow(const ADIFMapHit &h);
 
+#pragma mark - Something chosen
+
 void selected(const ADIFMapHit &h) {
     if (h.kind != mw.markedFor.kind || h.index != mw.markedFor.index) mw.markedDxcc = 0;  // something else chosen: its own row
     std::vector<size_t> qsos;
@@ -952,16 +1004,20 @@ void selected(const ADIFMapHit &h) {
     showListRow(h);
 }
 
-// History's Awards: how far the log (as the filters keep it) is toward the awards whose rules were
-// read from their sponsors (2026-10-24): a goal where the rules say one, counting the confirmations
-// they accept; else a count of what there is to work. A name shows its layer.
+#pragma mark - Awards and the situation
+
+// History's Awards: how far the log (as the filters keep it) is toward the awards whose rules were read from their sponsors
+// (2026-10-24): a goal where the rules say one, counting the confirmations they accept; else a count of what there is to work. A
+// name shows its layer.
 static void fillAwards() {
     if (!mw.awardsHost) return;
     for (NSView *v in [mw.awardsHost.subviews copy]) [v removeFromSuperview];
     mw.awardsSection.hidden = live() || mw.data.qsos.empty();
     if (mw.awardsSection.hidden) return;
     const int kCardLotw = 1 | 2, kAny = 1 | 2 | 4;
-    auto byAccepted = [](const adif::MapQso &q, int accept) { return ((accept & 1) && q.byCard) || ((accept & 2) && q.byLotw) || ((accept & 4) && q.byEqsl); };
+    auto byAccepted = [](const adif::MapQso &q, int accept) {
+        return ((accept & 1) && q.byCard) || ((accept & 2) && q.byLotw) || ((accept & 4) && q.byEqsl);
+    };
     struct Award {
         std::string name;
         size_t have = 0, goal = 0, total = 0;  // goal 0: no award goal shown, only a count (of total, when known)
@@ -972,7 +1028,8 @@ static void fillAwards() {
     // ARRL DXCC: 100 current entities, by LoTW or paper card (eQSL not accepted); 340 current entities.
     size_t dxcc = 0;
     for (const ADIFMapEntity &e : mw.dxcc)
-        dxcc += std::any_of(e.qsos.begin(), e.qsos.end(), [&](size_t i) { return i < mw.data.qsos.size() && byAccepted(mw.data.qsos[i], kCardLotw); });
+        dxcc += std::any_of(e.qsos.begin(), e.qsos.end(),
+                            [&](size_t i) { return i < mw.data.qsos.size() && byAccepted(mw.data.qsos[i], kCardLotw); });
     awards.push_back({"DXCC", dxcc, 100, 340,
                       tr("ARRL DXCC: 100 current entities confirmed by LoTW or a QSL card (eQSL isn't accepted), of 340 (arrl.org/dxcc-rules, read "
                          "2026-10-24)"),
@@ -982,7 +1039,7 @@ static void fillAwards() {
                       tr("ARRL Worked All States: all 50 states confirmed by LoTW or a QSL card; DC counts for Maryland, 60m doesn't count "
                          "(arrl.org/was, read 2026-10-24)"),
                       kLayerStates});
-    // WAZ: all 40 CQ zones (now managed by N4BAA).
+    // WAZ: all 40 CQ zones (managed by N4BAA since 2022: n4baa.com, read 2026-10-24).
     awards.push_back({"WAZ", [mw.view workedCount:kLayerCq accepting:kAny].second, 40, 40,
                       tr("Worked All Zones: all 40 CQ zones confirmed (managed by N4BAA since 2022; check its rules for the confirmations it "
                          "accepts: n4baa.com, read 2026-10-24)"),
@@ -1004,7 +1061,7 @@ static void fillAwards() {
                               {{"band", band}}),
                           kLayerSquares});
     }
-    // US counties: the MARAC USA-CA award (since 2024) counts worked counties, on its honor system.
+    // US counties: MARAC's USA-CA award (its sponsor since November 2024) counts worked counties, on its honour system.
     awards.push_back({tr("US counties"), [mw.view workedCount:kLayerCounties].first, 0, 3077,
                       tr("US counties worked, of 3,077; MARAC's USA-CA award (sponsor since November 2024) counts them on its honor system "
                          "(marac.org, read 2026-10-24)"),
@@ -1019,7 +1076,8 @@ static void fillAwards() {
     std::set<std::string> hunted;
     for (const adif::MapQso &q : mw.data.qsos) hunted.insert(q.potaHunted.begin(), q.potaHunted.end());
     if (!hunted.empty())
-        awards.push_back({tr("POTA parks hunted"), hunted.size(), 0, ADIFPotaParks().size(), tr("The POTA parks you have QSOs with (hunted)"), kLayerPota});
+        awards.push_back({tr("POTA parks hunted"), hunted.size(), 0, ADIFPotaParks().size(),
+                          tr("The POTA parks you have QSOs with (hunted)"), kLayerPota});
     NSGridView *g = [NSGridView gridViewWithNumberOfColumns:3 rows:0];
     g.rowSpacing = 4;
     g.columnSpacing = 10;
@@ -1072,8 +1130,6 @@ static void fillAwards() {
     ]];
 }
 
-// The situation panel: the log as the map shows it; today's QSOs; the spots you most want now (a
-// link each); the busiest bands; the sun at your station.
 void showSituation() {
     if (!mw.situation) return;
     mw.situation.stringValue = ADIFString(mw.summary);  // the whole of it, as the rows' tooltip
@@ -1167,16 +1223,18 @@ void showSituation() {
         mw.wantedLabel.stringValue = !live() ? T(@"Spots: Live shows who is on the air now, and which of them you need.")
                                                      : T(@"Spots: tick the Spots layer's Show for who is on the air, and which you need.");
     else if (wanted.empty())
-        mw.wantedLabel.stringValue = TP(@"Wanted now: none of the {n} station spotted.", @"Wanted now: none of the {n} stations spotted.", (long long)spots.size());
+        mw.wantedLabel.stringValue = TP(@"Wanted now: none of the {n} station spotted.",
+                                        @"Wanted now: none of the {n} stations spotted.", (long long)spots.size());
     else mw.wantedLabel.stringValue = T(@"Wanted now:");
     for (size_t i = 0; i < wanted.size() && i < 6; ++i) {
         const ADIFMapSpot &ms = spots[wanted[i]];
         using R = adif::chase::Reason;
-        std::string need = ms.reason == (int)R::NewDxcc || ms.reason == (int)R::NewBand || ms.reason == (int)R::NewMode ? adif::spotNeedText(ms.status.need)
-                           : ms.reason == (int)R::Watched                                                              ? tr("watched")
-                           : ms.reason == (int)R::NewIota                                                              ? tr("new IOTA")
-                           : ms.reason == (int)R::Unconfirmed                                                          ? tr("to confirm")
-                                                                                                                       : tr("new park");
+        std::string need = ms.reason == (int)R::NewDxcc || ms.reason == (int)R::NewBand
+                           || ms.reason == (int)R::NewMode    ? adif::spotNeedText(ms.status.need)
+                           : ms.reason == (int)R::Watched     ? tr("watched")
+                           : ms.reason == (int)R::NewIota     ? tr("new IOTA")
+                           : ms.reason == (int)R::Unconfirmed ? tr("to confirm")
+                                                              : tr("new park");
         std::string activator = ms.spot.activator, band = ms.spot.band;
         NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:nil];
         b.bordered = NO;
@@ -1323,8 +1381,9 @@ NSView *makeSelectedPanel() {
     ADIFWrapRow *actions = [[ADIFWrapRow alloc] initWithFrame:NSZeroRect];  // a second line when the panel is narrow
     actions.spacing = actions.lineSpacing = 8;
     actions.identifier = @"map.actions";
-    mw.nextButton = smallButton(@"Next Opportunity", @"The next spot in Chasing's order: what each brings your log, weighed (\u2325\u2318G; \u2325\u21E7\u2318G the one before)",
-                                ^{ stepOpportunity(1); });
+    mw.nextButton = smallButton(@"Next Opportunity",
+        @"The next spot in Chasing's order: what each brings your log, weighed (\u2325\u2318G; \u2325\u21E7\u2318G the one before)",
+        ^{ stepOpportunity(1); });
     mw.nextButton.image = [NSImage imageWithSystemSymbolName:@"arrow.forward.circle" accessibilityDescription:nil];
     mw.nextButton.imagePosition = NSImageLeading;
     mw.nextButton.identifier = @"map.next";
@@ -1374,7 +1433,11 @@ NSView *makeSelectedPanel() {
     mw.detailsText = [NSTextField wrappingLabelWithString:@""];
     mw.detailsText.selectable = YES;
     mw.detailsText.identifier = @"map.details";
-    ADIFCard *detailsSection = [[ADIFCard alloc] initWithIdentifier:@"map.details.section" title:N(@"Details") symbol:nil body:mw.detailsText level:1];
+    ADIFCard *detailsSection = [[ADIFCard alloc] initWithIdentifier:@"map.details.section"
+                                                              title:N(@"Details")
+                                                             symbol:nil
+                                                               body:mw.detailsText
+                                                              level:1];
     detailsSection.header.identifier = @"map.details.toggle";
     detailsSection.hidden = YES;
     detailsSection.open = settings::mapDetailsOpen.get();
@@ -1398,7 +1461,11 @@ NSView *makeSelectedPanel() {
     allSpots.contentTintColor = NSColor.linkColor;
     allSpots.identifier = @"map.recent.all";
     mw.recentHost = [[NSView alloc] initWithFrame:NSZeroRect];
-    ADIFCard *recentSection = [[ADIFCard alloc] initWithIdentifier:@"map.recent.section" title:N(@"Recent spots") symbol:nil body:mw.recentHost level:1];
+    ADIFCard *recentSection = [[ADIFCard alloc] initWithIdentifier:@"map.recent.section"
+                                                             title:N(@"Recent spots")
+                                                            symbol:nil
+                                                              body:mw.recentHost
+                                                             level:1];
     recentSection.header.identifier = @"map.recent.toggle";
     [recentSection.header addAccessory:allSpots];
     recentSection.hidden = YES;
@@ -1415,7 +1482,11 @@ NSView *makeSelectedPanel() {
     bandBody.identifier = @"map.bands.body";
     [mw.bandLine.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
     [mw.bandHost.widthAnchor constraintEqualToAnchor:bandBody.widthAnchor].active = YES;
-    ADIFCard *bandSection = [[ADIFCard alloc] initWithIdentifier:@"map.bands.section" title:N(@"Band conditions") symbol:nil body:bandBody level:1];
+    ADIFCard *bandSection = [[ADIFCard alloc] initWithIdentifier:@"map.bands.section"
+                                                           title:N(@"Band conditions")
+                                                          symbol:nil
+                                                            body:bandBody
+                                                           level:1];
     bandSection.header.identifier = @"map.bands.toggle";
     mw.bandCaption = bandSection.header.titleField;
     mw.bandCaption.identifier = @"map.bands.caption";
@@ -1427,9 +1498,10 @@ NSView *makeSelectedPanel() {
     mw.bandSection = bandSection;
     // History's award-by-award progress, in its own card.
     mw.awardsHost = [[NSView alloc] initWithFrame:NSZeroRect];
-    // The panel's cards: Selected (what was chosen), Situation (the log's or the air's), Style
-    // Options, Settings, and History's Awards. Each is remembered open or closed.
-    NSStackView *chosenBody = controlRows(@[ titleRow, mw.chosenSubtitle, mw.chosenFacts, mw.whyBox, detailsSection, mw.useSpot, actions, mw.status, mw.slots ], 6);
+    // The panel's cards: Selected (what was chosen), Situation (the log's or the air's) and History's Awards. Each is remembered
+    // open or closed.
+    NSStackView *chosenBody = controlRows(@[ titleRow, mw.chosenSubtitle, mw.chosenFacts, mw.whyBox,
+                                             detailsSection, mw.useSpot, actions, mw.status, mw.slots ], 6);
     for (NSView *v in @[ titleRow, mw.chosenSubtitle, mw.chosenFacts, mw.whyBox, detailsSection, mw.useSpot, actions, mw.status, mw.slots ])
         [v.widthAnchor constraintEqualToAnchor:chosenBody.widthAnchor].active = YES;
     // On a 4-point rhythm: the name with its line, then each part 12 apart, a part's own pieces 8.

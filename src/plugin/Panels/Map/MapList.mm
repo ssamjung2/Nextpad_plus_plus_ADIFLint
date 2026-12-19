@@ -1,4 +1,17 @@
-// The list beside the map: the QSOs chosen; the contacts, parks, spots, issues or DXCC entities in view.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's list, under the map: the QSOs chosen; the contacts, parks or spots in view; the log's QSOs, the newest first;
+// Check Log's problems in them; the DXCC entities worked, by band and mode. Its parts: ADIFViewList (the table's data source, and the
+// delegate that fills every menu of the Map's window), each kind's columns, sort and rows, the cells, the bars, the row's menu,
+// makeList (interface in MapInternal.h).
+//
+// Hosting:      the middle pane's lower item, under the map (MapPanes.mm).
+// Settings:     mapListKind, mapListColumns<kind>, mapListSort<kind>, mapListFrom, mapListGrid, mapListUnits, mapListPageSize,
+//               mapListWithin (stored keys: never renamed).
+// Identifiers:  map.list and map.list.<part> (kind, title, table, search, sort, back, from, grid, units, within, page, pagesize...).
+// See:          docs/USER_GUIDE.md, "The list: the QSOs chosen, and what's in view".
+
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/MainThread.h"
 #import "Services/ParkOutlines.h"
@@ -36,6 +49,8 @@ static NSAttributedString *treeMark(NSColor *color) {
     a.bounds = NSMakeRect(0, -2, 11, 12);
     return [NSAttributedString attributedStringWithAttachment:a];
 }
+
+#pragma mark - ADIFViewList
 
 @implementation ADIFViewList
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)t {
@@ -94,8 +109,7 @@ static NSAttributedString *treeMark(NSColor *color) {
 
 namespace map {
 
-// ── The list beside the map: the QSOs chosen; the contacts, parks or spots in view ──
-
+#pragma mark - Columns and sort
 
 static bool qsoList(int kind) { return kind == kListSelected || kind == kListContacts || kind == kListRecent; }  // a QSO a row
 
@@ -113,7 +127,8 @@ static const std::vector<ListColumn> &listColumns(int kind) {
         {"record", N_("Record"), 66, 2, true, true},      {"call", N_("Call"), 76, 0, true, false},     {"date", N_("Date"), 76, 1, true, false},
         {"time", "UTC", 44, 1, true, false},               {"band", N_("Band"), 42, 1, true, false},     {"mode", N_("Mode"), 46, 0, true, false},
         {"grid", N_("Grid"), 62, 0, true, false},          {"confirmed", N_("Confirmed"), 68, 0, true, false},
-        {"country", N_("Country"), 120, 0, false, false},  {"state", N_("State"), 42, 0, false, false},  {"county", N_("County"), 100, 0, false, false},
+        {"country", N_("Country"), 120, 0, false, false},  {"state", N_("State"), 42, 0, false, false},
+        {"county", N_("County"), 100, 0, false, false},
         {"cq", "CQ", 32, 2, false, true},                  {"itu", "ITU", 32, 2, false, true},           {"park", N_("Park"), 76, 0, false, false},
         {"distance", N_("Distance"), 64, 2, false, true},  {"bearing", N_("Bearing"), 54, 2, false, true},
     };
@@ -126,7 +141,8 @@ static const std::vector<ListColumn> &listColumns(int kind) {
         return c;
     }();
     static const std::vector<ListColumn> kParks = {
-        {"ref", N_("Reference"), 72, 1, true, false},     {"name", N_("Park"), 170, 0, true, false},     {"location", N_("Location"), 80, 0, false, false},
+        {"ref", N_("Reference"), 72, 1, true, false},     {"name", N_("Park"), 170, 0, true, false},
+        {"location", N_("Location"), 80, 0, false, false},
         {"worked", N_("Worked"), 110, 0, false, false},   {"outline", N_("Outline"), 70, 0, false, false}, {"grid", N_("Grid"), 62, 0, false, false},
         {"distance", N_("Distance"), 64, 2, true, true},  {"bearing", N_("Bearing"), 54, 2, true, true},
     };
@@ -135,15 +151,19 @@ static const std::vector<ListColumn> &listColumns(int kind) {
         {"call", N_("Call"), 76, 0, true, false},          {"country", N_("Country"), 96, 0, true, false}, {"grid", N_("Grid"), 62, 0, true, false},
         {"distance", N_("Distance"), 64, 2, true, true},   {"khz", "kHz", 60, 2, true, true},             {"band", N_("Band"), 42, 1, true, false},
         {"mode", N_("Mode"), 46, 0, true, false},          {"spotter", N_("Spotter"), 66, 0, true, false}, {"age", N_("Age"), 52, 2, true, true},
-        {"need", N_("Why it matters"), 150, 0, true, true}, {"time", "UTC", 44, 1, false, false},        {"program", N_("Program"), 60, 0, false, false},
-        {"ref", N_("Reference"), 76, 0, false, false},     {"park", N_("Park"), 140, 0, false, false},    {"source", N_("Source"), 80, 0, false, false},
-        {"snr", "SNR", 44, 2, false, true},                {"comment", N_("Comment"), 160, 0, false, false}, {"bearing", N_("Bearing"), 54, 2, false, true},
+        {"need", N_("Why it matters"), 150, 0, true, true}, {"time", "UTC", 44, 1, false, false},
+        {"program", N_("Program"), 60, 0, false, false},
+        {"ref", N_("Reference"), 76, 0, false, false},     {"park", N_("Park"), 140, 0, false, false},
+        {"source", N_("Source"), 80, 0, false, false},
+        {"snr", "SNR", 44, 2, false, true},                {"comment", N_("Comment"), 160, 0, false, false},
+        {"bearing", N_("Bearing"), 54, 2, false, true},
     };
     static const std::vector<ListColumn> kRecent = [] {
         std::vector<ListColumn> c = kSelected;
         for (ListColumn &col : c) {
             std::string id = col.id;
-            col.on = id == "call" || id == "date" || id == "time" || id == "band" || id == "mode" || id == "grid" || id == "country" || id == "confirmed";
+            col.on = id == "call" || id == "date" || id == "time" || id == "band" || id == "mode" || id == "grid" || id == "country" ||
+                     id == "confirmed";
         }
         return c;
     }();
@@ -154,12 +174,15 @@ static const std::vector<ListColumn> &listColumns(int kind) {
     };
     // DXCC Progress: each entity worked, its bands from 160m to 6m and its modes, ● confirmed, ○ worked.
     static const std::vector<ListColumn> kDxcc = {
-        {"entity", N_("DXCC entity"), 160, 0, true, false}, {"dxcc", "DXCC", 44, 2, false, true},        {"cont", N_("Continent"), 64, 1, false, false},
-        {"qsos", N_("QSOs"), 48, 2, true, true},           {"bands", N_("Bands"), 48, 2, true, true},    {"confirmedBands", N_("Confirmed"), 70, 2, true, true},
+        {"entity", N_("DXCC entity"), 160, 0, true, false}, {"dxcc", "DXCC", 44, 2, false, true},
+        {"cont", N_("Continent"), 64, 1, false, false},
+        {"qsos", N_("QSOs"), 48, 2, true, true},           {"bands", N_("Bands"), 48, 2, true, true},
+        {"confirmedBands", N_("Confirmed"), 70, 2, true, true},
         {"b160m", "160", 30, 1, true, true}, {"b80m", "80", 26, 1, true, true}, {"b60m", "60", 26, 1, false, true}, {"b40m", "40", 26, 1, true, true},
         {"b30m", "30", 26, 1, true, true},   {"b20m", "20", 26, 1, true, true}, {"b17m", "17", 26, 1, true, true},  {"b15m", "15", 26, 1, true, true},
         {"b12m", "12", 26, 1, true, true},   {"b10m", "10", 26, 1, true, true}, {"b6m", "6", 26, 1, true, true},    {"cw", "CW", 32, 1, true, true},
-        {"phone", N_("Phone"), 48, 1, true, true},         {"data", N_("Data"), 42, 1, true, true},      {"distance", N_("Distance"), 64, 2, false, true},
+        {"phone", N_("Phone"), 48, 1, true, true},         {"data", N_("Data"), 42, 1, true, true},
+        {"distance", N_("Distance"), 64, 2, false, true},
         {"bearing", N_("Bearing"), 54, 2, false, true},
     };
     switch (kind) {
@@ -179,7 +202,6 @@ static const ListColumn *listColumn(int kind, const std::string &id) {
     return nullptr;
 }
 
-
 // The columns shown, in order, with their widths: as last left (mapListColumns<kind>:
 // "call:76,date:76"), else the kind's own.
 static std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
@@ -197,14 +219,18 @@ static std::vector<std::pair<std::string, CGFloat>> shownColumns(int kind) {
     return out;
 }
 
-// The sort chosen (mapListSort<kind>: "distance", "-date"), else the kind's: log order for the
-// QSOs chosen, nearest first for the rest.
+// The sort chosen (mapListSort<kind>: "distance", "-date"), else the kind's: the log's order for the QSOs chosen and for the
+// problems, the newest first for Recent, the best spots first, the DXCC entities by name, else the nearest first.
 static std::pair<std::string, bool> listSort(int kind) {
     std::string v = settings::mapListSort.text(std::to_string(kind));
     bool ascending = v.empty() || v[0] != '-';
     std::string id = ascending ? v : v.substr(1);
-    if (!listColumn(kind, id)) {  // the QSOs chosen in the log's order, the newest first, the best spots first, else the nearest
-        id = kind == kListSelected || kind == kListIssues ? "record" : kind == kListRecent ? "date" : kind == kListSpots ? "need" : kind == kListDxcc ? "entity" : "distance";
+    if (!listColumn(kind, id)) {
+        id = kind == kListSelected || kind == kListIssues ? "record"
+             : kind == kListRecent                        ? "date"
+             : kind == kListSpots                         ? "need"
+             : kind == kListDxcc                          ? "entity"
+                                                          : "distance";
         ascending = kind != kListRecent;
     }
     return {id, ascending};
@@ -216,10 +242,11 @@ static const std::vector<SortChoice> &sortChoices(int kind) {
                                                    {N_("Nearest"), "distance", true},      {N_("Strongest signal"), "snr", false},
                                                    {N_("Band"), "band", true},             {N_("Call"), "call", true}};
     static const std::vector<SortChoice> kQsos = {{N_("Newest"), "date", false}, {N_("Oldest"), "date", true},   {N_("Call"), "call", true},
-                                                  {N_("Band"), "band", true},    {N_("Nearest"), "distance", true}, {N_("Log order"), "record", true}};
+                                                  {N_("Band"), "band", true},    {N_("Nearest"), "distance", true},
+                                                  {N_("Log order"), "record", true}};
     static const std::vector<SortChoice> kParks = {{N_("Nearest"), "distance", true}, {N_("Reference"), "ref", true}, {N_("Name"), "name", true}};
-    static const std::vector<SortChoice> kIssues = {{N_("Log order"), "record", true}, {N_("Errors first"), "severity", true}, {N_("Field"), "field", true},
-                                                    {N_("Call"), "call", true}};
+    static const std::vector<SortChoice> kIssues = {{N_("Log order"), "record", true}, {N_("Errors first"), "severity", true},
+                                                    {N_("Field"), "field", true}, {N_("Call"), "call", true}};
     static const std::vector<SortChoice> kDxcc = {{N_("Name"), "entity", true},           {N_("Most bands"), "bands", false},
                                                   {N_("Most confirmed"), "confirmedBands", false}, {N_("Fewest confirmed"), "confirmedBands", true},
                                                   {N_("Most QSOs"), "qsos", false},       {N_("Nearest"), "distance", true}};
@@ -276,7 +303,7 @@ static void setListColumns(int kind, bool force = false) {
     mw.listRows.building = NO;
 }
 
-// The columns as the user left them (order and widths), kept for the kind.
+// The columns as the person left them (order and widths), kept for the kind.
 static void saveListColumns() {
     std::vector<std::string> items;
     for (NSTableColumn *col in mw.listTable.tableColumns)
@@ -320,6 +347,8 @@ static void fillColumnsMenu(NSMenu *menu, bool pullDown) {
     });
 }
 
+#pragma mark - The rows of each kind
+
 // Where the list measures from: your station (home), the map's centre, or a grid square typed.
 // False when there's no such place (no home, a grid that isn't one): then the map's centre.
 static bool listFromPlace(double *lat, double *lon, std::string *from) {
@@ -342,9 +371,9 @@ static bool qsoPlace(const adif::MapQso &q, double *lat, double *lon) {
     return adif::gridToLatLon(q.grid, lat, lon);
 }
 
-// The rows for QSOs: the ones chosen (Selected: none of them chosen on the map by a row), or
-// those whose place is in view (Contacts: a row chooses its marker, with Contacts, else its
-// square). Each with its distance and bearing when it has a place.
+// The rows for QSOs: the ones chosen (Selected: a row chooses nothing on the map), the log's (Recent), or those whose place is in
+// view (Contacts). A Recent or Contacts row chooses its contact's marker while the contacts show, else its square; a Contacts row
+// with neither is left out. Each with its distance and bearing when it has a place.
 static std::vector<ADIFViewRow> qsoRows(int kind, double lat, double lon) {
     std::map<size_t, size_t> contactOf;  // QSO -> its marker in the view's contacts
     const std::vector<ADIFMapContact> &contacts = mw.view.contacts;
@@ -458,6 +487,8 @@ static std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
     return rows;
 }
 
+#pragma mark - Cells
+
 // A DXCC entity's state on a band ("20m") or in a mode group (0 CW, 1 phone, 2 data): 2
 // confirmed, 1 worked, 0 not.
 static int entitySlot(int dxcc, const std::string &band, int mode) {
@@ -495,7 +526,7 @@ static int cellDxcc(int kind, const ADIFViewRow &r) {
     return qso < mw.data.qsos.size() ? entityOf(mw.data.qsos[qso].dxcc, mw.data.qsos[qso].call) : 0;
 }
 
-// A DXCC entity's name, from the country data.
+// The names are kept by entity until the country data changes; an entity not in it is named by the call's lookup.
 std::string entityName(int dxcc, const std::string &call) {
     static std::map<int, std::string> names;
     static size_t namesFor = 0;
@@ -579,7 +610,8 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
             ADIFParkWork w = [mw.view parkWork:p.ref];
             std::string out;
             if (!w.hunted.empty()) out = trp("hunted, {n} QSO", "hunted, {n} QSOs", (long long)w.hunted.size());
-            if (!w.activated.empty()) out += (out.empty() ? "" : "; ") + trp("activated, {n} QSO", "activated, {n} QSOs", (long long)w.activated.size());
+            if (!w.activated.empty()) out += (out.empty() ? "" : "; ") + trp("activated, {n} QSO", "activated, {n} QSOs",
+                                                                             (long long)w.activated.size());
             return out;
         }
         if (id == "outline") {
@@ -638,8 +670,8 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
     return "";
 }
 
-// A row's value in a column, for sorting: a number for the numeric columns (age as seconds
-// since; a QSO's date with its time), else its text.
+// A row's value in a numeric column, for sorting: a spot's age in seconds; a missing distance, bearing or age as 1e12 and a missing
+// report as -1e12, so that each sorts last in its usual order.
 static double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "distance") return r.km < 0 ? 1e12 : r.km;
     if (id == "bearing") return r.km < 0 ? 1e12 : std::fmod(r.bearing + 360, 360);
@@ -677,6 +709,7 @@ static double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) 
     return 0;
 }
 
+// A row's value in a text column, for sorting: its text in lower case; a QSO's date with its time.
 static std::string sortText(int kind, const ADIFViewRow &r, const std::string &id) {
     if (kind == kListIssues && id == "date" && r.item < mw.issues.size() && mw.issues[r.item].qso < mw.data.qsos.size())
         return mw.data.qsos[mw.issues[r.item].qso].date8 + mw.data.qsos[mw.issues[r.item].qso].time;
@@ -686,6 +719,8 @@ static std::string sortText(int kind, const ADIFViewRow &r, const std::string &i
     for (char &c : t) c = (char)tolower((unsigned char)c);
     return t;
 }
+
+#pragma mark - Bars of the list
 
 void showListRow(const ADIFMapHit &h);
 
@@ -704,13 +739,16 @@ void fitListBars() {
     };
     NSArray<NSView *> *optional = @[ mw.listPageSize, mw.listColumnsMenu, mw.nearestTo, mw.listWithin ];
     for (NSView *v in optional) v.hidden = NO;
-    for (NSView *v in optional)
-        if (need(mw.listFooter, mw.listHint) > room && !(v == mw.listWithin && mw.listWithin.selectedTag > 0)) v.hidden = YES;  // a distance chosen stays
+    for (NSView *v in optional)  // a distance chosen stays
+        if (need(mw.listFooter, mw.listHint) > room && !(v == mw.listWithin && mw.listWithin.selectedTag > 0)) v.hidden = YES;
     mw.listSortMenu.hidden = NO;
     mw.listSortMenu.hidden = need(mw.listTop, nil) - mw.listSearch.fittingSize.width + 120 > room;  // the search field at its least
 }
 
-// The list again, for the kind chosen: its rows, sorted, the page shown, the title, the pager.
+#pragma mark - Filling the list
+
+// In turn: the kind's rows, narrowed by the search and the distance, sorted, the page; then the titles, the tabs' counts, the hint
+// and Back.
 void fillViewList() {
     MAP_INTERVAL("fillViewList");
     mw.listQueued = false;
@@ -788,8 +826,9 @@ void fillViewList() {
     showListRow(mw.view.selectedHit);
     mw.listRows.quiet = NO;
     mw.listPageLabel.stringValue = rows.empty() ? T(@"none")
-                                                : TF(@"Showing {from}–{to} of {total}", @{@"from" : @(page * pageSize + 1), @"to" : @(page * pageSize + shown.size()),
-                                                                                                @"total" : @(rows.size())});
+                                                : TF(@"Showing {from}–{to} of {total}", @{@"from" : @(page * pageSize + 1),
+                                                                                          @"to" : @(page * pageSize + shown.size()),
+                                                                                          @"total" : @(rows.size())});
     mw.listPrev.enabled = page > 0;
     mw.listNext.enabled = page + 1 < pages;
     NSDictionary *counts = @{@"n" : @(rows.size())};
@@ -815,8 +854,9 @@ void fillViewList() {
     }
     const ADIFMapLook &st = mw.view.look;
     std::string hint;
-    if (kind == kListRecent) hint = tr("The log's QSOs (as the filters keep them), the newest first. Click one to find it on the map; double-click to go "
-                                       "to it in the log.");
+    if (kind == kListRecent)
+        hint = tr("The log's QSOs (as the filters keep them), the newest first. Click one to find it on the map; double-click to go "
+                  "to it in the log.");
     else if (kind == kListIssues)
         hint = rows.empty() ? tr("No errors or warnings from Check Log in the QSOs shown.")
                             : tr("Check Log's errors and warnings in the QSOs shown. Click one to find its QSO on the map; double-click to go to the "
@@ -832,13 +872,15 @@ void fillViewList() {
         hint = tr("Tick the POTA layer's Show (the parks you worked) or Overlay (the others) to list its parks.");
     else if (kind == kListSpots && !st[kLayerSpots].show) hint = tr("Tick the Spots layer's Show to list the stations spotted.");
     else if (rows.empty())
-        hint = kind == kListParks    ? (st[kLayerPota].overlay ? trf("No POTA parks in view (POTA parks in: {places}).", {{"places", parkPlacesName(parkPlaces())}})
+        hint = kind == kListParks    ? (st[kLayerPota].overlay ? trf("No POTA parks in view (POTA parks in: {places}).",
+                                                                     {{"places", parkPlacesName(parkPlaces())}})
                                                                : tr("No parks you worked in view; tick POTA's Overlay for the others."))
                : kind == kListContacts ? tr("No QSOs with a grid or a place in view.")
                                        : tr("No spots in view.");
     else if (!chosenPlace && mw.listFrom.indexOfSelectedItem != 1)
         hint = mw.listFrom.indexOfSelectedItem == 2 ? trf("Not a grid square; from the map's centre ({grid}).", {{"grid", from}})
-                                                    : trf("No grid for your station (Settings, Your Station); from the map's centre ({grid}).", {{"grid", from}});
+                                                    : trf("No grid for your station (Settings, Your Station); from the map's centre ({grid}).",
+                                                          {{"grid", from}});
     else hint = trf("Distances from {grid}. Click a row to choose it on the map; double-click to zoom to it. Click a column's title to sort by it.",
                     {{"grid", from}});
     if (rows.size() < found)  // the search or the distance limit left some out: say how many
@@ -855,7 +897,7 @@ void fillViewList() {
     fitListBars();
 }
 
-// The list filled again a sixth of a second after the view changed; while a gesture is under way (a drag, a pinch...), once it ends.
+// A sixth of a second after the view changed; while a gesture is under way (a drag, a pinch...), once it ends.
 void queueViewList() {
     ADIF_ASSERT_MAIN("the Map's list queued (its flag, listQueued, is the main thread's)");
     if (mw.listQueued || !mw.listPanel || mw.listPanel.hidden) return;
@@ -874,6 +916,8 @@ void queueViewList() {
     });
 }
 
+#pragma mark - Showing a kind or a row
+
 void showListKind(int kind) {
     if (!mw.listKind) return;
     mw.listKind.selectedSegment = kind;
@@ -881,14 +925,14 @@ void showListKind(int kind) {
     fillViewList();
 }
 
-// The list's DXCC with an entity's row in sight and marked (what is chosen on the map stays).
+// mw.markedFor keeps what was chosen on the map, so the mark goes once something else is chosen (selected, SelectedPanel.mm).
 void showDxccRow(int dxcc) {
     if (mw.listPanel.hidden) showPane(1, true);
     mw.markedDxcc = dxcc, mw.markedFor = mw.view.selectedHit;
     showListKind(kListDxcc);  // its row marked as the list is filled (showListRow)
 }
 
-// Band conditions open and in sight.
+// Opened here, it stays open next time (mapBandsClosed), as its own toggle keeps it.
 void revealBands() {
     if (!mw.bandSection || mw.bandSection.hidden) return;
     if (mw.bandBody.hidden) {
@@ -902,7 +946,8 @@ void revealBands() {
     [mw.bandSection scrollRectToVisible:mw.bandSection.bounds];
 }
 
-// What was chosen on the map, chosen in the list too (its first row on the page; none else).
+// Its first row on the page; in DXCC, else the entity a reason's arrow marked; else no row (Selected keeps the one it has). The
+// table stays quiet meanwhile, so the map isn't told back.
 void showListRow(const ADIFMapHit &h) {
     if (!mw.listTable) return;
     BOOL was = mw.listRows.quiet;
@@ -926,10 +971,12 @@ void useSelectedSpot();
 void centerChosen();
 static void openRow(const ADIFViewRow &r);
 
-// A row's own menu (right-click): for a spot New QSO, for a QSO View QSO; Center and Zoom to It.
+// A row's own menu (right-click): for a spot New QSO; for a QSO View QSO; for a problem Go to Problem and View QSO; Center and Zoom
+// to It for what the map can choose; Watch or Stop Watching.
 static void fillRowMenu(NSMenu *menu) {
     [menu removeAllItems];
-    NSInteger row = mw.listTable.clickedRow >= 0 ? mw.listTable.clickedRow : mw.listTable.selectedRow;  // the row clicked, else the one chosen
+    // The row clicked, else the one chosen.
+    NSInteger row = mw.listTable.clickedRow >= 0 ? mw.listTable.clickedRow : mw.listTable.selectedRow;
     if (row < 0 || (size_t)row >= mw.listRows.rows.size()) return;
     ADIFViewRow r = mw.listRows.rows[(size_t)row];
     int kind = (int)mw.listKind.selectedSegment;
@@ -969,15 +1016,17 @@ static void fillRowMenu(NSMenu *menu) {
     }
 }
 
-// Double-click: a QSO chosen goes to its record; anything else fills the map (a park's outline
-// where downloaded, a square, else a little round it), chosen.
+// Double-click (and Zoom to It): a QSO in Selected or Recent goes to its record, a problem to its place in the log; anything else
+// fills the map (a park's outline where downloaded, a square, else a little round it), chosen.
 static void openRow(const ADIFViewRow &r) {
     if (mw.listKind.selectedSegment == kListSelected || mw.listKind.selectedSegment == kListRecent) return goToQso(r.item);
     if (mw.listKind.selectedSegment == kListIssues) return goToIssue(r.item);
     double w, s, e, n;
     const adif::PotaParks &list = ADIFPotaParks();
-    const adif::ParkOutline *o = r.hit.kind == ADIFMapHit::Pota && r.hit.index < list.size() ? parkoutlines::find(list.parks()[r.hit.index].ref) : nullptr;
-    bool square = !o && r.hit.kind == ADIFMapHit::Square && r.span > 0.5 && adif::squareBounds(r.hit.square, &w, &s, &e, &n);  // a 4-character grid
+    const adif::ParkOutline *o =
+        r.hit.kind == ADIFMapHit::Pota && r.hit.index < list.size() ? parkoutlines::find(list.parks()[r.hit.index].ref) : nullptr;
+    // A 4-character grid's square, whole.
+    bool square = !o && r.hit.kind == ADIFMapHit::Square && r.span > 0.5 && adif::squareBounds(r.hit.square, &w, &s, &e, &n);
     if (o) w = o->west, s = o->south, e = o->east, n = o->north;
     else if (!square) w = r.lon - r.span, e = r.lon + r.span, s = r.lat - r.span * 0.67, n = r.lat + r.span * 0.67;
     [mw.view showPlaceWest:w south:s east:e north:n];
@@ -991,7 +1040,8 @@ static void openRow(const ADIFViewRow &r) {
 NSView *makeList() {
     mw.listPanel = [[NSView alloc] initWithFrame:NSZeroRect];
     mw.listPanel.identifier = @"map.list";
-    mw.listKind = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Selected"), T(@"Contacts"), T(@"Parks"), T(@"Spots"), T(@"Recent"), T(@"Issues"), T(@"DXCC") ]
+    mw.listKind = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Selected"), T(@"Contacts"), T(@"Parks"), T(@"Spots"),
+                                                                    T(@"Recent"), T(@"Issues"), T(@"DXCC") ]
                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
                                                            target:nil
                                                            action:nil];
@@ -1117,7 +1167,8 @@ NSView *makeList() {
     mw.listPageLabel.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
     mw.listPageLabel.identifier = @"map.list.page";
     mw.listPageSize = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    for (int n : {25, 50, 100, 250, 500}) [mw.listPageSize.menu addItemWithTitle:TF(@"{n} a page", @{@"n" : @(n)}) action:nil keyEquivalent:@""].tag = n;
+    for (int n : {25, 50, 100, 250, 500}) [mw.listPageSize.menu addItemWithTitle:TF(@"{n} a page", @{@"n" : @(n)})
+                                                                          action:nil keyEquivalent:@""].tag = n;
     if (![mw.listPageSize selectItemWithTag:settings::mapListPageSize.get()]) [mw.listPageSize selectItemWithTag:50];
     mw.listPageSize.controlSize = NSControlSizeSmall;
     mw.listPageSize.toolTip = T(@"How many rows a page shows");
@@ -1194,7 +1245,8 @@ NSView *makeList() {
         if (i < 0 || (size_t)i >= choices.size()) return;
         settings::mapListSort.setText(std::to_string(kind), std::string(choices[(size_t)i].ascending ? "" : "-") + choices[(size_t)i].id);
         mw.listRows.building = YES;  // the column titles show it too; not a click on one
-        mw.listTable.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:ADIFString(choices[(size_t)i].id) ascending:choices[(size_t)i].ascending] ];
+        mw.listTable.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:ADIFString(choices[(size_t)i].id)
+                                                                        ascending:choices[(size_t)i].ascending] ];
         mw.listRows.building = NO;
         mw.listPage[kind] = 0;
         fillViewList();

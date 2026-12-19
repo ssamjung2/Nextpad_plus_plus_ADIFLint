@@ -1,15 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's sidebar: its cards and their wiring. Quick Views; Spots (Live's: its sources and filters, Refresh, the heat map, the
-// lines from the spotters, the watch list); Layers (each layer's Worked, All and Labels boxes in the sub-cards worked areas,
-// programs and places; then contacts, sun and propagation, base map); Map (presets, palette, Colour by, projection, region).
-// What each card shows is in its own file (QuickViews, SpotsSection, WatchList...). Its parts: a function a card, makeSidebar
-// (interface in MapInternal.h).
+// The Interactive Map's sidebar: its cards and their wiring. Quick Views; Spots (Live's: its sources and filters, Refresh, the heat
+// map, the lines from the spotters, the watch list); Layers (each layer's boxes, in sub-cards); Map (presets, palette, Colour by,
+// projection, region). Its parts: a function a card, makeSidebar (interface in MapInternal.h); what a card shows, in its own file.
 //
-// Hosting:      the panes' first (MapPanes.mm), a column of cards the user rearranges, scrolling.
-// Settings:     mapSidebarOrder (the cards' order), mapSectionsClosed, mapLayerGroupsClosed; each box's and popup's own.
-// Identifiers:  map.sidebar, map.group.<card>, map.section.<card>, map.layergroup.<group>, map.layers.<group>,
-//               map.show|overlay|labels.<layer>, map.layername.<layer>, map.views, map.palette, map.preset, map.region.
+// Hosting:      the panes' first (MapPanes.mm), a column of cards the person rearranges, scrolling.
+// Settings:     mapSidebarOrder (the cards' order), mapLayerGroupsClosed; each box's and popup's own (stored keys: never renamed).
+// Identifiers:  map.sidebar, map.group.<card>, map.section.<card>, map.layergroup.<group>, map.layers.<group>, map.layername.<layer>,
+//               map.show|overlay|labels.<layer>, map.show.others, map.programs, map.views(.save), map.spots.open, map.spots.refresh,
+//               map.spotheat, map.watch.edit, map.contacts, map.lines, map.mine, map.greyline, map.daynight, map.aurora, map.beacons,
+//               map.terrain(.strength), map.preset, map.palette, map.region.
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
@@ -46,7 +47,11 @@ const MapRegion kMapRegions[] = {
 
 // A sub-card of the Layers card: an outlined card in the card, its header opening and closing it (remembered).
 ADIFCard *layerGroupCard(NSString *name, NSString *title, NSString *symbol, NSView *body) {
-    ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.layergroup." stringByAppendingString:name] title:title symbol:symbol body:body level:2];
+    ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.layergroup." stringByAppendingString:name]
+                                                    title:title
+                                                   symbol:symbol
+                                                     body:body
+                                                    level:2];
     card.onToggle = ^(BOOL open) { setLayerGroupOpen(name, open); };
     mw.layerGroupCards[name] = card;
     return card;
@@ -115,12 +120,14 @@ NSView *quickViewsCardBody() {
 
 NSView *spotsCardBody() {
     // Spots (Live's): the layer's boxes, their sources and filters, one station's spots.
-    mw.spotsButton = smallButton(@"Sources and Filters…", @"The spots the Spots layer shows: how new, from which sources, which program; and what the "
-                                              @"sources are doing", ^{ showSpotsPopover(); });
+    mw.spotsButton = smallButton(@"Sources and Filters…",
+                                 @"The spots the Spots layer shows: how new, from which sources, which program; and what the "
+                                 @"sources are doing", ^{ showSpotsPopover(); });
     mw.spotsButton.identifier = @"map.spots.open";
     // Refresh: the feeds asked again now, within their limits; what each did goes to the status line.
-    mw.refreshSpotsButton = smallButton(@"Refresh Spots", @"Refresh the spots now: Spothole is asked again (at most once a minute), PSKReporter once its "
-                                             @"5 minutes have passed, and a DX cluster waiting to reconnect connects",
+    mw.refreshSpotsButton = smallButton(@"Refresh Spots",
+                                        @"Refresh the spots now: Spothole is asked again (at most once a minute), PSKReporter once its "
+                                        @"5 minutes have passed, and a DX cluster waiting to reconnect connects",
                                         ^{
                                             setStatus(spotfeeds::refreshNow());
                                             refreshSpots();
@@ -296,9 +303,11 @@ NSView *layersCardBody(NSMutableArray<NSView *> *layerCards) {
         });
         return b;
     };
-    mw.greyLineBox = sunBox(@"Grey line", &settings::mapGreyLine, N(@"The band of dawn and dusk round the Earth, where low-band paths open (Settings, Map Display: when)"));
+    mw.greyLineBox = sunBox(@"Grey line", &settings::mapGreyLine,
+                            N(@"The band of dawn and dusk round the Earth, where low-band paths open (Settings, Map Display: when)"));
     mw.greyLineBox.identifier = @"map.greyline";
-    mw.dayNightBox = sunBox(@"Day and night", &settings::mapDayNight, N(@"Night shaded on the map (Settings, Map Display: now or at the QSO chosen)"));
+    mw.dayNightBox = sunBox(@"Day and night", &settings::mapDayNight,
+                            N(@"Night shaded on the map (Settings, Map Display: now or at the QSO chosen)"));
     mw.dayNightBox.identifier = @"map.daynight";
     mw.auroraBox = layerBox(N(@"Aurora"), &settings::mapAurora,
                             N(@"The aurora now, from NOAA SWPC's OVATION forecast (30 to 90 minutes ahead; fetched every 15 minutes while it shows): "
@@ -505,7 +514,8 @@ NSView *makeSidebar(CGFloat *leastWidth) {
         // What the sidebar has round a card: the column's margins, the card's own and a scroller.
         const CGFloat column = 16, scroller = 14;
         CGFloat least = 280;
-        for (NSView *v in layerCards) least = std::max(least, std::ceil(v.fittingSize.width) + 2 * mw.sectionCards[@"layers"].bodyInset + column + scroller);
+        for (NSView *v in layerCards)
+            least = std::max(least, std::ceil(v.fittingSize.width) + 2 * mw.sectionCards[@"layers"].bodyInset + column + scroller);
         for (NSView *v in measured)
             least = std::max(least, std::ceil(v.fittingSize.width) + 2 * mw.sectionCards[@"map"].bodyInset + column + scroller);
         *leastWidth = least;

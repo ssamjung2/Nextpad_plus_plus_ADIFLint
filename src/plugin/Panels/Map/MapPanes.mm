@@ -1,18 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's panes: the sidebar, the map over the list, and the selected panel, each an item of an NSSplitViewController (AppKit's,
-// macOS 10.10; the items' least and most thickness 10.11): the body's (sidebar | middle | selected) and the middle's (the map over
-// the list). The items' thicknesses keep each pane's least and most and their holding priorities say which takes a window's
-// change (the map); each pane is laid out at its item's size, so what it holds can't hold a divider. A hidden pane is its item
-// collapsed, the map then reaching the window's edges. A pane the person hides or shows slides, at once while Reduce Motion is
-// on. Each divider the person moves keeps its pane's size; a pane a smaller window squeezed goes back to it once there is room.
-// Focus Map. The cards and columns of the sidebar and the selected panel. Its parts: ADIFMapSplitView, ADIFMapPanes,
-// ADIFMapPaneHolder, focusMap, showPane, restorePane, revealSection, makePanes, the cards (interface in MapInternal.h).
+// The Interactive Map's panes: the sidebar, the map over the list, and the selected panel, each an item of an NSSplitViewController
+// (AppKit's, macOS 10.10), the body's (sidebar | middle | selected) and the middle's (the map over the list); Focus Map; the cards
+// and columns of the sidebar and the selected panel. Its parts: ADIFMapSplitView, ADIFMapPanes and ADIFMapPaneHolder (this file's
+// own), focusMap, showPane, restorePane, revealSection, makePanes, the cards (interface in MapInternal.h).
 //
-// Hosting:      the Map's root view (MapWindow.mm); the body's controller a child of the Map's content view controller
-//               (mw.host.content), so it goes with the content into a console frame and back.
-// Settings:     mapSidebarWidth, mapSelectedWidth, mapListHeight (each pane's size, kept when a divider moves); mapSectionsClosed,
-//               mapSectionsOpen, mapLayerGroupsClosed (the cards open or closed). The controllers' autosaveName stays nil.
+// Hosting:      the Map's root view (MapWindow.mm); the body's controller a child of the Map's content view controller (mw.host.content).
+// Settings:     mapSidebarWidth, mapSelectedWidth, mapListHeight (each pane's size); mapSectionsClosed, mapSectionsOpen,
+//               mapLayerGroupsClosed (the cards open or closed). Stored keys: never renamed.
 // Identifiers:  map.body.split, map.middle.split (the controllers' split views).
 // See:          docs/WINDOWING_ARCHITECTURE.md 10.2 (a pane); HIG Split views and Sidebars.
 
@@ -29,11 +25,14 @@
 
 using namespace adifhost;
 
+#pragma mark - Sizes of the panes
+
 namespace map {
 namespace {
 
-// The panes' least and most: the sidebar as wide as its layers' grid and menus need (at least 280) and at most 380 (wider when its
-// least is); the map 420 by 240 at least; the list 110 high and the selected panel 240 wide at least.
+// The panes' least and most, their items' least and most thickness (NSSplitViewItem, macOS 10.11): the sidebar as wide as its
+// layers' grid and menus need (at least 280) and at most 380 (wider when its least is); the map 420 by 240 at least; the list 110
+// high and the selected panel 240 wide at least.
 constexpr CGFloat kSidebarLeast = 280, kSidebarMost = 380, kMapLeastWidth = 420, kMapLeastHeight = 240, kListLeast = 110,
                   kSelectedLeast = 240;
 // How firmly each pane holds its size (its item's holding priority): the map the least, so a window's change is the map's; the list
@@ -107,12 +106,14 @@ bool slides() {
 }  // namespace
 }  // namespace map
 
+#pragma mark - The split views and the pane holder
+
 /// The Map's panes' split view: a divider the person moves keeps its panes' sizes (map::moved).
 @interface ADIFMapSplitView : NSSplitView
 @end
 
 @implementation ADIFMapSplitView
-// The places of the dividers, as laid out now.
+// The panes' frames, as laid out now: a divider moved changes them.
 - (NSArray<NSValue *> *)places {
     NSMutableArray<NSValue *> *at = [NSMutableArray array];
     for (NSView *v in self.arrangedSubviews) [at addObject:[NSValue valueWithRect:v.frame]];
@@ -145,8 +146,8 @@ bool slides() {
 @end
 
 /// An item's view holding one pane by its frame, so that what the pane holds can't hold the item's size (the item's least and most
-/// do, as a plain split view's subview was sized). While the item is thinner than the pane's least (as it collapses), the pane
-/// keeps its least at the edge beside the map, going with the divider; the rest is clipped.
+/// do) or a divider. While the item is thinner than the pane's least (as it collapses), the pane keeps its least at the edge beside
+/// the map, going with the divider; the rest is clipped.
 @interface ADIFMapPaneHolder : NSView
 /// The edge the pane keeps to: the one beside the map (the sidebar's trailing, the selected panel's leading, the list's top).
 @property NSRectEdge edge;
@@ -182,14 +183,16 @@ bool slides() {
 }
 @end
 
+#pragma mark - Showing and hiding a pane
+
 namespace map {
 
 namespace {
 
-// A pane shown or hidden: its item collapsed or not, sliding (the controller's animator: AppKit's own way for a sidebar, HIG
-// Sidebars) when `slide`; its view hidden as the pane is, once a slide that hides it has ended (so the slide shows it going). A
-// pane shown again is at its kept size once the panes are restored. Its button and its place in the console's arrangement follow
-// at once.
+// A pane shown or hidden: its item collapsed or not (the map then reaching the window's edges), sliding (the controller's
+// animator: AppKit's own way for a sidebar, HIG Sidebars) when `slide`; its view hidden as the pane is, once a slide that hides it
+// has ended (so the slide shows it going). A pane shown again is at its kept size once the panes are restored. Its button and its
+// place in the console's arrangement follow at once.
 void setShown(int pane, bool on, bool slide) {
     console::setPane(adif::layout::kMap, kPaneNames[pane], on);
     mw.paneToggle[pane].state = on ? NSControlStateValueOn : NSControlStateValueOff;
@@ -229,8 +232,7 @@ void setShown(int pane, bool on, bool slide) {
 
 }  // namespace
 
-// Focus Map: the map alone (the sidebar, the list and the selected panel hidden); again, the
-// panes it hid come back.
+// The panes it hides are kept in mw.focusRestore; pressed again, those come back (all three when it hid none).
 void focusMap() {
     bool any = false;
     for (int i = 0; i < 3; ++i) any = any || mw.paneToggle[i].state == NSControlStateValueOn;
@@ -248,16 +250,14 @@ void focusMap() {
 
 #pragma mark - The panes: the sidebar, the list under the map, the selected panel
 
-// The panes by their names in the console's arrangement (adif_layout.h), where they are kept:
-// with your layouts, and for the Map on its own.
 const char *const kPaneNames[3] = {"sidebar", "list", "selected"};
 bool paneWanted(int pane) { return console::paneShown(adif::layout::kMap, kPaneNames[pane]); }
 // Its item's state, which changes as a slide starts; its view is hidden only once a slide shut has ended.
 bool paneShowing(int pane) { return !paneItem(pane).collapsed; }
-bool gListSuppressed = false;  // the list hidden while the Log Table shows the same records beside the Map
+bool gListSuppressed = false;
 
-// A pane at the size it was left, else its first size; the sidebar's and the selected panel's together, so that neither squeezes
-// the other; a hidden one as it is. Not kept again as it moves (laid out here, before the panes are told restored again).
+// The sidebar's and the selected panel's dividers are set together, so that neither squeezes the other; a hidden pane stays as it
+// is. The moves aren't kept as the person's: mw.splitsRestored is false while they are laid out.
 void restorePane(int pane) {
     bool restored = mw.splitsRestored;
     mw.splitsRestored = false;
@@ -276,11 +276,11 @@ void restorePane(int pane) {
     mw.splitsRestored = restored;
 }
 
-// A pane shown or hidden by the person (its button, its menu, Focus Map) or by what the Map follows (a layout, the Log Table beside
-// it): hidden, the map takes its room, to the window's edge. It slides while the Map is on screen and Reduce Motion is off.
+// It slides only as slides() allows: the Map on screen, Reduce Motion off.
 void showPane(int pane, bool on) { setShown(pane, on, slides()); }
 
-// The cards closed until opened: Style Options and Settings, in the selected panel.
+// The cards closed until opened, by name: "style" and "settings". No part makes a card of either name, so every card the Map
+// makes is open at first, and mapSectionsOpen is never written.
 static bool closedAtFirst(NSString *name) { return [name isEqualToString:@"style"] || [name isEqualToString:@"settings"]; }
 
 // A card in the sidebar or the selected panel open or closed (its header's chevron); remembered:
@@ -300,7 +300,7 @@ static void setSectionOpen(NSString *name, bool open) {
     kept.set(v);
 }
 
-// A sub-card of the Layers section open or closed (its header's chevron); remembered.
+// Kept in mapLayerGroupsClosed: the sub-cards closed, by name.
 void setLayerGroupOpen(NSString *name, bool open) {
     mw.layerGroupCards[name].open = open;
     std::set<std::string> closed;
@@ -314,7 +314,7 @@ void setLayerGroupOpen(NSString *name, bool open) {
 
 void switchWorkflow(int to);
 
-// A sidebar section's control asked for (its popover): the sidebar shown and the section open; the Spots section is Live's.
+// The Spots card is Live's: asking for it switches to Live first.
 void revealSection(NSString *name) {
     if ([name isEqualToString:@"spots"] && !live()) switchWorkflow(1);
     if (sidebarItem.collapsed) setShown(0, true, false);  // at once: its button is wanted where it ends
@@ -343,8 +343,8 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
         return c;
     };
     // An item: how firmly it holds its size as the window changes (the map's the lowest: it takes the change), its least; hidden
-    // and shown by constraints alone, so the window keeps its size whatever a slide meets (AppKit's other ways grew it when a slide
-    // was turned back by a change made at once).
+    // and shown by constraints alone, so the window keeps its size whatever a slide meets (AppKit's other collapse behaviours grow
+    // the window when a slide is turned back by a change made at once).
     auto item = [](NSViewController *c, NSLayoutPriority holding, CGFloat least) {
         NSSplitViewItem *i = [NSSplitViewItem splitViewItemWithViewController:c];
         i.holdingPriority = holding;
@@ -352,6 +352,7 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
         i.collapseBehavior = NSSplitViewItemCollapseBehaviorUseConstraints;
         return i;
     };
+    // The controllers' autosaveName stays nil: each pane's size is kept in the Map's own settings (map::moved).
     middlePanes = [[ADIFMapPanes alloc] initWithNibName:nil bundle:nil];
     middlePanes.splitView = [[ADIFMapSplitView alloc] initWithFrame:NSZeroRect];  // (before its view loads, as AppKit asks)
     mw.middleSplit = middlePanes.splitView;
@@ -379,7 +380,8 @@ NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *select
     middleItem = item(middlePanes, kHoldMap, kMapLeastWidth);
     selectedItem = item(holder(selected, NSRectEdgeMinX, kSelectedLeast), kHoldSides, kSelectedLeast);
     bodyPanes.splitViewItems = @[ sidebarItem, middleItem, selectedItem ];
-    // A child of the Map's content (the panel host's view controller), which its own window or a console frame holds.
+    // A child of the Map's content (the panel host's view controller), which its own window or a console frame holds: it goes with
+    // the content into a console frame and back.
     [mw.host.content addChildViewController:bodyPanes];
     return bodyPanes.view;
 }
@@ -393,7 +395,7 @@ CGFloat panesKeptWidth() {
     return keptSidebar() + kMapLeastWidth + keptSelected() + 2 * mw.bodySplit.dividerThickness;
 }
 
-#pragma mark - The panes' cards and columns
+#pragma mark - Cards and columns of the panes
 
 ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body) {
     ADIFCard *card = [[ADIFCard alloc] initWithIdentifier:[@"map.group." stringByAppendingString:name] title:title symbol:symbol body:body level:0];
@@ -430,7 +432,8 @@ NSView *scrollingPane(NSView *content, NSString *ident, BOOL sidebar) {
     content.translatesAutoresizingMaskIntoConstraints = NO;
     [doc addSubview:content];
     NSScrollView *scroll = [[ADIFCardScrollView alloc] initWithFrame:NSZeroRect];
-    if ([content isKindOfClass:ADIFCardColumn.class]) ((ADIFCardScrollView *)scroll).column = (ADIFCardColumn *)content;  // a card dropped below the cards is dropped on them
+    // A card dropped below the cards is dropped on them.
+    if ([content isKindOfClass:ADIFCardColumn.class]) ((ADIFCardScrollView *)scroll).column = (ADIFCardColumn *)content;
     scroll.drawsBackground = NO;
     scroll.borderType = NSNoBorder;
     scroll.hasVerticalScroller = YES;
