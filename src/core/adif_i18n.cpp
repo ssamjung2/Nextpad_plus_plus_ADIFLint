@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ADIF Lint's own words in the user's language: see adif_i18n.h. Its parts: the table in use, a small JSON reader for the
+// tables, translating and filling placeholders, plural categories, and finding placeholders.
 #include "adif_i18n.h"
 
 #include <atomic>
@@ -94,8 +99,8 @@ struct Json {
         return fail("an unterminated string");
     }
     // An object of string values; with `nested`, a value may be an object of strings too.
-    bool object(std::vector<std::pair<std::string, std::string>> *flat, std::vector<std::pair<std::string, std::map<std::string, std::string>>> *nested,
-                int depth) {
+    bool object(std::vector<std::pair<std::string, std::string>> *flat,
+                std::vector<std::pair<std::string, std::map<std::string, std::string>>> *nested, int depth) {
         if (depth > 4) return fail("nested too deep");
         if (!eat('{')) return fail("expected an object");
         if (eat('}')) return true;

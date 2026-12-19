@@ -1,6 +1,9 @@
-// Editing helpers built on the DocModel from lint(): reformatting, field edits
-// with correct data lengths, and the name/value lists used by autocomplete and
-// the record panel. Pure C++17, no editor dependencies.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Editing a log through the model lint() makes of it (DocModel): reformatting, lookups by position, field edits with
+// correct data lengths, the field names and values offered by autocomplete and the Record Panel, and New QSO's rows and
+// records. Plain C++17, with nothing of the editor's.
 #pragma once
 
 #include "adif_lint.h"
@@ -12,122 +15,143 @@
 
 namespace adif {
 
+/// One change to a text: replace [start, end) of the original with `text`.
 struct TextEdit {
-    size_t start = 0, end = 0;  // replace [start, end) of the original text
-    std::string text;
+    size_t start = 0, end = 0;  ///< The bytes replaced, [start, end) of the original text.
+    std::string text;           ///< What goes in their place.
 };
 
+/// How a log lays out its records: each record on a line, or each field on a line.
 enum class Layout { RecordPerLine, FieldPerLine };
 
-// Rebuild the document with one record (or one field) per line. Every data
-// specifier, marker and comment is copied byte-for-byte; only the whitespace
-// between them changes. The model must come from lint() on `text` with no
-// structural errors and no pending length fixes (otherwise data boundaries are
-// guesses); canReformat() checks that.
+// MARK: - Reformat
+
+/// Whether the log can be reformatted: no structural errors and no pending length fixes (otherwise its data boundaries are
+/// guesses).
 bool canReformat(const LintResult &r);
+/// The document rebuilt with one record (or one field) per line. Every data specifier, marker and comment is copied
+/// byte for byte; only the whitespace between them changes. The model must come from lint() on `text`, and canReformat()
+/// must have said yes.
 std::string reformat(std::string_view text, const DocModel &model, Layout layout, std::string_view eol);
 
-// Model lookups. Positions are byte offsets into the linted text.
+// MARK: - Lookups
+
+// Positions are byte offsets into the linted text.
+
+/// Where a group begins: its first field's tag, else its marker; 0 when it has neither.
 size_t groupStart(const DocModel &m, const ModelGroup &g);
+/// Where a group ends: after its marker, else after its last field's data; 0 when it has neither.
 size_t groupEnd(const DocModel &m, const ModelGroup &g);
-int groupAt(const DocModel &m, size_t pos);  // the group containing pos, else the last one before it; -1 if none
-int fieldAt(const DocModel &m, size_t pos);  // field whose tag or data contains pos (end inclusive); -1 if none
-int recordNumber(const DocModel &m, int group);  // 1-based among non-header groups; 0 for the header
+/// The group containing pos, else the last one before it; -1 if none.
+int groupAt(const DocModel &m, size_t pos);
+/// The field whose tag or data contains pos (its end included), as an index into m.fields; -1 if none.
+int fieldAt(const DocModel &m, size_t pos);
+/// A group's record number, counting from 1 among the groups that aren't the header; 0 for the header or no such group.
+int recordNumber(const DocModel &m, int group);
+/// How many records (groups that aren't the header) the log has.
 size_t recordCount(const DocModel &m);
 
+/// A field's name as written (its spelling kept).
 std::string_view fieldName(std::string_view text, const ModelField &f);
+/// A field's data.
 std::string_view fieldValue(std::string_view text, const ModelField &f);
-// First field of the group with that name (case-insensitive); empty if none.
+/// The data of the group's first field with that name (case-insensitive); empty if none.
 std::string_view groupValue(std::string_view text, const DocModel &m, const ModelGroup &g, std::string_view name);
 
-// "<NAME:LENGTH[:T]>VALUE" with LENGTH measured in `unit`.
+// MARK: - Edits
+
+/// "<NAME:LENGTH[:T]>VALUE", with LENGTH measured in `unit`; the type indicator only when `indicator` isn't 0.
 std::string makeSpecifier(std::string_view name, std::string_view value, LengthUnit unit, bool utf8, char indicator = 0);
 
-// Replace a field's data, keeping its name spelling and type indicator.
+/// Replaces a field's data, keeping its name's spelling and its type indicator.
 TextEdit setFieldValue(std::string_view text, const ModelField &f, std::string_view value, LengthUnit unit, bool utf8);
-// Add a field at the end of a group, matching the group's separator (space or line break).
+/// Adds a field at the end of a group, before its marker, with the separator before the marker (a space or a line break);
+/// after the last field when the record has no marker.
 TextEdit insertField(std::string_view text, const DocModel &m, const ModelGroup &g, std::string_view name,
                      std::string_view value, LengthUnit unit, bool utf8);
-// Remove the group's index-th field and the whitespace separating it from what follows.
+/// Removes the group's index-th field, and the whitespace between it and what follows.
 TextEdit removeField(std::string_view text, const DocModel &m, const ModelGroup &g, size_t index);
 
-// Field names for autocomplete: header fields (and EOH) inside the header,
-// otherwise QSO fields that ADI can carry, plus the file's USERDEF and APP_
-// fields, and EOR. Upper case, sorted.
+// MARK: - Choices
+
+/// Field names for autocomplete, upper case, sorted: in the header, the header fields, the next USERDEFn and EOH;
+/// elsewhere, the QSO fields of the ADIF version in use that ADI can carry (none import-only), the file's USERDEF and APP_
+/// fields, and EOR.
 std::vector<std::string> fieldNameChoices(const DocModel &m, bool header);
-// Values offered for a field: its enumeration (filtered by the record's MODE
-// for SUBMODE, by DXCC for STATE/CNTY), Y/N for Booleans, a USERDEF field's
-// list. Import-only values are left out. Empty when there is no list.
+/// The values offered for a field: its enumeration (SUBMODE's filtered by the record's MODE, STATE's and CNTY's by its
+/// DXCC, which they need), Y and N for a Boolean, a USERDEF field's list. Values import-only or not in the ADIF version in
+/// use are left out; sorted, bands in the specification's order. Empty when there is no list, and for lists of bare
+/// codes a menu wouldn't help with (DXCC entity codes, credits, sponsored awards, CNTY_ALT).
 std::vector<std::string> valueChoices(std::string_view text, const DocModel &m, const ModelGroup *g,
                                       std::string_view fieldName);
-// The same, with the record's other values supplied by `lookup` (field name ->
-// value, empty if absent); used where the record is not in the document yet.
+/// valueChoices with the record's other values given by `lookup` (field name to value, empty if absent), for a record
+/// not in the document yet.
 std::vector<std::string> valueChoicesWith(const DocModel &m, std::string_view fieldName,
                                           const std::function<std::string(std::string_view)> &lookup);
-// One-line description: "CALL (String): The contacted station's callsign".
+/// A field in one line: "CALL (String): The contacted station's callsign"; user- and application-defined fields say so.
 std::string describeField(const DocModel &m, std::string_view name);
 
-// What the UI shows about a field: its type, a brief description (the first
-// paragraph of the spec's), the full spec text, and whether it has a value list.
+/// What the interface shows about a field.
 struct FieldInfo {
-    std::string name;     // upper case
-    std::string type;     // "String", "Enumeration", ... or "" when unknown
-    std::string brief;
-    std::string details;  // may equal brief
-    bool hasValues = false;
+    std::string name;     ///< Upper case.
+    std::string type;     ///< "String", "Enumeration", … or "" when unknown.
+    std::string brief;    ///< The first paragraph of the specification's description.
+    std::string details;  ///< The specification's full text; may equal brief.
+    bool hasValues = false;  ///< valueChoices has a list for it.
 };
+/// What the interface shows about a field, from the specification or the log's own USERDEF and APP_ fields.
 FieldInfo fieldInfo(const DocModel &m, std::string_view name);
 
-// ── New QSO ─────────────────────────────────────────────────────────────────
+// MARK: - New QSO
 
+/// A row of New QSO's form.
 struct QsoField {
-    std::string name;   // upper case
-    std::string value;  // pre-filled value, may be empty
-    bool carry = false; // keeps its value from one contact to the next
+    std::string name;    ///< Upper case.
+    std::string value;   ///< The value filled in; may be empty.
+    bool carry = false;  ///< Keeps its value from one contact to the next.
 };
 
-// Fields that usually stay the same between contacts: the station's own
-// details (MY_*, STATION_CALLSIGN, OPERATOR...) and BAND, FREQ, MODE, SUBMODE.
+/// Fields that usually stay the same between contacts: the station's own (MY_*, STATION_CALLSIGN, OPERATOR,
+/// OWNER_CALLSIGN, TX_PWR, PROP_MODE, SAT_NAME, SAT_MODE, CONTEST_ID) and BAND, BAND_RX, FREQ, FREQ_RX, MODE, SUBMODE.
 bool isCarriedField(std::string_view name);
-// The fields to ask for in a new QSO: the last record's fields in its order,
-// then CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE, SUBMODE, RST_SENT, RST_RCVD.
-// Carried fields take the last record's values; QSO_DATE/TIME_ON take the given
-// UTC date (YYYYMMDD) and time (HHMMSS, shortened to HHMM if the log uses HHMM);
-// RST_SENT/RST_RCVD default from the mode.
+/// The fields to ask for in a new QSO: the last record's fields in its order, then those of CALL, QSO_DATE, TIME_ON, BAND,
+/// FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD it lacks. Carried fields take the last record's values; QSO_DATE and
+/// TIME_ON the UTC date (YYYYMMDD) and time (HHMMSS, shortened to HHMM when the log uses HHMM) given; RST_SENT and
+/// RST_RCVD the mode's default report.
 std::vector<QsoField> newQsoTemplate(std::string_view text, const DocModel &m, std::string_view utcDate,
                                      std::string_view utcTime);
-// CALL, QSO_DATE, TIME_ON and MODE: every new QSO has them (plus BAND or FREQ).
+/// CALL, QSO_DATE, TIME_ON and MODE: every new QSO has them (and BAND or FREQ).
 bool isRequiredQsoField(std::string_view name);
-// Carried fields that describe the station rather than the contact: MY_*,
-// STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR, PROP_MODE, SAT_*, CONTEST_ID.
+/// The carried fields that describe the station rather than the contact: MY_*, STATION_CALLSIGN, OPERATOR,
+/// OWNER_CALLSIGN, TX_PWR, PROP_MODE, SAT_NAME, SAT_MODE, CONTEST_ID.
 bool isStationField(std::string_view name);
-// The same rows for a chosen list of fields, in that order. Required fields the
-// list lacks are added first (and BAND when neither BAND nor FREQ is listed).
+/// newQsoTemplate's rows for a chosen list of fields, in that order. The required fields the list lacks come first (and
+/// BAND when neither BAND nor FREQ is listed).
 std::vector<QsoField> newQsoTemplateFor(std::string_view text, const DocModel &m, std::string_view utcDate,
                                         std::string_view utcTime, const std::vector<std::string> &fields);
-// Station fields in the log's last record that are not among `shown`, with
-// their values: written with each new QSO when the user keeps them hidden.
+/// The station fields with a value in the log's last record that aren't among `shown`: written with each new QSO while
+/// the user keeps them hidden.
 std::vector<std::pair<std::string, std::string>> hiddenStationFields(std::string_view text, const DocModel &m,
                                                                      const std::vector<std::string> &shown);
-// Usual default report for a mode: "59" for phone, "599" for CW and RTTY, else empty.
+/// The usual report for a mode: "59" for phone (SSB, AM, FM, DIGITALVOICE), "599" for CW and RTTY, else empty.
 std::string defaultReport(std::string_view mode);
-// The ADIF band containing a frequency in MHz (inclusive edges), or empty.
+/// The ADIF band containing a frequency in MHz (its edges included), or empty.
 std::string bandForFrequency(std::string_view mhz);
-// How the log lays out its records (from the last record with two or more fields).
+/// How the log lays out its records, from the last record with two or more fields; RecordPerLine when there is none.
 Layout recordLayout(std::string_view text, const DocModel &m);
-// A record from name/value pairs (empty values are left out), with correct lengths.
+/// A record made by buildRecord, and where each field went in it.
 struct BuiltRecord {
-    std::string text;
-    std::vector<std::pair<size_t, size_t>> ranges;  // per input field, [start, end) in text; kNoPos if left out
+    std::string text;  ///< The record, ending with <EOR> and a line end.
+    std::vector<std::pair<size_t, size_t>> ranges;  ///< For each field given, [start, end) in text; kNoPos if left out.
 };
+/// A record from name and value pairs (empty values left out), with correct lengths.
 BuiltRecord buildRecord(const std::vector<std::pair<std::string, std::string>> &fields, Layout layout, std::string_view eol,
                         LengthUnit unit, bool utf8);
-// Append a record at the end of the document, adding line breaks so it starts
-// on its own line (after a blank line in the one-field-per-line layout).
-// `recordStart` receives where the record begins in the edited document.
+/// Appends a record at the end of the document, adding line breaks so it starts on its own line (after a blank line in
+/// the one-field-per-line layout). `recordStart`, when given, receives where the record begins in the edited document.
 TextEdit appendRecord(std::string_view text, const DocModel &m, std::string_view record, std::string_view eol,
                       size_t *recordStart);
-// A header for a brand-new log.
+/// The header of a new log: a line of text, ADIF_VER, PROGRAMID, PROGRAMVERSION, CREATED_TIMESTAMP and <EOH>.
 std::string newLogHeader(std::string_view programVersion, std::string_view utcTimestamp, std::string_view eol);
 
 }  // namespace adif

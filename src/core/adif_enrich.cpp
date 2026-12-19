@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Enrich Log's rules: see adif_enrich.h. Its parts: the helpers that put each kind of field, subdivisions, dates and LoTW's
+// mode groups, callbook data as ADIF fields, calls and locations, the changes proposed, and the edits.
 #include "adif_enrich.h"
 
 #include "adif_spec.h"
@@ -83,8 +88,8 @@ void putEntity(FieldMap &out, const std::string &dxcc) {
     }
 }
 
-// STATE only as a code ADIF lists for the entity (Primary_Administrative_Subdivision[DXCC]).
-// A code ADIF retired becomes its replacement (QRZ.com still has Mexico's NL, now NLE).
+// STATE only as a code ADIF lists for the entity (Primary_Administrative_Subdivision[DXCC]). A code ADIF retired becomes
+// its replacement (QRZ.com's data has Mexico's NL, which ADIF replaced by NLE).
 void putState(FieldMap &out, const std::string &state, const std::string &dxcc) {
     const EnumDef *e = findEnum("Primary_Administrative_Subdivision");
     std::string code = stripZeros(dxcc);
@@ -154,7 +159,6 @@ std::string currentSubdivision(const EnumDef &e, std::string_view code, std::str
     return "";
 }
 
-// QSO_DATE + TIME_ON -> minutes since 1970, or -1 when malformed.
 long qsoMinutes(std::string_view date, std::string_view time) {
     if (date.size() != 8 || !allDigits(date) || (time.size() != 4 && time.size() != 6) || !allDigits(time)) return -1;
     int y = std::stoi(std::string(date.substr(0, 4))), mo = std::stoi(std::string(date.substr(4, 2))),
@@ -163,7 +167,6 @@ long qsoMinutes(std::string_view date, std::string_view time) {
     return daysFromCivil(y, mo, d) * 1440 + h * 60 + mi;
 }
 
-// LoTW mode groups: CW, phone, and everything else as data.
 int modeGroup(std::string_view mode) {
     if (equalsNoCase(mode, "CW")) return 0;
     for (const char *p : {"SSB", "AM", "FM", "DIGITALVOICE"})
@@ -171,8 +174,7 @@ int modeGroup(std::string_view mode) {
     return 2;
 }
 
-
-// ── Mapping callbook data to ADIF fields ────────────────────────────────────
+// MARK: - Callbook data as ADIF fields
 
 FieldMap mapQrz(const std::map<std::string, std::string> &raw) {
     FieldMap out;
@@ -220,7 +222,7 @@ FieldMap mapHamQth(const std::map<std::string, std::string> &raw) {
     return out;
 }
 
-// ── Calls and locations ─────────────────────────────────────────────────────
+// MARK: - Calls and locations
 
 std::string lookupCall(std::string_view call) {
     std::string c = upper(trimmed(call));
@@ -278,7 +280,7 @@ bool awayFromHome(std::string_view text, const DocModel &m, const ModelGroup &g)
     return false;
 }
 
-// ── Proposals ───────────────────────────────────────────────────────────────
+// MARK: - Proposals
 
 // A confirmation or download replaces a status that says it hasn't happened:
 // LOTW_QSL_RCVD and EQSL_QSL_RCVD N, R, Q or I become Y (V, verified, stays);
@@ -365,7 +367,7 @@ void proposeChanges(std::string_view text, const DocModel &m, int group, const F
     }
 }
 
-// ── Edits ───────────────────────────────────────────────────────────────────
+// MARK: - Edits
 
 std::vector<TextEdit> enrichmentEdits(std::string_view text, const DocModel &m, const std::vector<EnrichChange> &changes,
                                       LengthUnit unit, bool utf8) {

@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Online-service integrations: see adif_integrations.h. Its parts: the catalog read and checked, the accounts file read and
+// written, the accounts ADIFLint.ini kept in earlier versions moved, and an account chosen for a lookup or a logbook.
 #include "adif_integrations.h"
 
 #include "adif_json.h"
@@ -167,7 +172,8 @@ bool parseIntegration(const json::Value &e, size_t index, Integration *out, std:
     in.keychainService = required(e, "keychainService", where, &ok, problems);
     if (!in.keychainService.empty() && in.keychainService.rfind("ADIF Lint: ", 0) != 0) problem("keychainService must start with \"ADIF Lint: \"");
     if (const json::Value *legacy = e.get("legacySource")) {
-        if (!legacy->isNumber() || legacy->number < 0 || legacy->number != (double)(int)legacy->number) problem("legacySource must be a whole number >= 0");
+        if (!legacy->isNumber() || legacy->number < 0 || legacy->number != (double)(int)legacy->number)
+            problem("legacySource must be a whole number >= 0");
         else in.legacySource = (int)legacy->number;
     }
     in.checked = required(e, "checked", where, &ok, problems);
@@ -292,7 +298,7 @@ const Catalog &builtinCatalog() {
     return catalog;
 }
 
-// ── Accounts ──
+// MARK: - Accounts
 
 const Account *Config::find(std::string_view integration, std::string_view label) const {
     for (const Account &a : accounts)
@@ -328,7 +334,8 @@ bool parseConfig(std::string_view text, Config *out, std::vector<std::string> *p
     }
     if (!version && problems) problems->push_back("schemaVersion is missing; read as 1");
     for (const auto &[key, value] : root.members)
-        if (key != "$schema" && key != "schemaVersion" && key != "accounts" && problems) problems->push_back("unknown member \"" + key + "\" ignored");
+        if (key != "$schema" && key != "schemaVersion" && key != "accounts" && problems)
+            problems->push_back("unknown member \"" + key + "\" ignored");
     const json::Value *list = root.get("accounts");
     if (!list || !list->isArray()) {
         if (problems) problems->push_back("\"accounts\" must be an array");
@@ -381,7 +388,7 @@ std::string configJson(const Config &config) {
     return out;
 }
 
-// ── Before the accounts file ──
+// MARK: - Accounts kept by earlier versions
 
 Config migrate(const Catalog &catalog, const std::function<std::string(const std::string &key)> &setting,
                const std::function<bool(const Integration &, const std::string &label)> &saved) {
@@ -403,7 +410,8 @@ Config migrate(const Catalog &catalog, const std::function<std::string(const std
         if (number.empty() || number.find_first_not_of("0123456789") != std::string::npos) continue;
         add(catalog.findLegacy(std::atoi(number.c_str())), colon == std::string::npos ? std::string() : token.substr(colon + 1));
     }
-    // Saved before the order was kept: each integration's first account, in their old numbers' order.
+    // Accounts saved without a place in the order (the versions before it was kept): each integration's first, in the
+    // order of their numbers.
     std::vector<const Integration *> numbered;
     for (const Integration &in : catalog.integrations)
         if (in.legacySource >= 0) numbered.push_back(&in);
@@ -427,6 +435,8 @@ Config migrate(const Catalog &catalog, const std::function<std::string(const std
 bool isLegacyKey(std::string_view key) {
     return settings::accounts.spec.owns(key) || settings::lookupDefault.spec.owns(key) || settings::accountOn.spec().owns(key);
 }
+
+// MARK: - Choosing an account
 
 const Account *lookupAccount(const Config &config, const Catalog &catalog, const Usable &usable) {
     for (const Account &a : config.accounts) {

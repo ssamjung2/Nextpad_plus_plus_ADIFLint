@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// CSV import and Cabrillo export: see adif_formats.h. Its parts: a column's field from its heading (with the usual other
+// names), dates and times made ADIF's, the CSV reader and import, and Cabrillo's freq, mo and log.
 #include "adif_formats.h"
 
 #include "adif_contest.h"

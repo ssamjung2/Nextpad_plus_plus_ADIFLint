@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Import from the online services' downloads: see adif_import.h. Its parts: a record's fields, dates and modes; each
+// site's records read; the download's QSOs; matching them to the log; and the new records.
 #include "adif_import.h"
 #include "adif_i18n.h"
 
@@ -329,7 +334,8 @@ std::vector<ImportItem> planImport(std::string_view logText, const DocModel &log
         EnrichOptions opt;
         opt.fields = updateOrder(q.update);
         opt.perQsoData = true;  // the site's data describes this QSO
-        std::string note = q.confirmed ? trf("Confirmed in {site}", {{"site", importSiteName(site)}}) : trf("In {site}", {{"site", importSiteName(site)}});
+        std::string note = q.confirmed ? trf("Confirmed in {site}", {{"site", importSiteName(site)}})
+                                       : trf("In {site}", {{"site", importSiteName(site)}});
         proposeChanges(logText, log, c.group, q.update, opt, note, item.changes);
         item.kind = item.changes.empty() ? ImportItem::Kind::InLog : ImportItem::Kind::Update;
     }

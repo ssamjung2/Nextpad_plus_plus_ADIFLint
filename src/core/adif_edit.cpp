@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Editing a log through its model: see adif_edit.h. Its parts: reformat, lookups, edits, the choices offered for field
+// names and values, and New QSO's rows and records.
 #include "adif_edit.h"
 #include "adif_i18n.h"
 
@@ -37,7 +42,7 @@ const UserFieldInfo *findUserField(const DocModel &m, std::string_view name) {
 
 }  // namespace
 
-// ── Reformat ────────────────────────────────────────────────────────────────
+// MARK: - Reformat
 
 bool canReformat(const LintResult &r) { return r.structuralErrors == 0 && r.fixes.empty(); }
 
@@ -125,7 +130,7 @@ std::string reformat(std::string_view text, const DocModel &m, Layout layout, st
     return out;
 }
 
-// ── Lookups ─────────────────────────────────────────────────────────────────
+// MARK: - Lookups
 
 size_t groupStart(const DocModel &m, const ModelGroup &g) {
     if (g.fieldCount) return m.fields[g.firstField].tagB;
@@ -193,7 +198,7 @@ std::string_view groupValue(std::string_view text, const DocModel &m, const Mode
     return {};
 }
 
-// ── Edits ───────────────────────────────────────────────────────────────────
+// MARK: - Edits
 
 std::string makeSpecifier(std::string_view name, std::string_view value, LengthUnit unit, bool utf8, char indicator) {
     std::string s = "<";
@@ -244,7 +249,7 @@ TextEdit removeField(std::string_view text, const DocModel &m, const ModelGroup 
     return TextEdit{f.tagB, end, std::string()};
 }
 
-// ── Choices ─────────────────────────────────────────────────────────────────
+// MARK: - Choices
 
 std::vector<std::string> fieldNameChoices(const DocModel &m, bool header) {
     std::vector<std::string> out;
@@ -311,7 +316,8 @@ std::vector<std::string> valueChoicesWith(const DocModel &m, std::string_view na
     }
     for (size_t i = 0; i < e->count; ++i) {
         const EnumValue &v = e->values[i];
-        if (valueImportOnly(v) || !inSpecVersion(v.versions) || v.before) continue;  // deprecated, deleted, or not in the version in use
+        // Import-only (deprecated), deleted, or not in the version in use.
+        if (valueImportOnly(v) || !inSpecVersion(v.versions) || v.before) continue;
         if (!scope.empty() && !(v.scope && equalsNoCase(v.scope, scope))) continue;
         out.emplace_back(v.value);
     }
@@ -362,7 +368,7 @@ FieldInfo fieldInfo(const DocModel &m, std::string_view name) {
     return fi;
 }
 
-// ── New QSO ─────────────────────────────────────────────────────────────────
+// MARK: - New QSO
 
 bool isCarriedField(std::string_view name) {
     static const char *const kCarried[] = {"BAND",      "BAND_RX",   "FREQ",       "FREQ_RX",  "MODE",

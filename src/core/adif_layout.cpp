@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What shows where: see adif_layout.h. Its parts: the tree's helpers, JSON written and read, the standard layouts, the
+// questions and changes, regions, the tidy form, windows' frames, versions and reading, saved layouts, the presets, and
+// the settings of earlier versions.
 #include "adif_layout.h"
 
 #include "adif_i18n.h"
@@ -14,6 +20,8 @@
 
 namespace adif::layout {
 namespace {
+
+// MARK: - The tree
 
 bool same(double a, double b) { return std::fabs(a - b) < 1e-9; }
 
@@ -110,6 +118,8 @@ void removeEverywhere(Arrangement &a, std::string_view panel) {
     a.windows.erase(std::string(panel));
 }
 
+// MARK: - Tidying
+
 // Tidy one node: false when nothing of it is left.
 bool tidyNode(Node &n, std::set<std::string> &seen, const std::vector<std::string> &known) {
     if (n.kind == Node::Kind::Stack) {
@@ -155,6 +165,8 @@ bool tidyNode(Node &n, std::set<std::string> &seen, const std::vector<std::strin
     return true;
 }
 
+// MARK: - JSON written and read
+
 std::string quote(std::string_view s) {
     std::string out = "\"";
     for (unsigned char c : s) {
@@ -198,7 +210,8 @@ void writeFrameMap(const std::map<std::string, Frame> &frames, std::string &out)
     out += "{";
     bool first = true;
     for (const auto &[id, f] : frames) {
-        out += (first ? "" : ",") + quote(id) + ":{\"x\":" + number(f.x) + ",\"y\":" + number(f.y) + ",\"w\":" + number(f.w) + ",\"h\":" + number(f.h) + "}";
+        out += (first ? "" : ",") + quote(id) + ":{\"x\":" + number(f.x) + ",\"y\":" + number(f.y) + ",\"w\":" + number(f.w) +
+               ",\"h\":" + number(f.h) + "}";
         first = false;
     }
     out += "}";
@@ -254,9 +267,10 @@ bool readNode(const json::Value &v, Node *out, int depth, std::string *why) {
     return true;
 }
 
-// The built-in layouts, as the console had them: trees of five places ("0" to "4"), and what
-// each place shows to begin with (a dock item: 0 none, 1 Map, 2 Log Table, 3 New QSO, 4 Spots,
-// 5 Static Map, 6 QSO Details).
+// MARK: - The standard layouts
+
+// The standard layouts: trees of five places ("0" to "4"), and what each place shows to begin with (an item number, as
+// earlier versions' layoutItemsV3 keeps it: 0 none, 1 Map, 2 Log Table, 3 New QSO, 4 Spots, 5 Static Map, 6 QSO Details).
 struct LegacyPreset {
     const char *id, *name, *description;
     Node tree;
@@ -307,6 +321,8 @@ Arrangement fill(const Node &tree, const std::array<int, 5> &items) {
 
 }  // namespace
 
+// MARK: - Panels and arrangements
+
 const std::vector<std::string> &knownPanels() {
     static const std::vector<std::string> all = {kMap,  kLogTable,    kNewQso,  kSpots,  kStaticMap, kQsoDetails,
                                                  kAids, kSpotSources, kStation, kClocks, kActivity};  // not kMapAppearance: reserved
@@ -338,7 +354,8 @@ bool operator==(const Node &a, const Node &b) {
 }
 bool operator==(const Frame &a, const Frame &b) { return same(a.x, b.x) && same(a.y, b.y) && same(a.w, b.w) && same(a.h, b.h); }
 bool operator==(const Place &a, const Place &b) {
-    return a.tab == b.tab && a.beside == b.beside && a.tabAt == b.tabAt && a.next == b.next && a.split == b.split && a.before == b.before && same(a.share, b.share);
+    return a.tab == b.tab && a.beside == b.beside && a.tabAt == b.tabAt && a.next == b.next && a.split == b.split &&
+           a.before == b.before && same(a.share, b.share);
 }
 bool operator==(const Arrangement &a, const Arrangement &b) {
     return a.console == b.console && a.windows == b.windows && a.panes == b.panes && a.closed == b.closed && a.frames == b.frames;
@@ -368,6 +385,8 @@ bool paneShown(const Arrangement &a, std::string_view panel, std::string_view pa
     auto q = p->second.find(std::string(pane));
     return q == p->second.end() || q->second;
 }
+
+// MARK: - Changes
 
 Arrangement showInConsole(Arrangement a, std::string_view panel, std::string_view beside) {
     if (inConsole(a, panel)) return tidy(a);
@@ -475,6 +494,8 @@ Arrangement reopenPanel(Arrangement a, std::string_view panel) {
     return showAt(std::move(a), panel, p);
 }
 
+// MARK: - Regions
+
 Arrangement splitBeside(Arrangement a, std::string_view panel, std::string_view target, Side side) {
     if (panel == target || !inConsole(a, target)) return tidy(a);
     removeEverywhere(a, panel);
@@ -573,6 +594,8 @@ Arrangement setPane(Arrangement a, std::string_view panel, std::string_view pane
     return tidy(a);
 }
 
+// MARK: - The tidy form
+
 Arrangement tidy(Arrangement a, const std::vector<std::string> &known) {
     std::set<std::string> seen;
     if (!tidyNode(a.console, seen, known)) a.console = Node();
@@ -589,6 +612,8 @@ Arrangement tidy(Arrangement a, const std::vector<std::string> &known) {
         it = std::find(known.begin(), known.end(), it->first) != known.end() && isFrame(it->second) ? std::next(it) : a.frames.erase(it);
     return a;
 }
+
+// MARK: - Windows' frames
 
 bool isFrame(const Frame &f) {
     for (double v : {f.x, f.y, f.w, f.h})
@@ -630,6 +655,8 @@ Frame fitted(Frame f, double leastW, double leastH, const std::vector<Frame> &sc
     f.y = f.h <= s.h ? std::clamp(f.y, s.y, s.y + s.h - f.h) : s.y + s.h - f.h;
     return f;
 }
+
+// MARK: - Problems, writing and versions
 
 std::vector<std::string> problems(const Arrangement &a, const std::vector<std::string> &known) {
     std::vector<std::string> out;
@@ -691,7 +718,8 @@ std::string write(const Arrangement &a) {
             } else {
                 out += "\"next\":[";
                 for (size_t i = 0; i < p.next.size(); ++i) out += (i ? "," : "") + quote(p.next[i]);
-                out += std::string("],\"split\":") + (p.split == Node::Kind::Column ? "\"column\"" : "\"row\"") + ",\"before\":" + (p.before ? "true" : "false");
+                out += std::string("],\"split\":") + (p.split == Node::Kind::Column ? "\"column\"" : "\"row\"") + ",\"before\":" +
+                       (p.before ? "true" : "false");
                 if (p.share > 0) out += ",\"share\":" + number(p.share);
             }
             out += "}";
@@ -699,7 +727,7 @@ std::string write(const Arrangement &a) {
         }
         out += "}";
     }
-    if (!a.frames.empty()) {  // none kept: the text as it was before there were any
+    if (!a.frames.empty()) {  // none kept: no member, as earlier builds of version 1 wrote it
         out += ",\"frames\":";
         writeFrameMap(a.frames, out);
     }
@@ -768,7 +796,9 @@ std::optional<Arrangement> readCurrent(const json::Value &v, std::string &w) {
                 p.tab = true, p.beside = tab->text, p.tabAt = (size_t)at->number;
             } else {
                 const json::Value *next = c.get("next"), *split = c.get("split"), *before = c.get("before"), *share = c.get("share");
-                if (!next || !next->isArray() || next->stride || !split || !split->isString() || (split->text != "row" && split->text != "column")) continue;
+                if (!next || !next->isArray() || next->stride || !split || !split->isString() ||
+                    (split->text != "row" && split->text != "column"))
+                    continue;
                 for (const json::Value &n : next->items)
                     if (n.isString()) p.next.push_back(n.text);
                 p.split = split->text == "column" ? Node::Kind::Column : Node::Kind::Row;
@@ -809,6 +839,8 @@ std::optional<Arrangement> read(std::string_view text, std::string *why, const V
     if (!json::parse(text, &v, &w, 100'000)) return std::nullopt;
     return readValue(v, w, vs);
 }
+
+// MARK: - Saved layouts
 
 std::string cleanName(std::string_view name) {
     std::string out;
@@ -874,7 +906,8 @@ std::map<std::string, Frame> readFrames(std::string_view text, const Versions &v
 
 std::string writeNamed(const std::vector<Named> &list) {
     std::string out = "{\"v\":" + std::to_string(kVersion) + ",\"layouts\":[";
-    for (size_t i = 0; i < list.size(); ++i) out += std::string(i ? "," : "") + "{\"name\":" + quote(list[i].name) + ",\"layout\":" + write(list[i].arrangement) + "}";
+    for (size_t i = 0; i < list.size(); ++i)
+        out += std::string(i ? "," : "") + "{\"name\":" + quote(list[i].name) + ",\"layout\":" + write(list[i].arrangement) + "}";
     return out + "]}";
 }
 
@@ -919,11 +952,13 @@ std::vector<Named> removeNamed(std::vector<Named> list, std::string_view name) {
     return list;
 }
 
+// MARK: - Presets
+
 const std::vector<Preset> &presets() {
     static const std::vector<Preset> all = [] {
         std::vector<Preset> out;
         for (const LegacyPreset &l : legacyPresets()) out.push_back({l.id, l.name, l.description, fill(l.tree, l.items)});
-        // The operating styles' layouts (OPERATING_STYLES_PLAN.md, Stage 6), by the styles' ids.
+        // The operating styles' layouts (docs/OPERATING_STYLES_PLAN.md), by the styles' ids.
         auto add = [&](const char *id, const char *name, const char *description, Node console) {
             Arrangement a;
             a.console = std::move(console);
@@ -955,6 +990,8 @@ size_t standardIndex(int index) { return (size_t)std::clamp(index, 0, (int)stand
 }  // namespace
 
 const Preset &standardPreset(int index) { return presets()[standardIndex(index)]; }
+
+// MARK: - Settings of earlier versions
 
 Arrangement migrate(const Getter &get) {
     const std::vector<LegacyPreset> &legacy = legacyPresets();
