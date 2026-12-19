@@ -145,6 +145,11 @@ void pota() {
           "hovering a park not worked: %s", labelContaining(mapw.contentView, @"POTA").UTF8String);
     [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(-74.90, 40.80), 0)];
     CHECK(![labelContaining(mapw.contentView, @"US-2003") length], "an inactive park isn't drawn");
+    {  // the guide's picture with the list's Parks: those in view, nearest first
+        NSSegmentedControl *kind = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+        kind.selectedSegment = 2;
+        [kind sendAction:kind.action to:kind.target];
+    }
     pump(0.3);  // the list of parks in view follows the view
     snapshot(mapw, "map-pota");
     showBox(-88.8, 41.7, -87.6, 42.5);

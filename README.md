@@ -83,9 +83,9 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 |---|---|
 | ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable and editable](docs/images/log-table.png) |
 | **Activations & Spots: parks not in your logs in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
-| ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/monitor.png) |
+| ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/sync-activity.png) |
 | **QSO: the lookup fills the fields** | **Uploads & Confirmations, and the Activation Tracker** |
-| ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/new-qso-lookup.png) | ![Uploads & Confirmations listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/qsl-sync.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
+| ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/qso-lookup.png) | ![Uploads & Confirmations listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/uploads-confirmations.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
 | **Interactive Map: worked squares and CQ zones** | **Interactive Map: countries and contacts** |
 | ![Equal Earth world map with worked squares coloured by band and CQ zones numbered](docs/images/map-zones.png) | ![Europe with country outlines and names, and a pin at each contact](docs/images/map-europe.png) |
 | **QSO Details: who, and why it's worth it** | **Clocks: UTC, local time and the cities you choose** |

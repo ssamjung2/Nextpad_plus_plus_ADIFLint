@@ -216,7 +216,7 @@ See [Station profiles and activations](#station-profiles-and-activations).
 4. Control-click the aids for their menu: which scripts show, **Station Facts…** (your name,
    QTH, weather and the rest), how many suggestions, the text size and the look.
 
-![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts written out for K1ABC and KW9D](images/operating-aids.png)
+![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts as steps, the first open and written out for K1ABC and KW9D, and two suggestions for the conversation](images/operating-aids.png)
 
 See [“Elmer” Operating Aids](#elmer-operating-aids).
 
@@ -421,7 +421,7 @@ The QSO panel is for logging contacts one after another. The **New QSO...** butt
 (the command isn't in the menu), as **Start Logging** does. In a window of its own it is an ordinary window: it stays where you left it when you
 switch to another app or start Nextpad++ again, and it minimises to the Dock. Its height follows its rows.
 
-![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and View Contact Details for the rest of what it found](images/new-qso-lookup.png)
+![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and View Contact Details for the rest of what it found](images/qso-lookup.png)
 
 - **Fields:** the window keeps the log's field order, then adds CALL, QSO_DATE, TIME_ON,
   BAND, FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD if the log doesn't have them.
@@ -613,7 +613,7 @@ each step's number, whether it is open and whether it was copied, and after a co
 
 A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
 
-![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH, each with Copy and Dismiss](images/operating-aids-scripts.png)
+![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts as steps, the first ticked and the next open with Station Facts' name and QTH, Copy and Dismiss](images/operating-aids-scripts.png)
 
 The menu's **Scripts** ticks which show for the style and mode, chooses
 the mode (**From New QSO's Mode** or one of the five), and opens **Edit Scripts…** and
@@ -998,7 +998,7 @@ between them and the distance and bearing under it. Both are always in view.
   corner clear of both stations.
 - After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call.
 
-![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/contact-map.png)
+![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/static-map.png)
 
 ### Clocks
 
@@ -1135,7 +1135,7 @@ watches a log file a program adds to. The programs are set up in **Settings → 
 opens that page. It only listens to the programs and sends them nothing, and it takes messages only from
 this Mac unless you switch on **Accept from other computers** there.
 
-![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/monitor.png)
+![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/sync-activity.png)
 
 **Show** lists the applications above the list: **All**, then each application that logs QSOs, with a mark for what it
 is doing (a check in a green circle hearing, an empty blue circle listening, an orange triangle
@@ -1394,7 +1394,7 @@ the top chooses where from:
   in IOTA, count as worked, and show on the Map's Other programs layer where the QSO has a grid.
 - **Refresh** fetches the spots again now.
 
-![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/new-qso-spot.png)
+![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/qso-from-spot.png)
 
 ## Log Table, Summary and Worked Before
 
@@ -2198,7 +2198,7 @@ US only, so elsewhere a location is the finest choice.
 
 ### The list: the QSOs chosen, and what's in view
 
-![The list beside the map: the parks the map shows around northern New Jersey, nearest first, with distance and bearing](images/map-parks.png)
+![The list under the map: the parks the map shows around northern New Jersey, nearest first, with distance and bearing](images/map-parks.png)
 
 The list under the map (its button is at the right of the toolbar) can be made taller or
 shorter by dragging the divider above it. Choose what it lists at its top; each tab says
@@ -2370,7 +2370,7 @@ list's Spots.
 
 ### Space weather and propagation
 
-![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours, and space weather in the toolbar (test data)](images/map-propagation.png)
+![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours (test data)](images/map-propagation.png)
 
 **Space weather**, at the right of the toolbar, shows the solar flux, the planetary K index and
 the A index from NOAA's Space Weather Prediction Center (SWPC, public domain), such as "SFI 101
@@ -2791,7 +2791,7 @@ downloaded from it. Select a service, then **Upload…** (or double-click it) or
 **Download…**, which opens its Import window; **Settings…** opens its account. LoTW, QRZ.com
 Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.
 
-![Uploads & Confirmations: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/qsl-sync.png)
+![Uploads & Confirmations: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/uploads-confirmations.png)
 
 The upload windows (QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League,
 HRDLog.net, HamQTH, eQSL.info, ClubsOTA, Wavelog, DxQSO, QRZCQ) list the QSOs not yet sent, by the ADIF status field, with the ones that can't be sent (no MODE…)
