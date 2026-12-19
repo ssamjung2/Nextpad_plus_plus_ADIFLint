@@ -1,4 +1,7 @@
-// Repeating and one-shot timers (Timers.h): scheduled as the plugin's timers always were, and stopped with their owner.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Repeating and one-shot timers: see Timers.h. Its parts: a timer made, and the shared tick on the second.
 #import "Foundation/Timers.h"
 
 #import "Foundation/MainThread.h"

@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ADIF Lint in the user's language: see L10n.h. Its parts: where the tables are, naming a language, and loading its table.
 #import "Foundation/L10n.h"
 
 #import "Foundation/PluginHost.h"

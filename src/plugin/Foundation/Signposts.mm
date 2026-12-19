@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Signposts: see Signposts.h. Its parts: the logs, an interval's end, and the tests' way to set the timing hook.

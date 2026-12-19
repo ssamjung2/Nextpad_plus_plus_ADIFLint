@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Chores: the plugin's work on a schedule of an hour or more (the local database's upkeep, the weekly look for a newer ADIF

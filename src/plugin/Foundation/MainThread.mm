@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The main-thread rule, asserted: see MainThread.h. Its parts: the failure, and the watch on the registry and the posts. Nothing

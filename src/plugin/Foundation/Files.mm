@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Files read and written whole, and the parts of a path's name: see Files.h.
 #import "Foundation/Files.h"
 #import "Foundation/L10n.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A setting changed: the settings registry's one notification (adif_settings.h tells, this posts), and the plugin's way to observe
@@ -42,14 +43,16 @@ bool changedOf(NSNotification *note, Owner owner);
 /// Observes ADIFSettingChangedNotification for the changes of these declarations only (ui::observe, Foundation/Observe.h: at once on
 /// the posting thread; with an owner, removed with it). The token removes it sooner.
 id observe(std::initializer_list<const Spec *> which, id owner, void (^block)(NSNotification *note));
-/// The same, delivered on the main queue (as ui::observeOnMain), for an observer that was given it.
+/// As observe, but delivered on the main queue (as ui::observeOnMain).
 id observeOnMain(std::initializer_list<const Spec *> which, id owner, void (^block)(NSNotification *note));
 
 /// While one lives, the changes made are posted with `origin` as the notification's object (the innermost's), so an observer can
 /// tell its own changes, or another's, from the rest (Map Display's page names itself: the Map draws what the page changed).
 class From {
   public:
+    /// Makes `origin` the origin of the changes made until this ends.
     explicit From(id origin);
+    /// The origin before this one again.
     ~From();
     From(const From &) = delete;
     From &operator=(const From &) = delete;

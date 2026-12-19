@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A setting changed: see SettingChanged.h. Its parts: the post, reading what a post says, and the observers' filter.

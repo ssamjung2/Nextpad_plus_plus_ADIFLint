@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Text between the plugin and the core: see Strings.h.
 #import "Foundation/Strings.h"
 #include "adif_tools.h"

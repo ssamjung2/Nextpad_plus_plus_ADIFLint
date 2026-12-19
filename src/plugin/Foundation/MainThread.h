@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The main-thread rule, asserted: AppKit, the host's messages, the settings registry, the notifications and their observers, the

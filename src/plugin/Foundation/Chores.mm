@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Chores: see Chores.h. Its parts: the chores kept, a run (from the scheduler's queue to the main thread), and the tests' entries.
@@ -117,7 +118,7 @@ bool scheduled(const char *name) {
 
 }  // namespace chores
 
-#pragma mark - The tests' entries
+#pragma mark - Entries for the tests
 
 // Reached through the runtime (as +[ADIFSignposts setTimingHook:]): no header names them.
 @interface ADIFChores : NSObject

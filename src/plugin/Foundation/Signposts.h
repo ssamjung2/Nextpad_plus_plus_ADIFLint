@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Signposts: os_signpost intervals round what the plugin does that takes time (Settings' window and pages made, a Keychain query,
@@ -29,9 +30,12 @@ extern TimingHook timingHook;
 /// An interval SIGNPOST_INTERVAL began: ended, and told to the timing hook when one is set, at the end of its scope.
 class Interval {
 public:
+    /// Ends the interval in os_signpost (a lambda of the macro's, as os_signpost_interval_end needs the name as a literal).
     using End = void (*)(os_log_t log, os_signpost_id_t id);
+    /// Begun by SIGNPOST_INTERVAL_FOR, never made by hand; the start is read only while the timing hook is set.
     Interval(const char *name, const char *detail, os_log_t log, os_signpost_id_t id, End end)
         : name_(name), detail_(detail ? detail : ""), log_(log), id_(id), end_(end), start_(timingHook ? mach_absolute_time() : 0) {}
+    /// Ends the interval, and tells the timing hook when one is set.
     ~Interval();
     Interval(const Interval &) = delete;
     Interval &operator=(const Interval &) = delete;
@@ -46,7 +50,9 @@ private:
 
 }  // namespace signposts
 
+/// Pastes two tokens: SIGNPOST_JOIN's step, so that __LINE__ is expanded first.
 #define SIGNPOST_JOIN2(a, b) a##b
+/// `a` and `b` (expanded) as one name: each interval's variables are named by their line.
 #define SIGNPOST_JOIN(a, b) SIGNPOST_JOIN2(a, b)
 /// An interval named `literal` (a string literal, as os_signpost's macros need) in `log`, from here to the end of the enclosing
 /// scope; `detail` (a C string, or nullptr) says what it was for, in Instruments and to the timing hook.

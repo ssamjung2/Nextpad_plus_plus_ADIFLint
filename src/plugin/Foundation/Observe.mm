@@ -1,4 +1,7 @@
-// Observing a notification (Observe.h): the observers' one way in, and their removal with an owner.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Observing a notification: see Observe.h. Its parts: an observer's token kept by its owner, and the observers' one way in.
 #import "Foundation/Observe.h"
 
 #import "Foundation/MainThread.h"

@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The network layer: see Network.h. Its parts: the two switches, opening a web page, who is asking (the sessions), the downloads' requests,
+// and the tests' entry.
 #import "Foundation/Network.h"
 #import "Foundation/L10n.h"
 
@@ -48,7 +53,7 @@ BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why)) {
     return [[NSWorkspace sharedWorkspace] openURL:u];
 }
 
-// ── Who is asking ─────────────────────────────────────────────────────────
+#pragma mark - Who is asking
 
 NSString *const ADIFProjectURL = @"https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint";
 
@@ -83,7 +88,7 @@ NSURLSession *ADIFSession(ADIFSessionKind kind) {
     return kind >= ADIFSessionServices && kind <= ADIFSessionOutlines ? sessions[kind] : nil;
 }
 
-// ── Map Detail downloads ──────────────────────────────────────────────────
+#pragma mark - Requests for downloads
 
 namespace {
 
@@ -184,7 +189,9 @@ NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, N
             d = [h readDataOfLength:(NSUInteger)std::min<unsigned long long>(length, size - offset)];
         }
         [h closeFile];
-        NSString *why = d ? nil : etag.length && ![etag isEqualToString:tag] ? T(@"The file changed on the server (HTTP 412).") : @"HTTP 416 (fixture)";
+        NSString *why = d ? nil
+                        : etag.length && ![etag isEqualToString:tag] ? T(@"The file changed on the server (HTTP 412).")
+                                                                    : @"HTTP 416 (fixture)";
         later(^{ done(d, d ? tag : nil, why); });
         return nil;
     }
@@ -200,27 +207,30 @@ NSURLSessionTask *ADIFFetchRange(NSURL *url, uint64_t offset, uint64_t length, N
               NSString *problem = nil;
               if (err) problem = err.code == NSURLErrorCancelled ? T(@"Stopped.") : err.localizedDescription;
               else if (http.statusCode == 412) problem = T(@"The file changed on the server while it was being read (HTTP 412).");
-              else if (http.statusCode != 206) problem = [NSString stringWithFormat:T(@"HTTP %ld from %@ (expected 206 for a range)"), (long)http.statusCode, url.host];
+              else if (http.statusCode != 206)
+                  problem = [NSString stringWithFormat:T(@"HTTP %ld from %@ (expected 206 for a range)"), (long)http.statusCode, url.host];
               else if (data.length != length) {
                   // A range past the end of the file comes back short: fine when it reaches the end
                   // (Content-Range: bytes first-last/total).
                   NSString *range = [http valueForHTTPHeaderField:@"Content-Range"];
                   NSRange slash = [range rangeOfString:@"/" options:NSBackwardsSearch];
-                  unsigned long long total = slash.location != NSNotFound ? strtoull([range substringFromIndex:slash.location + 1].UTF8String, nullptr, 10) : 0;
+                  unsigned long long total =
+                      slash.location != NSNotFound ? strtoull([range substringFromIndex:slash.location + 1].UTF8String, nullptr, 10) : 0;
                   if (data.length > length || offset + data.length != total) problem = T(@"The server sent a different length than asked for.");
               }
-              else if (etag.length && tag.length && ![tag isEqualToString:etag]) problem = T(@"The file changed on the server while it was being read (HTTP 412).");
+              else if (etag.length && tag.length && ![tag isEqualToString:etag])
+                  problem = T(@"The file changed on the server while it was being read (HTTP 412).");
               later(^{ done(problem ? nil : data, problem ? nil : (tag ?: etag), problem); });
           }];
     [task resume];
     return task;
 }
 
-// ── For the tests ─────────────────────────────────────────────────────────
+#pragma mark - The entry for the tests
 
-// One GET through a session to the harness's own server on this Mac (http://127.0.0.1), and to nowhere else: what the server was
-// sent is the harness's to check. `done` on the main queue with the HTTP status (0 when none came, `error` saying why), or -1 when the
-// address isn't the harness's.
+// Reached through the runtime: no header names it. One GET through a session to the harness's own server on this Mac
+// (http://127.0.0.1), and to nowhere else: what the server was sent is the harness's to check. `done` on the main queue with the
+// HTTP status (0 when none came, `error` saying why), or -1 when the address isn't the harness's.
 @interface ADIFNetwork : NSObject
 @end
 

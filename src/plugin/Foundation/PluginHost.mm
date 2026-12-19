@@ -1,5 +1,9 @@
-// The host and Scintilla helpers, ADIFLint.ini read and written through the settings registry (adif_settings.h), and the rest of
-// what PluginHost.h offers that needs only the host (the shell defines the calls that reach the editor, Settings and the panels).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What the plugin's files reach through Foundation: see PluginHost.h. Its parts: the host and Scintilla helpers, ADIFLint.ini read
+// and written through the settings registry (adif_settings.h), and the rest of what PluginHost.h offers that needs only the host
+// (the shell defines the calls that reach the editor, Settings and the panels).
 #import "Foundation/PluginHost.h"
 #import "Foundation/Files.h"
 #import "Foundation/MainThread.h"
@@ -32,7 +36,7 @@ NppData nppData;
 NSString *const ADIFDocumentChangedNotification = @"ADIFDocumentChanged";
 NSString *const ADIFDocumentIsAdiKey = @"adi";
 
-// ── Host and Scintilla helpers ──────────────────────────────────────────────
+#pragma mark - The host and Scintilla helpers
 
 namespace adifhost {
 
@@ -101,8 +105,7 @@ static std::string configPath() {
     return std::string(buf) + "/ADIFLint.ini";
 }
 
-// The ADIF version the checks follow and new logs declare (Settings, Check Log): the newest,
-// unless one is chosen; "file", each log's own ADIF_VER (new logs then declare the newest).
+// The newest unless one is chosen; "file", each log's own ADIF_VER (new logs then declare the newest).
 void applySpecVersion() {
     std::string v = settings::adifVersion.text();
     gFileVersion = v == "file";
@@ -144,7 +147,6 @@ void saveSettings() {
     failing = true;
 }
 
-// Call tips do not wrap, so wrap long messages for readability.
 std::string wrap(const std::string &s, size_t width) {
     std::string out;
     size_t col = 0, i = 0;
@@ -172,7 +174,7 @@ void showTip(NppHandle h, intptr_t pos, const std::string &text) {
 
 }  // namespace adifhost
 
-// ── PluginHost: what the other plugin files use ─────────────────────────────
+#pragma mark - The rest of the calls in PluginHost.h
 
 namespace adifhost {
 std::string documentName() {
@@ -188,7 +190,6 @@ std::string utcNow(const char *format) {
     std::strftime(buf, sizeof buf, format, &utc);
     return buf;
 }
-// "1 record", "3 records", in the language in use: the tables' key is "{n} record|{n} records".
 std::string plural(size_t n, const char *word) {
     return adif::i18n::trp(std::string("{n} ") + word, std::string("{n} ") + word + "s", (long long)n);
 }
@@ -215,8 +216,9 @@ std::vector<std::pair<std::string, std::string>> adifVersionChoices() {
     out.push_back({"", trf("ADIF {version} (the newest)", {{"version", versions[n - 1].name}})});
     out.push_back({"file", tr("Each log's ADIF_VER")});  // short, so that every choice shows whole in Settings' 260 points in every language
     for (size_t i = n - 1; i-- > 0;)
-        out.push_back({versions[i].name, versions[i].date ? trf("ADIF {version} ({date})", {{"version", versions[i].name}, {"date", versions[i].date}})
-                                                         : trf("ADIF {version}", {{"version", versions[i].name}})});
+        out.push_back({versions[i].name, versions[i].date
+                                             ? trf("ADIF {version} ({date})", {{"version", versions[i].name}, {"date", versions[i].date}})
+                                             : trf("ADIF {version}", {{"version", versions[i].name}})});
     return out;
 }
 std::string adifVersionChoice() { return settings::adifVersion.get(); }
