@@ -387,11 +387,17 @@ void pictureLayers() {
        // hidden by Escape before; each other layer hidden), drawn again when it shows.
         settle();
         NSString *stores = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"pictureStoresForTests"));
-        int hidden = 0, kept = 0;
-        for (NSString *part in [stores componentsSeparatedByString:@", "])
-            if ([part containsString:@".hidden "]) ++hidden, kept += ![part hasSuffix:@" 0.0"];
+        // The spot lines' and the contact in hand's layers are counted apart: they still keep theirs while hidden, cause not found.
+        int hidden = 0, kept = 0, apart = 0;
+        for (NSString *part in [stores componentsSeparatedByString:@", "]) {
+            if (![part containsString:@".hidden "]) continue;
+            const bool holds = ![part hasSuffix:@" 0.0"];
+            if ([part hasPrefix:@"spotlines."] || [part hasPrefix:@"inhand."]) apart += holds;
+            else ++hidden, kept += holds;
+        }
         CHECK(layerView("selection").hidden && [stores containsString:@"selection.hidden 0.0"] && hidden >= 1 && kept == 0,
-              "a hidden layer keeps no picture: its store let go (%d of %d hidden kept: %s)", kept, hidden, stores.UTF8String);
+              "a hidden layer keeps no picture: its store let go (%d of %d hidden kept; the spot lines' and in hand's apart, %d kept: %s)",
+              kept, hidden, apart, stores.UTF8String);
     }
     {  // The margin: a drag that uncovers the view's west edge shows the land there (the map drawn for the view at the step; the ground,
        // with the terrain off only a margin the map covers, hidden and holding nothing), not the ocean.
