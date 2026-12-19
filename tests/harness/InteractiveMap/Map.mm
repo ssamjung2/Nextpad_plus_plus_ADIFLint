@@ -667,6 +667,19 @@ void opening() {
               back, again, badge.hidden);
         click(fn31);
     }
+    {  // the row's own menu: Zoom to It zooms to the QSO, where a double-click goes to its record
+        [qsoList selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        NSMenu *rowMenu = qsoList.menu;
+        [rowMenu.delegate menuNeedsUpdate:rowMenu];
+        NSInteger zoomItem = [rowMenu indexOfItemWithTitle:@"Zoom to It"];
+        const std::string zoomWas = zoomShown();
+        H.pos = 0;
+        if (zoomItem >= 0) [rowMenu performActionForItemAtIndex:zoomItem];
+        pump(0.2);
+        CHECK(zoomItem >= 0 && H.pos == 0 && std::atof(zoomShown().c_str()) > std::atof(zoomWas.c_str()),
+              "Zoom to It on a QSO's row zooms to it (%s to %s) and stays on the map (record at %ld)", zoomWas.c_str(), zoomShown().c_str(),
+              (long)H.pos);
+    }
     [findButton(mapw.contentView, @"World") performClick:nil];
     [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(12.43, 41.90), 0)];  // 1A's centre in the test country file
     CHECK([labelContaining(mapw.contentView, @"DXCC 246") containsString:@"(DXCC 246): 1 QSO, confirmed (1A0C)"],
