@@ -2124,9 +2124,9 @@ On the globe:
   kilometre is some 30 points across, and on the globe out to 0.25×, the whole Earth small in
   the window (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
-  View to This**, and **Forget Home View** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
+  View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
-  **Region**, in the sidebar's Map section, zooms to a continent (Africa, Antarctica, Asia,
+  **Region**, in the sidebar's Map card, zooms to a continent (Africa, Antarctica, Asia,
   Europe, North America, Oceania, South America; the globe turns to face it). Fit Log,
   Region and the zoom buttons work on the part of the map the zoom buttons leave clear.
 - The **distance scale** at the bottom left measures across the middle of the map, in
@@ -2178,8 +2178,8 @@ dimmed while it is closed or has nothing for them to act on.
 ### POTA parks in: fewer parks
 
 POTA has tens of thousands of parks, and a map of several states is crowded with them.
-**POTA parks in** (under Programs in **More Filters…**, in the toolbar) chooses where the parks you haven't worked show, on the map
-and in the list beside it; the parks you worked always show. Its button names the places
+**POTA parks in** (under Programs in **More Filters…**, under the toolbar) chooses where the parks you haven't worked show, on the map
+and in the list under it; the parks you worked always show. Its button names the places
 chosen ("US-IL…", "US-NJ, 1 county…", "everywhere…"); click it to change them:
 
 - **Locations**: POTA's locations, as it names them: US states (`US-IL`), Canadian provinces
@@ -2187,7 +2187,7 @@ chosen ("US-IL…", "US-NJ, 1 county…", "everywhere…"); click it to change t
   letters for the choices. With none, the parks show everywhere.
 - **US counties** (`IL,Cook; IL,DuPage`): within a US state, only these counties' parks (by
   the county outline the park's place is in). A state with no county chosen keeps all its
-  parks. The choices offered are the chosen states' counties.
+  parks. The choices offered are the chosen states' counties (every state's when none is chosen).
 - **Your Station's (US-IL)** goes back to the location your station is in (Settings → Your
   Station's grid: its US state, else the location of the nearest park), and follows your
   grid if it changes. **Everywhere** shows every park.
@@ -2214,21 +2214,21 @@ how many it has, as the filters leave them:
 - **Parks**: the POTA parks the map marks (with Worked, the parks you worked; with All,
   the others too, as POTA parks in and More Filters let them show), in their colours on the map.
 - **Spots** (while the Spots layer shows): the stations spotted in view, in their colours
-  (POTA's tree for a POTA activator), the most wanted first (**Why it matters**: a new DXCC,
-  then a new band, mode or park). Choosing one chooses the spot, as a click on it does.
+  (POTA's tree for a POTA activator), the best opportunities first (**Why it matters**, in
+  Chasing's order; in POTA, the stations you watch, then the parks you haven't hunted, then the
+  other activators). Choosing one chooses the spot, as a click on it does.
 - **Recent**: the log's QSOs, as the filters keep them, the newest first. Choosing one finds
   it on the map; double-clicking goes to it in the log.
 - **Issues**: Check Log's errors and warnings in the QSOs shown, a row each, with the
   record, call, date, kind, field and problem. Choosing one finds its QSO on the map;
-  double-clicking goes to the problem in the log (right-click: **Go to Problem**, **View
-  QSO**).
+  double-clicking goes to the problem in the log.
 - **DXCC**: DXCC Progress, the entities worked, with their QSOs, bands worked and confirmed,
   and a column for each band from 160m to 6m and for CW, phone and data: **●** confirmed,
   **○** worked. Sort by name, most bands, most or fewest confirmed, most QSOs or nearest.
   Choosing one shows the entity on the map.
 
 The lists in view show each row's distance and bearing (degrees from true north, a beam
-heading), nearest first at first.
+heading); Contacts and Parks are nearest first at first.
 
 - **Search** (over the table) keeps the rows with what you type in any column shown, or in
   the call, reference, name, park, country or grid: a call, `US-2`, `state park`. Under the
@@ -2246,19 +2246,26 @@ heading), nearest first at first.
   title to move its column, its edge to size it. **Reset Columns** goes back to the list's own.
 - **Sort**: the **Sort** menu over the table has the orders that matter for the list (for
   spots **Best opportunity** first, then newest, nearest, strongest signal, band, call; for
-  QSOs newest, oldest, call, band, nearest, log order), or click any column's title (again
+  QSOs newest, oldest, call, band, nearest, log order; for parks nearest, reference, name; for
+  Issues log order, errors first, field, call), or click any column's title (again
   for the other way round). The pager under the table says which rows show ("Showing 1–50
   of 212").
-- **Right-click** a row for its own menu: **New QSO** for a spot, **View QSO** for a QSO,
-  **Center** and **Zoom to It**.
+- **Right-click** a row for its own menu: **New QSO** for a spot; **View QSO** for a QSO;
+  **Go to Problem** and **View QSO** for a problem; **Center** and **Zoom to It** for a row the
+  map can choose: a spot, a park, a DXCC entity, or a QSO in Contacts, Recent or Issues that has
+  a place on the map (**Zoom to It** always zooms). A row in Selected is chosen on the map
+  already, so it has neither. **Watch** or **Stop Watching**, with the call, park or entity
+  ("Watch K1ABC"), is there for a spot, a park, an entity, or a contact made with one call.
 - **Pages**: the list shows 25 to 500 rows a page (**50 a page** at first); the arrows go to
   the previous and next pages, and the line between them says which rows these are.
 - **Nearest to** chooses where distances are measured from: **Your station** (Settings →
   Your Station's grid, else the log's most used MY_GRIDSQUARE), **Map centre**, or a **Grid
   square** you type (4, 6 or 8 characters). **mi** and **km** choose the units.
 - **Click** a row to choose it on the map (as if you clicked it there: it shows in the
-  selected panel); clicking something on the map chooses its row. **Double-click** zooms
-  right in to it: a park's outline, where downloaded, a QSO's square, or a little round it.
+  selected panel); clicking something on the map chooses its row. **Double-click** a QSO in
+  Selected or Recent to go to its record in the log, or a problem in Issues to go to its place in
+  the log; any other row is zoomed right in to: a park's outline, where downloaded, a square,
+  or a little round it.
 
 The lists change as you move and zoom the map, and as spots come. Each list's columns, sort
 and page size are remembered.
@@ -2284,12 +2291,14 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   frequencies.
 
   The **Name** is the NAME of your latest QSO with the call. A call not in your log is looked
-  up in the callbook the QSO panel uses (**Look up**: QRZ.com or HamQTH, with its account in
-  Settings), once per call while the Map is open: the panel says "asking QRZ.com..." and fills
-  in when it answers. With **Look up** off or on country data, or in Offline Mode, nothing is
-  asked and the Name says "not in your log".
-- **Why it's interesting**, for a spot: a new DXCC entity, a band or mode new for the
-  entity, a park you haven't worked; whether the station uses LoTW (with the LoTW users list
+  up in the callbook the QSO panel uses (**Look up**: QRZ.com or HamQTH), as its account that is
+  switched on and usable in Settings, once per call while the Map is open: the panel says
+  "asking QRZ.com…" and fills in when it answers ("not in your log or QRZ.com" when the callbook
+  doesn't have it). With **Look up** off or on country data, with no usable account for the
+  callbook, or in Offline Mode, nothing is asked and the Name says "not in your log".
+- **Why it's interesting**, for a spot: on your watch list; a new DXCC entity, a band or mode
+  new for the entity (or the entity worked, or confirmed, on the band); a park you haven't
+  worked; whether the station uses LoTW (with the LoTW users list
   on, in Settings); how many of the stations that heard it are within 1,500 km of you; and
   your QSOs with the call (on which bands, since when, confirmed or not). A reason with an
   arrow shows more: a new DXCC or a new park its Quick View; a band or mode the entity's
@@ -2303,22 +2312,29 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   map at the zoom it has. With one QSO chosen, **View QSO** goes to its record in the log.
   **Watch** puts the station's call (or the park's or IOTA group's reference, or the DXCC
   entity) on [your watch list](#the-watch-list); it says **Watching** while it is on it.
-  The **×** at the panel's top right hides it (the toolbar's button shows it again).
+  **Next Opportunity**, while there are opportunities, chooses the next one on the map
+  (**⌥⌘G**). The **×** in the Selected card's heading hides the panel (the toolbar's button
+  shows it again).
 - Its description, and for a station its **DXCC entity in your log**: each band from 160m
   to 6m (and any other you worked it on) green when confirmed, orange when only worked, grey
   when not yet; the same for CW, phone and data; and your QSOs with the call.
+
+The panel is a column of cards: **Selected** (what you clicked), **Situation** and **Awards**.
+Each opens and closes from its heading. Drag a card by the grip at the right of its heading
+(it shows while the pointer is there) to move it, or right-click the heading: **Move Up**,
+**Move Down**, **Move to Top**, **Move to Bottom** and **Reset Card Order**. With the heading
+focused, Option-Up Arrow and Option-Down Arrow move it too.
 
 **Situation** keeps watch under it:
 
 - **The log at a glance**: grid squares, DXCC entities, US states and POTA parks, worked and
   confirmed (a click on a name shows that layer in History); today's QSOs; the QSOs without
-  a grid. Its tooltip has the whole summary.
-- **Wanted now**: the spots you most need, as links: a new DXCC first, then a new band or
-  mode for an entity, then a new park; the newest first among them. Click one to choose that
-  spot on the map (and in the list).
-- **On the air** (in History, with spots on): the busiest bands, by stations spotted; and
-  **the sun at your station**: how high it is, when it next rises or sets, and when the grey
-  line is over you.
+  a grid. The tooltip on Today and No grid has the whole summary.
+- **Wanted now**: the best of Chasing's opportunities (see [Operating styles](#operating-styles)),
+  up to six, as links. Click one to choose that spot on the map (and in the list).
+- **On the air** (in History, with spots on): the busiest bands, by stations spotted. With
+  your grid set, **the sun at your station**: how high it is, when it next rises or sets, and
+  when the grey line is over you.
 
 **Awards**, a card of its own under Situation (in History, with a log in the Map), shows how far
 the log, as the filters keep it, is toward awards whose rules were read from their sponsors on
@@ -2332,13 +2348,13 @@ the log, as the filters keep it, is toward awards whose rules were read from the
 - **VUCC 6m** and **VUCC 2m**, with QSOs on those bands: 100 grid squares, by LoTW or a QSL
   card (ARRL).
 - Counts without a goal: **US counties** worked, of 3,077 (MARAC's USA-CA award counts worked
-  counties on its honor system); **Continents** with a confirmed QSO, of 6; **IOTA groups**
+  counties on its honour system); **Continents** with a confirmed QSO, of 6; **IOTA groups**
   confirmed, with IOTA's list downloaded; **POTA parks hunted**.
 
 A name shows its layer in History. The sponsors' rules have more (dates, bands, where you
 operated from): check them before you apply.
 
-**Band conditions** (in Live, closed with its triangle) tells how the bands are doing, from
+**Band conditions** (in Live, closed and opened with its chevron) tells how the bands are doing, from
 the spots the Spots filters keep. It compares every band, so it ignores the band filter, and
 says so while that is on ("Band conditions: every band, 20m in focus"). A line for the band in focus (the band filter's, else the
 chosen spot's, else the one most heard near you), such as "20m: 23 stations spotted (EU 12, NA
@@ -2382,7 +2398,7 @@ In the sidebar's **Sun and propagation**:
   some beacons can be off the air: see [ncdxf.org/beacon](https://www.ncdxf.org/beacon/) for
   their status.
 
-**Heat map**, in the Spots section (Live), shows the spots the filters keep as warmth: where many
+**Heat map**, in the sidebar's Spots card (Live), shows the spots the filters keep as warmth: where many
 stations are spotted now, the map is warmer, so a band's openings show at a glance.
 
 ### The watch list
@@ -2391,7 +2407,7 @@ Put on it the stations you want to know are on the air: calls, references (a POT
 as US-1234, an IOTA group such as EU-005, any program's) and DXCC entities. A call matches
 with or without a prefix or suffix (VE3/K1ABC/P is K1ABC). Add one with **Watch** in the
 selected panel or **Watch** in a row's right-click menu, or edit the whole list with **Watch
-List…** in the Spots section (the entities' names are completed as you type). When one is
+List…** in the sidebar's Spots card (the entities' names are completed as you type). When one is
 spotted:
 
 - it shows in Live's **My watch list** Quick View, with the others;
@@ -2413,7 +2429,7 @@ notifications.
 For the places you choose, the Map can show OpenStreetMap's detail when you zoom in:
 streets and roads with their names, buildings, parks and other land use, water, rail, and
 the names of towns and neighbourhoods. Download a region in **Settings → Reference Data**: press
-**Manage...** on **Offline map regions**, then:
+**Manage…** on **Offline map regions** (under **Map detail**), then:
 
 1. Choose the region: **The area shown on the Map** (open the Map and show it first), a US
    state, or a country.
@@ -2427,7 +2443,8 @@ the names of towns and neighbourhoods. Download a region in **Settings → Refer
 3. **Check Size** reads the newest build's index for that region (for a city, under a
    megabyte) and says what the download would take: about 12 MB for 25 by 17 km around
    Madison, Wisconsin, with streets and buildings, hundreds of megabytes for a state. A region too large for
-   that much detail is refused; choose less detail or a smaller region.
+   that much detail is refused; choose less detail or a smaller region. If Protomaps hasn't answered
+   within two minutes, it stops and says so: try again later.
 4. **Download** fetches it. While it checks or downloads, the row's button is **Stop**, which ends it,
    keeping nothing.
 
@@ -2435,7 +2452,7 @@ The Map draws the detail over its own maps, wherever a downloaded region has it,
 100× zoom in (in a window of the usual size), and zooms in up to 16,384× there (elsewhere up to 1,024×). It follows the
 palette, Night (red) included, and the credit "© OpenStreetMap contributors" shows in the
 corner whenever the detail does, in an exported PNG too. Each region you have is a card in
-**Settings → Reference Data** (under **Manage...**), marked **Installed**, with its detail level and its size, and **Remove**;
+**Settings → Reference Data** (under **Manage…**), marked **Installed**, with its detail level and its size, and **Remove**;
 downloading the same region again replaces it.
 
 Where it comes from: the regions are cut from [Protomaps](https://protomaps.com)' daily
@@ -2450,9 +2467,9 @@ your own use; if you pass them on, the licence goes with them.
 
 ### Map Display and export
 
-**Map Display** is a page of Settings, after **Map** (it was Map Appearance, a panel of its own, and before that
-the Style Options card in the selected panel): the Map's **More** menu's **Map Display…** opens Settings at
-it, wherever the Map is, and **Settings… → Map Display** does too. Its settings are in
+**Map Display** is a page of Settings, under **Data & Display**. **Map Display…** in the Map's **More** menu (in its own
+window) opens Settings at it; in the Operating Console the Map's frame has **⋯ → Interactive Map Settings…**; **Interactive
+Map → Map Display…** in the ADIF Lint menu does it wherever the Map is; and **Settings...** → **Map Display** does too. Its settings are in
 groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
 for the lines); each choice is a menu at the right of its name, or a switch for what is on or off. A choice that
 can't be used now is dimmed, and the line under its name says why: Contact paths or Show Spots off in the Map's
@@ -2477,23 +2494,29 @@ back, and the Map's toolbar as it came (the layers stay as they are).
   far side. They are for looks: the true path, and the beam heading, is the straight line
   you get with it off. The spotters' lines, and the path to the spot chosen, arch the same
   way (with Spots showing, the setting is there without Contact paths).
-- **POTA parks**: **Parks with an outline**: a badge on the outline, or the outline alone
-  once it is big enough to see (only with outlines downloaded; see [Overlays](#overlays)).
+- **POTA parks**: **Parks with an outline**: **Badge and outline**, or **Outline only** (the
+  outline and the park's label once it is big enough to see; zoomed further out, the badge
+  again), only with outlines downloaded; see [Overlays](#overlays).
 - **Spots** (while the Spots layer shows): **Spotters** hidden, faint grey, as markers, or
-  as markers with their calls (which give way to every other label); **Lines** from the
-  spotters (Spotter lines) in the band's colour, faint in it, or faint grey (the spot
-  under the pointer always shows its lines in its band's colour); what the spot labels show
-  under each call: **Mode**, **Frequency**, **Time since spotted** and **Signal report**;
-  and **Fade older spots**.
+  as markers with their calls (which give way to every other label); **Lines** (with **Lines
+  from the spotters** ticked in the sidebar's Spots card) in the spot's colour, faint in it, or
+  faint grey (the spot under the pointer always shows its lines in its own colour); what the
+  spot labels show under each call (**Labels show**): **Mode**, **Frequency**, **Time since
+  spotted**, **Last heard** (the time, UTC) and **Signal report**; **Fade older spots** (on at
+  first: spots older than 10 minutes fainter, down to half at the Spots filter's age); and
+  **Show the spot rate** (the spots a minute, and the last five minutes' average, in the map's
+  top right corner).
 - **On the map**: **Reference layers** (strong, subtle or faint: how strongly the grid, the
   overlays' lines and names and the distance rings show, so your QSOs, parks and spots stand
   out from them; subtle at first); **Country flags** (on at first: a flag before each DXCC entity's name and station, see
   below); **Spotlight what's chosen** (while something is clicked,
   the rest of the map dims, the chosen marker, square, area, outline or box left clear; what
   you click gets a ring in your Mac's accent colour either way); the **Legend** (off, top
-  right or bottom left); **Map text** (standard or large: labels, legend, tags and the
-  information box); and **Distance rings** from your grid, 2,500 km apart for the whole
-  world, closer as you zoom in, with bearings every 30° when the globe is centred on home.
+  right, bottom left, top left or bottom right; drag it to another corner), and its **Legend
+  layout** (a column in its corner, or a band across the map's top or bottom edge); **Map text**
+  (standard or large: labels, legend, tags and the information box); and **Distance rings from
+  my grid**, 2,500 km apart for the whole world, closer as you zoom in, with bearings every 30°
+  when the globe is centred on home.
 - **Worked areas** also has **Hatch what isn't confirmed** (diagonal lines across the worked
   squares, countries and areas not yet confirmed, so confirmation shows without colour).
 - **Sun**: **Day and night**, **Grey line** (the same as the sidebar's boxes), and **Sun at**
@@ -2526,7 +2549,8 @@ Spratly Islands and Scarborough Reef (disputed), the Sovereign Military Order of
 deleted entities have none. The flags are shown only: sorting and the list's search use the
 names.
 
-**Export PNG…** (in the Map's **More**) saves the map as it is shown, legend included, at twice the screen's size;
+**Export PNG…** (in the Map's **More**, its frame's **⋯** in the console, and **Interactive Map** in the ADIF Lint menu) saves
+the map as it is shown, legend included, at twice the screen's size;
 the panel slides down from the Map's window, or the console's when the Map is in it.
 
 ## Activations: POTA, WWFF and SOTA
