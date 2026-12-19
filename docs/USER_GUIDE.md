@@ -1,44 +1,46 @@
 # ADIF Lint user guide
 
 ADIF Lint checks and repairs amateur-radio logs in ADIF 3.1.8 ADI format in Nextpad++ on
-macOS, and adds logging, activations, spots, a map and QSL sync around them. This guide
+macOS, and adds logging, activations, spots, a map, uploads and confirmations around them. This guide
 describes every window and option; the [README](../README.md) covers installing.
 
 Every command is on the **Plugins → ADIF Lint** menu, grouped under **Logging & Operating**
-(Start Logging, Start Activation, Start Contest), **Map & Spots** (Map & Explorer, Live
-Map, Spots & Hunting), **Validate & Repair**, **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze**,
-**QSL & Integrations** and **Help & About** (Settings, then About). The switches the old Preferences & Appearance
-submenu held are in Settings: **Record Panel** and **Check ADI files while typing** under Editor, **Offline Mode** and
-**Night Mode** under General.
+(Start Logging, Start Activation..., Start Contest..., and the **Console Layout Options** and **Panels** submenus),
+**Map & Spots** (Map & Explorer..., Live Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
+commands), **Validate & Repair** (Check Log..., Next Problem, Previous Problem, Fix Field Lengths), the submenus
+**Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze** and **QSL & Integrations**, and **Help & About**
+(Settings..., then About ADIF Lint...). Four switches are in Settings, not in the menu: **Check .adi files while typing
+(problem marks)** and **Record Panel** under Editor, **Offline Mode** and **Night Mode** under General. Nextpad++'s
+Shortcut Mapper can give each of them a key.
 **Reformat Log**, under Edit & Transform, opens the two layout commands in a submenu. New QSO, Log
-Table, Check Log and Spots also have toolbar buttons; New QSO is not in the menu (Start Logging and
-its toolbar button open it). **Import…**,
-**Export…** and **Enrich Log…** open the window you used last, and the pop-up at the top of
-each switches to the others; **Uploads & Confirmations…** (it was QSL Sync…) opens each upload window. Every change a command
+Table, Check Log and Spots also have buttons on Nextpad++'s toolbar; New QSO is not in the menu (Start Logging and
+its toolbar button open it). **Import...** and **Export...** open the window you used last, and the pop-up menu at the
+top of each switches to the others; **Enrich Log...** opens on the source you used last; **Uploads & Confirmations...**
+lists the services and opens each one's upload window. Every change a command
 makes to your log is one undo step, and nothing is saved to disk until you save the file.
 
 The windows the commands open (Check Log, Bulk Edit, Import, Export, Enrich Log and the rest) are normal windows: they
-go behind Nextpad++'s window when you click there and come in front when you click them, minimize to the Dock, and
+go behind Nextpad++'s window when you click there and come in front when you click them, minimise to the Dock, and
 show in Mission Control and when you cycle windows with ⌘`. Each opens where you left it, at the size you left it, also
 after you start Nextpad++ again (the first time, in the middle of the screen). If its display is gone, it opens on the
 one you have. With Nextpad++, the Operating Console or the Map full
 screen, these windows, Clocks and the panels' own windows open on its space. A file to open or save is chosen in a
-panel that slides down from the window you asked in, so only that window waits; **Open Log…** and **Save Log As…**,
-which have no window of their own, show theirs on its own.
+sheet, a panel that slides down from the window you asked in, so only that window waits; **Open Log...** and
+**Save Log As...**, which have no window of their own, show theirs on its own.
 
 **Getting started** (ten minutes)
 
 1. Open an `.adi` file in Nextpad++: problems are marked as you type
    ([Checking and repairing a log](#checking-and-repairing-a-log)).
-2. **Check Log…** lists every problem with its repair; tick the ones to make and press **Repair
+2. **Check Log...** lists every problem with its repair; tick the ones to make and press **Repair
    Ticked**.
    **Fix Field Lengths** corrects the ADIF data lengths in one go.
-3. **Settings…** → **Your Station**: your callsign and grid square. The lookup, the map, the
+3. **Settings...** → **Station & Profiles** → **Your Station**: your callsign and grid square. The lookup, the map, the
    distances and Only DX all start from them ([Settings](#settings)).
 4. **Start Logging** opens the Operating Console; log a contact in the QSO panel and press Return
    ([Log a contact](#log-a-contact)).
-5. **Map & Explorer…** shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
-6. **Uploads & Confirmations…** uploads your QSOs and downloads confirmations
+5. **Map & Explorer...** shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
+6. **Uploads & Confirmations...** uploads your QSOs and downloads confirmations
    ([Uploading and confirmations](#uploading-and-confirmations)).
 
 The [Step by step](#step-by-step) chapter walks through the common tasks; the chapters after it
@@ -75,8 +77,9 @@ describe every window and option.
 - [Importing and exporting](#importing-and-exporting)
 - [Importing from LoTW, QRZ.com Logbook and eQSL](#importing-from-lotw-qrzcom-logbook-and-eqsl)
 - [Uploading and confirmations](#uploading-and-confirmations)
+- [Awards](#awards)
 - [Enrich](#enrich)
-- [Settings](#settings): [offline mode](#offline-mode), [language](#language)
+- [Settings](#settings): [offline mode](#offline-mode), [night mode](#night-mode), [language](#language)
 - [Command line](#command-line)
 - [Limits](#limits)
 
@@ -89,13 +92,13 @@ Each walkthrough is a task from start to finish, with links to where its windows
 ### Log a contact
 
 1. Open your log (or a new, empty `.adi` file) and choose **Start Logging**. The Operating
-   Console opens: the Map over the Log Table, the QSO panel beside them.
+   Console opens in its **Map + Log** layout: the Map over the Log Table, the QSO panel beside them.
 2. In the QSO panel, type the call. **Look up** (country data at first, or QRZ.com or HamQTH with an
-   account) fills what it can: the country, zones and continent, and from a callbook the name,
-   QTH and grid.
+   account that is switched on in Settings) fills what it can: the country, zones and continent, and from a callbook
+   the name, QTH and grid.
 3. Check **QSO Details** for who it is and why the contact is worth having: a new DXCC, band or
-   mode, a park you haven't hunted, a duplicate. No QSO Details in the console? The QSO panel's **Show in
-   QSO Details** opens it.
+   mode, a park you haven't hunted, a duplicate. No QSO Details in the console? The QSO panel's **View Contact
+   Details** opens it.
 4. Fill in the band (or frequency), mode and reports. QSO_DATE and TIME_ON are the current UTC
    time when you log, unless you untick **Use the current UTC date and time when logging** (for a
    paper log).
@@ -106,8 +109,8 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 
 ### Arrange the Operating Console your way
 
-1. Choose a starting layout in **Console Layout Options**: say *Map over the log, QSO on the
-   right*.
+1. Choose a starting layout in **Console Layout Options**: say **Map + Log** (the Map over the log, the QSO panel on
+   the right).
 2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
    Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
 3. Move frames by dragging their headers: onto another frame's **edge** to go beside it on that
@@ -128,8 +131,8 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
    DXCC entities and bands you need first (**Needed on its band**), plain DX spots only, and the
    grey line.
 2. DX Chase shows **only DX**: stations in your own country are left out (the tag **Only DX**
-   under the toolbar says so; click it to see them all again). Your country is the one your grid
-   is in.
+   under the toolbar says so; click it to see them all again). Your country is the DXCC entity your grid
+   is in, or your callsign's when Your Station has no grid.
 3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
    chosen on the map with why it's worth working; **⌥⇧⌘G** steps back.
 4. Choose a spot to see its information in the order you work it: what to tune, why, its park,
@@ -151,18 +154,18 @@ See [Operating styles](#operating-styles) and [Spots on the map](#spots-on-the-m
    fresh the spot is, and the spotter's comment.
 4. **New QSO** copies the activator, frequency, mode and park (POTA_REF, SIG and SIG_INFO) into
    the QSO panel; the lookup says whether the park is new to you.
-5. **Spots & Hunting…** lists the same activators as a table, with NEW for parks you haven't
-   hunted.
+5. **Spots & Hunting...** lists the same activators as a table in the **Activations & Spots** panel, with NEW for parks
+   you haven't hunted.
 
 See [Spots](#spots) and [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota).
 
 ### Activate a park
 
-1. Choose **Start Activation…**: the **Program** (POTA, WWFF or SOTA) and its **References** (for
+1. Choose **Start Activation...**: the **Program** (POTA, WWFF or SOTA) and its **References** (for
    POTA, type part of a park's name and choose it; two parks make a two-fer), the **Station**
-   (Your Station or a profile), and where to **Log to** (a new file named as the program asks).
+   (Your Station or a profile), and where to **Log to** (a new file named as the program asks, or the log that's open).
 2. Press **Start**: the activation's log opens with its fields ready (MY_SIG, MY_SIG_INFO and the
-   program's reference on every QSO), in the console's activation layout, the QSO panel the whole
+   program's reference on every QSO), in the console's **POTA Activation** layout, the QSO panel the whole
    height on the left.
 3. Log as usual. The QSO panel's top line counts toward the activation ("US-7929 today: 8 of 10").
 4. **Finish…** ends it, checks the log and exports it for the program; for POTA, **Open pota.app
@@ -190,11 +193,12 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### Keep time in several places
 
-1. Show the **Clocks** panel (Panels, or its button in the console's or the Map's toolbar): UTC and your local time.
+1. Show the **Clocks** panel (**Panels** → **Show Clocks**, its button in the console's toolbar, or **More** →
+   **Panels** in the Map's own window): UTC and your local time.
 2. Control-click between the clocks: **Add Clock** adds a city's (Chicago, London, Tokyo…) or any
    time zone by region.
 3. Drag a clock to where you want it among the others.
-4. Control-click a clock to make it analog, change its colour, size or format, or remove it.
+4. Control-click a clock to make it **Analog**, change its colour, size or format, or remove it.
 5. Put the clocks where you look: in the console, the QSO panel's **⋯ → Split Down ▸ Clocks**.
 
 ### Use “Elmer” Operating Aids in a ragchew
