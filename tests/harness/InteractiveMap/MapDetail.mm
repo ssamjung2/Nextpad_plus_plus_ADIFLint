@@ -61,6 +61,7 @@ void mapDetail() {
         CHECK([[NSFileManager defaultManager] fileExistsAtPath:kept] && labelContaining(regionCards, @"Wisconsin") != nil &&
                   labelContaining(regionCards, @"Detailed: streets and buildings") != nil,
               "the region kept in the settings folder's maps (a card in Map Detail)");
+        CHECK(setw, "Settings opens, at Map Detail");  // the block below runs only if it did: its checks fail, not pass by not running
         if (setw) {
             openSettingsGroup(setw, @"settings.mapdetail");
             [section scrollRectToVisible:section.bounds];
