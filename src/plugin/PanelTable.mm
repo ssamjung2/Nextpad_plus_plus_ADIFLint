@@ -48,7 +48,7 @@ namespace panels {
 
 const std::vector<Spec> &all() {
     // Each least size keeps its frame large enough to use; longer content scrolls inside its frame. Its own window's least size is
-    // what its content needs there (the Map's and the Static Map's are set by their modules). Each panel with settings of its own
+    // what its content needs there (the Map's is set by its module, as it follows its panes). Each panel with settings of its own
     // names Settings' page for them (its frame's "{Panel} Settings..."): QSO, Station & Profiles; the Map, Map Display; Activations &
     // Spots, Spot Sources; Sync Activity, Sync. The others have none (“Elmer” Operating Aids' own settings have no page).
     static const Spec table[] = {
@@ -67,7 +67,7 @@ const std::vector<Spec> &all() {
          {400, 220}, NSZeroSize, {520, 320}, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false},
         {adif::layout::kStaticMap, N(@"Static Map"), @"mappin.and.ellipse",
          N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), 3, true,
-         {240, 200}, NSZeroSize, NSZeroSize, staticmap::shown, staticmap::open, closeStaticMap, nil, nullptr, false},
+         {240, 200}, NSZeroSize, {240, 160}, staticmap::shown, staticmap::open, closeStaticMap, nil, nullptr, false},
         {adif::layout::kQsoDetails, N(@"QSO Details"), @"person.text.rectangle",
          N(@"QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)"),
          3, true,

@@ -1,7 +1,6 @@
 // The Static Map panel: see StaticMap.h.
 #import "Panels/StaticMap/StaticMap.h"
 
-#import "Foundation/Observe.h"
 #import "Panels/StaticMap/StaticMapView.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
@@ -20,11 +19,8 @@ void open() {
         NSWindow<ADIFWindowHost> *window =
             windowing::makeHost(adif::layout::kStaticMap, windowing::HostKind::Panel, NSMakeRect(0, 0, 360, 250),
                                 NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable, nil, nil);
-        window.contentMinSize = NSMakeSize(240, 160);
         gStaticMapView = [[ADIFStaticMapView alloc] initWithFrame:NSMakeRect(0, 0, 360, 250)];
         gStaticMapHost = windowing::hostContent(window, gStaticMapView);  // in this window or a console frame; titled by its entry
-        ui::observe(NSWindowWillCloseNotification, window, nil,  // its window closed: the Map's button follows
-                    ^(NSNotification *) { ADIFPanelShownChanged(); });
     }
     [gStaticMapView setNeedsDisplay:YES];
     [gStaticMapHost show];
