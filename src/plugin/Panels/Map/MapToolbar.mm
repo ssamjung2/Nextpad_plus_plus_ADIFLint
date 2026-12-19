@@ -298,7 +298,7 @@ using namespace map;
 }
 
 - (NSSearchToolbarItem *)searchItem {
-    return _searchItem.toolbar ? _searchItem : nil;
+    return [_searchItem.toolbar.items containsObject:_searchItem] ? _searchItem : nil;  // an item taken out keeps its toolbar
 }
 
 #pragma mark - The menu forms
@@ -444,6 +444,7 @@ NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
 NSPopover *filtersPopover = nil;
 NSLayoutConstraint *filtersWidth = nil;  // the popover's width: its widest group of filters (they don't wrap within a group)
 NSPopover *findPopover = nil;            // the find field, while it has no place in sight (beginFind)
+bool findAway = false;                   // the find field in that popover, until it has closed
 
 // `v` in `into`, `across` points in from its sides and `down` from its top and bottom; the bottom gives way (below required) when
 // `into` is held shorter, as the closed slot is.
@@ -562,7 +563,7 @@ void fillRow() {
         const Item *spec = tableEntry(ident);
         if (!spec) continue;
         if (k == styles) g = NSStackViewGravityCenter;  // centred, as the toolbar holds them
-        if ([ident isEqualToString:kFind] && findPopover.shown) continue;  // in Find's popover: back when it closes
+        if ([ident isEqualToString:kFind] && findAway) continue;  // in Find's popover: back when it closes
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
         if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row (D10)
             add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
@@ -754,8 +755,9 @@ namespace {
 // The find field back where it lives once Find's popover has closed: the frame's row, or nowhere until Search is put back in the
 // window's toolbar (whose new item takes it).
 void homeFindField() {
-    if (!findPopover || mw.findField.superview != findPopover.contentViewController.view) return;
-    [mw.findField removeFromSuperview];
+    if (!findAway) return;
+    findAway = false;
+    if (mw.findField.superview == findPopover.contentViewController.view) [mw.findField removeFromSuperview];
     if (wasInFrame) fillRow();
 }
 
@@ -775,8 +777,11 @@ void showFindPopover() {
     if (mw.findField.superview != content) {
         if ([toolbar.bar.views containsObject:mw.findField]) [toolbar.bar removeView:mw.findField];  // let go there or not
         [mw.findField removeFromSuperview];
+        // A view the row let go of is hidden, not taken out (NSStackView's detachesHiddenViews, NSStackView.h): shown in the popover.
+        mw.findField.hidden = NO;
         pinInside(mw.findField, content, 10, 8);
     }
+    findAway = true;
     NSView *at = anchorFor(nil);
     theme::hostPopover(findPopover);
     findPopover.contentSize = NSMakeSize(260, mw.findField.fittingSize.height + 16);
