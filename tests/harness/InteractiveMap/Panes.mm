@@ -736,8 +736,10 @@ void panesInFrames() {
 
     // The frame's row after a layout of another shape, the Map in a frame throughout (the console makes new frames and moves the Map
     // into one): narrowed, the row ends at the new frame's edge as before, not at the old frame's width. The frame narrower than the
-    // Map's least width throughout, so that the frame's own edge (its clip view) alone says how much of the row shows.
+    // Map's least width throughout, so that the frame's own edge (its clip view) alone says how much of the row shows. In a frame
+    // narrower than it, the Map's root is as wide as its own window's least width: one least width for the Map, in either.
     {
+        const CGFloat ownLeast = mapw.contentMinSize.width;  // its own window's, as the loop above left it
         choose(startLogging);
         NSWindow *console = consoleOf(mapw);
         NSRect consoleWas = console.frame;
@@ -755,8 +757,13 @@ void panesInFrames() {
         };
         CGFloat row = 0, clip = 0;
         rowAndClip(&row, &clip);
-        if (clip > 980) narrow(clip - 980);  // the frame under the Map's least width (1100)
+        if (clip > 900) narrow(clip - 900);  // the frame under the Map's least width (its panes': 942 at least)
         rowAndClip(&row, &clip);
+        NSView *rootInFrame = viewWithIdentifier(panelView(mapw), @"map.frame.bar").superview;
+        CGFloat rootWide = NSWidth(rootInFrame.frame);
+        CHECK(clip < ownLeast && std::fabs(rootWide - ownLeast) < 1,
+              "in a frame %.0f wide, the Map's root %.0f wide: its own window's least width (%.0f), the frame scrolling", clip, rootWide,
+              ownLeast);
         NSString *other = nil;
         for (NSString *title in @[ @"Contest", @"Social", @"DX Chasing", @"Portable" ]) {
             NSView *frameWas = viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView;
@@ -772,7 +779,7 @@ void panesInFrames() {
         rowAndClip(&rowAfter, &clipAfter);
         [console setFrame:consoleWas display:YES];
         pump(0.2);
-        CHECK(other && clipBefore < 1100 && clipAfter < clipBefore - 60 && rowAfter <= clipAfter + 1,
+        CHECK(other && clipBefore < ownLeast && clipAfter < clipBefore - 60 && rowAfter <= clipAfter + 1,
               "after %s's layout (new frames, the Map in one), the frame narrowed from %.0f to %.0f: the row %.0f wide (was %.0f), ending "
               "at the frame's edge",
               other ? other.UTF8String : "no other layout with the Map in a new frame", clipBefore, clipAfter, rowAfter, rowBefore);

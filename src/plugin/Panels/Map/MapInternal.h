@@ -75,10 +75,6 @@ struct ADIFQuickRow {
 
 namespace map {
 
-// The Map's least width: its own window's content (MapWindow.mm), and in a console frame its root view's, the frame scrolling
-// rather than squeezing the panes (the sidebar and the selected panel at their widths, the map between them 420 at least).
-constexpr CGFloat kLeastWidth = 1100;
-
 // What the list under the map lists.
 enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
 const int kListKinds = 7;

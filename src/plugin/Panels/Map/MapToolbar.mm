@@ -181,7 +181,7 @@ using namespace map;
 @property(nonatomic, strong) NSStackView *bar;                     // the frame's row
 @property(nonatomic, strong) NSLayoutConstraint *barClosed;        // its height nothing, in the window
 @property(nonatomic, strong) NSLayoutConstraint *barCap;           // its width what the frame shows of the Map (capRow)
-@property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root kLeastWidth wide at least, in a frame
+@property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root as wide as its panes need, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
 @property(nonatomic) BOOL live;  // the toolbar's items show the controls (the Map in its own window), else their likenesses
 @property(nonatomic, copy) void (^changed)(void);  // the toolbar's items added or removed (the row follows, in a frame)
@@ -581,9 +581,10 @@ void showRow() {
     slotClosed.active = YES;
     toolbar.barClosed.active = NO;
     bar.hidden = NO;
-    // The Map at its least width in a frame, as in its own window: a narrower frame shows its leading part and scrolls (Console.mm)
-    // rather than squeeze the map between the sidebar and the selected panel (whose widths, squeezed, would be kept); the row fits
-    // the part that shows (capRow).
+    // The Map at its least width in a frame, as in its own window (panesLeastSize, as fitLeastSize sets it there): a narrower frame
+    // shows its leading part and scrolls (Console.mm) rather than squeeze the map between the sidebar and the selected panel (whose
+    // widths, squeezed, would be kept); the row fits the part that shows (capRow).
+    toolbar.rootLeast.constant = ceil(panesLeastSize().width);
     toolbar.rootLeast.active = YES;
     if (NSClipView *clip = bar.enclosingScrollView.contentView) {
         NSView *root = bar.superview;
@@ -674,7 +675,7 @@ NSView *makeFrameBar(NSView *root) {
     toolbar.bar = bar;
     toolbar.barClosed = [bar.heightAnchor constraintEqualToConstant:0];
     toolbar.barCap = [bar.widthAnchor constraintLessThanOrEqualToConstant:10000];
-    toolbar.rootLeast = [root.widthAnchor constraintGreaterThanOrEqualToConstant:kLeastWidth];
+    toolbar.rootLeast = [root.widthAnchor constraintGreaterThanOrEqualToConstant:0];  // its width as the row shows (showRow)
     NSPopUpButton *more = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
     more.menu = [toolbar moreMenu:YES];
     more.bordered = NO;
