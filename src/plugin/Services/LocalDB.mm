@@ -208,7 +208,7 @@ bool restoreFrom(const std::string &file, std::string *error) {
     std::string now = isoNow();
     with([&](adif::db::Database &d) { saved = d.isOpen() && d.backupTo(before, now, nullptr, &e); });
     if (!saved) {
-        if (error) *error = "the database as it is now couldn't be saved first: " + e;
+        if (error) *error = trf("the database as it is now couldn't be saved first: {why}", {{"why", e}});
         return false;
     }
     bool ok = false;
