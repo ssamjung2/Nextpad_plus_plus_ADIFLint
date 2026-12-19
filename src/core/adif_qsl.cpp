@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The QSL services at a glance and LoTW's pre-flight: see adif_qsl.h. Its parts: TQSL's Station Locations and the check of a
+// QSO against one, who uploads to LoTW, a service's summary for a log, and the callsigns in TQSL's certificates.
 #include "adif_qsl.h"
 #include "adif_i18n.h"
 
@@ -112,6 +117,8 @@ std::string mismatch(const char *field, const std::string &mine, const std::stri
 
 }  // namespace
 
+// MARK: - TQSL's Station Locations
+
 std::string TqslLocation::get(std::string_view field) const {
     for (const auto &[n, v] : fields)
         if (n == field) return v;
@@ -171,7 +178,8 @@ std::string lotwLocationProblem(const Record &qso, const TqslLocation &loc, std:
     std::string locCall = upper(trimmed(certificateCall.empty() ? std::string_view(loc.get("CALL")) : certificateCall));
     if (!call.empty() && !locCall.empty() && locCall != "NONE" && call != locCall)
         return certificateCall.empty() ? mismatch(callField.c_str(), call, locCall)
-                                       : trf("{field} {value} (the certificate: {theirs})", {{"field", callField}, {"value", call}, {"theirs", locCall}});
+                                       : trf("{field} {value} (the certificate: {theirs})",
+                                             {{"field", callField}, {"value", call}, {"theirs", locCall}});
     int dxcc = std::atoi(loc.get("DXCC").c_str()), myDxcc = std::atoi(mine("MY_DXCC").c_str());
     if (dxcc && myDxcc && dxcc != myDxcc) return mismatch("MY_DXCC", std::to_string(myDxcc), std::to_string(dxcc));
     std::string grid = mine("MY_GRIDSQUARE"), locGrid = trimmed(loc.get("GRIDSQUARE"));
@@ -220,6 +228,8 @@ std::string lotwLocationProblem(const Record &qso, const TqslLocation &loc, std:
     return "";
 }
 
+// MARK: - LoTW's users
+
 size_t LotwUsers::load(std::string_view csv) {
     calls_.clear();
     size_t at = 0;
@@ -260,6 +270,8 @@ std::string LotwUsers::lastUpload(std::string_view call) const {
     return d;
 }
 
+// MARK: - A service's summary
+
 ServiceSummary serviceSummary(std::string_view text, const DocModel &m, UploadService s) {
     ServiceSummary out;
     UploadFields f = uploadFields(s);
@@ -293,6 +305,8 @@ ServiceSummary serviceSummary(std::string_view text, const DocModel &m, UploadSe
     return out;
 }
 
+// MARK: - TQSL's certificates
+
 namespace {
 
 // RFC 4648 base64, skipping whitespace; stops at the first character that isn't base64.
@@ -301,7 +315,8 @@ std::string fromBase64(std::string_view text) {
     unsigned buffer = 0;
     int bits = 0;
     for (char c : text) {
-        int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+        int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52
+                : c == '+' ? 62 : c == '/' ? 63 : -1;
         if (c == '=') break;
         if (v < 0) {
             if (c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;

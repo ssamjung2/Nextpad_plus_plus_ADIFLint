@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The online services' requests and replies: see adif_services.h, which names each fact's source. Its parts: ClubsOTA,
+// eQSL.info, DxQSO, QRZCQ, Club Log, the awards (ClubsOTA's and eQSL.info's, POTA's, QRZ.com's, LoTW's DXCC credits), the
+// badges and the awards' order, Wavelog and OpenHamClock.
 #include "adif_services.h"
 
 #include "adif_json.h"
@@ -46,6 +52,8 @@ std::string upper(std::string s) {
 }
 
 }  // namespace
+
+// MARK: - ClubsOTA
 
 ClubsotaReply parseClubsotaReply(std::string_view body) {
     ClubsotaReply r;
@@ -110,6 +118,8 @@ std::string clubsotaSpotJson(std::string_view activator, std::string_view park, 
     return out + "}";
 }
 
+// MARK: - eQSL.info
+
 EqslInfoReply parseEqslInfoReply(std::string_view body) {
     EqslInfoReply r;
     json::Value root;
@@ -140,6 +150,8 @@ EqslInfoReply parseEqslInfoReply(std::string_view body) {
     }
     return r;
 }
+
+// MARK: - DxQSO
 
 DxqsoReply parseDxqsoReply(std::string_view body, long status) {
     DxqsoReply r;
@@ -198,6 +210,8 @@ std::string dxqsoPageRecords(std::string_view page, bool first) {
     return std::string(page.substr(eoh + 5));
 }
 
+// MARK: - QRZCQ
+
 std::string qrzcqLogUploadJson(std::string_view call, std::string_view key, std::string_view adif) {
     return "{\"auth\":{\"call\":" + jsonQuote(trim(call)) + ",\"key\":" + jsonQuote(trim(key)) + "},\"data\":{\"adif\":" + jsonQuote(adif) +
            "}}";
@@ -219,7 +233,7 @@ QrzcqReply parseQrzcqReply(std::string_view body) {
     return r;
 }
 
-// ── Club Log ──
+// MARK: - Club Log
 
 std::string clublogBatchJson(const std::vector<ClubLogQso> &qsos) {
     std::string out = "{\"qsos\":[";
@@ -263,7 +277,8 @@ ClubLogReply parseClubLogReply(int httpStatus, std::string_view body) {
     }
     if (httpStatus < 200 || httpStatus >= 300) {
         if (r.code.empty()) r.code = httpStatus == 401 ? "unauthorized" : httpStatus == 403 ? "forbidden" : httpStatus == 404 ? "not_found"
-                                     : httpStatus == 422 ? "unprocessable" : httpStatus == 429 ? "rate_limited" : "http_" + std::to_string(httpStatus);
+                                     : httpStatus == 422 ? "unprocessable" : httpStatus == 429 ? "rate_limited"
+                                                                                               : "http_" + std::to_string(httpStatus);
         if (r.message.empty()) r.message = "HTTP " + std::to_string(httpStatus);
     } else if (!parsed) {
         r.code = "unreadable";
@@ -272,7 +287,7 @@ ClubLogReply parseClubLogReply(int httpStatus, std::string_view body) {
     return r;
 }
 
-// ── Awards ──
+// MARK: - Awards: ClubsOTA's and eQSL.info's
 
 namespace {
 
@@ -372,7 +387,7 @@ Award *awardFor(const json::Value &item, std::vector<Award> *awards, std::initia
     return nullptr;
 }
 
-// An award named by an item that isn't among the definitions: added as it came, when it has a name or id.
+// An award named by an item that isn't among the definitions: added as it came, when it has a name, code or id.
 Award *addNamed(std::vector<Award> *awards, const std::string &id, const std::string &code, const std::string &name) {
     if (name.empty() && code.empty() && id.empty()) return nullptr;
     Award a;
@@ -524,6 +539,8 @@ long long applyEqslInfoCertificates(std::string_view body, std::vector<Award> *a
     return n;
 }
 
+// MARK: - POTA's awards
+
 bool potaNextTier(long long parks, std::string *name, long long *need) {
     static const std::pair<const char *, long long> kTiers[] = {{"Bronze", 10}, {"Silver", 20}, {"Gold", 30},
                                                                  {"Platinum", 40}, {"Diamond", 50}, {"Sapphire", 75}};
@@ -591,6 +608,8 @@ std::vector<Award> parsePotaProfile(std::string_view body, PotaStats *stats, std
     return out;
 }
 
+// MARK: - QRZ.com's awards
+
 std::vector<Award> qrzLogAwards(std::string_view text, const DocModel &m, const CountryTable *countries, size_t *confirmed) {
     static const char *const kStates[] = {"AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY",
                                           "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND",
@@ -639,6 +658,8 @@ std::vector<Award> qrzLogAwards(std::string_view text, const DocModel &m, const 
                   "100 grid squares (two letters, two digits) confirmed on QRZ.com"),
             award("DXWA", "DX World Award", "DXCC entities", 100, entities.size(), "100 DXCC entities confirmed on QRZ.com")};
 }
+
+// MARK: - LoTW's DXCC credits
 
 namespace {
 
@@ -778,6 +799,8 @@ std::vector<Award> parseLotwDxccCredits(std::string_view text, LotwDxccRecord *r
     return out;
 }
 
+// MARK: - Badges, and the awards' order
+
 namespace {
 
 bool hasWord(const std::string &text, std::string_view word) {  // `word`, whole, in upper-case `text`
@@ -858,7 +881,8 @@ BadgeLook badgeLook(const Award &a) {
     std::vector<std::string> ws = words(name);
     size_t titleAt = std::string::npos;
     std::string code = upper(trim(a.code));
-    bool shortCode = !code.empty() && code.size() <= 5 && std::all_of(code.begin(), code.end(), [](char c) { return std::isalnum((unsigned char)c); });
+    bool shortCode = !code.empty() && code.size() <= 5 &&
+                     std::all_of(code.begin(), code.end(), [](char c) { return std::isalnum((unsigned char)c); });
     if (shortCode) look.title = code;
     for (size_t i = 0; i < ws.size() && !shortCode && titleAt == std::string::npos; ++i)
         if (acronym(ws[i])) titleAt = i, look.title = ws[i];
@@ -914,6 +938,8 @@ void sortAwards(std::vector<Award> *awards) {
     });
 }
 
+// MARK: - Wavelog
+
 std::string wavelogQsoJson(std::string_view key, std::string_view stationId, std::string_view adifRecord) {
     return "{\"key\":" + jsonQuote(trim(key)) + ",\"station_profile_id\":" + jsonQuote(trim(stationId)) +
            ",\"type\":\"adif\",\"string\":" + jsonQuote(adifRecord) + "}";
@@ -966,6 +992,8 @@ bool parseWavelogAuth(std::string_view xml, bool *valid, std::string *rights, st
     *message = element("message");
     return true;
 }
+
+// MARK: - OpenHamClock
 
 std::string openHamClockQsoJson(std::string_view call, std::string_view grid, std::string_view freqMhz, std::string_view band,
                                 std::string_view mode, std::string_view qsoDate, std::string_view timeOn) {

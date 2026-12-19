@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Reference tables an operator keeps beside the radio, for Operating Aids: the Q-codes in use on the air, and the IARU's band plan
@@ -56,12 +57,14 @@ enum class Use {
 };
 const char *useText(Use use);  ///< English, for tr()
 
+/// A segment's flags.
 enum : unsigned {
     kDx = 1,           ///< priority for contacts between continents
     kUnattended = 2,   ///< automatically controlled data stations
     kWithBeacons = 4,  ///< beacons there too
 };
 
+/// A segment of a band plan: its edges, what it is for and its flags (kDx...).
 struct Segment {
     double lo, hi;  ///< kHz
     Use use;
@@ -72,6 +75,7 @@ struct Segment {
 enum class Activity { QrpCw, SlowCw, QrpVoice, Qrp, DigitalVoice, Images, Emergency, DxVoice, Dx, Dxpeditions, Am, FmCalling, RttyDx, Ft8, Wspr };
 const char *activityText(Activity a);  ///< English, for tr()
 
+/// A centre of activity: its frequency (kHz) and what gathers there.
 struct Centre {
     double khz;
     Activity activity;
@@ -86,7 +90,9 @@ struct BandPlan {
 };
 /// The plan for an ADIF band in a region (1 to 3); nullptr for a band the tables don't have.
 const BandPlan *bandPlan(int region, std::string_view band);
+/// Every band plan the tables have, region by region, each band in its order from 160 to 10 metres.
 const std::vector<BandPlan> &bandPlans();
+/// A region's plan's source; a region outside 1 to 3 is taken as the nearest of them.
 const Source &bandPlanSource(int region);
 
 /// A plan's segments as lines to read, without gaps in their order: neighbours for the same use in one, and where two overlap in

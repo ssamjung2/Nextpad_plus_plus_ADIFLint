@@ -1,6 +1,9 @@
-// The rule catalogue (adif_rules.h). Sections are ADIF 3.1.8's, which keep 3.1.7's
-// numbering; "Resources" is the ADIF Resources document. Each entry was written from the
-// specification's text, read for this table on 2026-11-02 (spec/adif-3.1.8/ADIF_318.htm).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The rule catalogue: see adif_rules.h. Sections are ADIF 3.1.8's, which keep 3.1.7's numbering; "Resources" is the ADIF
+// Resources document. Each entry was written from the specification's text, read for this table on 2026-11-02
+// (spec/adif-3.1.8/ADIF_318.htm). Its parts: the groups, the rules group by group, what isn't checked, and the readers.
 #include "adif_rules.h"
 
 #include <algorithm>
@@ -18,7 +21,7 @@ const char *const kGroups[] = {
 constexpr unsigned char A = kRuleAdi, X = kRuleAdx, B = kRuleBoth;
 
 const Rule kRules[] = {
-    // ── ADI structure (§IV.A) ──
+    // MARK: - ADI structure (§IV.A)
     {"tag-syntax", "ADI structure", "IV.A.1", A, "error, warning",
      "A data specifier is <F:L> or <F:L:T>: a field name, a colon, an unsigned decimal length, and optionally a colon and a one-letter "
      "type indicator, in angle brackets.",
@@ -50,7 +53,7 @@ const Rule kRules[] = {
     {"no-records", "ADI structure", "IV.A.2", A, "note", "An ADI file has one or more records.",
      "A note: Start Activation and New QSO create a log before its first QSO. ADX allows zero records (IV.B).", nullptr},
 
-    // ── ADX structure (§IV.B) ──
+    // MARK: - ADX structure (§IV.B)
     {"xml", "ADX structure", "IV.B; XML 1.0", X, "error, warning", "An ADX file is well-formed XML.",
      "Only the first error is reported: what follows mostly follows from it, and nothing else is checked.", nullptr},
     {"adx-encoding", "ADX structure", "IV.B", X, "error", "An ADX file is UTF-8; an XML declaration names no other encoding.", "", nullptr},
@@ -62,12 +65,12 @@ const Rule kRules[] = {
      "says.",
      nullptr},
 
-    // ── Header (§III.C.1.a) ──
+    // MARK: - Header (§III.C.1.a)
     {"adif-ver", "Header", "III.C.1.a", B, "warning", "ADIF_VER is X.Y.Z, X an integer and Y and Z digits.", "", nullptr},
     {"created-timestamp", "Header", "III.C.1.a", B, "error", "CREATED_TIMESTAMP is 'YYYYMMDD HHMMSS': a Date, a space and a 6-digit Time, UTC.",
      "", nullptr},
 
-    // ── Fields (§III.C) ──
+    // MARK: - Fields (§III.C)
     {"unknown-field", "Fields", "III.C, IV.A.4, IV.A.5, IV.B.2, IV.B.3", B, "warning",
      "A field is an ADIF field of the version checked, an application-defined field (APP_...) or a user-defined field the header defines.",
      "In ADX, a record's USERDEF must name a field the header defines.", nullptr},
@@ -86,7 +89,7 @@ const Rule kRules[] = {
      "A data type indicator is one of the letters III.A lists (B N D T S I M G E L), and agrees with the field's type.",
      "An unknown letter is an error, one that contradicts the field a warning. In ADX, APP's and USERDEF's TYPE.", nullptr},
 
-    // ── Data types (§III.A) ──
+    // MARK: - Data types (§III.A)
     {"type-boolean", "Data types", "III.A", B, "error", "A Boolean is Y, y, N or n.", "", nullptr},
     {"type-integer", "Data types", "III.A", B, "error", "An Integer is one or more digits, optionally after a minus sign.", "", nullptr},
     {"type-positive-integer", "Data types", "III.A", B, "error", "A PositiveInteger is one or more digits, with a value greater than 0.", "",
@@ -131,8 +134,10 @@ const Rule kRules[] = {
      "A SecondaryAdministrativeSubdivisionListAlt is ';'-separated enumeration-name:code items, each enumeration-name once.", "", nullptr},
     {"type-character", "Data types", "III.A", B, "error", "A Character is one ASCII character, 32 to 126.", "",
      "No ADIF field has this type, and no type indicator names it."},
-    {"type-digit", "Data types", "III.A", B, "error", "A Digit is one character 0 to 9.", "", "No ADIF field has this type, and no type indicator names it."},
-    {"type-value", "Data types", "III.A", B, "error", "A value is of its field's data type.", "", "The fallback for a type the checks above do not name: none is left."},
+    {"type-digit", "Data types", "III.A", B, "error", "A Digit is one character 0 to 9.", "",
+     "No ADIF field has this type, and no type indicator names it."},
+    {"type-value", "Data types", "III.A", B, "error", "A value is of its field's data type.", "",
+     "The fallback for a type the checks above do not name: none is left."},
     {"control-char", "Data types", "III.A", B, "error",
      "Strings hold ASCII 32 to 126; MultilineStrings also CR LF line breaks; no other control characters.", "", nullptr},
     {"line-break", "Data types", "III.A", A, "warning", "A line break in a MultilineString is CR followed by LF.",
@@ -145,7 +150,7 @@ const Rule kRules[] = {
     {"intl-line-break", "Data types", "III.A", X, "error", "An IntlString holds no line breaks (an IntlMultilineString may).",
      "For user-defined and application-defined fields of type I; the schemas check the _INTL fields.", nullptr},
 
-    // ── Enumerations (§III.B, §II.B, §II.C) ──
+    // MARK: - Enumerations (§III.B, §II.B, §II.C)
     {"enumeration", "Enumerations", "III.B", B, "error",
      "An Enumeration field's value is one of its enumeration's values (case-insensitive) in the version checked.", "", nullptr},
     {"advisory-list", "Enumerations", "III.C.1.b, III.B.5, III.B.25", B, "note",
@@ -165,7 +170,7 @@ const Rule kRules[] = {
      "CNTY_ALT's codes are from ADIF's table for the enumeration-name, for the entity it belongs to.",
      "A note for an enumeration-name ADIF lists no codes for.", nullptr},
 
-    // ── Field definitions (§III.C.1.b) ──
+    // MARK: - Field definitions (§III.C.1.b)
     {"range", "Field definitions", "III.C.1.b, IV.A.5, IV.B.3", B, "error",
      "A value is within its field's minimum and maximum (CQZ 1-40, AGE 0-120...), and a user field's within its RANGE.", "", nullptr},
     {"normalize", "Field definitions", "ANT_AZ, ANT_EL", B, "warning", "ANT_AZ is 0 to 360 and ANT_EL -90 to 90: values outside are import-only.",
@@ -183,7 +188,7 @@ const Rule kRules[] = {
     {"qsl-date", "Field definitions", "QSLRDATE, QSLSDATE, LOTW_, EQSL_, DCL_...", B, "warning",
      "A QSL date is only valid with a status that allows it: received Y, I or V; sent Y, Q or I (a missing status is N).", "", nullptr},
 
-    // ── Between fields ──
+    // MARK: - Between fields
     {"submode-mode", "Between fields", "III.B.25", B, "error", "SUBMODE is a submode of the record's MODE.",
      "The repair sets MODE to the submode's.", nullptr},
     {"mode-missing", "Between fields", "III.B.25", B, "warning", "A record with SUBMODE has MODE too.", "The repair adds the submode's MODE.",
@@ -195,7 +200,7 @@ const Rule kRules[] = {
     {"depends", "Between fields", "I.E", B, "note", "STATE and CNTY are exported with DXCC, MY_STATE and MY_CNTY with MY_DXCC.",
      "One note per file, counting the records.", nullptr},
 
-    // ── User-defined fields (§IV.A.5, §IV.B.3) ──
+    // MARK: - User-defined fields (§IV.A.5, §IV.B.3)
     {"userdef-id", "User-defined fields", "IV.A.5, IV.B.3", B, "warning", "In USERDEFn (ADX: FIELDID), n is a positive integer.",
      "In ADX the schemas allow 0 (xs:unsignedInt); IV.B.3 does not.", nullptr},
     {"userdef-type", "User-defined fields", "IV.A.5", A, "warning", "A USERDEFn gives a data type indicator.",
@@ -209,14 +214,14 @@ const Rule kRules[] = {
      "The schemas do not check a record's USERDEF against its definition; ADIF Lint does.", nullptr},
     {"userdef-enum-range", "User-defined fields", "IV.B.3", X, "error", "A USERDEF has ENUM or RANGE, not both.", "", nullptr},
 
-    // ── Application-defined fields (§IV.A.4, §IV.B.2) ──
+    // MARK: - Application-defined fields (§IV.A.4, §IV.B.2)
     {"app-name", "Application-defined fields", "IV.A.4, IV.B.2", B, "warning",
      "An application-defined field is APP_PROGRAMID_FIELDNAME, with no , : < > { } and no trailing space.",
      "In ADX, a PROGRAMID or FIELDNAME that ADI could not carry.", nullptr},
     {"app-type", "Application-defined fields", "IV.A.4, IV.B.2", B, "error",
      "An application-defined field keeps the data type of its first occurrence; without an indicator, that is MultilineString.", "", nullptr},
 
-    // ── ADX schemas (§IV.B.5, §V.A) ──
+    // MARK: - ADX schemas (§IV.B.5, §V.A)
     {"schema", "ADX schemas", "IV.B.5, V.A", X, "error",
      "An ADX file is valid against the XML Schemas published for its ADIF version: the generic one, and the export one except for what "
      "the specification makes import-only.",
@@ -230,13 +235,14 @@ const Rule kRules[] = {
     {"schema-version", "ADX schemas", "V.A", X, "note",
      "The schemas are those of the version checked; 3.0.2 published none, so it and older use 3.0.3's.", "", nullptr},
 
-    // ── Versions ──
+    // MARK: - Versions
     {"version-mismatch", "Versions", "II.A, III.C.1.a", B, "note", "The checks follow an older ADIF version than the one the file declares.",
      "Choose the version in Settings or Check Log, or the file's own.", nullptr},
     {"version-missing", "Versions", "III.C.1.a", B, "note",
      "The file's own version was asked for, but its ADIF_VER names none this build knows, so the version in use applies.", "", nullptr},
 
-    // ── Practice: ADIF's guideline, and what services expect beyond the specification ──
+    // MARK: - Practice
+    // ADIF's guideline, and what services expect beyond the specification.
     {"minimum-fields", "Practice", "I.E, Resources III.C", B, "note",
      "A QSO record has QSO_DATE, TIME_ON, CALL, BAND or FREQ, and MODE: ADIF's suggested minimum.", "", nullptr},
     {"placeholder", "Practice", "III.C.1.b", B, "warning",
@@ -252,10 +258,12 @@ const Rule kRules[] = {
     {"field-day-class", "Practice", "III.B.2", B, "error", "ARRL_SECT holds a section, not a Field Day class such as 1D (which goes in CLASS).",
      "The ARRL_SECT enumeration error, with the repair that moves the class.", nullptr},
 
-    // ── ADIF Lint itself ──
+    // MARK: - ADIF Lint itself
     {"adx-internal", "ADIF Lint itself", "", X, "error", "ADIF Lint could read the XML and apply the built-in schemas.", "",
      "Only when libxml2 cannot: a file over 2 GB, or a schema that does not compile (adx_tests compiles each one)."},
 };
+
+// MARK: - What isn't checked
 
 const Unchecked kUnchecked[] = {
     {"I.E", "Applications decide which fields to support; a dependent field should be exported with the field it depends on.",
@@ -278,6 +286,8 @@ const Unchecked kUnchecked[] = {
 };
 
 }  // namespace
+
+// MARK: - Reading the tables
 
 const Rule *ruleTable(size_t *count) {
     *count = sizeof kRules / sizeof kRules[0];

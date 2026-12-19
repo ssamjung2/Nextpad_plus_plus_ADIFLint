@@ -1,5 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Reference tables for Operating Aids: see adif_reference.h. Its parts: the Q-codes, the ITU Regions, and the band plans.
 #include "adif_reference.h"
 
 #include "adif_i18n.h"
