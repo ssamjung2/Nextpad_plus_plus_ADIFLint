@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The running contest: see RunningContest.h.
 #import "Services/RunningContest.h"
 
@@ -8,8 +11,6 @@ using namespace adifhost;
 
 namespace runningcontest {
 
-// Settings: contestPreset FD, WFD, SERIAL or DEF; contestDef the defined contest's CONTEST_ID;
-// contestId Serial's CONTEST_ID; contestParty a QSO party's; contestSent your exchange.
 adif::ContestPreset presetFrom(const std::string &s) {
     return s == "FD" ? adif::ContestPreset::FieldDay : s == "WFD" ? adif::ContestPreset::WinterFieldDay
                      : s == "SERIAL"                 ? adif::ContestPreset::Serial

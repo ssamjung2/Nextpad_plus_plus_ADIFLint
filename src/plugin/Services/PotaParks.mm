@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// POTA's park list: see PotaParks.h. Its parts: the copy kept, the status line, Update, and the suggestions.
 #import "Services/PotaParks.h"
 #import "Foundation/L10n.h"
 
@@ -16,7 +20,7 @@ namespace {
 
 adif::PotaParks parks;
 bool loaded = false;
-std::string listDate;  // when it was downloaded, YYYY-MM-DD
+std::string listDate;  // when it was downloaded (its file's date, UTC), YYYY-MM-DD
 
 std::string cachePath() {
     std::string dir = adifhost::configDir();

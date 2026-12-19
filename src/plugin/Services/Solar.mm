@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Space weather for the Map: see Solar.h. Its parts: a round of requests, the timer and the Offline Mode observer, and the
+// functions Solar.h declares.
 #import "Services/Solar.h"
 
 #import "Foundation/L10n.h"

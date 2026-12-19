@@ -1,4 +1,7 @@
-// The Map's spots as the other panels ask about them: see Opportunities.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Map's spots as the other panels ask about them: see Opportunities.h. Its parts: the notification's name and the table.
 #import "Services/Opportunities.h"
 
 NSString *const ADIFOpportunitiesChangedNotification = @"ADIFOpportunitiesChangedNotification";

@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Map Detail: see MapDetail.h. Its parts: the regions to choose from, the downloaded regions, checking and downloading (one job
+// at a time), and the functions MapDetail.h declares.
 #import "Services/MapDetail.h"
 
 #import <Cocoa/Cocoa.h>
@@ -23,6 +28,8 @@ namespace mapdetail {
 namespace {
 
 namespace pm = adif::pmtiles;
+
+#pragma mark - Regions to choose from
 
 // The 50 states and DC, by the postal codes the Map's state outlines carry.
 const std::map<std::string, const char *> &stateNames() {
@@ -67,7 +74,7 @@ std::string buildDate(const std::string &build) {  // 20261018 -> 2026-10-18
     return build.size() == 8 ? build.substr(0, 4) + "-" + build.substr(4, 2) + "-" + build.substr(6, 2) : build;
 }
 
-// A file name's region name: no slashes, colons or leading dots.
+// A file name's region name: no slashes, backslashes, colons, control characters or leading dots; "Region" when nothing is left.
 std::string fileSafe(std::string s) {
     for (char &c : s)
         if (c == '/' || c == ':' || c == '\\' || (unsigned char)c < 32) c = '-';
@@ -115,7 +122,7 @@ bool area(const std::string &choice, Area *out) {
     return !out->rings.empty();
 }
 
-// ── The downloaded regions ───────────────────────────────────────────────────
+#pragma mark - The downloaded regions
 
 std::vector<Region> gRegions;
 bool gLoaded = false;
@@ -157,7 +164,7 @@ void changed() {
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFMapDetailChangedNotification object:nil];
 }
 
-// ── Checking and downloading ─────────────────────────────────────────────────
+#pragma mark - Checking and downloading
 
 struct Job {
     unsigned generation = 0;
@@ -205,7 +212,8 @@ void clearDownload() {
     job.inFlight = 0;
 }
 
-// The directories, a request (up to 4 at once) per range; then done.
+// The directories: a request per range, all asked at once (the downloads session sends 4 at a time to a server), then the next
+// level's, until the extract is planned; then `done`.
 void readDirectories(unsigned gen, void (^done)(BOOL ok, NSString *message)) {
     if (gen != job.generation) return;
     if (job.extract->planned()) return done(YES, nil);
@@ -245,7 +253,8 @@ void finish() {
     NSError *err = nil;
     NSURL *finalUrl = [NSURL fileURLWithPath:final], *partialUrl = [NSURL fileURLWithPath:job.partial];
     BOOL moved = [[NSFileManager defaultManager] fileExistsAtPath:final]
-                     ? [[NSFileManager defaultManager] replaceItemAtURL:finalUrl withItemAtURL:partialUrl backupItemName:nil options:0 resultingItemURL:nil error:&err]
+                     ? [[NSFileManager defaultManager] replaceItemAtURL:finalUrl withItemAtURL:partialUrl backupItemName:nil options:0
+                                                       resultingItemURL:nil error:&err]
                      : [[NSFileManager defaultManager] moveItemAtPath:job.partial toPath:final error:&err];
     job.partial = moved ? nil : job.partial;
     if (moved)  // the same region downloaded before (another zoom or build): replaced, now that the new one is kept
@@ -257,7 +266,8 @@ void finish() {
     job.checked = false;
     changed();
     if (finished)
-        finished(moved, moved ? @(trf("Downloaded {region}: {size}. Zoom in on the Map to see it.", {{"region", job.where.name}, {"size", bytesText(total)}}).c_str())
+        finished(moved, moved ? @(trf("Downloaded {region}: {size}. Zoom in on the Map to see it.",
+                                      {{"region", job.where.name}, {"size", bytesText(total)}}).c_str())
                               : TF(@"Couldn't keep the download: {why}", @{@"why" : err.localizedDescription ?: T(@"unknown error")}));
 }
 
@@ -286,7 +296,8 @@ void fetchRange(size_t i) {
             job.ready.erase(job.written++);
         }
         if (job.progress)
-            job.progress(@(trf("Downloading {region}: {done} of {total}…", {{"region", job.where.name}, {"done", bytesText(job.done)}, {"total", bytesText(job.total)}}).c_str()));
+            job.progress(@(trf("Downloading {region}: {done} of {total}…",
+                               {{"region", job.where.name}, {"done", bytesText(job.done)}, {"total", bytesText(job.total)}}).c_str()));
         if (job.written == job.ranges.size()) return finish();
         pump();
     }));
@@ -298,11 +309,12 @@ void pump() {
 
 }  // namespace
 
+#pragma mark - Choices, levels and regions
+
 void setShownAreaHandler(bool (^handler)(std::array<double, 4> *box)) { gShownArea = handler; }
 bool shownArea(std::array<double, 4> *box) { return gShownArea && gShownArea(box); }
 
-// A downloaded region's outline for its Settings card: the state's or country's rings, north up, the longitude narrowed by
-// the latitude; nil when it has none (the area shown on the Map).
+// Its region found again by name: a state's full name, else a country's.
 NSBezierPath *outlinePath(const Region &region) {
     std::string choice;
     for (const auto &[code, name] : stateNames())
@@ -391,6 +403,8 @@ bool remove(const std::string &path, std::string *why) {
     return true;
 }
 
+#pragma mark - Check, download and stop
+
 bool busy() { return job.checking || job.downloading; }
 
 void stop() {
@@ -411,7 +425,8 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
     if (busy()) return done(NO, T(@"A download is under way; stop it first."));
     if (mapsDir().empty()) return done(NO, T(@"Nextpad++ has no plugin settings folder to keep maps in."));
     Area where;
-    if (!area(choice, &where)) return done(NO, choice == "view" ? T(@"Open the Map first, and show the area you want.") : T(@"That region isn't known."));
+    if (!area(choice, &where))
+        return done(NO, choice == "view" ? T(@"Open the Map first, and show the area you want.") : T(@"That region isn't known."));
     // About how many tiles at the top zoom (the region's box): too many for one file is refused.
     double tilesAcross = (pm::tileX(where.bounds[2], zoom) - pm::tileX(where.bounds[0], zoom) + 1) *
                          (pm::tileY(where.bounds[1], zoom) - pm::tileY(where.bounds[3], zoom) + 1);
@@ -457,7 +472,8 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
                         continue;
                     if (!newest || [key compare:newest] == NSOrderedDescending) newest = key;
                 }
-                if (!newest) return end(NO, error ? TF(@"Protomaps' list of builds: {why}", @{@"why" : error}) : T(@"Protomaps' list of builds had none."));
+                if (!newest)
+                    return end(NO, error ? TF(@"Protomaps' list of builds: {why}", @{@"why" : error}) : T(@"Protomaps' list of builds had none."));
                 job.build = [newest substringToIndex:8].UTF8String;
                 job.url = [NSURL URLWithString:[@(kBuildBase) stringByAppendingString:newest]];
                 job.etag = nil;
@@ -477,7 +493,8 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
                         readDirectories(gen, ^(BOOL ok, NSString *message) {
                             if (!ok) return end(NO, message);
                             job.total = job.extract->tileBytes();
-                            if (job.extract->tileCount() == 0) return end(NO, @(trf("Protomaps' build has no map tiles for {region}.", {{"region", where.name}}).c_str()));
+                            if (job.extract->tileCount() == 0)
+                                return end(NO, @(trf("Protomaps' build has no map tiles for {region}.", {{"region", where.name}}).c_str()));
                             std::string level;
                             for (const Level &l : levels())
                                 if (l.zoom == zoom) level = tr(l.title);

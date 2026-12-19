@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// POTA park outlines: see ParkOutlines.h. Its parts: the sources and the outlines kept, a download (Overpass, then pota-map.info
+// or PAD-US, then the file written), and the functions ParkOutlines.h declares.
 #import "Services/ParkOutlines.h"
 
 #import "Foundation/L10n.h"
@@ -26,6 +31,8 @@ void parkoutlines::setShown(bool on) { settings::parkOutlinesOn.set(on); }
 namespace parkoutlines {
 
 namespace {
+
+#pragma mark - The sources and the outlines kept
 
 // Overpass's main instance (wiki.openstreetmap.org/wiki/Overpass_API, read 2026-10-20: identify
 // the app; under 10,000 queries a day; wait after 429). PAD-US 4.1's fee layer at the USGS
@@ -116,6 +123,8 @@ NSString *formEncode(NSDictionary<NSString *, NSString *> *fields) {
 
 bool busyStatus(NSInteger status) { return status == 429 || status == 502 || status == 503 || status == 504; }
 
+#pragma mark - A download
+
 // One download: what each source gave, and what is left to ask.
 struct Job {
     std::string location;
@@ -148,7 +157,8 @@ void askOverpass(std::shared_ptr<Job> job) {
     double w = 180, s = 90, e = -180, n = -90;
     for (const adif::ParkSite &p : job->sites) w = std::min(w, p.lon), e = std::max(e, p.lon), s = std::min(s, p.lat), n = std::max(n, p.lat);
     char bbox[128];
-    snprintf(bbox, sizeof bbox, "%.4f,%.4f,%.4f,%.4f", std::max(-90.0, s - 0.2), std::max(-180.0, w - 0.2), std::min(90.0, n + 0.2), std::min(180.0, e + 0.2));
+    snprintf(bbox, sizeof bbox, "%.4f,%.4f,%.4f,%.4f", std::max(-90.0, s - 0.2), std::max(-180.0, w - 0.2), std::min(90.0, n + 0.2),
+             std::min(180.0, e + 0.2));
     NSString *query = [NSString stringWithFormat:@"[out:json][timeout:180];(way[\"communication:amateur_radio:pota\"](%s);"
                                                  @"relation[\"communication:amateur_radio:pota\"](%s););out geom;",
                                                  bbox, bbox];
@@ -174,7 +184,8 @@ void askPotaMap(std::shared_ptr<Job> job, bool country) {
     std::string cc = job->location.substr(0, job->location.find('-'));
     std::string name = (country ? cc : job->location) + ".geojson";
     job->progress(ADIFString(trf("{location}: asking pota-map.info…", {{"location", job->location}})));
-    ADIFOutlineRequest([NSURL URLWithString:[kPotaMap stringByAppendingString:ADIFString(name)]], nil, ^(NSData *body, NSInteger status, NSString *error) {
+    ADIFOutlineRequest([NSURL URLWithString:[kPotaMap stringByAppendingString:ADIFString(name)]], nil,
+                       ^(NSData *body, NSInteger status, NSString *error) {
         if (error && status == 404 && !country && cc != "DE") return askPotaMap(job, true);
         if (error) job->notes.push_back(trf("pota-map.info: {why}", {{"why", ADIFStd(error)}}));
         else {
@@ -265,11 +276,14 @@ void finish(std::shared_ptr<Job> job) {
     part(osm, "OSM"), part(potaMap, "pota-map.info"), part(padUs, "PAD-US");
     job->done(YES, ADIFString(adif::i18n::trp("{location}: {have} of {n} park has an outline ({from}).",
                                               "{location}: {have} of {n} parks have an outline ({from}).", (long long)job->sites.size(),
-                                              {{"location", job->location}, {"have", std::to_string(all.size())}, {"from", from.empty() ? tr("none") : from}}) +
+                                              {{"location", job->location}, {"have", std::to_string(all.size())},
+                                               {"from", from.empty() ? tr("none") : from}}) +
                               notes));
 }
 
 }  // namespace
+
+#pragma mark - Locations, outlines and downloads
 
 std::vector<std::string> locations() {
     std::set<std::string> out;

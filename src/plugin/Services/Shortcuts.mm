@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Keyboard shortcuts for ADIF Lint's commands: see Shortcuts.h. Its parts: the kept value read and written, finding the menu
+// item that has a shortcut, and the functions Shortcuts.h declares.
 #import "Services/Shortcuts.h"
 
 #import "Foundation/PluginHost.h"
@@ -70,8 +75,7 @@ void setCommands(std::vector<Command> commands) {
 }
 
 void restore() {
-    // Each command's shortcut as kept (ADIFLint.ini, "shortcut.<command>"), restored every time the plugin starts: one
-    // kept replaces the command's own; "-" (removed) leaves it none; nothing kept leaves it as it was.
+    // Nothing kept leaves the command's own shortcut as it is.
     for (const Command &c : gCommands) {
         std::string kept = saved(c.id);
         if (kept.empty()) continue;
@@ -137,7 +141,8 @@ bool fromEvent(NSEvent *event, NSString **key, NSEventModifierFlags *modifiers) 
     bool function = ch >= NSF1FunctionKey && ch <= NSF35FunctionKey;
     if (!function && !(m & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption))) return false;
     // macOS's own: Quit, Close, Hide, Minimize.
-    if (m == NSEventModifierFlagCommand && ([k isEqualToString:@"q"] || [k isEqualToString:@"w"] || [k isEqualToString:@"h"] || [k isEqualToString:@"m"]))
+    if (m == NSEventModifierFlagCommand &&
+        ([k isEqualToString:@"q"] || [k isEqualToString:@"w"] || [k isEqualToString:@"h"] || [k isEqualToString:@"m"]))
         return false;
     *key = k;
     *modifiers = m;

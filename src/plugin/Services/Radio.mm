@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The radio: see Radio.h. Its parts: the state and status kept, the rigctld link on its own queue, and the functions Radio.h
+// declares.
 #import "Services/Radio.h"
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
@@ -75,7 +80,9 @@ void take(const adif::RadioState &s, Source from) {
     }
 }
 
-// ── rigctld, on its own serial queue: a blocking socket with short timeouts ──
+#pragma mark - rigctld
+
+// rigctld is asked on its own serial queue: a blocking socket with short timeouts (1.5 seconds to send or receive).
 
 bool hostPort(const std::string &address, std::string *host, std::string *port) {
     std::string a = address;
@@ -194,6 +201,8 @@ void restart() {
 }
 
 }  // namespace
+
+#pragma mark - The source, the state and the status
 
 Source source() {
     std::string v = settings::radioSource.get();

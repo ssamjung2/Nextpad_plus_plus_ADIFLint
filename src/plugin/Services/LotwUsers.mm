@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Who uploads to LoTW: see LotwUsers.h. Its parts: the copy kept, the status line, Update, and the lookups (which download
+// a copy more than a week old again).
 #import "Services/LotwUsers.h"
 #import "Foundation/L10n.h"
 
@@ -14,7 +19,7 @@ namespace {
 
 adif::LotwUsers users;
 bool loaded = false, refreshing = false, refreshedThisRun = false;
-std::string listDate;  // the file's date, YYYY-MM-DD
+std::string listDate;  // the copy's date (its file's, UTC), YYYY-MM-DD
 
 std::string cachePath() {
     std::string dir = adifhost::configDir();
@@ -47,7 +52,6 @@ std::string grouped(size_t n) {
 
 }  // namespace
 
-// There is no switch: the list is in use whenever it is downloaded, and Update downloads it.
 bool ADIFLotwUsersOn(void) {
     if (!loaded) loadCache();
     return users.size() > 0;
