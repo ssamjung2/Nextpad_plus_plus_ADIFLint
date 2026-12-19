@@ -1483,7 +1483,7 @@ The Interactive Map is called "the Map" in this guide.
 
 ![The Interactive Map as a globe centred on your station: a pin at each contact, with a line to it, coloured by band](images/map-globe.png)
 
-**Map & Explorer…** draws the open log on a world map, offline, over
+**Map & Explorer...** draws the open log on a world map, offline, over
 [Natural Earth](https://www.naturalearthdata.com)'s maps (public domain; 1:110m for the whole
 world, 1:50m zoomed in, and 1:10m from 12× down to city level): land, lakes, rivers (the
 largest at first, smaller ones as you zoom in), country borders, state and province lines
@@ -1517,7 +1517,7 @@ The four segments in the middle of the toolbar, **Social**, **Chasing**, **Conte
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
 the chosen one again for no style. The chosen one takes its style's colour: Social purple,
 Chasing orange, Contest red, Portable green (the workflows stay blue). The menu beside them
-(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**. A style chooses the workflow and its Quick View, the
+(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**, then **Arrange Panels**. A style chooses the workflow and its Quick View, the
 layers, the sun's shading, the palette, the text size and the distance rings; nothing else.
 
 | Style | For | The first time |
@@ -1551,9 +1551,10 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   Chasing style logging a spotted station moves on to the next by itself.
 - **Arrange Panels** (on at first): choosing a style, or its Reset, also puts the panels in
   the style's layout in the Operating Console, opening it if it is closed. Social: the Map, with
-  the QSO panel and QSO Details beside it. Chasing: the Map over the spots, the QSO panel beside them.
-  Contest: the QSO panel over the log, the Map beside them. Portable: the QSO panel, with the Map over the
-  log beside it. Move the panels and **Save** keeps the console's arrangement as the style's own
+  the QSO panel, “Elmer” Operating Aids and QSO Details beside it. Chasing: the Map over the spots,
+  the QSO panel and “Elmer” Operating Aids beside them. Contest: the QSO panel over the log, the Map
+  beside them. Portable: the QSO panel over “Elmer” Operating Aids, with the Map over the log beside
+  them. Move the panels and **Save** keeps the console's arrangement as the style's own
   too; Info says which ("Its panels"). Restore Previous Layout puts the panels back as they
   were (when the console was open before), and Use Recommended Defaults brings back the style's
   own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
@@ -1572,7 +1573,7 @@ arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
 
-The window, from the top (the Map is a window like any other: it minimizes to the Dock and
+The window, from the top (the Map is a window like any other: it minimises to the Dock and
 goes full screen with the green button):
 
 - **The toolbar**, in the window's title bar (the title is **Interactive Map**, the log under it), in the order
@@ -1581,13 +1582,16 @@ goes full screen with the green button):
   [Operating styles](#operating-styles)); at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
   [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
-  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, or its spot;
-  **⌥⌘F**, or **⌘F** in the Map), the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
+  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and in Live
+  goes to the station's place (from the callbook, else from what is known); **⌥⌘F**, or **⌘F** in the Map; when the field
+  is out of sight, it opens in a popover),
+  the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
   Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
   document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
-  again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (QSO, Log
-  Table, Activations & Spots, Static Map and QSO Details, each ticked while it shows; the Operating Console's
-  toolbar has their buttons) and **Help** (this guide, in your browser). In a narrow window the styles go into
+  again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (**Show** or
+  **Hide** each of QSO, Log Table, Activations & Spots, Static Map, QSO Details, “Elmer” Operating Aids and
+  Clocks; the Operating Console's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
+  browser). In a narrow window the styles go into
   the toolbar's **»** menu first, and space weather and the bell last.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
@@ -1608,9 +1612,9 @@ goes full screen with the green button):
   new the spots are and from which source, as in Sources and Filters; and the continent),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
   tooltip. A filter the
-  filter bar can't show (a place chosen in More Filters; in Live, the dates and confirmation,
-  which spots don't follow, and the Quick View) is a tag beside it: click the tag to remove
-  that filter.
+  filter bar can't show (a line of More Filters in use, such as its places, the distance or
+  the records, but not the continents; in Live, the dates and confirmation, which spots don't
+  follow, and the Quick View) is a tag beside it: click the tag to remove that filter.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
   close or open it; its chevron points right when it is closed and down when it is open.
   Closing a card or a group hides only its controls: what is ticked or chosen in it stays
@@ -1628,7 +1632,8 @@ goes full screen with the green button):
     (and in Live which spots show) as a Quick View of your own in that workflow, after the
     others; right-click one of yours to remove it.
   - **Spots** (Live): **Heat map** (see [Space weather and
-    propagation](#space-weather-and-propagation)), **Sources and Filters…**, refresh, and
+    propagation](#space-weather-and-propagation)), **Lines from the spotters** (see
+    [Spots on the map](#spots-on-the-map)), **Sources and Filters…**, refresh, and
     **Watch List…** (see
     [The watch list](#the-watch-list)). The layer's own boxes are the **Spots** row of
     **Layers**, as every layer's are.
@@ -1646,22 +1651,23 @@ goes full screen with the green button):
     descriptions. **Colour by** and the projection pop-up also explain their choices on hover.
 - **The map**, with the zoom buttons at its top left: **+**, the zoom, **−**, then
   **Home**, **Fit Log** and **World** (see [Moving around](#moving-around)). The legend is
-  at its top right (Map Display can put it at the bottom left), a distance scale at its
-  bottom left; a map lower than its room sits at the top.
+  at its top right (drag it to another corner; Map Display can choose the corner or turn it
+  off), a distance scale at its bottom left; a map lower than its room sits at the top.
 - **Under the map**, [the list](#the-list-the-qsos-chosen-and-whats-in-view), its tabs
   saying how many each has.
 - **On the right**, the selected panel, in cards as the sidebar is: **Selected** and
   **Situation** (see [the selected panel and the situation](#the-selected-panel-and-the-situation)),
-  **Awards** (in History; see the same section). Style Options and Settings, cards here before,
-  are in the Settings window, Style Options as its Map Display page (see [Map Display and export](#map-display-and-export) and
+  **Awards** (in History; see the same section). The Map's display settings are in the Settings
+  window, on its Map Display page (see [Map Display and export](#map-display-and-export) and
   [Settings](#settings)).
 - **The status bar**, under the map: what the map shows, then what is under the pointer (or a
   hint for the workflow you're in). In History, the QSOs and the dates they span; in Live, the
   stations spotted and when a feed last brought spots. While the filters keep fewer, it says
-  how many of how many, such as "40 of 257 QSOs on the map". In Live a dot before it says how
-  fresh the spots are: green when the newest is less than 15 minutes old and every source you
-  turned on is answering; orange when the spots are older or a source's last request failed
-  (then named, such as "DX cluster not answering", or Offline Mode on); grey with spots off.
+  how many of how many, such as "40 of 257 QSOs on the map". In Live a symbol before it says how
+  fresh the spots are: a green tick when the newest is less than 15 minutes old and every source
+  you turned on is answering; an orange triangle when the spots are older or a source's last
+  request failed (then named, such as "DX cluster not answering", or "Offline Mode: nothing is
+  fetched"); a grey minus with spots off.
   Point at it for what each feed did and when; click it for Sources and Filters. The time is
   when a spot source last brought spots. At its right, your callsign, the log and its QSOs, and **QSL synced**:
   when your log's confirmations were last downloaded (the latest of LoTW, QRZ.com and eQSL; a click opens
@@ -1704,7 +1710,7 @@ logging](#the-contact-you-are-logging)):
 every other program's references at once (see [Contacts](#contacts)); its name is the menu of which.
 
 Right-click a layer's name for its menu: its boxes, **Only This Layer** (it alone, with its
-labels), and how strongly worked areas are shaded.
+labels), and **Worked Areas' Shading**, how strongly worked areas are shaded.
 
 Point at a shaded area for its QSOs, and click it to list them. The selected panel says where
 each QSO's area came from, for example "WI: 12 QSOs (…); 10 by STATE, 2 by where the QSO
@@ -1727,7 +1733,7 @@ Where a QSO counts on each layer:
   QSO was (its LAT and LON or a 6-character grid inside a state's outline, or a 4-character
   square wholly inside one state).
 - **US counties**: the QSO's CNTY ("WI,Dane"; "St." and "Saint", accents, and a trailing
-  "County" or "Parish" are matched either way), else where the QSO was, within its state.
+  "County", "Parish", "Borough" or "Census Area" are matched either way), else where the QSO was, within its state.
 - **CQ zones** and **ITU zones**: the QSO's CQZ or ITUZ, else where the QSO was, else the
   zone the country data gives its call.
 
@@ -1750,7 +1756,7 @@ in the log, each a diamond at the QSO's GRIDSQUARE. Tick the ones to show (**Sho
 **Hide All**). Its box hides them all, and ticked again brings back the ones you had shown.
 IOTA starts hidden: a callbook such as QRZ.com fills it in for every island station.
 
-How they are coloured is **Colour by**, in the sidebar's Map section (see [Colours](#colours)).
+How they are coloured is **Colour by**, in the sidebar's Map card (see [Colours](#colours)).
 
 POTA parks you hunted are triangles at the QSO's GRIDSQUARE while POTA's **Worked** box is ticked;
 with POTA's park list downloaded, they get a badge at the parks themselves instead (see
@@ -1766,7 +1772,7 @@ The confirmation menu also has **Confirmed on LoTW**, **Confirmed by eQSL**, **C
 card** and **Not confirmed on LoTW**, each by its own field.
 
 **More Filters…** keeps the QSOs in some places, near you, and of some kinds, in groups
-(**Where**, **How far**, **Programs**, **Which records**; band, mode, dates and confirmation
+(**Where**, **How far**, **Programs**, **Spots** (see [Spots on the map](#spots-on-the-map)), **Which records**; band, mode, dates and confirmation
 are in the toolbar). Within a line any of its values counts, and every line that has values
 must match; **Clear These Filters** clears them all:
 
@@ -1785,13 +1791,14 @@ must match; **Clear These Filters** clears them all:
   too, and with the box below the POTA parks you haven't worked.
 - **Records**: **Without a grid square** (to look up), **Possible duplicates** (the same
   call, band and mode within two minutes, as [Remove Duplicates](#editing-the-whole-log) finds them), or
-  **With problems** (an error or warning from Check Log).
+  **With problems (Check Log)** (an error or warning from Check Log).
 - **Also limit the POTA parks you haven't worked**: the POTA overlay shows only the parks
   in these places.
 
 The toolbar's **continent** menu chooses one continent (More Filters can choose several).
-The button shows how many places are chosen ("More Filters (2)…"), and each place chosen is
-a tag in the toolbar that removes it when clicked; **Clear** shows every QSO again.
+The button shows how many of its lines are in use ("More Filters (2)…"), and each line in use
+(other than the continents) is a tag under the toolbar that removes it when clicked; **Clear**
+shows every QSO again.
 
 **POTA parks in**, under Programs in More Filters, is the parks' own filter (see
 [POTA parks in](#pota-parks-in-fewer-parks)).
@@ -1802,7 +1809,7 @@ The **Spots** layer marks the stations spotted now, live, beside your log:
 
 ![Live: DL1ABC chosen, its line from your station, K9ABC calling from a POTA park, the legend with each kind of spot, and the selected panel with the spot's facts](images/map-spots.png)
 
-- **Show** fetches the spots and marks each station: a dot in a ring in its colour (see
+- **All** fetches the spots and marks each station: a dot in a ring in its colour (see
   [Colours](#colours): by confirmation, what the spot means for your log), solid for 10
   minutes and fainter as it ages. The ring's shape says it too, without colour: two rings for
   a new DXCC, a dashed ring for a new band or mode. A POTA activator (a spot of the POTA program) is POTA's
@@ -1813,20 +1820,20 @@ The **Spots** layer marks the stations spotted now, live, beside your log:
   PSKReporter's receivers. With PSKReporter, your own signal is a spot at your grid and
   the stations that heard it (up to 100) are its triangles; a triangle at your grid means
   your own station reported hearing someone.
-- **Spotter lines** (the layer's Overlay) draws a line from each spotter to the station it
-  heard, while Show is on.
+- **Lines from the spotters**, in the sidebar's Spots card, draws a line from each spotter to
+  the station it heard, while All is ticked.
   Without it, pointing at a spot (or clicking it) still draws its spotters' lines, and
   pointing at a spotter draws the lines to the stations it heard.
 - **Labels** writes each station's call beside it in a tag edged in its colour, where there's
-  room, with its mode, how long ago it was spotted and its signal report under it (Style
-  Options chooses which). The spot you choose always has its tag, edged in your Mac's accent
-  colour, with or without Labels, and a dashed line from your station to it, with the
+  room, with its mode, how long ago it was spotted and its signal report under it (Map
+  Display chooses which, and can add its frequency and the time it was last heard). The spot
+  you choose always has its tag, edged in your Mac's accent colour, with or without Labels, and a dashed line from your station to it, with the
   distance and bearing at its middle (a contact chosen gets the line too).
 
 Where the spots come from is set in **Settings → Spot Sources** (see [Settings](#settings)):
 Spothole and PSKReporter at first, the DX cluster nodes you add, and ClubsOTA. Nothing is
-fetched until you tick Show, and only while the Map is open: closing the Map, or unticking
-Show, stops the polling and closes the nodes' connections. Nothing at all is fetched in
+fetched until you tick the Spots row's **All**, and only while the Map is open: closing the Map,
+or unticking All, stops the polling and closes the nodes' connections. Nothing at all is fetched in
 [Offline mode](#offline-mode).
 
 A station is placed where the spot says it is: Spothole's place for it, or a grid in the
@@ -1844,7 +1851,7 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
 
 **Sources and Filters…** chooses which spots show:
 
-- **Newer than:** 10 minutes, 30 minutes (at first) or 1 hour.
+- **Newer than:** from 1 minute to 24 hours; 30 minutes at first.
 - **From:** Spothole, DX cluster (every node), PSKReporter and ClubsOTA; the ones turned off
   in Settings are greyed out.
 - **Program:** all programs, plain DX spots only (no program reference), or one program
@@ -1857,7 +1864,7 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
   a tag under the toolbar says so (click it to turn it off), and **Clear** turns it off. With
   **Who hears** on, or **Stations spotted** named (More Filters), those stations show whatever
   their country.
-- **Settings…** opens Settings at Spots.
+- **Settings…** opens Settings at Spot Sources.
 
 Below them, the number of stations on the map and of spots received, and what each source
 is doing ("Spothole: 42 new spots at 14:02 UTC (every 2 minutes)", "DX cluster: connected
@@ -1881,13 +1888,14 @@ The round arrow beside **Sources and Filters…** refreshes them now, as far as 
 Spothole is asked again unless it was asked less than a minute ago, PSKReporter only once 5
 minutes have passed since it was last asked (it asks for no more), and a DX cluster waiting
 to reconnect connects at once; a connected cluster sends its spots as they come anyway. The
-footer says what each source did.
+status bar says what each source did.
 
 Click a spot for what it is, in the selected panel (see [the selected panel](#the-selected-panel-and-the-situation)): "K1ABC on 14074 kHz FT8 at POTA US-1234
 (a park's name), spotted 3 minutes ago by W1AW (Spothole); worked on other bands.", with the
 spot's signal report and how many spotters heard it, its comment, and the distance and
-bearing from your grid (Settings, else the log's most used MY_GRIDSQUARE). **Use in New
-QSO** in the selected panel fills the QSO panel from it as the Spots window does: CALL, FREQ,
+bearing from your grid (Settings, else the log's most used MY_GRIDSQUARE). **New QSO** in
+the selected panel (or **New QSO from Spot**, **⌘↩**) fills the QSO panel from it as Activations &
+Spots does: CALL, FREQ,
 BAND, MODE and the program's reference, or GRIDSQUARE when a cluster or PSKReporter spot
 gives the station's grid. Click a spotter for the stations it heard ("W3LPL-#, a spotter:
 heard 3 stations: JA1XYZ 20m, …"). Signal reports come from RBN skimmers and PSKReporter;
@@ -1898,15 +1906,15 @@ With the selected panel hidden (the button at the right of the toolbar), a click
 a spotter opens an information box at the bottom right of the map instead, with everything
 known about the station:
 
-- **A spot:** frequency, band and mode; when it was spotted (UTC, and how long ago); the
-  source (for Spothole, where it had it from: a cluster, the RBN, POTA…); the program, its
-  reference, the reference's name and POTA's location; the signal report; the grid; the
-  position, and where it came from (its grid, the spot, or the country's from the country
-  data); the country, continent and CQ and ITU zones; the distance and bearing from your
-  grid; whether it is in this log; the comment; and every station that heard it, each with
-  its report and how long ago.
-- **A spotter:** its grid, position, country, continent, zones and distance, whether it is
-  an RBN skimmer, and every station it heard, with band, mode, report and age.
+- **A spot:** frequency, mode and band; what it means for this log; the program and its
+  reference, the reference's name and POTA's location; when it was spotted (UTC, and how long
+  ago); the comment; the signal report; the distance and bearing from your grid; whether it is
+  in this log; the grid; the country, continent and CQ and ITU zones; the position, and where
+  it came from (its grid, the spot, or the country's from the country data); the source (for
+  Spothole, where it had it from: a cluster, the RBN, POTA…); and the stations that heard it,
+  each with its report and how long ago (15 of them, then how many more).
+- **A spotter:** whether it is an RBN skimmer, its grid, position, country, continent, zones
+  and distance, and the stations it heard, with band, mode, report and age.
 
 The box follows the spot as new spots come in, and goes when you click anywhere else.
 VoiceOver reads it as the map's value.
@@ -1950,7 +1958,7 @@ every palette; by Night it is red.
 - **About:** when only the call's country is known, the ring is dashed and empty, the tag is hollow,
   and it reads "about" before the call. You can tell the two kinds apart without colour.
 - **Out of view:** once the contact has settled (the lookup has answered, or you leave a field of the
-  QSO panel; with Look up off, only when you leave a field), the map moves until the marker is a little
+  QSO panel; with Look up off, when you pause in typing the call), the map moves until the marker is a little
   inside its edge, clear of the legend and the zoom buttons. It moves only as far as it must and keeps
   its zoom; the globe turns the short way round. There is no animation. A contact in view already
   leaves the map still, and no key you type moves it. If you stop part way through a call, that part
@@ -2005,7 +2013,7 @@ its layer shows):
   the QSO's grid as triangles. Download the park list first in Settings → Reference Data → POTA parks.
 
   With **Park outlines** downloaded for a location (Settings → Reference Data → Park outlines,
-  under **Manage...**), parks there are
+  under **Manage…**) and **Show park outlines on the Map** switched on there (it is at first), parks there are
   drawn as their outlines once they are a few points across: filled in the badge's colours
   for a park you worked (with Worked), outlined in the park colour for one you haven't (with
   All). Pointing anywhere inside a park finds it, and its description says where the
@@ -2070,7 +2078,7 @@ bearing), whether it is in this log, then the facts of the place (grid, country,
 position), the source, and who heard it.
 
 **Map Display** has five palettes: **Standard**, **Colour-blind safe**, **High contrast**,
-**Light** for printing, and **Night (red)**. The sidebar's Map section has them too, a
+**Light** for printing, and **Night (red)**. The sidebar's Map card has them too, a
 swatch each (its sea, land, confirmed and worked colours): one click changes the map.
 
 **Night (red)** draws the whole map, legend and labels too, in shades of red on black, as
@@ -2095,8 +2103,8 @@ station yellow. There is room for about seven colours that everyone can tell apa
 - **Equirectangular**: the grid as rectangles, the usual Maidenhead map.
 - **Mercator**: familiar shapes, but the far north and south grow.
 - **Equal Earth**: every area at its true size (Šavrič, Patterson and Jenny, 2018).
-- **Globe from your grid**: the Earth as seen from space (the orthographic projection), the
-  side facing you only. Home is Settings → Your Station's grid, else the grid the log uses
+- **Globe from** your grid ("Globe from EN53"; **Globe** when there is no home): the Earth as
+  seen from space (the orthographic projection), the side facing you only. Home is Settings → Your Station's grid, else the grid the log uses
   most in MY_GRIDSQUARE; with neither, the globe faces the middle of the squares worked.
 
 On the globe:
