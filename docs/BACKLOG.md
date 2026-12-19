@@ -502,3 +502,197 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Decide:** whether positions are kept for each workflow or for the Map as a whole.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, Overlays.
 
+### Code health and speed
+
+Found by the windowing spike's code review (December 2026) and left for after it: none changes what the user sees
+today unless it says so. The review's full text for each is in the spike's trail, under the ID in brackets. Sizes are
+the review's: S (a day or less), M (a few days), L (a week or more).
+
+#### Windowing and controls
+
+- [ ] **One signpost kit.** *(W25, S.)*
+  - **Today:** `Foundation/Signposts.h` and the Map's `Panels/Map/MapSignposts.h` each have their own hook type, global
+    and test entry point.
+  - **Build:** one kit in Foundation; the Map's macros become thin names over it.
+- [ ] **One way to place a wrapping row.** *(W26, M.)*
+  - **Today:** `UI/WrapRow.mm` keeps three placings (own widths, fitted, pinned), each with its own rounding, so that no
+    view moves by a point.
+  - **Build:** one rounding and one height rule, with the appearance snapshots taken again.
+- [ ] **One set of control makers.** *(W19, M.)*
+  - **Today:** `UI/Controls.h` has `ADIFLabel`, `ADIFOnAction`, `ADIFPopup` and the like (about 400 uses) beside the
+    `ui::` makers (about 100) that docs/WINDOWING_ARCHITECTURE.md section 10.5 names.
+  - **Build:** the `ui::` makers everywhere, by script, and the others retired in `tools/check_layers.py`.
+- [ ] **The QSO panel's clock on the shared tick.** *(From W15, S.)*
+  - **Today:** the Clocks panel and the console's clock tick together on `ui::onTheSecond`; the QSO panel's timer is its
+    own.
+  - **Build:** the QSO panel's timer on `ui::onTheSecond`.
+- [ ] **The Map in full screen, moved into the console, leaves full screen first.** *(W6, S.)*
+  - **Today:** moving the Map's window into the console orders it out while it is in full screen. What AppKit then does
+    (an empty space, or the window back in full screen later) needs a trial by hand; the harness cannot enter full screen
+    without taking over the screen.
+  - **Build:** after the trial, if it shows a fault: leave full screen first, and adopt the window on did-exit.
+- [ ] **Covered clocks stop too.** *(From P21, S.)*
+  - **Today:** closing Clocks stops its timers. A clock covered by another window still ticks.
+  - **Decide:** whether covered clocks should stop (occlusion). If so, the containment checks need another way to see
+    the clocks tick, as occlusion depends on the screen.
+
+#### Interactive Map
+
+- [ ] **A layer's boxes said once.** *(M11, M.)*
+  - **Today:** `LayerBoxes` in `Panels/Map/MapLayerTable.h` and the entry's setting pointers (null where there is no
+    box) say the same thing, and the code relies on them agreeing; the dereferences are guarded.
+  - **Build:** the row's boxes taken from which settings are set, plus two flags in the entry (All is Show; kept by no
+    view, workflow or style).
+- [ ] **A legend row brings the block that draws its picture.** *(M12, M.)*
+  - **Today:** each legend picture is a case of `LegendMark`, drawn in one long branch in `Panels/Map/MapView.mm`.
+  - **Build:** each legend row carries its own drawing block.
+- [ ] **The benchmark reads the layer list rather than copying it.** *(M13, S.)*
+  - **Today:** `tests/harness/MapBenchmark.mm` and `tools/map_benchmark_summary.py` copy the layer names. (The copies in
+    `InteractiveMap/Layers.mm` and `Picture.mm` pin stored keys and view ids on purpose, and stay.)
+  - **Build:** the benchmark reads the `map.layer.*` subviews at run time, and the summary reads the names from the TSV.
+- [ ] **Each part of the Map fills its own menus, and fields one file reads move into it.** *(M17, M.)*
+  - **Today:** the list's row delegate fills seven other parts' menus, which is why the list must be made first; the
+    toolbar and `MapCommands` each fill menus their own way; 68 of the `mw` fields in `MapInternal.h` are read by one file.
+  - **Build:** each part sets its own menu's delegate, and the single-file fields move into file-local structs, together.
+- [ ] **Measure the layers the benchmark leaves out.** *(M18, S.)*
+  - **Today:** day and night, the grey line, the aurora, heat and beacons are not in the benchmark's heavy set. Live
+    measures up to 800 city names again at each change, with a clash test against every name placed; Sky is drawn again
+    on every spots change even with heat off.
+  - **Build:** add these layers to the benchmark. If they show up: keep the measured name sizes, keyed by text scale and
+    Map Detail, and let Sky redraw for spots only while heat is on.
+- [ ] **The Map's list and selected panel work out only what changed.** *(M19, S.)*
+  - **Today:** the tab counts build every row to count them; the list's search refills at once; the Situation part
+    walks the whole log at each spots update and each minute.
+  - **Build:** count without building the rows, send the search through `queueViewList`, and split the Situation's log
+    part from its spots part.
+- [ ] **One cache of each country's land.** *(From P22, M.)*
+  - **Today:** the Static Map and the Interactive Map each keep their own cache of each country's rings.
+  - **Build:** one `entityLand()` in `Services/Country`, used by both.
+
+#### Settings and services
+
+- [ ] **Back Up and Restore without stopping the main thread.** *(S16, M.)*
+  - **Today:** `Services/LocalDB.mm` runs the copy on the database queue while the main thread waits for it (a
+    `dispatch_sync`), for Back Up, Restore and the daily backup. With Record spots on and a long keep time the file can
+    grow large.
+  - **Build:** run them asynchronously on the database queue with a completion on the main queue; the page shows
+    "Backing up…".
+- [ ] **Each reference-data service tells its own updates.** *(S19, S.)*
+  - **Today:** the Reference Data page posts the IOTA and POTA notices itself; the services post nothing; a new country
+    file and LoTW users' weekly refresh tell nothing.
+  - **Build:** each service posts its own notice when an update succeeds, and the page stops posting.
+- [ ] **Queuing a captured QSO without reading the whole log.** *(S20, S.)*
+  - **Today:** while the target log is open in another tab, or none is chosen, `enqueue` in `Services/Capture.mm` parses
+    the whole log from disk on the main thread for each captured batch, to find duplicates.
+  - **Build:** cache the file's QSO keys by its modification time and size.
+- [ ] **Say it when Capture cannot keep held QSOs at quit.** *(Found while fixing T6, S.)*
+  - **Today:** at quit, `stopAll(true)` saves the waiting QSOs with `saveQueue`; if that write fails they are lost with no
+    word. Every other path says so.
+  - **Decide:** how to tell the user while Nextpad++ quits (a log line, or a note shown at the next start).
+- [ ] **Add in the Spot Configuration panel.** *(S22, S.)*
+  - **Today:** with Spot Configuration open as a panel, its cards move into the panel but the heading with Add stays in
+    Settings.
+  - **Build:** the panel shows the heading's control too, or has its own Add.
+- [ ] **Test Sign-In tests only what was typed.** *(S23, S.)*
+  - **Today:** while a test runs, the typed, unsaved credential stands in for every use of that account (a New QSO
+    lookup, a Sync send).
+  - **Build:** pass the typed credential to the provider's test directly, and drop the stand-in.
+- [ ] **Test Sign-In's two odd answers.** *(Found while fixing S17, S.)*
+  - **Today:** testing a new DxQSO vendor token says "Add the DxQSO vendor token first". Testing a switched-off first
+    account passes only if another account of that integration is on; otherwise it says "Nothing saved yet."
+  - **Build:** both test the account the card shows.
+- [ ] **One way to open an account's card.** *(Found while fixing S17, S.)*
+  - **Today:** `openSettings(source)` and `openAccount(id)` both open one.
+  - **Build:** one, by catalog id.
+- [ ] **Worked Before's index behind an accessor.** *(From S18, S.)*
+  - **Today:** `Tools/WorkedBefore.mm` reads the index's status fields directly, so the index cannot be file-private.
+  - **Build:** a status accessor, then the index private to its file.
+
+#### Tools
+
+- [ ] **One ticked-list helper for the task windows.** *(T21, M.)*
+  - **Today:** each tool writes its own plan, guards, Apply and refresh; `Tools/EnrichLogWindow.mm` and
+    `Panels/Qso/QsoFieldsWindow.mm` copy `ADIFTaskWindow`'s window making; Uploads' end of a run is written five times.
+  - **Build:** one helper in `Tools/` (plan with its version, the active-log and read-only guards, Apply with the refusal
+    said and the list made again, ticks kept); `ADIFTaskWindow` taking a content view controller; one `runOver()` in
+    Uploads.
+- [ ] **One table of the upload and import services.** *(T23, M.)*
+  - **Today:** about twenty lists in `Tools/Uploads.mm` and its neighbours name the services, kept in step by hand.
+  - **Build:** one service table (name, window id, account, Settings card, downloads) that the lists read. Window ids
+    and settings keys stay as they are.
+- [ ] **Uploads & Confirmations asks the log and the Keychain once per refresh.** *(T26, S.)*
+  - **Today:** while it shows, each check of the log works out twelve services' summaries and 15 to 25 Keychain queries
+    on the main thread.
+  - **Build:** ask once per refresh, and cache the account state until `ADIFAccountsChanged`.
+- [ ] **Whole sentences in the tools' status lines.** *(T18, S.)* Shown in English in every language today.
+  - **Today:** `Tools/RemoveDuplicates.mm` and `Tools/ExportCabrillo.mm`, among others, build status lines and table
+    cells from English pieces.
+  - **Build:** whole translatable sentences with `{name}` placeholders, in the five languages. (May be done with the
+    spike's last strings work if time allows.)
+- [ ] **Sync Activity's announcements.** *(From T19, S.)*
+  - **Today:** Sync Activity's changes are shown but not said to VoiceOver.
+  - **Build:** announce them as the tool panes do, at a rate that doesn't flood.
+
+#### Other panels
+
+- [ ] **The contact in hand as one model.** *(P23, M.)*
+  - **Today:** New QSO's globals (`gNewQso`, `gQsoState`, `gDetailsLookup`) are read by Operating Aids and QSO Details
+    beside `Services/CurrentQso`.
+  - **Build:** `CurrentQso` holds the fields, call, settled, logged and details; the Aids and QSO Details read it.
+- [ ] **One per-call index for the Aids and QSO Details.** *(From P19, M.)*
+  - **Today:** the Aids' own scans (`sameContactAs`, `timesWorkedAs`) and QSO Details' second index each read the log.
+  - **Build:** one per-call index, shared.
+- [ ] **One Spothole reader.** *(P24, S.)*
+  - **Today:** Activations & Spots and `Services/Spots.mm` each parse Spothole's spots and ask its programs, and they
+    already differ (the time field, `location`, the spotter's case).
+  - **Build:** the panel maps `ADIFSpotholeSpot`, and the programs list is asked once in `spotfeeds::`.
+- [ ] **The Record panel writes a value when its list closes.** *(P25, S.)*
+  - **Today:** moving through a value's list with the arrow keys writes each item passed, each its own undo step.
+  - **Build:** commit when the list closes or on Return.
+- [ ] **The Record panel's Add Field in a sheet.** *(P26, S.)*
+  - **Today:** it asks in an app-modal alert, which Night Mode's hosting doesn't reach.
+  - **Build:** a sheet on the panel's window through `ui::sheet`.
+- [ ] **How often Activations & Spots says a failed fetch.** *(From P15, S.)*
+  - **Today:** each failed fetch is said to VoiceOver; while offline that is every two minutes.
+  - **Decide:** whether to say only failures after the user's own choice.
+
+#### Core
+
+- [ ] **Numbers read and written without the C locale.** *(C14, S.)*
+  - **Today:** layouts and kept window frames are written with `"%.10g"`, and the country file's coordinates read with
+    `atof`. Nothing in the plugin or Nextpad++ sets a decimal-comma locale, but if another plugin did, layouts would
+    be written unreadably and lost at the next save, and coordinates cut to whole degrees.
+  - **Build:** read numbers with `adif_json`'s grammar; write them with a formatter that sets the point itself
+    (`std::to_chars` for `double` needs macOS 13.3; the target is 11.0); a `de_DE` round trip in `adif_tests`.
+- [ ] **One JSON reader and one UTF-8 encoder in the core.** *(C15, S.)*
+  - **Today:** Capture's own JSON reader turns a lone surrogate into bytes that aren't UTF-8; `adif_json` writes U+FFFD;
+    the translations' reader refuses the table. Five files encode UTF-8.
+  - **Build:** Capture reads with `adif::json::parse`, the translations move onto `adif_json`, and the core keeps one
+    encoder.
+- [ ] **The lint's quoted value keeps a whole last character.** *(C16, S.)*
+  - **Today:** `snippet` in `adif_lint.cpp` drops the last character even when it fitted; the menu's name cut differs too.
+  - **Build:** both cut as `shortened` in `adif_tools.cpp` does.
+- [ ] **One set of small text helpers.** *(C19, M.)*
+  - **Today:** 29 core files define their own `upper` and 24 their own `trim`, and they differ; the plugin writes ADIF
+    dates for display by hand in places.
+  - **Build:** one core header for text, and Foundation's `Strings` for the `NSString` ones.
+
+#### Tests and checks
+
+- [ ] **Containment's checks as one part per panel.** *(C17, L.)*
+  - **Today:** `tests/harness/PanelHosts.mm` is one function of about 1,900 lines over a hand copy of the panel table, so
+    one early fault shows as many and a new panel would get no checks.
+  - **Build:** the lambdas at file scope over a small state struct; one part per panel after a console part; the list
+    read from the Panels menu and the titles from `de.json`.
+- [ ] **One copy of each harness helper.** *(C18, S to M.)*
+  - **Today:** pressing a button, `lineOf`, `rec` and the language switches are each written in several surfaces.
+  - **Build:** into `tests/harness/Fixture/` (Logs, Views, Waits, and a Language file).
+- [ ] **The layer check's blind spots.** *(C20, S.)*
+  - **Today:** `tools/check_layers.py`'s lexer knows neither raw strings nor digit separators; a `NOTIFICATIONS` entry
+    nothing posts doesn't fail; CMake doesn't require Python.
+  - **Build:** fail on a stale notification entry, check `src/core`'s includes against a short list, and require Python.
+- [ ] **Every surface passes run alone.** *(From C8.)*
+  - **Today:** `tools/surfaces-alone.sh` runs each surface alone. OfflineMode alone fails (it finds Settings' switch
+    only after another surface has built the General page); `SyncActivity.mm`'s local-file part waits a fixed time for
+    Sync's first look; NewQso and Settings each fail one check in some subsets.
+  - **Build:** each surface sets up what it needs, and Sync gives the harness a way to see its first look.
