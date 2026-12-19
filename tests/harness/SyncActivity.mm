@@ -38,7 +38,13 @@ void capture() {
         pump(0.3);
     };
     activate(logPath, "station\n<ADIF_VER:5>3.1.7\n<EOH>\n", {});
+    __block int shownPosts = 0;  // the console's panel buttons, and what else shows the panels' state, follow this notice
+    id shownWatch = [NSNotificationCenter.defaultCenter addObserverForName:@"ADIFPanelShownNotification" object:nil queue:nil
+                                                                usingBlock:^(NSNotification *) { ++shownPosts; }];
     run("Sync Activity...");
+    pump(0.1);
+    [NSNotificationCenter.defaultCenter removeObserver:shownWatch];
+    CHECK(shownPosts > 0, "Sync Activity's command says the panel shows, as every panel's open does (%d notices)", shownPosts);
     NSWindow *mw = windowTitled(@"Sync Activity");
     NSTableView *mt = mw ? findTable(mw.contentView) : nil;
     CHECK(mw.visible && mt && ![mw isKindOfClass:NSPanel.class], "Sync Activity opens: a normal window, as the operating panels are");
