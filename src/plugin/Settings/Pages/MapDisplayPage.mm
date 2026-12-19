@@ -1,4 +1,11 @@
-// Settings' Map Display page: how the Map looks, in groups; each choice applies at once and is kept (it was Map Appearance).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' Map Display page: see MapDisplayPage.h. Each choice applies at once and is kept. Its parts: the page's rows (what it
+// builds and what search finds), Reset to Defaults and the Map's toolbar, filling the controls as saved, and the sections.
+//
+// Stored:      Reset to Defaults also puts the Map's toolbar back as it came: AppKit keeps its arrangement in the host's defaults
+//              ("NSToolbar Configuration map.window.toolbar"), not in ADIFLint.ini.
 #import "Settings/Pages/MapDisplayPage.h"
 #import "Settings/SettingsInternal.h"
 
@@ -64,7 +71,8 @@ std::vector<DisplayRow> displayRows() {
          N(@"Colour-blind safe: colours that stay apart for red-green and blue-yellow colour blindness. Light: for printing. Night (red): red on "
          @"black, to keep your night vision")});
     group(@"markers", N(@"Markers"), @"mappin.and.ellipse");
-    add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ], N(@"Size"), nil});
+    add({settings::mapMarkerSize, @"settings.mapdisplay.size", @[ N(@"Small"), N(@"Medium##size"), N(@"Large"), N(@"Extra large") ],
+         N(@"Size"), nil});
     add({settings::mapMarkerShape, @"settings.mapdisplay.shape", @[ N(@"By layer"), N(@"All circles"), N(@"All squares") ], N(@"Shape"),
          N(@"By layer: DXCC entities as dots, POTA parks (at the QSO's grid) as triangles, the other programs (WWFF, SOTA, IOTA and the rest) "
          @"as diamonds. With All squares, contacts shown as dots are squares too")});
@@ -84,13 +92,15 @@ std::vector<DisplayRow> displayRows() {
          N(@"On the globe, draw each line as an arch rising over it (for looks: the true path, and the beam heading, is the straight line "
          @"you get with this off)")});
     group(@"spots", N(@"Spots"), @"antenna.radiowaves.left.and.right");
-    // Spotters: when never chosen, as mapSpotters says now, the rule the Map asks each time it draws (spottersFallback).
+    // Spotters: when never chosen, as mapSpotters says (the key versions before 1.4.0 stored), the rule the Map asks each time it
+    // draws (spottersFallback).
     add({settings::mapSpotterStyle, @"settings.mapdisplay.spotters",
          @[ N(@"Hidden##spotters"), N(@"Faint grey"), N(@"Markers"), N(@"Markers and calls") ], N(@"Spotters"),
          N(@"The stations that heard the spots (a cluster's spotters, RBN skimmers; for PSKReporter, you), each a triangle. Point at a "
          @"spot or a spotter for its lines"),
          spottersFallback});
-    add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotlines", @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
+    add({settings::mapSpotLineStyle, @"settings.mapdisplay.spotlines",
+         @[ N(@"In the spot's colour"), N(@"Faint, in the spot's colour"), N(@"Faint grey") ],
          N(@"Lines"),
          N(@"The lines from the spotters (the Spots layer's Overlay). The spot under the pointer always shows its lines in its own colour")});
     note(N(@"Labels show"));
@@ -107,7 +117,8 @@ std::vector<DisplayRow> displayRows() {
     add({settings::mapSpotRate, @"settings.mapdisplay.spotrate", N(@"Show the spot rate"),
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
     group(@"parks", N(@"POTA parks"), @"leaf");
-    add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ], N(@"Parks with an outline"),
+    add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ],
+         N(@"Parks with an outline"),
          N(@"For the parks whose outlines you downloaded (Settings, Reference Data, Park outlines): a badge on the outline, or the outline "
          @"and the park's label alone once it is big enough to see (zoomed further out, the badge again)")});
     group(@"sun", N(@"Sun"), @"sun.max");
@@ -165,8 +176,8 @@ void resetMapToolbar() {
     if (!live) [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"NSToolbar Configuration " stringByAppendingString:ident]];
 }
 
-// The choices whose name doesn't say enough by itself: their tooltip's words are their row's note too (a note only
-// where the name isn't enough, in today's words). The rest keep them as their control's tooltip only.
+// The choices whose name doesn't say enough by itself: their tooltip's words are their row's note too (a note only where the name
+// isn't enough). The rest keep them as their control's tooltip only.
 bool noted(NSString *ident) {
     static NSSet<NSString *> *const kNoted = [NSSet setWithArray:@[
         @"settings.mapdisplay.shade", @"settings.mapdisplay.strength", @"settings.mapdisplay.arcs", @"settings.mapdisplay.spotlines",
@@ -184,7 +195,7 @@ bool noted(NSString *ident) {
     // Each group's identifier, with the popups whose choices its heading sums up.
     std::vector<std::pair<NSString *, NSArray<NSPopUpButton *> *>> _groupPopups;
     NSTextField *_labelsNote;  // "Labels show", over the five label switches: dimmed with them
-    NSUInteger _filled;       // how many times the controls were filled again (choiceChanged: below)
+    NSUInteger _filled;       // how many times the controls were filled again (write: below)
 }
 
 - (NSArray<NSView *> *)sections {
@@ -198,9 +209,9 @@ bool noted(NSString *ident) {
     return [self displaySections];
 }
 
-// A control writes its setting, as the page's (settings::From): the Map draws it, as the control did beside the Map, and fills the
-// page again when it shows its look (ADIFMapLookShownNotification). The Map not made yet, or nothing changed, the page fills itself
-// again (Sun at follows Day and night), once either way.
+// A control writes its setting, as the page's (settings::From): the Map draws it and fills the page again when it shows its look
+// (ADIFMapLookShownNotification). The Map not made yet, or nothing changed, the page fills itself again (Sun at follows Day and
+// night), once either way.
 - (void)write:(void (^)(void))write {
     NSUInteger before = _filled;
     {
@@ -218,10 +229,10 @@ bool noted(NSString *ident) {
     return nil;
 }
 
-// The controls as saved, and which of them can be used now (the Map's fillLook did it while the controls were beside the Map).
+// The controls as saved, and which of them can be used now.
 - (void)fillDisplay {
     ++_filled;
-    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Map.mm's savedLook).
+    // What the rules ask of the look, from the keys the Map reads them from, with its defaults (Panels/Map/Map.mm's savedLook).
     struct {
         bool paths, spots, dayNight, greyLine;
     } s = {settings::mapPaths.get(), settings::mapShowSpots.get(), settings::mapDayNight.get(), settings::mapGreyLine.get()};
@@ -319,8 +330,8 @@ bool noted(NSString *ident) {
         else if (r.note) note(r.title);
         else add(r.choice.front());
         if (!r.choice.empty() && [r.choice.front().ident isEqualToString:@"settings.mapdisplay.palette"]) {
-            // The palette's note says only why it can't be chosen while Night Mode is on (fillDisplay): its identifier is the Night
-            // line's that was under it.
+            // The palette's note says only why it can't be chosen while Night Mode is on (fillDisplay), identified
+            // settings.mapdisplay.nightnote.
             ((ADIFSettingRow *)[self controlNamed:@"palette"].superview).note.identifier = @"settings.mapdisplay.nightnote";
         }
     }
@@ -334,9 +345,9 @@ bool noted(NSString *ident) {
         [weakSelf write:^{ settings::reset(settings::kResetByMapDisplay); }];
         resetMapToolbar();
     });
-    // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, which
-    // remembered the cards opened here before the groups were Settings', is reserved: never to be read or written again (an ini that
-    // has it keeps it, unread).
+    // The groups, each a Settings group (its heading sums up what is chosen in it), always open. mapStyleGroupsOpen, the cards
+    // opened here as 1.10.0 and earlier stored them, is retired (adif_settings.h): never read or written (an ini that has it keeps
+    // it, unread).
     NSMutableArray<NSView *> *parts = [NSMutableArray array];
     for (const Group &g : groups) {
         NSString *ident = [@"settings.mapdisplay." stringByAppendingString:g.ident];

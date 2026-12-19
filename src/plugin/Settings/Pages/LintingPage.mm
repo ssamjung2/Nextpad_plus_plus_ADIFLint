@@ -1,7 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' Linting page (LintingPage.h): its search table, then the ADIF version the checks follow, ADX files, Check Log when a log
-// opens and the rules' link.
+// Settings' Linting page: see LintingPage.h. Its parts: its search table, then the ADIF version the checks follow, ADX files, Check
+// Log when a log opens and the rules' link.
 #import "Settings/Pages/LintingPage.h"
 #import "Settings/SettingsInternal.h"
 
@@ -117,11 +118,12 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _adxSwitch.identifier = @"settings.adx.switch";
     // Its explanation is the switch's note, its details behind the i beside its name.
     _adxGroup = sectionGroup(groupTitle(@"settings.adx"), @"doc.richtext",
-                             @[ settingRow(label(@"settings.adx", @"settings.adx.switch"),
-                                           T(@"ADX is ADIF's XML form. With this on, .adx and other XML files are checked against the ADX schemas."),
-                                           @"ADX is defined by the ADIF specification (adif.org). Off, XML files are not checked and their problem marks are "
-                                           @"removed.",
-                                           @[ _adxSwitch ]) ],
+                             @[ settingRow(
+                                 label(@"settings.adx", @"settings.adx.switch"),
+                                 T(@"ADX is ADIF's XML form. With this on, .adx and other XML files are checked against the ADX schemas."),
+                                 @"ADX is defined by the ADIF specification (adif.org). Off, XML files are not checked and their problem marks are "
+                                 @"removed.",
+                                 @[ _adxSwitch ]) ],
                              @"settings.adx", YES, nil);
 }
 
@@ -131,8 +133,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _checkOnOpen.tag = 5;
     _checkOnOpen.identifier = @"settings.checkonopen.switch";
     return sectionGroup(groupTitle(@"settings.checklog"), @"checklist",
-                        @[ settingRow(label(@"settings.checklog", @"settings.checkonopen.switch"), nil, nil, @[ _checkOnOpen ]) ], @"settings.checklog",
-                        YES, nil);
+                        @[ settingRow(label(@"settings.checklog", @"settings.checkonopen.switch"), nil, nil, @[ _checkOnOpen ]) ],
+                        @"settings.checklog", YES, nil);
 }
 
 // The rules ADIF Lint checks: what each finding's code names, and a link to their list, to read (nothing on it is set here).

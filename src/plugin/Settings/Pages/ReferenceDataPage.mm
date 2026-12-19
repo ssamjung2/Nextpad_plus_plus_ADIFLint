@@ -1,8 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' Reference Data page (ReferenceDataPage.h): its search table and each dataset's details; then its three groups, Lookups
-// (country data, LoTW users, IOTA groups), Parks (POTA's park list, its parks' outlines, and whether the Map draws them) and Map detail
-// (the offline regions), each dataset a row made alike (downloadRow), its state shown by showRow.
+// Settings' Reference Data page: see ReferenceDataPage.h. Its parts: its search table and each dataset's details; its three groups,
+// each dataset a row made alike (downloadRow); Manage…, a dataset's parts under its row; and each row's state (showRow).
+//
+// Identifiers:   settings.country.update, settings.lotwusers.update, settings.iota.update, settings.pota.update; settings.outlines
+//                (.manage, .status; its parts settings.outlines.parts: .location, .download, .cards, .card, .remove, .none, .summary),
+//                settings.outlines.switch; settings.mapregions.manage, settings.mapdetail.stop and .status; Map detail's parts
+//                settings.mapdetail.parts: .region, .level, .check, .download, .regions, .none, .region.<path>.
+// Notifications: ADIFIotaGroupsChangedNotification and ADIFPotaParksChangedNotification (their services'), after a download here.
 #import "Settings/Pages/ReferenceDataPage.h"
 #import "Settings/SettingsInternal.h"
 
@@ -56,8 +62,8 @@ const settingssearch::Entries &entries() {
         {@"settings.mapregions", @"settings.mapdetail.check", N(@"Check Size")},
         {@"settings.mapregions", @"settings.mapdetail.download", N(@"Download")},
         {@"settings.mapregions", @"settings.mapdetail.stop", N(@"Stop")},
-        // Parks' switch (its own row since it left the outlines' heading), last: shown before Map detail, but listed after it, so that a
-        // search for "Map" still finds Map detail first.
+        // Parks' switch, a row of its own, last: shown before Map detail, but listed after it, so that a search for "Map" still finds
+        // Map detail first.
         {@"settings.parks", @"settings.outlines.switch", N(@"Show park outlines on the Map"), nil, &settings::parkOutlinesOn.spec},
     };
     return table;
@@ -66,14 +72,16 @@ NSString *label(NSString *group, NSString *control) { return settingssearch::lab
 NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), group, nil); }  // English: sectionGroup translates
 
 // Each dataset's details, behind the i beside its name: what it does, then where it comes from (credits, licence, how it is fetched). In
-// English, as they always were: no language table has them.
-NSString *const kCountryDetails = @"Works out a call's DXCC entity, CQ and ITU zones and continent from its prefix, offline, for Enrich and New QSO.\n\n"
-                                  @"Credits: Jim Reisert, AD1C, Big CTY country files (country-files.com).\n"
-                                  @"Licence: MIT (data/cty-copyright.txt).\n"
-                                  @"Update downloads the newest release, updated every few weeks.";
-NSString *const kLotwDetails = @"Shows which stations upload to LoTW, and when they last did, in New QSO's lookup and in the Spots window.\n\n"
-                               @"Credits: ARRL's LoTW user activity list (lotw.arrl.org/lotw-user-activity.csv), about 6 MB; not included with ADIF Lint.\n"
-                               @"Downloaded when you press Update, and again once a week, into the plugin's settings folder on this Mac.";
+// English: no language table has them.
+NSString *const kCountryDetails =
+    @"Works out a call's DXCC entity, CQ and ITU zones and continent from its prefix, offline, for Enrich and New QSO.\n\n"
+    @"Credits: Jim Reisert, AD1C, Big CTY country files (country-files.com).\n"
+    @"Licence: MIT (data/cty-copyright.txt).\n"
+    @"Update downloads the newest release, updated every few weeks.";
+NSString *const kLotwDetails =
+    @"Shows which stations upload to LoTW, and when they last did, in New QSO's lookup and in the Spots window.\n\n"
+    @"Credits: ARRL's LoTW user activity list (lotw.arrl.org/lotw-user-activity.csv), about 6 MB; not included with ADIF Lint.\n"
+    @"Downloaded when you press Update, and again once a week, into the plugin's settings folder on this Mac.";
 NSString *const kIotaDetails = @"Draws IOTA's island groups on the Map, with the groups in your log filled in.\n\n"
                                @"Credits: \u00A9 RSGB and IOTA Ltd. IOTA is a registered trade mark of the RSGB.\n"
                                @"Not included with ADIF Lint: downloaded from iota-world.org (about 290 KB) for your own personal, "
@@ -153,16 +161,19 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     BOOL _detailBusy;           // as its last state said: a check or a download runs (said before mapdetail::check starts its job)
 }
 
-// The plan's three groups, each a card of rows: Lookups, Parks (with Park outlines' switch, the Map's to have one day: the plan's later
-// Map page, section 3), Map detail. Each dataset's row is a group of its own too, its pill the group's summary.
+#pragma mark - The groups and the rows of the datasets
+
+// The Settings plan's three groups, each a card of rows: Lookups, Parks (with Park outlines' switch), Map detail. Each dataset's row
+// is a group of its own too, its pill the group's summary.
 - (NSArray<NSView *> *)sections {
     NSStackView *country = [self countrySection], *lotw = [self lotwSection], *iota = [self iotaSection], *pota = [self potaSection],
                 *outlines = [self outlinesSection], *regions = [self mapDetailSection];
-    // Park outlines shown on the Map or not: a setting, not a download, so a row of its own under the outlines' (it was in their
-    // card's heading).
+    // Park outlines shown on the Map or not: a setting, not a download, so a row of its own under the outlines'.
     NSStackView *shown = settingRow(label(@"settings.parks", @"settings.outlines.switch"), nil, nil, @[ _outlinesOn ]);
-    NSStackView *lookups = sectionGroup(groupTitle(@"settings.lookups"), @"magnifyingglass", withRules(@[ country, lotw, iota ]), @"settings.lookups", YES, nil);
-    NSStackView *parks = sectionGroup(groupTitle(@"settings.parks"), @"leaf", withRules(@[ pota, outlines, shown ]), @"settings.parks", YES, nil);
+    NSStackView *lookups = sectionGroup(groupTitle(@"settings.lookups"), @"magnifyingglass", withRules(@[ country, lotw, iota ]),
+                                        @"settings.lookups", YES, nil);
+    NSStackView *parks = sectionGroup(groupTitle(@"settings.parks"), @"leaf", withRules(@[ pota, outlines, shown ]), @"settings.parks",
+                                      YES, nil);
     NSStackView *maps = sectionGroup(groupTitle(@"settings.mapdetail"), @"map", @[ regions ], @"settings.mapdetail", YES, nil);
     for (NSStackView *group in @[ lookups, country, lotw, iota, parks, pota, outlines, maps, regions ]) [self registerGroup:group];
     return @[ lookups, parks, maps ];
@@ -271,7 +282,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     [_outlinesLocation.widthAnchor constraintEqualToConstant:150].active = YES;  // a location's reference is short
     _outlinesLocation.target = self;
     _outlinesLocation.action = @selector(outlinesLocationChosen:);
-    _outlinesDownload = [NSButton buttonWithTitle:label(@"settings.outlines", @"settings.outlines.download") target:self action:@selector(outlinesDownload:)];
+    _outlinesDownload = [NSButton buttonWithTitle:label(@"settings.outlines", @"settings.outlines.download") target:self
+                                           action:@selector(outlinesDownload:)];
     _outlinesDownload.identifier = @"settings.outlines.download";
     ADIFWrapRow *outlinesRow = trailingButtons(@[ _outlinesLocation, _outlinesDownload ]);  // at the trailing edge, as Settings' button rows
     _outlinesStatus = wrapping(@"", theme::small(), theme::faint());
@@ -342,7 +354,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 
 // What the location chosen has: its parks, and what was downloaded for it, and when.
 - (void)showOutlinesLocation {
-    std::string location = ADIFStd([[_outlinesLocation.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString]);
+    std::string location =
+        ADIFStd([[_outlinesLocation.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString]);
     size_t parks = parkoutlines::parksIn(location);
     std::string text;
     if (location.empty() || !parks) {
@@ -355,7 +368,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
                 text = adif::i18n::trp("{location}: {have} of {n} park has an outline ({from}), downloaded {date}. Download again to update.",
                                        "{location}: {have} of {n} parks have an outline ({from}), downloaded {date}. Download again to update.",
                                        (long long)d.parks,
-                                       {{"location", location}, {"have", std::to_string(d.outlines)}, {"from", parkoutlines::sources(d)}, {"date", d.date}});
+                                       {{"location", location}, {"have", std::to_string(d.outlines)}, {"from", parkoutlines::sources(d)},
+                                        {"date", d.date}});
     }
     _outlinesStatus.stringValue = @(text.c_str());
     _outlinesStatus.textColor = theme::faint();
@@ -369,7 +383,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 }
 
 - (void)outlinesDownload:(id)sender {
-    std::string location = ADIFStd([[_outlinesLocation.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString]);
+    std::string location =
+        ADIFStd([[_outlinesLocation.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] uppercaseString]);
     settings::outlinesLocation.set(location);
     _outlinesLocation.stringValue = @(location.c_str());  // as POTA writes it
     _outlinesDownload.enabled = NO, _outlinesLocation.enabled = NO;
@@ -427,7 +442,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
         remove.area = location;
         remove.identifier = @"settings.outlines.remove";
         remove.enabled = idle;
-        ADIFSettingsCard *card = areaCard(location, busy ? T(@"Downloading") : T(@"Installed"), !busy, @(summary.c_str()), details, footnote, nil, remove);
+        ADIFSettingsCard *card = areaCard(location, busy ? T(@"Downloading") : T(@"Installed"), !busy, @(summary.c_str()), details, footnote,
+                                          nil, remove);
         card.identifier = @"settings.outlines.card";
         card.alphaValue = shown ? 1 : 0.4;
         [_outlinesCards addArrangedSubview:card];
@@ -487,7 +503,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
         c.action = @selector(detailChoiceChanged:);
     }
     _detailCheck = [NSButton buttonWithTitle:label(@"settings.mapregions", @"settings.mapdetail.check") target:self action:@selector(detailCheck:)];
-    _detailDownload = [NSButton buttonWithTitle:label(@"settings.mapregions", @"settings.mapdetail.download") target:self action:@selector(detailDownload:)];
+    _detailDownload = [NSButton buttonWithTitle:label(@"settings.mapregions", @"settings.mapdetail.download") target:self
+                                         action:@selector(detailDownload:)];
     _detailStop = [NSButton buttonWithTitle:label(@"settings.mapregions", @"settings.mapdetail.stop") target:self action:@selector(detailStop:)];
     _detailCheck.identifier = @"settings.mapdetail.check";
     _detailDownload.identifier = @"settings.mapdetail.download";
@@ -522,14 +539,15 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
         [v.widthAnchor constraintEqualToAnchor:_detailParts.widthAnchor].active = YES;
         [v setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
     }
-    return downloadRow(@"settings.mapregions", T(groupTitle(@"settings.mapregions")), T(@"Streets and place names when zoomed in, without a connection."),
-                       kRegionsDetails, @[ _detailManage, _detailStop ], _detailStatus, _detailParts);
+    return downloadRow(@"settings.mapregions", T(groupTitle(@"settings.mapregions")),
+                       T(@"Streets and place names when zoomed in, without a connection."), kRegionsDetails,
+                       @[ _detailManage, _detailStop ], _detailStatus, _detailParts);
 }
 
-#pragma mark - Manage...: a dataset's parts, under its row
+#pragma mark - Manage...: the parts of a dataset, under its row
 
 // A dataset in parts (park outlines by location, Map Detail's regions) is managed in place: Manage... shows its parts under its row
-// (today's location or region choices and a card for each part) and hides them again; the button stays pressed while they show. In
+// (the location or region to choose and a card for each part) and hides them again; the button stays pressed while they show. In
 // place rather than in a sheet: choosing a part, checking it and downloading it, then watching it come, is input given again and again
 // with its results watched (HIG, Sheets: "Use a panel instead of a sheet if people need to repeatedly provide input and observe
 // results"), and a download that takes minutes would hold a sheet over the whole window; Settings' account cards open in place too.
@@ -567,6 +585,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
         [self showParts:_detailParts open:YES];
 }
 
+#pragma mark - The regions of Map detail
+
 // The zoom of the detail segment chosen (nil until the levels are known).
 - (NSNumber *)selectedDetailZoom {
     NSInteger at = _detailLevel.selectedSegment;
@@ -588,8 +608,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     }
     NSInteger at = was ? [_detailRegion indexOfItemWithRepresentedObject:was] : -1;
     if (at >= 0) [_detailRegion selectItemAtIndex:at];
-    // Basic (the least detail) to Detailed, whatever order the levels come in. Each level: its zoom, its tooltip, its name on
-    // the slider, and what it holds (shown when it is chosen).
+    // Basic (the least detail) to Detailed, whatever order the levels come in. Each level: its zoom, its tooltip, its name on its
+    // segment, and what it holds (shown when it is chosen).
     NSArray *ascending = [levels sortedArrayUsingComparator:^NSComparisonResult(NSArray *a, NSArray *b) { return [a[0] compare:b[0]]; }];
     NSMutableArray<NSNumber *> *zooms = [NSMutableArray array];
     NSMutableArray<NSString *> *whats = [NSMutableArray array];
@@ -603,7 +623,7 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
     _detailZooms = zooms;
     _detailWhats = whats;
     at = level ? (NSInteger)[zooms indexOfObject:level] : -1;
-    _detailLevel.selectedSegment = at >= 0 ? at : (NSInteger)zooms.count - 1;  // the most detail, as the popup began
+    _detailLevel.selectedSegment = at >= 0 ? at : (NSInteger)zooms.count - 1;  // none chosen yet: the most detail
     [self showDetailWhat];
     // A card for each region downloaded, with its Remove; none, the line saying so.
     for (NSView *card in [_detailRegionCards.arrangedSubviews copy])
@@ -692,6 +712,8 @@ NSString *const kRegionsDetails = @"Streets, buildings, land use, water and plac
 }
 
 // Map Detail's Remove is on each region's card (setMapDetailChoices:).
+
+#pragma mark - The state of each row
 
 // A dataset's row as things are now (the Settings plan's section 5): its pill says Downloading, in the busy colour, while its download
 // runs; Failed, in red, when its last download failed (the reason under the row, in red too); else Installed (in green: for a dataset

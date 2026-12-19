@@ -1,4 +1,8 @@
-// Settings' Editor page: how the editor checks, colours and completes what you type, and the Record Panel.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' Editor page: see EditorPage.h. Its parts: the page's table for search, its one group (a switch a row, each switch's tag
+// the option adifhost::setEditorOption takes: 0 to 3 the editor's, 6 the Record Panel), and the setters the shell calls.
 #import "Settings/Pages/EditorPage.h"
 #import "Settings/SettingsInternal.h"
 
@@ -19,7 +23,8 @@ const settingssearch::Entries &entries() {
         {@"settings.editor", nil, N(@"Editing")},
         {@"settings.editor", @"settings.editor.validate", N(@"Check .adi files while typing (problem marks)"), nil, &settings::autoValidate.spec},
         {@"settings.editor", @"settings.editor.colour", N(@"Colour ADIF syntax"), nil, &settings::colour.spec},
-        {@"settings.editor", @"settings.editor.autocomplete", N(@"Autocomplete field names and values, with lengths"), nil, &settings::autocomplete.spec},
+        {@"settings.editor", @"settings.editor.autocomplete", N(@"Autocomplete field names and values, with lengths"), nil,
+         &settings::autocomplete.spec},
         {@"settings.editor", @"settings.editor.characters", N(@"Count lengths in characters, not bytes (for UTF-8 logs)"), nil,
          &settings::countCharacters.spec},
         {@"settings.editor", @"settings.recordpanel.switch", N(@"Record Panel: the record at the caret as a table beside the editor"), nil,
@@ -44,7 +49,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 }
 
 - (NSStackView *)editorSection {
-    NSArray<NSString *> *idents = @[ @"settings.editor.validate", @"settings.editor.colour", @"settings.editor.autocomplete", @"settings.editor.characters" ];
+    NSArray<NSString *> *idents =
+        @[ @"settings.editor.validate", @"settings.editor.colour", @"settings.editor.autocomplete", @"settings.editor.characters" ];
     NSMutableArray<NSView *> *rows = [NSMutableArray array];
     NSMutableArray<NSSwitch *> *switches = [NSMutableArray array];
     for (NSUInteger i = 0; i < idents.count; ++i) {

@@ -1,4 +1,9 @@
-// Settings' Database page: local logbooks, recorded spots and backups.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' Database page: see DatabasePage.h. Its parts: the page's table for search; its two groups, filled from the database
+// whenever it changes (Local Logbooks, a card each; Spots and Backups); a logbook's actions; the spots' and backups' actions; and
+// search's entries, which read the logbooks only when the database has changed.
 #import "Settings/Pages/DatabasePage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
@@ -23,7 +28,7 @@ using namespace settingsinternal;
 
 namespace {
 
-// Keep them's choices, in days (0: for ever), and each one's title.
+// Keep them's choices, in days (0: for ever); keepTitle names each.
 const int kKeepDays[] = {1, 7, 30, 90, 365, 0};
 // The local logbooks as last read, by the page when it fills or by search when it needs them: what search names.
 std::vector<adif::db::Logbook> &keptLogbooks() {
@@ -93,7 +98,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     return @[ books, _dbDataGroup ];
 }
 
-// ── Database: local logbooks (a card each), recorded spots and backups ──
+#pragma mark - The groups
+
+// Local Logbooks (a card each), and Spots and Backups.
 
 - (NSStackView *)databaseSection {
     NSView *help = explained(@"ADIF Lint's own database, on this Mac: local logbooks, the spots it records, and backups of them. A local "
@@ -109,11 +116,12 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     _dbAdd.identifier = @"settings.database.add";
     _dbProblem = wrapping(@"", theme::small(), theme::error());
     _dbProblem.identifier = @"settings.database.problem";
-    NSStackView *books = sectionGroup(groupTitle(@"settings.database"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database", NO, _dbAdd);
+    NSStackView *books = sectionGroup(groupTitle(@"settings.database"), @"books.vertical", @[ help, _dbProblem, _dbBooks ], @"settings.database",
+                                      NO, _dbAdd);
 
-    // Spots and Backups: a card of rows (the Settings plan's section 5), each switch a row of its own, the explanation that was its
-    // card's its note and the details behind the i beside its name: Recorded Spots on or off, how long they are kept (how many there are
-    // its note), Clear; Backup & Restore's daily backup on or off, its buttons, what they did.
+    // Spots and Backups: a card of rows (the Settings plan's section 5), each switch a row of its own, what it does its note and the
+    // details behind the i beside its name: Recorded Spots on or off, how long they are kept (how many there are its note), Clear;
+    // Backup & Restore's daily backup on or off, its buttons, what they did.
     _dbSpotsSwitch = [self toggleWithAction:@selector(dbSpotsToggled:)];
     _dbSpotsSwitch.identifier = @"settings.db.spots.switch";
     _dbKeep = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
@@ -124,7 +132,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     }
     _dbKeep.target = self;
     _dbKeep.action = @selector(dbKeepChosen:);
-    NSButton *clear = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.spots.clear") target:self action:@selector(dbClearSpots:)];
+    NSButton *clear = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.spots.clear") target:self
+                                         action:@selector(dbClearSpots:)];
     clear.identifier = @"settings.db.spots.clear";
     ADIFSettingRow *spots = settingRow(label(@"settings.database.data", @"settings.db.spots.switch"),
                                        T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's "
@@ -138,13 +147,17 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     // Backup & Restore.
     _dbAutoBackup = [self toggleWithAction:@selector(dbAutoBackupToggled:)];
     _dbAutoBackup.identifier = @"settings.db.backup.switch";
-    NSButton *backup = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.now") target:self action:@selector(dbBackUp:)];
+    NSButton *backup = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.now") target:self
+                                          action:@selector(dbBackUp:)];
     backup.identifier = @"settings.db.backup.now";
-    NSButton *restore = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.restore") target:self action:@selector(dbRestore:)];
+    NSButton *restore = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.restore") target:self
+                                           action:@selector(dbRestore:)];
     restore.identifier = @"settings.db.backup.restore";
-    NSButton *show = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.show") target:self action:@selector(dbShowInFinder:)];
+    NSButton *show = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.show") target:self
+                                        action:@selector(dbShowInFinder:)];
     show.identifier = @"settings.db.backup.show";
-    NSButton *check = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.check") target:self action:@selector(dbCheck:)];
+    NSButton *check = [NSButton buttonWithTitle:label(@"settings.database.data", @"settings.db.backup.check") target:self
+                                         action:@selector(dbCheck:)];
     check.identifier = @"settings.db.backup.check";
     ADIFSettingRow *backups = settingRow(label(@"settings.database.data", @"settings.db.backup.switch"),
                                          T(@"A backup is a copy of the whole database. Its switch backs it up each day by itself, keeping the newest "
@@ -212,11 +225,12 @@ static NSString *byteText(long long bytes) {
     _dbSpotsSwitch.state = record ? NSControlStateValueOn : NSControlStateValueOff;
     NSInteger keepAt = [_dbKeep indexOfItemWithRepresentedObject:@(localdb::keepDays())];
     [_dbKeep selectItemAtIndex:keepAt < 0 ? 2 : keepAt];
-    NSString *spotsLine = !spots ? T(@"None recorded yet.")
-                                 : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
-                                                            @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
-                                                                                                     dateStyle:NSDateFormatterMediumStyle
-                                                                                                     timeStyle:NSDateFormatterNoStyle]});
+    NSString *spotsLine =
+        !spots ? T(@"None recorded yet.")
+               : TF(@"{n} since {date}", @{@"n" : ADIFString(adifhost::plural((size_t)spots, "spot")),
+                                          @"date" : [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:(double)oldest]
+                                                                                   dateStyle:NSDateFormatterMediumStyle
+                                                                                   timeStyle:NSDateFormatterNoStyle]});
     [_dbKeepRow setNoteText:spotsLine];
     // Backup & Restore.
     BOOL autoOn = localdb::autoBackup();
@@ -224,7 +238,8 @@ static NSString *byteText(long long bytes) {
     std::string last = localdb::lastBackup();
     _dbBackupStatus.stringValue = last.empty() ? T(@"Not backed up yet.") : TF(@"Last backed up {when}.", @{@"when" : ADIFString(last)});
     _dbBackupStatus.hidden = NO;
-    _dbFile.stringValue = open ? TF(@"{file}, {size}", @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
+    _dbFile.stringValue = open ? TF(@"{file}, {size}",
+                                    @{@"file" : ADIFString(localdb::path()).stringByAbbreviatingWithTildeInPath, @"size" : byteText(bytes)})
                                : @"";
     [self summarize];
 }
@@ -234,7 +249,8 @@ static NSString *byteText(long long bytes) {
 - (void)fillBooks:(const std::vector<adif::db::Logbook> &)books {
     if (_dbCardsMade && books.size() == _dbCardsFrom.size() && std::equal(books.begin(), books.end(), _dbCardsFrom.begin(), sameCard)) {
         for (const adif::db::Logbook &b : books)
-            _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", b.id]].statePill.stringValue = ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
+            _dbBookCards[[NSString stringWithFormat:@"db.book.%lld", b.id]].statePill.stringValue =
+                ADIFString(adifhost::plural((size_t)b.qsos, "QSO"));
         return;
     }
     _dbCardsFrom = books, _dbCardsMade = true;
@@ -262,11 +278,13 @@ static NSString *byteText(long long bytes) {
             return btn;
         };
         // Its buttons at the trailing edge (Settings' button rows), Delete... on a row of its own.
-        ADIFWrapRow *row = trailingButtons(@[ button(@"Rename", @selector(dbRename:), @".rename"), button(@"Export as ADIF…", @selector(dbExport:), @".export"),
-                                              button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog") ]);
+        ADIFWrapRow *row = trailingButtons(@[
+            button(@"Rename", @selector(dbRename:), @".rename"), button(@"Export as ADIF…", @selector(dbExport:), @".export"),
+            button(@"Add the Open Log's QSOs", @selector(dbAddOpenLog:), @".addlog")
+        ]);
         ADIFWrapRow *danger = trailingButtons(@[ button(@"Delete…", @selector(dbDelete:), @".delete") ]);
         std::string when = b.lastQso.size() == 8 ? b.lastQso.substr(0, 4) + "-" + b.lastQso.substr(4, 2) + "-" + b.lastQso.substr(6, 2) : "";
-        // Its count is in its pill; the line under its name says when it was last added to, and whose it is.
+        // Its count is in its pill; the line under its name gives its last QSO's date, and whose it is (its callsign).
         NSString *subtitle = [(when.empty() ? T(@"No QSOs yet") : TF(@"Last QSO {date}", @{@"date" : ADIFString(when)}))
             stringByAppendingString:b.callsign.empty() ? @"" : ADIFString(" · " + b.callsign)];
         ADIFSourceCard *card = [[ADIFSourceCard alloc] initWithKey:key title:ADIFString(b.name) subtitle:subtitle symbol:@"book.closed" toggle:nil
@@ -279,6 +297,8 @@ static NSString *byteText(long long bytes) {
         if ([wasOpen containsObject:key]) [card setExpanded:YES];
     }
 }
+
+#pragma mark - The actions of a logbook
 
 // The logbook a card's control belongs to ("settings.db.book.3.export" -> 3).
 static long long dbBookOf(NSView *v) {
@@ -365,6 +385,8 @@ static long long dbBookOf(NSView *v) {
                [weakSelf fillDatabase];
            }];
 }
+
+#pragma mark - Spots and backups
 
 - (void)dbSpotsToggled:(NSSwitch *)sender {
     localdb::setRecordSpots(sender.state == NSControlStateValueOn);
@@ -465,6 +487,8 @@ static long long dbBookOf(NSView *v) {
     _dbBackupStatus.stringValue = ok ? T(@"The database is sound, and compacted.")
                                               : TF(@"A problem: {why}", @{@"why" : ADIFString(problem.empty() ? error : problem)});
 }
+
+#pragma mark - Summary and search
 
 // What its group's heading says (Settings' summarize).
 - (void)summarizeGroups {

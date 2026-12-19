@@ -1,7 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' General page (GeneralPage.h): language, Offline Mode, a slow connection, Night Mode, and Keyboard Shortcuts (the list, and
-// the sheet that adds or changes one).
+// Settings' General page: see GeneralPage.h. Its parts: the page's table for search; Keyboard Shortcuts' rows and the view that
+// takes the keys pressed; the groups (Night Mode, Offline Mode, Slow Network Connection, Language, Keyboard Shortcuts); the sheet
+// that adds or changes a shortcut; and search's entries.
 #import "Settings/Pages/GeneralPage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
@@ -50,8 +52,10 @@ const settingssearch::Entries &entries() {
         {@"settings.offline", @"settings.offline.switch", N(@"Offline Mode"), nil, &settings::offline.spec},
         {@"settings.slownet", nil, N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
         {@"settings.slownet", @"settings.slownet.switch", N(@"Slow Network Connection"), nil, &settings::slowNetwork.spec},
-        {@"settings.language", nil, N(@"Language"), nil, nullptr, true, nil, ^NSString * { return languageShown(); }},  // its heading sums up the language chosen
-        {@"settings.language", @"settings.language.popup", N(@"Language"), nil, &settings::uiLanguage.spec, true, nil, ^NSString * { return languageShown(); }},
+        // Its heading sums up the language chosen.
+        {@"settings.language", nil, N(@"Language"), nil, nullptr, true, nil, ^NSString * { return languageShown(); }},
+        {@"settings.language", @"settings.language.popup", N(@"Language"), nil, &settings::uiLanguage.spec, true, nil,
+         ^NSString * { return languageShown(); }},
         {@"settings.keyboard", nil, N(@"Keyboard Shortcuts")},
         {@"settings.keyboard", @"settings.keyboard.add", N(@"Add…")},
         {@"settings.keyboard", @"settings.keyboard.change", N(@"Change…")},
@@ -64,7 +68,9 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 
 }  // namespace
 
-// ── Keyboard Shortcuts: the table's rows, and the field that takes the keys pressed ──
+#pragma mark - The rows and keys of Keyboard Shortcuts
+
+// The table's rows, and the field that takes the keys pressed.
 
 // The commands with a shortcut, in the menu's order.
 @interface ADIFShortcutRows : NSObject <NSTableViewDataSource, NSTableViewDelegate> {
@@ -93,7 +99,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     const shortcuts::Command *c = row >= 0 && (size_t)row < ids.size() ? shortcuts::find(ids[(size_t)row]) : nullptr;
     BOOL keys = [column.identifier isEqualToString:@"shortcut"];
     f.stringValue = !c ? @"" : keys ? ADIFString(shortcuts::shortcutOf(*c)) : c->item.title;
-    f.font = keys ? [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular] : [NSFont systemFontOfSize:NSFont.systemFontSize];
+    f.font = keys ? [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular]
+                  : [NSFont systemFontOfSize:NSFont.systemFontSize];
     return f;
 }
 @end
@@ -144,6 +151,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 }
 @end
 
+#pragma mark - The page
+
 @implementation ADIFGeneralPage {
     NSSwitch *_offline;
     NSPopUpButton *_language;
@@ -162,7 +171,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     NSSwitch *_slowNetwork;
 }
 
-// Made in the order Settings has always made them (their observers register in it); shown with Night Mode first.
+// Made in this order, so their observers (Night Mode's, Keyboard Shortcuts') are added in it; shown with Night Mode first.
 - (NSArray<NSView *> *)sections {
     NSStackView *language = [self languageSection], *offline = [self offlineSection], *slowNetwork = [self slowNetworkSection];
     NSStackView *night = [self nightSection], *keyboard = [self keyboardSection];
@@ -206,7 +215,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
 }
 
 // Each of the three switches below (Offline Mode, Slow Network Connection, Night Mode) is a row of its card, its explanation the row's
-// note (the Settings plan's section 5: one setting a row, its control at the trailing edge), not a control in the card's heading.
+// note (the Settings plan's section 5: one setting a row, its control at the trailing edge).
 - (NSStackView *)offlineSection {
     _offline = [self toggleWithAction:@selector(offlineToggled:)];
     _offline.identifier = @"settings.offline.switch";
@@ -274,6 +283,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     ADIFSetNightMode(sender.state == NSControlStateValueOn);
 }
 
+#pragma mark - Keyboard Shortcuts
+
 - (NSStackView *)keyboardSection {
     NSView *help = explained(@"ADIF Lint's commands that have a shortcut. Add gives one to another command; Change and Remove act on the "
                              @"one chosen.",
@@ -309,11 +320,14 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     scroll.borderType = NSBezelBorder;
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
     [scroll.heightAnchor constraintEqualToConstant:170].active = YES;
-    NSButton *add = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.add") target:self action:@selector(shortcutAdd:)];
+    NSButton *add = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.add") target:self
+                                       action:@selector(shortcutAdd:)];
     add.identifier = @"settings.keyboard.add";
-    NSButton *change = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.change") target:self action:@selector(shortcutChange:)];
+    NSButton *change = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.change") target:self
+                                          action:@selector(shortcutChange:)];
     change.identifier = @"settings.keyboard.change";
-    NSButton *remove = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.remove") target:self action:@selector(shortcutRemove:)];
+    NSButton *remove = [NSButton buttonWithTitle:label(@"settings.keyboard", @"settings.keyboard.remove") target:self
+                                          action:@selector(shortcutRemove:)];
     remove.identifier = @"settings.keyboard.remove";
     ADIFWrapRow *buttons = trailingButtons(@[ add, change, remove ]);  // under the list, at its trailing edge (Settings' button rows)
     _shortcutsStatus = wrapping(@"", theme::small(), theme::faint());
@@ -324,7 +338,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
         _shortcutsObserver = settings::observe({&settings::shortcut.spec()}, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
         ui::observe(ADIFShortcutsRestoredNotification, nil, self, ^(NSNotification *) { [weakSelf reloadShortcuts]; });
     }
-    NSStackView *group = sectionGroup(groupTitle(@"settings.keyboard"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ], @"settings.keyboard", YES, nil);
+    NSStackView *group = sectionGroup(groupTitle(@"settings.keyboard"), @"keyboard", @[ help, scroll, buttons, _shortcutsStatus ],
+                                      @"settings.keyboard", YES, nil);
     [scroll.widthAnchor constraintEqualToAnchor:help.widthAnchor].active = YES;
     return group;
 }
@@ -364,13 +379,18 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [self showShortcutSheet:ADIFString(id)];
 }
 
+#pragma mark - The shortcut sheet
+
 // Add or Change: the command (Add: chosen from those with no shortcut), the keys pressed, Set.
 - (void)showShortcutSheet:(NSString *)commandId {
     if (_shortcutSheet) return;
     _shortcutEditing = commandId;
     _shortcutPendingKey = nil;
     _shortcutPendingModifiers = 0;
-    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 230) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    NSWindow *sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 440, 230)
+                                                  styleMask:NSWindowStyleMaskTitled
+                                                    backing:NSBackingStoreBuffered
+                                                      defer:NO];
     sheet.identifier = @"settings.keyboard.sheet";
     sheet.releasedWhenClosed = NO;
     _shortcutSheet = sheet;
@@ -436,10 +456,12 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [sheet.contentView addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
-        [stack.topAnchor constraintEqualToAnchor:sheet.contentView.topAnchor], [stack.leadingAnchor constraintEqualToAnchor:sheet.contentView.leadingAnchor],
+        [stack.topAnchor constraintEqualToAnchor:sheet.contentView.topAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:sheet.contentView.leadingAnchor],
         [stack.trailingAnchor constraintEqualToAnchor:sheet.contentView.trailingAnchor],
         [stack.bottomAnchor constraintLessThanOrEqualToAnchor:sheet.contentView.bottomAnchor],
-        [recorder.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40], [buttons.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
+        [recorder.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
+        [buttons.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40],
         [_shortcutProblem.widthAnchor constraintEqualToAnchor:stack.widthAnchor constant:-40]
     ]];
     if (!ui::sheet(sheet, self.settings.view.window)) [sheet makeKeyAndOrderFront:nil];
@@ -467,6 +489,8 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     [self closeShortcutSheet:nil];
     _shortcutsStatus.stringValue = @"";
 }
+
+#pragma mark - Summary and search
 
 // What its group's heading says (Settings' summarize).
 - (void)summarizeGroups {

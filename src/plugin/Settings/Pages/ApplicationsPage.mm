@@ -1,4 +1,9 @@
-// Settings' Applications page, and Add Application.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' Applications page: see ApplicationsPage.h. Its parts: the page's table for search, the Applications group (its two
+// settings and a card for each application: its pills, fields and buttons), each card's state as Sync Activity and the radio say
+// it, a card's actions, Add Application, and search's entries.
 #import "Settings/Pages/ApplicationsPage.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsWindowInternal.h"
@@ -72,7 +77,9 @@ NSString *appTitle(const std::vector<adif::apps::Instance> &list, const std::str
     return @[ applicationsGroup ];
 }
 
-// ── Applications: the programs ADIF Lint hears, a card each, added from the ones it knows ──
+#pragma mark - Applications
+
+// The programs ADIF Lint hears, a card each, added from the ones it knows.
 
 - (NSStackView *)applicationsSection {
     NSView *help = explained(
@@ -89,10 +96,11 @@ NSString *appTitle(const std::vector<adif::apps::Instance> &list, const std::str
     _appsCards = reorderableList(@"settings.applications.cards");
     __weak ADIFApplicationsPage *panel = self;
     _appsCards.onDropped = ^(ADIFCard *) { [panel appCardsReordered]; };  // the order is kept when dropped, not while dragging
-    _appsAdd = [NSButton buttonWithTitle:label(@"settings.applications", @"settings.applications.add") target:self action:@selector(showAddApplication:)];
+    _appsAdd = [NSButton buttonWithTitle:label(@"settings.applications", @"settings.applications.add") target:self
+                                  action:@selector(showAddApplication:)];
     _appsAdd.identifier = @"settings.applications.add";
     // Two settings for every application, each a row with its switch (on or off: the Settings plan's section 5), what each does under
-    // its name in its tooltip's words (D5: the names alone don't say that another computer's program could log, or whose radio).
+    // its name, in its tooltip's words: the names alone don't say that another computer's program could log, or whose radio.
     _appsRemote = [self toggleWithAction:@selector(appsOptionChanged:)];
     _appsRemote.identifier = @"settings.applications.remote";
     _appsRemote.toolTip = T(@"Listen on every network address, not only this Mac's: for a program on another computer. Anyone on the network "
@@ -101,20 +109,23 @@ NSString *appTitle(const std::vector<adif::apps::Instance> &list, const std::str
     _appsFollow.identifier = @"settings.applications.follow";
     _appsFollow.toolTip = T(@"When the radio's frequency or mode changes, New QSO's FREQ, BAND, MODE and SUBMODE take the new ones. The radio is "
                             @"rigctld's when it is on, else N1MM Logger+'s or MacLoggerDX's with New QSO follows its radio ticked.");
-    NSArray<NSView *> *options = withRules(@[ settingRow(label(@"settings.applications", @"settings.applications.remote"), _appsRemote.toolTip, nil, @[ _appsRemote ]),
-                                              settingRow(label(@"settings.applications", @"settings.applications.follow"), _appsFollow.toolTip, nil, @[ _appsFollow ]) ]);
+    NSArray<NSView *> *options = withRules(@[
+        settingRow(label(@"settings.applications", @"settings.applications.remote"), _appsRemote.toolTip, nil, @[ _appsRemote ]),
+        settingRow(label(@"settings.applications", @"settings.applications.follow"), _appsFollow.toolTip, nil, @[ _appsFollow ])
+    ]);
     if (!_appsObserver) {
         __weak ADIFApplicationsPage *weakSelf = self;
         _appsObserver = ui::observe(ADIFApplicationsChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
         _appsRadioObserver = ui::observe(ADIFRadioChangedNotification, nil, self, ^(NSNotification *) { [weakSelf fillAppsStatus]; });
     }
     _appsView = sectionGroup(groupTitle(@"settings.applications"), @"macwindow.on.rectangle",
-                             [[@[ help ] arrayByAddingObjectsFromArray:options] arrayByAddingObject:_appsCards], @"settings.applications", NO, _appsAdd);
+                             [[@[ help ] arrayByAddingObjectsFromArray:options] arrayByAddingObject:_appsCards],
+                             @"settings.applications", NO, _appsAdd);
     [self fillApps];
     return _appsView;
 }
 
-// The card's key for an instance, and back.
+// The card's key for an instance ("app.<id>"; appCardsReordered reads the id back from it).
 static NSString *appKey(const std::string &id) { return [@"app." stringByAppendingString:ADIFString(id)]; }
 
 // Where an instance listens or what it reads, for its card's subtitle.
@@ -122,7 +133,8 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
     using adif::apps::Protocol;
     if (a.protocol == Protocol::FileWatch)
         return i.path.empty() ? T(@"No file chosen") : ADIFString(i.path).lastPathComponent;
-    if (a.protocol == Protocol::Rigctld) return TF(@"rigctld at {address}", @{@"address" : ADIFString(i.address.empty() ? "127.0.0.1:4532" : i.address)});
+    if (a.protocol == Protocol::Rigctld)
+        return TF(@"rigctld at {address}", @{@"address" : ADIFString(i.address.empty() ? "127.0.0.1:4532" : i.address)});
     int port = adif::apps::portOf(i, applications::testBase());
     NSString *where = i.multicast.empty() ? [NSString stringWithFormat:@"%d", port] : [NSString stringWithFormat:@"%s:%d", i.multicast.c_str(), port];
     return [NSString stringWithFormat:@"%s %@", adif::apps::protocolName(a.protocol), where];
@@ -161,10 +173,14 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         NSString *title = appTitle(list, i.id);
         // Its pills: what it gives.
         NSMutableArray<ADIFCapabilityPill *> *pills = [NSMutableArray array];
-        if (a->gives & adif::apps::kQsos) [pills addObject:sourcePill(N(@"QSOs"), @"tray.and.arrow.down", [prefix stringByAppendingString:@".qsos"])];
-        if (a->gives & adif::apps::kRadio) [pills addObject:sourcePill(N(@"Radio"), @"slider.horizontal.3", [prefix stringByAppendingString:@".radio"])];
-        if (a->gives & adif::apps::kDecodes) [pills addObject:sourcePill(N(@"Decodes"), @"waveform", [prefix stringByAppendingString:@".decodes"])];
-        if (a->gives & adif::apps::kSpots) [pills addObject:sourcePill(N(@"Spots"), @"dot.radiowaves.left.and.right", [prefix stringByAppendingString:@".spots"])];
+        if (a->gives & adif::apps::kQsos)
+            [pills addObject:sourcePill(N(@"QSOs"), @"tray.and.arrow.down", [prefix stringByAppendingString:@".qsos"])];
+        if (a->gives & adif::apps::kRadio)
+            [pills addObject:sourcePill(N(@"Radio"), @"slider.horizontal.3", [prefix stringByAppendingString:@".radio"])];
+        if (a->gives & adif::apps::kDecodes)
+            [pills addObject:sourcePill(N(@"Decodes"), @"waveform", [prefix stringByAppendingString:@".decodes"])];
+        if (a->gives & adif::apps::kSpots)
+            [pills addObject:sourcePill(N(@"Spots"), @"dot.radiowaves.left.and.right", [prefix stringByAppendingString:@".spots"])];
         _appPills[key] = pills;
         NSSwitch *toggle = [self toggleWithAction:@selector(appToggled:)];
         toggle.identifier = [prefix stringByAppendingString:@".switch"];
@@ -181,20 +197,21 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             return f;
         };
         if (a->protocol != Protocol::FileWatch && a->protocol != Protocol::Rigctld) {
-            NSTextField *port = text(@"port", i.port > 0 ? [NSString stringWithFormat:@"%d", i.port] : @"", [NSString stringWithFormat:@"%d", a->port],
-                                     T(@"The port it sends to; empty is its usual one"));
+            NSTextField *port = text(@"port", i.port > 0 ? [NSString stringWithFormat:@"%d", i.port] : @"",
+                                     [NSString stringWithFormat:@"%d", a->port], T(@"The port it sends to; empty is its usual one"));
             [body addObject:settingRow(T(@"Port"), nil, nil, @[ steady(port) ])];  // Settings' rows: the name, its field at 260 points
         }
         if (a->protocol == Protocol::WsjtxUdp)
             [body addObject:settingRow(T(@"Multicast group"), nil, nil,
                                        @[ steady(text(@"multicast", ADIFString(i.multicast), T(@"none: this Mac only"),
-                                                      T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs "
-                                                        @"hear it too; the same group as in its UDP Server setting"))) ])];
+                                           T(@"A multicast group (224.0.0.0 to 239.255.255.255) the program sends to, so that other programs "
+                                             @"hear it too; the same group as in its UDP Server setting"))) ])];
         if (a->protocol == Protocol::Rigctld)
             [body addObject:settingRow(T(@"Address"), nil, nil, @[ steady(text(@"address", ADIFString(i.address), @"127.0.0.1:4532",
                                                                            T(@"rigctld's host and port (4532 unless started with -t)"))) ])];
         if (a->protocol == Protocol::FileWatch) {
-            // The file's name, cut in its middle when long (its whole path in its tooltip), and Choose..., as Your Station's Logs folder.
+            // The file's path (~ for the home folder), cut in its middle when long, the whole of it in its tooltip; and Choose…; as
+            // Your Station's Logs folder.
             NSString *shown = i.path.empty() ? @"" : ADIFString(i.path).stringByAbbreviatingWithTildeInPath;
             NSTextField *path = [NSTextField labelWithString:shown];
             path.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -215,7 +232,7 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
             fields[@"radio"] = radio;
             [body addObject:radio];
         }
-        NSMutableArray<NSView *> *buttons = [NSMutableArray array];  // at the card's trailing edge (D5)
+        NSMutableArray<NSView *> *buttons = [NSMutableArray array];  // at the card's trailing edge (Settings' button rows trail)
         if (a->protocol != Protocol::FileWatch) {
             NSButton *save = [NSButton buttonWithTitle:T(@"Save") target:self action:@selector(appSave:)];
             save.identifier = [prefix stringByAppendingString:@".save"];
@@ -274,14 +291,16 @@ static NSString *appWhere(const adif::apps::Instance &i, const adif::apps::App &
         card.statusLine.stringValue = ADIFString(line);
         // Its pills: off with it; the radio's says Used for the radio when it is New QSO's.
         bool isRadio = i.on && ((a->protocol == Protocol::Rigctld && radioFrom == radio::kRigctld) ||
-                                (i.app == "n1mm" && i.radio && radioFrom == radio::kN1mm) || (i.app == "maclogger" && i.radio && radioFrom == radio::kMacLogger));
+                                (i.app == "n1mm" && i.radio && radioFrom == radio::kN1mm) ||
+                                (i.app == "maclogger" && i.radio && radioFrom == radio::kMacLogger));
         for (ADIFCapabilityPill *p in _appPills[appKey(i.id)]) {
             BOOL radioPill = [p.identifier hasSuffix:@".radio"];
             p.title = radioPill && isRadio ? T(@"Used for the radio") : radioPill ? T(@"Radio") : p.title;
             // A radio not chosen is simply not in use (grey), not something missing: following a program's radio is optional.
-            p.state = !i.on ? ADIFCapabilityOff : radioPill && isRadio ? ADIFCapabilityActive : radioPill && !i.radio && a->protocol != Protocol::Rigctld
-                                                                                                 ? ADIFCapabilityOff
-                                                                                                 : ADIFCapabilityReady;
+            p.state = !i.on ? ADIFCapabilityOff
+                      : radioPill && isRadio ? ADIFCapabilityActive
+                      : radioPill && !i.radio && a->protocol != Protocol::Rigctld ? ADIFCapabilityOff
+                                                                                  : ADIFCapabilityReady;
             p.toolTip = !i.on ? T(@"Off: switch it on to use it.")
                         : radioPill && isRadio ? T(@"New QSO follows this radio (when New QSO follows the radio is ticked above).")
                         : radioPill && a->protocol != Protocol::Rigctld && !i.radio ? T(@"Tick New QSO follows its radio in its card to use it.")
@@ -440,7 +459,6 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
     if (sender == _appsFollow) radio::setFollow(_appsFollow.state == NSControlStateValueOn);
 }
 
-// Dragged into a new order: the applications take it.
 - (void)appCardsReordered {
     std::vector<adif::apps::Instance> list = applications::instances(), ordered;
     for (NSView *v in _appsCards.arrangedSubviews) {
@@ -452,7 +470,9 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
     if (ordered.size() == list.size()) applications::setInstances(ordered);
 }
 
-// ── Add Application: the programs ADIF Lint can hear, by kind ──
+#pragma mark - Add Application
+
+// The programs ADIF Lint can hear, by kind.
 
 - (void)showAddApplication:(id)sender {
     if (_appsAddSheet) {
@@ -496,7 +516,8 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
         [icon.widthAnchor constraintEqualToConstant:28].active = YES;
         NSTextField *t = [NSTextField labelWithString:@(a.name)];
         t.font = [NSFont systemFontOfSize:NSFont.systemFontSize weight:NSFontWeightSemibold];
-        NSString *how = a.port > 0 ? [NSString stringWithFormat:@"%@ (%s %d)", T(@(a.summary)), adif::apps::protocolName(a.protocol), a.port] : T(@(a.summary));
+        NSString *how = a.port > 0 ? [NSString stringWithFormat:@"%@ (%s %d)", T(@(a.summary)), adif::apps::protocolName(a.protocol), a.port]
+                                   : T(@(a.summary));
         NSTextField *l = wrapping(how, theme::small(), theme::faint());
         NSStackView *text = [NSStackView stackViewWithViews:@[ t, l ]];
         text.orientation = NSUserInterfaceLayoutOrientationVertical;
@@ -509,7 +530,8 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
         row.translatesAutoresizingMaskIntoConstraints = NO;
         [card addSubview:row];
         [NSLayoutConstraint activateConstraints:@[
-            [row.topAnchor constraintEqualToAnchor:card.topAnchor constant:10], [row.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
+            [row.topAnchor constraintEqualToAnchor:card.topAnchor constant:10],
+            [row.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10],
             [row.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:14],
             [row.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-14]
         ]];
@@ -543,12 +565,15 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
         [content addSubview:v];
     }
     [NSLayoutConstraint activateConstraints:@[
-        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:20], [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:22],
+        [title.topAnchor constraintEqualToAnchor:content.topAnchor constant:20],
+        [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:22],
         [intro.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:4], [intro.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
         [intro.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-22],
-        [scroll.topAnchor constraintEqualToAnchor:intro.bottomAnchor constant:12], [scroll.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
+        [scroll.topAnchor constraintEqualToAnchor:intro.bottomAnchor constant:12],
+        [scroll.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16],
         [scroll.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16],
-        [cancel.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:12], [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
+        [cancel.topAnchor constraintEqualToAnchor:scroll.bottomAnchor constant:12],
+        [cancel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-20],
         [cancel.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-16],
     ]];
     if (!ui::sheet(sheet, self.settings.view.window)) {
@@ -565,7 +590,7 @@ static void chooseWatchedFile(NSWindow *window, void (^chosen)(const std::string
     [sheet orderOut:nil];
 }
 
-// A program chosen in the sheet: added at the end with its defaults (a file chosen first), its card opened.
+// A program chosen in the sheet: added at the end with its defaults (an ADIF file to watch chosen first), its card opened.
 - (void)addApplication:(const std::string &)appId {
     const adif::apps::App *a = adif::apps::find(appId);
     if (!a) return;

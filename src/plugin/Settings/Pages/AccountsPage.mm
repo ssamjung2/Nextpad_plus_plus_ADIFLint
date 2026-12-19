@@ -1,6 +1,9 @@
-// Settings' Accounts page: its list (filling it, keeping the order its cards are dragged into, an account card's actions),
-// and Add Account. What is saved comes from the status snapshot (StatusSnapshot.h); an action that saves or removes a credential
-// tells it at once.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Settings' Accounts page: see AccountsPage.h. Its parts: the page's table for search; the functions' pills and the card lists the
+// other files of Settings share (SettingsInternal.h); the Accounts group; Add Account (the services as cards, then the chosen one's
+// credentials); the list, filled from the status snapshot; dragging a card into place; a card's actions; and search's entries.
 #import "Settings/Pages/AccountsPage.h"
 #import "Settings/StatusSnapshot.h"
 #import "Settings/Pages/SpotSourcesPage.h"
@@ -62,7 +65,7 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
     return @[ accountsGroup ];
 }
 
-// ── Accounts ──
+#pragma mark - The pills of the functions, and the card lists
 
 namespace settingsinternal {
 namespace {
@@ -180,6 +183,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
 
 }  // namespace settingsinternal
 
+#pragma mark - The Accounts group
+
 // The Accounts section: a card for each account set up, in order, and Add beside its heading to set one up.
 - (NSStackView *)accountsSection {
     _accountList = reorderableList(@"settings.accounts.list");
@@ -201,7 +206,9 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
                         _addAccount);
 }
 
-// ── Add Account: the services that can be set up, as cards; a click opens the chosen one's credentials ──
+#pragma mark - Add Account
+
+// The services that can be set up, as cards; a click opens the chosen one's credentials.
 
 - (void)showAddAccount:(id)sender {
     [self beginAddSheetScope:Scope::Account direct:nullptr];
@@ -251,13 +258,15 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     if (!direct) [sheet makeFirstResponder:_addSearch];
 }
 
-// The first step: a search field and the services, grouped (Callsign Lookup, Logbooks, QSL Services, Signing).
+// The first step: a search field and the services, grouped as kCategoryOrder says (Callsign Lookup, Logbooks, QSL Services,
+// Activity Programs, Station Displays, Signing).
 - (NSView *)addChooserView:(Scope)scope {
     NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
     NSTextField *title = [NSTextField labelWithString:T(@"Add Account")];
     title.font = theme::title2(NSFontWeightBold);
-    NSTextField *intro = wrapping(@"Choose a service to sign ADIF Lint in to. A new account goes to the end of the list: drag it up for Look up to use it first.",
-                                  theme::small(), theme::faint());
+    NSTextField *intro =
+        wrapping(@"Choose a service to sign ADIF Lint in to. A new account goes to the end of the list: drag it up for Look up to use it first.",
+                 theme::small(), theme::faint());
     _addSearch = [[NSSearchField alloc] initWithFrame:NSZeroRect];
     _addSearch.placeholderString = T(@"Search services");
     _addSearch.identifier = @"settings.accounts.add.search";
@@ -318,8 +327,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     return view;
 }
 
-// The services that can be set up: those with no account yet, and those with one account for each
-// logbook (QRZ.com Logbook, LoTW), which can always have another.
+// The services that can be set up: those with no account yet, and those with an account for each logbook (manyAccounts: LoTW,
+// QRZ.com Logbook), which can always have another.
 - (void)fillAddChoices:(Scope)scope {
     std::vector<const Integration *> services = integrations::supportedIntegrations(scope);
     NSView *lastInGroup = nil;
@@ -354,7 +363,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     _addNone.hidden = _addCards.count > 0;
 }
 
-// A service's card: its logo (a symbol for now), name and line, what it can do, and a chevron.
+// A service's card: its symbol, name and line, what it can do (its functions' pills), a note where it has one, and a chevron.
 - (ADIFChoiceCard *)choiceCardFor:(const Integration &)in have:(size_t)have {
     ADIFChoiceCard *card = [[ADIFChoiceCard alloc] initWithFrame:NSZeroRect];
     card.translatesAutoresizingMaskIntoConstraints = NO;
@@ -387,7 +396,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     }
     NSMutableArray<NSView *> *lines = [NSMutableArray arrayWithObjects:title, line, tags, nil];
     NSMutableArray<NSString *> *notes = [NSMutableArray array];
-    if (in.manyAccounts() && have) [notes addObject:TP(@"{n} logbook is set up: this adds another.", @"{n} logbooks are set up: this adds another.", (long long)have)];
+    if (in.manyAccounts() && have)
+        [notes addObject:TP(@"{n} logbook is set up: this adds another.", @"{n} logbooks are set up: this adds another.", (long long)have)];
     if (const Integration *with = in.companionOf.empty() ? nullptr : integrations::find(in.companionOf))
         [notes addObject:TF(@"Works with your {name} account.", @{@"name" : T(ADIFString(with->name))})];
     if (notes.count) {
@@ -429,7 +439,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     NSString *query = [_addSearch.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     NSUInteger shown = 0;
     for (ADIFChoiceCard *card in _addCards) {
-        BOOL hit = !query.length || [card.searchText rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound;
+        BOOL hit = !query.length ||
+                   [card.searchText rangeOfString:query options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch].location != NSNotFound;
         card.hidden = !hit;
         shown += hit;
     }
@@ -523,7 +534,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     _addDirect = NO;
 }
 
-// ── The lists ──
+#pragma mark - The list
 
 // The accounts' cards, in order; a card is made for an account the first time it is listed.
 - (void)rebuildAccounts {
@@ -602,8 +613,6 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     [self endPass];
 }
 
-// "Used for lookup" on the first card, in the list's order on screen, of a callbook account that is on: the one Look up
-// uses. It follows a card being dragged.
 - (void)refreshLookupPills {
     BOOL found = NO;
     for (NSView *v in _accountList.arrangedSubviews) {
@@ -620,9 +629,9 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     }
 }
 
-// ── Dragging a card into place ──
+#pragma mark - Dragging a card into place
 
-// The order on screen is kept (the accounts not on this page keep theirs, after them).
+// The accounts not on this page keep their order, after these.
 - (void)accountCardDropped:(ADIFAccountCard *)card {
     std::string before = lookupKey();
     std::vector<std::pair<std::string, std::string>> shown;
@@ -634,10 +643,8 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     adifhost::lookupAccountsChanged(lookupKey() != before);
 }
 
-// ── A card's actions ──
+#pragma mark - The actions of a card
 
-// Save: a new account's sign-in must have worked (unless the service has no test); an existing one's fields are kept as
-// they are when left blank, the saved password included.
 - (void)accountCardSave:(ADIFAccountCard *)card {
     const Integration &in = *card.integration;
     BOOL apiKey = in.credential == ai::CredentialKind::ApiKey, server = in.credential == ai::CredentialKind::Server;
@@ -781,7 +788,6 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
            }];
 }
 
-// Back (or Cancel, when Add Account opened at this service): the account being set up is dropped.
 - (void)accountCardCancel:(ADIFAccountCard *)card {
     if (card != _pendingAccount) return;
     if (_addDirect) {
@@ -807,7 +813,7 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     adifhost::lookupAccountsChanged(lookupKey() != before);
 }
 
-// Settings at the account's card of a catalog id (Settings' showSource:, the shell, Spot Sources' Account... buttons).
+// Asked by Settings' showSource: and openAccount, and by Spot Sources' Account… buttons.
 - (void)showIntegration:(NSString *)integration {
     [self.settings refresh];
     // The account's card, opened (an integration's first, else its first logbook's); one with no account yet is set up at once.
@@ -827,7 +833,6 @@ ADIFCardColumn *reorderableList(NSString *identifier) {
     [card focusFirstField];
 }
 
-// Each card's saved username again, and a blank password (Settings' refresh).
 - (void)reloadAccountFields {
     for (ADIFAccountCard *card in _accountCards.allValues) {
         [card reloadUser];

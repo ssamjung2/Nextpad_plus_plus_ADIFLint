@@ -1,7 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings' Station & Profiles page (StationPage.h): the first run's welcome, Your Station and the profile in use; then the station
-// profiles, a card each (Settings/Cards/ProfileCard.mm), with their actions.
+// Settings' Station & Profiles page: see StationPage.h. Its parts: its search table; the first run's welcome; Your Station and the
+// profile in use; the station profiles, a card each (Settings/Cards/ProfileCard.mm), with their actions; the headings and search.
 #import "Settings/Pages/StationPage.h"
 #import "Settings/Pages/SpotSourcesPage.h"
 #import "Settings/StatusSnapshot.h"
@@ -109,14 +110,16 @@ static std::string trimmed(std::string_view s) {
     return @[ stationGroup, profilesGroup ];
 }
 
-// The first run's welcome over Your Station, with no rule of its own: hidden but on the first run, a rule after it showed as a second
-// hairline under the heading's.
+// The first run's welcome over Your Station, with no rule of its own: hidden on all but the first run, a rule after it would show as
+// a second hairline under the heading's.
 - (void)loadView {
     [super loadView];
     NSStackView *page = (NSStackView *)self.view;
     [page insertArrangedSubview:_welcome atIndex:0];
     [_welcome.widthAnchor constraintEqualToAnchor:page.widthAnchor].active = YES;
 }
+
+#pragma mark - Your Station
 
 - (NSStackView *)stationSection {
     _stationCall = [NSTextField textFieldWithString:@""];
@@ -146,7 +149,9 @@ static std::string trimmed(std::string_view s) {
     _logsFolder.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [_logsFolder setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _logsFolder.identifier = @"settings.station.folder";
-    NSButton *choose = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.folder.choose") target:self action:@selector(chooseFolder:)];
+    NSButton *choose = [NSButton buttonWithTitle:label(@"settings.station", @"settings.station.folder.choose")
+                                          target:self
+                                          action:@selector(chooseFolder:)];
     choose.identifier = @"settings.station.folder.choose";
     NSStackView *folder = [NSStackView stackViewWithViews:@[ _logsFolder, choose ]];
     folder.spacing = 8;
@@ -172,7 +177,8 @@ static std::string trimmed(std::string_view s) {
         return withNoteBelow(settingRow(label(@"settings.station", control), note, nil, @[ steady(view) ]));
     };
     NSArray<NSView *> *rows = withRules(@[
-        row(@"settings.station.call", _stationCall, nil), row(@"settings.station.grid", _stationGrid, nil), row(@"settings.station.folder", folder, nil),
+        row(@"settings.station.call", _stationCall, nil), row(@"settings.station.grid", _stationGrid, nil),
+        row(@"settings.station.folder", folder, nil),
         row(@"settings.station.profile", _stationProfileRow, T(kProfileInUseTip))
     ]);
     return sectionGroup(groupTitle(@"settings.station"), @"person.crop.circle",
@@ -218,7 +224,8 @@ static std::string trimmed(std::string_view s) {
     station::chooseProfile(index);
     std::vector<adif::StationProfile> list = station::profiles();
     _stationStatus.stringValue = index >= 1 && (size_t)index <= list.size()
-                                     ? TF(@"{name} is active: New QSO writes its station fields.", @{@"name" : ADIFString(list[(size_t)index - 1].name)})
+                                     ? TF(@"{name} is active: New QSO writes its station fields.",
+                                          @{@"name" : ADIFString(list[(size_t)index - 1].name)})
                                      : T(@"New QSO writes the log's own station fields.");
 }
 
@@ -292,11 +299,12 @@ static std::string trimmed(std::string_view s) {
     NSButton *add = [NSButton buttonWithTitle:label(@"settings.profiles", @"settings.profiles.add") target:self action:@selector(addProfile:)];
     add.identifier = @"settings.profiles.add";
     std::string file = station::profilesFile();
-    NSView *help = explained(@"Your station's fields for different places, rigs or callsigns: home, portable, a club station. New QSO's Station popup "
-                             @"and Start Activation write them into each QSO. Each profile also chooses the TQSL certificate its LoTW uploads "
-                             @"sign with (its passphrase asked for when it has one, and kept in your Keychain), and the QRZ.com Logbook and "
-                             @"LoTW accounts its QSOs use.",
-                             file.empty() ? @"" : TF(@"Kept in {path}", @{@"path" : ADIFString(file).stringByAbbreviatingWithTildeInPath}));
+    NSView *help = explained(
+        @"Your station's fields for different places, rigs or callsigns: home, portable, a club station. New QSO's Station popup "
+        @"and Start Activation write them into each QSO. Each profile also chooses the TQSL certificate its LoTW uploads "
+        @"sign with (its passphrase asked for when it has one, and kept in your Keychain), and the QRZ.com Logbook and "
+        @"LoTW accounts its QSOs use.",
+        file.empty() ? @"" : TF(@"Kept in {path}", @{@"path" : ADIFString(file).stringByAbbreviatingWithTildeInPath}));
     return sectionGroup(groupTitle(@"settings.profiles"), @"rectangle.stack.person.crop", @[ help, _profilesStatus, _profilesEmpty, _profileList ],
                         @"settings.profiles", NO, add);
 }
@@ -537,10 +545,11 @@ static std::string trimmed(std::string_view s) {
         [weakSelf rebuildProfiles];
         settingsstatus::request();  // its certificate's key, as it is now
         bool kept = !call.empty() && ADIFTqslPassphrase(ADIFString(call));
-        [weakCard setStatus:ADIFString(call.empty() ? trf("Saved {name}: its uploads sign with the Station Location's own certificate.", {{"name", name}})
-                                       : kept       ? trf("Saved {name}: its uploads sign with the {call} certificate, its passphrase in your Keychain.",
-                                                          {{"name", name}, {"call", call}})
-                                                    : trf("Saved {name}: its uploads sign with the {call} certificate.", {{"name", name}, {"call", call}}))
+        [weakCard setStatus:ADIFString(call.empty() ? trf("Saved {name}: its uploads sign with the Station Location's own certificate.",
+                                                          {{"name", name}})
+                                       : kept ? trf("Saved {name}: its uploads sign with the {call} certificate, its passphrase in your Keychain.",
+                                                    {{"name", name}, {"call", call}})
+                                              : trf("Saved {name}: its uploads sign with the {call} certificate.", {{"name", name}, {"call", call}}))
                      failed:NO];
     };
     if (!chosen) {
@@ -581,7 +590,7 @@ static std::string trimmed(std::string_view s) {
     else [card scrollRectToVisible:card.bounds];
 }
 
-#pragma mark - The page
+#pragma mark - The headings and search
 
 // What its groups' headings say (Settings' summarize), and the sidebar under Station's name.
 - (void)summarizeGroups {
@@ -607,7 +616,8 @@ static std::string trimmed(std::string_view s) {
     // The table, then each station profile's card by its name (the profiles' file), in the file's order.
     settingssearch::Entries out = entries();
     for (const adif::StationProfile &p : station::profiles())
-        out.push_back({@"settings.profiles", [@"settings.profile." stringByAppendingString:ADIFString(p.name)], ADIFString(p.name), nil, nullptr, false});
+        out.push_back({@"settings.profiles", [@"settings.profile." stringByAppendingString:ADIFString(p.name)], ADIFString(p.name), nil,
+                       nullptr, false});
     return out;
 }
 
