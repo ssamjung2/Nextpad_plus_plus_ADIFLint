@@ -482,7 +482,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         [menu addItem:NSMenuItem.separatorItem];
         s->commands(menu, true);
     }
-    // Its panel's own settings, where the panel table names a Settings page for them: "{Panel} Settings..." (no gear in the header:
+    // Its panel's own settings, where the panel table names a Settings page for them: "{panel} Settings…" (no gear in the header:
     // HIG, Settings, keeps settings buttons out of toolbars).
     if (const panels::Spec *s = specOf(_front); s && s->settings) {
         [menu addItem:NSMenuItem.separatorItem];

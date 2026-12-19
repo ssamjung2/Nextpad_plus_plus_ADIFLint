@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/ssamjung2/Nextpad_plus_plus_ADIFLint/main/data/integrations/catalog.schema.json",
   "title": "ADIF Lint integration catalog",
-  "description": "The online services ADIF Lint can sign in to: what each one is, how it signs in, what it can do and which hosts it talks to. Compiled into the plugin (CMake embeds catalog.json); src/core/adif_integrations.cpp enforces the same rules when it reads it, and adif_tests checks the shipped catalog. An entry is offered in Settings only when the plugin registers a provider for it (src/plugin/Integrations.mm).",
+  "description": "The online services ADIF Lint can sign in to: what each one is, how it signs in, what it can do and which hosts it talks to. Compiled into the plugin (CMake embeds catalog.json); src/core/adif_integrations.cpp enforces the same rules when it reads it, and adif_tests checks the shipped catalog. An entry is offered in Settings only when the plugin registers a provider for it (src/plugin/Services/Integrations.mm).",
   "type": "object",
   "required": ["catalogVersion", "integrations"],
   "additionalProperties": false,

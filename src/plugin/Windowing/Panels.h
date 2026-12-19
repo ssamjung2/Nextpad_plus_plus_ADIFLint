@@ -60,7 +60,7 @@ struct Spec {
 const std::vector<Spec> &all();
 /// A panel's entry by its id; nullptr for an id the table lacks.
 const Spec *find(const std::string &id);
-/// Settings opened at a panel's settings (its entry's `settings`), as its frame's "{Panel} Settings..." item does; false for a panel
+/// Settings opened at a panel's settings (its entry's `settings`), as its frame's "{panel} Settings…" item does; false for a panel
 /// with none. The shell defines it (PanelTable.mm), as Settings is above this layer.
 bool showSettings(const Spec &spec);
 

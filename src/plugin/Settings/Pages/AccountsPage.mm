@@ -93,7 +93,7 @@ static const CapabilityLook kCapabilityLooks[] = {
     {ai::kLogbookImport, N(@"Download"), @"arrow.down.circle", N(@"Import from {name} downloads your QSOs from it.")},
     {ai::kQslConfirmations, N(@"Confirmations"), @"checkmark.seal", N(@"Uploads & Confirmations' Download… brings its confirmations into your log.")},
     {ai::kAwardsStatus, N(@"Awards"), @"rosette", N(@"Your award progress, from it.")},
-    {ai::kSpotsRead, N(@"Spots"), @"dot.radiowaves.left.and.right", N(@"Its spots, on the Map and in Spots.")},
+    {ai::kSpotsRead, N(@"Spots"), @"dot.radiowaves.left.and.right", N(@"Its spots, on the Map and in Activations & Spots.")},
     {ai::kSpotsPost, N(@"Spotting"), @"megaphone", N(@"Your spots, posted to it.")},
     {ai::kMapQsos, N(@"Map"), @"map", N(@"The QSOs you log, shown on its map.")},
     {ai::kQslSigning, N(@"Signing"), @"signature", N(@"Signs your QSOs for LoTW.")},
