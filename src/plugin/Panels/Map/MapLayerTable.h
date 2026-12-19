@@ -1,23 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's layer tables: the sidebar's layers (mapLayers: what a layer is to the person, its boxes and their settings),
 // and the picture's layers (pictureLayers: how the map is drawn, and which sidebar layers each draws).
 //
-// The sidebar's layers: a layer (MapLayerId) is its entry here and its own drawing. The sidebar's rows, the boxes' identifiers,
-//            settings and tooltips, the layer's menu, What Changed's names, the boxes a Quick View sets and the saved look come from
-//            its entry (MapSidebar.mm, MapShortcuts.mm, OperatingStyles.mm, QuickViews.mm, SpotsSection.mm, Map.mm).
-//
-// The picture's layers: the map is drawn as these, bottom first, each a view of its own drawn again only when what it
-// shows changes. Each is a run of the drawing's parts in their order, so drawn in this order into one picture they give the bytes
-// one drawing of them all gives. During a gesture (MapGesture.mm) the surface's layers are drawn again for the view at each step on
-// the flat maps, and on the globe turned on the GPU (MapTurn.mm) or drawn again; the marks' layers are children of the marks' mover,
-// moved and scaled by its transform until the gesture's end (hidden on the globe); hover and the chrome (the legend, the scale bar,
-// the information box, the spot rate, the credit line) are above the picture's frame and stay where they are.
-//
-// Staleness: each layer's entry says which changes it shows (Shows) and lookChanges which of the look's fields it draws from; a change
-//            marks the layers that show it (-[ADIFMapView markChanges:]) and only those are drawn again. The globe's turn's pictures
-//            (kTurnedLayers, MapTurn.mm) keep their own keys, checked when a gesture needs them.
-// See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/WINDOWING_ARCHITECTURE.md, G5 and 10.6.
+// Staleness: each picture layer's entry says which changes it shows (`shows`) and lookChanges which of the look's fields it draws
+//            from; a change marks the layers that show it (-[ADIFMapView markChanges:]) and only those are drawn again. The globe's
+//            turn's pictures (kTurnedLayers, MapTurn.mm) keep their own keys, checked when a gesture needs them.
+// Tests:     tests/harness/InteractiveMap/Layers.mm (the sidebar's layers), Picture.mm (InteractiveMap.pictureLayers).
+// See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
 #pragma once
 
 #import "Foundation/L10n.h"
@@ -33,58 +24,89 @@
 
 namespace mapview {
 
-#pragma mark - The sidebar's layers
+#pragma mark - Layers of the sidebar
+
+// A layer (MapLayerId) is its entry here and its own drawing. The sidebar's rows, the boxes' identifiers, settings and tooltips, the
+// layer's menu, its names in a style's Info, the boxes a Quick View sets and the saved look come from its entry (MapSidebar.mm,
+// MapShortcuts.mm, OperatingStyles.mm, QuickViews.mm, SpotsSection.mm, Map.mm).
 
 /// The Layers card's sub-cards a layer's row can be in, in the card's order.
-enum class LayerCard : uint8_t { Areas, Programs, Places };
+enum class LayerCard : uint8_t {
+    Areas,     ///< worked areas: grid squares, countries, states, counties, the zones
+    Programs,  ///< POTA and IOTA
+    Places     ///< cities, spots and the contact in hand
+};
 
-/// A layer's boxes. Most have Worked (Show: what the log worked on it), All (the overlay: the whole layer) and Labels in their row;
-/// ticking Worked ticks All and Labels too. Spots are never worked: All (Show) and Labels in their row, the overlay (the lines from
-/// the spotters) a box of the Spots card's; ticking All ticks Labels. The contact in hand is one thing: All (Show) alone, no overlay
-/// and no labels of its own (their settings and boxes none).
-enum class LayerBoxes : uint8_t { WorkedAllLabels, AllLabelsLines, All };
+/// A layer's boxes in its row.
+enum class LayerBoxes : uint8_t {
+    /// Most layers: Worked (Show: what the log worked on it), All (the overlay: the whole layer) and Labels; ticking Worked ticks All
+    /// and Labels too.
+    WorkedAllLabels,
+    /// The spots, never worked: All (Show) and Labels in their row, the overlay (the lines from the spotters) a box of the Spots
+    /// card's; ticking All ticks Labels.
+    AllLabelsLines,
+    /// The contact in hand, one thing: All (Show) alone, no overlay and no labels of its own (their settings and boxes none).
+    All
+};
 
-/// The legend's colour key a layer's Show is drawn in: none, the map's colours (confirmed, worked), or DXCC's.
-enum class ColourKey : uint8_t { None, Worked, Dxcc };
+/// The legend's colour key a layer's Show is drawn in.
+enum class ColourKey : uint8_t {
+    None,    ///< no colour key
+    Worked,  ///< the map's colours (confirmed, worked)
+    Dxcc     ///< DXCC's colours
+};
 
 /// One of a layer's parts the view does: its place among the others of its kind (a lower one first), and the view's method.
 struct LayerPart {
-    int place = 0;
-    SEL method = nullptr;  // none: nullptr
+    int place = 0;          ///< among the parts of its kind: a lower one first
+    SEL method = nullptr;   ///< the view's method; none: nullptr
 };
 
 /// One of a layer's hit test parts: its place among all the hit test's (hitOrder: a lower one first), the kind of hit it finds, and
 /// the view's method.
 struct HitPart {
-    int place = 0;
-    ADIFMapHit::Kind finds = ADIFMapHit::None;
-    SEL method = nullptr;  // none: nullptr
+    int place = 0;                               ///< among all the hit test's parts (hitOrder): a lower one first
+    ADIFMapHit::Kind finds = ADIFMapHit::None;   ///< the kind of hit it finds
+    SEL method = nullptr;                        ///< the view's method; none: nullptr
 };
 
 /// A sidebar layer: who it is (its identifier and name), its row (the sub-card, the boxes), the settings its boxes keep, their
 /// tooltips, what it shows in a sentence, its legend row and its hit test.
 struct MapLayerSpec {
+    /// Its id, its place in mapLayers().
     MapLayerId id;
-    NSString *ident;  // its boxes' identifiers (map.show., map.overlay., map.labels. and this) and its name's (map.layername.)
-    NSString *title;  // its name: in its row, its boxes' spoken names, What Changed
+    /// Its boxes' identifiers (map.show., map.overlay., map.labels. and this) and its name's (map.layername.).
+    NSString *ident;
+    /// Its name: in its row, its boxes' spoken names, a style's Info.
+    NSString *title;
+    /// The Layers card's sub-card its row is in.
     LayerCard card;
+    /// The boxes in its row.
     LayerBoxes boxes;
-    const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;  // no such box: nullptr
-    const adif::settings::Flag *showDefault;  // Show's default while Show was never set: another setting's (a box before it), else nullptr
+    /// The settings its Show, All (overlay) and Labels boxes keep; no such box: nullptr.
+    const adif::settings::Flag *showSetting, *overlaySetting, *labelsSetting;
+    /// Show's default while Show was never set: another setting's (a box before it), else nullptr.
+    const adif::settings::Flag *showDefault;
+    /// The tooltips of its Show, All and Labels boxes (untranslated; nil where there is no such box).
     NSString *showTip, *overlayTip, *labelsTip;
-    bool shadingMenu;  // its menu has Worked Areas' Shading (the layers that shade what was worked: the Areas card's)
-    NSString *about;   // what it shows, for VoiceOver: nil when its Worked box's tooltip says it (else its All box's)
-    // Its legend row: the colour key its Show is drawn in, or its own section (-[ADIFMapView drawLegend] adds the sections after the
-    // view's own, in their places; a layer with neither, the cities, draws nothing a key would explain).
+    /// Whether its menu has Worked Areas' Shading (the layers that shade what was worked: the Areas card's).
+    bool shadingMenu;
+    /// What it shows, for VoiceOver: nil when its Worked box's tooltip says it (else its All box's).
+    NSString *about;
+    /// Its legend row: the colour key its Show is drawn in; None where its own section (`legend`) says it, or where nothing does (the
+    /// cities, which draw nothing a key would explain).
     ColourKey key;
-    LayerPart legend;  // (std::vector<ADIFLegendRow> &rows)
-    // Its hit test: up to two parts, each in its place among all the hit test's (hitOrder); none for the cities, names on the map
-    // that a click goes through to what is under them.
-    std::array<HitPart, 2> hits;  // (ADIFMapHit &h, MapLayerId layer, NSPoint p, double lon, double lat) -> BOOL found
+    /// Its own section of the legend: -[ADIFMapView drawLegend] adds the sections after the view's own, in their places. The method
+    /// takes (std::vector<ADIFLegendRow> &rows); none: method nullptr.
+    LayerPart legend;
+    /// Its hit test: up to two parts, each in its place among all the hit test's (hitOrder); none for the cities, names on the map
+    /// that a click goes through to what is under them. Each method takes (ADIFMapHit &h, MapLayerId layer, NSPoint p, double lon,
+    /// double lat) and returns BOOL, found.
+    std::array<HitPart, 2> hits;
 };
 
-/// The sidebar's layers, in MapLayerId's order: the sidebar's rows are in this order, each in its sub-card. The keys are the ones the
-/// earlier Show, Overlays and Labels rows saved, so choices carry over.
+/// The sidebar's layers, in MapLayerId's order: the sidebar's rows are in this order, each in its sub-card. Their settings keys are
+/// those 1.3.0's Show, Overlays and Labels rows kept, so a choice made there carries over.
 inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
     namespace settings = adif::settings;
     using C = LayerCard;
@@ -92,22 +114,27 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
     using K = ColourKey;
     using H = ADIFMapHit;
     static const std::array<MapLayerSpec, kLayerCount> table = {{
-        {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels, &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
+        {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels,
+         &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
          N(@"Each grid square worked, in the map's colours"),
          N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
          N(@"Field names (FN, EM…), and square names (FN31) when zoomed in"), true, nil, K::Worked, {},
          {{{80, H::Square, @selector(hitSquare:layer:at:lon:lat:)}}}},
-        {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels, &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
+        {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels,
+         &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
          nullptr,
          N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
          @"a dot for one too small to shade"),
-         N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen"),
+         N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"),
+         N(@"Each country's name, where it fits inside the country on screen"),
          true, nil, K::Dxcc, {},
          {{{70, H::Dxcc, @selector(hitEntityDot:layer:at:lon:lat:)}, {110, H::Dxcc, @selector(hitEntityLand:layer:at:lon:lat:)}}}},
-        {kLayerStates, @"states", N(@"US states"), C::Areas, B::WorkedAllLabels, &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels, nullptr,
+        {kLayerStates, @"states", N(@"US states"), C::Areas, B::WorkedAllLabels,
+         &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels, nullptr,
          N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
          N(@"Each state's postal code, where it fits"), true, nil, K::Worked, {}, {{{100, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
-        {kLayerCounties, @"counties", N(@"US counties"), C::Areas, B::WorkedAllLabels, &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
+        {kLayerCounties, @"counties", N(@"US counties"), C::Areas, B::WorkedAllLabels,
+         &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
          nullptr, N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
          N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits"), true, nil, K::Worked, {},
          {{{90, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
@@ -115,26 +142,30 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
          N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers"), true, nil, K::Worked, {},
          {{{120, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
-        {kLayerItu, @"itu", N(@"ITU zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels, nullptr,
+        {kLayerItu, @"itu", N(@"ITU zones"), C::Areas, B::WorkedAllLabels,
+         &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels, nullptr,
          N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
          N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers"), true, nil, K::Worked, {},
          {{{130, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
-        // POTA's Show was the Parks box (mapParks): its default while Show was never set.
-        {kLayerPota, @"pota", N(@"POTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels, &settings::mapParks,
+        // POTA's Show takes its default from 1.2.0's Parks box (mapParks) while Show was never set.
+        {kLayerPota, @"pota", N(@"POTA"), C::Programs, B::WorkedAllLabels,
+         &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels, &settings::mapParks,
          N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
          @"POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"),
          N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
          N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
          @"names once zoomed in to fewer"),
          false, nil, K::None, {1, @selector(potaLegend:)}, {{{40, H::Pota, @selector(hitPotaPark:layer:at:lon:lat:)}}}},
-        {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
+        {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels,
+         &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
          N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
          N(@"Each group's reference (EU-005), and its name where there is room"), false, nil, K::None, {2, @selector(iotaLegend:)},
          {{{140, H::Iota, @selector(hitIotaGroup:layer:at:lon:lat:)}}}},
         {kLayerCities, @"cities", N(@"Cities"), C::Places, B::WorkedAllLabels, nullptr, &settings::mapCities, &settings::mapCityLabels, nullptr, nil,
          N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other"),
          false, nil, K::None, {}, {}},
-        {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines, &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
+        {kLayerSpots, @"spots", N(@"Spots"), C::Places, B::AllLabelsLines,
+         &settings::mapShowSpots, &settings::mapSpotLines, &settings::mapSpotLabels, nullptr,
          N(@"All: the stations spotted now, from the sources chosen in Spots (Spothole, a DX cluster, PSKReporter), coloured as Colour by says"),
          N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), false,
          N(@"The stations spotted now, from the sources chosen in Spots… (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
@@ -168,10 +199,10 @@ inline const std::vector<const MapLayerSpec *> &layersInLegend() {
 
 /// A part of the hit test: its place, the layer it is (kLayerCount: the view's own), the kind of hit it finds and the view's method.
 struct HitStep {
-    int place;
-    MapLayerId layer;
-    ADIFMapHit::Kind finds;
-    SEL method;
+    int place;               ///< among all the parts: a lower one first
+    MapLayerId layer;        ///< the layer whose part it is; kLayerCount: the view's own
+    ADIFMapHit::Kind finds;  ///< the kind of hit it finds
+    SEL method;              ///< the view's method
 };
 
 /// The hit test's parts in their order: the layers' (their entries' hits) and the view's own among them, the beacons after the
@@ -203,51 +234,81 @@ inline int layerOf(const ADIFMapHit &h) {
 /// What a layer shows, in a sentence (untranslated): its own words, else its Worked box's tooltip, else its All box's.
 inline NSString *layerAbout(const MapLayerSpec &l) { return l.about ?: l.showTip ?: l.overlayTip; }
 
-#pragma mark - The picture's layers
+#pragma mark - Layers of the picture
 
-/// The picture's layers, bottom first. Ground holds the base map past the view's edges (a layer of its own, MapPicture.mm: a pan by
-/// less than its margin places it by whole pixels instead of drawing it again); Ground to Sky are the surface, Lines to InHand the
-/// marks; Hover and Chrome stay where they are. (Declared in MapView.h, with PictureLayers, a set of them, and kPictureLayerCount.)
-enum class PictureLayer : uint8_t { Ground, Map, Sky, Lines, SpotLines, Markers, Live, Selection, InHand, Hover, Chrome };
+// The map is drawn as these, bottom first, each a view of its own drawn again only when what it shows changes. Each is a run of the
+// drawing's parts in their order, so drawn in this order into one picture they give the bytes one drawing of them all gives. During
+// a gesture (MapGesture.mm) the surface's layers are drawn again for the view at each step on the flat maps, and on the globe turned
+// on the GPU (MapTurn.mm) or drawn again; the marks' layers are children of the marks' mover, moved and scaled by its transform until
+// the gesture's end (hidden on the globe); hover and the chrome are above the picture's frame and stay where they are.
+
+/// The picture's layers, bottom first: Ground to Sky are the surface, Lines to InHand the marks; Hover and Chrome stay where they
+/// are. Its forward declaration is in MapView.h, with PictureLayers (a set of them) and kPictureLayerCount.
+enum class PictureLayer : uint8_t {
+    /// The base map past the view's edges, a layer of its own (MapPicture.mm): a pan by less than its margin places it by whole
+    /// pixels instead of drawing it again.
+    Ground,
+    Map,        ///< the base map, Map Detail, the grid, the worked land and areas, the overlays, IOTA's boxes
+    Sky,        ///< day and night, the grey line, the aurora, the spots' heat
+    Lines,      ///< the cities and their names, the lines to contacts
+    SpotLines,  ///< the lines from the spotters to the stations they heard
+    Markers,    ///< the worked squares, the parks, the distance rings, the DXCC dots, the contacts, the programs' references
+    Live,       ///< the beacons, the spotters, the spots and their labels, your station
+    Selection,  ///< what is chosen, picked out, and a search's find
+    InHand,     ///< the contact in hand: its ring and its call
+    Hover,      ///< what is under the pointer, picked out
+    Chrome      ///< the spot rate, the legend, the information box, the scale bar, the credit line
+};
 static_assert((size_t)PictureLayer::Chrome + 1 == kPictureLayerCount, "kPictureLayerCount (MapView.h) counts the layers");
+/// A layer's bit in a set of them (PictureLayers).
 constexpr PictureLayers layerBit(PictureLayer l) { return 1u << (unsigned)l; }
+/// Every picture layer.
 constexpr PictureLayers kAllPictureLayers = (1u << kPictureLayerCount) - 1;
-/// How a layer follows a gesture: drawn again for the view at each step (the surface: the map's features; on the globe the turn shows
-/// them while its pictures hold the zoom), moved and scaled by the marks' mover until the gesture's end or a pause (the marks: what is
-/// drawn on the map; hidden on the globe, and past twice their scale), or not at all (above the picture's frame).
-enum class Follows : uint8_t { None, Drawn, Moved };
+/// How a layer follows a gesture.
+enum class Follows : uint8_t {
+    None,   ///< not at all: above the picture's frame
+    /// Drawn again for the view at each step (the surface: the map's features; on the globe the turn shows them while its pictures
+    /// hold the zoom).
+    Drawn,
+    /// Moved and scaled by the marks' mover until the gesture's end or a pause (the marks: what is drawn on the map; hidden on the
+    /// globe, and past twice their scale).
+    Moved
+};
 
 /// What changes the picture. Each layer shows some of these; a change marks those layers.
 enum PictureChange : uint32_t {
-    kChangeView = 1u << 0,       // the view: its centre, zoom and projection, the globe's turn, its size and backing scale
-    kChangeLog = 1u << 1,        // the log (setData): its QSOs, areas, parks and spots' meaning; home; the band counts' colours
-    kChangeSpots = 1u << 2,      // the spots and their spotters
-    kChangeClock = 1u << 3,      // the minute: the sun's place, the spots' ages in their labels; the aurora's grid
-    kChangeBeacons = 1u << 4,    // the beacons' turn (every 10 seconds)
-    kChangeHover = 1u << 5,      // what is under the pointer
-    kChangeSelection = 1u << 6,  // what is chosen (picked out, its halo, its path from home); a search's find
-    kChangeParks = 1u << 7,      // POTA's park list, the park filters, the parks' outlines, the hidden programs, Contacts
-    kChangeDetail = 1u << 8,     // Map Detail's regions; IOTA's group list
-    kChangeChrome = 1u << 9,     // what only the chrome shows: the information box, the spot rate, the scale's unit, the legend's place
-                                 // and drag, the floating controls' insets
-    kChangeChosenSpot = 1u << 10,  // the spot chosen, or no longer: its label is the live layer's, always shown, the others placed round it
-    kChangeSunAt = 1u << 11,       // the QSO whose time the sun is drawn for (Sun at: the selected QSO's), with the sun shown
-    kChangeInHand = 1u << 12,      // the contact in hand: its call, its place
+    kChangeView = 1u << 0,       ///< the view: its centre, zoom and projection, the globe's turn, its size and backing scale
+    kChangeLog = 1u << 1,        ///< the log (setData): its QSOs, areas, parks and spots' meaning; home; the band counts' colours
+    kChangeSpots = 1u << 2,      ///< the spots and their spotters
+    kChangeClock = 1u << 3,      ///< the minute: the sun's place, the spots' ages in their labels; the aurora's grid
+    kChangeBeacons = 1u << 4,    ///< the beacons' turn (every 10 seconds)
+    kChangeHover = 1u << 5,      ///< what is under the pointer
+    kChangeSelection = 1u << 6,  ///< what is chosen (picked out, its halo, its path from home); a search's find
+    kChangeParks = 1u << 7,      ///< POTA's park list, the park filters, the parks' outlines, the hidden programs, Contacts
+    kChangeDetail = 1u << 8,     ///< Map Detail's regions; IOTA's group list
+    /// What only the chrome shows: the information box, the spot rate, the scale's unit, the legend's place and drag, the floating
+    /// controls' insets.
+    kChangeChrome = 1u << 9,
+    /// A spot chosen, or none chosen any more: the chosen spot's label is the live layer's, always shown, the others placed round it.
+    kChangeChosenSpot = 1u << 10,
+    kChangeSunAt = 1u << 11,       ///< the QSO whose time the sun is drawn for (Sun at: the selected QSO's), with the sun shown
+    kChangeInHand = 1u << 12,      ///< the contact in hand: its call, its place
 };
 
 /// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, which
 /// of the sidebar's layers (MapLayerId) it draws, and which others' boxes it reads (what it draws keeps clear of theirs): a change of
 /// those layers' boxes marks it (lookChanges).
 struct PictureLayerSpec {
-    PictureLayer layer;
-    const char *name;
-    Follows follows;
-    uint32_t shows;
-    std::array<bool, kLayerCount> draws;  // by MapLayerId
-    std::array<bool, kLayerCount> reads;  // by MapLayerId
+    PictureLayer layer;                   ///< its place in the table
+    const char *name;                     ///< its view's identifier is "map.layer." and this
+    Follows follows;                      ///< how it follows a gesture
+    uint32_t shows;                       ///< the changes it shows (PictureChange): any of them marks it
+    std::array<bool, kLayerCount> draws;  ///< the sidebar's layers it draws, by MapLayerId
+    std::array<bool, kLayerCount> reads;  ///< the sidebar's layers whose boxes it reads (keeping clear of theirs), by MapLayerId
 };
 
 namespace layertable {
+/// The sidebar's layers given, as an entry's `draws` or `reads`.
 constexpr std::array<bool, kLayerCount> drawing(std::initializer_list<MapLayerId> ids) {
     std::array<bool, kLayerCount> out{};
     for (MapLayerId id : ids) out[(size_t)id] = true;
@@ -293,23 +354,24 @@ inline constexpr std::array<PictureLayerSpec, kPictureLayerCount> kPictureLayerT
      kChangeView | kChangeLog | kChangeSpots | kChangeClock | kChangeBeacons | kChangeSunAt | kChangeParks | kChangeDetail | kChangeChrome,
      layertable::drawing({}), {}},
 }};
+/// The picture layers' table, bottom first; an entry is at its layer's place (pictureLayers()[(size_t)layer]).
 constexpr const std::array<PictureLayerSpec, kPictureLayerCount> &pictureLayers() { return kPictureLayerTable; }
 
 namespace layertable {
-// Whether each entry is at its layer's place: code takes a layer's entry by its number.
+/// Whether each entry is at its layer's place: code takes a layer's entry by its number.
 constexpr bool inOrder() {
     for (size_t i = 0; i < kPictureLayerCount; ++i)
         if ((size_t)kPictureLayerTable[i].layer != i) return false;
     return true;
 }
-// The layers that follow a gesture as `f` says.
+/// The layers that follow a gesture as `f` says.
 constexpr PictureLayers following(Follows f) {
     PictureLayers out = 0;
     for (const PictureLayerSpec &s : kPictureLayerTable)
         if (s.follows == f) out |= layerBit(s.layer);
     return out;
 }
-// Whether every layer of `low` lies below every layer of `high`.
+/// Whether every layer of `low` lies below every layer of `high`.
 constexpr bool below(PictureLayers low, PictureLayers high) {
     for (size_t i = 0; i < kPictureLayerCount; ++i)
         for (size_t j = 0; j <= i; ++j)
@@ -319,9 +381,11 @@ constexpr bool below(PictureLayers low, PictureLayers high) {
 }  // namespace layertable
 static_assert(layertable::inOrder(), "the picture layers' table is in PictureLayer's order");
 
-/// The surface's layers and the marks', and both: the picture frame's (each by its entry's `follows`).
+/// The surface's layers: those whose entry says they are drawn again at each step of a gesture (Follows::Drawn).
 constexpr PictureLayers kSurfaceLayers = layertable::following(Follows::Drawn);
+/// The marks' layers: those whose entry says the marks' mover moves them (Follows::Moved).
 constexpr PictureLayers kMarksLayers = layertable::following(Follows::Moved);
+/// The picture frame's layers: the surface's and the marks'.
 constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
 // makeLayers puts the surface's views below the marks' mover, and the views that follow no gesture above the frame; the Night path
 // draws the frame's layers bottom first into one picture. Both need the table's order to agree.

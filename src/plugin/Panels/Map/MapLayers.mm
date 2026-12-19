@@ -1,3 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's drawing: each part of the map a method of ADIFMapView, drawn into a picture layer's view by that layer's
+// run of them (MapPicture.mm's drawParts:, in MapLayerTable.h's order). Its parts: the sun, the worked areas, the base map and the
+// grid, the worked land and the shapes kept for the globe's turn, the overlays, IOTA and the cities, the lines to contacts, the
+// markers, what is chosen and a search's find, POTA's parks, and the spots (interface in MapView.h, the category Layers).
+//
+// Drawing:   each drawing method opens with MAP_INTERVAL (MapSignposts.h); what the parts keep between frames is in MapCaches.h.
+// Threading: the main thread (the drawing).
+// See:       docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" (a map layer).
+
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapCaches.h"
 #import "UI/Theme.h"
@@ -95,13 +107,14 @@ bool boxesMeet(NSRect a, NSRect b) {
 
 @implementation ADIFMapView (Layers)
 
-// The time the sun is drawn for: now, or the selected QSO's (its first, for a square or entity).
+#pragma mark - The sun
+
 - (double)sunSeconds {
     double t = [self qsoSunSeconds];
     return t >= 0 ? t : [[NSDate date] timeIntervalSince1970];
 }
 
-// The selected QSO's time, when Sun at is the selected QSO's time and one is selected; else -1.
+// For a square or an entity, its first QSO's time.
 - (double)qsoSunSeconds {
     const double now = -1;
     if (_look.sunTime != 1) return now;
@@ -119,7 +132,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     if (q.date8.size() != 8 || t.size() < 4) return now;
     struct tm tm{};
     tm.tm_year = std::atoi(q.date8.substr(0, 4).c_str()) - 1900, tm.tm_mon = std::atoi(q.date8.substr(4, 2).c_str()) - 1;
-    tm.tm_mday = std::atoi(q.date8.substr(6, 2).c_str()), tm.tm_hour = std::atoi(t.substr(0, 2).c_str()), tm.tm_min = std::atoi(t.substr(2, 2).c_str());
+    tm.tm_mday = std::atoi(q.date8.substr(6, 2).c_str()),
+        tm.tm_hour = std::atoi(t.substr(0, 2).c_str()), tm.tm_min = std::atoi(t.substr(2, 2).c_str());
     return (double)timegm(&tm);
 }
 
@@ -149,7 +163,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             // Premultiplied RGBA: black for the night, gold (0xFFB340) for the grey line, over each other.
             double a = gold + dark * (1 - gold);
             uint8_t *o = &px[(y * w + x) * 4];
-            o[0] = (uint8_t)std::lround(255 * gold * 1.0), o[1] = (uint8_t)std::lround(255 * gold * 0.70), o[2] = (uint8_t)std::lround(255 * gold * 0.25);
+            o[0] = (uint8_t)std::lround(255 * gold * 1.0), o[1] = (uint8_t)std::lround(255 * gold * 0.70),
+                o[2] = (uint8_t)std::lround(255 * gold * 0.25);
             o[3] = (uint8_t)std::lround(255 * std::min(1.0, a));
         }
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -187,6 +202,8 @@ bool boxesMeet(NSRect a, NSRect b) {
         [rays stroke];
     }
 }
+
+#pragma mark - The worked areas
 
 // The areas worked: each CQ and ITU zone, US state and county in the log, shaded in the map's
 // colours, the most particular on top (zones, then states, then counties).
@@ -253,9 +270,10 @@ bool boxesMeet(NSRect a, NSRect b) {
     return i;
 }
 
-// What the frame's parts share, for `area`: the palette, the world's outline in the view, the longitudes and latitudes in it, a
-// square's and a field's width at its middle, the reference layers' strength. NO when there is nothing to draw (no room yet, or no
-// view to fit).
+#pragma mark - The base map and the grid
+
+// What MapDrawCtx carries for the parts: the palette, the world's outline in the view, the longitudes and latitudes in it, a square's
+// and a field's width at the view's middle, the reference layers' strength.
 - (BOOL)prepareFrame:(MapDrawCtx &)d in:(NSRect)area {
     _frameArea = area;
     static const CGFloat kReference[] = {1.0, 0.6, 0.35};  // strong, subtle, faint
@@ -288,16 +306,15 @@ bool boxesMeet(NSRect a, NSRect b) {
     return YES;
 }
 
-// The world: ocean, clipped to its outline; then land, lakes, rivers and borders on the plane.
-// Leaves two states saved, the area's bounds and the world's outline, which the layer's drawing restores (d.ctx nil, none saved,
-// when there is no room yet).
+// The world: ocean, clipped to its outline; then land, lakes, rivers and borders on the plane. The two states it leaves saved (the
+// area's bounds and the world's outline) are restored by endParts:.
 - (void)drawBase:(MapDrawCtx &)d {
     MAP_INTERVAL("drawBase");
     NSRect b = d.b;
     const MapPalette &pal = *d.pal;
     CGContextRef ctx = d.ctx;
-    // Views don't clip their drawing to their bounds since macOS 14: zoomed in, the
-    // world would paint over the controls above and the list below.
+    // Views don't clip their drawing to their bounds by default from macOS 14 (clipsToBounds): zoomed in, the world would paint
+    // over the controls above and the list below.
     CGContextSaveGState(ctx);
     CGContextClipToRect(ctx, NSRectToCGRect(b));
     // The globe's turn (MapTurn.mm) has the background and the lit ocean drawn under its picture by its shader: they stay clear.
@@ -348,7 +365,8 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGContextEOFillPath(ctx);
         if (!d.margin) [self drawRelief:ctx land:land];
         // Towns and cities, a little lighter than the land around them.
-        CGContextSetFillColorWithColor(ctx, [rgb(pal.land) blendedColorWithFraction:pal.dark ? 0.14 : 0.18 ofColor:pal.dark ? NSColor.whiteColor : NSColor.grayColor].CGColor);
+        CGContextSetFillColorWithColor(ctx,
+            [rgb(pal.land) blendedColorWithFraction:pal.dark ? 0.14 : 0.18 ofColor:pal.dark ? NSColor.whiteColor : NSColor.grayColor].CGColor);
         draw(adif::DetailLayer::Urban, true, all);
         CGContextFillPath(ctx);
         setFill(ctx, pal.ocean);
@@ -414,12 +432,13 @@ bool boxesMeet(NSRect a, NSRect b) {
         for (CGPathRef p : cut) CGPathRelease(p);
     }
     if (globe && !_drawingTurn) {  // the edge turns away into shadow, so the globe looks round (the turn's shader shades its own)
-        NSGradient *edge = [[NSGradient alloc] initWithColors:@[ [NSColor colorWithCalibratedWhite:0 alpha:0], [NSColor colorWithCalibratedWhite:0 alpha:pal.dark ? 0.38 : 0.18] ]];
+        NSGradient *edge = [[NSGradient alloc] initWithColors:@[ [NSColor colorWithCalibratedWhite:0 alpha:0],
+                                                                 [NSColor colorWithCalibratedWhite:0 alpha:pal.dark ? 0.38 : 0.18] ]];
         [edge drawFromCenter:middle radius:radius * 0.72 toCenter:middle radius:radius options:0];
     }
 }
 
-    // Maidenhead fields (20 x 10 degrees), and squares (2 x 1) when they are big enough to see.
+// Maidenhead fields (20 x 10 degrees), and squares (2 x 1) when they are big enough to see.
 - (void)drawGridLines:(MapDrawCtx &)d {
     MAP_INTERVAL("drawGridLines");
     CGFloat ink = d.ink;
@@ -461,9 +480,11 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // DXCC: each worked entity's own land, shaded (Alaska and Hawaii apart from the United
-    // States, Sardinia from Italy: adif::dxccRings). One with no land at this scale, or whose
-    // land is too small on screen to see, is a dot, drawn further down.
+#pragma mark - The worked land and the shapes kept
+
+// DXCC: each worked entity's own land, shaded (Alaska and Hawaii apart from the United
+// States, Sardinia from Italy: adif::dxccRings). One with no land at this scale, or whose
+// land is too small on screen to see, is a dot instead (drawDxccDots, in the markers layer).
 - (void)drawDxccLand:(MapDrawCtx &)d {
     MAP_INTERVAL("drawDxccLand");
     NSRect b = d.b;
@@ -510,8 +531,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (!NSIntersectsRect(r, b)) continue;
             NSBezierPath *region = [NSBezierPath bezierPath];
             // A tile of the globe's turn's pictures (MapTurn.mm): only the rings that reach it (an entity's islands each moved, cut
-            // and appended at every tile took 30 to 110 ms a tile at 0.25x, report h8m2d). A ring away from the tile changes nothing
-            // in it: its box holds none of the tile's points, so neither their even-odd count.
+            // and appended at every tile took 30 to 110 ms a tile at 0.25x, measured). A ring away from the tile changes nothing in
+            // it: its box holds none of the tile's points, so neither their even-odd count.
             NSRect reach = NSInsetRect(b, -4, -4);
             for (const adif::RingRef &ref : e.land) {
                 if (!ring(ref)) continue;
@@ -540,11 +561,9 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-// The shapes the map layer's parts keep on the plane for the projection, each projected as the part that draws it projects it when one
-// is missing (drawDxccLand's rings, drawWorkedAreas' regions, drawOverlays' outlines, in that order), until `deadline` (seconds of
-// CLOCK_UPTIME_RAW; one shape at least): YES once every one is kept. A part projects them all at once when one is missing: on the
-// heavy layers over a second for a projection the view hasn't drawn (the globe's turn's pictures, MapTurn.mm, which call this first,
-// a few at a time).
+// In the parts' order (drawDxccLand's rings, drawWorkedAreas' regions, drawOverlays' outlines). A part projects them all at once
+// when one is missing: on the heavy layers over a second for a projection the view hasn't drawn (the globe's turn's pictures,
+// MapTurn.mm, which call this first, a few at a time).
 - (BOOL)keepShapesUntil:(double)deadline {
     MapCaches &caches = [self caches];
     auto late = [&] { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9 >= deadline; };
@@ -586,7 +605,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (!keepTurnBase(caches, _pr, l, rank, deadline)) return NO;
     }
     caches.outlines.use(_pr);
-    for (adif::Overlay o : {adif::Overlay::Countries, adif::Overlay::UsStates, adif::Overlay::ItuZones, adif::Overlay::CqZones, adif::Overlay::UsCounties}) {
+    for (adif::Overlay o : {adif::Overlay::Countries, adif::Overlay::UsStates, adif::Overlay::ItuZones,
+                            adif::Overlay::CqZones, adif::Overlay::UsCounties}) {
         if (![self outlines:o]) continue;
         for (const adif::OverlayArea &a : overlay(o).areas) {
             bool kept = caches.outlines.shapes.count((uint64_t)(uintptr_t)&a) > 0;
@@ -597,8 +617,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     return YES;
 }
 
-// How many of the worked land's regions and worked areas (each drawn whole: their fills and outlines) meet `area` drawn by `xf`, from
-// the shapes kept (keepShapesUntil: first): what a piece of the globe's turn's pictures (MapTurn.mm) would draw of them.
+// Each region and area counts whole (its fill and outline), as a piece of the globe's turn's pictures (MapTurn.mm) would draw it;
+// from the shapes kept (keepShapesUntil: first).
 - (size_t)turnedItemsIn:(NSRect)area transform:(const mapview::ViewTransform &)xf {
     MapCaches &caches = [self caches];
     size_t n = 0;
@@ -621,7 +641,9 @@ bool boxesMeet(NSRect a, NSRect b) {
     return n;
 }
 
-// Whether an overlay is outlined (its Overlay box; the counties' from 2.5x: the whole world would be a grey mesh).
+#pragma mark - The overlays, IOTA and the cities
+
+// The counties' from 2.5x: further out the whole world would be a grey mesh.
 - (BOOL)outlines:(adif::Overlay)o {
     switch (o) {
         case adif::Overlay::Countries: return _look[kLayerCountries].overlay;
@@ -633,8 +655,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Overlays: countries, US states, ITU zones and CQ zones, outlined, each named (when its
-    // Labels box is ticked) where its name fits inside it on screen.
+// Overlays: countries, US states, ITU zones, CQ zones and (from 2.5x) US counties, outlined, each
+// named (when its Labels box is ticked) where its name fits inside it on screen.
 - (void)drawOverlays:(MapDrawCtx &)d {
     MAP_INTERVAL("drawOverlays");
     NSRect b = d.b;
@@ -647,12 +669,17 @@ bool boxesMeet(NSRect a, NSRect b) {
         CGFloat width, labelSize, minPixels;
     };
     const OverlayStyle overlayStyles[] = {
-        {(bool)[self outlines:adif::Overlay::Countries], _look[kLayerCountries].labels, adif::Overlay::Countries, [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
-        {(bool)[self outlines:adif::Overlay::UsStates], _look[kLayerStates].labels, adif::Overlay::UsStates, [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
-        {(bool)[self outlines:adif::Overlay::ItuZones], _look[kLayerItu].labels, adif::Overlay::ItuZones, pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
-        {(bool)[self outlines:adif::Overlay::CqZones], _look[kLayerCq].labels, adif::Overlay::CqZones, pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
+        {(bool)[self outlines:adif::Overlay::Countries], _look[kLayerCountries].labels, adif::Overlay::Countries,
+         [NSColor colorWithCalibratedWhite:ink alpha:0.6], 0.8, 10, 24},
+        {(bool)[self outlines:adif::Overlay::UsStates], _look[kLayerStates].labels, adif::Overlay::UsStates,
+         [NSColor colorWithCalibratedWhite:ink alpha:0.5], 0.7, 10, 26},
+        {(bool)[self outlines:adif::Overlay::ItuZones], _look[kLayerItu].labels, adif::Overlay::ItuZones,
+         pal.dark ? rgb(0x4FC3F7, 0.75) : rgb(0x0277BD, 0.8), 1.0, 12, 30},
+        {(bool)[self outlines:adif::Overlay::CqZones], _look[kLayerCq].labels, adif::Overlay::CqZones,
+         pal.dark ? rgb(0xFFB74D, 0.8) : rgb(0xE65100, 0.8), 1.4, 14, 30},
         // US counties from 2.5x (outlines:).
-        {(bool)[self outlines:adif::Overlay::UsCounties], _look[kLayerCounties].labels, adif::Overlay::UsCounties, [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
+        {(bool)[self outlines:adif::Overlay::UsCounties], _look[kLayerCounties].labels, adif::Overlay::UsCounties,
+         [NSColor colorWithCalibratedWhite:ink alpha:0.38], 0.5, 9, 34},
     };
     // City names come before county names (Milwaukee the city, not the county, by its dot): with
     // both shown, the counties' names wait for the cities and go only where they're clear of them.
@@ -727,7 +754,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-// IOTA: IOTA's island groups (downloaded in Settings), each the box of longitude and latitude
+// IOTA: IOTA's island groups (downloaded in Settings, Reference Data), each the box of longitude and latitude
 // IOTA gives it. Show: the groups in the log, filled (more strongly when confirmed). Overlay: the
 // rest, dashed. Each named by its reference where there's room, the log's groups first, and with
 // its name too where the box is wide enough.
@@ -812,8 +839,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Cities: Natural Earth's 7,300, more as you zoom in (each from its own zoom), the most
-    // populous first, each name only where it doesn't run into another.
+// Cities: Natural Earth's 7,300, more as you zoom in (each from its own zoom), the most
+// populous first, some 800 at most in view, each name only where it doesn't run into another.
 - (void)drawCities:(MapDrawCtx &)d {
     MAP_INTERVAL("drawCities");
     NSRect b = d.b;
@@ -864,10 +891,10 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-// A line from (lat1, lon1) to (lat2, lon2) arched over the globe, rising with the distance and
-// leaning to one side (see drawLines); the lines to the spots and the chosen one's path arch the
-// same way. The pieces that show: none where it is all behind the globe. `middle`, if given,
-// is the middle of the longest piece, where a label goes (NaN if none shows).
+#pragma mark - The lines to contacts
+
+// The arch rises with the distance and leans to one side (see drawLines); the lines to the spots and the chosen one's path arch the
+// same way. `middle` is the middle of the longest piece shown, where a label goes.
 - (NSBezierPath *)archedViewPathFromLat:(double)lat1 lon:(double)lon1 toLat:(double)lat2 lon:(double)lon2 middle:(NSPoint *)middle {
     double arc = adif::greatCircleKm(lat1, lon1, lat2, lon2) / 6371.0;  // radians
     NSBezierPath *path = [NSBezierPath bezierPath];
@@ -888,12 +915,12 @@ bool boxesMeet(NSRect a, NSRect b) {
     return path;
 }
 
-    // Lines to contacts: from your station (the QSO's MY_GRIDSQUARE, else home) to the contact
-    // (its LAT and LON, else its GRIDSQUARE, else its DXCC entity's centre), along great
-    // circles; each pair once, coloured as the map colours. On the globe they can arch over
-    // it: an arch rises with the distance and leans to one side, so it reads as an arch from
-    // above your station too, where a great circle is a straight line. Arches show past the
-    // globe's edge, so they are drawn outside the world's clip.
+// Lines to contacts: from your station (the QSO's MY_GRIDSQUARE, else home) to the contact
+// (its LAT and LON, else its GRIDSQUARE, else its DXCC entity's centre), along great
+// circles; each pair once, coloured as the map colours. On the globe they can arch over
+// it: an arch rises with the distance and leans to one side, so it reads as an arch from
+// above your station too, where a great circle is a straight line. Arches show past the
+// globe's edge, so they are drawn outside the world's clip.
 - (void)drawLines:(MapDrawCtx &)d {
     MAP_INTERVAL("drawLines");
     CGContextRef ctx = d.ctx;
@@ -987,7 +1014,9 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Worked squares.
+#pragma mark - The markers
+
+// Worked squares.
 - (void)drawSquares:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSquares");
     NSRect b = d.b;
@@ -1037,7 +1066,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Field and square names, once there is room for them.
+// Field and square names, once there is room for them.
 - (void)drawGridLabels:(MapDrawCtx &)d {
     MAP_INTERVAL("drawGridLabels");
     NSRect b = d.b;
@@ -1056,7 +1085,8 @@ bool boxesMeet(NSRect a, NSRect b) {
                     NSPoint top = [self viewPointForLon:lon lat:lat + 5], bottom = [self viewPointForLon:lon lat:lat - 5];
                     double tall = std::hypot(top.x - bottom.x, top.y - bottom.y);  // fields near Equal Earth's poles get thin
                     if (!NSPointInRect(p, NSInsetRect(b, -40, -20)) || w < 30 || tall < 16) continue;
-                    [self drawLabel:[NSString stringWithFormat:@"%c%c", 'A' + fx, 'A' + fy] at:p size:std::min(16.0, w / 6) alpha:0.35 * std::max(d.ref, (CGFloat)0.5)];
+                    [self drawLabel:[NSString stringWithFormat:@"%c%c", 'A' + fx, 'A' + fy] at:p size:std::min(16.0, w / 6)
+                        alpha:0.35 * std::max(d.ref, (CGFloat)0.5)];
                 }
         if (squareW >= 36)
             for (double lon = std::floor(west / 2) * 2; lon < east; lon += 2)
@@ -1069,7 +1099,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Distance rings around home (and bearings on the globe, when it is centred there).
+// Distance rings around home (and bearings on the globe, when it is centred there).
 - (void)drawRings:(MapDrawCtx &)d {
     MAP_INTERVAL("drawRings");
     NSRect b = d.b;
@@ -1093,7 +1123,8 @@ bool boxesMeet(NSRect a, NSRect b) {
             if (!_pr.forward(lo, la, &x, &y) || (globe && std::hypot(x, y) > 180 / M_PI - 30 / ppu)) continue;  // behind, or cut by the rim
             NSPoint p = [self planeToView:x y:y];
             if (NSPointInRect(p, b))
-                [self drawLabel:[NSString stringWithFormat:T(@"%.0f km"), km] at:NSMakePoint(p.x + 30, p.y + 7) size:10 alpha:0.55 * std::max(d.ref, (CGFloat)0.6)];
+                [self drawLabel:[NSString stringWithFormat:T(@"%.0f km"), km] at:NSMakePoint(p.x + 30, p.y + 7) size:10
+                    alpha:0.55 * std::max(d.ref, (CGFloat)0.6)];
         }
         CGFloat dash[] = {4, 3};
         [rings setLineDash:dash count:2 phase:0];
@@ -1118,7 +1149,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // DXCC dots, for the entities whose land isn't shaded.
+// DXCC dots, for the entities whose land isn't shaded.
 - (void)drawDxccDots:(MapDrawCtx &)d {
     MAP_INTERVAL("drawDxccDots");
     NSRect b = d.b;
@@ -1141,7 +1172,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         }
 }
 
-    // Contacts: a marker at each QSO's own place (LAT and LON, else a 6 or 8 character grid).
+// Contacts: a marker at each QSO's own place (LAT and LON, else a 6 or 8 character grid).
 - (void)drawContacts:(MapDrawCtx &)d {
     MAP_INTERVAL("drawContacts");
     NSRect b = d.b;
@@ -1175,7 +1206,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         }
 }
 
-    // Parks (triangles) and other programs' references (diamonds, a colour each).
+// Parks (triangles) and other programs' references (diamonds, a colour each).
 - (void)drawPrograms:(MapDrawCtx &)d {
     MAP_INTERVAL("drawPrograms");
     NSRect b = d.b;
@@ -1216,7 +1247,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-    // Your station: a star at each MY_GRIDSQUARE.
+// Your station: a star at each MY_GRIDSQUARE.
 - (void)drawMine:(MapDrawCtx &)d {
     MAP_INTERVAL("drawMine");
     const MapPalette &pal = *d.pal;
@@ -1233,7 +1264,7 @@ bool boxesMeet(NSRect a, NSRect b) {
         }
 }
 
-    // The square under the pointer and the one chosen, outlined.
+// The square under the pointer and the one chosen, outlined.
 - (void)drawSelection:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSelection");
     CGFloat ink = d.ink;
@@ -1247,7 +1278,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     }
 }
 
-// ── What is chosen: its halo, and the spotlight on it ──
+#pragma mark - What is chosen and what a search found
 
 - (bool)selectionAt:(NSPoint *)p radius:(double *)r {
     const ADIFMapHit &h = _selected;
@@ -1378,7 +1409,8 @@ bool boxesMeet(NSRect a, NSRect b) {
     NSMutableParagraphStyle *para = [[NSMutableParagraphStyle alloc] init];
     para.lineBreakMode = NSLineBreakByClipping;
     NSDictionary *head = @{NSFontAttributeName : [NSFont boldSystemFontOfSize:13], NSForegroundColorAttributeName : NSColor.whiteColor};
-    NSDictionary *body = @{NSFontAttributeName : [NSFont systemFontOfSize:11], NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:1 alpha:0.92]};
+    NSDictionary *body = @{NSFontAttributeName : [NSFont systemFontOfSize:11],
+                           NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:1 alpha:0.92]};
     NSString *title = ADIFString(_foundLabel);  // never nil: a callbook's name that isn't UTF-8 is read as Latin-1
     NSSize ts = [title sizeWithAttributes:head];
     CGFloat w = ts.width, h = ts.height;
@@ -1451,7 +1483,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     [hole stroke];
 }
 
-// ── POTA ──
+#pragma mark - POTA
 
 // A conifer, as on POTA's own map: three tiers over a trunk, h tall, its middle at c.
 NSBezierPath *mapview::ADIFTreePath(NSPoint c, double h) {
@@ -1533,8 +1565,9 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // worked (hunted first, then the ones you activated, on top). Overlay: a badge at each other
 // active park, smaller where more than 250 show, a small dot each where more than 1,500 would
 // (the Filters limit them). With Map Display's outline only, a park whose outline is big enough
-// to see is drawn as that instead. Worked out again when the view, the log, the list or the
-// outlines change; the pointer and the list of parks in view find them here.
+// to see is drawn as that instead. Worked out again only when its key changes (the view, the log,
+// the park list, the outlines, the layer's boxes, the marker size); the pointer and the list of
+// parks in view find them here.
 - (void)placeParks {
     MAP_INTERVAL("placeParks");
     NSRect b = self.bounds;
@@ -1785,7 +1818,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     }
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     CGDataProviderRef provider = CGDataProviderCreateWithCFData((__bridge CFDataRef)pixels);
-    CGImageRef image = CGImageCreate(w, h, 8, 32, w * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast, provider, nullptr, false, kCGRenderingIntentDefault);
+    CGImageRef image = CGImageCreate(w, h, 8, 32, w * 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast,
+                                     provider, nullptr, false, kCGRenderingIntentDefault);
     if (image) CGContextDrawImage(ctx, NSRectToCGRect(b), image);
     CGImageRelease(image);
     CGDataProviderRelease(provider);
@@ -1801,7 +1835,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     const adif::PotaParks &list = ADIFPotaParks();
     const MapPalette &pal = paletteAt(_look.palette);
     NSColor *ink = pal.night ? [NSColor colorWithCalibratedWhite:1 alpha:0.9] : [NSColor colorWithCalibratedWhite:0.08 alpha:0.92];
-    NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold], NSForegroundColorAttributeName : ink};
+    NSDictionary *refAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:10 * _look.textScale weight:NSFontWeightSemibold],
+                               NSForegroundColorAttributeName : ink};
     // The name under its reference in Footnote's size (10 at the default text scale: no text under 10 points).
     NSDictionary *nameAttrs = @{NSFontAttributeName : [NSFont systemFontOfSize:theme::footnote().pointSize * _look.textScale],
                                 NSForegroundColorAttributeName : ink};
@@ -1829,8 +1864,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 }
 
 // The park labels' places (the cache's `placed`, in the order they are drawn). Each label's box is tested against the labels
-// placed before it and the badges, as before, but only those listed in the grid's cells the box reaches: the same tests in the
-// same order, so the same places, without testing every label against every other.
+// placed before it and the badges, but only those listed in the grid's cells the box reaches: the same tests in the same order as
+// testing every one, so the same places, without testing every label against every other.
 - (void)placeParkLabelsIn:(NSRect)b refAttrs:(NSDictionary *)refAttrs nameAttrs:(NSDictionary *)nameAttrs {
     const adif::PotaParks &list = ADIFPotaParks();
     KeptParkLabels &kept = [self caches].parkLabels;
@@ -1900,7 +1935,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
                             if (seenLabel[i] != stamp && (seenLabel[i] = stamp) && NSIntersectsRect(taken[i], c)) clear = false;
                     if (auto at = badgeAt.find(cell); at != badgeAt.end())
                         for (size_t i : at->second)
-                            if (seenBadge[i] != stamp && (seenBadge[i] = stamp) && !NSEqualRects(badgeBoxes[i], own) && NSIntersectsRect(badges[i], c))
+                            if (seenBadge[i] != stamp && (seenBadge[i] = stamp) &&
+                                !NSEqualRects(badgeBoxes[i], own) && NSIntersectsRect(badges[i], c))
                                 clear = false;
                 });
                 if (clear) {
@@ -1915,8 +1951,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         }
 }
 
-
-// ── Spots ──
+#pragma mark - Spots
 
 // A spot: a dot inside a ring, in its colour (spotColor: Colour by), like a station calling.
 - (NSBezierPath *)spotMarkerAt:(NSPoint)p {
@@ -1930,7 +1965,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
 // park you haven't hunted or one you have) with the spot's ring round it, a station calling from a
 // park; its DXCC's need in the ring's shape, as the other spots'. Fainter as it ages, like the rest.
 // Under the pointer its ring turns instead (placeHoverRings).
-- (void)drawPotaSpotAt:(NSPoint)p radius:(double)r color:(NSColor *)c alpha:(CGFloat)alpha lit:(BOOL)lit spot:(const ADIFMapSpot &)s hovered:(BOOL)hovered {
+- (void)drawPotaSpotAt:(NSPoint)p radius:(double)r color:(NSColor *)c alpha:(CGFloat)alpha
+                   lit:(BOOL)lit spot:(const ADIFMapSpot &)s hovered:(BOOL)hovered {
     CGContextRef ctx = NSGraphicsContext.currentContext.CGContext;
     CGContextSaveGState(ctx);
     CGContextSetAlpha(ctx, alpha);
@@ -2045,9 +2081,6 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     return false;
 }
 
-// Overlay: a line from each spotter to the station it heard, in the spot's colour, fainter, or
-// faint grey (Map Display). The lines of the spot or spotter under the pointer or chosen show
-// in the spot's colour while Show is on, Overlay or not, on top.
 // Diagonal lines across a worked area not yet confirmed: its confirmation told by more than colour.
 // The lines from the corner of `whole` (the path's bounds; for a tile of the globe's turn's pictures, the whole shape's, its path cut
 // to the tile: the same lines in every tile).
@@ -2119,6 +2152,9 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
     [text drawAtPoint:NSMakePoint(NSMinX(card) + 5, NSMinY(card) + 2) withAttributes:a];
 }
 
+// Overlay: a line from each spotter to the station it heard, in the spot's colour, fainter, or
+// faint grey (Map Display). The lines of the spot or spotter under the pointer or chosen show
+// in the spot's colour while Show is on, Overlay or not, on top.
 - (void)drawSpotLines:(MapDrawCtx &)d {
     MAP_INTERVAL("drawSpotLines");
     if (!_look[kLayerSpots].show) return;
@@ -2135,7 +2171,8 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
             for (const ADIFSpotHeard &h : s.heard) {
                 bool lit = spotLit || litSpotters.count(adif::spotterCall(h.call));
                 if (lit != (pass == 1) || (!lit && !_look[kLayerSpots].overlay)) continue;
-                if (!lit && !drawn.insert({std::lround(h.lat * 10), std::lround(h.lon * 10), std::lround(s.lat * 10), std::lround(s.lon * 10)}).second)
+                if (!lit && !drawn.insert({std::lround(h.lat * 10), std::lround(h.lon * 10),
+                                           std::lround(s.lat * 10), std::lround(s.lon * 10)}).second)
                     continue;
                 NSBezierPath *path = arched ? [self archedViewPathFromLat:h.lat lon:h.lon toLat:s.lat lon:s.lon middle:nil]
                                             : [self viewPath:adif::greatCirclePath(h.lat, h.lon, s.lat, s.lon, 3) close:NO wraps:YES];
@@ -2143,7 +2180,7 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
                 path.lineJoinStyle = NSLineJoinStyleRound;
                 NSColor *colour = lit                      ? [[self spotColor:s] colorWithAlphaComponent:0.9]
                                   : _look.spotLines == 2 ? [NSColor colorWithCalibratedWhite:d.ink alpha:0.22]
-                                                          : [[self spotColor:s] colorWithAlphaComponent:(_look.spotLines == 1 ? 0.2 : 0.45) * [self spotAlpha:s]];
+                                  : [[self spotColor:s] colorWithAlphaComponent:(_look.spotLines == 1 ? 0.2 : 0.45) * [self spotAlpha:s]];
                 [colour setStroke];
                 [path stroke];
             }
@@ -2243,11 +2280,10 @@ bool mapview::potaSpot(const adif::Spot &s) { return s.program == "POTA"; }
         dot.lineWidth = lit ? 1.4 : 0.8;
         [dot stroke];
     }
-    // Each label a tag beside its marker: the call, then the details Map Display chooses, on a
-    // card of the map's own colour edged in the spot's; the chosen spot's always shows (labels on
-    // or off), edged in the accent colour, over the rest. On the globe they are drawn outside the
-    // world's clip, so that a spot at the horizon has its label floating past the edge, not cut off. (Hover's and the selection's
-    // layers draw no labels: the live layer's are placed against each other, the chosen spot's among them.)
+    // Each label a tag beside its marker: the call, then the details Map Display chooses, on a card of the map's own colour edged in
+    // the spot's; the chosen spot's always shows (labels on or off), edged in the accent colour, over the rest. On the globe they are
+    // drawn outside the world's clip, so that a spot at the horizon has its label floating past the edge, not cut off. (Hover's and
+    // the selection's layers draw no labels: the live layer's are placed against each other, the chosen spot's among them.)
     if (_litOnly) return;
     if (d.globe) CGContextRestoreGState(d.ctx);
     long long now = (long long)time(nullptr);

@@ -1,16 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's picture as layers (MapLayerTable.h): a view for each, drawn by its drawRect: only when it is marked (what it shows
 // changed), the surface's and the marks' in the picture's frame (the marks' in their mover), hover and the chrome above it; under them
-// the ground, a layer of the Map's own drawn asynchronously over the view and a margin round it; and each layer's drawing, its parts
-// in the drawing's order. By Night every layer is drawn as by day, in the Night palette's colours, and recoloured on the GPU as the
-// window server composites it: one filter on the picture's frame (the surface's and the marks' layers, and the globe's turn), one on
-// hover's view and one on the chrome's (nightFilters). Drawn through a parent (a picture of the view, Export PNG, Copy Map), which no
-// filter reaches, the same three are drawn each as one picture and recoloured by the same filters through Core Image
-// (drawNight:over:), so the picture is the one the screen shows.
+// the ground, a layer of the Map's own drawn asynchronously over the view and a margin round it. Its parts: the Night palette's
+// filters, the layer views and the ground's layer, making and showing the views, the ground, marks, each layer's drawing and the
+// picture as one, Night, the tests' hooks, and the pictures let go while the Map is closed (interface in MapView.h, the category
+// Picture).
 //
-// Hosting:  ADIFMapView's subviews (MapView.h, the category Picture); the pointer passes through them to the view.
-// See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for a gesture; docs/WINDOWING_ARCHITECTURE.md, G5.
+// Hosting:  ADIFMapView's subviews; the pointer passes through them to the view.
+// See:      Panels/Map/MapLayerTable.h; Panels/Map/MapGesture.mm for a gesture.
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -36,6 +35,14 @@ constexpr CGFloat kCell = 256;
 // By Night through a parent the map layer draws the rest of the picture's frame too, into its one picture (the screen's filter
 // recolours the frame's layers as one).
 constexpr PictureLayers kDrawnByMapAtNight = kFrameLayers & ~layerBit(PictureLayer::Ground) & ~layerBit(PictureLayer::Map);
+
+#pragma mark - The Night filters
+
+// By Night every layer is drawn as by day, in the Night palette's colours, and recoloured on the GPU as the window server composites
+// it: one filter on the picture's frame (the surface's and the marks' layers, and the globe's turn), one on hover's view and one on
+// the chrome's (nightFilters). Drawn through a parent (a picture of the view, Export PNG, Copy Map), which no filter reaches, the
+// same three are drawn each as one picture and recoloured by the same filters through Core Image (drawNight:over:), so the picture
+// is the one the screen shows.
 
 CIFilter *colourMatrix(const double m[3][3]) {
     CIFilter *f = [CIFilter filterWithName:@"CIColorMatrix"];
@@ -86,8 +93,10 @@ CIContext *nightContext() {
 
 }  // namespace
 
-// A picture layer: drawn by the Map in its drawRect:, the pointer passing through. It clips to its bounds, as the canvas did (a
-// move by its frame redraws nothing then: measured on macOS 27).
+#pragma mark - The layer views and the ground layer
+
+// A picture layer: drawn by the Map in its drawRect:, the pointer passing through. It clips to its bounds (makeLayers), so that a
+// move by its frame redraws nothing (measured on macOS 27).
 @interface ADIFMapLayerView : NSView
 @property(nonatomic, weak) ADIFMapView *map;
 @property(nonatomic) PictureLayer pictureLayer;
@@ -112,8 +121,8 @@ CIContext *nightContext() {
     [self.map drawPictureLayer:self.pictureLayer];
 }
 // AppKit's marks as well as the Map's: held while a gesture is under way, drawn at its end (but for its steps' surface, and the
-// marks at a pause). Hidden, none: a hidden layer that is marked is drawn all the same, its store made again (seen in Picture.mm's
-// check); showLayers marks it when it shows.
+// marks at a pause). Hidden, none: a hidden layer that is marked is drawn all the same, its store made again (seen in the harness's
+// InteractiveMap/Picture.mm); showLayers marks it when it shows.
 - (void)setNeedsDisplay:(BOOL)flag {
     if (flag && self.hidden) return;
     if (flag && self.map.holdsMarks) return [self.map markLayers:layerBit(self.pictureLayer)];
@@ -208,9 +217,10 @@ CIContext *nightContext() {
     return [self pictureLayerView:PictureLayer::Ground].layer;
 }
 
-// Each layer shown or hidden by what it has to draw: hidden, it is neither drawn nor kept (its backing store). The ground shows only
-// while it is the base map (the terrain on a flat map): else the map layer, opaque, covers it at rest and is drawn for the view at each
-// of a gesture's steps, so its margin would never show.
+// Each layer shown or hidden by what it has to draw: hidden, it isn't drawn and its backing store is let go (its contents set to nil
+// here, and by updateLayer for AppKit's own marks), so it holds no memory; it is marked to be drawn when it shows again. The ground
+// shows only while it is the base map (the terrain on a flat map): else the map layer, opaque, covers it at rest and is drawn for the
+// view at each of a gesture's steps, so its margin would never show.
 - (void)showLayers {
     const ADIFMapLook &l = _look;
     auto hide = [&](PictureLayer layer, bool hidden) {
@@ -611,8 +621,8 @@ CIContext *nightContext() {
     if (![[self creditLine] isEqualToString:_creditDrawn ?: @""]) [self markLayers:layerBit(PictureLayer::Chrome)];
 }
 
-// A layer drawn for the screen. In a pool of its own: what its drawing made (a path for each mark, colours, the labels' lines) is let
-// go before the next layer's, not when the run loop's turn ends (a gesture's end draws every held layer in one commit).
+// In a pool of its own: what a layer's drawing made (a path for each mark, colours, the labels' lines) is let go before the next
+// layer's, not when the run loop's turn ends (a gesture's end draws every held layer in one commit).
 - (void)drawForScreen:(void (NS_NOESCAPE ^)(void))draw {
     BOOL was = _drawingForScreen;
     _drawingForScreen = YES;
@@ -622,9 +632,9 @@ CIContext *nightContext() {
     _drawingForScreen = was;
 }
 
-// For the screen every layer is drawn as by day (by Night the filters recolour it). Through a parent by Night, as the screen's filters
-// group them: the map layer draws the picture's frame's layers as one picture, the base map with them (the ground draws nothing then),
-// and hover and the chrome each one of their own, each recoloured as the screen's filters recolour it.
+// Through a parent by Night the layers are grouped as the screen's filters group them: the map layer draws the picture's frame's
+// layers as one picture, the base map with them (the ground draws nothing then), and hover and the chrome each one of their own, each
+// recoloured as the screen's filters recolour it.
 - (void)drawPictureLayer:(PictureLayer)layer {
     MAP_INTERVAL("drawRect");
     if (paletteAt(_look.palette).night && !_drawingForScreen) {
@@ -649,10 +659,8 @@ CIContext *nightContext() {
     if (layer == PictureLayer::Map) [self gestureWillComeLater];  // what the next gesture needs, made while the Map is still
 }
 
-// The picture as one, into the current graphics context as the view shows it (Export PNG and Copy): the parts of each layer the view
-// shows, in order, the ground's margin aside; by Night recoloured as the screen recolours it: the picture's frame's layers as one, hover
-// and the chrome each on its own. Not a hidden layer's: hover's and the selection's with nothing lit would draw every part again, unlit
-// (their translucent fills over the map layer's).
+// The ground's margin aside. By Night grouped as the screen's filters group them: the picture's frame's layers as one, hover and the
+// chrome each on its own. A hidden layer's parts are left out (drawShownParts:).
 - (void)drawPicture:(NSRect)dirty {
     MAP_INTERVAL("drawRect");
     BOOL was = _drawingOne;
@@ -722,7 +730,6 @@ CIContext *nightContext() {
     CGImageRelease(shown);
 }
 
-// Layers' parts, by day and unlit, over `area` by a transform of their own (a tile of the globe's turn's pictures, MapTurn.mm).
 - (void)drawLayers:(PictureLayers)layers in:(NSRect)area transform:(const mapview::ViewTransform &)xf {
     [self inFrame:^{
         for (const PictureLayerSpec &spec : pictureLayers())
@@ -779,8 +786,7 @@ CIContext *nightContext() {
     [self setNeedsDisplay:YES];  // every layer, the ground drawn again (not only placed), the turn's picture behind
 }
 
-// Each layer's backing store, estimated: its bounds in device pixels at 4 bytes a pixel (the AppKit layers' contents read RGBA8;
-// the ground's its default format), when its layer holds contents; a hidden layer's said apart ("NAME.hidden").
+// Its bounds in device pixels at 4 bytes a pixel: the AppKit layers' contents read RGBA8, and the ground's is its default format.
 - (NSString *)pictureStoresForTests {
     NSMutableArray *out = [NSMutableArray array];
     CGFloat s = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 2;
