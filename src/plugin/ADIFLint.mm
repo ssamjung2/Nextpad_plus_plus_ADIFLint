@@ -512,7 +512,7 @@ static void cmdAbout() {
     alert.informativeText = [NSString
         stringWithFormat:
             T(@"Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, "
-            @"orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, "
+            @"orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, "
             @"autocomplete and "
             @"the Record Panel.\n\n"
             @"Logging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like "

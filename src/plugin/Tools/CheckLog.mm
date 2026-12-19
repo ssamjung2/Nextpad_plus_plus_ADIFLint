@@ -170,7 +170,7 @@ void plan(bool keepTicks) {
         }
         std::string st;
         if (r.structuralErrors)
-            st = tr("Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Lengths first. Their other repairs wait "
+            st = tr("Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait "
                     "until then.");
         else if (repairable)
             st = tr("Ticked rows with a repair are fixed together as one undo step. Click a row to see it in the editor.");
@@ -217,7 +217,7 @@ void repairTicked() {
         if (edits.empty()) {  // the list made again first: it sets the status, which then says why
             plan(true);
             [chk.w.pane setStatus:todo.empty() ? N(@"The log changed since the list was made; it has been checked again.")
-                                               : N(@"Those repairs wait for Fix Lengths (their records have wrong lengths).")
+                                               : N(@"Those repairs wait for Fix Field Lengths (their records have wrong lengths).")
                          severity:1];
             return;
         }
@@ -288,7 +288,7 @@ void cmdCheckLog() {
             checkboxes:YES
               sortable:YES];
         chk.repair = [w.pane addButton:@"Repair Ticked" trailing:NO action:^{ repairTicked(); }];
-        chk.fixLengths = [w.pane addButton:@"Fix Lengths" trailing:NO action:^{
+        chk.fixLengths = [w.pane addButton:@"Fix Field Lengths" trailing:NO action:^{
             fixLengths();
             plan(true);
         }];

@@ -192,7 +192,7 @@ static void cmpPlan(bool keepTicks) {
         if (cmp.path == path()) return fail(tr("That is this log. Choose another one."));
         if (!hasRecords(cmp.other)) return fail(tr("That file has no ADIF records."));
         if (!adif::canReformat(cmp.other))
-            return fail(tr("That log has structural problems (wrong lengths or broken tags). Open it, run Fix Lengths, save it, then "
+            return fail(tr("That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then "
                            "choose it again."));
         std::string problem = structureProblem(r);
         if (!problem.empty() && hasRecords(r)) return fail(trf("This log: {problem}", {{"problem", problem}}));

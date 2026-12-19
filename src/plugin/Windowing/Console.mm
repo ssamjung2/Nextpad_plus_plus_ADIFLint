@@ -104,7 +104,7 @@ NSString *layoutResetTip() {
     return T(@"The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten");
 }
 NSString *toolsResetTip() {
-    return T(@"Every tool window and Settings centered at its first size: where you left them forgotten. They belong to no layout.");
+    return T(@"Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.");
 }
 
 // The Map's calls (setApplyPanesHandler, setListSuppressedHandler): the shell's, which may name the Map.

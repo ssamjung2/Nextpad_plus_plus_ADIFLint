@@ -2650,7 +2650,7 @@ static void testQuickFixes() {
     CHECK(potaFixed.find("<MY_POTA_REF:7>US-7929 <STATION_CALLSIGN:4>KW9D <EOR>") != std::string::npos, "pota-station:\n%s",
           potaFixed.c_str());
 
-    // A record with a wrong length is left for Fix Lengths.
+    // A record with a wrong length is left for Fix Field Lengths.
     std::string broken = std::string(kHeader) + "<CALL:3>K1AB <QSO_DATE:10>2026-10-06 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <EOR>\n";
     r = lintModel(broken);
     CHECK(quickFixEdits(broken, r.model, r.diagnostics, LengthUnit::Bytes, true).empty(), "no repairs in a record with a wrong length");

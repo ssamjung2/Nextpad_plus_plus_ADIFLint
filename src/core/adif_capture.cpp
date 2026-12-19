@@ -528,7 +528,7 @@ std::vector<CapturedQso> parseCapture(std::string_view bytes, std::string_view s
 
 std::string captureRefusal(std::string_view text, const LintResult &r) {
     if (text.find_first_not_of(" \t\r\n") == std::string_view::npos) return "";
-    if (!canReformat(r)) return tr("The log has structural problems (wrong lengths or broken tags): run Fix Lengths on it.");
+    if (!canReformat(r)) return tr("The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.");
     bool records = false, header = false;
     for (const ModelGroup &g : r.model.groups) {
         if (g.header) {

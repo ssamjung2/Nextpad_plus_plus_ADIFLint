@@ -81,7 +81,7 @@ static void potaPlan() {
                               : N(@"No POTA activations in this log: records need MY_SIG POTA and MY_SIG_INFO, or MY_POTA_REF.")
                  severity:2];
         } else if (r.structuralErrors) {
-            [pota.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first."
+            [pota.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first."
                       severity:2];
         } else {
             std::string what = prog == adif::Program::WWFF

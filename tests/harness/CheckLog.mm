@@ -171,7 +171,7 @@ void stale() {
     const std::string waitsDoc = H.doc;
     press(waits);
     said = cw ? std::string(labelWithLines(cw.contentView, 4).UTF8String) : "";
-    CHECK(waits && H.doc == waitsDoc && said == "Those repairs wait for Fix Lengths (their records have wrong lengths).",
+    CHECK(waits && H.doc == waitsDoc && said == "Those repairs wait for Fix Field Lengths (their records have wrong lengths).",
           "Check Log, a repair in a record with a wrong length: nothing written (%s), and why said: %s", H.doc == waitsDoc ? "so" : "written",
           said.c_str());
     [cw close];

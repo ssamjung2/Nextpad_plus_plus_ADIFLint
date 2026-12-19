@@ -37,7 +37,7 @@ const std::vector<Entry> &all() {
         {@"accounts", N(@"Connections"), N(@"Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",
          ADIFAccountsPage.class},
         {@"spot-sources", N(@"Connections"), N(@"Spot Sources"),
-         N(@"Where spots come from: SpotHole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
+         N(@"Where spots come from: Spothole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
          @"dot.radiowaves.left.and.right", ADIFSpotSourcesPage.class},
         {@"applications", N(@"Connections"), N(@"Applications"),
          N(@"Programs on this Mac that ADIF Lint listens to: WSJT-X, N1MM Logger+, MacLoggerDX, rigctld and others, and the log files they write."),

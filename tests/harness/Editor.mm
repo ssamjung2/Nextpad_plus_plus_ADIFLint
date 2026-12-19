@@ -93,7 +93,7 @@ void reformat() {
     H.doc.replace(H.doc.find("<CALL:6>"), 8, "<CALL:2>");
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     run("Reformat: One Field per Line");
-    CHECK(H.tip.find("Run Fix Lengths first") != std::string::npos, "reformat refuses with a wrong length: %s", H.tip.c_str());
+    CHECK(H.tip.find("Run Fix Field Lengths first") != std::string::npos, "reformat refuses with a wrong length: %s", H.tip.c_str());
     CHECK(H.doc.find("<CALL:2>VE3AAA <BAND") != std::string::npos, "document untouched when refused");
     H.doc = saved;
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);

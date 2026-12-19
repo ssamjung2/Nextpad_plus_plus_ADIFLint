@@ -384,10 +384,10 @@ NSView *mapCardBody(NSArray<NSView *> *__autoreleasing *measured) {
         [mw.view showWorld];
     });
     NSMenuItem *homePreset = [mapPreset.menu addItemWithTitle:T(@"Home view") action:nil keyEquivalent:@""];
-    homePreset.toolTip = T(@"Return to your saved Home View, or center the map on your station.");
+    homePreset.toolTip = T(@"Return to your saved Home View, or centre the map on your station.");
     ADIFBlockMenuItem(homePreset, ^{ goHomeView(); });
     NSMenuItem *globePreset = [mapPreset.menu addItemWithTitle:T(@"Globe from Home") action:nil keyEquivalent:@""];
-    globePreset.toolTip = T(@"Show the Earth as a globe, centered on your station when available.");
+    globePreset.toolTip = T(@"Show the Earth as a globe, centred on your station when available.");
     ADIFBlockMenuItem(globePreset, ^{
         settings::mapProjection.set(3);
         [mw.projection selectItemAtIndex:3];

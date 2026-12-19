@@ -241,6 +241,22 @@
     "ko": "Checked against ADIF {version}; the log declares no version."
    }
   },
+  "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence).": {
+   "translations": {
+    "de": "Prüft und bearbeitet .adi-Amateurfunk-Logs nach ADIF %s (%s): Probleme werden beim Tippen markiert (rot Fehler, orange Warnung, blau Hinweis; zum Lesen darauf zeigen), Log prüfen mit Reparaturen, Längen korrigieren, Syntaxfarben, Umformatieren, Autovervollständigung und die Datensatz-Leiste.\n\nLoggen und Log-Werkzeuge: Neues QSO mit Rufzeichensuche und POTA/WWFF-Spots; eine Logtabelle, die sich wie eine Tabellenkalkulation bearbeiten lässt; Übersicht, Aktivierungs-Tracker und Export für POTA, WWFF und SOTA; Schon gearbeitet; Massenbearbeitung und Zeitverschiebung; Sortieren, Duplikate, Zusammenführen, CSV und Cabrillo. Jede Änderung ist ein Widerrufen-Schritt.\n\nOnline-Dienste: Importieren Sie Ihre QSOs und Bestätigungen von LoTW, QRZ.com Logbook und eQSL; ergänzen Sie aus QRZ.com, HamQTH oder Offline-Länderdaten; laden Sie zu QRZ.com Logbook, LoTW (TQSL), Club Log und eQSL hoch, gesendet nur, wenn Sie auf Hochladen drücken. Konten bleiben im macOS-Schlüsselbund.\n\nFreie Software unter der GNU GPL v3 oder später. Länderdaten von Jim Reisert AD1C (MIT-Lizenz).",
+    "es": "Comprueba y edita logs de radioaficionado .adi en ADIF %s (%s): problemas marcados al escribir (rojo error, naranja aviso, azul nota; pasa el puntero para leerlos), Comprobar el log con reparaciones, Corregir longitudes, colores de sintaxis, Reformatear, autocompletado y el Panel de registro.\n\nRegistro y herramientas de log: Nuevo QSO con búsqueda de indicativos y spots de POTA/WWFF; una Tabla del log que se edita como una hoja de cálculo; Resumen, Seguimiento de activaciones y exportación para POTA, WWFF y SOTA; Trabajado antes; Edición en bloque y Desplazar horas; ordenar, duplicados, combinar, CSV y Cabrillo. Cada cambio es un solo paso de deshacer.\n\nServicios en línea: importa tus QSO y confirmaciones de LoTW, QRZ.com Logbook y eQSL; completa desde QRZ.com, HamQTH o los datos de países sin conexión; sube a QRZ.com Logbook, LoTW (TQSL), Club Log y eQSL, solo cuando pulsas Subir. Las cuentas quedan en tu llavero de macOS.\n\nSoftware libre bajo la GNU GPL v3 o posterior. Datos de países de Jim Reisert AD1C (licencia MIT).",
+    "fr": "Vérifie et modifie les journaux radioamateur .adi au format ADIF %s (%s) : problèmes marqués pendant la saisie (rouge erreur, orange avertissement, bleu remarque ; survolez pour lire), Vérifier le journal avec réparations, Corriger les longueurs, coloration syntaxique, Reformater, complétion automatique et le panneau d'enregistrement.\n\nSaisie et outils de journal : Nouveau QSO avec recherche d'indicatif et spots POTA/WWFF ; un Tableau du journal qui se modifie comme un tableur ; Résumé, Suivi des activations et export pour POTA, WWFF et SOTA ; Déjà contacté ; Modification groupée et Décalage horaire ; tri, doublons, fusion, CSV et Cabrillo. Chaque changement s'annule en une fois.\n\nServices en ligne : importez vos QSO et confirmations depuis LoTW, QRZ.com Logbook et eQSL ; complétez depuis QRZ.com, HamQTH ou les données de pays hors ligne ; envoyez vers QRZ.com Logbook, LoTW (TQSL), Club Log et eQSL, uniquement quand vous appuyez sur Envoyer. Les comptes restent dans votre trousseau macOS.\n\nLogiciel libre sous licence GNU GPL v3 ou ultérieure. Données de pays de Jim Reisert AD1C (licence MIT).",
+    "ja": "ADIF %s (%s) のアマチュア無線ログ (.adi) をチェックし、編集します。入力中に問題に印を付け (赤はエラー、オレンジは警告、青は注記。ポインタを合わせると読めます)、修正付きのログチェック、長さを修正、構文の色分け、整形、自動補完、レコードパネルを備えています。\n\nロギングとログツール: コールサイン検索と POTA/WWFF スポット付きの新規 QSO、表計算のように編集できるログ表、概要、アクティベーション追跡、POTA・WWFF・SOTA 用のエクスポート、交信済み、一括編集と時刻シフト、並べ替え、重複、統合、CSV と Cabrillo。すべての変更は 1 回の取り消しで元に戻せます。\n\nオンラインサービス: LoTW、QRZ.com Logbook、eQSL から QSO と確認を取り込み、QRZ.com、HamQTH、オフラインの国データで補完し、QRZ.com Logbook、LoTW (TQSL)、Club Log、eQSL にアップロードします。送信するのは「アップロード」を押したときだけです。アカウントは macOS のキーチェーンに保管されます。\n\nGNU GPL v3 以降のフリーソフトウェアです。国データは Jim Reisert AD1C (MIT ライセンス)。",
+    "ko": "ADIF %s(%s) .adi 아마추어 무선 로그를 검사하고 편집합니다. 입력하는 동안 문제를 표시하고(빨강은 오류, 주황은 경고, 파랑은 참고, 포인터를 올리면 내용 표시), 수정 기능이 있는 로그 검사, 길이 수정, 구문 색상, 재정렬, 자동 완성, 레코드 패널을 제공합니다.\n\n로깅과 로그 도구: 호출부호 조회와 POTA/WWFF 스팟이 있는 새 QSO, 스프레드시트처럼 편집하는 로그 표, 요약, 액티베이션 추적, POTA·WWFF·SOTA용 내보내기, 이전 교신, 일괄 편집과 시간 이동, 정렬, 중복 제거, 병합, CSV와 Cabrillo. 모든 변경은 실행 취소 한 번으로 되돌릴 수 있습니다.\n\n온라인 서비스: LoTW, QRZ.com Logbook, eQSL에서 QSO와 확인을 가져오고, QRZ.com, HamQTH 또는 오프라인 국가 데이터로 보강하며, QRZ.com Logbook, LoTW(TQSL), Club Log, eQSL에 업로드합니다. 업로드는 업로드를 누를 때만 보냅니다. 계정은 macOS 키체인에 보관됩니다.\n\nGNU GPL v3 이상에 따른 자유 소프트웨어입니다. 국가 데이터: Jim Reisert AD1C(MIT 라이선스)."
+   },
+   "after": {
+    "de": "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence).",
+    "es": "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence).",
+    "fr": "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence).",
+    "ja": "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence).",
+    "ko": "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Field Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3 or later. Country data by Jim Reisert AD1C (MIT licence)."
+   }
+  },
   "Checks and edits ADIF %s (%s) .adi amateur-radio logs: problems marked as you type (red error, orange warning, blue note; hover to read), Check Log with repairs, Fix Lengths, syntax colouring, Reformat, autocomplete and the Record Panel.\n\nLogging and log tools: New QSO with callsign lookup and POTA/WWFF spots; a Log Table that edits like a spreadsheet; Summary, Activation Tracker and export for POTA, WWFF and SOTA; Worked Before; Bulk Edit and Time Shift; sorting, duplicates, merge, CSV and Cabrillo. Every change is one undo step.\n\nOnline services: import your QSOs and confirmations from LoTW, QRZ.com Logbook and eQSL; enrich from QRZ.com, HamQTH or offline country data; upload to QRZ.com Logbook, LoTW (TQSL), Club Log and eQSL, sent only when you press Upload. Accounts stay in your macOS Keychain.\n\nFree software under the GNU GPL v3. Country data by Jim Reisert AD1C (MIT licence).": {
    "translations": {
     "de": "Prüft und bearbeitet .adi-Amateurfunk-Logs nach ADIF %s (%s): Probleme werden beim Tippen markiert (rot Fehler, orange Warnung, blau Hinweis; zum Lesen darauf zeigen), Log prüfen mit Reparaturen, Längen korrigieren, Syntaxfarben, Umformatieren, Autovervollständigung und die Datensatz-Leiste.\n\nLoggen und Log-Werkzeuge: Neues QSO mit Rufzeichensuche und POTA/WWFF-Spots; eine Logtabelle, die sich wie eine Tabellenkalkulation bearbeiten lässt; Übersicht, Aktivierungs-Tracker und Export für POTA, WWFF und SOTA; Schon gearbeitet; Massenbearbeitung und Zeitverschiebung; Sortieren, Duplikate, Zusammenführen, CSV und Cabrillo. Jede Änderung ist ein Widerrufen-Schritt.\n\nOnline-Dienste: Importieren Sie Ihre QSOs und Bestätigungen von LoTW, QRZ.com Logbook und eQSL; ergänzen Sie aus QRZ.com, HamQTH oder Offline-Länderdaten; laden Sie zu QRZ.com Logbook, LoTW (TQSL), Club Log und eQSL hoch, gesendet nur, wenn Sie auf Hochladen drücken. Konten bleiben im macOS-Schlüsselbund.\n\nFreie Software unter der GNU GPL v3. Länderdaten von Jim Reisert AD1C (MIT-Lizenz).",
@@ -833,6 +849,22 @@
     "ko": "Every POTA activator spotted"
    }
   },
+  "Every tool window and Settings centered at its first size: where you left them forgotten. They belong to no layout.": {
+   "translations": {
+    "de": "Alle Werkzeugfenster und die Einstellungen zentriert in ihrer ursprünglichen Größe: Ihre letzte Position wird vergessen. Sie gehören zu keiner Anordnung.",
+    "es": "Todas las ventanas de herramientas y Ajustes, centradas con su tamaño inicial: se olvida dónde las dejó. No pertenecen a ninguna disposición.",
+    "fr": "Toutes les fenêtres d’outils et les Réglages, centrés à leur taille d’origine : l’endroit où vous les aviez laissés est oublié. Ils n’appartiennent à aucune disposition.",
+    "ja": "すべてのツールウインドウと設定を最初のサイズで中央に戻し、前回の位置を破棄します。これらはどのレイアウトにも属しません。",
+    "ko": "모든 도구 창과 설정을 처음 크기로 가운데에 놓고, 마지막 위치를 지웁니다. 어느 레이아웃에도 속하지 않습니다."
+   },
+   "after": {
+    "de": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.",
+    "es": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.",
+    "fr": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.",
+    "ja": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.",
+    "ko": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout."
+   }
+  },
   "Expand": {
    "translations": {
     "de": "Öffnen",
@@ -1103,6 +1135,54 @@
     "fr": "Finish…",
     "ja": "Finish…",
     "ko": "Finish…"
+   }
+  },
+  "Fix Lengths": {
+   "translations": {
+    "de": "Längen korrigieren",
+    "es": "Corregir longitudes",
+    "fr": "Corriger les longueurs",
+    "ja": "長さを修正",
+    "ko": "길이 수정"
+   },
+   "after": {
+    "de": "Fit Log",
+    "es": "Fit Log",
+    "fr": "Fit Log",
+    "ja": "Fit Log",
+    "ko": "Fit Log"
+   }
+  },
+  "Fix Lengths can correct {lengths}.": {
+   "translations": {
+    "de": "Längen korrigieren kann {lengths} berichtigen.",
+    "es": "Corregir longitudes puede arreglar {lengths}.",
+    "fr": "Corriger les longueurs peut rectifier {lengths}.",
+    "ja": "「長さを修正」で {lengths} を直せます。",
+    "ko": "길이 수정으로 {lengths}을(를) 고칠 수 있습니다."
+   },
+   "after": {
+    "de": "Fix Field Lengths can correct {lengths}.",
+    "es": "Fix Field Lengths can correct {lengths}.",
+    "fr": "Fix Field Lengths can correct {lengths}.",
+    "ja": "Fix Field Lengths can correct {lengths}.",
+    "ko": "Fix Field Lengths can correct {lengths}."
+   }
+  },
+  "Fix Lengths corrects it.": {
+   "translations": {
+    "de": "Längen korrigieren berichtigt sie.",
+    "es": "Corregir longitudes la arregla.",
+    "fr": "Corriger les longueurs la rectifie.",
+    "ja": "「長さを修正」で直せます。",
+    "ko": "길이 수정으로 고칩니다."
+   },
+   "after": {
+    "de": "Fix Field Lengths corrects it.",
+    "es": "Fix Field Lengths corrects it.",
+    "fr": "Fix Field Lengths corrects it.",
+    "ja": "Fix Field Lengths corrects it.",
+    "ko": "Fix Field Lengths corrects it."
    }
   },
   "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": {
@@ -2289,6 +2369,38 @@
     "ko": "Reports"
    }
   },
+  "Return to your saved Home View, or center the map on your station.": {
+   "translations": {
+    "de": "Zu Ihrer gespeicherten Startansicht zurückkehren oder die Karte auf Ihre Station zentrieren.",
+    "es": "Vuelve a tu vista inicial guardada, o centra el mapa en tu estación.",
+    "fr": "Revenir à votre vue d'accueil enregistrée, ou centrer la carte sur votre station.",
+    "ja": "保存したホームビューに戻るか、マップを自局の位置に合わせます。",
+    "ko": "저장한 홈 보기로 돌아가거나 지도를 내 국에 맞춥니다."
+   },
+   "after": {
+    "de": "Return to your saved Home View, or centre the map on your station.",
+    "es": "Return to your saved Home View, or centre the map on your station.",
+    "fr": "Return to your saved Home View, or centre the map on your station.",
+    "ja": "Return to your saved Home View, or centre the map on your station.",
+    "ko": "Return to your saved Home View, or centre the map on your station."
+   }
+  },
+  "Run Fix Lengths first.": {
+   "translations": {
+    "de": "Führen Sie zuerst Längen korrigieren aus.",
+    "es": "Ejecuta primero Corregir longitudes.",
+    "fr": "Lancez d'abord Corriger les longueurs.",
+    "ja": "先に「長さを修正」を実行してください。",
+    "ko": "먼저 길이 수정을 실행하세요."
+   },
+   "after": {
+    "de": "Run Fix Field Lengths first.",
+    "es": "Run Fix Field Lengths first.",
+    "fr": "Run Fix Field Lengths first.",
+    "ja": "Run Fix Field Lengths first.",
+    "ko": "Run Fix Field Lengths first."
+   }
+  },
   "STANDARD LAYOUTS": {
    "translations": {
     "de": "STANDARDLAYOUTS",
@@ -2657,6 +2769,22 @@
     "ko": "Show All"
    }
   },
+  "Show the Earth as a globe, centered on your station when available.": {
+   "translations": {
+    "de": "Die Erde als Globus zeigen, wenn möglich auf Ihre Station zentriert.",
+    "es": "Mostrar la Tierra como un globo, centrado en tu estación cuando sea posible.",
+    "fr": "Afficher la Terre en globe, centrée sur votre station si possible.",
+    "ja": "地球を地球儀として表示します (可能なら自局が中心)。",
+    "ko": "지구를 지구본으로 표시합니다(가능하면 내 국이 가운데)."
+   },
+   "after": {
+    "de": "Show the Earth as a globe, centred on your station when available.",
+    "es": "Show the Earth as a globe, centred on your station when available.",
+    "fr": "Show the Earth as a globe, centred on your station when available.",
+    "ja": "Show the Earth as a globe, centred on your station when available.",
+    "ko": "Show the Earth as a globe, centred on your station when available."
+   }
+  },
   "Signing in...": {
    "translations": {
     "de": "Anmelden...",
@@ -2913,6 +3041,22 @@
     "ko": "Thanks, and your call"
    }
   },
+  "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Lengths, save it, then choose it again.": {
+   "translations": {
+    "de": "Jenes Log hat strukturelle Probleme (falsche Längen oder kaputte Tags). Öffnen Sie es, führen Sie Längen korrigieren aus, sichern Sie es und wählen Sie es erneut.",
+    "es": "Ese log tiene problemas de estructura (longitudes erróneas o etiquetas rotas). Ábrelo, ejecuta Corregir longitudes, guárdalo y vuelve a elegirlo.",
+    "fr": "Ce journal a des problèmes de structure (longueurs fausses ou balises cassées). Ouvrez-le, lancez Corriger les longueurs, enregistrez-le, puis choisissez-le de nouveau.",
+    "ja": "そのログには構造上の問題 (長さの誤りや壊れたタグ) があります。開いて「長さを修正」を実行し、保存してから、もう一度選んでください。",
+    "ko": "그 로그에 구조적 문제(잘못된 길이나 깨진 태그)가 있습니다. 열어서 길이 수정을 실행하고 저장한 뒤 다시 고르세요."
+   },
+   "after": {
+    "de": "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then choose it again.",
+    "es": "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then choose it again.",
+    "fr": "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then choose it again.",
+    "ja": "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then choose it again.",
+    "ko": "That log has structural problems (wrong lengths or broken tags). Open it, run Fix Field Lengths, save it, then choose it again."
+   }
+  },
   "The ADIF version the problem marks, Check Log and autocomplete follow, and the one the logs ADIF Lint writes declare. Choose an older one when your logs must suit a program that reads it: fields and values that came later are marked, with the version that brought them. The version each log declares checks every log against its own ADIF_VER. Check Log offers the same choice.": {
    "translations": {
     "de": "Die ADIF-Version, nach der Problemmarkierungen, Log prüfen und die Autovervollständigung gehen und die die von ADIF Lint geschriebenen Logs angeben. Wählen Sie eine ältere, wenn Ihre Logs zu einem Programm passen müssen, das sie liest: Später hinzugekommene Felder und Werte werden markiert, mit der Version, die sie brachte. „Die Version, die jedes Log angibt“ prüft jedes Log nach seinem eigenen ADIF_VER. Log prüfen bietet dieselbe Wahl.",
@@ -2961,6 +3105,22 @@
     "ko": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell"
    }
   },
+  "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Lengths corrects it.": {
+   "translations": {
+    "de": "Die Daten enden mit einem Zeilenumbruch, daher ist Länge {length} wohl zu lang; sie sollte {want} sein. Längen korrigieren berichtigt sie.",
+    "es": "Los datos terminan con un salto de línea, así que la longitud {length} probablemente es demasiado larga; debería ser {want}. Corregir longitudes la arregla.",
+    "fr": "Les données finissent par un saut de ligne, donc la longueur {length} est sans doute trop grande ; elle devrait être {want}. Corriger les longueurs la rectifie.",
+    "ja": "データが改行で終わっているため、長さ {length} はおそらく長すぎます。{want} のはずです。「長さを修正」で直せます。",
+    "ko": "데이터가 줄 바꿈으로 끝나므로 길이 {length}은(는) 아마 너무 깁니다. {want}이어야 합니다. 길이 수정으로 고칩니다."
+   },
+   "after": {
+    "de": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
+    "es": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
+    "fr": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
+    "ja": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
+    "ko": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it."
+   }
+  },
   "The layout chosen as it comes: your changes to it (its panels, tabs, splits and frame sizes) forgotten": {
    "translations": {
     "de": "Die gewählte Anordnung wie vorgegeben: Ihre Änderungen daran (Bereiche, Tabs, Teilungen und Rahmengrößen) werden verworfen",
@@ -2991,6 +3151,102 @@
     "fr": "The log changed since the list was made; it has been checked again.",
     "ja": "The log changed since the list was made; it has been checked again.",
     "ko": "The log changed since the list was made; it has been checked again."
+   }
+  },
+  "The log has structural errors, so some records may be shown wrongly. Fix Lengths may help.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Fehler, daher werden manche Datensätze vielleicht falsch gezeigt. Längen korrigieren kann helfen.",
+    "es": "El log tiene errores de estructura, así que algunos registros pueden mostrarse mal. Corregir longitudes puede ayudar.",
+    "fr": "Le journal a des erreurs de structure : certains enregistrements peuvent s'afficher mal. Corriger les longueurs peut aider.",
+    "ja": "ログに構造上のエラーがあるため、一部のレコードが正しく表示されないことがあります。「長さを修正」が役立つかもしれません。",
+    "ko": "로그에 구조적 오류가 있어 일부 레코드가 잘못 보일 수 있습니다. 길이 수정이 도움이 될 수 있습니다."
+   },
+   "after": {
+    "de": "The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help.",
+    "es": "The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help.",
+    "fr": "The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help.",
+    "ja": "The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help.",
+    "ko": "The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help."
+   }
+  },
+  "The log has structural problems (run Fix Lengths, then fix the errors marked in red); nothing was changed.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Probleme (führen Sie Längen korrigieren aus und beheben Sie dann die rot markierten Fehler); nichts wurde geändert.",
+    "es": "El log tiene problemas de estructura (ejecuta Corregir longitudes y luego corrige los errores en rojo); no se cambió nada.",
+    "fr": "Le journal a des problèmes de structure (lancez Corriger les longueurs, puis corrigez les erreurs en rouge) ; rien n'a été changé.",
+    "ja": "ログに構造上の問題があるため (「長さを修正」を実行してから赤のエラーを直してください)、何も変更しませんでした。",
+    "ko": "로그에 구조적 문제가 있어(길이 수정을 실행한 뒤 빨간색 오류를 고치세요) 아무것도 바꾸지 않았습니다."
+   },
+   "after": {
+    "de": "The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing was changed.",
+    "es": "The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing was changed.",
+    "fr": "The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing was changed.",
+    "ja": "The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing was changed.",
+    "ko": "The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing was changed."
+   }
+  },
+  "The log has structural problems (wrong lengths or broken tags). Run Fix Lengths, then fix the errors marked in red.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Probleme (falsche Längen oder kaputte Tags). Führen Sie Längen korrigieren aus und beheben Sie dann die rot markierten Fehler.",
+    "es": "El log tiene problemas de estructura (longitudes erróneas o etiquetas rotas). Ejecuta Corregir longitudes y luego corrige los errores marcados en rojo.",
+    "fr": "Le journal a des problèmes de structure (longueurs fausses ou balises cassées). Lancez Corriger les longueurs, puis corrigez les erreurs marquées en rouge.",
+    "ja": "ログに構造上の問題 (長さの誤りや壊れたタグ) があります。「長さを修正」を実行してから、赤で示されたエラーを直してください。",
+    "ko": "로그에 구조적 문제(잘못된 길이나 깨진 태그)가 있습니다. 길이 수정을 실행한 뒤 빨간색으로 표시된 오류를 고치세요."
+   },
+   "after": {
+    "de": "The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red.",
+    "es": "The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red.",
+    "fr": "The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red.",
+    "ja": "The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red.",
+    "ko": "The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red."
+   }
+  },
+  "The log has structural problems (wrong lengths or broken tags): run Fix Lengths on it.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Probleme (falsche Längen oder kaputte Tags): Führen Sie Längen korrigieren darauf aus.",
+    "es": "El log tiene problemas de estructura (longitudes erróneas o etiquetas rotas): ejecuta Corregir longitudes en él.",
+    "fr": "Le journal a des problèmes de structure (longueurs fausses ou balises cassées) : lancez Corriger les longueurs dessus.",
+    "ja": "ログに構造上の問題 (長さの誤りや壊れたタグ) があります。「長さを修正」を実行してください。",
+    "ko": "로그에 구조적 문제(잘못된 길이나 깨진 태그)가 있습니다. 길이 수정을 실행하세요."
+   },
+   "after": {
+    "de": "The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.",
+    "es": "The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.",
+    "fr": "The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.",
+    "ja": "The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.",
+    "ko": "The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it."
+   }
+  },
+  "The log has structural problems, so records may be read wrongly. Run Fix Lengths first.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Probleme, daher könnten Datensätze falsch gelesen werden. Führen Sie zuerst Längen korrigieren aus.",
+    "es": "El log tiene problemas de estructura, así que los registros pueden leerse mal. Ejecuta primero Corregir longitudes.",
+    "fr": "Le journal a des problèmes de structure : les enregistrements risquent d'être mal lus. Lancez d'abord Corriger les longueurs.",
+    "ja": "ログに構造上の問題があるため、レコードを誤って読むことがあります。先に「長さを修正」を実行してください。",
+    "ko": "로그에 구조적 문제가 있어 레코드를 잘못 읽을 수 있습니다. 먼저 길이 수정을 실행하세요."
+   },
+   "after": {
+    "de": "The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first.",
+    "es": "The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first.",
+    "fr": "The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first.",
+    "ja": "The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first.",
+    "ko": "The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first."
+   }
+  },
+  "The log has structural problems. Run Fix Lengths and fix the errors marked in red first.": {
+   "translations": {
+    "de": "Das Log hat strukturelle Probleme. Führen Sie zuerst Längen korrigieren aus und beheben Sie die rot markierten Fehler.",
+    "es": "El log tiene problemas de estructura. Ejecuta primero Corregir longitudes y corrige los errores marcados en rojo.",
+    "fr": "Le journal a des problèmes de structure. Lancez d'abord Corriger les longueurs et corrigez les erreurs marquées en rouge.",
+    "ja": "ログに構造上の問題があります。先に「長さを修正」を実行し、赤で示されたエラーを直してください。",
+    "ko": "로그에 구조적 문제가 있습니다. 먼저 길이 수정을 실행하고 빨간색 오류를 고치세요."
+   },
+   "after": {
+    "de": "The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first.",
+    "es": "The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first.",
+    "fr": "The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first.",
+    "ja": "The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first.",
+    "ko": "The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first."
    }
   },
   "The map alone: hide the sidebar, the list and the selected panel (again to bring them back)": {
@@ -3103,6 +3359,22 @@
     "fr": "The schema {schema} could not be applied (libxml2 error {code}).",
     "ja": "The schema {schema} could not be applied (libxml2 error {code}).",
     "ko": "The schema {schema} could not be applied (libxml2 error {code})."
+   }
+  },
+  "Those repairs wait for Fix Lengths (their records have wrong lengths).": {
+   "translations": {
+    "de": "Diese Reparaturen warten auf Längen korrigieren (ihre Datensätze haben falsche Längen).",
+    "es": "Esas reparaciones esperan a Corregir longitudes (sus registros tienen longitudes erróneas).",
+    "fr": "Ces réparations attendent Corriger les longueurs (leurs enregistrements ont des longueurs fausses).",
+    "ja": "これらの修正は「長さを修正」の後になります (そのレコードの長さが誤っています)。",
+    "ko": "이 수정들은 길이 수정을 기다립니다(그 레코드의 길이가 틀림)."
+   },
+   "after": {
+    "de": "Those repairs wait for Fix Field Lengths (their records have wrong lengths).",
+    "es": "Those repairs wait for Fix Field Lengths (their records have wrong lengths).",
+    "fr": "Those repairs wait for Fix Field Lengths (their records have wrong lengths).",
+    "ja": "Those repairs wait for Fix Field Lengths (their records have wrong lengths).",
+    "ko": "Those repairs wait for Fix Field Lengths (their records have wrong lengths)."
    }
   },
   "Updating...": {
@@ -3375,6 +3647,22 @@
     "fr": "World Radio League is still working on the import.",
     "ja": "World Radio League is still working on the import.",
     "ko": "World Radio League is still working on the import."
+   }
+  },
+  "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Lengths first. Their other repairs wait until then.": {
+   "translations": {
+    "de": "Falsche Datenlängen oder kaputte Tags machen die Grenzen mancher Datensätze unklar: Drücken Sie zuerst auf Längen korrigieren. Ihre anderen Reparaturen warten bis dahin.",
+    "es": "Las longitudes de datos erróneas o las etiquetas rotas dejan poco claros los límites de algunos registros: pulsa primero Corregir longitudes. Sus otras reparaciones esperan hasta entonces.",
+    "fr": "Des longueurs de données fausses ou des balises cassées rendent floues les limites de certains enregistrements : appuyez d'abord sur Corriger les longueurs. Leurs autres réparations attendent jusque-là.",
+    "ja": "データ長の誤りや壊れたタグがあると、一部のレコードの境界がはっきりしません。先に「長さを修正」を押してください。それらの他の修正はその後になります。",
+    "ko": "데이터 길이가 틀리거나 태그가 깨지면 일부 레코드의 경계가 불분명해집니다. 먼저 길이 수정을 누르세요. 그 레코드의 다른 수정은 그 뒤에 합니다."
+   },
+   "after": {
+    "de": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
+    "es": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
+    "fr": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
+    "ja": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
+    "ko": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then."
    }
   },
   "asking {service} for {call}...": {

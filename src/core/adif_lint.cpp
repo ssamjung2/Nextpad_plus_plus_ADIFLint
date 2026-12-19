@@ -878,7 +878,7 @@ size_t Linter::readField(const Tag &tag) {
         if (digits.size() > 1 && digits[0] == '0') {
             diag(Severity::Warning, tag.lenB, tag.lenE,
                  tr("Leading zeros in a data length are import-only (Resources §III.B); exporters must not write them."), false, "length-zeros");
-            annotate("length-zeros", upper(view(tag.nameB, tag.nameE)), {}, tr("Fix Lengths"));
+            annotate("length-zeros", upper(view(tag.nameB, tag.nameE)), {}, tr("Fix Field Lengths"));
             r_.fixes.push_back(LengthFix{tag.lenB, tag.lenE, std::to_string(tag.length)});
         }
         if (swallows) {
@@ -912,9 +912,9 @@ size_t Linter::readField(const Tag &tag) {
                 msg += " " + (other == LengthUnit::Characters ? tr("(It would match if lengths counted characters instead of bytes.)")
                                                               : tr("(It would match if lengths counted bytes instead of characters.)"));
         }
-        msg += " " + tr("Fix Lengths corrects it.");
+        msg += " " + tr("Fix Field Lengths corrects it.");
         diag(Severity::Error, tag.lt, tag.gt + 1, std::move(msg), true, "length");
-        annotate("length", upper(view(tag.nameB, tag.nameE)), {}, tr("Fix Lengths"));
+        annotate("length", upper(view(tag.nameB, tag.nameE)), {}, tr("Fix Field Lengths"));
         r_.fixes.push_back(LengthFix{tag.lenB, tag.lenE, std::to_string(want)});
     }
     sp.cleanE = sp.valueE;
@@ -1358,9 +1358,9 @@ void Linter::validateField(const Spec &sp, const Fields &f, bool inHeader) {
     if (sp.lengthOk && sp.cleanE < sp.valueE && type != DataType::MultilineString) {
         size_t want = measureLength(view(sp.valueB, sp.cleanE), opt_.lengthUnit, opt_.utf8);
         diagTag(Severity::Error, sp,
-                trf("The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Lengths corrects it.",
+                trf("The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
                     {{"length", std::string(view(sp.tag.lenB, sp.tag.lenE))}, {"want", std::to_string(want)}}), "length");
-        annotate("length", sp.name, {}, tr("Fix Lengths"));
+        annotate("length", sp.name, {}, tr("Fix Field Lengths"));
         r_.fixes.erase(std::remove_if(r_.fixes.begin(), r_.fixes.end(),
                                       [&](const LengthFix &x) { return x.start == sp.tag.lenB; }),
                        r_.fixes.end());

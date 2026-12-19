@@ -285,7 +285,7 @@ std::string summary(const adif::LintResult &r) {
     std::string s = trf("ADIF {version}: {records}, {errors}, {warnings}, {notes}.",
                         {{"version", adif::specVersion()}, {"records", plural(r.records, "record")}, {"errors", plural(r.errors, "error")},
                          {"warnings", plural(r.warnings, "warning")}, {"notes", plural(r.infos, "note")}});
-    if (!r.fixes.empty()) s += "\n" + trf("Fix Lengths can correct {lengths}.", {{"lengths", plural(r.fixes.size(), "data length")}});
+    if (!r.fixes.empty()) s += "\n" + trf("Fix Field Lengths can correct {lengths}.", {{"lengths", plural(r.fixes.size(), "data length")}});
     if (r.truncated) s += "\n" + trf("Only the first {n} problems are marked.", {{"n", std::to_string(r.diagnostics.size())}});
     if (r.errors || r.warnings || r.infos) s += "\n" + tr("Hover a squiggle for details, or use Next Problem.");
     return s;

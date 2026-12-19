@@ -19,7 +19,7 @@
 
 namespace editor {
 
-#pragma mark - Fix Lengths, and the problems
+#pragma mark - Fix Field Lengths, and the problems
 
 void cmdFixLengths() {
     try {
@@ -115,7 +115,7 @@ static void reformatAs(adif::Layout layout) {
             validateNow(h);
             std::string why = tr("ADIF Lint: reformatting needs every data length right and every tag well formed, so that no data is moved by "
                                  "mistake.");
-            if (!r.fixes.empty()) why += " " + tr("Run Fix Lengths first.");
+            if (!r.fixes.empty()) why += " " + tr("Run Fix Field Lengths first.");
             if (r.structuralErrors) why += " " + tr("Then fix the remaining errors in red.");
             adifhost::showTip(h, adifhost::sci(h, SCI_GETCURRENTPOS), adifhost::wrap(why));
             return;

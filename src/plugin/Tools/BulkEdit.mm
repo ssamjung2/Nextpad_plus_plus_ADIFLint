@@ -146,7 +146,7 @@ static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *p
         return false;
     }
     if (r.structuralErrors) {
-        *error = tr("The log has structural problems. Run Fix Lengths and fix the errors marked in red first.");
+        *error = tr("The log has structural problems. Run Fix Field Lengths and fix the errors marked in red first.");
         return false;
     }
     std::vector<int> groups;

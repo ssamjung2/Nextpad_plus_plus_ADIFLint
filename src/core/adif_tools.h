@@ -278,7 +278,7 @@ std::string toTsv(const std::vector<std::vector<std::string>> &rows);
 // MARK: - Quick fixes
 
 /// Edits applying the repairs of `diagnostics` (from lint() of `text` with buildModel; see Diagnostic::fixes) as one
-/// change. Records with a wrong length are left alone (Fix Lengths first); where two repairs touch the same text the first
+/// change. Records with a wrong length are left alone (Fix Field Lengths first); where two repairs touch the same text the first
 /// wins. *applied: how many diagnostics' repairs the edits carry.
 std::vector<TextEdit> quickFixEdits(std::string_view text, const DocModel &m, const std::vector<Diagnostic> &diagnostics,
                                     LengthUnit unit, bool utf8, size_t *applied = nullptr);

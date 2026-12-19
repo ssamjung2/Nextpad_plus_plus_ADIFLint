@@ -242,7 +242,7 @@ void fillStyles(NSMenu *menu) {
         s.identifier = [NSString stringWithFormat:@"map.command.operatingstyle.%ld", (long)tag];
     };
     for (int s = 0; s < adif::styles::kStyleCount; ++s) add(T(ADIFString(adif::styles::title((adif::styles::OperatingStyle)s))), s);
-    add(T(@"No style"), -1);
+    add(T(@"No Style"), -1);
 }
 
 #pragma mark - The menus

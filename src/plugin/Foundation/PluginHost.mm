@@ -202,7 +202,7 @@ adif::LintResult lintText(std::string_view text) {
 }
 std::string structureProblem(const adif::LintResult &r) {
     if (!adif::canReformat(r))
-        return tr("The log has structural problems (wrong lengths or broken tags). Run Fix Lengths, then fix the errors marked in red.");
+        return tr("The log has structural problems (wrong lengths or broken tags). Run Fix Field Lengths, then fix the errors marked in red.");
     for (const adif::ModelGroup &g : r.model.groups)
         if (!g.header && g.markerB == adif::kNoPos) return tr("A record has no <EOR>. Add it, then try again.");
     return "";

@@ -162,7 +162,7 @@ void tableRefresh() {
         if (!hasRecords(r))
             [table.w setStatus:@"No records. Open an ADIF log (.adi), or add one with New QSO." severity:-1];
         else if (r.structuralErrors)
-            [table.w setStatus:@"The log has structural errors, so some records may be shown wrongly. Fix Lengths may help."
+            [table.w setStatus:@"The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help."
                       severity:1];
         else
             [table.w setStatus:@"Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and "

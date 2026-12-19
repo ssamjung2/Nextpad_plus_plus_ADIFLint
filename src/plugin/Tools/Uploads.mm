@@ -425,7 +425,7 @@ void plan(Upload &u, bool keepTicks = false) {
         }
         [u.w.pane setStatus:ADIFString(st) severity:severity];
         if (r.structuralErrors)
-            [u.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Lengths first." severity:2];
+            [u.w.pane setStatus:@"The log has structural problems, so records may be read wrongly. Run Fix Field Lengths first." severity:2];
     } catch (...) {
     }
 }

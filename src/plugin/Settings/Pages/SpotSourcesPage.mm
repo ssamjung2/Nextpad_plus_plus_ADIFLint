@@ -43,7 +43,7 @@ const settingssearch::Entries &entries() {
         {@"settings.spots", @"settings.spots.add", N(@"Add…")},
         // Each card: its name, which is its switch's (a row named as the card: search finds the switch by it, and shows it with the
         // card opened), the line under it, then what it holds.
-        {@"settings.spots", @"settings.spots.spothole", @"SpotHole", nil, &settings::spotsSpothole.spec, false},
+        {@"settings.spots", @"settings.spots.spothole", @"Spothole", nil, &settings::spotsSpothole.spec, false},
         {@"settings.spots", @"settings.spots.card.spothole", N(@"POTA, WWFF, GMA and other programs, and DX clusters")},
         {@"settings.spots", @"settings.spots.spotholeprograms",
          @"Programs' spots: POTA, WWFF, GMA, WWBOTA, IOTA and the others it gathers (never SOTA)", nil, &settings::spotsSpotholePrograms.spec},

@@ -39,7 +39,7 @@ static bool tableEditable(NppHandle h, const adif::LintResult &r) {
         return false;
     }
     if (r.structuralErrors) {
-        tableSay(N(@"The log has structural problems (run Fix Lengths, then fix the errors marked in red); nothing "
+        tableSay(N(@"The log has structural problems (run Fix Field Lengths, then fix the errors marked in red); nothing "
                    @"was changed."), 2);
         return false;
     }
