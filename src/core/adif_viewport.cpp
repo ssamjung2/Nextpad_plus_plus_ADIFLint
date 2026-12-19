@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The map's view and the least move that brings a place into it: see adif_viewport.h. Its parts: the ranges a view can
+// reach, a flat map slid, the globe turned, and the three entry points.
 #include "adif_viewport.h"
 
 #include <algorithm>

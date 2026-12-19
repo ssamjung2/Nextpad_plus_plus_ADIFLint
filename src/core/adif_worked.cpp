@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Where a QSO counts on the Map's area layers: see adif_worked.h. Its parts: helpers, points in areas, overlay areas, a
+// QSO's areas, and POTA parks by place.
 #include "adif_worked.h"
 
 #include "adif_geo.h"
@@ -6,6 +11,9 @@
 #include <cmath>
 
 namespace adif {
+
+// MARK: - Helpers
+
 namespace {
 
 std::string upperAscii(std::string_view s) {
@@ -63,12 +71,15 @@ int zoneNumber(const std::string &name) {
 bool inRing(const std::vector<std::pair<double, double>> &r, double lon, double lat) {
     bool in = false;
     for (size_t k = 0, j = r.size() ? r.size() - 1 : 0; k < r.size(); j = k++)
-        if ((r[k].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
+        if ((r[k].second > lat) != (r[j].second > lat) &&
+            lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
             in = !in;
     return in;
 }
 
 }  // namespace
+
+// MARK: - Points in areas
 
 bool pointInRings(const std::vector<std::vector<std::pair<double, double>>> &rings, double lon, double lat) {
     bool in = false;
@@ -98,6 +109,8 @@ int dxccAt(const std::map<int, std::vector<RingRef>> &land, double lat, double l
     }
     return found;
 }
+
+// MARK: - Overlay areas
 
 AreaIndex::AreaIndex(Overlay o) {
     for (size_t i = 0; i < overlayCount(o); ++i) {
@@ -163,6 +176,8 @@ std::string countyKey(std::string_view cnty) {
     if (out.empty()) return "";
     return state + "," + out;
 }
+
+// MARK: - A QSO's areas
 
 bool isUsEntity(int dxcc) { return dxcc == 291 || dxcc == 6 || dxcc == 110; }
 
@@ -248,6 +263,8 @@ QsoAreas resolveAreas(const QsoPlaceFacts &q) {
     zone(q.ituz, q.ctyItu, Overlay::ItuZones, 90, &a.itu, &a.ituFrom);
     return a;
 }
+
+// MARK: - POTA parks by place
 
 std::string parkCounty(const PotaPark &p) {
     if (!p.placed || p.location.find("US-") == std::string::npos) return "";

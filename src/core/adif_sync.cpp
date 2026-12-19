@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Sync's engine: see adif_sync.h. Its parts: what each service documents, timing, the token bucket, failures, what is
+// due, the pipelines read and written, the steps, park and program data, and a pipeline's summary.
 #include "adif_sync.h"
 
 #include "adif_enrich.h"
@@ -12,6 +17,8 @@
 
 namespace adif::sync {
 namespace {
+
+// MARK: - What each service documents
 
 // What each service documents (read 2026-11-07 unless said; docs/SYNC_PLAN.md, section 6). Where a service publishes no
 // number, minSeconds is ADIF Lint's own conservative choice, said so in `source`.
@@ -84,6 +91,8 @@ std::string phrase(const Schedule &s) {
 
 }  // namespace
 
+// MARK: - Timing
+
 const char *timingName(Timing t) {
     switch (t) {
         case Timing::AsLogged: return "as-logged";
@@ -109,6 +118,8 @@ const Limits &limitsFor(std::string_view destination) {
     return kDefault;
 }
 
+// MARK: - Token bucket
+
 void TokenBucket::refill(double now) {
     if (last_ >= 0 && now > last_) tokens_ = std::min(capacity_, tokens_ + (now - last_) * rate_);
     last_ = now;
@@ -132,6 +143,8 @@ TokenBucket bucketFor(const Limits &l) {
     return TokenBucket(1, rate);  // no bursts: one request, then the next when its time comes
 }
 
+// MARK: - Failures
+
 Outcome classify(int status, bool networkFailed, bool serviceSaysDuplicate) {
     if (networkFailed) return Outcome::Retry;
     if (serviceSaysDuplicate) return Outcome::Sent;
@@ -148,6 +161,8 @@ double backoffSeconds(int attempt, double random, double retryAfter) {
     double r = std::clamp(random, 0.0, 1.0);
     return base / 2 + r * base / 2;
 }
+
+// MARK: - What is due
 
 Plan plan(const Schedule &s, const Limits &l, const DestinationState &d, double now, int nowLocalMinutes) {
     Plan p;
@@ -205,6 +220,8 @@ Plan plan(const Schedule &s, const Limits &l, const DestinationState &d, double 
     return p;
 }
 
+// MARK: - Pipelines
+
 std::vector<Pipeline> load(const Get &get) {
     std::vector<Pipeline> out;
     for (const std::string &id : split(get(settings::syncPipelines.key()), ',')) {
@@ -213,7 +230,7 @@ std::vector<Pipeline> load(const Get &get) {
         p.id = id;
         p.name = get(k + "name");
         p.on = get(k + "on") != "0";
-        // One key each (a file's path or a field's value may hold a comma); the older comma lists still read.
+        // One key each (a file's path or a field's value may hold a comma); the comma lists an earlier version kept still read.
         int nSources = number(get(k + "sourceCount"), -1), nSteps = number(get(k + "stepCount"), -1);
         if (nSources >= 0)
             for (int i = 0; i < nSources; ++i) {
@@ -281,7 +298,7 @@ void save(const std::vector<Pipeline> &pipelines, const Set &set) {
 bool isFileSource(std::string_view source) { return source.rfind("file:", 0) == 0; }
 std::string fileOf(std::string_view source) { return isFileSource(source) ? std::string(source.substr(5)) : std::string(); }
 
-// ── Steps ──
+// MARK: - Steps
 
 namespace {
 std::string upperOf(std::string_view s) {
@@ -357,6 +374,8 @@ void applyFieldStep(const Step &s, FieldList &qso) {
     }
 }
 
+// MARK: - Park and program data
+
 namespace {
 // A QSO's start, Unix seconds UTC; 0 when it doesn't say.
 long long startOf(const FieldList &qso) {
@@ -430,6 +449,8 @@ void parkPlace(FieldList &qso, const PotaParks &parks) {
     if (park->location.rfind("US-", 0) == 0 && park->location.find(',') == std::string::npos && !has(qso, "STATE"))
         put(qso, "STATE", park->location.substr(3));
 }
+
+// MARK: - Ids and summary
 
 std::string newId(const std::vector<Pipeline> &pipelines) {
     for (int n = 1;; ++n) {

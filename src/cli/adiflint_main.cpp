@@ -1,16 +1,16 @@
-// adiflint — check ADIF .adi and .adx files from the command line with the same
-// rules as the Nextpad++ plugin.
-//
-//   adiflint [--adif VERSION] [--chars] [--quiet] [--fix OUT] [--reformat records|fields OUT] FILE...
-//   adiflint [--sort OUT | --sort-by KEYS OUT | --field-order FIELDS OUT | --dedupe OUT
-//            | --csv OUT | --summary | --cabrillo OUT
-//            | --export pota|wwff|sota DIR | --from-csv OUT] [--call CALL] [--contest ID] FILE
-//
-// Prints FILE:LINE:COLUMN: severity: message for each problem. Exit status is
-// 1 when any file has errors, 2 on a usage or I/O failure, 0 otherwise. The
-// log tools write a new file and never change FILE. An ADX file (.adx, or XML
-// whatever its name) is checked against its version's published schemas as well
-// as ADIF Lint's rules; the tools work on ADI only.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// adiflint: checks ADIF .adi and .adx files from the command line with the same rules as the Nextpad++ plugin, and runs its
+// log tools on an ADI file:
+//   adiflint [--adif VERSION|file] [--chars] [--quiet] [--fix OUT] [--reformat records|fields OUT] FILE...
+//   adiflint [--fix-all OUT | --sort OUT | --sort-by KEYS OUT | --field-order FIELDS OUT | --dedupe OUT | --csv OUT
+//            | --summary | --cabrillo OUT | --export pota|wwff|sota DIR | --from-csv OUT] [--call CALL] [--contest ID] FILE
+// Prints FILE:LINE:COLUMN: severity: message for each problem. Exit status is 1 when any file has errors (for --fix-all,
+// when the file it wrote has), 2 on a usage or I/O failure or when a tool can't run on FILE, 0 otherwise. The log tools
+// write a new file and never change FILE. An ADX file (.adx, or XML whatever its name) is checked against its version's
+// published schemas as well as ADIF Lint's rules; the tools and fixes work on ADI only.
+// See:  docs/USER_GUIDE.md, "Command line"; README.md, "Command line".
 #include "adif_adx.h"
 #include "adif_edit.h"
 #include "adif_formats.h"
@@ -29,6 +29,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+// MARK: - Usage, files and times
 
 namespace {
 
@@ -101,6 +103,8 @@ bool readFile(const char *path, std::string *out) {
 }
 
 }  // namespace
+
+// MARK: - Main
 
 int main(int argc, char **argv) {
     adif::LintOptions opt;
@@ -211,8 +215,8 @@ int main(int argc, char **argv) {
             std::string schemas = r.schemaVersion.empty() ? std::string("not read as XML") : "ADIF " + r.schemaVersion + " schemas";
             std::fprintf(stderr, "%s: ADX, %zu record(s) (ADIF %s); %s: %zu error(s), %zu warning(s), %zu note(s); ADIF Lint: %zu error(s), "
                                  "%zu warning(s), %zu note(s)%s\n",
-                         path, r.records, r.checkedVersion.c_str(), schemas.c_str(), r.schemaErrors, r.schemaWarnings, r.schemaInfos, r.errors - r.schemaErrors,
-                         r.warnings - r.schemaWarnings, r.infos - r.schemaInfos, r.truncated ? " (list truncated)" : "");
+                         path, r.records, r.checkedVersion.c_str(), schemas.c_str(), r.schemaErrors, r.schemaWarnings, r.schemaInfos,
+                         r.errors - r.schemaErrors, r.warnings - r.schemaWarnings, r.infos - r.schemaInfos, r.truncated ? " (list truncated)" : "");
         } else {
             std::fprintf(stderr, "%s: %zu record(s) (ADIF %s), %zu error(s), %zu warning(s), %zu note(s)%s; %zu length fix(es) available\n",
                          path, r.records, r.checkedVersion.c_str(), r.errors, r.warnings, r.infos, r.truncated ? " (list truncated)" : "",

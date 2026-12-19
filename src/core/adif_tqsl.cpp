@@ -1,6 +1,10 @@
-// TQSL's certificates and keys (adif_tqsl.h). The formats are standard: X.509 (RFC 5280),
-// PKCS#8 with PBES2 and PBKDF2 (RFC 8018), PKCS#1 RSA keys (RFC 8017), and OpenSSL's
-// traditional PEM encryption (EVP_BytesToKey with MD5, one round), as tqsllib's OpenSSL writes them.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// TQSL's certificates and keys: see adif_tqsl.h. Its parts: base64, DER, PEM, decryption, TQSL's key file, and the
+// certificates and passphrase check. The formats are standard: X.509 (RFC 5280), PKCS#8 with PBES2 and PBKDF2 (RFC 8018),
+// PKCS#1 RSA keys (RFC 8017), and OpenSSL's traditional PEM encryption (EVP_BytesToKey with MD5, one round), as tqsllib's
+// OpenSSL writes them.
 #include "adif_tqsl.h"
 
 #include <CommonCrypto/CommonCrypto.h>
@@ -15,6 +19,8 @@ namespace {
 
 constexpr size_t npos = std::string_view::npos;
 
+// MARK: - Base64
+
 // Key material is overwritten before its memory is freed.
 void wipe(std::string &s) {
     volatile char *p = s.empty() ? nullptr : &s[0];
@@ -28,7 +34,12 @@ std::string fromBase64(std::string_view s) {
     unsigned buf = 0;
     int bits = 0;
     for (char c : s) {
-        int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+        int v = c >= 'A' && c <= 'Z'   ? c - 'A'
+                : c >= 'a' && c <= 'z' ? c - 'a' + 26
+                : c >= '0' && c <= '9' ? c - '0' + 52
+                : c == '+'             ? 62
+                : c == '/'             ? 63
+                                       : -1;
         if (v < 0) continue;  // white space, '=' padding
         buf = (buf << 6) | (unsigned)v;
         bits += 6;
@@ -40,7 +51,7 @@ std::string fromBase64(std::string_view s) {
     return out;
 }
 
-// ── DER ──
+// MARK: - DER
 
 struct Tlv {
     unsigned char tag = 0;
@@ -154,7 +165,7 @@ std::string_view privateModulus(std::string_view der) {
     return parts.size() >= 9 && parts[0].tag == kInteger && parts[1].tag == kInteger ? magnitude(parts[1].body) : std::string_view();
 }
 
-// ── PEM ──
+// MARK: - PEM
 
 struct Pem {
     std::string label;  // "ENCRYPTED PRIVATE KEY"...
@@ -195,7 +206,7 @@ bool parsePem(std::string_view text, Pem *out) {
     return true;
 }
 
-// ── Decryption ──
+// MARK: - Decryption
 
 enum class Decrypted { Ok, Wrong, Unsupported };
 
@@ -250,7 +261,8 @@ Decrypted decryptPbes2(std::string_view der, std::string_view passphrase, std::s
     size_t keyLength;
     std::string_view oid = scheme[0].body;
     if (oid == kOidDes3Cbc) cipher = kCCAlgorithm3DES, keyLength = kCCKeySize3DES;
-    else if (oid.size() == kOidAesCbc.size() + 1 && oid.substr(0, kOidAesCbc.size()) == kOidAesCbc && (oid.back() == 2 || oid.back() == 22 || oid.back() == 42))
+    else if (oid.size() == kOidAesCbc.size() + 1 && oid.substr(0, kOidAesCbc.size()) == kOidAesCbc &&
+             (oid.back() == 2 || oid.back() == 22 || oid.back() == 42))
         cipher = kCCAlgorithmAES, keyLength = oid.back() == 2 ? kCCKeySizeAES128 : oid.back() == 22 ? kCCKeySizeAES192 : kCCKeySizeAES256;
     else return Decrypted::Unsupported;
     std::string key(keyLength, '\0');
@@ -310,6 +322,8 @@ Decrypted decryptTraditional(const Pem &pem, std::string_view passphrase, std::s
     return d;
 }
 
+// MARK: - Key file
+
 // One key file record: <NAME:LENGTH>data, up to <eor> (tqsllib's tqsl_write_adif_field).
 struct KeyRecord {
     std::string publicKey, privateKey;
@@ -329,7 +343,8 @@ std::vector<KeyRecord> parseKeyFile(std::string_view f) {
         for (char &c : name) c = (char)std::toupper((unsigned char)c);
         size_t len = 0;
         if (colon != std::string::npos) {
-            for (size_t k = colon + 1; k < tag.size() && std::isdigit((unsigned char)tag[k]) && len < (1u << 24); ++k) len = len * 10 + (size_t)(tag[k] - '0');
+            for (size_t k = colon + 1; k < tag.size() && std::isdigit((unsigned char)tag[k]) && len < (1u << 24); ++k)
+                len = len * 10 + (size_t)(tag[k] - '0');
         }
         std::string value(f.substr(close + 1, std::min(len, f.size() - close - 1)));
         if (name == "EOR") {
@@ -378,6 +393,8 @@ TqslKeyCheck unlock(const std::string &privatePem, std::string_view passphrase, 
 }
 
 }  // namespace
+
+// MARK: - Certificates and passphrases
 
 std::vector<TqslCertificate> parseTqslCertificates(std::string_view pem) {
     std::vector<TqslCertificate> out;

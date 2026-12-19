@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // The map's view, and the least move that brings a place into it at the zoom it has: what the Interactive Map does when the contact
 // being logged turns out to be outside it.
 //
@@ -13,12 +16,12 @@ namespace adif {
 
 /// A part of the view, in points from its bottom left corner.
 struct ViewRect {
-    double left = 0, bottom = 0, right = 0, top = 0;
+    double left = 0, bottom = 0, right = 0, top = 0;  ///< its edges, in points
 };
 
 /// What the view shows: the projection (the globe's as it is turned), the plane point in its middle, its scale and its size.
 struct Viewport {
-    Projector pr;
+    Projector pr;                     ///< The projection, the globe's turned to its middle.
     double cx = 0, cy = 0;            ///< The plane point in the middle (0, 0 on the globe, always centred).
     double scale = 1;                 ///< Points to a unit of the plane.
     double width = 0, height = 0;     ///< In points.

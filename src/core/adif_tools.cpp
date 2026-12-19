@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Log tools built on the DocModel: see adif_tools.h. Its parts: helpers, records, dates and times, the table and summary, bulk
+// edits, sorting, duplicates, spreadsheet editing, quick fixes, merging, CSV, POTA, and worked before.
 #include "adif_tools.h"
 
 #include "adif_enrich.h"
@@ -22,6 +27,8 @@ namespace adif {
 using i18n::tr;
 using i18n::trf;
 using i18n::trp;
+
+// MARK: - Helpers
 
 namespace {
 
@@ -244,7 +251,7 @@ std::string padLeft(const std::string &s, size_t w) {
 
 }  // namespace
 
-// ── Records ─────────────────────────────────────────────────────────────────
+// MARK: - Records
 
 const std::string &Record::get(std::string_view name) const {
     for (const auto &f : fields)
@@ -379,7 +386,7 @@ std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &e
     return out;
 }
 
-// ── Dates and times ─────────────────────────────────────────────────────────
+// MARK: - Dates and times
 
 bool parseAdifDate(std::string_view date, long *days) {
     if (date.size() != 8 || !allDigits(date)) return false;
@@ -451,7 +458,7 @@ std::string effectiveBand(const Record &r) {
     return lowerAscii(band);
 }
 
-// ── Table and summary ───────────────────────────────────────────────────────
+// MARK: - Table and summary
 
 std::vector<std::string> tableColumns(const std::vector<Record> &recs) {
     static const char *const kFirst[] = {"QSO_DATE", "TIME_ON",  "CALL",   "BAND",       "FREQ",  "MODE",
@@ -628,7 +635,7 @@ std::string summaryReport(std::string_view text, const DocModel &m, std::string_
     return out;
 }
 
-// ── Bulk edits ──────────────────────────────────────────────────────────────
+// MARK: - Bulk edits
 
 namespace {
 
@@ -1042,7 +1049,8 @@ ChangePlan planDistance(std::string_view text, const DocModel &m, const std::vec
     }
     plan.skipped = noGrid + has;
     if (noGrid && has)
-        plan.skipReason = trf("{n} lack MY_GRIDSQUARE or GRIDSQUARE and {has} already have DISTANCE", {{"n", std::to_string(noGrid)}, {"has", std::to_string(has)}});
+        plan.skipReason = trf("{n} lack MY_GRIDSQUARE or GRIDSQUARE and {has} already have DISTANCE",
+                              {{"n", std::to_string(noGrid)}, {"has", std::to_string(has)}});
     else if (noGrid) plan.skipReason = tr("they lack MY_GRIDSQUARE or GRIDSQUARE");
     else if (has) plan.skipReason = tr("they already have DISTANCE");
     return plan;
@@ -1077,7 +1085,7 @@ std::vector<TextEdit> planEdits(std::string_view text, const DocModel &m, const 
     return edits;
 }
 
-// ── Sorting ─────────────────────────────────────────────────────────────────
+// MARK: - Sorting
 
 namespace {
 
@@ -1305,7 +1313,7 @@ std::vector<TextEdit> fieldOrderEdits(std::string_view text, const DocModel &m, 
     return edits;
 }
 
-// ── Duplicates ──────────────────────────────────────────────────────────────
+// MARK: - Duplicates
 
 namespace {
 
@@ -1446,7 +1454,7 @@ std::vector<TextEdit> removeRecordsEdits(std::string_view text, const DocModel &
     return edits;
 }
 
-// ── Spreadsheet editing ─────────────────────────────────────────────────────
+// MARK: - Spreadsheet editing
 
 std::string cellValue(std::string_view field, std::string_view shown) {
     std::string v = trim(shown);
@@ -1519,6 +1527,8 @@ std::string toTsv(const std::vector<std::vector<std::string>> &rows) {
     return out;
 }
 
+// MARK: - Quick fixes
+
 std::vector<TextEdit> quickFixEdits(std::string_view text, const DocModel &m, const std::vector<Diagnostic> &diagnostics,
                                     LengthUnit unit, bool utf8, size_t *applied) {
     auto lengthsOk = [&](int g) {
@@ -1574,7 +1584,7 @@ std::vector<TextEdit> quickFixEdits(std::string_view text, const DocModel &m, co
     return edits;
 }
 
-// ── Merging ─────────────────────────────────────────────────────────────────
+// MARK: - Merging
 
 std::string mergedRecords(std::string_view source, const DocModel &sourceModel, const std::vector<int> &groups,
                           Layout layout, std::string_view eol, LengthUnit unit, bool utf8) {
@@ -1595,7 +1605,7 @@ std::string mergedRecords(std::string_view source, const DocModel &sourceModel, 
     return out;
 }
 
-// ── CSV ─────────────────────────────────────────────────────────────────────
+// MARK: - CSV
 
 std::string toCsv(const std::vector<Record> &recs, const std::vector<std::string> &columns) {
     auto plainNumber = [](std::string_view v) {
@@ -1630,7 +1640,7 @@ std::string toCsv(const std::vector<Record> &recs, const std::vector<std::string
     return out;
 }
 
-// ── POTA ────────────────────────────────────────────────────────────────────
+// MARK: - POTA
 
 bool isPotaRef(std::string_view ref) {
     size_t at = ref.find('@');
@@ -1913,7 +1923,7 @@ std::vector<std::pair<std::string, std::string>> spotFields(std::string_view act
     return out;
 }
 
-// ── Worked before ───────────────────────────────────────────────────────────
+// MARK: - Worked before
 
 std::vector<Contact> contacts(std::string_view text, const DocModel &m) {
     std::vector<Contact> out;
