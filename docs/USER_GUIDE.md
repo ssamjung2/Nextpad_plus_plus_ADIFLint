@@ -834,33 +834,35 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 
 ### Opening it
 
-- **Start Logging** opens it for everyday logging: the Map over the Log Table, the QSO panel beside
+- **Start Logging** opens it for everyday logging (the Map + Log layout): the Map over the Log Table, the QSO panel beside
   them. The Map is set for operating each time: **Live**, spots from the **last 5 minutes**,
-  **plain DX only** (no POTA parks or activators; the toolbar's program menu brings them back)
+  **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
-- **Start Activation…** opens the activation layout and then its setup panel: the QSO panel the whole
-  height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
+- **Start Activation...** opens the POTA Activation layout and then the Start Activation window: the QSO panel the
+  whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
   Static Map, then the activation's log, then the spots. Press Start to open the activation log
   with its station profile and fields ready (see
   [Station profiles and activations](#station-profiles-and-activations)).
-- **Start Contest** opens the Contest layout: the QSO panel over the log, the Map beside them (see
+- **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
   [Contests and Field Day](#contests-and-field-day)).
 - An operating style on the Map (Social, Chasing, Contest, Portable) arranges the console in its
   own layout while **Arrange Panels** is on (see [Operating styles](#operating-styles)).
 
-All of them need an ADIF log open, as the QSO panel does. Close the console's window to close the
-workspace; the status bar along its bottom shows the log, the last action and the UTC time.
+Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
+everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
+panel, and gives its call field the keyboard. Closing the console's window closes the panels in it; the status bar
+along its bottom shows the log, the last action and the UTC date and time.
 
 ### The panels
 
 **Panels** (in the ADIF Lint menu, beside Console Layout Options) shows or hides each one. Each
-item says what it will do (**Show Interactive Map**, **Hide Interactive Map**), and the console's toolbar (and, for now, the Map's) has a button for
-the ones you use most, lit while it shows. A panel opens in the console when the console holds
-it, else in a window of its own.
+item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The console's toolbar has a button for
+the ones you use most, lit while it shows; in its own window, the Map's **More** menu has a **Panels** menu of the same
+ones. A panel opens in the console when the console holds it, else in a window of its own.
 
 A panel's window is titled with its name in the language ADIF Lint shows, and follows a change of language at once,
-with no restart, as its frame in the console does. The Static Map, QSO Details and “Elmer” Operating Aids are panels
+with no restart, as its frame in the console does (the Interactive Map's when it next reads the log). The Static Map, QSO Details and “Elmer” Operating Aids are panels
 to look at: a click in one leaves the keyboard where it was (in the editor), unless you click its title bar or
 something you type in.
 
@@ -876,7 +878,7 @@ something you type in.
 | **Clocks** | UTC, your local time and the time zones you choose. |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
 
-Map Appearance, a panel until 2026-11-19, is Settings' **Map Display** page now (see
+How the Map looks is set in Settings, on the **Map Display** page (see
 [Map Display and export](#map-display-and-export)).
 
 A panel you close in the console (with Panels, a toolbar button or its frame's close button)
@@ -923,9 +925,9 @@ can.
 
 Each frame has a header: its panel's name (a menu to choose what the frame shows: one already in
 another frame swaps with it), its tabs when it holds more than one panel, the **⋯** actions menu
-and the close button. Right-click (or Control-click) anywhere on the header, its name and tabs
-included, for the same menu as **⋯**. An action that doesn't apply to the frame as it is (Move Frame
-with one frame in the console, Move to Its Own Frame with one tab) is dimmed.
+and the close button, which closes the panel in front. Right-click (or Control-click) anywhere on the header, its
+name and tabs included, for the same menu as **⋯**. An action that doesn't apply to the frame as it is (Side by Side,
+One Above the Other and Move Frame with one frame in the console, Move to Its Own Frame with one tab) is dimmed.
 
 Everything a drag does can be done from the **⋯** menu too, from the keyboard and with VoiceOver:
 
@@ -938,7 +940,7 @@ Everything a drag does can be done from the **⋯** menu too, from the keyboard 
 | **Move Frame ▸** | The frame along an edge of the console (left, right, top or bottom), the whole height or width. |
 | **Close** *panel* | The panel in front closed; it comes back to this place when you open it again. |
 | *Panel* **Settings…** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
-| **Find on Map**, **Focus Map**, **Save View…**, **Copy Map**, **Export PNG…** | With the Interactive Map in front: what its **More** menu does. |
+| **Find on Map**, **Focus Map**, **Save View…**, **Copy Map**, **Export PNG…** | With the Interactive Map in front: the Map's own commands, as in the **Interactive Map** menu (in the ADIF Lint menu). |
 
 With VoiceOver, each frame is a group named by the panel in front: VO-Shift-M on it opens the same
 menu, and VoiceOver is told whenever the frames change (a layout chosen, a frame added, moved,
@@ -969,7 +971,9 @@ panel does for a spot:
 - **Lookup**: what the lookup found (see [Looking up the call](#looking-up-the-call)): country
   and zones, grid, distance and bearing, local time, LoTW, worked before in your other logs, the
   park;
-- **This QSO** (band, frequency, mode and reports), and your last QSOs with the call.
+- **This QSO** (band, frequency, mode and reports), and **Your QSOs with this call**, the latest first.
+
+After **Log QSO** it keeps the contact just logged, marked **Logged**, until you type the next call.
 
 ![QSO Details for DL2XYZ: a new mode for Germany on 20m, the lookup's country, grid, distance and local time, and this QSO](images/qso-details.png)
 
@@ -983,7 +987,8 @@ between them and the distance and bearing under it. Both are always in view.
   Reference Data) has it; the callbook's position, else its grid square; where its spot places it;
   else in its country (roughly). A field the lookup filled counts as the callbook's until you change
   it, so an activator is at the park, not at home. The caption names the place: its grid square or
-  park, else its position in degrees. The Interactive Map marks the contact at the same place (see
+  park, else its position in degrees; placed by its country, it says **Approximate home location** and the country.
+  The Interactive Map marks the contact at the same place (see
   [The contact you are logging](#the-contact-you-are-logging)).
 - **Your station** is where MY_LAT and MY_LON put it, else at MY_GRIDSQUARE (a station profile's
   or a park's), else at Your Station's grid in Settings, else at the grid the log uses most (as
@@ -991,6 +996,7 @@ between them and the distance and bearing under it. Both are always in view.
 - **Spot Info** (the ⓘ button, on at first): while the station is spotted, a card of its spot:
   what to tune, why it is worth having, its park, and how fresh the spot is. The card sits in a
   corner clear of both stations.
+- After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call.
 
 ![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/contact-map.png)
 
@@ -1004,7 +1010,7 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   Honolulu, London, Berlin, Tokyo, Sydney); or any time zone under **Other Time Zones**, by region.
   A city's clock is blue and named for its city. **Remove Clock** removes one (the last one stays).
 - Drag a clock to move it: a line shows where it will go. **Move Left** and **Move Right** in its
-  menu (greyed at the ends), **Option-Left Arrow** and **Option-Right Arrow** with the keyboard on it
+  menu (dimmed at the ends), **Option-Left Arrow** and **Option-Right Arrow** with the keyboard on it
   (Tab reaches a clock with keyboard navigation on), and VoiceOver's actions move it too; VoiceOver
   says its new place.
 - Control-click a clock for its own menu, which sets how that clock looks:
@@ -1025,10 +1031,10 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
 - The clocks share the panel's width, as many to a row as fit; each row is as tall as its tallest
   clock.
 - Out of the console, the clocks are in a window of their own, a normal window: it stays on screen while you
-  work in another application, and goes behind Nextpad++'s window when you click there (it no longer floats
-  above other windows). Click it to bring it in front. It can be minimised, and shows in Mission Control and
-  when you cycle windows with ⌘`. It opens in the middle of the screen the first time after Nextpad++ starts,
-  and keeps its place and size while Nextpad++ runs.
+  work in another application, and goes behind Nextpad++'s window when you click there. Click it to bring it in
+  front. It can be minimised, and shows in Mission Control and when you cycle windows with ⌘`. It opens where you
+  left it, at the size you left it, also after Nextpad++ starts again (the first time, in the middle of the
+  screen); the layout in use keeps its place, as it does for every panel's own window.
 
 ![The Clocks panel: UTC, local time in 12-hour time, Chicago, and London, Tokyo and Sydney as analog Studio, Dial and Minimal faces](images/clocks.png)
 
@@ -1037,8 +1043,9 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
 **Station profiles** are named sets of your station's own fields: callsign, operator,
 grid, state, county, rig, antenna, power; its Station Facts; the TQSL Station Location and
 certificate its LoTW uploads use; and the QRZ.com Logbook and LoTW accounts its QSOs use. They
-are in Settings, **Station & Profiles** (under Your Station): open it from the sidebar, the QSO panel's **Station** popup
-(**Edit Profiles…**) or Start Activation's **Profiles…**. Each profile is a card: click its heading to open it, change its
+are in Settings, **Station & Profiles**, under **Station Profiles** (below Your Station): open it from the sidebar, the
+QSO panel's **Station** pop-up menu (**Edit Profiles…**) or Start Activation's **Profiles…**. Each profile is a card:
+click its heading to open it, change its
 fields, and press **Save** (**Revert** puts back what is saved). The grid must be a Maidenhead
 locator and the power a number of watts; callsigns are upper-cased and the grid written as ADIF
 writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and grid,
@@ -1051,8 +1058,8 @@ logged keep their station fields), and for the profile in use or the default, wh
 log's own station fields, or Nextpad++ then starts with the profile last in use. **Cancel** (or Escape) keeps it.
 A card's pills say which is **Active**, which is the **Default**,
 and which sign for LoTW. **Your Station**, on the same page, chooses the profile in use too: **Profile in use**
-has a segment for the log's own fields and one for each profile (a menu when there are more than
-five). Profiles are kept in `ADIFLint-profiles.adi` in the plugin config folder; the default as
+has a segment for the log's own fields (**Log's Own**) and one for each profile (a pop-up menu when there are more than
+five profiles). Profiles are kept in `ADIFLint-profiles.adi` in the plugin config folder; the default as
 `profileDefault` in ADIFLint.ini.
 
 **LoTW Uploads** in a profile: the **TQSL Location** its uploads sign with (TQSL's Station
@@ -1062,9 +1069,10 @@ special-event call, your old call).
 
 **Logbook Accounts** in a profile: for QRZ.com Logbook and LoTW, which take an account for
 each logbook, the account this profile's QSOs use. **By the log's callsign** (the default)
-uses the account named with the log's station callsign, else the first.
+uses the account named with the log's station callsign, else the first. Only an account that is switched on and usable
+is used: when the one chosen here isn't, the profile goes by the log's callsign, among the accounts that are.
 
-The **TQSL Certificate** popup lists the callsign certificates TQSL holds on this Mac, by
+The **TQSL Certificate** pop-up menu lists the callsign certificates TQSL holds on this Mac, by
 callsign and serial (an expired one says so; hover over one for its DXCC entity, QSO dates and
 validity). Choosing one keeps it in the profile at once. **If its key has a passphrase, ADIF Lint
 asks for it**: it opens the certificate's private key with what you type, as TQSL does, refuses a
@@ -1072,15 +1080,14 @@ passphrase that does not unlock it, and keeps the right one in your Keychain (ne
 profiles file); **Cancel** leaves the profile's certificate as it was. A certificate whose key has
 no passphrase, or whose key this Mac doesn't have (TQSL signs only where the certificate was
 requested, or after its `.p12` file is loaded in TQSL), is kept without asking. The line under
-the popup says which, and **Forget Passphrase** (or **Enter Passphrase…**) is beside it. Upload
+the pop-up menu says which, and **Forget Passphrase** (or **Enter Passphrase…**) is beside it. Upload
 to LoTW passes the passphrase to TQSL with `-p`. **Refresh List** reads TQSL's certificates again;
 **Open TQSL…** opens TQSL to request a certificate or load a certificate file. **The Station
 Location's own** signs with the location's callsign.
 
-The single TQSL certificate password that ADIF Lint 1.10 and earlier kept in Settings is no
-longer shown: when a profile chooses a certificate it unlocks, it becomes that certificate's
-passphrase without asking, and Upload to LoTW still tries it for a certificate not chosen again
-since.
+The one TQSL certificate password an earlier version of ADIF Lint saved is used without asking: when a profile chooses a
+certificate it unlocks, it becomes that certificate's passphrase, and Upload to LoTW tries it for a certificate that
+has no passphrase of its own saved.
 
 **Station Facts**, in each profile's card (**Station Facts…** in Operating Aids' Scripts menu
 opens the QSO panel's profile there), are what Operating Aids' scripts say of your station: your
@@ -1090,13 +1097,13 @@ MY_ANTENNA and TX_PWR, which are written with each QSO). The facts stay with the
 never written into a QSO; leave any of them empty.
 
 The QSO panel's first row, **Station**, chooses what it writes for your station: **From the log**
-(the log's last record, as before) or a profile, whose fields fill their rows and are written
+(the station fields of the log's last record) or a profile, whose fields fill their rows and are written
 in every QSO even when not shown. Beside it, what that means: your call, grid, power, rig and
 park ("KW9D · EN52wa · 5 W · Elecraft T1").
 
 ![Start Activation: POTA with two parks, the Portable profile, and the log file named as POTA asks](images/start-activation.png)
 
-**Start Activation…**:
+**Start Activation...**:
 
 - **Program** POTA, WWFF or SOTA, and the **References**: one or more parks for POTA (a
   two-fer: `US-7929, US-1234`), one WWFF reference, one summit. For POTA, type part of a
