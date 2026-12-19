@@ -97,21 +97,6 @@ constexpr NSUInteger kPointsKept = 32;  // more than VoiceOver holds at a time; 
 // A spot's name among the view's: its station and band, by which a refresh keeps the one chosen (setSpots:now:maxAge:).
 NSString *spotName(const adif::Spot &s) { return ADIFString(s.activator + '|' + s.band); }
 
-// The layer that a hit's part belongs to, by the hit's kind (Area says its own); -1 the view's own (contacts, other programs, beacons).
-int layerOf(const ADIFMapHit &h) {
-    switch (h.kind) {
-        case ADIFMapHit::Square: return kLayerSquares;
-        case ADIFMapHit::Dxcc: return kLayerCountries;
-        case ADIFMapHit::Area: return h.layer;
-        case ADIFMapHit::Pota: return kLayerPota;
-        case ADIFMapHit::Iota: return kLayerIota;
-        case ADIFMapHit::Spot:
-        case ADIFMapHit::Spotter: return kLayerSpots;
-        case ADIFMapHit::InHand: return kLayerInHand;
-        default: return -1;
-    }
-}
-
 }  // namespace
 
 @implementation ADIFMapView (Accessibility)
@@ -205,7 +190,7 @@ int layerOf(const ADIFMapHit &h) {
 - (NSString *)spokenHit:(const ADIFMapHit &)hit {
     NSString *what = self.describeHit ? self.describeHit(hit) : nil;
     if (!what.length) what = ADIFString(hit.square);
-    int layer = layerOf(hit);
+    int layer = mapview::layerOf(hit);
     NSString *entry = layer >= 0 && layer < kLayerCount ? T(mapview::mapLayer((MapLayerId)layer).title)
                       : hit.kind == ADIFMapHit::Contact ? T(@"Contacts")
                       : hit.kind == ADIFMapHit::Park    ? T(@"Other programs")

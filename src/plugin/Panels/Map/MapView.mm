@@ -958,12 +958,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
 + (NSString *)layerTableForTests {
     auto hitPlaces = [](const mapview::MapLayerSpec &l) {
         std::string out;
-        for (const mapview::LayerPart &part : l.hits)
+        for (const mapview::HitPart &part : l.hits)
             if (part.method) out += (out.empty() ? "" : ",") + std::to_string(part.place);
         return out.empty() ? std::string("-") : out;
     };
     auto hitsMade = [](const mapview::MapLayerSpec &l) {
-        for (const mapview::LayerPart &part : l.hits)
+        for (const mapview::HitPart &part : l.hits)
             if (part.method && ![ADIFMapView instancesRespondToSelector:part.method]) return 0;
         return 1;
     };
@@ -2023,6 +2023,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     static const char *const kKinds[] = {"none", "square", "dxcc", "park", "contact", "iota", "pota", "area", "spot", "spotter", "empty", "beacon",
                                           "inhand"};
     if (!by) return @(kKinds[h.kind]);
+    // A part that found another kind than its entry says would leave the hit on the wrong layer (mapview::layerOf).
+    if (h.kind != by->finds) return [NSString stringWithFormat:@"%s, found by a part that says it finds %s", kKinds[h.kind], kKinds[by->finds]];
     return [NSString stringWithFormat:@"%s %@", kKinds[h.kind],
                                       by->layer < kLayerCount ? mapview::mapLayer(by->layer).ident : NSStringFromSelector(by->method)];
 }

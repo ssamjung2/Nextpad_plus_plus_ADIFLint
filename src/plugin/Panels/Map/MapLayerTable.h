@@ -53,6 +53,14 @@ struct LayerPart {
     SEL method = nullptr;  // none: nullptr
 };
 
+/// One of a layer's hit test parts: its place among all the hit test's (hitOrder: a lower one first), the kind of hit it finds, and
+/// the view's method.
+struct HitPart {
+    int place = 0;
+    ADIFMapHit::Kind finds = ADIFMapHit::None;
+    SEL method = nullptr;  // none: nullptr
+};
+
 /// A sidebar layer: who it is (its identifier and name), its row (the sub-card, the boxes), the settings its boxes keep, their
 /// tooltips, what it shows in a sentence, its legend row and its hit test.
 struct MapLayerSpec {
@@ -72,7 +80,7 @@ struct MapLayerSpec {
     LayerPart legend;  // (std::vector<ADIFLegendRow> &rows)
     // Its hit test: up to two parts, each in its place among all the hit test's (hitOrder); none for the cities, names on the map
     // that a click goes through to what is under them.
-    std::array<LayerPart, 2> hits;  // (ADIFMapHit &h, MapLayerId layer, NSPoint p, double lon, double lat) -> BOOL found
+    std::array<HitPart, 2> hits;  // (ADIFMapHit &h, MapLayerId layer, NSPoint p, double lon, double lat) -> BOOL found
 };
 
 /// The sidebar's layers, in MapLayerId's order: the sidebar's rows are in this order, each in its sub-card. The keys are the ones the
@@ -82,32 +90,35 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
     using C = LayerCard;
     using B = LayerBoxes;
     using K = ColourKey;
+    using H = ADIFMapHit;
     static const std::array<MapLayerSpec, kLayerCount> table = {{
         {kLayerSquares, @"grid", N(@"Grid squares"), C::Areas, B::WorkedAllLabels, &settings::mapSquares, &settings::mapGrid, &settings::mapLabels, nullptr,
          N(@"Each grid square worked, in the map's colours"),
          N(@"The Maidenhead grid: its fields (20 x 10 degrees), and its squares (2 x 1) when zoomed in"),
-         N(@"Field names (FN, EM…), and square names (FN31) when zoomed in"), true, nil, K::Worked, {}, {{{80, @selector(hitSquare:layer:at:lon:lat:)}}}},
+         N(@"Field names (FN, EM…), and square names (FN31) when zoomed in"), true, nil, K::Worked, {},
+         {{{80, H::Square, @selector(hitSquare:layer:at:lon:lat:)}}}},
         {kLayerCountries, @"countries", N(@"Countries"), C::Areas, B::WorkedAllLabels, &settings::mapDxcc, &settings::mapCountries, &settings::mapCountryLabels,
          nullptr,
          N(@"Each DXCC entity worked, its own land shaded (Alaska apart from the United States, Sardinia from Italy, Scotland from England); "
          @"a dot for one too small to shade"),
          N(@"Every country outlined, coasts and borders (Natural Earth, public domain)"), N(@"Each country's name, where it fits inside the country on screen"),
-         true, nil, K::Dxcc, {}, {{{70, @selector(hitEntityDot:layer:at:lon:lat:)}, {110, @selector(hitEntityLand:layer:at:lon:lat:)}}}},
+         true, nil, K::Dxcc, {},
+         {{{70, H::Dxcc, @selector(hitEntityDot:layer:at:lon:lat:)}, {110, H::Dxcc, @selector(hitEntityLand:layer:at:lon:lat:)}}}},
         {kLayerStates, @"states", N(@"US states"), C::Areas, B::WorkedAllLabels, &settings::mapShowStates, &settings::mapUsStates, &settings::mapStateLabels, nullptr,
          N(@"Each US state worked, shaded: from STATE, else where the QSO was"), N(@"State lines (Natural Earth, public domain)"),
-         N(@"Each state's postal code, where it fits"), true, nil, K::Worked, {}, {{{100, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
+         N(@"Each state's postal code, where it fits"), true, nil, K::Worked, {}, {{{100, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
         {kLayerCounties, @"counties", N(@"US counties"), C::Areas, B::WorkedAllLabels, &settings::mapShowCounties, &settings::mapCounties, &settings::mapCountyLabels,
          nullptr, N(@"Each US county worked, shaded: from CNTY, else where the QSO was (LAT/LON or a 6-character grid)"),
          N(@"County lines (Natural Earth, public domain), from 2.5x zoom"), N(@"Each county's name, where it fits"), true, nil, K::Worked, {},
-         {{{90, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
+         {{{90, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
         {kLayerCq, @"cq", N(@"CQ zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowCq, &settings::mapCqZones, &settings::mapCqLabels, nullptr,
          N(@"Each CQ zone worked, shaded: from CQZ, else where the QSO was, else the country data"),
          N(@"CQ zones 1-40 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The CQ zones' numbers"), true, nil, K::Worked, {},
-         {{{120, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
+         {{{120, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
         {kLayerItu, @"itu", N(@"ITU zones"), C::Areas, B::WorkedAllLabels, &settings::mapShowItu, &settings::mapItuZones, &settings::mapItuLabels, nullptr,
          N(@"Each ITU zone worked, shaded: from ITUZ, else where the QSO was, else the country data"),
          N(@"ITU zones 1-90 (HB9HIL's hamradio-zones-geojson, MIT); approximate"), N(@"The ITU zones' numbers"), true, nil, K::Worked, {},
-         {{{130, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
+         {{{130, H::Area, @selector(hitWorkedArea:layer:at:lon:lat:)}}}},
         // POTA's Show was the Parks box (mapParks): its default while Show was never set.
         {kLayerPota, @"pota", N(@"POTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowPota, &settings::mapPota, &settings::mapPotaLabels, &settings::mapParks,
          N(@"The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with "
@@ -115,11 +126,11 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"Every active POTA park you haven't worked, as a smaller badge (a dot where very many show; needs POTA's park list, from Settings)"),
          N(@"Each park's reference (US-1234) in a box by its badge: the parks you worked always, the others once zoomed in to a few hundred, and "
          @"names once zoomed in to fewer"),
-         false, nil, K::None, {1, @selector(potaLegend:)}, {{{40, @selector(hitPotaPark:layer:at:lon:lat:)}}}},
+         false, nil, K::None, {1, @selector(potaLegend:)}, {{{40, H::Pota, @selector(hitPotaPark:layer:at:lon:lat:)}}}},
         {kLayerIota, @"iota", N(@"IOTA"), C::Programs, B::WorkedAllLabels, &settings::mapShowIota, &settings::mapIota, &settings::mapIotaLabels, nullptr,
          N(@"The IOTA groups in your log, filled in (needs IOTA's group list, from Settings)"), N(@"Every IOTA group's box, dashed"),
          N(@"Each group's reference (EU-005), and its name where there is room"), false, nil, K::None, {2, @selector(iotaLegend:)},
-         {{{140, @selector(hitIotaGroup:layer:at:lon:lat:)}}}},
+         {{{140, H::Iota, @selector(hitIotaGroup:layer:at:lon:lat:)}}}},
         {kLayerCities, @"cities", N(@"Cities"), C::Places, B::WorkedAllLabels, nullptr, &settings::mapCities, &settings::mapCityLabels, nullptr, nil,
          N(@"7,300 cities and towns (Natural Earth, public domain), more as you zoom in"), N(@"City names, where they don't run into each other"),
          false, nil, K::None, {}, {}},
@@ -128,13 +139,14 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          N(@"A line from each spotter to the station it heard (while Show is on)"), N(@"Each spotted station's call, where there's room"), false,
          N(@"The stations spotted now, from the sources chosen in Spots… (Spothole, a DX cluster, PSKReporter), coloured as Colour by says "
          @"(by confirmation: a new DXCC, a new band or mode, worked, confirmed); older spots fade"),
-         K::None, {3, @selector(spotsLegend:)}, {{{10, @selector(hitSpot:layer:at:lon:lat:)}, {20, @selector(hitSpotter:layer:at:lon:lat:)}}}},
+         K::None, {3, @selector(spotsLegend:)},
+         {{{10, H::Spot, @selector(hitSpot:layer:at:lon:lat:)}, {20, H::Spotter, @selector(hitSpotter:layer:at:lon:lat:)}}}},
         // Its ring and card first, as they are drawn over the rest; inside the ring the marks there (a spot, a park, a contact) first.
         {kLayerInHand, @"newqso", N(@"New QSO"), C::Places, B::All, &settings::mapShowNewQso, nullptr, nullptr, nullptr,
          N(@"The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's "
          @"place, its spot, or roughly its country), with its call"),
          nil, nil, false, nil, K::None, {4, @selector(inHandLegend:)},
-         {{{5, @selector(hitInHand:layer:at:lon:lat:)}, {65, @selector(hitInsideInHand:layer:at:lon:lat:)}}}},
+         {{{5, H::InHand, @selector(hitInHand:layer:at:lon:lat:)}, {65, H::InHand, @selector(hitInsideInHand:layer:at:lon:lat:)}}}},
     }};
     return table;
 }
@@ -154,10 +166,11 @@ inline const std::vector<const MapLayerSpec *> &layersInLegend() {
     return out;
 }
 
-/// A part of the hit test: its place, the layer it is (kLayerCount: the view's own) and the view's method.
+/// A part of the hit test: its place, the layer it is (kLayerCount: the view's own), the kind of hit it finds and the view's method.
 struct HitStep {
     int place;
     MapLayerId layer;
+    ADIFMapHit::Kind finds;
     SEL method;
 };
 
@@ -165,16 +178,26 @@ struct HitStep {
 /// spotters, the programs' references and the contacts after POTA's parks.
 inline const std::vector<HitStep> &hitOrder() {
     static const std::vector<HitStep> out = [] {
-        std::vector<HitStep> v = {{30, kLayerCount, @selector(hitBeacon:layer:at:lon:lat:)},
-                                  {50, kLayerCount, @selector(hitProgramPlace:layer:at:lon:lat:)},
-                                  {60, kLayerCount, @selector(hitContact:layer:at:lon:lat:)}};
+        std::vector<HitStep> v = {{30, kLayerCount, ADIFMapHit::Beacon, @selector(hitBeacon:layer:at:lon:lat:)},
+                                  {50, kLayerCount, ADIFMapHit::Park, @selector(hitProgramPlace:layer:at:lon:lat:)},
+                                  {60, kLayerCount, ADIFMapHit::Contact, @selector(hitContact:layer:at:lon:lat:)}};
         for (const MapLayerSpec &l : mapLayers())
-            for (const LayerPart &part : l.hits)
-                if (part.method) v.push_back({part.place, l.id, part.method});
+            for (const HitPart &part : l.hits)
+                if (part.method) v.push_back({part.place, l.id, part.finds, part.method});
         std::stable_sort(v.begin(), v.end(), [](const HitStep &a, const HitStep &b) { return a.place < b.place; });
         return v;
     }();
     return out;
+}
+
+/// The sidebar layer a hit is of, whether the pointer found it or another part made it (a list's row, a search, VoiceOver's own
+/// elements): the layer whose hit test part finds its kind, an area its own `layer`; -1 for what the view finds itself (beacons, other
+/// programs' references, contacts), for none and for an empty place.
+inline int layerOf(const ADIFMapHit &h) {
+    if (h.kind == ADIFMapHit::Area) return h.layer;
+    for (const HitStep &s : hitOrder())
+        if (s.finds == h.kind) return s.layer < kLayerCount ? (int)s.layer : -1;
+    return -1;
 }
 
 /// What a layer shows, in a sentence (untranslated): its own words, else its Worked box's tooltip, else its All box's.
