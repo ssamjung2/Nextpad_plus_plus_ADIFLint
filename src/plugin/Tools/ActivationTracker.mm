@@ -1,4 +1,13 @@
-// Activation Tracker: each POTA, WWFF or SOTA activation in the log, and what it still needs (logtools::cmdActivationTracker).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Activation Tracker: a task window of each POTA, WWFF or SOTA activation in the active log, counted by its program's rule,
+// and what each still needs. Its parts: the table and its headline, made from the log, and the command.
+//
+// Hosting:     logtools::cmdActivationTracker (Tools/LogTools.h); what the log tools share is Tools/LogToolsInternal.h.
+// Settings:    trackerProgram (stored key: never renamed)
+// Identifiers: tracker.window
+// See:         docs/USER_GUIDE.md, "Activations: POTA, WWFF and SOTA".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
@@ -45,7 +54,8 @@ static void trackerRefresh() {
         };
         for (const adif::Activation &a : tracker.acts) {
             std::string need = a.activated() ? tr("done") : trf("{n} more", {{"n", std::to_string(a.needed - a.qsos)}});
-            std::string when = a.lastDate != a.date ? trf("{from} to {to}", {{"from", adif::displayDate(a.date)}, {"to", adif::displayDate(a.lastDate)}})
+            std::string when = a.lastDate != a.date ? trf("{from} to {to}",
+                                                          {{"from", adif::displayDate(a.date)}, {"to", adif::displayDate(a.lastDate)}})
                                                     : adif::displayDate(a.date);
             rows.push_back({a.park, when, a.station, std::to_string(a.qsos), need, std::to_string(a.p2p),
                             std::to_string(a.duplicates), std::to_string(a.invalid), join(a.bands), join(a.modes),
@@ -116,7 +126,10 @@ namespace logtools {
 
 void cmdActivationTracker() {
     if (!tracker.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker" identifier:@"tracker.window" size:NSMakeSize(940, 480) headline:YES];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Activation Tracker"
+                                                       identifier:@"tracker.window"
+                                                             size:NSMakeSize(940, 480)
+                                                         headline:YES];
         tracker.w = w;
         tracker.program = ADIFPopup(@[ @"POTA", @"WWFF", @"SOTA" ]);
         std::string saved = settings::trackerProgram.get();
@@ -126,9 +139,10 @@ void cmdActivationTracker() {
             trackerRefresh();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Program:"), tracker.program ]];
-        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72}, {"qsos", "QSOs", 44},
-                                  {"need", "Needed", 60}, {"p2p", "P2P", 36}, {"dupes", "Dupes", 46}, {"rejected", "Rejected", 62},
-                                  {"bands", "Bands", 104}, {"modes", "Modes", 92}, {"first", "First", 56}, {"last", "Last", 56}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"park", "Reference", 96}, {"date", "UTC Date", 84}, {"station", "Station", 72},
+                                  {"qsos", "QSOs", 44}, {"need", "Needed", 60}, {"p2p", "P2P", 36}, {"dupes", "Dupes", 46},
+                                  {"rejected", "Rejected", 62}, {"bands", "Bands", 104}, {"modes", "Modes", 92}, {"first", "First", 56},
+                                  {"last", "Last", 56}}
             checkboxes:NO
               sortable:YES];
         w.pane.table.onActivateRow = ^(NSInteger row) {

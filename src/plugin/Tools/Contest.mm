@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Contest window: see Contest.h. Its parts: what the window shows (the setup chosen, the log's contest QSOs, the
+// contest's rules), starting and stopping, and making the window.
 #import "Tools/Contest.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
@@ -18,6 +23,8 @@ using runningcontest::isParty, runningcontest::presetFrom;
 
 namespace contest {
 namespace {
+
+#pragma mark - What the window shows
 
 struct {
     ADIFTaskWindow *w = nil;
@@ -131,6 +138,8 @@ void refresh() {
     cw.start.enabled = running || problem.empty();
 }
 
+#pragma mark - Starting and stopping
+
 void startStop() {
     if (settings::contestActive.get()) {
         settings::contestActive.set(false);
@@ -150,6 +159,8 @@ void startStop() {
 }
 
 }  // namespace
+
+#pragma mark - The window
 
 void documentChanged() {
     if (cw.w && cw.w.window.visible) refresh();

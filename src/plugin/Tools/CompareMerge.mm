@@ -1,4 +1,14 @@
-// Compare and Merge Logs: this log against another (or WSJT-X's own), and what to copy across (logtools::cmdCompareLogs).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Compare and Merge Logs: a task window comparing the active log with another ADIF file (or WSJT-X's own log) QSO by QSO,
+// and copying across what is ticked: QSOs only that log has, and the fields this one lacks (or, when asked, has otherwise),
+// written as one undo step. Its parts: the other log, the table, the list and Apply, and the commands.
+//
+// Hosting:     logtools::cmdCompareLogs and cmdImportWsjtxLog (Tools/LogTools.h): the menu, and Import... → WSJT-X log
+//              file; what the log tools share is Tools/LogToolsInternal.h.
+// Identifiers: compare.window
+// See:         docs/USER_GUIDE.md, "Editing the whole log".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Services/Capture.h"
@@ -21,6 +31,8 @@ using namespace adifhost;
 using namespace logtools::internal;
 
 namespace logtools::internal {
+
+#pragma mark - The other log
 
 enum { kShowDifferences, kShowOnlyThere, kShowOnlyHere, kShowDiffer, kShowSame, kShowAll };
 
@@ -66,6 +78,8 @@ static bool cmpRead(std::string *error) {
     }
     return true;
 }
+
+#pragma mark - The table
 
 static bool cmpTickable(const adif::CompareRow &r) {
     return r.kind == adif::CompareKind::OnlyThere || !adif::copyChanges(r, cmpReplace()).empty();
@@ -122,7 +136,8 @@ static void cmpShow(bool keepTicks) {
         rows.push_back({c.here >= 0 ? std::to_string(adif::recordNumber(r.model, c.here)) : "",
                         c.there >= 0 ? std::to_string(adif::recordNumber(cmp.other.model, c.there)) : "", get("CALL"),
                         adif::displayDate(get("QSO_DATE")), adif::displayTime(get("TIME_ON")), band, mode, cmpWhat(c)});
-        sev.push_back(c.kind == adif::CompareKind::OnlyThere ? 3 : c.kind == adif::CompareKind::Differ ? 1 : c.kind == adif::CompareKind::OnlyHere ? 0 : -1);
+        sev.push_back(c.kind == adif::CompareKind::OnlyThere ? 3 : c.kind == adif::CompareKind::Differ ? 1
+                      : c.kind == adif::CompareKind::OnlyHere ? 0 : -1);
         // Named by the QSOs themselves, not their places: a record coming or going in either log moves every place after it, and the
         // ticks kept by key would land on other QSOs.
         auto qso = [&](bool inHere, int gi) {
@@ -146,6 +161,8 @@ static void cmpShow(bool keepTicks) {
     [cmp.w.pane.table setTickable:tickable];
     cmpUpdateButton();
 }
+
+#pragma mark - The list and Apply
 
 static void cmpPlan(bool keepTicks) {
     cmp.ready = false;
@@ -290,7 +307,8 @@ static void cmpApply() {
                            : updated.empty() ? trf("added {qsos}", {{"qsos", plural(adds.size(), "QSO")}})
                                              : trf("added {qsos}, updated {records}",
                                                    {{"qsos", plural(adds.size(), "QSO")}, {"records", plural(updated.size(), "record")}});
-        std::string done = trf(note.empty() ? "From {file}: {what} (one undo step)." : "From {file}: {what}, sorted by date and time (one undo step).",
+        std::string done = trf(note.empty() ? "From {file}: {what} (one undo step)."
+                                            : "From {file}: {what}, sorted by date and time (one undo step).",
                                {{"file", fileName(cmp.path)}, {"what", what}});
         cmpPlan(false);
         [cmp.w.pane setStatus:ADIFString(done) severity:3];
@@ -305,11 +323,16 @@ void cmpDocumentChanged() {
 
 }  // namespace logtools::internal
 
+#pragma mark - The commands
+
 namespace logtools {
 
 void cmdCompareLogs() {
     if (!cmp.w) {
-        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Compare and Merge Logs" identifier:@"compare.window" size:NSMakeSize(940, 560) headline:NO];
+        ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Compare and Merge Logs"
+                                                       identifier:@"compare.window"
+                                                             size:NSMakeSize(940, 560)
+                                                         headline:NO];
         cmp.w = w;
         cmp.from = ADIFLabel(@"");
         cmp.from.lineBreakMode = NSLineBreakByTruncatingMiddle;
@@ -332,9 +355,9 @@ void cmdCompareLogs() {
         ADIFOnAction(cmp.replace, ^{ cmpPlan(true); });
         cmp.sort = ADIFCheckbox(@"Sort by date and time afterwards", YES);
         [w.pane addOptionRow:@[ ADIFLabel(@"Show:"), cmp.show, cmp.replace, cmp.sort ]];
-        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84}, {"date", "Date", 80},
-                                                                {"time", "Time", 56}, {"band", "Band", 50}, {"mode", "Mode", 56},
-                                                                {"what", "Difference (here | there)", 360}}
+        [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"here", "Here", 50}, {"there", "There", 50}, {"call", "Call", 84},
+                                                                {"date", "Date", 80}, {"time", "Time", 56}, {"band", "Band", 50},
+                                                                {"mode", "Mode", 56}, {"what", "Difference (here | there)", 360}}
             checkboxes:YES
               sortable:NO];
         w.pane.table.onTicksChanged = ^{ cmpUpdateButton(); };
@@ -369,9 +392,10 @@ void cmdImportWsjtxLog() {
     if (there) cmp.path = p;
     cmdCompareLogs();
     if (!there)
-        [cmp.w.pane setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose… the wsjtx_log.adi to compare with.",
-                                             {{"path", ADIFStd(ADIFString(p).stringByAbbreviatingWithTildeInPath)}}))
-                     severity:1];
+        [cmp.w.pane
+            setStatus:ADIFString(trf("WSJT-X's log isn't at {path} (WSJT-X keeps it there on a Mac). Choose… the wsjtx_log.adi to compare with.",
+                                     {{"path", ADIFStd(ADIFString(p).stringByAbbreviatingWithTildeInPath)}}))
+             severity:1];
 }
 
 }  // namespace logtools

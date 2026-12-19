@@ -1,4 +1,8 @@
-// Enrich Log: the lookups, the changes they propose, and applying them (EnrichLogWindow.h is its window).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Enrich Log: see EnrichLog.h. Its parts: the state of a run, the source and the records in scope, proposing the changes,
+// looking the calls up, applying the changes, and opening the window (Tools/EnrichLogWindow.h).
 #import "Tools/EnrichLog.h"
 
 #import <Cocoa/Cocoa.h>
@@ -28,7 +32,9 @@
 
 namespace enrichlog {
 
-// Enrich Log's state
+#pragma mark - The state of a run
+
+// One run at a time: the calls to look up, the answers, and the changes they propose.
 static struct {
     ADIFEnrichLogWindow *panel = nil;
     bool running = false, cancelled = false;
@@ -49,11 +55,11 @@ static struct {
     ADIFCallbookClient *client = nil;
 } gEnrich;
 
-// ── Enrich Log ──────────────────────────────────────────────────────────────
+#pragma mark - The source and the records in scope
 
 static bool enrichVisible() { return gEnrich.panel && gEnrich.panel.window.visible; }
 
-// Confirmation downloads and the country file describe each QSO; callbooks give a station's home.
+// Any source but a callbook describes each QSO (the country data, from its call's prefix); a callbook gives a station's home.
 static bool perQsoSource(ADIFSource s) { return s != ADIFSourceQRZ && s != ADIFSourceHamQTH; }
 
 // The source's account as Enrich names it: its first account's username, when it or another of its accounts can be used; else nil.
@@ -98,6 +104,8 @@ static void enrichFail(NSString *message) {
     [gEnrich.panel setBusy:NO];
     [gEnrich.panel setStatus:message severity:2];
 }
+
+#pragma mark - Proposing the changes
 
 // Lookups are done: propose changes against the log as it is now.
 static void enrichFinish() {
@@ -148,9 +156,11 @@ static void enrichFinish() {
 
         std::string status = gEnrich.cancelled ? tr("Stopped.") + " " : "";
         if (gEnrich.source == ADIFSourceCountryData) {
-            status += trf("{n} of {count} calls have a known prefix.", {{"n", std::to_string(matched)}, {"count", std::to_string(scope.size())}}) + " ";
+            status += trf("{n} of {count} calls have a known prefix.",
+                          {{"n", std::to_string(matched)}, {"count", std::to_string(scope.size())}}) + " ";
         } else {
-            status += trf("Found {n} of {count} calls", {{"n", std::to_string(gEnrich.found.size())}, {"count", std::to_string(gEnrich.calls.size())}});
+            status += trf("Found {n} of {count} calls",
+                          {{"n", std::to_string(gEnrich.found.size())}, {"count", std::to_string(gEnrich.calls.size())}});
             if (gEnrich.notFound) status += " " + trf("({n} not found)", {{"n", std::to_string(gEnrich.notFound)}});
             if (gEnrich.failed)
                 status += "; " + trf("{n} lookups failed: {why}", {{"n", std::to_string(gEnrich.failed)}, {"why", gEnrich.firstError}});
@@ -176,8 +186,10 @@ static void enrichFinish() {
     }
 }
 
-// Lookups run a few at a time (each callbook request is one call; neither service
-// has a batch lookup). After an error they go one at a time, with a pause.
+#pragma mark - Looking the calls up
+
+// Lookups run a few at a time (each callbook request is one call; neither service has a batch lookup). After an error they
+// go one at a time, with a pause.
 static void enrichNextLookup() {
     auto &e = gEnrich;
     if (!e.running) return;
@@ -281,8 +293,8 @@ static void enrichFind() {
             enrichFinish();
             return;
         }
-        // Only calls with a record that lacks one of the chosen fields (Enrich fills missing
-        // fields): a log already enriched needs few or no lookups.
+        // Only calls with a record that lacks one of the chosen fields (Enrich fills missing fields): a log already enriched
+        // needs few or no lookups.
         std::set<std::string> unique;
         for (int gi : scope) {
             const adif::ModelGroup &grp = r.model.groups[(size_t)gi];
@@ -308,6 +320,8 @@ static void enrichFind() {
         enrichFail(T(@"Something went wrong starting the lookups."));
     }
 }
+
+#pragma mark - Applying the changes
 
 static void enrichApply() {
     auto &e = gEnrich;
@@ -382,6 +396,8 @@ static void enrichApply() {
     }
 }
 
+#pragma mark - The window and the commands
+
 static void openEnrich(ADIFSource source) {
     try {
         if (!gEnrich.panel) {
@@ -396,7 +412,7 @@ static void openEnrich(ADIFSource source) {
             gEnrich.panel.onApply = ^{ enrichApply(); };
             gEnrich.panel.onChooseSource = ^(NSInteger chosen) { openEnrich((ADIFSource)chosen); };
         }
-        if (gEnrich.running) {  // one lookup at a time
+        if (gEnrich.running) {  // one run of lookups at a time
             [gEnrich.panel show];
             if (gEnrich.panel.source != source)
                 [gEnrich.panel setStatus:@"Stop or finish the current lookup before switching source." severity:1];
@@ -419,11 +435,10 @@ static void openEnrich(ADIFSource source) {
     }
 }
 
-// Enrich Log...: the source used last (QRZ.com at first); the window's popup switches.
 void cmdEnrich() {
     static_assert(ADIFSourceQRZ == 0, "enrichLast's default (adif_settings.h)");
     long source = settings::enrichLast.get64();
-    if (source == 8 || source == 9) source = ADIFSourceCountryData;  // its numbers before the upload accounts took them (1.7)
+    if (source == 8 || source == 9) source = ADIFSourceCountryData;  // Country Data's numbers before 1.7, when the upload accounts took them
     if (source != ADIFSourceQRZ && source != ADIFSourceHamQTH && source != ADIFSourceCountryData) source = ADIFSourceQRZ;
     openEnrich((ADIFSource)source);
 }

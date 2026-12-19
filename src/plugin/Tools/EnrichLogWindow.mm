@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Enrich Log's window: see EnrichLogWindow.h. Its parts: the fields offered, laying the window out, what it shows, the
+// table of changes, and the actions.
 #import "Tools/EnrichLogWindow.h"
 #import "UI/Theme.h"
 #import "UI/Night.h"
@@ -10,6 +15,8 @@
 
 // Problems in their colour; plain text dimmed.
 static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
+
+#pragma mark - The fields offered
 
 // The fields the window offers, and which sources provide them: bit (1 << ADIFSource).
 const unsigned kQrz = 1u << ADIFSourceQRZ, kHamQth = 1u << ADIFSourceHamQTH, kCountryData = 1u << ADIFSourceCountryData;
@@ -35,6 +42,8 @@ static const std::vector<FieldOption> &fieldOptions() {
     };
     return options;
 }
+
+#pragma mark - Laying the window out
 
 @implementation ADIFEnrichLogWindow {
     NSWindow *_window;
@@ -194,6 +203,8 @@ static const std::vector<FieldOption> &fieldOptions() {
     return self;
 }
 
+#pragma mark - What it shows
+
 - (NSWindow *)window {
     return _window;
 }
@@ -299,7 +310,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     [_window makeKeyAndOrderFront:nil];
 }
 
-// ── Table ───────────────────────────────────────────────────────────────────
+#pragma mark - The table of changes
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
     return (NSInteger)_rows.size();
@@ -357,7 +368,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     [self updateApply];
 }
 
-// ── Actions ─────────────────────────────────────────────────────────────────
+#pragma mark - Actions
 
 - (void)openSettings:(id)sender {
     if (self.onOpenSettings) self.onOpenSettings();

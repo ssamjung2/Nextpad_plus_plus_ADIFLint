@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Check Log: see CheckLog.h. Its parts: the rows (a problem, or one repeated in many records), the list made from a check of
+// the active log, repairing the ticked rows, and the window.
 #import "Tools/CheckLog.h"
 #import "Foundation/L10n.h"
 
@@ -15,6 +20,8 @@
 #include <set>
 
 using namespace adifhost;
+
+#pragma mark - The rows
 
 namespace {
 
@@ -84,6 +91,8 @@ std::vector<Row> rowsFor(const adif::LintResult &r, std::string_view doc, NSInte
     }
     return rows;
 }
+
+#pragma mark - The list
 
 size_t tickedRepairs() {
     std::vector<bool> ticks = [chk.w.pane.table ticked];
@@ -174,6 +183,8 @@ void plan(bool keepTicks) {
     }
 }
 
+#pragma mark - Repairing
+
 void repairTicked() {
     try {
         NppHandle h = scintilla();
@@ -231,6 +242,8 @@ void goToRow(NSInteger row, bool focus) {
 }
 
 }  // namespace
+
+#pragma mark - The window
 
 namespace checklog {
 

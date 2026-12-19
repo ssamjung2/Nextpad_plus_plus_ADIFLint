@@ -1,4 +1,15 @@
-// Bulk Edit and Time Shift: one change to many records, previewed before it is applied (logtools::cmdBulkEdit).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Bulk Edit and Time Shift: a task window making one change to many records (set, replace text in, change the case of,
+// remove or rename a field, shift dates and times, fill DISTANCE), previewed before Apply writes it as one undo step. Its
+// parts: the window and its settings, the plan, preview and Apply, and the commands.
+//
+// Hosting:     logtools::cmdBulkEdit, cmdTimeShift and openBulkEdit (Tools/LogTools.h): the menu, and the Log Table's Bulk
+//              Edit Selected...; what the log tools share is Tools/LogToolsInternal.h.
+// Settings:    timeShiftZone (stored key: never renamed)
+// Identifiers: bulkedit.window
+// See:         docs/USER_GUIDE.md, "Editing the whole log".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
@@ -20,6 +31,8 @@ using namespace adifhost;
 using namespace logtools::internal;
 
 namespace logtools::internal {
+
+#pragma mark - The window and its settings
 
 enum { kActSet, kActReplace, kActCase, kActRemove, kActRename, kActShift, kActDistance };
 enum { kScopeAll, kScopeSelection, kScopeTable };
@@ -118,6 +131,8 @@ static void bulkLayout() {
     }
     bulk.w.window.title = a == kActShift ? T(@"Time Shift") : T(@"Bulk Edit");
 }
+
+#pragma mark - The plan
 
 // The records selected in the Log Table (their groups), when it shows the active log: the shell's handler
 // (setTableSelectionHandler), as the Log Table is a panel.
@@ -256,6 +271,8 @@ static bool bulkPlan(NppHandle h, const adif::LintResult &r, adif::ChangePlan *p
     return true;
 }
 
+#pragma mark - Preview and Apply
+
 static void bulkPreview() {
     try {
         NppHandle h = scintilla();
@@ -291,7 +308,8 @@ static void bulkPreview() {
         opt.lengthUnit = lengthUnit();
         opt.utf8 = utf8(h);
         adif::LintResult ra = adif::lint(after, opt);
-        std::string status = trf("{changes} in {records}.", {{"changes", plural(plan.changes.size(), "change")}, {"records", plural(plan.records, "record")}});
+        std::string status = trf("{changes} in {records}.",
+                                 {{"changes", plural(plan.changes.size(), "change")}, {"records", plural(plan.records, "record")}});
         if (plan.skipped)
             status += " " + trf("{records} skipped: {why}.", {{"records", plural(plan.skipped, "record")}, {"why", plan.skipReason}});
         int sev = -1;
@@ -370,6 +388,8 @@ static void bulkApply() {
 
 }  // namespace logtools::internal
 
+#pragma mark - The commands
+
 namespace logtools {
 
 void openBulkEdit(bool shift, bool fromTable) {
@@ -377,7 +397,10 @@ void openBulkEdit(bool shift, bool fromTable) {
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!bulk.w) {
-            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Bulk Edit" identifier:@"bulkedit.window" size:NSMakeSize(760, 620) headline:NO];
+            ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Bulk Edit"
+                                                           identifier:@"bulkedit.window"
+                                                                 size:NSMakeSize(760, 620)
+                                                             headline:NO];
             bulk.w = w;
             bulk.action = ADIFPopup(@[ @"Set a field", @"Replace text in a field", @"Change case", @"Remove a field",
                                        @"Rename a field", @"Shift date and time", @"Fill DISTANCE from grid squares" ]);
@@ -435,8 +458,8 @@ void openBulkEdit(bool shift, bool fromTable) {
                                       @"is found anywhere (use ^ and $ to anchor it).");
             bulk.filterValue = ADIFTextField(@"value", 150);
             [w.pane addOptionRow:@[ bulk.useFilter, bulk.filterField, bulk.filterNot, bulk.filterKind, bulk.filterValue ]];
-            [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130}, {"now", "Now", 150},
-                                      {"new", "New", 200}}
+            [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"record", "Record", 56}, {"call", "Call", 90}, {"field", "Field", 130},
+                                      {"now", "Now", 150}, {"new", "New", 200}}
                 checkboxes:YES
                   sortable:NO];
             bulk.preview = [w.pane addButton:@"Preview" trailing:NO action:^{ bulkPreview(); }];

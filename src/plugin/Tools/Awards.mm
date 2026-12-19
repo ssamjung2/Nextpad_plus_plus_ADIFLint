@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Awards: see Awards.h. Its parts: what a card says, the view of the badges, the sites, asking each site, and the window.
 #import "Tools/Awards.h"
 
 #import "UI/BadgeArt.h"
@@ -25,12 +29,14 @@
 using adif::services::Award;
 using namespace adifhost;
 
+#pragma mark - What a card says
+
 namespace {
 
 // What the view shows of a site: its name, what it says, and the awards the filter keeps.
 struct Section {
     std::string title, subtitle, message;
-    int severity = -1;  // the message's: 1 something to do, 2 a failure
+    int severity = -1;  // the message's: -1 none, 0 a note, 1 something to do, 2 a failure
     std::vector<Award> awards;
 };
 
@@ -81,6 +87,8 @@ std::string standing(const Award &a) {
 }
 
 }  // namespace
+
+#pragma mark - The view of the badges
 
 @interface ADIFAwardsView : NSView <NSViewToolTipOwner>
 - (void)setSections:(std::vector<Section>)sections;
@@ -168,7 +176,7 @@ std::string standing(const Award &a) {
 
 // Lays the sections out top to bottom, drawing them when `draw`; their height.
 - (CGFloat)paint:(BOOL)draw {
-    // A tile an award: its badge, then its name, what it takes and where you stand, centred under it.
+    // A tile for each award: its badge, then its name, what it takes and where you stand, centred under it.
     const CGFloat margin = 20, gap = 14, cardMin = 168, cardH = 246, badge = 136;
     const CGFloat width = _laidOutWidth > 0 ? _laidOutWidth : NSWidth(self.bounds), inner = std::max<CGFloat>(120, width - 2 * margin);
     const int cols = std::max(1, (int)std::floor((inner + gap) / (cardMin + gap)));
@@ -199,7 +207,8 @@ std::string standing(const Award &a) {
         if (k) y += 26;
         y += text(sec.title, margin, y, inner, theme::title3(NSFontWeightSemibold), ink, 1) + 2;
         if (!sec.subtitle.empty()) y += text(sec.subtitle, margin, y, inner, theme::small(), quiet, 0);
-        if (!sec.message.empty()) y += 4 + text(sec.message, margin, y + 4, inner, theme::small(NSFontWeightMedium), theme::severity(sec.severity), 0);
+        if (!sec.message.empty())
+            y += 4 + text(sec.message, margin, y + 4, inner, theme::small(NSFontWeightMedium), theme::severity(sec.severity), 0);
         y += 12;
         for (size_t i = 0; i < sec.awards.size(); ++i) {
             const Award &a = sec.awards[i];
@@ -230,8 +239,9 @@ std::string standing(const Award &a) {
                 [[NSBezierPath bezierPathWithRoundedRect:track xRadius:2 yRadius:2] fill];
                 if (v > 0) {
                     [(a.earned ? theme::fine() : theme::accent()) setFill];
-                    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(track), barY, std::max<CGFloat>(4, NSWidth(track) * v), 4) xRadius:2 yRadius:2]
-                        fill];
+                    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(track), barY, std::max<CGFloat>(4, NSWidth(track) * v), 4)
+                                                     xRadius:2
+                                                     yRadius:2] fill];
                 }
             }
             std::string tip = a.name;
@@ -250,9 +260,13 @@ std::string standing(const Award &a) {
 
 @end
 
+#pragma mark - The sites
+
 namespace {
 
-// The sites with awards, in the order shown.
+// The sites with awards, in the order shown. eQSL.cc's eAwards, HamAward's and HAMLOG's awards are not among them: each is
+// shown only on its website, and none documents an interface for programs (eqsl.cc/QSLcard/Programming.cfm, hamaward.cloud
+// and hamlog.online, read 2026-11-07, as docs/USER_GUIDE.md's "Awards" says).
 struct Site {
     const char *id = "";       // the catalog's integration ("pota": none, Your Station's callsign is enough)
     const char *name = "";
@@ -260,10 +274,10 @@ struct Site {
     std::string website;       // its awards page
     std::vector<Award> awards;
     std::string message;  // what is missing, or what went wrong ("" fine)
-    int severity = -1;
+    int severity = -1;    // the message's, as Section's
     bool loading = false, asked = false;
     std::string fetched;  // HH:MM UTC of the last answer
-    unsigned run = 0;
+    unsigned run = 0;     // the round of asking an answer belongs to: an answer from an earlier round is ignored
 };
 Site site(const char *id, const char *name, const char *note, const char *website) {
     Site s;
@@ -332,6 +346,8 @@ void refreshView() {
     win.website.enabled = which >= 0;
     win.website.toolTip = which >= 0 ? ADIFString(sites[which].website) : T(@"Choose a site to open its awards page");
 }
+
+#pragma mark - Asking each site
 
 void finish(Site &s, std::vector<Award> awards, std::string message, int severity) {
     adif::services::sortAwards(&awards);
@@ -424,7 +440,8 @@ void fetchEqslInfo() {
         std::vector<Award> catalogue;
         if (!error && status == 200) catalogue = adif::services::parseEqslInfoAwards(ADIFStd(body), &why);
         if (error || status != 200 || !why.empty())
-            return failed(s, trf("eQSL.info's awards didn't come: {why}", {{"why", why.empty() ? eqslInfoWhy(status, error, body, "awards:read") : why}}));
+            return failed(s, trf("eQSL.info's awards didn't come: {why}",
+                                 {{"why", why.empty() ? eqslInfoWhy(status, error, body, "awards:read") : why}}));
         auto kept = std::make_shared<std::vector<Award>>(std::move(catalogue));
         ADIFEqslInfoGet(@"/awards/progress", ^(NSInteger st, NSString *progress, NSString *err) {
             if (run != s.run) return;
@@ -440,7 +457,8 @@ void fetchEqslInfo() {
                 if (cs == 403 && !cerr) {  // optional: the key may leave certificates out
                     if (msg->empty()) *msg = tr("Certificates aren't shown: the key lacks the certificates:read scope."), sev = 0;
                 } else if (cerr || cs != 200) {
-                    if (msg->empty()) *msg = trf("Your certificates didn't come: {why}", {{"why", eqslInfoWhy(cs, cerr, certs, "certificates:read")}}), sev = 1;
+                    if (msg->empty())
+                        *msg = trf("Your certificates didn't come: {why}", {{"why", eqslInfoWhy(cs, cerr, certs, "certificates:read")}}), sev = 1;
                 } else {
                     adif::services::applyEqslInfoCertificates(ADIFStd(certs), kept.get(), &why3);
                 }
@@ -474,7 +492,8 @@ void fetchLotw() {
         adif::services::LotwDxccRecord rec;
         std::vector<Award> got = adif::services::parseLotwDxccCredits(ADIFStd(body), &rec, &why);
         if (got.empty()) return failed(s, trf("LoTW didn't send your DXCC credits: {why}", {{"why", why}}));
-        std::string msg = trf("DXCC record {call}, {credits}", {{"call", rec.call.empty() ? "?" : rec.call}, {"credits", plural(rec.records, "credit")}});
+        std::string msg = trf("DXCC record {call}, {credits}",
+                              {{"call", rec.call.empty() ? "?" : rec.call}, {"credits", plural(rec.records, "credit")}});
         if (!rec.updated.empty()) msg += ", " + trf("updated {date}", {{"date", rec.updated}});
         msg += ". " + tr("Honor Roll isn't shown: its mark moves with the current DXCC list.");
         int sev = 0;
@@ -558,6 +577,8 @@ void fetchAll() {
 
 }  // namespace
 
+#pragma mark - The window
+
 namespace awards {
 
 void cmdAwards() {
@@ -609,8 +630,7 @@ void cmdAwards() {
         }];
     }
     [win.w show];
-    // Asked when it first opens, and again when it opens after ten minutes; Refresh asks at once. QRZ.com's count is the
-    // open log's, made again each time.
+    // The sites asked again only after ten minutes (Refresh asks at once); QRZ.com's count, the open log's, made again each time.
     if (!win.asked || CFAbsoluteTimeGetCurrent() - win.asked > 600) fetchAll();
     else countQrz(), refreshView();
 }
