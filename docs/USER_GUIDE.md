@@ -3048,22 +3048,20 @@ Rules for every source:
 
 ## Settings
 
-Settings is a window of its own (it was a card in the Map's selected panel): **Settings…** in the
-ADIF Lint menu, the Map's **Map Display…** (at its own page), and every "add one in Settings" open it, at the
-section that needs you; otherwise it opens at the page you saw last, after a restart too. Its
-title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**. A sidebar,
-as in macOS System Settings, lists eleven pages under five headings, each page with its icon:
+Settings is a window of its own: **Settings...** in the ADIF Lint menu, the Map's **Map Display…** (at its own
+page), and every "add one in Settings" open it, at the section that needs you; otherwise it opens at the page you saw
+last, after a restart too. Its title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**.
+A sidebar, as in macOS System Settings, lists eleven pages under five headings, each page with its icon:
 
-- **You:** **Station & Profiles** (with your callsign and grid under it; it was two pages,
-  **Station** and **Profiles**).
-- **Logging:** **Editor** and **Linting** (what the checks follow, which was in Editor).
-- **Connections:** **Accounts** (it was **Online Accounts**), **Spot Sources**, **Applications** (the programs Sync
-  Activity listens to) and **Sync** (where their QSOs go, and when: see [Sync](#sync)).
+- **You:** **Station & Profiles** (with your callsign and grid under it).
+- **Logging:** **Editor** and **Linting** (what the checks follow).
+- **Connections:** **Accounts**, **Spot Sources**, **Applications** (the programs Sync Activity listens to) and
+  **Sync** (where their QSOs go, and when: see [Sync](#sync)).
 - **Data & Display:** **Reference Data** (country data, LoTW users, IOTA groups, POTA parks, park
-  outlines and the offline map regions; it was three pages, **QSO Data**, **POTA** and **Map**),
-  **Database** (local logbooks, recorded spots and backups) and **Map Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
+  outlines and the offline map regions), **Database** (local logbooks, recorded spots and backups) and **Map
+  Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
 - **App:** **General** (Night Mode, Offline Mode, Slow Network Connection, Language and
-  Keyboard Shortcuts; it was **Preferences**).
+  Keyboard Shortcuts).
 
 Click a page, or move through them with the arrow keys or by typing a page's name, to see its
 settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
@@ -3072,71 +3070,79 @@ control at the right. A switch is a row of its own; a card's switch is the first
 and the card's pill says **Off** while it is off. A row that can't be used now is dimmed, and the line under its
 name says why; a reason that several rows of a group share is said once, under the group (each row's tooltip says it
 too). A card with a single row shows the row alone, without a heading over it (General's
-Night Mode, Offline Mode, Slow Network Connection and Language). A group's buttons sit at its right, and a
-question about something that can't be taken back (Database's **Delete…** and **Restore…**, and every **Remove**
-of something you made: an account, a DX cluster node, ClubsOTA, an application, a pipeline, its log file or step, a
-station profile)
+Night Mode, Offline Mode, Slow Network Connection and Language). An **i** beside a name shows more about it when you
+point at it, and stays open while the pointer is on what it shows; click it to keep it open. A group's buttons sit at
+its right, and a question about something that can't be taken back (Database's **Delete…**, **Clear Recorded Spots**
+and **Restore…**, and every **Remove** of something you made: an account, a DX cluster node, ClubsOTA, an
+application, a pipeline, its log file or step, a station profile)
 comes as a sheet on the window its button is in (Spot Configuration's, for its Removes there), naming what it is
 about and what goes with it, its button in red: Return doesn't press it, and Escape cancels, in every language. A card that opens and closes has a disclosure triangle at its left: click it or the card's
-heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its handle; or, with the
+heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its heading; or, with the
 keyboard on its heading (Tab reaches it with keyboard navigation on: System Settings › Keyboard), press
-**Option-Up Arrow** or **Option-Down Arrow**, and Space or the Right and Left Arrows open and close it;
+**Option-Up Arrow** or **Option-Down Arrow**, and Space, Return or the Right and Left Arrows open and close it;
 Control-click the heading for **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom** (greyed where the
 card can't go). VoiceOver offers the same moves on the card and says its new place. In Reference Data each dataset is a row: its name, what it is for, a
 status pill and one button. The pill says **Installed** for data that is there and ready to use,
 **Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
 download didn't come, with the reason under the row; park outlines and map regions say how many you
-have ("2 locations"). The button is **Download** or **Update**, **Stop** while map regions download, or
-**Manage…** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**, **Signed in** after a successful Test
-Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover (**Checking…** for a moment the first time
+have ("2 locations"). The button is **Download** or **Update**, **Stop** while map regions are checked or download, or
+**Manage…** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**,
+**Signed in** after a successful Test Sign-In, **Sign-in failed**, **Not saved**, **Not set** when no sign-in is
+saved, or **Off** while its switch is off, with the detail on hover (**Checking…** for a moment the first time
 Settings opens, while the Keychain is asked in the background). The search field, at the top of the sidebar, lists the
 matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
 Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into
-the list, and Escape goes back. It finds account credentials and provider options too, and
-accounts, profiles and spot sources by name, and a page by the name it had (**Profiles**,
-**Preferences**, **Online Accounts**). Clear the field to bring the sidebar back. Online-service
-credentials are in **Accounts**. **Map** lists each region you have downloaded as a card, with its
-**Remove** button. The first time ADIF Lint runs, it opens with a welcome in **Station & Profiles**.
+the list, and Escape goes back. It finds account credentials and provider options too, each in its account's card;
+accounts, station profiles, local logbooks, spot sources, applications and pipelines by name; and a page by another
+name for it (**Preferences** finds General; **Profiles**, **Online Accounts**, **QSO Data**, **POTA** and **Map**
+find the pages that hold them). VoiceOver says how many settings match. Clear the field to bring the sidebar back.
+Online-service credentials are in **Accounts**. The first time ADIF Lint runs, it opens with a welcome in **Station &
+Profiles**.
 
-**Spots** and **Your Station** can each be a panel of their own while you operate: the button at
-the right of the section's heading (or **Panels → Show Spot Configuration**, **Show Your Station**)
-moves the section into its own window, which can sit as a tab in the Operating Console (beside
-the spots, say). Settings then says where it is, with **Show It**; close the panel and the
-section is back in Settings. Each page's heading is set apart from its settings by a thin line.
+Spot Sources' list of sources and **Your Station** can each be a panel of their own while you operate (**Spot
+Configuration** and **Your Station**): the button at the right of the section's heading (or **Panels → Show Spot
+Configuration**, **Show Your Station**) moves the section into its own window, which can sit as a tab in the
+Operating Console (beside the spots, say). Settings then says "Shown in a panel of its own.", with **Show It**; close
+the panel and the section is back in Settings. Each page's heading is set apart from its settings by a thin line.
 **Spot Sources** lists each source as a card, as Accounts does: move it as above, switch it on or off
 with its first row, and click its heading or disclosure triangle to open it to what it does, in
 plain words, its settings and what it is doing now. In the Spot Configuration panel, dragging a card
-past the panel's edge scrolls the panel. **Add...** adds a
-DX cluster node or ClubsOTA.
+past the panel's edge scrolls the panel. **Add…**, at the right of the list's heading in Settings (the panel has
+none), adds a DX cluster node or ClubsOTA.
 
 - **Your Station:** your callsign and grid, used where a log doesn't say: the QSO panel fills
   STATION_CALLSIGN and MY_GRIDSQUARE from them in a new log, distances are measured from the
-  grid, and the activation and Cabrillo exports offer the callsign. Also the logs folder
-  Worked Before searches. The callsign and grid are kept as you leave each field (Return, Tab or a
+  grid, and the activation and Cabrillo exports offer the callsign. Also the **Logs folder**
+  Worked Before searches (**Choose…**), and the **Profile in use**: **Log's Own** (the station fields of the log's
+  last QSO) or one of your profiles. The callsign and grid are kept as you leave each field (Return, Tab or a
   click elsewhere), with no Save button; a grid that isn't one is refused in red and left for you to
   correct.
 - **Station Profiles** (on the same page, under Your Station): your station profiles, a card each (see
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
-  has one) and the logbook accounts its QSOs use. A card's **Remove** asks first.
+  has one, and kept in your Keychain) and the logbook accounts its QSOs use. A card's **Remove** asks first.
 - **Accounts:** a card for each account you have set up. Its switch, the first row inside the card,
   turns the account on or off:
-  off keeps the saved sign-in but stops lookups, imports and uploads with it. Open a card to
+  off keeps the saved sign-in but stops lookups, imports and uploads with it. Each lookup, import and upload goes as
+  the first account of its service that is on and has its sign-in saved (for QRZ.com Logbook and LoTW, the one for
+  the log's callsign, or the one its station profile chooses), the account the upload and import windows name. With
+  none, it says so and sends nothing. Open a card to
   change its username or password; **Save** keeps the changes and **Test Sign-In** checks them.
-  **Add...** opens a sheet with a card for each service you can set up, grouped as Callsign
-  Lookup, Logbooks and QSL Services, each saying what it can do (Lookup, Upload, Download,
-  Confirmations); type in its search field to narrow them. Choose one, enter its credentials, and
-  **Add Account** waits for a successful **Test Sign-In** (a service with no sign-in test is
-  **Saved**, its tooltip saying the first upload checks it). QRZ.com Logbook and LoTW take an account for each logbook, named by
-  its callsign, so they are always offered. A new account goes to the end of the list.
+  **Add…** opens a sheet with a card for each service you can set up, grouped as Callsign
+  Lookup, Logbooks, QSL Services, Activity Programs and Station Displays, each saying what it can do (Lookup, Upload,
+  Download, Confirmations and the others below); type in its search field to narrow them. Choose one, enter its
+  credentials, and **Add Account** waits for a successful **Test Sign-In** (a service with no sign-in test is
+  **Saved**, its tooltip saying the first time ADIF Lint uses it checks the credentials). QRZ.com Logbook and LoTW
+  take an account for each logbook, named by its callsign, so they are always offered. A new account goes to the end of
+  the list.
   **Drag a card by its heading to set the order**: it lifts off the list and the others make room
-  where it will drop (Control-click the heading to move it up, down or to the top instead).
-  Look up uses the first callbook account (QRZ.com or HamQTH) that is on, marked **Used for
+  where it will drop (Control-click the heading to move it up, down, to the top or to the bottom instead).
+  Look up uses the first callbook account (QRZ.com or HamQTH) that is on and saved, marked **Used for
   lookup**: drag another above it to change that. **Remove** is at the card's lower right. It asks first, naming the
   account: its saved sign-in is deleted from this Mac, and what ADIF Lint does with it (its pills) stops; for Look
   up's account, Look up moves on to the next callbook.
   Under each account's name, a pill for each thing ADIF Lint does with it: **Lookup**, **Upload**,
-  **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting** and **Signing** for
+  **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting**, **Map** and **Signing** for
   services that offer them). A pill is green when it is in use (**Used for lookup**), orange when
   something it needs is missing (DxQSO needs both its vendor and station tokens; LoTW's Upload
   needs TQSL), and faint when the account is off. The mark after its name says the same without the colour: a
@@ -3149,8 +3155,8 @@ DX cluster node or ClubsOTA.
 - **Linting:** what the checks follow. **ADIF Version** holds **Check against**, the ADIF version
   the checks follow (see [ADIF versions](#adif-versions)), and newer versions (below). **ADX
   Files**, on by default, checks `.adx` (XML) files against the ADX schemas; off, they are left
-  unchecked. **Check Log** holds **Check the log when a file opens** (off by default: an ADI file's
-  Check Log opens the first time the file is opened). **Rules** links to **The rules ADIF Lint
+  unchecked. **Check Log** holds **Check the log when a file opens** (off by default; on, Check Log opens for an
+  ADI file the first time the file is opened). **Rules** links to **The rules ADIF Lint
   checks**, the list on the project's page (in your browser; not with Offline Mode on). With
   **Look for new ADIF versions each week (adif.org.uk)** on (it is at first; a switch), ADIF Lint reads adif.org.uk's latest release number once a
   week (and when you press **Check Now**, on its own row under the switch), never offline or on a slow connection. When a newer
@@ -3158,49 +3164,51 @@ DX cluster node or ClubsOTA.
   when the release is final ("Released"), adds its new fields, enumerations, values and bands to
   the checks as the newest version, then checks its test QSOs against it and says how they did.
   What a table can't say (a new data type, a field whose type changed) waits for a new ADIF Lint,
-  and the card says which; ADX files keep the newest ADX schemas ADIF Lint has. The release is
+  and the line under **Check Now** says which; ADX files keep the newest ADX schemas ADIF Lint has. The release is
   kept in the plugin config folder (`ADIF/NNN/`), so later runs use it without the network.
 - **Language:** the language of ADIF Lint's menu, windows and messages (see
   [Language](#language)).
 - **Night Mode:** red on black, to keep your night vision (see [Night mode](#night-mode)).
-- **Offline Mode:** its switch makes no network requests at all (see
+- **Offline Mode:** its switch stops ADIF Lint's network requests (see
   [Offline mode](#offline-mode)).
 - **Slow Network Connection:** for a slow or metered link (a phone's hotspot, a satellite link).
   Callbook lookups, uploads and Sync, imports you ask for, and the spot list from Spothole and
   ClubsOTA every five minutes go on; DX cluster connections and PSKReporter's reports, Map Detail
   and park-outline downloads, space weather and the LoTW user list's weekly update wait until you
   turn it off.
-- **Keyboard Shortcuts:** each shortcut you add, change or remove is kept (ADIFLint.ini,
-  `shortcut.<command>`) and put back on the menus each time Nextpad++ starts.
 - **Keyboard Shortcuts:** a table of ADIF Lint's commands that have a shortcut. **Add…** gives
   one to another command: choose it, type the keys (Command, Control or Option with a key, or a
   function key alone), **Set**. **Change…** (or double-click) and **Remove** act on the one
   chosen. A shortcut another menu item already uses is refused, naming that item. A shortcut set
-  in Nextpad++'s Shortcut Mapper (Edit → Shortcut Mapper…, Plugin commands tab) shows here too;
-  the ones set here are kept in `ADIFLint.ini` and put back on commands without one when
-  Nextpad++ starts.
+  in Nextpad++'s Shortcut Mapper (Edit → Shortcut Mapper…, Plugin commands tab) shows here too.
+  Each shortcut you add, change or remove here is kept (in `ADIFLint.ini`, as `shortcut.<command>`) and put back on
+  commands without one each time Nextpad++ starts.
 - **Database:** ADIF Lint's own database on this Mac, one SQLite file (`ADIFLint.sqlite` in the plugin config
   folder):
   - **Local Logbooks**, a card each. **Add…** makes one, its card open to name it. A logbook keeps each QSO once (the
-    same call, date, minute, band and mode). **Add the Open Log's QSOs** copies the open log into it; **Export as
-    ADIF…** writes it as an ADIF file; **Delete…** asks first, in a sheet on the Settings window. Sync will send QSOs to a local logbook as it does to a
-    log file.
-  - **Recorded Spots**: its switch records the spots the Map's spot sources bring (each once, at most every 10 seconds,
-    while the Map shows spots); **Keep them** says for how long (a day to a year, or for ever), and older ones go each
-    hour. **Clear Recorded Spots** empties them.
-  - **Backup & Restore**: **Back Up Now…** saves a copy of the whole database where you choose; **Restore…** (it asks
-    first, in a sheet) puts a backup back, after saving the database as it is among the backups, so a restore can be undone; its switch backs up
-    each day, keeping the newest seven in the `Backups` folder beside it; **Check and Compact** checks the file and frees
-    unused space.
+    same call, date, minute, band and mode). **Rename** keeps the name typed in its card; **Add the Open Log's QSOs**
+    copies the open log into it; **Export as ADIF…** writes it as an ADIF file; **Delete…** asks first, in a sheet on
+    the Settings window. Sync can keep QSOs in a local logbook as it does in a log file.
+  - **Spots and Backups**:
+    - **Recorded Spots**: its switch records the spots the Map's spot sources bring (each once, at most every 10
+      seconds, while the Map shows spots); **Keep them** says for how long (a day to a year, or for ever; 30 days at
+      first), and older ones go each hour. **Clear Recorded Spots** empties them: it asks first, saying how many there
+      are.
+    - **Backup & Restore**: **Back Up Now…** saves a copy of the whole database where you choose; **Restore…** (it asks
+      first, in a sheet) puts a backup back, after saving the database as it is among the backups, so a restore can be
+      undone; its switch backs up each day, keeping the newest seven in the `Backups` folder beside it; **Show in
+      Finder** shows the database's file; **Check and Compact** checks the file and frees unused space. If
+      Nextpad++ gives ADIF Lint no plugin config folder, there is no `Backups` folder: Restore then replaces nothing
+      and says why, and the daily backup doesn't run.
 - **Reference Data:** the downloaded data ADIF Lint checks and draws with, in three groups:
   **Lookups** (country data, LoTW users, IOTA groups), **Parks** (POTA parks, park outlines and
-  **Show park outlines on the Map**) and **Map detail** (the offline map regions). Searching **QSO
-  Data**, **POTA** or **Map**, the pages it was, finds it. The datasets:
+  **Show park outlines on the Map**) and **Map detail** (the offline map regions). An **i** beside each dataset's
+  name says what it does and where it comes from. The datasets:
 - **Country data:** the AD1C country file in use. **Update** downloads the newest Big CTY
   release from country-files.com into the plugin config folder.
 - **LoTW users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
   last upload (`lotw.arrl.org`, about 6 MB, updated weekly). The list is in use whenever it is
-  downloaded: in the QSO panel's lookup line, the Spots window's LoTW column and the Log Table's
+  downloaded: in the QSO panel's lookup line, Activations & Spots' LoTW column and the Log Table's
   optional LoTW column. It is downloaded again when a week old. No terms of use for the list
   were found; it is only fetched when you press Download, or when a downloaded copy is a week old.
 - **POTA parks:** **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
@@ -3209,10 +3217,11 @@ DX cluster node or ClubsOTA.
   Lint isn't affiliated with Parks on the Air.
 
   **Park outlines** downloads the parks' boundaries for one POTA location at a time: press
-  **Manage...** on its row for the location (type or
+  **Manage…** on its row, choose the location (type or
   pick it, such as `US-IL`, `DE-HE` or `VK-NSW`; it starts at the location of the park
-  nearest your grid; the line under it says how many parks it has and what you have of it)
-  and keeps them in the plugin config folder's `parks` folder.   Each location you have is a card: **Installed** in its heading, how many of its parks have an
+  nearest your grid; the line under the row says how many parks it has and what you have of it)
+  and press **Download**. They are kept in the plugin config folder's `parks` folder. Each location you have is a card:
+  **Installed** in its heading, how many of its parks have an
   outline ("2 of 3 parks have an outline (OSM 1, PAD-US 1)."), its **i** with the sources, its
   size and the day it was downloaded along the bottom in smaller type, and **Remove** at its lower
   right. Under them, a line sums them all up
@@ -3238,14 +3247,17 @@ DX cluster node or ClubsOTA.
   An exact reference wins over a match by name, and OpenStreetMap's over pota-map.info's. A
   state takes from a few seconds to a minute or two, and a few hundred KB to a few MB.
 - **Offline map regions** (Map detail): OpenStreetMap streets and buildings for the regions you download (see
-  [Map Detail](#map-detail-streets-and-buildings)). Under **Manage...**, each region you have is a card: its outline,
-  its detail (**Basic**, **Normal** or **Detailed**) with what that level holds, **Installed** in
-  its heading, its size along the bottom, and **Remove** at the lower right. The top card's
-  **i** gives the credits and licence, and its description follows the **Detail** control.
+  [Map Detail](#map-detail-streets-and-buildings)). **Manage…** shows **Region** and **Detail** (**Basic**,
+  **Normal** or **Detailed**, the line above them saying what the level chosen holds); **Check Size** says what the
+  download would take (it gives up after two minutes if the server doesn't answer), then **Download** fetches it, and
+  **Stop**, on the row, stops either. Each region you have is a card: its outline, its detail, **Installed** in
+  its heading, its size along the bottom, and **Remove** at the lower right. The row's **i** gives the credits and
+  licence.
 - **Spot Sources:** where the Map's Spots layer and Spots & Hunting get their spots, and where New
-  QSO posts yours (see [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick Show
-  on the Spots row of the Map's Layers card. Each card's pill says what it is doing: **Ready** (it
-  starts when the Map shows spots), **Connected** or **Receiving**, **Not answering**, or **Off**.
+  QSO posts yours (see [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick **All**
+  on the Spots row of the Map's Layers card (the Map's Spots layer). Each card's pill says what it is doing: **Ready** (it
+  starts when the Map shows spots), **Connecting** or **Asking**, **Connected** or **Receiving**, **Not answering**,
+  or **Off**.
 
   *How spotting works*, for those new to it. A spot says a station is on the air now: its call
   and frequency, posted by someone who heard it.
@@ -3276,12 +3288,12 @@ DX cluster node or ClubsOTA.
     2 minutes, from POTA, WWFF, GMA and other programs, and the DX clusters it reads; SOTA left out.
     It never sends a login and never posts. Its card chooses what to ask it for: the programs'
     spots, plain DX spots, or both.
-  - **DX cluster nodes** (none at first: **Add...** → **DX Cluster Node**, as many as you like,
+  - **DX cluster nodes** (none at first: **Add…** → **DX Cluster Node**, as many as you like,
     each its own connection and card). **Node** is the cluster's `host:port`. The list offers
     nodes from [NG3K's list](https://www.ng3k.com/Misc/cluster.html) (updated 31 July 2026: "a
     representative selection of normally reliable and consistent nodes", all logging in with a
     callsign) and [DXCluster.info's](https://www.dxcluster.info/telnet/index.php) (7 November
-    2026), and nodes' own pages: G1FEF's and G6NHU's (UK, with the RBN), K1TTT, N2WQ, WB3FFV,
+    2026), and nodes' own pages: G1FEF's and G6NHU's (UK, with the RBN), Spothole's own node, K1TTT, N2WQ, WB3FFV,
     W3LPL, W4MYA, K4ZR, W9PA, AE5E, NC7J, N6WS, VE4CDX, F5LEN, IZ3MEZ and G5GDX; each one's
     tooltip says its software and what its list says of it. Neither list says whether a node is
     up. **Name** is what the card calls it (the node's call when empty). **Login** is the callsign
@@ -3302,8 +3314,9 @@ DX cluster node or ClubsOTA.
     first, then removes the node: its spots leave the Map, and its login and commands go with it.
   - **PSKReporter** (on at first; it can be switched off, not removed): reception reports of
     digital modes from `retrieve.pskreporter.info`, asked no more than every 5 minutes, as
-    PSKReporter asks, and at most 1,000 at a time. **Reports** chooses which:
-    - **Of my callsign** (at first): the last hour's reports with the callsign on either
+    PSKReporter asks, and at most 1,000 at a time; then its live feed (`mqtt.pskreporter.info`) brings
+    the new ones as they come. **Reports** chooses which:
+    - **My callsign** (at first): the last hour's reports with the callsign on either
       side: your signal and the stations that heard it, and the stations your station
       heard, if your program uploads what it hears (in WSJT-X: Settings, Reporting, Enable
       PSK Reporter Spotting; WSJT-X User Guide 3.2.0, section 6.5). There are none unless
@@ -3312,45 +3325,51 @@ DX cluster node or ClubsOTA.
       4-character square (Your Station's grid, else the log's most used MY_GRIDSQUARE): who
       the stations around you heard, and who heard them, so there is something to see when
       you are off the air. A square's half hour can be a thousand reports.
+    - **My state** and **My ARRL section's region**: the reports with a station in that state, or in the states of
+      the section's ARRL division. PSKReporter can't be asked by state, so ADIF Lint asks for the squares over it and
+      keeps the reports inside it. **State or section** names it (`WI`; a section such as `EMA` or `STX`); empty,
+      it is where Your Station's grid is.
 
     **Callsign** is the one to ask about: your own (Your Station) when empty, or another,
     such as a club station's or a portable call. **Your email** is optional: PSKReporter
     asks the programs that query it for a contact address (its `appcontact`), and ADIF Lint
     sends one only if you enter it. **Save** keeps the changes.
-  - **ClubsOTA** (with its account, or added with **Add...**): its spots of park activations, every
+  - **ClubsOTA** (with its account, or added with **Add…**): its spots of park activations, every
     minute, without a token; its card chooses its own spots and the RBN's (at first) or its whole
     board, which adds POTA's (Spothole has those too). With its account, its switch also offers
-    **Myself, on ClubsOTA** in New QSO's Spot when logging; **Account...** opens the account.
+    **Myself, on ClubsOTA** in New QSO's Spot when logging; **Account…** opens the account. Added without its
+    account, its card has **Remove** (it asks first).
   - **HRDLog.net On Air** (with its account): not spots, but your frequency, mode and rig shown on
     hrdlog.net; its switch offers **My frequency, on HRDLog.net On Air** in Spot when logging. It
-    has nothing to set; **Account...** opens the account.
+    has nothing to set; **Account…** opens the account.
 - **IOTA groups** (in Reference Data): **Download** fetches IOTA's list of island groups (`iota-world.org`,
   about 290 KB) for the Map's IOTA overlay; download again to update it. The list is
   © RSGB and IOTA Ltd, who allow downloading it for personal non-commercial use, so it
   isn't included with ADIF Lint and is only fetched when you press Download.
-- **Accounts**, a card for each service you have set up (**Add...** sets up the rest): QRZ.com
+- **Accounts**, a card for each service you have set up (**Add…** sets up the rest): QRZ.com
   and HamQTH (username and password, for Enrich and the QSO panel's lookup, and HamQTH's also
   for Upload to HamQTH); HRDLog.net (callsign and upload code); LoTW (your LoTW website login,
-  for Import); QRZ.com Logbook (API key, one for each log); Club Log (a token: Club Log →
-  Settings → API, shown once, starting `cl_`; one covers every callsign on your account); eQSL
+  for Import and Awards; Upload to LoTW signs with TQSL instead); QRZ.com Logbook (API key, one for each log); Club
+  Log (a token: Club Log → Settings → API, shown once, starting `cl_`; one covers every callsign on your account); eQSL
   (username and password); World Radio League (API
-  key: Integrations → Developer API → Generate API key); ClubsOTA (an API token, with the
+  key: Integrations → Developer API → Generate API key); ClubsOTA (an API token, starting `cota_`, with the
   `profile:read`, `spots:write`, `logs:write` and, for Awards, `awards:read` scopes); eQSL.info, a different
-  service from eQSL.cc (an API key; for Awards, with `awards:read` and `certificates:read`); DxQSO (your
+  service from eQSL.cc (an API key, starting `eqsl_live_`, with `profile:read`, `qso:write` and `qso:read`, and for
+  Awards `awards:read` and `certificates:read`); DxQSO (your
   station token, and a vendor token DxQSO issues to programs: request one from DxQSO support and add it
-  as the **DxQSO vendor token** account); QRZCQ (username and password, for lookups); QRZCQ Logbook
+  as the **DxQSO vendor token** account); QRZCQ (username and password; sign-in only in this version); QRZCQ Logbook
   (your callsign and the key for QRZCQ's log upload, which can't be tested before an upload);
   OpenHamClock (the address of the copy you run, such as `http://localhost:3000`, and its
   write key if it has one); and Wavelog (the address of your Wavelog, without `/index.php`,
-  and a read-write API key from its API page). A card that says **Sign-in only in this version of ADIF Lint** can be
-  set up and tested now; its uploads, downloads or lookups come in a later version. ClubsOTA's
+  and a read-write API key from its API page). A card that says **Sign-in only in this version of ADIF Lint** (QRZCQ's)
+  can be set up and tested, but this version doesn't use it for uploads, downloads or lookups. ClubsOTA's
   site names no operator, and eQSL.info's policies (28 August 2026) say the company behind it is
   not yet established: each card's **i** says so. A TQSL certificate's passphrase is
   asked for when a profile chooses the certificate (**Station & Profiles**). Each card's
   **i** says what its credentials are and where to find them. **Save** stores them,
   **Test Sign-In** tries them where the service allows it (for QRZ.com it also shows the XML
   subscription end date; for World Radio League, your membership, daily import allowance and
-  default logbook), and **Remove** deletes them.
+  default logbook), and **Remove** deletes them (it asks first).
 
 Where things are kept:
 
@@ -3358,49 +3377,61 @@ Where things are kept:
   "ADIF Lint: LoTW" and so on; never in a file. A saved password is never shown again.
 - **Accounts** (which services are set up, their order and switches, never a credential) in
   `ADIFLint-integrations.json` beside `ADIFLint.ini`, a JSON file with a published schema
-  (`data/integrations/accounts.schema.json`). ADIF Lint 1.10 and earlier kept them in
-  `ADIFLint.ini`; they move to the new file, once, the first time it is needed.
+  (`data/integrations/accounts.schema.json`). Where an earlier version of ADIF Lint kept them in
+  `ADIFLint.ini`, they move to the new file, once, the first time it is needed.
 - **Settings** (menu toggles, the QSO panel's fields and lookup, folders, table columns and sort,
   the last time zone and program) in `ADIFLint.ini`, in Nextpad++'s plugin config folder
   (`~/Library/Application Support/Nextpad++/plugins/Config/`). Beside it: station profiles
   (`ADIFLint-profiles.adi`), Sync Activity's queue (`ADIFLint-queue.adi`), a downloaded
   country file (`ADIFLint-cty.csv`), the LoTW user list (`ADIFLint-lotw-users.csv`), POTA's
   park list (`ADIFLint-pota-parks.csv`), IOTA's group list (`ADIFLint-iota-groups.json`), the
-  park outlines (`parks/`) and the Map Detail regions (`maps/`). They survive plugin updates.
+  park outlines (`parks/`), the Map Detail regions (`maps/`), Operating Aids' scripts as you
+  have changed them (`ADIFLint-scripts.adi`), a newer ADIF version once downloaded (`ADIF/`),
+  and the local database (`ADIFLint.sqlite`) with its backups (`Backups/`). They survive
+  plugin updates.
 - **The installed country file**, the Map's 1:10m detail (`map-detail.bin`) and terrain
   (`relief.jpg`), and the language tables (`lang/`) beside the plugin, in
   `~/Library/Application Support/Nextpad++/plugins/ADIFLint/`.
 
-All requests use HTTPS, except a DX cluster's telnet connection. The QRZ.com sign-in is sent as a POST, so the password isn't in
-a URL. HamQTH's sign-in, LoTW's report API and eQSL's DownloadInBox take the login as
+The online services are reached over HTTPS, and PSKReporter's live feed over TLS. A DX
+cluster's connection is plain telnet, as clusters offer it, and so is the link to the radio's
+rigctld. OpenHamClock and Wavelog are reached at the address you give, `http://` or
+`https://`. The QRZ.com sign-in is sent as a POST, so the password isn't in a URL. HamQTH's
+and QRZCQ's sign-ins, LoTW's report API and eQSL's DownloadInBox take the login as
 parameters of their HTTPS address, as those services document it.
 
 ### Offline mode
 
-**Offline Mode** (**Settings → General → Offline Mode**, its switch) stops every network request ADIF Lint makes, for off-grid operating or to be sure
-nothing is sent:
+**Offline Mode** (**Settings → General → Offline Mode**, its switch; in the Portable style,
+Operating Aids' menu has it too) stops ADIF Lint's requests to online services, for off-grid
+operating or to be sure nothing is sent:
 
-- callbook lookups (the QSO panel, Enrich) and sign-in tests;
-- the Spots window, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
+- callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
+- Activations & Spots, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
   weather and aurora (NOAA SWPC);
 - the QSO panel's Spot when logging (its boxes are dimmed);
-- uploads, TQSL included, and imports from LoTW, QRZ.com Logbook and eQSL;
+- uploads, TQSL included, and imports from the online services; Sync's uploads wait, and
+  the Sync page says how many;
 - the downloads in Settings → Reference Data (country data, LoTW users, POTA parks and their
-  outlines, IOTA groups, map regions),
-  and the weekly LoTW users refresh;
-- web pages ADIF Lint would open in your browser (About's links, pota.app's uploads and spot
-  pages, an award site's page, the Map's Help and NOAA SWPC links).
+  outlines, IOTA groups, map regions), the weekly LoTW users refresh and the weekly look for a
+  newer ADIF version;
+- web pages ADIF Lint would open in your browser (About's links, Linting's **The rules ADIF Lint checks**, pota.app's
+  uploads and spot pages, an award site's page, the Map's Help and NOAA SWPC links).
 
-Each says "Offline mode is on" instead; Start Activation and Awards say in their status line which page wasn't
-opened, with no alert. Everything that works on your Mac's own files goes
-on as usual: checking and editing logs, the QSO panel, the Map, the exports, and Sync Activity, which
-only listens to the programs on your Mac. The setting is kept until you turn it off.
+Each says that Offline mode is on instead. About's links and the rules link say it in an
+alert; Start Activation, Awards, the Map and the QSO panel's Spot say in their status line
+what wasn't done or opened. Everything that works on your Mac's own files goes on as usual:
+checking and editing logs, the QSO panel, the Map, the exports, and Sync Activity, which only
+listens to your logging programs. The radio's connection to rigctld stays up as well, even
+when rigctld runs on another computer, so the QSO panel still follows the radio. The setting
+is kept until you turn it off.
 
 ### Night mode
 
-**Night Mode** (**Settings → General → Night Mode**) keeps your night vision: every window of
+**Night Mode** (**Settings → General → Night Mode**; in the Portable style, Operating Aids'
+menu has it too) keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
-the Spots window, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
+Activations & Spots, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
 any window opened while it is on, title bars and toolbars included; the Map takes its **Night (red)** palette. Map Display's
 palette choice, and each Nextpad++ window's own look, come back when you turn it off. The setting
 is kept.
@@ -3419,12 +3450,15 @@ read 2026-10-20.)
 
 ADIF Lint speaks English, Korean (한국어), French (Français), German (Deutsch), Spanish
 (Español) and Japanese (日本語): its menu, every window, and the messages, the problems
-found in a log among them. **Settings → Language** chooses one; **Same as Nextpad++**, the
-first choice, follows the language Nextpad++ shows (Preferences), or English when it is one
-ADIF Lint doesn't have.
+found in a log among them. **Settings → General → Language** chooses one. The first choice,
+**Same as Nextpad++** (with Nextpad++'s language named in brackets), follows the language
+Nextpad++ shows (Preferences), or English when it is one ADIF Lint doesn't have.
 
-- The menu and new messages change at once. Windows ADIF Lint has already shown keep their
-  language until Nextpad++ starts again.
+- These change at once: ADIF Lint's menus (Console Layout Options and Panels too), the
+  Operating Console's toolbar and frame titles, each panel's window title (the Interactive
+  Map's when it next reads the log), the problems marked in the log, and new messages. What is
+  inside a window ADIF Lint has already shown (its buttons, labels and lists) keeps its language
+  until Nextpad++ starts again.
 - The translations were drafted by Claude, an AI, and are waiting for review by native
   speakers. Anything not translated shows in English.
 - Some things stay in English in every language: this guide, the ADIF specification's
@@ -3442,14 +3476,15 @@ ADIF Lint doesn't have.
 build/adiflint examples/try-me.adi
 ```
 
-Output is `file:line:column: severity: message [code]`, and the exit status is 1 when
-there are errors. The code (`mode-is-submode`, `date-format`, `freq-band`…) names the kind
+Output is `file:line:column: severity: message [code]`. The exit status is 1 when there
+are errors, 2 when an option is wrong, a file can't be read or written, or a tool can't run
+on the file, and 0 otherwise. The code (`mode-is-submode`, `date-format`, `freq-band`…) names the kind
 of problem, for scripts.
 
 An ADX file (`.adx`, or any file that starts as XML) is checked against its version's
 schemas and ADIF Lint's rules; the summary counts them apart ("ADIF 3.1.8 schemas: 0
-error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have the codes `xml`, `adx`,
-`schema` and `schema-export`. The options that write a file work on ADI files only.
+error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have codes that are `xml` or
+start with `adx-` or `schema` (`schema-export`, for one). The options that write a file work on ADI files only.
 
 | Option | Does |
 |---|---|
@@ -3457,12 +3492,13 @@ error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have the codes
 | `--fix-all OUT` | Write a copy with corrected lengths and every known repair (Check Log's); exit 1 if errors are left |
 | `--reformat records\|fields OUT` | Write a copy with one record (or field) per line |
 | `--adif VERSION` | Check against an older ADIF version (3.0.2 to 3.1.7), and write it as ADIF_VER |
+| `--adif file` | Check each file against the version its ADIF_VER declares |
 | `--chars` | Count lengths in characters instead of bytes |
 | `--quiet` | Show errors only |
 | `--sort OUT` | Write a copy sorted by date and time |
 | `--sort-by KEYS OUT` | Write a copy sorted by fields, e.g. `BAND,CALL:desc,QSO_DATE` |
 | `--field-order FIELDS OUT` | Write a copy with every record's fields in this order, e.g. `CALL,QSO_DATE,TIME_ON` |
-| `--dedupe OUT` | Write a copy without repeated QSOs |
+| `--dedupe OUT` | Write a copy without repeated QSOs (the same CALL, band and mode within 2 minutes) |
 | `--csv OUT` | Write the log as CSV |
 | `--from-csv OUT` | The input is a CSV file: write it as an ADIF log |
 | `--summary` | Print the Log Summary |
@@ -3507,8 +3543,8 @@ The log tools work on one file and never change it.
   confirmations weren't confirmed, so its count takes any confirmation.
 - A spot that doesn't say where the station is goes at the country data's place for its
   call, so spots from a large country gather at its middle.
-- TQSL must have the Station Location set up. A certificate password saved in Settings is
-  passed on TQSL's command line (the only way TQSL takes it in batch mode), where other
+- TQSL must have the Station Location set up. A certificate's passphrase saved in Settings
+  (Station & Profiles) is passed on TQSL's command line (the only way TQSL takes it in batch mode), where other
   programs on your Mac could see it while TQSL runs.
 - No SOTA spots: the SOTA API's terms don't allow software written with AI tools without
   the SOTA team's approval. SOTA tracking and export work offline.
