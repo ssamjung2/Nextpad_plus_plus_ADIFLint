@@ -8,6 +8,12 @@
 
 > **Status and evidence note:** “Verified” means a public project document, source implementation, or working integration describes the interface. “Candidate” means the application is relevant but the exact interface, message format, or current macOS support still needs testing. Inclusion in MacHamRadio or the Mac App Store is not proof of a live API. Port numbers are defaults where noted; users may change them.
 
+> **Correction note (2026-12-19).** `Monitor.h` and `Monitor.mm` no longer exist. The Monitor window is
+> now the Sync Activity panel (`src/plugin/Panels/SyncActivity/`), its listeners are
+> `src/plugin/Services/Capture.mm`, and the programs it hears are set in Settings → Applications
+> (`src/plugin/Services/Applications.mm`, `src/core/adif_applications.h`). Where this study says Monitor,
+> read Sync Activity; its links to Monitor.h and Monitor.mm name files the code no longer has.
+
 ## Contents
 
 - [1. Integration goals](#1-integration-goals)
