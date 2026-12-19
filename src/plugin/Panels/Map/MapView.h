@@ -53,12 +53,32 @@ struct ADIFMapHit {
     int layer = 0;  // Area: the MapLayerId
 };
 
-/// A row of the legend: what it shows (its kind and colour, its text), what a click turns off or on, and the layer it belongs to.
+/// The picture a legend row draws before its text, in its colour; a heading and plain text draw none.
+enum class LegendMark : uint8_t {
+    Swatch,         // a filled square: a colour of the map's
+    Dot,            // a DXCC entity too small to shade
+    Triangle,       // a POTA park at the QSO's grid
+    Diamond,        // another program's reference
+    Star,           // your station
+    Line,           // a line to a contact, in the lines' style
+    Contact,        // a contact's marker, as the Style Options draw it (pin, dot or crosshair)
+    Heading,        // a section's heading, bold
+    Text,           // plain text: the globe's centre, the hint under the rest
+    DashedBox,      // an IOTA group not worked
+    ParkHunted,     // a park badge: hunted
+    ParkActivated,  // a park badge: activated
+    ParkNotWorked,  // a park badge, smaller: not worked
+    Spotter,        // a station that heard the spots
+    Spot,           // a spotted station
+    PotaSpot,       // a POTA activator spotted
+    Beacon,         // an NCDXF beacon's mast
+    InHand,         // the contact in New QSO
+    InHandRough,    // the same, only its country known
+};
+
+/// A row of the legend: what it shows (its picture and colour, its text), what a click turns off or on, and the layer it belongs to.
 struct ADIFLegendRow {
-    // 0 swatch, 1 dot, 2 triangle, 3 diamond, 4 star, 5 line, 6 contact marker, 7 heading, 8 plain text, 9 dashed box,
-    // 10 park badge (hunted), 11 park badge (activated), 12 park badge (not worked), 13 spotter, 14 spot, 15 POTA spot, 16 beacon,
-    // 17 the contact in New QSO, 18 the same, its country only known
-    int kind;
+    LegendMark mark;
     NSColor *color;
     std::string text;
     std::string toggle = "";  // what a click turns off or on (onLegendToggle)

@@ -76,8 +76,8 @@ static const char *const kCountLabels[5] = {N_("1 QSO"), "2-4", "5-9", "10-24", 
 static const char *const kModeLabels[3] = {"CW", N_("Phone"), N_("Data")};
 
 // A legend row a click turns off or on (`id`, onLegendToggle), faded while off.
-static ADIFLegendRow switchableRow(int kind, NSColor *color, const std::string &text, const std::string &id, bool off) {
-    ADIFLegendRow e{kind, color, text};
+static ADIFLegendRow switchableRow(LegendMark mark, NSColor *color, const std::string &text, const std::string &id, bool off) {
+    ADIFLegendRow e{mark, color, text};
     e.toggle = id, e.off = off;
     return e;
 }
@@ -1593,9 +1593,10 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     std::vector<Entry> rows;
     if ([self globe]) {
         std::string centre = adif::squareAt(_pr.centerLon() >= 180 ? _pr.centerLon() - 360 : _pr.centerLon(), std::clamp(_pr.centerLat(), -89.999, 89.999));
-        rows.push_back({8, nil, [self atHome] && _hasHome ? trf("Centre: {grid} (home)", {{"grid", centre}})
-                                : _hasHome                 ? trf("Centre: {grid}; World goes home", {{"grid", centre}})
-                                                           : trf("Centre: {grid}", {{"grid", centre}})});
+        rows.push_back({LegendMark::Text, nil,
+                        [self atHome] && _hasHome ? trf("Centre: {grid} (home)", {{"grid", centre}})
+                        : _hasHome                ? trf("Centre: {grid}; World goes home", {{"grid", centre}})
+                                                  : trf("Centre: {grid}", {{"grid", centre}})});
     }
     static const char *const kBy[] = {N_("Colour: confirmed or not"), N_("Colour: band (the most QSOs)"), N_("Colour: mode (the most QSOs)"),
                                       N_("Colour: QSO count"), N_("Colour: year first worked")};
@@ -1609,7 +1610,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
             keyed.push_back(l.id);
         }
     if (worked || dxcc) {
-        rows.push_back({7, nil, tr(kBy[std::clamp(_look.colorBy, 0, 4)])});
+        rows.push_back({LegendMark::Heading, nil, tr(kBy[std::clamp(_look.colorBy, 0, 4)])});
         switch (_look.colorBy) {
             case 1:
                 if (pal.safeBands) {  // the bands with a colour, then the grey ones in one row
@@ -1617,32 +1618,41 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                     for (const std::string &band : _bands) {
                         NSColor *c = [self bandColor:band];
                         if ([c isEqual:rgb(adif::kUnknownBandColour)]) others += (others.empty() ? "" : ", ") + band;
-                        else rows.push_back({0, c, band});
+                        else rows.push_back({LegendMark::Swatch, c, band});
                     }
-                    if (!others.empty()) rows.push_back({0, rgb(adif::kUnknownBandColour), trf("other bands: {bands}", {{"bands", others}})});
+                    if (!others.empty())
+                        rows.push_back({LegendMark::Swatch, rgb(adif::kUnknownBandColour), trf("other bands: {bands}", {{"bands", others}})});
                 } else {
-                    for (size_t i = 0; i < _bands.size() && i < 14; ++i) rows.push_back({0, [self bandColor:_bands[i]], _bands[i]});
+                    for (size_t i = 0; i < _bands.size() && i < 14; ++i) rows.push_back({LegendMark::Swatch, [self bandColor:_bands[i]], _bands[i]});
                 }
                 break;
             case 2:
-                for (int m = 0; m < 3; ++m) rows.push_back({0, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
+                for (int m = 0; m < 3; ++m)
+                    rows.push_back({LegendMark::Swatch, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
                 break;
             case 3:
-                for (int k = 0; k < 5; ++k) rows.push_back({0, ramp(k / 4.0, pal), tr(kCountLabels[k])});
+                for (int k = 0; k < 5; ++k) rows.push_back({LegendMark::Swatch, ramp(k / 4.0, pal), tr(kCountLabels[k])});
                 break;
             case 4:
                 if (_maxYear && _maxYear - _minYear <= 7)
                     for (int y = _minYear; y <= _maxYear; ++y)
-                        rows.push_back({0, ramp(_maxYear > _minYear ? (double)(y - _minYear) / (_maxYear - _minYear) : 1, pal), std::to_string(y)});
+                        rows.push_back({LegendMark::Swatch, ramp(_maxYear > _minYear ? (double)(y - _minYear) / (_maxYear - _minYear) : 1, pal),
+                                        std::to_string(y)});
                 else if (_maxYear)
                     for (int k = 0; k < 5; ++k) {
                         int y = _minYear + (int)std::lround((_maxYear - _minYear) * k / 4.0);
-                        rows.push_back({0, ramp(k / 4.0, pal), std::to_string(y)});
+                        rows.push_back({LegendMark::Swatch, ramp(k / 4.0, pal), std::to_string(y)});
                     }
                 break;
             default:
-                if (worked) rows.push_back({0, rgb(pal.confirmed), tr("confirmed")}), rows.push_back({0, rgb(pal.worked), tr("worked")});
-                if (dxcc) rows.push_back({1, rgb(pal.dxccConfirmed), tr("DXCC confirmed")}), rows.push_back({1, rgb(pal.dxccWorked), tr("DXCC worked")});
+                if (worked) {
+                    rows.push_back({LegendMark::Swatch, rgb(pal.confirmed), tr("confirmed")});
+                    rows.push_back({LegendMark::Swatch, rgb(pal.worked), tr("worked")});
+                }
+                if (dxcc) {
+                    rows.push_back({LegendMark::Dot, rgb(pal.dxccConfirmed), tr("DXCC confirmed")});
+                    rows.push_back({LegendMark::Dot, rgb(pal.dxccWorked), tr("DXCC worked")});
+                }
                 break;
         }
         _legendLayers = keyed;
@@ -1661,12 +1671,15 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     }
     const std::set<std::string> &programs = sums.programs;  // the other programs in the log, shown or not
     bool parks = sums.parks;
-    if (contacts || parks || !programs.empty()) rows.push_back({7, nil, tr("Markers")});
-    if (contacts) rows.push_back({6, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("contacts (exact place)")});
-    if (parks) rows.push_back({2, rgb(pal.park), tr("POTA parks (at the QSO's grid)")});
-    for (const std::string &p : programs) rows.push_back(switchableRow(3, [self programColor:p], p, "program." + p, _hiddenPrograms.count(p) > 0));
-    if (_look.mine && !_data.mine.empty()) rows.push_back({4, rgb(pal.me), tr("my station")});
-    if (_look.paths) rows.push_back({5, [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6], tr("lines to contacts (in their colours)")});
+    if (contacts || parks || !programs.empty()) rows.push_back({LegendMark::Heading, nil, tr("Markers")});
+    if (contacts)
+        rows.push_back({LegendMark::Contact, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("contacts (exact place)")});
+    if (parks) rows.push_back({LegendMark::Triangle, rgb(pal.park), tr("POTA parks (at the QSO's grid)")});
+    for (const std::string &p : programs)
+        rows.push_back(switchableRow(LegendMark::Diamond, [self programColor:p], p, "program." + p, _hiddenPrograms.count(p) > 0));
+    if (_look.mine && !_data.mine.empty()) rows.push_back({LegendMark::Star, rgb(pal.me), tr("my station")});
+    if (_look.paths)
+        rows.push_back({LegendMark::Line, [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.6], tr("lines to contacts (in their colours)")});
     if (_look.dayNight || _look.greyLine) {
         double at = [self qsoSunSeconds];
         time_t t = (time_t)(at >= 0 ? at : [self sunSeconds]);
@@ -1674,28 +1687,35 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         gmtime_r(&t, &tm);
         char when[40];
         strftime(when, sizeof when, at >= 0 ? tr("Sun at the QSO: %Y-%m-%d %H:%M UTC").c_str() : tr("Sun now: %H:%M UTC").c_str(), &tm);
-        rows.push_back({7, nil, when});
-        if (_look.dayNight) rows.push_back({0, [NSColor colorWithCalibratedWhite:pal.dark ? 0.3 : 0.45 alpha:1], tr("night (darker)")});
-        if (_look.greyLine) rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (twilight)")});
+        rows.push_back({LegendMark::Heading, nil, when});
+        if (_look.dayNight)
+            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedWhite:pal.dark ? 0.3 : 0.45 alpha:1], tr("night (darker)")});
+        if (_look.greyLine)
+            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (twilight)")});
     }
     if (_look.aurora) {
         const adif::AuroraGrid &g = solar::aurora();
-        rows.push_back({7, nil, g.value.empty() ? tr("Aurora: not fetched yet") : trf("Aurora at {time} UTC (NOAA SWPC)", {{"time", g.forecast.size() >= 16 ? g.forecast.substr(11, 5) : g.forecast}})});
+        rows.push_back({LegendMark::Heading, nil,
+                        g.value.empty()
+                            ? tr("Aurora: not fetched yet")
+                            : trf("Aurora at {time} UTC (NOAA SWPC)", {{"time", g.forecast.size() >= 16 ? g.forecast.substr(11, 5) : g.forecast}})});
         if (!g.value.empty()) {
-            rows.push_back({0, [NSColor colorWithCalibratedRed:0 green:1 blue:0.15 alpha:0.5], tr("aurora: some chance overhead")});
-            rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.25 blue:0.15 alpha:0.7], tr("aurora: likely overhead")});
+            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedRed:0 green:1 blue:0.15 alpha:0.5], tr("aurora: some chance overhead")});
+            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedRed:1 green:0.25 blue:0.15 alpha:0.7], tr("aurora: likely overhead")});
         }
     }
     if (_look.spotHeat && _look[kLayerSpots].show && !_spots.empty())
-        rows.push_back({0, [NSColor colorWithCalibratedRed:1 green:0.55 blue:0 alpha:0.6], tr("spots: heat map (warmer where more)")});
+        rows.push_back(
+            {LegendMark::Swatch, [NSColor colorWithCalibratedRed:1 green:0.55 blue:0 alpha:0.6], tr("spots: heat map (warmer where more)")});
     if (_look.beacons) {
         double now = [[NSDate date] timeIntervalSince1970];
-        rows.push_back({7, nil, tr("NCDXF beacons sending now")});
+        rows.push_back({LegendMark::Heading, nil, tr("NCDXF beacons sending now")});
         for (size_t band = 0; band < adif::kBeaconBands; ++band) {
             if (self.beaconBand >= 0 && (size_t)self.beaconBand != band) continue;
             char m[16];
             snprintf(m, sizeof m, "%.3f", adif::kBeaconMHz[band]);
-            rows.push_back({16, [self bandColor:adif::kBeaconBandNames[band]], std::string(m) + ": " + adif::kBeacons[adif::beaconOn(band, now)].call});
+            rows.push_back({LegendMark::Beacon, [self bandColor:adif::kBeaconBandNames[band]],
+                            std::string(m) + ": " + adif::kBeacons[adif::beaconOn(band, now)].call});
         }
     }
     for (const mapview::MapLayerSpec *l : mapview::layersInLegend()) {  // the layers' own sections, each in its place
@@ -1706,7 +1726,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         if (rows.size() > before) _legendLayers.push_back(l->id);
     }
     if (rows.empty()) return [self legendAt:NSZeroRect];
-    if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty(); })) rows.push_back({8, nil, tr("Click an entry to hide or show it"), "", false, true});
+    if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty(); }))
+        rows.push_back({LegendMark::Text, nil, tr("Click an entry to hide or show it"), "", false, true});
 
     NSDictionary *text = @{NSFontAttributeName : [NSFont systemFontOfSize:11 * _look.textScale],
                            NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:pal.dark ? 1 : 0 alpha:0.9]};
@@ -1717,7 +1738,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     const CGFloat lineH = std::round(16 * _look.textScale), padX = 10, padY = 8, swatch = 20, sectionGap = std::round(7 * _look.textScale);
     const CGFloat textY = std::floor((lineH - [@"Ag" sizeWithAttributes:text].height) / 2);
     auto widthOf = [&](const Entry &e) {
-        return std::ceil([ADIFString(e.text) sizeWithAttributes:e.kind == 7 ? head : e.note ? soft : text].width) + (e.kind == 7 || e.kind == 8 ? 0 : swatch);
+        const bool plain = e.mark == LegendMark::Heading || e.mark == LegendMark::Text;  // no picture before the text
+        return std::ceil([ADIFString(e.text) sizeWithAttributes:e.mark == LegendMark::Heading ? head : e.note ? soft : text].width) +
+               (plain ? 0 : swatch);
     };
     // Each entry's place in the box, from its top left: a column with a gap before each heading, or
     // (across the map) a line for each heading with its entries after it, wrapped at the map's width.
@@ -1735,7 +1758,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (!wide) {
         CGFloat width = 0, top = padY;
         for (size_t i = 0; i < rows.size(); ++i) {
-            if (i > 0 && (rows[i].kind == 7 || rows[i].note)) top += sectionGap;
+            if (i > 0 && (rows[i].mark == LegendMark::Heading || rows[i].note)) top += sectionGap;
             slots[i] = {padX, top, widthOf(rows[i])};
             width = std::max(width, slots[i].w);
             top += lineH;
@@ -1747,10 +1770,10 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         bool open = false;  // something is on this line
         for (size_t i = 0; i < rows.size(); ++i) {
             CGFloat w = widthOf(rows[i]);
-            if (open && (rows[i].kind == 7 || rows[i].note || x + w > room)) top += lineH + 3, x = 0, open = false;
+            if (open && (rows[i].mark == LegendMark::Heading || rows[i].note || x + w > room)) top += lineH + 3, x = 0, open = false;
             slots[i] = {padX + x, top, w};
             widest = std::max(widest, x + w);
-            x += w + (rows[i].kind == 7 ? 8 : 18);
+            x += w + (rows[i].mark == LegendMark::Heading ? 8 : 18);
             open = true;
         }
         boxW = widest + 2 * padX, boxH = top + lineH + padY;
@@ -1781,15 +1804,20 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         if (!e.note) [self speakLegendRow:e at:rowRect];  // the hint under the rest says what VoiceOver's checkboxes say
         [NSGraphicsContext saveGraphicsState];
         if (e.off) CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext, NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.35);
-        if (e.kind == 10 || e.kind == 11 || e.kind == 12) {
-            [self drawParkBadgeAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:e.kind == 12 ? 5.5 : 6.5 color:e.color worked:e.kind != 12
-                        activated:e.kind == 11
+        if (e.mark == LegendMark::ParkHunted || e.mark == LegendMark::ParkActivated || e.mark == LegendMark::ParkNotWorked) {
+            [self drawParkBadgeAt:NSMakePoint(at.x + 6, y + lineH / 2)
+                           radius:e.mark == LegendMark::ParkNotWorked ? 5.5 : 6.5
+                            color:e.color
+                           worked:e.mark != LegendMark::ParkNotWorked
+                        activated:e.mark == LegendMark::ParkActivated
                               lit:NO];
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
-        } else if (e.kind == 13 || e.kind == 14 || e.kind == 15) {
+        } else if (e.mark == LegendMark::Spotter || e.mark == LegendMark::Spot || e.mark == LegendMark::PotaSpot) {
             NSPoint c = NSMakePoint(at.x + 6, y + lineH / 2);
-            if (e.kind == 13) [self drawSpotterAt:c radius:5.5 lit:NO dark:pal.dark faint:_look.spotters == 1];
-            else if (e.kind == 15) [self drawPotaSpotAt:c radius:4.4 color:e.color alpha:1 lit:NO spot:ADIFMapSpot() hovered:NO];
+            if (e.mark == LegendMark::Spotter)
+                [self drawSpotterAt:c radius:5.5 lit:NO dark:pal.dark faint:_look.spotters == 1];
+            else if (e.mark == LegendMark::PotaSpot)
+                [self drawPotaSpotAt:c radius:4.4 color:e.color alpha:1 lit:NO spot:ADIFMapSpot() hovered:NO];
             else {
                 NSBezierPath *dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - 2.5, c.y - 2.5, 5, 5)];
                 NSBezierPath *ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(c.x - 5, c.y - 5, 10, 10)];
@@ -1809,35 +1837,35 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                 }
             }
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
-        } else if (e.kind == 17 || e.kind == 18) {
-            [self drawInHandRingAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:5.5 approximate:e.kind == 18 lit:NO];
+        } else if (e.mark == LegendMark::InHand || e.mark == LegendMark::InHandRough) {
+            [self drawInHandRingAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:5.5 approximate:e.mark == LegendMark::InHandRough lit:NO];
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
-        } else if (e.kind == 7 || e.kind == 8) {
-            [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x, y + textY) withAttributes:e.kind == 7 ? head : e.note ? soft : text];
+        } else if (e.mark == LegendMark::Heading || e.mark == LegendMark::Text) {
+            [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x, y + textY) withAttributes:e.mark == LegendMark::Heading ? head : e.note ? soft : text];
         } else {
             NSPoint c = NSMakePoint(at.x + 6, y + lineH / 2);
             NSBezierPath *m = nil;
-            switch (e.kind) {
-                case 0: m = [NSBezierPath bezierPathWithRect:NSMakeRect(c.x - 5, c.y - 5, 10, 10)]; break;
-                case 1: m = [self marker:0 at:c size:4.5]; break;
-                case 2: m = [self marker:1 at:c size:5]; break;
-                case 3: m = [self marker:2 at:c size:5]; break;
-                case 4: m = [self marker:3 at:c size:6]; break;
-                case 6: m = [self contactMarkerAt:NSMakePoint(c.x, _look.contact == 0 ? c.y - 5 : c.y)]; break;
-                case 16:  // a beacon's mast
+            switch (e.mark) {
+                case LegendMark::Swatch: m = [NSBezierPath bezierPathWithRect:NSMakeRect(c.x - 5, c.y - 5, 10, 10)]; break;
+                case LegendMark::Dot: m = [self marker:0 at:c size:4.5]; break;
+                case LegendMark::Triangle: m = [self marker:1 at:c size:5]; break;
+                case LegendMark::Diamond: m = [self marker:2 at:c size:5]; break;
+                case LegendMark::Star: m = [self marker:3 at:c size:6]; break;
+                case LegendMark::Contact: m = [self contactMarkerAt:NSMakePoint(c.x, _look.contact == 0 ? c.y - 5 : c.y)]; break;
+                case LegendMark::Beacon:  // a beacon's mast
                     m = [NSBezierPath bezierPath];
                     [m moveToPoint:NSMakePoint(c.x, c.y + 5)];
                     [m lineToPoint:NSMakePoint(c.x - 3.5, c.y - 5)];
                     [m lineToPoint:NSMakePoint(c.x + 3.5, c.y - 5)];
                     [m closePath];
                     break;
-                case 9: {
+                case LegendMark::DashedBox: {
                     m = [NSBezierPath bezierPathWithRect:NSMakeRect(c.x - 5, c.y - 5, 10, 10)];
                     CGFloat dash[] = {3, 2};
                     [m setLineDash:dash count:2 phase:0];
                     break;
                 }
-                case 5:
+                case LegendMark::Line:
                     m = [NSBezierPath bezierPath];
                     [m moveToPoint:NSMakePoint(c.x - 6, c.y)];
                     [m lineToPoint:NSMakePoint(c.x + 6, c.y)];
@@ -1849,8 +1877,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                     [m lineToPoint:NSMakePoint(c.x + 6, c.y)];
                     break;
             }
-            if (e.kind == 5 || e.kind == 9 || (e.kind == 6 && _look.contact == 2)) {
-                if (e.kind == 6) m.lineWidth = 1.5;
+            if (e.mark == LegendMark::Line || e.mark == LegendMark::DashedBox || (e.mark == LegendMark::Contact && _look.contact == 2)) {
+                if (e.mark == LegendMark::Contact) m.lineWidth = 1.5;
                 [e.color setStroke];
                 [m stroke];
             } else {
@@ -1879,24 +1907,26 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
             }
             sums.hunted = hunted.size(), sums.activated = activated.size(), sums.counted = true;
         }
-        rows.push_back({7, nil, trf("POTA parks: {hunted} hunted, {activated} activated",
-                                    {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
+        rows.push_back({LegendMark::Heading, nil,
+                        trf("POTA parks: {hunted} hunted, {activated} activated",
+                            {{"hunted", std::to_string(sums.hunted)}, {"activated", std::to_string(sums.activated)}})});
         if (_look[kLayerPota].show) {
-            rows.push_back({10, rgb(pal.worked), tr("hunted (in the map's colours)")});
-            rows.push_back({11, rgb(pal.me), tr("activated by you")});
+            rows.push_back({LegendMark::ParkHunted, rgb(pal.worked), tr("hunted (in the map's colours)")});
+            rows.push_back({LegendMark::ParkActivated, rgb(pal.me), tr("activated by you")});
         }
         if (_look[kLayerPota].overlay)
-            rows.push_back({12, rgb(pal.park), _parkPlacesName.empty() ? tr("not worked") : trf("not worked, in {places}", {{"places", _parkPlacesName}})});
+            rows.push_back({LegendMark::ParkNotWorked, rgb(pal.park),
+                            _parkPlacesName.empty() ? tr("not worked") : trf("not worked, in {places}", {{"places", _parkPlacesName}})});
     }
 }
 
 - (void)spotsLegend:(std::vector<ADIFLegendRow> &)rows {
     const MapPalette &pal = paletteAt(_look.palette);
-    auto spotEntry = [&](int kind, NSColor *color, const std::string &text, const std::string &id) {
-        rows.push_back(switchableRow(kind, color, text, id, _look.legendHidden.count(id) > 0));
+    auto spotEntry = [&](LegendMark mark, NSColor *color, const std::string &text, const std::string &id) {
+        rows.push_back(switchableRow(mark, color, text, id, _look.legendHidden.count(id) > 0));
     };
     if (_look[kLayerSpots].show && (!_spots.empty() || !_legendSpotBands.empty())) {
-        rows.push_back({7, nil, tr("Spots")});
+        rows.push_back({LegendMark::Heading, nil, tr("Spots")});
         // The spots' colours, as Colour by says (their own key: the QSOs' may not show).
         NSColor *grey = [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1];
         switch (_look.colorBy) {
@@ -1906,35 +1936,40 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
                     if (!s.spot.band.empty() && std::find(bands.begin(), bands.end(), s.spot.band) == bands.end()) bands.push_back(s.spot.band);
                 std::sort(bands.begin(), bands.end(), [](const std::string &a, const std::string &b) { return adif::bandOrder(a) < adif::bandOrder(b); });
                 if (bands.size() > 10) bands.resize(10);
-                rows.push_back({14, grey, tr("stations spotted (in their band's colour)")});
-                for (const std::string &b : bands) spotEntry(14, [self bandColor:b], b, "band." + b);
+                rows.push_back({LegendMark::Spot, grey, tr("stations spotted (in their band's colour)")});
+                for (const std::string &b : bands) spotEntry(LegendMark::Spot, [self bandColor:b], b, "band." + b);
                 break;
             }
             case 2:
-                for (int m = 0; m < 3; ++m) rows.push_back({14, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
+                for (int m = 0; m < 3; ++m)
+                    rows.push_back({LegendMark::Spot, rgb(pal.qualitative[(size_t)m % pal.qualitative.size()]), tr(kModeLabels[m])});
                 break;
             case 3:
-            case 4: rows.push_back({14, grey, tr("stations spotted (by your QSOs with them; grey: none)")}); break;
+            case 4:
+                rows.push_back({LegendMark::Spot, grey, tr("stations spotted (by your QSOs with them; grey: none)")});
+                break;
             default:
-                spotEntry(14, rgb(pal.needDxcc), tr("new DXCC"), "need.newdxcc");
-                spotEntry(14, rgb(pal.needBand), tr("new band or mode for its DXCC"), "need.newband");
-                spotEntry(14, rgb(pal.worked), tr("its DXCC worked on the band"), "need.worked");
-                spotEntry(14, rgb(pal.confirmed), tr("its DXCC confirmed on the band"), "need.confirmed");
+                spotEntry(LegendMark::Spot, rgb(pal.needDxcc), tr("new DXCC"), "need.newdxcc");
+                spotEntry(LegendMark::Spot, rgb(pal.needBand), tr("new band or mode for its DXCC"), "need.newband");
+                spotEntry(LegendMark::Spot, rgb(pal.worked), tr("its DXCC worked on the band"), "need.worked");
+                spotEntry(LegendMark::Spot, rgb(pal.confirmed), tr("its DXCC confirmed on the band"), "need.confirmed");
                 break;
         }
         bool potaShown = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return potaSpot(s.spot); });
         if (_look.colorBy == 0) {  // by their park: not hunted, hunted; both while either is hidden, so the legend keeps its rows
             if (potaShown || _look.legendHidden.count("spot.pota.new") || _look.legendHidden.count("spot.pota.hunted")) {
-                spotEntry(15, rgb(pal.potaNew), tr("POTA activators: a park you haven't hunted"), "spot.pota.new");
-                spotEntry(15, rgb(pal.potaHunted), tr("POTA activators: a park you've hunted"), "spot.pota.hunted");
+                spotEntry(LegendMark::PotaSpot, rgb(pal.potaNew), tr("POTA activators: a park you haven't hunted"), "spot.pota.new");
+                spotEntry(LegendMark::PotaSpot, rgb(pal.potaHunted), tr("POTA activators: a park you've hunted"), "spot.pota.hunted");
             }
         } else if (_look.legendHidden.count("spot.pota") || potaShown) {
-            spotEntry(15, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1], tr("POTA activators spotted (at their park)"), "spot.pota");
+            spotEntry(LegendMark::PotaSpot, [NSColor colorWithCalibratedWhite:pal.dark ? 0.85 : 0.35 alpha:1],
+                      tr("POTA activators spotted (at their park)"), "spot.pota");
         }
         // Who hears turns the reports around: the triangle is the station chosen, the markers the stations that heard it.
         bool whoHears = std::any_of(_spots.begin(), _spots.end(), [](const ADIFMapSpot &s) { return s.spot.hearer; });
         if (_look.spotters != 0 && !_spotters.empty())
-            rows.push_back({13, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
+            rows.push_back(
+                {LegendMark::Spotter, nil, whoHears ? tr("the station they heard (the markers heard it)") : tr("stations that heard them")});
     }
 }
 
@@ -1942,12 +1977,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     const MapPalette &pal = paletteAt(_look.palette);
     if ((_look[kLayerIota].show || _look[kLayerIota].overlay) && !ADIFIotaGroups().empty()) {
         NSColor *tint = pal.dark ? rgb(0x4DD0E1) : rgb(0x00838F);
-        rows.push_back({7, nil, tr("IOTA groups")});
+        rows.push_back({LegendMark::Heading, nil, tr("IOTA groups")});
         if (_look[kLayerIota].show) {
-            rows.push_back({0, [tint colorWithAlphaComponent:0.42], tr("confirmed")});
-            rows.push_back({0, [tint colorWithAlphaComponent:0.22], tr("worked")});
+            rows.push_back({LegendMark::Swatch, [tint colorWithAlphaComponent:0.42], tr("confirmed")});
+            rows.push_back({LegendMark::Swatch, [tint colorWithAlphaComponent:0.22], tr("worked")});
         }
-        if (_look[kLayerIota].overlay) rows.push_back({9, [tint colorWithAlphaComponent:0.75], tr("not worked")});
+        if (_look[kLayerIota].overlay) rows.push_back({LegendMark::DashedBox, [tint colorWithAlphaComponent:0.75], tr("not worked")});
     }
 }
 

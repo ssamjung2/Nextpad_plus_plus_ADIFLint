@@ -128,7 +128,7 @@ int layerOf(const ADIFMapHit &h) {
 }
 
 - (void)speakLegendRow:(const ADIFLegendRow &)row at:(NSRect)rect {
-    _legendSpoken.push_back({row.text, rect, row.layer, row.toggle, row.off, row.kind == 7});
+    _legendSpoken.push_back({row.text, rect, row.layer, row.toggle, row.off, row.mark == LegendMark::Heading});
 }
 
 - (NSRect)spokenRowRect:(NSInteger)row {

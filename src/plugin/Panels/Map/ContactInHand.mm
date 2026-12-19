@@ -170,9 +170,9 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
 
 - (void)inHandLegend:(std::vector<ADIFLegendRow> &)rows {
     if (!_newQsoOpen || !_look[kLayerInHand].show) return;
-    rows.push_back({7, nil, tr("New QSO")});
-    rows.push_back({17, nil, tr("the contact you are logging")});
-    rows.push_back({18, nil, tr("about: only its country is known")});
+    rows.push_back({LegendMark::Heading, nil, tr("New QSO")});
+    rows.push_back({LegendMark::InHand, nil, tr("the contact you are logging")});
+    rows.push_back({LegendMark::InHandRough, nil, tr("about: only its country is known")});
 }
 
 - (BOOL)hitInHand:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat {
