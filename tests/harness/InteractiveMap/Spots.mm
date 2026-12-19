@@ -1,11 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's spots: Spothole and PSKReporter from fixtures written at the run's time (their times matter) and a DX cluster
-// on a loopback port; Settings' Spot Sources and a node added; Live, its find, the spots' popover and filters, a spot described, read by
-// VoiceOver (VoiceOver.mm) and used in New QSO, the list of spots, spotters, the feeds' limits, Night Mode, Who hears, Spot when logging
-// and HRDLog.net On Air; then off and on again, Live's Quick Views, offline, Only DX.
+// The Interactive Map's checks on spots: Settings' Spot Sources and a node added; Live, its find, the spots' popover and filters, a
+// spot described, read by VoiceOver (VoiceOver.mm) and used in New QSO; the list of spots, spotters, the feeds' limits, Night Mode,
+// Who hears, Spot when logging and HRDLog.net On Air; then off and on again, Live's Quick Views and presets, the watch list, offline,
+// Only DX.
 //
 // Needs:    Activations' station profiles (New QSO's first row says the station's), and the console as Field Day's checks leave it.
+// Never:    the network: Spothole and PSKReporter answer from fixtures written at the run's time (their times matter), a DX cluster
+//           from a loopback port of the run's own, HRDLog.net and QRZ.com from the lookup fixtures (ADIFLINT_FAKE_LOOKUP_DIR, put back
+//           at the end); the feeds keep the run's clock (ADIFLINT_TEST_SPOTS_CLOCK).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -43,8 +47,6 @@ static NSView *popoverView(NSString *ident) {
 
 #pragma mark - Spots
 
-// Spots: Spothole and PSKReporter from fixtures written now (their times matter), and a DX cluster on a loopback port that sends a login
-// prompt and, once logged in, a spot.
 void spots() {
     long long now = (long long)time(nullptr);
     NSString *spotDir = [tmp stringByAppendingPathComponent:@"spotfeeds"];
@@ -238,7 +240,7 @@ void spots() {
               "for spotting (%s / %s)",
               readOnly, p2.UTF8String, p1.UTF8String);
         {  // Spot Sources' cards moved without a pointer (Settings' rule for a reorderable list), here where their order is kept
-           // already (spotsOrder), so that ADIFLint.ini is as before: the order left as it was.
+           // already (spotsOrder), so that ADIFLint.ini ends as it began: the order left as it was.
             std::string said, off = cardMovesUnlike(setw, cards, @"source.title", [&] { return iniValue("spotsOrder"); }, &said);
             CHECK(off.empty(), "Spot Sources' cards moved without a pointer: %s (not:%s)", said.c_str(), off.empty() ? " none" : off.c_str());
         }
@@ -268,7 +270,8 @@ void spots() {
             NSPoint panelWas = panelClip.bounds.origin;
             auto mouse = [&](NSEventType type, NSPoint p) {
                 return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                                      windowNumber:pw.windowNumber context:nil eventNumber:0 clickCount:1 pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+                                      windowNumber:pw.windowNumber context:nil eventNumber:0 clickCount:1
+                                          pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
             };
             NSRect t = [title convertRect:title.bounds toView:nil];
             NSPoint p = NSMakePoint(NSMidX(t), NSMidY(t));
@@ -339,7 +342,7 @@ void spots() {
         [find sendAction:find.action to:find.target];
         pump(0.2);
         bool grid8 = [[foundMap valueForKey:@"hasFound"] boolValue] && [[foundMap valueForKey:@"zoom"] doubleValue] > before * 100;
-                            find.stringValue = @"1A0KM";
+        find.stringValue = @"1A0KM";
         [find sendAction:find.action to:find.target];
         pump(0.6);
         NSTextField *hover = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.hover");
@@ -347,7 +350,8 @@ void spots() {
         if (SEL clear = NSSelectorFromString(@"clearFound"); [foundMap respondsToSelector:clear])  // returns nothing: called as such
             ((void (*)(id, SEL))[foundMap methodForSelector:clear])(foundMap, clear);
         find.stringValue = @"";
-        CHECK(foundMap && gridMarked && grid8 && callMarked, "Live's find: FN31 zoomed to and outlined (%d), FN31PR61 closer (%d); 1A0KM placed and marked (%d) (%s)", gridMarked, grid8,
+        CHECK(foundMap && gridMarked && grid8 && callMarked,
+              "Live's find: FN31 zoomed to and outlined (%d), FN31PR61 closer (%d); 1A0KM placed and marked (%d) (%s)", gridMarked, grid8,
               callMarked, hover.stringValue.UTF8String);
     }
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
@@ -407,11 +411,12 @@ void spots() {
         std::string info = ((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String;
         size_t last = 0, found = 0;
         bool inOrder = true;
-        for (const char *label : {"Frequency: ", "Mode: ", "Band: ", "For this log: ", "Reference: ", "Name: ", "Spotted: ", "Comment: ", "Signal report: ",
-                                  "Distance: ", "In this log: ", "Grid: ", "Country: ", "Position: ", "Source: ", "Heard by: "})
+        for (const char *label : {"Frequency: ", "Mode: ", "Band: ", "For this log: ", "Reference: ", "Name: ", "Spotted: ", "Comment: ",
+                                  "Signal report: ", "Distance: ", "In this log: ", "Grid: ", "Country: ", "Position: ", "Source: ", "Heard by: "})
             if (size_t at = info.find(std::string("\n") + label); at != std::string::npos) inOrder &= at > last, last = at, ++found;
         CHECK(inOrder && found >= 8 && info.find("\nFrequency: ") < info.find("\nSpotted: ") && info.find("\nDistance: ") < info.find("\nSource: "),
-              "the spot's information in operating order: %s", [@(info.c_str()) stringByReplacingOccurrencesOfString:@"\n" withString:@" | "].UTF8String);
+              "the spot's information in operating order: %s",
+              [@(info.c_str()) stringByReplacingOccurrencesOfString:@"\n" withString:@" | "].UTF8String);
     }
     {  // Under the pointer, its ring turns: two long dashes, as large as the spot's own ring; away from it, gone
         [mapView mouseMoved:mouse(NSEventTypeMouseMoved, berlin, 0)];
@@ -432,7 +437,7 @@ void spots() {
               "a spot under the pointer: its own ring in two long dashes, turning (%d %d %d %d); away, gone", shown, turning, dashed, own);
     }
     if (mapw) snapshot(mapw, "map-spots");
-    // The list beside the map, of spots: each station spotted in view, with its frequency, mode and age;
+    // The list under the map, of spots: each station spotted in view, with its frequency, mode and age;
     // a row chooses the spot as a click on it does.
     {
         NSSegmentedControl *kind = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
@@ -490,8 +495,8 @@ void spots() {
                   "the legend: POTA activators by their park (%s)", all.UTF8String);
             SEL drawnSel = NSSelectorFromString(@"legendLayersForTests");  // the layers whose rows it drew, the spots' among them
             NSString *drawn = [mapView respondsToSelector:drawnSel] ? ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, drawnSel) : @"";
-            CHECK([[drawn componentsSeparatedByString:@" "] containsObject:@"spots"], "the legend: the spots' section, from the Spots layer's entry (%s)",
-                  drawn.UTF8String);
+            CHECK([[drawn componentsSeparatedByString:@" "] containsObject:@"spots"],
+                  "the legend: the spots' section, from the Spots layer's entry (%s)", drawn.UTF8String);
         }
         pick(colour, @"Colour by band");
         [kind sendAction:kind.action to:kind.target];
@@ -516,7 +521,7 @@ void spots() {
                   "a spot at its country's centre: a rough distance (%s), one with a good place not (%s)",
                   ja >= 0 ? cell(rowsTable, ja, @"distance").UTF8String : "", cell(rowsTable, sm, @"distance").UTF8String);
         }
-        // The status bar: the contact (the station's DXCC entity's bands and modes, and your QSOs with the call), and
+        // The selected panel: the contact (the station's DXCC entity's bands and modes, and your QSOs with the call), and
         // the situation (today, the spots most wanted as links, the bands on the air, the sun at home).
         [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(12.43, 41.9), 0)];
         NSTextField *slots = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.slots");
@@ -579,7 +584,7 @@ void spots() {
           "the spot in New QSO, with no program rows for a plain DX spot");
     if (qwSpot) {
         qsoControl(qwSpot, @"CALL").stringValue = @"";
-        [findButton(panelView(qwSpot), @"Close") performClick:nil];  // docked (the console open): its frame closed
+        [findButton(panelView(qwSpot), @"Close") performClick:nil];  // in the console (it is open): its frame closed
     }
 
     // Spots... and Refresh sit in the Markers row; Refresh works while spots show.
@@ -618,7 +623,8 @@ void spots() {
     box = infoText();
     CHECK(box.find("JA1XYZ\nFrequency: 14025 kHz\nMode: CW\nBand: 20m\nSpotted: ") == 0 &&
               box.find("Source: Spothole (RBN)") != std::string::npos && box.find("Location:") == std::string::npos &&
-              box.find("Signal report: +20 dB") != std::string::npos && box.find("Position: 35.60\u00B0 N, 139.70\u00B0 E (from the spot)") != std::string::npos &&
+              box.find("Signal report: +20 dB") != std::string::npos &&
+              box.find("Position: 35.60\u00B0 N, 139.70\u00B0 E (from the spot)") != std::string::npos &&
               box.find("Distance: ") != std::string::npos && box.find("In this log: not in this log") != std::string::npos &&
               box.find("Comment: CW 20 dB 25 WPM CQ") != std::string::npos && box.find("Heard by: W3LPL-#   +20 dB") != std::string::npos,
           "a spot's information box: %s", box.c_str());
@@ -639,8 +645,8 @@ void spots() {
               count(req, "PSKREPORTER ") == 1,
           "Refresh keeps to the feeds' limits: %s", refreshed.UTF8String);
     // Map Display → Spots: spotters hidden take their markers away; label details are kept.
-    CHECK(mapDisplayPick(@"spotters", @"Hidden") && mapDisplaySet(@"spotfreq", true) && mapDisplaySet(@"spotfade", false) && mapDisplayControl(@"spotmode") &&
-              mapDisplayControl(@"spotage") && mapDisplayControl(@"spotsnr"),
+    CHECK(mapDisplayPick(@"spotters", @"Hidden") && mapDisplaySet(@"spotfreq", true) && mapDisplaySet(@"spotfade", false) &&
+              mapDisplayControl(@"spotmode") && mapDisplayControl(@"spotage") && mapDisplayControl(@"spotsnr"),
           "Style Options has Spots: spotters, the label's details, fading");
     [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, skimmer, 1)];
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, skimmer, 1)];
@@ -820,7 +826,7 @@ void spots() {
             [cm setContentSize:NSMakeSize(560, 380)];
             [panelView(cm) display];
             snapshot(cm, "contact-map-spot");
-            std::function<void(NSMenu *)> hide = [&](NSMenu *m) {  // hidden again from the Panels menu: docked, its frame closes
+            std::function<void(NSMenu *)> hide = [&](NSMenu *m) {  // hidden again from the Panels menu: in the console, its frame closes
                 for (NSMenuItem *mi in m.itemArray) {
                     if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.contactmap"]) [m performActionForItemAtIndex:[m indexOfItem:mi]];
                     else if (mi.submenu) hide(mi.submenu);
@@ -882,7 +888,9 @@ void spots() {
     NSButton *spotHrdlog = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.hrdlog");
     NSButton *spotOhc = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.openhamclock");
     NSString *fakeLog = [@(getenv("ADIFLINT_FAKE_LOOKUP_DIR")) stringByAppendingPathComponent:@"uploads.log"];
-    auto sentLog = [&] { return std::string(([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String); };
+    auto sentLog = [&] {
+        return std::string(([NSString stringWithContentsOfFile:fakeLog encoding:NSUTF8StringEncoding error:nil] ?: @"").UTF8String);
+    };
     CHECK(spotHrdlog && !spotHrdlog.hiddenOrHasHiddenAncestor && spotOhc && !spotOhc.hiddenOrHasHiddenAncestor &&
               [spotOhc.toolTip containsString:@"grid (GRIDSQUARE)"],
           "the account boxes show with their accounts: HRDLog.net On Air, and OpenHamClock (it needs the grid: %s)",
@@ -897,13 +905,12 @@ void spots() {
               sentLog().find("HRDLOG ONAIR") != std::string::npos && sentLog().find("Code=") == std::string::npos,
           "On Air: the frequency in Hz and the mode sent, never the upload code in the log (%s)", spotLine.stringValue.UTF8String);
     setBox(spotHrdlog, false);
-    [findButton(panelView(qwLog), @"Close") performClick:nil];  // docked (the console open): its frame closed
+    [findButton(panelView(qwLog), @"Close") performClick:nil];  // in the console (it is open): its frame closed
 }
 
 #pragma mark - Off and on again, Quick Views, offline, Only DX
 
 void spotsAgain() {
-
     // Off and on again: PSKReporter isn't asked again within five minutes; the cluster closes and reconnects.
     setBox(mapBox(@"show", @"spots"), false);
     waitUntil(^bool { return clientClosed; });  // clientClosed: set by the cluster's handler
@@ -936,7 +943,7 @@ void spotsAgain() {
         };
         listKind.selectedSegment = 3;  // the spots' list
         [listKind sendAction:listKind.action to:listKind.target];
-        {  // Live's toolbar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
+        {  // Live's filter bar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
             NSPopUpButton *dxccMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.dxccneed");
             NSPopUpButton *potaMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
             [dxccMenu selectItemWithTitle:@"New band"];
@@ -945,7 +952,8 @@ void spotsAgain() {
             queuedAfter(0.25);  // the list follows a sixth of a second later
             bool newBand = views.selectedRow == 3 && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1;
             std::string nbRows = std::to_string((long)views.selectedRow) + ":";
-            for (NSInteger r = 0; r < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++r) nbRows += std::string(" ") + cell(rowsTable, r, @"call").UTF8String;
+            for (NSInteger r = 0; r < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++r)
+                nbRows += std::string(" ") + cell(rowsTable, r, @"call").UTF8String;
             [dxccMenu selectItemAtIndex:0];
             [dxccMenu sendAction:dxccMenu.action to:dxccMenu.target];
             [potaMenu selectItemWithTitle:@"POTA only"];
@@ -960,9 +968,10 @@ void spotsAgain() {
             queuedAfter(0.25);
             CHECK(!dxccMenu.hidden && newBand && potaOnly && [clearTitle isEqualToString:@"Clear (1)"] && views.selectedRow == 0 &&
                       [rowsTable.dataSource numberOfRowsInTableView:rowsTable] > 1,
-                  "Live's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly, clearTitle.UTF8String);
+                  "Live's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly,
+                  clearTitle.UTF8String);
         }
-        {  // Live's toolbar: when the feeds last brought spots; how new and from which source.
+        {  // Live's filters: how new and from which source; the status bar says when the feeds last brought spots.
             NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age");
             NSPopUpButton *source = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.source");
             NSString *scopeNow = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue;
@@ -999,14 +1008,15 @@ void spotsAgain() {
               cell(rowsTable, 0, @"need").UTF8String);
         // The selected panel's facts for the spot, and the row's own menu.
         [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
+        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                        object:rowsTable]];
         NSMutableArray *factLabels = [NSMutableArray array];
         collect(viewWithIdentifier(mapw.contentView, @"map.chosen.facts"), NSTextField.class, factLabels);
         NSMutableArray *factTexts = [NSMutableArray array];
         for (NSTextField *f in factLabels) [factTexts addObject:f.stringValue];
         NSString *facts = [factTexts componentsJoinedByString:@"|"];
-        CHECK([facts containsString:@"Frequency|7.010 MHz (40m)"] && [facts containsString:@"Spotter|IK0XYZ"] && [facts containsString:@"Grid|Unavailable"] &&
-                  [facts containsString:@"Name|not in your log"],
+        CHECK([facts containsString:@"Frequency|7.010 MHz (40m)"] && [facts containsString:@"Spotter|IK0XYZ"] &&
+                  [facts containsString:@"Grid|Unavailable"] && [facts containsString:@"Name|not in your log"],
               "the spot's facts: %s", facts.UTF8String);
         // With QRZ.com as New QSO's Look up, the name of a call not in the log is asked of it, once.
         {
@@ -1019,10 +1029,12 @@ void spotsAgain() {
                 NSMutableArray *labels = [NSMutableArray array];
                 collect(viewWithIdentifier(mapw.contentView, @"map.chosen.facts"), NSTextField.class, labels);
                 for (NSUInteger i = 0; i + 1 < labels.count; ++i)
-                    if ([((NSTextField *)labels[i]).stringValue isEqualToString:@"Name"]) return ((NSTextField *)labels[i + 1]).stringValue.UTF8String;
+                    if ([((NSTextField *)labels[i]).stringValue isEqualToString:@"Name"])
+                        return ((NSTextField *)labels[i + 1]).stringValue.UTF8String;
                 return "(none)";
             };
-            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
+            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                            object:rowsTable]];
             std::string first = nameFact();
             waitUntil([&] { return nameFact().find("asking") == std::string::npos; });
             CHECK(lookupPop && (first == "asking QRZ.com…" || first == "not in your log or QRZ.com") &&
@@ -1057,7 +1069,8 @@ void spotsAgain() {
             if ([[bellMenu itemAtIndex:k].title hasPrefix:@"1A0KM  7.010"]) bellSpot = k;
         CHECK(bellMenu.numberOfItems > 2 && [[bellMenu itemAtIndex:0].title isEqualToString:@"1 watched station spotted"] && bellSpot == 1 &&
                   [[bellMenu itemAtIndex:bellMenu.numberOfItems - 1].title isEqualToString:@"Edit Watch List…"],
-              "the bell's menu: %s, %s", [bellMenu itemAtIndex:0].title.UTF8String, bellMenu.numberOfItems > 1 ? [bellMenu itemAtIndex:1].title.UTF8String : "");
+              "the bell's menu: %s, %s", [bellMenu itemAtIndex:0].title.UTF8String,
+              bellMenu.numberOfItems > 1 ? [bellMenu itemAtIndex:1].title.UTF8String : "");
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];  // All spots: the watched one first, best opportunity
         pump(0.2);
         CHECK([cell(rowsTable, 0, @"call") isEqualToString:@"1A0KM"], "the watched station first among all the spots (%s)",
@@ -1085,13 +1098,14 @@ void spotsAgain() {
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];  // New band again, for the picture
         pump(0.2);
         [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
+        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                        object:rowsTable]];
         {  // The path from your station to the chosen spot: dashed in the accent colour, its distance and bearing in a tag
            // at its middle (EN52WA to the SMOM's centre, over the Atlantic); none with nothing chosen.
             [findButton(mapw.contentView, @"World") performClick:nil];
             double la1 = 42.0 * M_PI / 180, lo1 = -89.0 * M_PI / 180, la2 = 41.9 * M_PI / 180, lo2 = 12.4 * M_PI / 180;
-            double x = std::cos(la1) * std::cos(lo1) + std::cos(la2) * std::cos(lo2), y = std::cos(la1) * std::sin(lo1) + std::cos(la2) * std::sin(lo2),
-                   z = std::sin(la1) + std::sin(la2);
+            double x = std::cos(la1) * std::cos(lo1) + std::cos(la2) * std::cos(lo2),
+                   y = std::cos(la1) * std::sin(lo1) + std::cos(la2) * std::sin(lo2), z = std::sin(la1) + std::sin(la2);
             NSPoint mid = pointFor(std::atan2(y, x) * 180 / M_PI, std::atan2(z, std::hypot(x, y)) * 180 / M_PI);
             NSColor *accent = [NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
             (void)accent;
@@ -1129,9 +1143,10 @@ void spotsAgain() {
             NSString *entityRow = dxRow >= 0 ? cell(rowsTable, dxRow, @"entity") : @"";
             NSString *stillChosen = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue;
             NSString *details = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.details")).stringValue;
-            CHECK(firstWhy && [tip containsString:@"DXCC"] && listKind.selectedSegment == 6 && [entityRow isEqualToString:@"Sov Mil Order of Malta"] &&
-                      [stillChosen hasPrefix:@"1A0KM"] && shown(@"map.details.section") && [details containsString:@"Heard by"] &&
-                      [details containsString:@"IK0XYZ"] && [details containsString:@"DXCC 246"],
+            CHECK(firstWhy && [tip containsString:@"DXCC"] && listKind.selectedSegment == 6 &&
+                      [entityRow isEqualToString:@"Sov Mil Order of Malta"] && [stillChosen hasPrefix:@"1A0KM"] &&
+                      shown(@"map.details.section") && [details containsString:@"Heard by"] && [details containsString:@"IK0XYZ"] &&
+                      [details containsString:@"DXCC 246"],
                   "the reason's arrow: the DXCC list at %s, %s still chosen; details: %s", entityRow.UTF8String, stillChosen.UTF8String,
                   [details stringByReplacingOccurrencesOfString:@"\n" withString:@" | "].UTF8String);
             listKind.selectedSegment = 3;
@@ -1166,8 +1181,8 @@ void spotsAgain() {
             NSRect inView = legend;
             CHECK(before && hid && listed() && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == rowsBefore &&
                       NSMaxX(inView) > NSMaxX(mapView.bounds) - 20 && NSMaxY(inView) > NSMaxY(mapView.bounds) - 20,
-                  "the legend at the top right; its new-band entry hides 1A0KM, and shows it again (%d %d %d; %s in %s; %ld rows, was %ld)", before, hid,
-                  listed(), NSStringFromRect(inView).UTF8String, NSStringFromRect(mapView.bounds).UTF8String,
+                  "the legend at the top right; its new-band entry hides 1A0KM, and shows it again (%d %d %d; %s in %s; %ld rows, was %ld)",
+                  before, hid, listed(), NSStringFromRect(inView).UTF8String, NSStringFromRect(mapView.bounds).UTF8String,
                   (long)[rowsTable.dataSource numberOfRowsInTableView:rowsTable], (long)rowsBefore);
             // Its entries as VoiceOver actions: Hide IOTA, then Show IOTA puts it back.
             auto legendAction = [&](NSString *name) -> NSAccessibilityCustomAction * {
@@ -1192,7 +1207,8 @@ void spotsAgain() {
                     [mapView display];
                 }
             }
-            CHECK(actions.count >= 4 && hideNewDxcc && showIota, "the legend's entries are VoiceOver actions too (%lu)", (unsigned long)actions.count);
+            CHECK(actions.count >= 4 && hideNewDxcc && showIota, "the legend's entries are VoiceOver actions too (%lu)",
+                  (unsigned long)actions.count);
         }
         {  // The keyboard: ⌥⌘] the next row (chosen on the map), ] with the map focused the same; ⌘D watch it and again stop;
            // ⌘F the search.
@@ -1224,8 +1240,8 @@ void spotsAgain() {
             bool findFocused = [focus isKindOfClass:NSTextView.class] && [((NSTextView *)focus).delegate isKindOfClass:NSSearchField.class];
             CHECK(took && first == 0 && [chosenTitle hasPrefix:firstCall] && second == 1 && [watching isEqualToString:@"Watching"] &&
                       [watchNow.title isEqualToString:@"Watch"] && findFocused,
-                  "the keyboard: ⌥⌘] chose %s (%s), ] the next (%ld); ⌘D %s and back; ⌘F the search (%d)", firstCall.UTF8String, chosenTitle.UTF8String,
-                  (long)second, watching.UTF8String, findFocused);
+                  "the keyboard: ⌥⌘] chose %s (%s), ] the next (%ld); ⌘D %s and back; ⌘F the search (%d)", firstCall.UTF8String,
+                  chosenTitle.UTF8String, (long)second, watching.UTF8String, findFocused);
             [mapw makeFirstResponder:mapView];
         }
         // All spots again: Sort by nearest puts K9TST (90 km) first; Recent spots: the newest, a link to each.
@@ -1280,11 +1296,13 @@ void spotsAgain() {
                 NSPopUpButton *programs = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
                 [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
                 std::string cleared = listedCalls();
-                CHECK(cleared == "K9ABC" && ![programs itemAtIndex:0].enabled && ![programs itemAtIndex:3].enabled && [programs itemAtIndex:1].enabled,
+                CHECK(cleared == "K9ABC" && ![programs itemAtIndex:0].enabled && ![programs itemAtIndex:3].enabled &&
+                          [programs itemAtIndex:1].enabled,
                       "POTA: Clear keeps its activators only (%s); Any program and Plain DX only not offered", cleared.c_str());
             }
             toWorkflow(1);
-            CHECK(wf.segmentCount == 4 && dxView && dxChase == "1A0KM" && potaView && pota == "K9ABC" && views.selectedRow == 0 && isOn(@"show", @"countries"),
+            CHECK(wf.segmentCount == 4 && dxView && dxChase == "1A0KM" && potaView && pota == "K9ABC" && views.selectedRow == 0 &&
+                      isOn(@"show", @"countries"),
                   "DX Chase lists %s (Needed on its band, plain DX), POTA lists %s (the activators), Live as it was", dxChase.c_str(), pota.c_str());
         }
         setBox(mapBox(@"labels", @"spots"), true);

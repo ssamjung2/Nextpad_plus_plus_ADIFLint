@@ -1,11 +1,11 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The unopened Map's checks (ADIFLINT_TEST_UNOPENED_MAP, the test host_harness_unopened_map): what the other panels ask of the
-// Map's spots (Services/Opportunities) before the Interactive Map has opened, in the Chasing style saved before the plugin started:
-// each answers as a Map with no spots, and the Map is never made.
+// The Interactive Map's checks with the Map never opened: what the other panels ask of the Map's spots (Services/Opportunities) in
+// the Chasing style saved before the plugin started, each answered as a Map with no spots, the Map never made; Settings' Map Display
+// before the Map; and keys earlier versions stored, read as they should be.
 //
-// Modes:    the unopened mode only, its ini seeded first (seedIni: Chasing, mapStyleGroupsOpen, Operating Aids' old Minimal, the
-//           spotters hidden as mapSpotters said before Faint grey, an old layoutPreset past the standard layouts).
+// Modes:    the unopened mode alone (ADIFLINT_TEST_UNOPENED_MAP, the test host_harness_unopened_map), its ini seeded first (seedIni).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -13,20 +13,17 @@
 namespace interactivemap {
 
 void seedIni() {  // its checks: the Chasing style saved before the plugin reads its settings
-    // and the open cards Map Appearance remembered (mapStyleGroupsOpen: reserved since Map Display's groups are always open),
-    // Operating Aids' layout from before the guide's three (Minimal: read as the list, the line kept until another is chosen), and
-    // the spotters hidden, as mapSpotters said (0) before mapSpotterStyle: Spotters' choice never made, read from it; and the console's
-    // layout as the settings before arrangements named it, an index past the nine standard layouts it had then (a hand-edited file)
+    // and keys earlier versions stored: Map Appearance's open cards (mapStyleGroupsOpen, kept by 1.10.0 and earlier; no code reads
+    // it, as Map Display's groups are always open); Operating Aids' layout from before the list, cards and status display (minimal:
+    // read as the list, the line kept until another is chosen); the spotters hidden, as mapSpotters (the key versions before 1.4.0
+    // stored) said (0): Spotters' choice never made, read from it; and the console's layout as 1.7 and earlier kept it (layoutPreset),
+    // an index past the nine standard layouts they had (a hand-edited file)
     NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\nlayoutPreset=10\n";
     [ini writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 #pragma mark - Unopened
 
-// Unopened-Map checks (ADIFLINT_TEST_UNOPENED_MAP, the test host_harness_unopened_map): what the other panels ask of the
-// Map's spots (Services/Opportunities) before the Interactive Map has opened, in the Chasing style saved before the plugin
-// started. The Map makes its view when it first opens; until then each answers as a Map with no spots. No other checks
-// run, and the Map never opens.
 void unopened() {
     H.doc = demoLog();
     H.path = std::string(tmp.UTF8String) + "/sample.adi";
@@ -49,7 +46,7 @@ void unopened() {
     };
     CHECK(!mapMade(), "Unopened Map: the Interactive Map not made at the start");
 
-    // The console's layout from before arrangements, an index past the standard layouts (layoutPreset=10): Console Layout Options
+    // The console's layout as 1.7 and earlier kept it, an index past the standard layouts (layoutPreset=10): Console Layout Options
     // ticks the layout whose panels it ticks, the last standard one (Map + Log), not the operating layout at that index (DX Chasing).
     {
         NSMenu *options = nil;
@@ -131,7 +128,7 @@ void unopened() {
     pump(0.3);
     CHECK(onAid && rowsSaid() == typed && !mapMade(), "Unopened Map: Next chooses nothing, the Aids as they were, the Map not opened (%s)",
           rowsSaid().c_str());
-    {  // The layout seeded from before the guide's three (aidsLayout=minimal): the Aids as the list, Prompt Style's List ticked; the
+    {  // The layout seeded from before the three layouts (aidsLayout=minimal): the Aids as the list, Prompt Style's List ticked; the
        // line kept as it was
         NSMenu *look = nil;
         for (NSMenuItem *mi in aidsView.menu.itemArray)
@@ -187,7 +184,7 @@ void unopened() {
     [palette selectItemWithTitle:@"Standard"];
     [palette sendAction:palette.action to:palette.target];
     // Spotters never chosen: as mapSpotters says, read when the popup shows, as the Map reads it as it draws: Hidden, as seeded.
-    // Reset to Defaults takes mapSpotters away too: the page, not made again, shows Markers, what the Map would draw now. And the
+    // Reset to Defaults takes mapSpotters away too: the page, not made again, shows Markers, what the Map would then draw. And the
     // Map's toolbar arrangement AppKit kept (here host_harness's defaults), with no Map to hold it, goes.
     NSPopUpButton *spotters = (NSPopUpButton *)viewWithIdentifier(display, @"settings.mapdisplay.spotters");
     std::string seeded = spotters.titleOfSelectedItem.UTF8String ?: "none";
@@ -205,11 +202,10 @@ void unopened() {
           seeded.c_str(), afterReset.c_str());
     [NSUserDefaults.standardUserDefaults removeObjectForKey:toolbarKey];
     doneWithSettings();
-    // The cards' old memory, seeded before the plugin started, kept as it was: reserved, never read or written (the groups are
+    // mapStyleGroupsOpen, seeded before the plugin started, kept as it was: no code reads or writes it (Map Display's groups are
     // always open).
     CHECK(mapDisplayGroupsOpen(tmp) == "colours,sun",
           "Unopened Map: Map Display visited, a palette chosen and put back: mapStyleGroupsOpen as seeded (%s)", mapDisplayGroupsOpen(tmp).c_str());
-
 }
 
 }  // namespace interactivemap

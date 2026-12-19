@@ -1,20 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h): each a view of its own, drawn only when what
-// it shows changes. Hover draws hover's layer and no map layer; a change draws the layers that show it and no other (Map Detail's
-// regions the layers that draw its paths, the ground too); a hidden layer keeps no picture; the legend and the scale bar (the chrome) stay where they are while a gesture moves the
-// map under them, and are where they were after; a pan within the margin shows the land the map draws there, not the ocean alone (the
-// ground, only a margin with the terrain off, hidden); after each change the screen shows what drawing every layer again shows (no
-// layer left stale), read from the window server's own picture of the window; the band counts, the parks' filter and park places
-// set again unchanged draw nothing. By Night the layers are the day's, drawn as by day for the screen and recoloured by the filters on
-// the picture's frame, hover's and the chrome's views: a drag's step and hover recolour nothing on the CPU; the filters follow the
-// palette. Night Mode reddens the Map window's title bar and toolbar as it does its content (UI/Night.mm), read from the window
-// server's picture of the title bar.
+// The Interactive Map's checks on its picture as layers (Panels/Map/MapPicture.mm, MapLayerTable.h), each a view drawn only when
+// what it shows changes: the views' order; what hover and each change draw; the chrome (the legend and the scale bar) still during a
+// gesture; a hidden layer keeping no store; a pan within the margin; no layer left stale; values set again unchanged; Copy Map's
+// picture; Night's layers, filters and light edges; Night Mode over the Map window's title bar and toolbar.
 //
-// Needs:    the Map open (after gestures).
+// Needs:    the Map as gestures() leaves it.
 // Leaves:   the document, the boxes, the palette, the projection and the view as they were.
-// Reads:    the Map's signposts through its timing hook (Panels/Map/MapSignposts.h: each layer's "layer.NAME" counted); the window's
-//           picture from the window server (CGWindowListCreateImage of this process's own window, looked up at run time).
+// Reads:    the Map's signposts through its timing hook (Panels/Map/MapSignposts.h: each "layer.NAME" counted); the window server's
+//           picture of this process's own window (CGWindowListCreateImage, looked up at run time); Copy Map from the run's own
+//           pasteboard (gClipboard).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -81,8 +77,8 @@ size_t pixelsPast(NSData *a, NSData *b, int levels, size_t *bytes) {
 
 // After a change, the screen as every layer drawn again would show it: the layers held are none of them stale. When it isn't, each
 // layer drawn again alone, in order, says which held a stale picture: the screen changed when it was drawn, by more than the window
-// server's own rounding of a translucent layer over others (a level or two in a few samples: a merged tree's run once saw the chrome
-// 2 to 6 bytes apart after every change, a stale layer's picture differs by far more).
+// server's own rounding of a translucent layer over others (a level or two in a few samples: the chrome can read 2 to 6 bytes apart
+// after any change; a stale layer's picture differs by far more).
 std::string heldIsWhole() {
     settle();
     NSData *held = mapShown();
@@ -97,8 +93,8 @@ std::string heldIsWhole() {
         NSData *now = mapShown();
         size_t bytes = 0, pixels = pixelsPast(held, now, 2, &bytes);
         if (pixels)
-            stale += (stale.empty() ? "" : ", ") + std::string(l) + " (" + std::to_string(pixels) + " pixels past 2 levels, " + std::to_string(bytes) +
-                     " bytes)";
+            stale += (stale.empty() ? "" : ", ") + std::string(l) + " (" + std::to_string(pixels) + " pixels past 2 levels, " +
+                     std::to_string(bytes) + " bytes)";
         held = now;
     }
     return stale.empty() ? "" : "stale: " + stale;
@@ -150,8 +146,8 @@ struct DisplayAwake {
         auto create = (int (*)(CFStringRef, uint32_t, CFStringRef, uint32_t *))dlsym(RTLD_DEFAULT, "IOPMAssertionCreateWithName");
         if (declare) declare(CFSTR("ADIF Lint's harness reads the window server's picture"), 0 /* kIOPMUserActiveLocal */, &activity);
         if (create)
-            create(CFSTR("PreventUserIdleDisplaySleep"), 255 /* kIOPMAssertionLevelOn */, CFSTR("ADIF Lint's harness reads the window server's picture"),
-                   &awake);
+            create(CFSTR("PreventUserIdleDisplaySleep"), 255 /* kIOPMAssertionLevelOn */,
+                   CFSTR("ADIF Lint's harness reads the window server's picture"), &awake);
     }
     ~DisplayAwake() {
         auto release = (int (*)(uint32_t))dlsym(RTLD_DEFAULT, "IOPMAssertionRelease");
@@ -203,7 +199,7 @@ TitleBarSays titleBarShown(NSWindow *w) {
 
 }  // namespace
 
-#pragma mark - The picture's layers
+#pragma mark - The layers of the picture
 
 void pictureLayers() {
     DisplayAwake awake;
@@ -384,7 +380,7 @@ void pictureLayers() {
         east();
     }
     {  // A hidden layer keeps no picture: its backing store let go when it is hidden (the selection's, drawn when a square was chosen,
-       // hidden by Escape before; each other layer hidden), drawn again when it shows.
+       // hidden by Escape above; each other layer hidden), drawn again when it shows.
         settle();
         NSString *stores = ((NSString * (*)(id, SEL)) objc_msgSend)(mapView, NSSelectorFromString(@"pictureStoresForTests"));
         int hidden = 0, kept = 0;
@@ -491,8 +487,8 @@ void pictureLayers() {
             ((void (*)(id, SEL, const adif::MapFilter &, BOOL))objc_msgSend)(mapView, NSSelectorFromString(@"setParkFilter:on:"), f, NO);
         };
         auto setPlaces = [](const adif::ParkPlaces &p, const std::string &name) {
-            ((void (*)(id, SEL, const adif::ParkPlaces &, const std::string &))objc_msgSend)(mapView, NSSelectorFromString(@"setParkPlaces:named:"), p,
-                                                                                            name);
+            ((void (*)(id, SEL, const adif::ParkPlaces &, const std::string &))objc_msgSend)(mapView,
+                                                                                            NSSelectorFromString(@"setParkPlaces:named:"), p, name);
         };
         auto drawsAfter = [&](const std::function<void()> &set) {
             settle();
@@ -699,7 +695,7 @@ void pictureLayers() {
     settle();
 
     // Night Mode: the Map's own window red on black in its title bar and toolbar as in its content, one filter's behaviour for the
-    // whole window; by day again, the title bar as it was.
+    // whole window (UI/Night.mm); by day again, the title bar as it was. Read from the window server's picture of the title bar.
     [mapw makeKeyAndOrderFront:nil];
     pump(0.5);
     TitleBarSays day = titleBarShown(mapw);

@@ -1,12 +1,15 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's panes: the sidebar, the list and the selected panel, each hidden and shown (the map to the window's edges),
-// sliding unless Reduce Motion is on, dragged (the map keeping its least, the sidebar giving way) and kept; the Map at its smallest,
-// the header and the panes fitting, nothing overlapping or off the window; the panes in each layout's console frame and back, their
-// sizes kept.
+// The Interactive Map's checks on its panes and what they hold: the sidebar, the list and the selected panel hidden and shown (the
+// map to the window's edges), sliding unless Reduce Motion is on, dragged and kept; More's Focus Map, Copy Map and Save View...;
+// History's Quick Views, the Awards and Situation cards; the filters and the status bar; Center and the Home view; Map Display's
+// reference layers, text size and hatching; a layer's menu; the Map at its smallest; the panes in each layout's console frame and back.
 //
-// Reduce Motion: stood in for the whole run (on: a pane hidden or shown anywhere changes at once, as the other surfaces' checks
-// expect); the panes' checks turn it off to see a pane slide. The Mac's own setting never reaches the run.
+// Needs:    for panesInFrames(), the console open with the Map in a frame (OperatingConsole's startLogging).
+// Never:    the Mac's own Reduce Motion: stood in for the whole run (on: a pane hidden or shown anywhere changes at once, as the other
+//           surfaces' checks expect); the panes' checks turn it off to see a pane slide. The general pasteboard: Copy Map goes to the
+//           run's own (gClipboard).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -138,8 +141,8 @@ void panes() {
         ];
         for (NSButton *t in toggles) [t performClick:nil];
         [mapw.contentView layoutSubtreeIfNeeded];
-        CHECK(toggles.count == 3 && !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") && mapView.frame.size.width > wide + 400 &&
-                  mapView.frame.size.height > tall + 100 && overlaps(mapw.contentView) == 0,
+        CHECK(toggles.count == 3 && !shown(@"map.sidebar") && !shown(@"map.list") && !shown(@"map.selected") &&
+                  mapView.frame.size.width > wide + 400 && mapView.frame.size.height > tall + 100 && overlaps(mapw.contentView) == 0,
               "the panes hidden: the map %.0f x %.0f, was %.0f x %.0f", mapView.frame.size.width, mapView.frame.size.height, wide, tall);
         CHECK(mapAtEdges(), "the panes hidden: the map to the panes' edges, no strip left by a hidden pane (the map %.1f to %.1f, the panes %.1f "
               "to %.1f)", NSMinX(mapAt()), NSMaxX(mapAt()), NSMinX(inWindow(@"map.body.split")), NSMaxX(inWindow(@"map.body.split")));
@@ -148,8 +151,8 @@ void panes() {
         [mapw.contentView layoutSubtreeIfNeeded];
         CHECK(shown(@"map.sidebar") && shown(@"map.list") && shown(@"map.selected") && std::fabs(mapView.frame.size.width - wide) < 3 &&
                   std::fabs(mapView.frame.size.height - tall) < 3 && std::fabs(inWindow(@"map.sidebar").size.width - sideWidth) < 3,
-              "and shown again at their sizes (%.0f x %.0f, was %.0f x %.0f; sidebar %.0f, was %.0f)", mapView.frame.size.width, mapView.frame.size.height,
-              wide, tall, inWindow(@"map.sidebar").size.width, sideWidth);
+              "and shown again at their sizes (%.0f x %.0f, was %.0f x %.0f; sidebar %.0f, was %.0f)", mapView.frame.size.width,
+              mapView.frame.size.height, wide, tall, inWindow(@"map.sidebar").size.width, sideWidth);
         {  // More's own three: Focus Map (the map alone, then the panes back; ticked while alone), Copy Map, Save View...
             bool there = moreItem(@"map.toolbar.focus");
             [toggles[1] performClick:nil];  // the list hidden first: Focus Map brings back only the panes it hid
@@ -395,12 +398,14 @@ void panes() {
                   "the Situation card's names give way before its numbers, as the Awards card's (names %.0f, numbers %.0f; %d looked at%s)",
                   nameAt, countAt, looked, unlike.empty() ? ", each so" : unlike.c_str());
         }
-        // The toolbar: what the map shows (the QSOs and their dates); a filter on, Clear can clear it; the
-        // continent menu and a place chosen in More Filters (a tag, which removes it when clicked).
+        // The filter bar: the status bar says what the map shows (the QSOs and their dates); a filter on, Clear can clear it; the
+        // continent menu; confirmation by service; a custom range of dates; More Filters' records and distance (a tag, which removes
+        // it when clicked).
         NSPopUpButton *bands = findPopupWith(mapw.contentView, @"All bands");
         NSButton *clearButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
         NSTextField *scope = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope");
-        CHECK([scope.stringValue hasPrefix:@"5 QSOs on the map"] && !clearButton.enabled, "the toolbar says what the map shows: %s", scope.stringValue.UTF8String);
+        CHECK([scope.stringValue hasPrefix:@"5 QSOs on the map"] && !clearButton.enabled, "the toolbar says what the map shows: %s",
+              scope.stringValue.UTF8String);
         CGFloat allWide = bands.cell.cellSize.width;
         [bands selectItemWithTitle:@"15m"];
         [bands sendAction:bands.action to:bands.target];
@@ -409,7 +414,8 @@ void panes() {
                   [clearButton.toolTip isEqualToString:@"Clear: 15m"],
               "the band menu says Band: while it filters (%.0f, was %.0f); %s, %s", bands.cell.cellSize.width, allWide, clearButton.title.UTF8String,
               clearButton.toolTip.UTF8String);
-        {  // The status bar's log (the station, the log, its QSOs), and when confirmations were last downloaded (a click opens Uploads & Confirmations).
+        {  // The status bar's log (the station, the log, its QSOs), and when confirmations were last downloaded (a click opens Uploads &
+           // Confirmations).
             NSView *footer = viewWithIdentifier(mapw.contentView, @"map.footer");
             NSTextField *title = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.summary");
             NSButton *synced = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.synced");
@@ -423,13 +429,15 @@ void panes() {
                   "the status bar: %s; %s opens Uploads & Confirmations", title.stringValue.UTF8String, synced.title.UTF8String);
             [sync orderOut:nil];
         }
-        CHECK(clearButton.enabled && [scope.stringValue hasPrefix:@"1 of 5 QSOs on the map"], "one filter on: Clear enabled, %s", scope.stringValue.UTF8String);
+        CHECK(clearButton.enabled && [scope.stringValue hasPrefix:@"1 of 5 QSOs on the map"], "one filter on: Clear enabled, %s",
+              scope.stringValue.UTF8String);
         [bands selectItemAtIndex:0];
         [bands sendAction:bands.action to:bands.target];
         NSPopUpButton *continents = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.continent");
         [continents selectItemWithTitle:@"Europe"];
         [continents sendAction:continents.action to:continents.target];
-        CHECK([scope.stringValue hasPrefix:@"1 of 5 QSOs on the map"] && clearButton.enabled, "the continent menu: Europe's QSO (%s)", scope.stringValue.UTF8String);
+        CHECK([scope.stringValue hasPrefix:@"1 of 5 QSOs on the map"] && clearButton.enabled, "the continent menu: Europe's QSO (%s)",
+              scope.stringValue.UTF8String);
         [continents selectItemAtIndex:0];
         [continents sendAction:continents.action to:continents.target];
         // Confirmation by service: on LoTW and not on LoTW split the log.
@@ -468,7 +476,8 @@ void panes() {
             NSInteger in1990 = range(@"19900101", @"19901231");
             NSString *rangeTitle = datesMenu.titleOfSelectedItem;
             NSInteger wide = range(@"19000101", @"21001231");
-            CHECK(from && to && in1990 == 0 && [rangeTitle isEqualToString:@"1990-01-01 to 1990-12-31"] && wide == 5 && datesMenu.indexOfSelectedItem == 4,
+            CHECK(from && to && in1990 == 0 && [rangeTitle isEqualToString:@"1990-01-01 to 1990-12-31"] && wide == 5 &&
+                      datesMenu.indexOfSelectedItem == 4,
                   "a custom range of dates: %ld in 1990 (%s), %ld 1900 to 2100", (long)in1990, rangeTitle.UTF8String, (long)wide);
             for (NSWindow *w in [NSApp.windows copy])
                 if (viewWithIdentifier(w.contentView, @"map.dates")) [w orderOut:nil];
@@ -492,9 +501,10 @@ void panes() {
             for (NSView *v in viewWithIdentifier(mapw.contentView, @"map.chips").subviews)
                 if ([v isKindOfClass:NSButton.class] && [((NSButton *)v).title hasPrefix:@"Within 1 km"]) withinChip = (NSButton *)v;
             [withinChip performClick:nil];
-            CHECK(noGrid == 1 && withinField.enabled && near < 5 && withinChip && scope.stringValue.integerValue == 5 && withinField.stringValue.length == 0,
-                  "More Filters: %ld QSO without a grid square; %ld within 1 km of the station, its tag removes it (%d %d %s, %s)", (long)noGrid, (long)near, withinField.enabled,
-                  withinChip != nil, scope.stringValue.UTF8String, withinField.stringValue.UTF8String);
+            CHECK(noGrid == 1 && withinField.enabled && near < 5 && withinChip && scope.stringValue.integerValue == 5 &&
+                      withinField.stringValue.length == 0,
+                  "More Filters: %ld QSO without a grid square; %ld within 1 km of the station, its tag removes it (%d %d %s, %s)", (long)noGrid,
+                  (long)near, withinField.enabled, withinChip != nil, scope.stringValue.UTF8String, withinField.stringValue.UTF8String);
             for (NSWindow *w in [NSApp.windows copy])
                 if (viewWithIdentifier(w.contentView, @"map.filters")) [w orderOut:nil];
         }
@@ -509,8 +519,8 @@ void panes() {
         NSRect clear = ((NSValue *)[mapView valueForKey:@"clearRect"]).rectValue;
         NSPoint middle = [mapView convertPoint:NSMakePoint(NSMidX(clear), NSMidY(clear)) toView:nil], dot = pointFor(12.43, 41.9);
         CHECK(center.enabled && std::hypot(dot.x - middle.x, dot.y - middle.y) < 3 && zoomShown() == zoomBefore,
-              "Center: 1A's dot in the middle of the map (%.1f px off), at the same zoom (%s, was %s)", std::hypot(dot.x - middle.x, dot.y - middle.y),
-              zoomShown().c_str(), zoomBefore.c_str());
+              "Center: 1A's dot in the middle of the map (%.1f px off), at the same zoom (%s, was %s)",
+              std::hypot(dot.x - middle.x, dot.y - middle.y), zoomShown().c_str(), zoomBefore.c_str());
         {  // Home view: this view set as Home (the Home button's menu); World, then Home comes back to it; forgotten, it can't be again.
             NSButton *homeButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.home");
             NSMenu *homeMenu = homeButton.menu;
@@ -559,14 +569,14 @@ void panes() {
             bool unhatched = mapDisplaySet(@"hatch", false);
             std::string hatchOff = iniValue("mapHatch");
             NSData *again = [mapImage() TIFFRepresentation];
-            // A switch writes its setting as its checkbox did, "1" or "0", and the Map draws it at once.
+            // A switch writes its setting "1" or "0", the stored key's form, and the Map draws it at once.
             CHECK(hatched && unhatched && hatchOn == "1" && hatchOff == "0" && ![plain isEqualToData:withHatch] && [plain isEqualToData:again],
                   "Map Display's Hatch switch: on writes mapHatch=%s, off %s, as its checkbox did; the Map drawn hatched, then as it was (%d %d)",
                   hatchOn.c_str(), hatchOff.c_str(), ![plain isEqualToData:withHatch], [plain isEqualToData:again]);
             [findButton(mapw.contentView, @"World") performClick:nil];
             CHECK(large && legendLarge > legendTall + 5 && hatched && ![plain isEqualToData:withHatch],
-                  "Style Options: Large map text (the legend %.0f, was %.0f); hatching what isn't confirmed (%d %d; squares %d)", legendLarge, legendTall,
-                  hatched, ![plain isEqualToData:withHatch], mapBox(@"show", @"grid").state == NSControlStateValueOn);
+                  "Style Options: Large map text (the legend %.0f, was %.0f); hatching what isn't confirmed (%d %d; squares %d)", legendLarge,
+                  legendTall, hatched, ![plain isEqualToData:withHatch], mapBox(@"show", @"grid").state == NSControlStateValueOn);
         }
         closeMapDisplay();
         {  // A layer's own menu (right-click its name): Only This Layer shows it alone.
@@ -612,7 +622,7 @@ void panes() {
               "and the selected panel %.0f at their least, Watch within it",
               overlaps(mapw.contentView), NSMaxX(toggle), NSWidth(mapw.contentView.bounds), mapView.frame.size.width,
               inWindow(@"map.sidebar").size.width, panelAt.size.width);
-        // What the panes need and no more (the toolbar's items that have no room in its overflow menu): the map 420 wide, the selected
+        // What the panes need and no more (the window's toolbar puts what has no room in its overflow menu): the map 420 wide, the selected
         // panel 240 and the sidebar its least (280 at least); as short as the header, the panes (the map 240 high, the list 110) and
         // the footer need. Its corner dragged there, the window gets there: the filter bar wraps, the list's bars give way.
         NSView *filters = mapControl(@"map.toolbar");
@@ -650,7 +660,7 @@ void panesInFrames() {
     // After Start Logging (the console open, the Map in its frame). The layouts that hold the Map, each as it comes (a layout keeps
     // your changes: the tests' own reset): the panes in its frame never under their least (a frame narrower than they need scrolls),
     // the sidebar and the selected panel at their widths, the list at its height where it shows and the map has room; out of the
-    // console again, in its own window, each pane at its size as before and the ini's sizes unchanged. Then Start Logging's layout
+    // console again, in its own window, each pane at the size it had before and the ini's sizes unchanged. Then Start Logging's layout
     // again, as the checks after expect.
     NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
@@ -735,7 +745,7 @@ void panesInFrames() {
           held, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
 
     // The frame's row after a layout of another shape, the Map in a frame throughout (the console makes new frames and moves the Map
-    // into one): narrowed, the row ends at the new frame's edge as before, not at the old frame's width. The frame narrower than the
+    // into one): narrowed, the row ends at the new frame's edge, not at the width of the frame it was in. The frame narrower than the
     // Map's least width throughout, so that the frame's own edge (its clip view) alone says how much of the row shows. In a frame
     // narrower than it, the Map's root is as wide as its panes at their sizes, the map at its least: its own window's least width
     // with the sidebar and the selected panel at their sizes in place of their least, and no figure of its own.

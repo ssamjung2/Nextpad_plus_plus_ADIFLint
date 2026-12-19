@@ -1,12 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// VoiceOver on the Interactive Map (Panels/Map/MapAccessibility.mm), read from the accessibility tree as VoiceOver reads it: the map a
-// group named Map, its value the information box; the legend a group of sections (a layer's named by its entry), its rows text or
-// checkboxes, where the legend drew them, the checkboxes those the legend's actions name, a press turning an entry off as a click does
-// and on again; the selection named by its layer; what is at a point named by the layer whose part is there; the spots' rotor, through
-// every spot in view and found by its call, a press choosing one as a click does; the floating controls and the toolbar's items named.
+// The Interactive Map's checks for VoiceOver (Panels/Map/MapAccessibility.mm), read from the accessibility tree as VoiceOver reads
+// it: the map a group named Map, its value the information box; the legend a group of sections (a layer's named by its entry), its
+// rows text or checkboxes where the legend drew them, the checkboxes those the legend's actions name, a press turning an entry off as
+// a click does and on again; the selection, and what is at a point, named by their layer; the spots' rotor, through every spot in
+// view and found by its call, a press choosing one as a click does; the floating controls and the toolbar's items named.
 //
-// Needs:    the Map in its own window, in Live with the spots' fixtures (spots()), 1A0KM's spot chosen, the legend showing the spots.
+// Reached:  from spots() (Spots.mm), the Map in its own window in Live with the spots' fixtures, 1A0KM's spot chosen, the legend
+//           showing the spots.
 // Leaves:   the legend as it was, 1A0KM's spot chosen again.
 
 #import "Harness.h"
@@ -151,7 +153,8 @@ void voiceOver() {
               [chosen isEqualToString:[@"Selected: " stringByAppendingString:second.customLabel ?: @"-"]],
           "VoiceOver: the spots' rotor, through the %zu spots in view (%zu different, their elements %s; first %s), back, found by its call "
           "(%s), its item's press choosing the spot (%s)",
-          walked.size(), different.size(), held ? "kept" : "gone", walked.empty() ? "none" : walked[0].c_str(), found.customLabel.UTF8String ?: "none", chosen.UTF8String);
+          walked.size(), different.size(), held ? "kept" : "gone", walked.empty() ? "none" : walked[0].c_str(),
+          found.customLabel.UTF8String ?: "none", chosen.UTF8String);
 
     // A checkbox's press turns its entry off, as a click does, and on again.
     NSString *entry = nil;
@@ -170,7 +173,8 @@ void voiceOver() {
     NSMutableArray *buttons = [NSMutableArray array], *segmented = [NSMutableArray array];
     collect(mapControl(@"map.nav"), NSButton.class, buttons);
     for (NSToolbarItem *item in w.toolbar.items) {
-        if ([item.itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] || [item.itemIdentifier isEqualToString:NSToolbarSpaceItemIdentifier])
+        if ([item.itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] ||
+            [item.itemIdentifier isEqualToString:NSToolbarSpaceItemIdentifier])
             continue;  // a space, with nothing to say
         if (!item.label.length || !item.paletteLabel.length) unnamed += std::string(" ") + item.itemIdentifier.UTF8String + " (its labels);";
         if (item.view) collect(item.view, NSButton.class, buttons), collect(item.view, NSSegmentedControl.class, segmented);
@@ -185,7 +189,7 @@ void voiceOver() {
           "VoiceOver: the floating controls and the toolbar's %ld items named, each image-only control too (%lu buttons;%s)",
           (long)w.toolbar.items.count, (unsigned long)buttons.count, unnamed.c_str());
 
-    // 1A0KM's spot chosen again, as the checks after these found it.
+    // 1A0KM's spot chosen again, as spots() had it, for its checks after these.
     [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, pointFor(12.43, 41.9), 1)];
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, pointFor(12.43, 41.9), 1)];
 }

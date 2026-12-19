@@ -1,8 +1,13 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's parks: POTA's park list downloaded in Settings, Start Activation finding a park by name, the parks hunted and
-// activated as pins, the parks in your location, the list beside the map (parks, contacts, spots), park outlines from the stand-in
-// Overpass and PAD-US, many parks as dots.
+// The Interactive Map's checks on parks and the list: POTA's park list downloaded in Settings (its counts as the Mac's region writes
+// them), Start Activation finding a park by name, the parks hunted and activated, the parks in your location; the list under the map
+// (DXCC Progress and flags, Issues, the toolbar's Find, the parks nearest a grid with a search and a distance limit, contacts, spots);
+// Map Display's spotlight; park outlines from a stand-in Overpass and PAD-US; many parks as dots.
+//
+// Never:    the network: the park list and the outlines come from the lookup fixtures and folders of the run's own
+//           (ADIFLINT_FAKE_LOOKUP_DIR, put back after each).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -147,7 +152,7 @@ void pota() {
     [mapView mouseMoved:mouse(NSEventTypeMouseMoved, activated, 0)];
     CHECK([labelContaining(mapw.contentView, @"US-2004") hasPrefix:@"POTA US-2004 Test Park Activated (US-IL): activated by you, 1 QSO."],
           "hovering a park you activated: %s", labelContaining(mapw.contentView, @"POTA").UTF8String);
-    // The list beside the map: the parks it marks, nearest first to the place chosen (here a grid square
+    // The list under the map: the parks it marks, nearest first to the place chosen (here a grid square
     // typed); a click on a row chooses the park on the map, one on the map its row; a double-click zooms in.
     // Then the contacts in view, and the spots (none until the Spots layer shows).
     {
@@ -216,11 +221,12 @@ void pota() {
                          [cell(rowsTable, 0, @"b20m") isEqualToString:@"\u25CF"] && [cell(rowsTable, 0, @"cw") isEqualToString:@"\u25CF"] &&
                          cell(rowsTable, 0, @"b40m").length == 0 && [[kind labelForSegment:6] isEqualToString:@"DXCC (1)"];
             [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification object:rowsTable]];
+            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                            object:rowsTable]];
             NSString *chosenTitle = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue;
             CHECK(slots && [chosenTitle hasPrefix:@"Sov Mil Order of Malta"] && kind.selectedSegment == 6,
                   "DXCC Progress: %ld entity, 20m and CW confirmed, chosen on the map (%s)", (long)entities, chosenTitle.UTF8String);
-            {  // The header's search: a call found chooses its QSOs (1A0C, without a grid: its entity on the map); a grid square
+            {  // The toolbar's Find: a call found chooses its QSOs (1A0C, without a grid: its entity on the map); a grid square
                // and the rest in its menu.
                 NSSearchField *find = (NSSearchField *)mapControl(@"map.find");
                 find.stringValue = @"1a0c";
@@ -239,8 +245,8 @@ void pota() {
                 [find.menu.delegate menuNeedsUpdate:find.menu];
                 NSString *first = find.menu.numberOfItems ? [find.menu itemAtIndex:0].title : @"";
                 find.stringValue = @"";
-                CHECK(find && callFound && [first isEqualToString:@"Grid square EN52"], "the search: 1A0C's QSO chosen (%d); EN52 offers %s", callFound,
-                      first.UTF8String);
+                CHECK(find && callFound && [first isEqualToString:@"Grid square EN52"], "the search: 1A0C's QSO chosen (%d); EN52 offers %s",
+                      callFound, first.UTF8String);
                 showKind(5);
             }
             std::string was = H.doc;
@@ -298,12 +304,13 @@ void pota() {
               "the search keeps the parks it finds: %s (%s)", column(@"ref").c_str(), hint.stringValue.UTF8String);
         search.stringValue = @"";
         [search sendAction:search.action to:search.target];
-        [within selectItemWithTag:50];  // in miles now: 50 mi, about 80 km
+        [within selectItemWithTag:50];  // in miles here: 50 mi, about 80 km
         [within sendAction:within.action to:within.target];
         std::string near50mi = column(@"ref");
         units.selectedSegment = 1;
         [units sendAction:units.action to:units.target];
-        CHECK(near50mi == "US-1234 US-2001 US-2002 US-2006" && column(@"ref") == "US-1234 US-2001" && [within.titleOfSelectedItem isEqualToString:@"Within 50 km"],
+        CHECK(near50mi == "US-1234 US-2001 US-2002 US-2006" && column(@"ref") == "US-1234 US-2001" &&
+                  [within.titleOfSelectedItem isEqualToString:@"Within 50 km"],
               "the distance limit, in the units chosen: within 50 mi %s; within 50 km %s", near50mi.c_str(), column(@"ref").c_str());
         [within selectItemAtIndex:0];
         [within sendAction:within.action to:within.target];
@@ -312,7 +319,8 @@ void pota() {
         [units sendAction:units.action to:units.target];
         [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
         CHECK([mapStatusText() hasPrefix:@"POTA US-2001 Test Park North (US-NJ): not worked."] &&
-                  [((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue isEqualToString:@"US-2001  Test Park North"],
+                  [((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue
+                      isEqualToString:@"US-2001  Test Park North"],
               "a row chosen: the park chosen on the map, titled in the contact panel: %s", mapStatusText().UTF8String);
         // Its halo, and Map Display's spotlight: away from the park the map dims.
         NSPoint farAway = pointFor(-75.8, 40.1);  // in FN20, a worked square, its colour away from the park
@@ -331,16 +339,17 @@ void pota() {
         // Contacts in view: W2CD (FN20) and K1AB (FN31pr), nearest FN20sq first; K1AB's row chooses its square.
         kind.selectedSegment = 1;
         [kind sendAction:kind.action to:kind.target];
-        CHECK([title.stringValue isEqualToString:@"Contacts in View (2)"] && column(@"call") == "W2CD K1AB" && [cell(rowsTable, 0, @"band") isEqualToString:@"20m"] &&
-                  [rowsTable.tableColumns[1].title isEqualToString:@"Call"],
+        CHECK([title.stringValue isEqualToString:@"Contacts in View (2)"] && column(@"call") == "W2CD K1AB" &&
+                  [cell(rowsTable, 0, @"band") isEqualToString:@"20m"] && [rowsTable.tableColumns[1].title isEqualToString:@"Call"],
               "Contacts: the QSOs in view, nearest first (%s: %s)", title.stringValue.UTF8String, column(@"call").c_str());
         snapshot(mapw, "map-list-contacts");
         [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
         NSInteger stays = kind.selectedSegment;
         kind.selectedSegment = 0;  // Selected: the square's QSOs
         [kind sendAction:kind.action to:kind.target];
-        CHECK(stays == 1 && [mapStatusText() hasPrefix:@"FN31: 1 QSO, confirmed (K1AB)"] && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1 &&
-                  [cell(rowsTable, 0, @"call") isEqualToString:@"K1AB"] && [title.stringValue isEqualToString:@"Selected (1)"],
+        CHECK(stays == 1 && [mapStatusText() hasPrefix:@"FN31: 1 QSO, confirmed (K1AB)"] &&
+                  [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1 && [cell(rowsTable, 0, @"call") isEqualToString:@"K1AB"] &&
+                  [title.stringValue isEqualToString:@"Selected (1)"],
               "a contact chosen (the list staying on Contacts): its square on the map, its QSO under Selected (%s)", mapStatusText().UTF8String);
         kind.selectedSegment = 3;
         [kind sendAction:kind.action to:kind.target];
@@ -438,7 +447,7 @@ void pota() {
         showBox(-74.72, 40.62, -74.28, 41.12);  // a region's fit stops at about 8 degrees: zoom in from there
         for (int k = 0; k < 5; ++k) [findButton(mapw.contentView, @"+") performClick:nil];
         snapshot(mapw, "map-pota-outlines-near");
-        // Map Display: outline only. US-2001's outline, big enough now, is drawn without its badge (the
+        // Map Display: outline only. US-2001's outline, big enough at this zoom, is drawn without its badge (the
         // badge's pale disc beside its tree gone); the pointer still finds the park in it.
         {
             NSPoint parkAt = pointFor(-74.60, 41.05);
