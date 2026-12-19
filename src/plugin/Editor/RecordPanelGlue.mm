@@ -1,4 +1,12 @@
-// The Record Panel (RecordPanel.h) and the document: what it shows, and its edits.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Record Panel and the document: what it shows (the record under the caret and a line about the log), its edits, and its
+// place in Nextpad++'s docking manager. The panel's own view is Editor/RecordPanel.h; the calls are declared in Editor/Editor.h.
+//
+// Hosting:     Nextpad++'s docking manager (NPPM_DMM_REGISTERPANEL, Nextpad++ 1.0.3 and later), else a floating window host.
+// Settings:    panelSort, the table's sort (stored key: never renamed).
+// Identifiers: record.window (its own window, with an older host).
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -23,7 +31,7 @@
 
 namespace editor {
 
-// ── Record panel ────────────────────────────────────────────────────────────
+#pragma mark - What the panel shows
 
 bool panelVisible() {
     if (!gEditor.panel) return false;
@@ -58,7 +66,9 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
                 return adif::equalsNoCase(i.status, "Y") || adif::equalsNoCase(i.status, "M");
             });
             size_t n = (size_t)std::count_if(items.begin(), items.end(), [](const adif::UploadItem &i) { return adif::uploadWanted(i); });
-            if (used && n) waiting += (waiting.empty() ? "" : ", ") + std::string(s == adif::UploadService::QRZ ? "QRZ" : adif::uploadServiceName(s)) + " " + std::to_string(n);
+            if (used && n)
+                waiting += (waiting.empty() ? "" : ", ") + std::string(s == adif::UploadService::QRZ ? "QRZ" : adif::uploadServiceName(s)) +
+                           " " + std::to_string(n);
         }
         if (!waiting.empty()) out += "  ·  " + trf("to upload: {services}", {{"services", waiting}});
         // Today's activation.
@@ -66,7 +76,8 @@ static void logHealth(NppHandle h, const adif::LintResult &r, std::string *line,
         for (const adif::Activation &a : adif::activations(text, r.model, settings::stationCall.get())) {
             if (a.date != today) continue;
             out += "  ·  " + (a.activated() ? trf("{park} today: {n} QSOs, activated", {{"park", a.park}, {"n", std::to_string(a.qsos)}})
-                                            : trf("{park} today: {n} of {needed}", {{"park", a.park}, {"n", std::to_string(a.qsos)}, {"needed", std::to_string(a.needed)}}));
+                                            : trf("{park} today: {n} of {needed}",
+                                                  {{"park", a.park}, {"n", std::to_string(a.qsos)}, {"needed", std::to_string(a.needed)}}));
             break;
         }
     }
@@ -93,7 +104,8 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
                             {{"records", plural(r.records, "record")}, {"version", r.schemaVersion}});
         s.health = trf("Schemas: {errors}, {warnings}  ·  ADIF Lint: {lintErrors}, {lintWarnings}",
                        {{"errors", plural(r.schemaErrors, "error")}, {"warnings", plural(r.schemaWarnings, "warning")},
-                        {"lintErrors", plural(r.errors - r.schemaErrors, "error")}, {"lintWarnings", plural(r.warnings - r.schemaWarnings, "warning")}});
+                        {"lintErrors", plural(r.errors - r.schemaErrors, "error")},
+                        {"lintWarnings", plural(r.warnings - r.schemaWarnings, "warning")}});
         s.healthSeverity = r.errors ? 2 : r.warnings ? 1 : r.infos ? 0 : -1;
         return s;
     }
@@ -117,7 +129,8 @@ static ADIFPanelSnapshot buildSnapshot(NppHandle h) {
     intptr_t line = adifhost::sci(h, SCI_LINEFROMPOSITION, start) + 1;
     s.hasGroup = true;
     s.title = grp.header ? tr("Header")
-                         : trf("Record {n} of {count}", {{"n", std::to_string(adif::recordNumber(m, gi))}, {"count", std::to_string(adif::recordCount(m))}});
+                         : trf("Record {n} of {count}",
+                               {{"n", std::to_string(adif::recordNumber(m, gi))}, {"count", std::to_string(adif::recordCount(m))}});
     s.title += "  ·  " + trf("line {n}", {{"n", std::to_string(line)}});
     s.canPrevious = gi > 0;
     s.canNext = (size_t)gi + 1 < m.groups.size();
@@ -180,8 +193,10 @@ void schedulePanelRefresh() {
     });
 }
 
-// The group the panel shows, re-found in a fresh lint; nullptr if the document
-// changed so that the panel's rows no longer match, or another is active.
+#pragma mark - Its edits
+
+// The group the panel shows, found again in a fresh lint; nullptr if the document changed so that the panel's rows don't match,
+// or another is active.
 static const adif::ModelGroup *panelGroup(NppHandle h, const adif::LintResult &r) {
     if (gEditor.panelGroupStart < 0 || gEditor.panelBuffer != adifhost::buffer()) return nullptr;
     int gi = adif::groupAt(r.model, (size_t)gEditor.panelGroupStart);
@@ -231,6 +246,8 @@ static void panelEdit(void (^make)(NppHandle h, const adif::LintResult &r, const
         }
     });
 }
+
+#pragma mark - The panel made, shown and given back
 
 static void createPanel() {
     if (gEditor.panel) return;
@@ -321,8 +338,8 @@ static void createPanel() {
     }
     gEditor.panelHandle = (uint64_t)adifhost::app(NPPM_DMM_REGISTERPANEL, (uintptr_t)(__bridge void *)gEditor.panel.view, (intptr_t)"ADIF Record");
     if (!gEditor.panelHandle) {
-        // Older host (before Nextpad++ 1.0.3): a floating utility window instead of a docked panel, a window host's, so it opens where
-        // it was left (kept by its identifier, as a task window is) and themes itself as it shows.
+        // An older host (before Nextpad++ 1.0.3) has no docking manager for plugins: a floating utility window instead, a window
+        // host's, so it opens where it was left (kept by its identifier, as a task window is) and themes itself as it shows.
         gEditor.panelWindow = windowing::makeHost(nullptr, windowing::HostKind::FloatingPanel, NSMakeRect(200, 200, 360, 440),
                                                   NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                                       NSWindowStyleMaskUtilityWindow,

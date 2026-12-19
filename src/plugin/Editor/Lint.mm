@@ -1,5 +1,10 @@
-// The editor's lint: the editor's state, the buffers it checks, the one place a log's text is written (applyEdits, after its
-// version check), indicators, the lint cache, colouring, validation and hover.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The editor's lint: see Editor/Editor.h. Its parts: the editor's state, the buffers it checks and the one place a log's text is
+// written (applyEdits, after its version check), the indicators, the lint cache, colouring, validation and hover.
+//
+// Notifications: ADIFDocumentChangedNotification (Foundation/PluginHost.h), after each check.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -23,9 +28,9 @@ namespace editor {
 
 EditorState gEditor;
 
-static const intptr_t kAutoValidateMaxBytes = 64 << 20;  // larger files: Validate Now only
+static const intptr_t kAutoValidateMaxBytes = 64 << 20;  // larger: checked only once treated as ADIF on request (Check Log, a lint command)
 
-// ── The buffers checked, and edits ──────────────────────────────────────────
+#pragma mark - The buffers checked, and edits
 
 // ADIF §IV.B: ADX files use .adx. One checked on request is ADX when it reads as XML.
 // ADIF Lint checks ADX files (adif_adx.h); its tools that read and change records
@@ -79,7 +84,6 @@ bool applyEdits(NppHandle h, const adifhost::Version &v, const std::vector<adif:
     return true;
 }
 
-// Keep the hand-edit places in step with every change; note the ones you made.
 void noteEdit(const SCNotification *n) {
     intptr_t p = n->position, len = n->length;
     bool insert = (n->modificationType & SC_MOD_INSERTTEXT) != 0;
@@ -102,7 +106,7 @@ void noteEdit(const SCNotification *n) {
     if (gEditor.touched.pos.size() < 256) gEditor.touched.pos.push_back(p);
 }
 
-// ── Indicators ──────────────────────────────────────────────────────────────
+#pragma mark - Indicators
 
 static int ind(int which) { return gEditor.indicatorBase + which; }
 
@@ -158,7 +162,7 @@ static void paintDiagnostics(NppHandle h, const adif::LintResult &r) {
     adifhost::sci(h, SCI_SETINDICATORCURRENT, (uintptr_t)old);
 }
 
-// ── Lint cache ──────────────────────────────────────────────────────────────
+#pragma mark - The lint cache
 
 static bool lastIsFresh(NppHandle h) {
     return gEditor.lastBuffer == adifhost::buffer() && gEditor.lastEdit == adifhost::editCount() &&
@@ -185,7 +189,7 @@ const adif::LintResult &freshLint(NppHandle h) { return lastIsFresh(h) ? gEditor
 
 void invalidate() { gEditor.lastLength = -1; }
 
-// ── Colouring (visible lines only) ──────────────────────────────────────────
+#pragma mark - Colouring (the visible lines only)
 
 void paintColours(NppHandle h) {
     if (!settings::colour.get() || !lastIsFresh(h)) return;
@@ -243,7 +247,7 @@ void schedulePaint() {
     });
 }
 
-// ── Validation ──────────────────────────────────────────────────────────────
+#pragma mark - Validation
 
 // The modules that follow the active document are the shell's to tell (ADIFDocumentChangedNotification); adi: an ADI log,
 // checked as one.
@@ -264,7 +268,6 @@ static const adif::LintResult &validateAdx(NppHandle h, bool showDiagnostics) {
     return r;
 }
 
-// Lint the active buffer, mark its problems and colour it.
 const adif::LintResult &validateNow(NppHandle h, bool showDiagnostics) {
     if (isAdxBuffer(adifhost::buffer())) return validateAdx(h, showDiagnostics);
     const adif::LintResult &r = lintNow(h);
@@ -339,7 +342,6 @@ void runScheduled() {
     }
 }
 
-// Debounce: re-check once typing pauses.
 void schedule(double seconds) {
     int64_t mine = ++gEditor.scheduleToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -347,7 +349,7 @@ void schedule(double seconds) {
     });
 }
 
-// ── Hover ───────────────────────────────────────────────────────────────────
+#pragma mark - Hover
 
 void onDwellStart(intptr_t pos) {
     if (pos < 0 || gEditor.lastBuffer != adifhost::buffer() || gEditor.last.diagnostics.empty()) return;

@@ -1,3 +1,10 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Record Panel's view: see RecordPanel.h. Its parts: the view and its layout, sorting the rows shown, the table and its edits,
+// and the buttons, the repair menu and Add Field's alert.
+//
+// Identifiers: pos.cell, field.cell, note.cell, value.combo, value.text (the table's cells, for reuse).
 #import "Editor/RecordPanel.h"
 #import "UI/Theme.h"
 #import "Foundation/L10n.h"
@@ -12,7 +19,7 @@ static NSString *const kPosColumn = @"pos";
 static NSString *const kFieldColumn = @"field";
 static NSString *const kValueColumn = @"value";
 static NSString *const kNoteColumn = @"note";
-static NSString *const kLineBreakGlyph = @"⏎";  // ⏎
+static NSString *const kLineBreakGlyph = @"⏎";
 
 // Problems in their colour; plain text dimmed.
 static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
@@ -26,7 +33,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSButton *_previous, *_next, *_add, *_remove;
     NSTableView *_table;
     NSTextField *_footer;
-    // Add Field dialog
+    // Add Field's alert, while it is open
     NSComboBox *_addName, *_addValue;
 }
 
@@ -178,7 +185,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _remove.enabled = snapshot.hasGroup && _table.selectedRow >= 0;
 }
 
-// ── Sorting (the rows shown, not the record) ────────────────────────────────
+#pragma mark - Sorting the rows shown (not the record)
 
 - (void)sortRows {
     _order.resize(_snapshot.rows.size());
@@ -236,7 +243,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _settingSort = false;
 }
 
-// ── Table ───────────────────────────────────────────────────────────────────
+#pragma mark - The table
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
     return (NSInteger)_order.size();
@@ -351,7 +358,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     if (notification.object == _addName) [self refreshAddValues];
 }
 
-// ── Buttons ─────────────────────────────────────────────────────────────────
+#pragma mark - The buttons, the repair menu and Add Field
 
 - (void)previousRecord:(id)sender {
     if (self.onGoToRecord) self.onGoToRecord(-1);

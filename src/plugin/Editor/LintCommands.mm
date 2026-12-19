@@ -1,4 +1,7 @@
-// The lint's commands: Fix Lengths, Next and Previous Problem, Reformat.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The lint's menu commands: see Editor/Editor.h. Its parts: Fix Field Lengths, Next and Previous Problem, and Reformat.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -16,7 +19,7 @@
 
 namespace editor {
 
-// ── Commands: validation and lengths ────────────────────────────────────────
+#pragma mark - Fix Lengths, and the problems
 
 void cmdFixLengths() {
     try {
@@ -94,7 +97,7 @@ static void gotoProblem(bool forward) {
 void cmdNextProblem() { gotoProblem(true); }
 void cmdPreviousProblem() { gotoProblem(false); }
 
-// ── Commands: reformat ──────────────────────────────────────────────────────
+#pragma mark - Reformat
 
 static void reformatAs(adif::Layout layout) {
     try {

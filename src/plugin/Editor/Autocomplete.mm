@@ -1,4 +1,9 @@
-// Autocomplete: field names after '<', values after a field's tag, and the lengths they need.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Autocomplete: field names after '<', values after a field's tag, and the lengths they need. The calls are declared in
+// Editor/Editor.h; its parts: the list shown and shown again, a field's pending length, the lists opened and the choices written,
+// and the editor's notifications.
 #import "Editor/EditorInternal.h"
 
 #import <Cocoa/Cocoa.h>
@@ -17,7 +22,7 @@
 
 namespace editor {
 
-// ── Autocomplete ────────────────────────────────────────────────────────────
+#pragma mark - The list
 
 static bool isNameChar(int c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; }
 
@@ -49,8 +54,7 @@ static void showList(NppHandle h, ListKind kind, intptr_t start, const std::vect
     adifhost::sci(h, SCI_AUTOCSHOW, (uintptr_t)std::max<intptr_t>(0, caret - start), (intptr_t)gEditor.list.list.c_str());
 }
 
-// Re-show the current list after the host has handled a keystroke (its word
-// completion may have replaced or cancelled ours).
+// Shows the current list again after the host has handled a keystroke (its word completion may have replaced or cancelled ours).
 static void reshowList() {
     if (gEditor.list.kind == ListKind::None) return;
     NppHandle h = adifhost::scintilla();
@@ -65,9 +69,10 @@ static void reshowList() {
     gEditor.list.cancelPending = false;
 }
 
-// Set the pending field's length from its data, now that the caret has left it.
-// `dataEnd` is where the data stops (a typed '<' or line break), or -1 to use
-// the validator's own fix for that field.
+#pragma mark - The pending length of a field
+
+// Sets the pending field's length from its data, once the caret has left it. `dataEnd` is where the data stops (a typed '<' or
+// line break), or -1 to use the validator's own fix for that field.
 static void finishPendingField(intptr_t dataEnd) {
     if (!gEditor.pending.active) return;
     gEditor.pending.active = false;
@@ -97,7 +102,10 @@ static void startPendingField(intptr_t tagB, intptr_t lenB, intptr_t lenE) {
     gEditor.pending = {true, adifhost::buffer(), tagB, lenB, lenE, lenE + 1};
 }
 
-// Values for the field whose tag ends just before `valueB`, if it has a list.
+#pragma mark - The lists opened, and the choices written
+
+// The choices for the value of the field whose tag starts at `tagB` (none when it has no list), sorted ignoring case; its name in
+// `*nameOut` when given.
 static std::vector<std::string> valuesAt(NppHandle h, intptr_t tagB, std::string *nameOut) {
     const adif::LintResult &r = lintNow(h);
     std::string_view text = adifhost::text(h);
@@ -160,7 +168,8 @@ static void insertChosenName(intptr_t start, std::string name) {
         showList(h, ListKind::Values, after, values, '\n');
     } else {
         adifhost::showTip(h, after,
-                          adifhost::wrap(adif::describeField(gEditor.last.model, name) + ". " + tr("Type the data; its length is filled in when you move on.")));
+                          adifhost::wrap(adif::describeField(gEditor.last.model, name) + ". " +
+                                         tr("Type the data; its length is filled in when you move on.")));
     }
 }
 
@@ -203,6 +212,8 @@ static void maybeOpenValueList(intptr_t gtPos) {
     startPendingField(lt, (intptr_t)colon + 1, (intptr_t)lenE);
     showList(h, ListKind::Values, gtPos + 1, values, '\n');
 }
+
+#pragma mark - Notifications from the editor
 
 void onCharAdded(int ch) {
     if (!settings::autocomplete.get() || !isAdifBuffer(adifhost::buffer())) return;
@@ -274,9 +285,8 @@ void onListSelection(const char *text, intptr_t position) {
     });
 }
 
-// A cancel can come from the user (Escape, caret moved) or from the host's
-// word completion reacting to a keystroke; in the second case reshowList()
-// runs first and clears cancelPending.
+// A cancel can come from the user (Escape, caret moved) or from the host's word completion reacting to a keystroke; in the second
+// case reshowList() runs first and clears cancelPending.
 void onListCancelled() {
     if (gEditor.list.kind == ListKind::None) return;
     gEditor.list.cancelPending = true;
@@ -285,7 +295,6 @@ void onListCancelled() {
     });
 }
 
-// The caret moved: a pending field is finished once the caret leaves its data.
 void checkPendingLeft() {
     if (!gEditor.pending.active) return;
     NppHandle h = adifhost::scintilla();
