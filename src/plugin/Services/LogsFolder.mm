@@ -1,4 +1,8 @@
-// The logs folder chosen in Worked Before, indexed (LogsFolder.h): its logs read on a background queue, their contacts by base call.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The logs folder chosen in Worked Before, indexed: see LogsFolder.h. Its parts: the index built on a background queue, and
+// what is looked up in it.
 #import "Services/LogsFolder.h"
 #import "Foundation/Files.h"
 #import "Foundation/L10n.h"
@@ -49,7 +53,8 @@ static void indexFinished(std::string folder, std::vector<std::shared_ptr<const 
     if (idx.listener) idx.listener();
 }
 
-// Re-read changed .adi/.adif files under the folder on a background queue.
+// The .adi and .adif files under the folder (hidden files and packages skipped, kMaxLogFiles at most), each checked to make its
+// contacts; a log whose time and size are as indexed is kept as it was.
 void indexRebuild() {
     std::string folder = logsFolder();
     if (folder.empty()) return;
@@ -116,13 +121,11 @@ void indexRebuild() {
     });
 }
 
-// The index's logs; none while it is of another folder than the one chosen.
 const std::vector<std::shared_ptr<const IndexedLog>> &indexedLogs() {
     static const std::vector<std::shared_ptr<const IndexedLog>> none;
     return idx.folder == logsFolder() ? idx.logs : none;
 }
 
-// Index hits for a call (by base call), outside the active file.
 std::vector<adif::WorkedHit> indexLookup(const std::string &call) {
     std::vector<adif::WorkedHit> hits;
     std::string base = adif::lookupCall(call);

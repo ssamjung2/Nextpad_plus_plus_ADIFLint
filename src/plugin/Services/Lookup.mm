@@ -1,3 +1,16 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The requests to the online services: see Lookup.h. Its parts: accounts and HTTP, the callbook clients, LoTW, sign-in tests and
+// the built-in providers, uploads, TQSL passphrases, World Radio League, HRDLog.net, HamQTH, imports, spots and downloads, and
+// the other catalog services (QRZCQ, ClubsOTA, eQSL.info, DxQSO, OpenHamClock, Wavelog) with their providers.
+//
+// Network:  QRZ.com (XML: username and password, then each call; Logbook: API key and QSOs), HamQTH (callsign and password:
+//           calls, QSOs), LoTW (login and password: QSOs, DXCC credits), Club Log (token: QSOs), eQSL.cc (username and password:
+//           QSOs, InBox), World Radio League (API key: ADIF files), HRDLog.net (callsign and upload code: QSOs, On Air), the other
+//           catalog services (their tokens or keys) and public lists (POTA, WWFF, Spothole, PSKReporter, LoTW users, IOTA, parks,
+//           Big CTY), all by httpSend or httpExchangeHeaders on Foundation/Network.h's services session (one User-Agent); none offline.
+// Settings: qrzRefusedUntil. Keychain: "ADIF Lint: TQSL certificate passphrase", an item per callsign (never renamed).
 #import "Services/Lookup.h"
 #import "Services/Integrations.h"
 #import "Foundation/L10n.h"
@@ -34,7 +47,9 @@ static NSString *const kClubLogApi = @"https://clublog.org/api/v1";  // REST API
 static NSString *const kEqslImport = @"https://www.eQSL.cc/qslcard/ImportADIF.cfm";
 static NSString *const kWrlApi = @"https://api.worldradioleague.com";
 
-// ── What each source is: the integration catalog (data/integrations/catalog.json) ──
+#pragma mark - The catalog entries
+
+// What each source is: its entry in the integration catalog (data/integrations/catalog.json).
 
 // The catalog entry an ADIFSource stands for (its legacySource); nullptr for Country Data, which is no account.
 static const integrations::Integration *entry(ADIFSource source) { return integrations::forLegacySource((int)source); }
@@ -57,11 +72,13 @@ static NSString *fakeDir() {
 }
 
 BOOL ADIFLookupFakeMode(void) { return fakeDir() != nil; }
-// Test mode answers requests from the fixtures, except in offline mode: then they go the real
-// way, to be refused there (httpSend, httpExchange) as they would be outside the tests.
+// Test mode answers requests from the fixtures, except in Offline Mode: then they go the real way, to be refused there
+// (httpSend, httpExchangeHeaders) as they would be outside the tests.
 static NSString *fakeNet() { return ADIFOffline() ? nil : fakeDir(); }
 
-// ── Credentials and accounts: Integrations.h keeps them ──
+#pragma mark - Credentials and accounts
+
+// Integrations.h keeps them.
 
 // A source's account (nil label: its first): its saved username (an API key's "API key") and secret, or nil; during Test
 // Sign-In, the ones typed.
@@ -106,7 +123,7 @@ static NSString *callOfAdi(NSString *adi) {
     return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].uppercaseString;
 }
 
-// ── HTTP and XML helpers ────────────────────────────────────────────────────
+#pragma mark - HTTP and XML
 
 static NSString *encode(NSString *v) {
     static NSCharacterSet *allowed;
@@ -118,9 +135,10 @@ static NSString *encode(NSString *v) {
     return [v stringByAddingPercentEncodingWithAllowedCharacters:allowed] ?: @"";
 }
 
-// Completion on the main queue with the body or an error message.
+// Completion on the main queue with the body, or an error message (a status other than 200 is one). The session's handler
+// runs on the session's own queue and hands the answer to the main queue.
 static void httpSend(NSURLRequest *request, void (^done)(NSData *body, NSString *error)) {
-    if (ADIFOffline()) {  // every request ADIF Lint makes comes through here or httpExchange
+    if (ADIFOffline()) {  // every request this file makes comes through here or httpExchangeHeaders
         NSString *why = ADIFOfflineReason();
         dispatch_async(dispatch_get_main_queue(), ^{ done(nil, why); });
         return;
@@ -261,7 +279,7 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
     }
 }
 
-// ── Callbook clients ────────────────────────────────────────────────────────
+#pragma mark - Callbook clients
 
 @implementation ADIFCallbookClient {
     ADIFSource _source;
@@ -403,7 +421,7 @@ static void callbookLogin(ADIFSource source, NSString *agent, void (^done)(NSStr
 
 @end
 
-// ── LoTW ────────────────────────────────────────────────────────────────────
+#pragma mark - LoTW
 
 static NSURL *lotwURL(NSString *query, NSString *label) {
     NSString *user = savedUser(ADIFSourceLoTW, label), *pass = savedSecret(ADIFSourceLoTW, label);
@@ -458,15 +476,15 @@ static void lotwDownload(NSString *from, NSString *to, void (^done)(NSString *ad
     });
 }
 
-// ── Test a saved credential ─────────────────────────────────────────────────
+#pragma mark - Sign-in tests
 
 static void wrlRequest(NSString *method, NSString *path, NSData *json,
                        void (^done)(NSDictionary *data, long long retryAfter, NSString *error));
 static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *message));
 static NSString *fakeText(NSString *relative);
 
-// The account under test is on, one not in the accounts file yet counting as on (it is being added). For an integration's first
-// account, another of its accounts being usable has always done as well.
+// The account under test is on, one not in the accounts file yet counting as on (it is being added). For the integration's
+// first account (no label), any usable account of the integration does as well.
 static BOOL testedAccountOn(ADIFSource source, NSString *label) {
     const integrations::Integration *in = entry(source);
     if (!in) return NO;
@@ -487,7 +505,8 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
             // AUTH: "API Access lacked sufficient privileges for the operation"; the guide marks STATUS, INSERT and FETCH
             // "subscription required" (QRZ Logbook API Developer Guide, updated 2025-03-07).
             else if (r.result == "AUTH") done(NO, T(@"QRZ.com knows the key, but its API access lacks the privileges (AUTH). QRZ.com's guide says the Logbook API needs a subscription."));
-            else done(NO, [NSString stringWithFormat:T(@"QRZ.com: %s"), r.reason.empty() ? tr("the key was not accepted").c_str() : r.reason.c_str()]);
+            else done(NO, [NSString stringWithFormat:T(@"QRZ.com: %s"),
+                                                     r.reason.empty() ? tr("the key was not accepted").c_str() : r.reason.c_str()]);
         };
         if (fakeNet()) {
             dispatch_async(dispatch_get_main_queue(), ^{ handle(@"RESULT=OK&COUNT=1"); });
@@ -564,8 +583,10 @@ static void runCredentialTest(ADIFSource source, NSString *label, void (^done)(B
     });
 }
 
-// ── POTA spots ──────────────────────────────────────────────────────────────
+#pragma mark - Spot lists
 
+// A JSON array of spots (POTA's, WWFF's, Spothole's): its objects (dictionaries only), or nil with `error` in POTA's words,
+// which the other callers replace with their own.
 static NSArray<NSDictionary *> *spotObjects(NSData *data, NSString **error) {
     id json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
     if (![json isKindOfClass:NSArray.class]) {
@@ -578,10 +599,11 @@ static NSArray<NSDictionary *> *spotObjects(NSData *data, NSString **error) {
     return out;
 }
 
-// The services ADIF Lint has always had, as the integration catalog's providers: each one's code is
-// reached by its ADIFSource (the catalog entry's legacySource), and implements what its catalog entry
-// says (Integrations.h).
-static void registerServiceProviders();  // the ones added with the catalog, at the end of this file
+#pragma mark - The built-in providers
+
+// The built-in services (those with an ADIFSource, the catalog entry's legacySource) as the integration catalog's providers:
+// what each implements, and its sign-in test (Integrations.h).
+static void registerServiceProviders();  // the other catalog services' providers, at the end of this file
 
 void integrations::registerBuiltinProviders() {
     registerServiceProviders();
@@ -624,6 +646,8 @@ void integrations::registerBuiltinProviders() {
     }
 }
 
+#pragma mark - POTA spots
+
 void ADIFFetchPotaSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"pota/spots.json"]];
@@ -647,9 +671,9 @@ void ADIFFetchPotaSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *e
     });
 }
 
-// ── Uploads ─────────────────────────────────────────────────────────────────
+#pragma mark - Uploads
 
-// Test mode: note each upload in <fake dir>/uploads.log and answer like the service.
+// Test mode: notes a line in <fake dir>/uploads.log, which the tests read (each caller then answers as its service would).
 static void fakeUploadLog(NSString *line) {
     NSString *path = [fakeDir() stringByAppendingPathComponent:@"uploads.log"];
     NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
@@ -753,8 +777,9 @@ static void clublogCheck(NSString *token, void (^done)(BOOL ok, NSString *messag
             return;
         }
         adif::services::ClubLogReply r = adif::services::parseClubLogReply((int)status, ADIFStd(text(body)));
-        done(NO, status == 401 ? T(@"Club Log didn't accept the token. Check that it was copied whole; Club Log deletes a token unused for six months.")
-                               : [@"Club Log: " stringByAppendingString:ADIFString(r.message)]);
+        done(NO, status == 401
+                     ? T(@"Club Log didn't accept the token. Check that it was copied whole; Club Log deletes a token unused for six months.")
+                     : [@"Club Log: " stringByAppendingString:ADIFString(r.message)]);
     });
 }
 
@@ -807,10 +832,13 @@ void ADIFEqslUpload(NSString *adiFile, NSString *fileName, void (^done)(NSString
                                               {"Filename", adiFile.UTF8String ?: "", fileName.UTF8String ?: "log.adi"}};
     httpExchange(multipartRequest(kEqslImport, parts), ^(NSInteger status, NSData *data, NSString *error) {
         if (error) done(nil, error);
-        else if (status != 200) done(nil, [NSString stringWithFormat:T(@"HTTP %ld from eQSL (the service may be down; try again later)"), (long)status]);
+        else if (status != 200)
+            done(nil, [NSString stringWithFormat:T(@"HTTP %ld from eQSL (the service may be down; try again later)"), (long)status]);
         else done(text(data), nil);
     });
 }
+
+#pragma mark - TQSL passwords and passphrases
 
 NSString *ADIFTqslPassword(void) { return hasAccount(ADIFSourceTqsl) ? savedSecret(ADIFSourceTqsl) : nil; }
 
@@ -900,14 +928,17 @@ BOOL ADIFSaveTqslPassphrase(NSString *call, NSString *passphrase, NSString **err
     return st == errSecSuccess;
 }
 
-// ── Your QSOs from LoTW, QRZ.com Logbook and eQSL (Import) ──────────────────
+#pragma mark - Fixtures for test mode
 
+// Test mode: a fixture's text (UTF-8, else Latin-1), or nil when there is none.
 static NSString *fakeText(NSString *relative) {
     NSData *d = [NSData dataWithContentsOfFile:[fakeDir() stringByAppendingPathComponent:relative]];
     return d ? text(d) : nil;
 }
 
-// ── World Radio League (see adif::WrlImport) ──
+#pragma mark - World Radio League replies
+
+// See adif::WrlImport.
 
 static std::string jsonText(id v) { return [v isKindOfClass:NSString.class] ? std::string(((NSString *)v).UTF8String ?: "") : std::string(); }
 static long long jsonCount(id v) { return [v isKindOfClass:NSNumber.class] ? ((NSNumber *)v).longLongValue : -1; }
@@ -966,20 +997,26 @@ static BOOL fakeWrl(NSString *name, NSInteger *status, NSData **body, long long 
     return YES;
 }
 
-// ── HRDLog.net (adif::hrdlogBody) ──
+#pragma mark - HRDLog.net
+
+// adif::hrdlogBody makes the request.
 
 static NSString *const kHrdlogNewEntry = @"https://robot.hrdlog.net/NewEntry.aspx";
 
 void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::HrdlogReply &reply, NSString *error)) {
     NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
     if (!call.length || !code.length) {
-        dispatch_async(dispatch_get_main_queue(), ^{ done(adif::HrdlogReply(), T(@"No HRDLog.net callsign and upload code yet. Add them in Settings.")); });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            done(adif::HrdlogReply(), T(@"No HRDLog.net callsign and upload code yet. Add them in Settings."));
+        });
         return;
     }
     if (fakeNet()) {
         fakeUploadLog(key.length ? [NSString stringWithFormat:@"HRDLOG UPDATE %@ %@", key, adi] : [@"HRDLOG " stringByAppendingString:adi]);
-        NSString *xml = [NSString stringWithFormat:@"<?xml version=\"1.0\"?><HRDLOG xmlns=\"http://xml.hrdlog.com\"><NewEntry><%@>%d</%@></NewEntry></HRDLOG>",
-                                                   key.length ? @"update" : @"insert", [adi containsString:@"<CALL:4>DUPE"] ? 0 : 1, key.length ? @"update" : @"insert"];
+        NSString *xml = [NSString
+            stringWithFormat:@"<?xml version=\"1.0\"?><HRDLOG xmlns=\"http://xml.hrdlog.com\"><NewEntry><%@>%d</%@></NewEntry></HRDLOG>",
+                             key.length ? @"update" : @"insert", [adi containsString:@"<CALL:4>DUPE"] ? 0 : 1,
+                             key.length ? @"update" : @"insert"];
         dispatch_async(dispatch_get_main_queue(), ^{ done(adif::parseHrdlogReply(xml.UTF8String), nil); });
         return;
     }
@@ -995,10 +1032,11 @@ void ADIFHrdlogSend(NSString *adi, NSString *key, void (^done)(const adif::Hrdlo
     });
 }
 
-// ── HamQTH API v2 (adif::hamqthQsoJson) ──
+#pragma mark - HamQTH API v2
 
+// adif::hamqthQsoJson makes the QSO's JSON.
 static NSString *const kHamqthApi = @"https://www.hamqth.com/api/v2/";
-static NSString *hamqthToken;  // kept for its hour, as HamQTH asks
+static NSString *hamqthToken;  // kept until it runs out (expiresIn, an hour when not given), as HamQTH asks
 static NSDate *hamqthTokenUntil;
 
 // The problem's detail (RFC 7807 JSON), or "".
@@ -1095,6 +1133,8 @@ void ADIFHamqthSendQso(NSString *json, BOOL replace, void (^done)(NSInteger stat
     attempt();
 }
 
+#pragma mark - World Radio League requests
+
 static NSString *fakeWrlFile;  // test mode: the last file sent, for the import's counts
 static int fakeWrlPolls;
 
@@ -1136,7 +1176,7 @@ void ADIFWrlStartImport(void (^done)(const adif::WrlImport &imp, NSString *error
         if (!fakeWrl(@"start", &status, &body, &retry)) {
             status = 201;
             body = [@"{\"data\":{\"id\":\"8d2f4b1a-3c5e-4f60-9a7b-1c2d3e4f5a6b\",\"status\":\"awaiting_upload\",\"upload\":{\"url\":"
-                    @"\"https://storage.example.test/upload/api.adi?token=t\",\"method\":\"PUT\",\"maxBytes\":10485760}},\"meta\":null,\"error\":null}"
+                @"\"https://storage.example.test/upload/api.adi?token=t\",\"method\":\"PUT\",\"maxBytes\":10485760}},\"meta\":null,\"error\":null}"
                 dataUsingEncoding:NSUTF8StringEncoding];
         }
         fakeWrlPolls = 0;
@@ -1199,12 +1239,13 @@ void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport 
             NSUInteger total = [fakeWrlFile componentsSeparatedByString:@"<EOR>"].count - 1;
             NSUInteger dupes = [fakeWrlFile componentsSeparatedByString:@"<CALL:4>DUPE"].count - 1;
             NSString *json = ++fakeWrlPolls < 2
-                                 ? @"{\"data\":{\"id\":\"8d2f4b1a-3c5e-4f60-9a7b-1c2d3e4f5a6b\",\"status\":\"processing\",\"progress\":50,\"counts\":null},"
-                                   @"\"meta\":null,\"error\":null}"
-                                 : [NSString stringWithFormat:@"{\"data\":{\"id\":\"8d2f4b1a-3c5e-4f60-9a7b-1c2d3e4f5a6b\",\"status\":\"complete\","
-                                                              @"\"progress\":100,\"recordCount\":%lu,\"counts\":{\"total\":%lu,\"imported\":%lu,"
-                                                              @"\"duplicates\":%lu,\"failed\":0}},\"meta\":null,\"error\":null}",
-                                                              (unsigned long)total, (unsigned long)total, (unsigned long)(total - dupes), (unsigned long)dupes];
+                ? @"{\"data\":{\"id\":\"8d2f4b1a-3c5e-4f60-9a7b-1c2d3e4f5a6b\",\"status\":\"processing\",\"progress\":50,\"counts\":null},"
+                  @"\"meta\":null,\"error\":null}"
+                : [NSString stringWithFormat:@"{\"data\":{\"id\":\"8d2f4b1a-3c5e-4f60-9a7b-1c2d3e4f5a6b\",\"status\":\"complete\","
+                                             @"\"progress\":100,\"recordCount\":%lu,\"counts\":{\"total\":%lu,\"imported\":%lu,"
+                                             @"\"duplicates\":%lu,\"failed\":0}},\"meta\":null,\"error\":null}",
+                                             (unsigned long)total, (unsigned long)total, (unsigned long)(total - dupes),
+                                             (unsigned long)dupes];
             status = 200;
             retry = 0;
             body = [json dataUsingEncoding:NSUTF8StringEncoding];
@@ -1215,7 +1256,9 @@ void ADIFWrlImportStatus(NSString *importId, void (^done)(const adif::WrlImport 
     wrlRequest(@"GET", [@"/v1/imports/" stringByAppendingString:importId], nil, handle);
 }
 
-// One FETCH page; then the next from the highest APP_QRZLOG_LOGID + 1, until a short page.
+#pragma mark - Imports: your QSOs from the sites
+
+// One FETCH page; then the next from the highest APP_QRZLOG_LOGID + 1, until a short page (200 pages at most).
 static void qrzFetchPage(NSString *key, std::string between, long long after, NSMutableString *all, int pages,
                          void (^done)(NSString *adif, NSString *error)) {
     const int kMax = 250;
@@ -1355,6 +1398,8 @@ void ADIFDownloadSiteQsos(adif::ImportSite site, NSString *from, NSString *to, v
     }
 }
 
+#pragma mark - Spots
+
 void ADIFFetchWwffSpots(void (^done)(NSArray<NSDictionary *> *spots, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"wwff/spots.json"]];
@@ -1481,6 +1526,8 @@ void ADIFFetchPskReports(NSString *url, void (^done)(NSData *xml, NSString *erro
     httpSend(r, done);
 }
 
+#pragma mark - Data downloads
+
 void ADIFDownloadLotwUsers(void (^done)(NSData *body, NSString *error)) {
     if (NSString *dir = fakeNet()) {
         NSData *d = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:@"lotw/lotw-user-activity.csv"]];
@@ -1512,7 +1559,7 @@ void ADIFDownloadPotaParks(void (^done)(NSData *body, NSString *error)) {
     httpSend(r, done);
 }
 
-// ── Country data ────────────────────────────────────────────────────────────
+#pragma mark - Country data
 
 void ADIFDownloadCountryData(void (^done)(NSString *ctyCsv, NSString *release, NSString *error)) {
     if (fakeNet()) {
@@ -1544,9 +1591,11 @@ void ADIFDownloadCountryData(void (^done)(NSString *ctyCsv, NSString *release, N
                 done(nil, nil, err ?: [NSString stringWithFormat:T(@"HTTP %ld downloading %@"), (long)st, release]);
                 return;
             }
-            // unzip -p prints one member to stdout: no files written outside our temporary copy.
+            // Off the main thread (a utility queue): unzip -p prints one member to stdout, so no file is written outside our
+            // temporary copy, which is removed after.
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-                NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"adiflint-%@.zip", NSUUID.UUID.UUIDString]];
+                NSString *tmp = [NSTemporaryDirectory()
+                    stringByAppendingPathComponent:[NSString stringWithFormat:@"adiflint-%@.zip", NSUUID.UUID.UUIDString]];
                 [zip writeToFile:tmp atomically:YES];
                 NSTask *t = [[NSTask alloc] init];
                 t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/unzip"];
@@ -1570,8 +1619,10 @@ void ADIFDownloadCountryData(void (^done)(NSString *ctyCsv, NSString *release, N
     });
 }
 
-// ── The services added with the integration catalog: QRZCQ, ClubsOTA, eQSL.info, DxQSO, OpenHamClock, HRDLog.net On Air ──
-// What each documents, with the page and the date it was read, is in adif_services.h (and adif_upload.h for HRDLog.net).
+#pragma mark - The other catalog services
+
+// QRZCQ, ClubsOTA, eQSL.info, DxQSO, OpenHamClock, HRDLog.net On Air and Wavelog: what each documents, with the page and the
+// date it was read, is in adif_services.h (and adif_upload.h for HRDLog.net).
 
 static NSString *const kQrzcqXml = @"https://ssl.qrzcq.com/xml";  // QRZCQ XML 1.04 (www.qrzcq.com/docs/api/xml/, read 2026-11-07): GET only
 static NSString *const kClubsotaApi = @"https://clubsota.app/api/v1";
@@ -1615,19 +1666,20 @@ static void testQrzcq(NSString *label, void (^done)(BOOL ok, NSString *message))
             return;
         }
         NSXMLElement *session = child(parseRoot(body), @"Session");
-        NSString *key = [child(session, @"Key") stringValue], *err = [child(session, @"Error") stringValue], *sub = [child(session, @"SubExp") stringValue];
+        NSString *key = [child(session, @"Key") stringValue], *err = [child(session, @"Error") stringValue],
+                 *sub = [child(session, @"SubExp") stringValue];
         if (key.length) done(YES, sub.length ? TF(@"Signed in. QRZCQ subscription until {date}.", @{@"date" : sub}) : T(@"Signed in."));
         else done(NO, TF(@"QRZCQ: {why}", @{@"why" : err.length ? err : T(@"no session")}));
     };
     if (fakeNet()) {
         NSString *xml = fakeText(@"qrzcq/login.xml")
-                            ?: @"<QRZCQDatabase version=\"1.04\" xmlns=\"http://qrzcq.com\"><Session><Key>fake</Key><SubExp>Thu Jan 1 00:00:00 2099</SubExp>"
-                               @"</Session></QRZCQDatabase>";
+            ?: @"<QRZCQDatabase version=\"1.04\" xmlns=\"http://qrzcq.com\"><Session><Key>fake</Key><SubExp>Thu Jan 1 00:00:00 2099</SubExp>"
+               @"</Session></QRZCQDatabase>";
         dispatch_async(dispatch_get_main_queue(), ^{ handle([xml dataUsingEncoding:NSUTF8StringEncoding], nil); });
         return;
     }
-    httpGet([NSURL URLWithString:[NSString stringWithFormat:@"%@?username=%@&password=%@&agent=%@", kQrzcqXml, encode(user ?: @""), encode(pass ?: @""),
-                                                            encode(qrzcqAgent())]],
+    httpGet([NSURL URLWithString:[NSString stringWithFormat:@"%@?username=%@&password=%@&agent=%@", kQrzcqXml,
+                                                            encode(user ?: @""), encode(pass ?: @""), encode(qrzcqAgent())]],
             handle);
 }
 
@@ -1640,11 +1692,13 @@ static void testClubsota(NSString *label, void (^done)(BOOL ok, NSString *messag
         }
         adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(text(body).UTF8String ?: "");
         if (status == 200 && r.ok)
-            done(YES, r.callsign.empty() ? T(@"ClubsOTA accepted the token.") : TF(@"ClubsOTA accepted the token ({call}).", @{@"call" : ADIFString(r.callsign)}));
+            done(YES, r.callsign.empty() ? T(@"ClubsOTA accepted the token.")
+                                         : TF(@"ClubsOTA accepted the token ({call}).", @{@"call" : ADIFString(r.callsign)}));
         else if (status == 401) done(NO, T(@"ClubsOTA didn't accept the token: it is wrong, expired or revoked."));
         else if (status == 403)
             done(NO, T(@"ClubsOTA accepted the token, but it lacks the profile:read scope Test Sign-In uses. Make one with profile:read and spots:write."));
-        else done(NO, TF(@"ClubsOTA: {why}", @{@"why" : r.error.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status] : ADIFString(r.error)}));
+        else done(NO, TF(@"ClubsOTA: {why}", @{@"why" : r.error.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status]
+                                                                        : ADIFString(r.error)}));
     };
     if (fakeNet()) return fakeReply(@"clubsota/me.json", @"{\"ok\":true,\"data\":{\"callsign\":\"TEST\"},\"meta\":{}}", 200, handle);
     httpExchange(jsonRequest([kClubsotaApi stringByAppendingString:@"/me"], @"GET", secretOf("clubsota", label)), handle);
@@ -1659,11 +1713,13 @@ static void testEqslInfo(NSString *label, void (^done)(BOOL ok, NSString *messag
         }
         adif::services::EqslInfoReply r = adif::services::parseEqslInfoReply(text(body).UTF8String ?: "");
         if (status == 200 && r.ok)
-            done(YES, r.callsign.empty() ? T(@"eQSL.info accepted the key.") : TF(@"eQSL.info accepted the key ({call}).", @{@"call" : ADIFString(r.callsign)}));
+            done(YES, r.callsign.empty() ? T(@"eQSL.info accepted the key.")
+                                         : TF(@"eQSL.info accepted the key ({call}).", @{@"call" : ADIFString(r.callsign)}));
         else if (status == 401) done(NO, T(@"eQSL.info didn't accept the key: it is wrong or revoked."));
         else if (status == 403) done(NO, T(@"eQSL.info accepted the key, but it lacks the profile:read scope Test Sign-In uses."));
         else if (status == 429) done(NO, T(@"eQSL.info: too many requests (it takes 120 a minute). Try again in a minute."));
-        else done(NO, TF(@"eQSL.info: {why}", @{@"why" : r.message.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status] : ADIFString(r.message)}));
+        else done(NO, TF(@"eQSL.info: {why}", @{@"why" : r.message.empty() ? [NSString stringWithFormat:@"HTTP %ld", (long)status]
+                                                                           : ADIFString(r.message)}));
     };
     if (fakeNet()) return fakeReply(@"eqslinfo/me.json", @"{\"data\":{\"callsign\":\"TEST\"},\"error\":null,\"meta\":{}}", 200, handle);
     httpExchange(jsonRequest([kEqslInfoApi stringByAppendingString:@"/me"], @"GET", secretOf("eqsl-info", label)), handle);
@@ -1683,7 +1739,8 @@ static void testDxqso(NSString *label, void (^done)(BOOL ok, NSString *message))
         else if (status == 200) done(YES, T(@"DxQSO accepted the vendor and station tokens."));
         else if (status == 401 || status == 403)
             done(NO, TF(@"DxQSO refused the tokens (HTTP {n}): check your station token, and the vendor token DxQSO gave you.", @{@"n" : @(status)}));
-        else done(NO, TF(@"DxQSO: {why}", @{@"why" : ADIFString(adif::services::parseDxqsoReply(text(body).UTF8String ?: "", (long)status).message)}));
+        else done(NO, TF(@"DxQSO: {why}",
+                         @{@"why" : ADIFString(adif::services::parseDxqsoReply(text(body).UTF8String ?: "", (long)status).message)}));
     };
     if (fakeNet()) return fakeReply(@"dxqso/station_info.json", @"{}", 200, handle);
     NSMutableURLRequest *r = jsonRequest([kDxqsoApi stringByAppendingString:@"/logbook/station/station_info/"], @"GET", vendor);
@@ -1715,9 +1772,12 @@ static void testOpenHamClock(NSString *label, void (^done)(BOOL ok, NSString *me
     httpExchange(jsonRequest([base stringByAppendingString:@"/api/version"], @"GET", nil), ^(NSInteger status, NSData *body, NSString *error) {
         if (error) done(NO, TF(@"OpenHamClock didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
         else if (status != 200) done(NO, TF(@"OpenHamClock at {address}: HTTP {n}", @{@"address" : base, @"n" : @(status)}));
-        else done(YES, TF(@"OpenHamClock answered at {address}. Whether it takes the write key shows when the first QSO goes to it.", @{@"address" : base}));
+        else done(YES, TF(@"OpenHamClock answered at {address}. Whether it takes the write key shows when the first QSO goes to it.",
+                          @{@"address" : base}));
     });
 }
+
+#pragma mark - Spots and the QSO you log
 
 void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *station, void (^done)(BOOL ok, NSString *message)) {
     NSString *call = savedUser(ADIFSourceHRDLog), *code = savedSecret(ADIFSourceHRDLog);
@@ -1735,8 +1795,11 @@ void ADIFHrdlogOnAir(long long hz, NSString *mode, NSString *radio, NSString *st
     };
     if (fakeNet()) {
         // The upload code is never written to the log.
-        fakeUploadLog([NSString stringWithFormat:@"HRDLOG ONAIR %@ %lld %@ %@%@", call, hz, mode, radio, station.length ? [@" " stringByAppendingString:station] : @""]);
-        dispatch_async(dispatch_get_main_queue(), ^{ handle(@"<HrdLog xmlns=\"http://xml.hrdlog.com\"><OnAir><insert>OK</insert></OnAir></HrdLog>"); });
+        fakeUploadLog([NSString stringWithFormat:@"HRDLOG ONAIR %@ %lld %@ %@%@", call, hz, mode, radio,
+                                                 station.length ? [@" " stringByAppendingString:station] : @""]);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            handle(@"<HrdLog xmlns=\"http://xml.hrdlog.com\"><OnAir><insert>OK</insert></OnAir></HrdLog>");
+        });
         return;
     }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:kHrdlogOnAir]];
@@ -1801,7 +1864,9 @@ void ADIFOpenHamClockQso(NSString *json, void (^done)(BOOL ok, NSString *message
     httpExchange(r, handle);
 }
 
-// ── Wavelog: a server the user runs (adif_services.h) ──
+#pragma mark - Wavelog
+
+// A server the user runs (adif_services.h).
 
 // The account's address without a trailing slash or /index.php; nil when it isn't an http(s) address.
 static NSString *wavelogBase(NSString *address) {
@@ -1828,7 +1893,9 @@ static void testWavelog(NSString *label, void (^done)(BOOL ok, NSString *message
         if (error) done(NO, TF(@"Wavelog didn't answer at {address}: {why}", @{@"address" : base, @"why" : error}));
         else if (!adif::services::parseWavelogAuth(text(body).UTF8String ?: "", &valid, &rights, &message))
             done(NO, TF(@"{address} answered, but not as Wavelog does (HTTP {n}): check the address.", @{@"address" : base, @"n" : @(status)}));
-        else if (!valid) done(NO, TF(@"Wavelog didn't accept the key: {why}", @{@"why" : ADIFString(message.empty() ? std::string("not found or disabled") : message)}));
+        else if (!valid)
+            done(NO, TF(@"Wavelog didn't accept the key: {why}",
+                        @{@"why" : ADIFString(message.empty() ? std::string("not found or disabled") : message)}));
         else if (rights != "rw") done(NO, T(@"Wavelog accepted the key, but it is read-only: uploading needs a read-write key."));
         else done(YES, T(@"Wavelog accepted the key; it can add QSOs."));
     };
@@ -1894,7 +1961,7 @@ void ADIFWavelogQso(NSString *stationId, NSString *adifRecord, void (^done)(NSIn
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-// ── Uploads and downloads ──
+#pragma mark - Uploads and downloads of eQSL.info and ClubsOTA
 
 static size_t recordsIn(NSString *adif) {
     size_t n = 0;
@@ -1986,7 +2053,9 @@ static void eqslInfoDownload(NSString *from, NSString *to, void (^done)(NSString
     });
 }
 
-// ── DxQSO: the vendor token (the program's) and the station token (yours) on every request ──
+#pragma mark - DxQSO
+
+// The vendor token (the program's) and the station token (yours) go on every request.
 
 // A request to DxQSO with both tokens; nil, with `why`, when one is missing.
 static NSMutableURLRequest *dxqsoRequest(NSString *path, NSString *method, NSString **why) {
@@ -2013,7 +2082,9 @@ void ADIFDxqsoUpload(NSString *adif, void (^done)(NSInteger status, NSString *re
     }
     if (fakeNet()) {
         if (!integrations::usableSecret("dxqso").length || !integrations::usableSecret("dxqso-vendor").length) {
-            dispatch_async(dispatch_get_main_queue(), ^{ done(0, nil, T(@"DxQSO needs its vendor token as well: add it in Settings (Add… > DxQSO vendor token).")); });
+            dispatch_async(dispatch_get_main_queue(), ^{
+                done(0, nil, T(@"DxQSO needs its vendor token as well: add it in Settings (Add… > DxQSO vendor token)."));
+            });
             return;
         }
         fakeUploadLog([@"DXQSO UPLOAD " stringByAppendingString:adif]);
@@ -2032,8 +2103,9 @@ void ADIFDxqsoUpload(NSString *adif, void (^done)(NSInteger status, NSString *re
                        adif::jsonQuote(rec.get("QSO_DATE")) + ",\"time_on\":" + adif::jsonQuote(rec.get("TIME_ON")) + ",\"band\":" +
                        adif::jsonQuote(rec.get("BAND")) + "}";
         }
-        NSString *reply = [NSString stringWithFormat:@"{\"message\":\"QSOs processed\",\"inserted\":%zu,\"updated\":%zu,\"rejected\":0,\"results\":[%s]}",
-                                                     inserted, updated, results.c_str()];
+        NSString *reply = [NSString
+            stringWithFormat:@"{\"message\":\"QSOs processed\",\"inserted\":%zu,\"updated\":%zu,\"rejected\":0,\"results\":[%s]}",
+                             inserted, updated, results.c_str()];
         dispatch_async(dispatch_get_main_queue(), ^{ done(200, reply, nil); });
         return;
     }
@@ -2058,7 +2130,8 @@ static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
             dispatch_async(dispatch_get_main_queue(), ^{ st->done(nil, missing); });
             return;
         }
-        fakeUploadLog([NSString stringWithFormat:@"DXQSO DOWNLOAD page %d%@", n + 1, token.length ? [@" token " stringByAppendingString:token] : @""]);
+        fakeUploadLog([NSString stringWithFormat:@"DXQSO DOWNLOAD page %d%@", n + 1,
+                                                 token.length ? [@" token " stringByAppendingString:token] : @""]);
         NSString *t = fakeText([NSString stringWithFormat:@"dxqso/download-%d.adi", n + 1]);
         NSString *next = fakeText([NSString stringWithFormat:@"dxqso/download-%d.adi", n + 2]) ? [NSString stringWithFormat:@"page%d", n + 2] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -2080,10 +2153,11 @@ static void dxqsoPage(std::shared_ptr<DxqsoPaging> st, NSString *token, int n) {
     httpExchangeHeaders(r, ^(NSInteger status, NSData *body, NSDictionary *headers, NSString *error) {
         if (error || status != 200) {
             adif::services::DxqsoReply e = adif::services::parseDxqsoReply(text(body).UTF8String ?: "", (long)status);
-            NSString *msg = error                             ? error
-                            : status == 401 || status == 403 ? [NSString stringWithFormat:T(@"it refused the tokens (HTTP %ld): check your station token, and the vendor token"),
-                                                                                         (long)status]
-                                                              : ADIFString(e.message);
+            NSString *msg = error ? error
+                            : status == 401 || status == 403
+                                ? [NSString stringWithFormat:T(@"it refused the tokens (HTTP %ld): check your station token, and the vendor token"),
+                                                             (long)status]
+                                : ADIFString(e.message);
             st->done(nil, TF(@"DxQSO: {why}", @{@"why" : msg}));
             return;
         }
@@ -2103,7 +2177,9 @@ static void dxqsoDownload(void (^done)(NSString *adif, NSString *error)) {
     dxqsoPage(st, nil, 0);
 }
 
-// ── QRZCQ's log upload (alpha) ──
+#pragma mark - QRZCQ log upload
+
+// QRZCQ calls its log upload alpha.
 
 void ADIFQrzcqLogUpload(NSString *adif, void (^done)(NSInteger status, NSString *reply, NSString *error)) {
     NSString *call = integrations::usableUser("qrzcq-log"), *key = integrations::usableSecret("qrzcq-log");
@@ -2124,7 +2200,9 @@ void ADIFQrzcqLogUpload(NSString *adif, void (^done)(NSInteger status, NSString 
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
 
-// ── Awards and spots read from ClubsOTA and eQSL.info (adif_services.h) ──
+#pragma mark - Awards and spots read from the services
+
+// ClubsOTA and eQSL.info (adif_services.h), POTA's public profiles and LoTW's DXCC credits.
 
 // Test mode: the fixture named after the path ("/me/awards" -> <service>/me-awards.json).
 static NSString *fixtureFor(NSString *service, NSString *path) {
@@ -2142,7 +2220,9 @@ void ADIFClubsotaGet(NSString *path, BOOL signedIn, void (^done)(NSInteger statu
     }
     if (fakeNet()) {
         NSString *t = fakeText(fixtureFor(@"clubsota", path));
-        dispatch_async(dispatch_get_main_queue(), ^{ done(t ? 200 : 404, t ?: @"{\"ok\":false,\"error\":\"Not found\",\"code\":\"NOT_FOUND\"}", nil); });
+        dispatch_async(dispatch_get_main_queue(), ^{
+            done(t ? 200 : 404, t ?: @"{\"ok\":false,\"error\":\"Not found\",\"code\":\"NOT_FOUND\"}", nil);
+        });
         return;
     }
     NSMutableURLRequest *r = jsonRequest([kClubsotaApi stringByAppendingString:path], @"GET", token);
@@ -2179,7 +2259,8 @@ void ADIFPotaProfileGet(NSString *call, void (^done)(NSInteger status, NSString 
     }
     NSString *path = [c stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
     path = [path stringByReplacingOccurrencesOfString:@"/" withString:@"%2F"];
-    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://api.pota.app/profile/" stringByAppendingString:path]]];
+    NSMutableURLRequest *r =
+        [NSMutableURLRequest requestWithURL:[NSURL URLWithString:[@"https://api.pota.app/profile/" stringByAppendingString:path]]];
     [r setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     httpExchange(r, ^(NSInteger status, NSData *body, NSString *error) { done(status, text(body), error); });
 }
@@ -2207,7 +2288,9 @@ void ADIFLotwDxccCredits(void (^done)(NSInteger status, NSString *body, NSString
     });
 }
 
-// Their providers: what each does in this version, and its sign-in test.
+#pragma mark - Providers of the other catalog services
+
+// What each implements in this version, and its sign-in test.
 static void registerServiceProviders() {
     using namespace adif::integrations;
     struct Added {

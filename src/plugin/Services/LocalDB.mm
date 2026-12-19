@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The local database as the plugin uses it: see LocalDB.h. Its parts: the queue and the file opened on it, recorded spots, the
+// hourly chore and its backups, and the interface.
 #import "Services/LocalDB.h"
 
 #import "Foundation/Chores.h"
@@ -212,7 +217,8 @@ void startIfWanted() {
             gRecordQueued = true;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ recordNew(); });
         });
-    // A tolerance of half the interval: the system's default, which Apple's hourly example keeps (NSBackgroundActivityScheduler.h).
+    // A tolerance of half the interval: the system's default, which Apple's hourly example keeps (NSBackgroundActivityScheduler.h,
+    // macOS 27.2 SDK, read 2026-12-18).
     // And a first run a minute after start: the scheduler's first is an interval away (with its tolerance, 30 to 90 minutes),
     // which a session shorter than that never reaches, so its daily backup would wait for a longer one.
     if (!chores::scheduled(kChore))

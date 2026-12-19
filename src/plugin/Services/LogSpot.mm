@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Spotting as New QSO logs a QSO: see LogSpot.h. Its parts: when each target was last spotted, the boxes as saved, what each
+// box can do now (ready, with the accounts as last asked), and what is sent after logging (afterLog).
 #import "Services/LogSpot.h"
 
 #import "Foundation/L10n.h"
