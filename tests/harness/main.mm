@@ -1,22 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The host harness's runner. It loads the built ADIFLint.dylib the way Nextpad++ does (dlopen and the five C exports) and drives it
-// against a simulated host and Scintilla document (Harness.h), so the editor glue and every window are tested without the real
-// editor; the host answers only the messages the plugin sends, and any other is a failure, so a new dependency on it is noticed.
-//
+// The host harness's runner: it loads ADIFLint.dylib as Nextpad++ does (dlopen and the five C exports) and drives it against a
+// simulated host and Scintilla document (Harness.h); a message the host doesn't model fails the run, so a new dependency is noticed.
+// Its parts: the modes and their parts; listing them; a part that throws or crashes; and main, which runs a mode's parts in order.
 //   host_harness ADIFLint.dylib LOOKUP_FIXTURE_DIR [surface ...]   the mode's parts in order, or only the named surfaces'
 //   host_harness --list                                            the surfaces of each mode, with their parts
-//
-// Modes:    the full run; ADIFLINT_TEST_CONTAINMENT, the panels in their hosts; ADIFLINT_TEST_UNOPENED_MAP, the Map never opened;
-//           ADIFLINT_TEST_LANG_REPORT, the language report (tools/lang-report.sh); ADIFLINT_TEST_MAP_BENCHMARK, the Map's benchmark
-//           (tools/map-benchmark.sh); ADIFLINT_TEST_LAYOUT_VERSIONS, layouts saved by a newer build; ADIFLINT_TEST_WINDOW_FRAMES, windows
-//           where they were left, which runs the harness again as the next start; ADIFLINT_TEST_CONTACT_ON_MAP, New QSO's contact on
-//           the maps. A mode is its ini, seeded before the plugin loads, and its parts in order.
-// Alone:    named surfaces (none named, those in ADIFLINT_TEST_SURFACES, separated by spaces) run their parts in the mode's order.
-//           A part that needs what earlier parts of another surface left (its `after`: a part, or all of a surface's parts before it)
-//           has them run first, in their places, quietly: their checks neither counted nor printed. In the whole run they have run
-//           already, so nothing is added.
-// See:      CONTRIBUTING.md, "Test"; ADIFLINT_TEST_VERBOSE in Harness.h.
+// A mode is its ini, seeded before the plugin loads, and its parts. Named surfaces (else those in ADIFLINT_TEST_SURFACES) run alone,
+// after the earlier parts their `after` names, run quietly: their checks neither counted nor printed.
+// See CONTRIBUTING.md, "Test", and ADIFLINT_TEST_VERBOSE in Harness.h.
 #import "Harness.h"
 #import "Parts.h"
 
@@ -26,6 +18,8 @@
 #include <typeinfo>
 
 namespace {
+
+#pragma mark - The modes and their parts
 
 struct Part {
     const char *surface, *name;
@@ -40,7 +34,10 @@ struct Mode {
     bool endsAfterParts;  // the language report and the benchmark: the run ends after its parts with REPORT DONE, exit 0, no tear-down
 };
 
-// The modes, in the order their variables are looked at.
+// The modes, in the order their variables are looked at: the panels in their hosts; the Map never opened; the language report
+// (tools/lang-report.sh); the Map's benchmark (tools/map-benchmark.sh); layouts saved by a newer build; windows where they were left,
+// which runs the harness again as the next start; New QSO's contact on the maps; and the full run, which no variable chooses. In the
+// full run every part's `after` has run already, so nothing is added.
 const std::vector<Mode> &modes() {
     static const std::vector<Mode> all = {
         {"containment", "ADIFLINT_TEST_CONTAINMENT", panelhosts::seedIni, {
@@ -162,7 +159,8 @@ const std::vector<Mode> &modes() {
         {"Uploads", "marks", uploads::marks, {"Settings.accounts"}},
         {"Uploads", "accountUsed", uploads::accountUsed, {"Settings.accounts"}},
         {"LogTools", "windows", logtools::windows, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
-        {"WindowFrames", "identifiers", windowframes::identifiers, {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
+        {"WindowFrames", "identifiers", windowframes::identifiers,
+         {"LogTools.tools", "Uploads.uploads", "Imports.confirmations", "Exports.cabrillo"}},
         {"Shell", "exports", shell::exports, {}},
         {"Shell", "settingsFile", shell::settingsFile, {}},
         {"Settings", "changes", settings::changes, {"SyncActivity.capture", "InteractiveMap.opening"}},
@@ -192,6 +190,8 @@ const Mode &modeNow() {
     return modes().back();
 }
 
+#pragma mark - Listing them
+
 void usage() {
     std::fprintf(stderr, "usage: host_harness ADIFLint.dylib LOOKUP_FIXTURE_DIR [surface ...]\n"
                          "       host_harness --list\n"
@@ -217,7 +217,7 @@ std::set<std::string> ran;  // the parts run so far, loudly or quietly
 
 #pragma mark - A part that throws or crashes
 
-// What a part threw, "" nothing: an Objective-C exception (a nil in an array literal, a key or selector the plugin no longer has), a
+// What a part threw, "" nothing: an Objective-C exception (a nil in an array literal, a key or selector the plugin doesn't have), a
 // C++ one (std::out_of_range), or anything else. The part fails and the run goes on, so the count, the unmodelled messages and the
 // general pasteboard are still checked at its end.
 std::string thrownBy(const std::function<void()> &run) {
@@ -280,6 +280,8 @@ void runnerChecks() {
 
 }  // namespace
 
+#pragma mark - main
+
 bool partRan(const char *id) { return ran.count(id) != 0; }
 
 int main(int argc, char **argv) {
@@ -325,7 +327,8 @@ int main(int argc, char **argv) {
                     if (idOf(q) == a || q.surface == a) found = true, need(q);
                 }
                 if (!found) {
-                    std::fprintf(stderr, "host_harness: %s needs %s, which the %s run doesn't have before it\n", idOf(p).c_str(), a.c_str(), mode.name);
+                    std::fprintf(stderr, "host_harness: %s needs %s, which the %s run doesn't have before it\n", idOf(p).c_str(), a.c_str(),
+                                 mode.name);
                     std::exit(2);
                 }
             }
