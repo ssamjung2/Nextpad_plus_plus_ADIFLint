@@ -380,7 +380,7 @@ std::vector<std::string> zones();
 notification name) with a `///` comment just above it: what it does, and what a caller must know that the
 name and types don't say (main thread only, may return `nil`, posts a notification, units). Use `@param`,
 `@return` and `@note` only where they add something. Xcode's Quick Help and Doxygen both read `///`
-comments, and Clang's `-Wdocumentation` can check them against the declaration. The definitions in `.mm`
+comments, and Clang's `-Wdocumentation`, which the build turns on, checks them against the declaration. The definitions in `.mm`
 and `.cpp` files don't repeat them.
 
 **Sections:** a long file is divided with `#pragma mark - Title` in `src/plugin` (Apple's form for

@@ -35,6 +35,11 @@ if(ADIF_SANITIZE)
 endif()
 
 set(WARNINGS -Wall -Wextra -Wno-unused-parameter)
+# Clang checks the /// comments against the declarations they document (CONTRIBUTING.md, "Comments and documentation");
+# GCC, which builds the core on Linux, has no such warning.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    list(APPEND WARNINGS -Wdocumentation)
+endif()
 
 # MARK: - Integration catalog
 # data/integrations/catalog.json, compiled in. Its schema is catalog.schema.json beside it; adif_integrations.cpp enforces
