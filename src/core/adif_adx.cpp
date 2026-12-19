@@ -1,5 +1,9 @@
-// ADX validation. libxml2 reads the XML and runs the published schemas; lint()
-// (adif_lint.cpp) runs ADIF Lint's own rules on the records restated as ADI.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// ADX validation: see adif_adx.h. libxml2 reads the XML and runs the published schemas; lint() (adif_lint.cpp) runs ADIF Lint's
+// own rules on the records restated as ADI. Its parts: what libxml2 reports, the built-in schemas (each compiled once),
+// elements as written, the document, libxml2's schema messages made readable, and the check.
 #include "adif_adx.h"
 
 #include "adif_i18n.h"
@@ -57,7 +61,7 @@ bool hasLower(std::string_view s) {
     return std::any_of(s.begin(), s.end(), [](char c) { return c >= 'a' && c <= 'z'; });
 }
 
-// ── What libxml2 reports ────────────────────────────────────────────────────
+// MARK: - What libxml2 reports
 
 struct Issue {
     int domain = 0, code = 0, line = 0, column = 0;
@@ -85,7 +89,7 @@ void collect(void *list, XmlErrorArg e) {
 // The parser passes its handler the parser context, which keeps our list in _private.
 void collectParse(void *ctxt, XmlErrorArg e) { collect(static_cast<xmlParserCtxtPtr>(ctxt)->_private, e); }
 
-// ── The built-in schemas, compiled once each ────────────────────────────────
+// MARK: - The built-in schemas, compiled once each
 
 struct Compiled {
     bool done = false;
@@ -147,7 +151,7 @@ bool versionNumbers(std::string_view v, int out[3]) {
     return v.empty();
 }
 
-// ── Elements as written ─────────────────────────────────────────────────────
+// MARK: - Elements as written
 
 // Where an element is in the text: libxml2 gives only line numbers.
 struct RawElement {
@@ -254,7 +258,7 @@ std::pair<size_t, size_t> attributeRange(std::string_view t, const RawElement &e
     return {npos, npos};
 }
 
-// ── The document ────────────────────────────────────────────────────────────
+// MARK: - The document
 
 bool isElement(const xmlNode *n, std::string_view name) {
     return n && n->type == XML_ELEMENT_NODE && equalsNoCase(str(n->name), name);
@@ -312,7 +316,6 @@ bool adiNamePart(std::string_view s) {
     return !s.empty() && s.find_first_of(",:<>{}") == npos && s.back() != ' ';
 }
 
-// The schema check's codes, as against ADIF Lint's own.
 // The schema check's codes (xml, adx-..., schema...), as against ADIF Lint's own rules.
 bool schemaCode(const std::string &code) { return code == "xml" || code.compare(0, 4, "adx-") == 0 || code.compare(0, 6, "schema") == 0; }
 
@@ -322,7 +325,7 @@ bool adiOnly(const std::string &code) {
            code == "userdef-type";  // the schemas require TYPE on a header's USERDEF
 }
 
-// ── libxml2's schema messages, made readable ────────────────────────────────
+// MARK: - libxml2's schema messages, made readable
 
 // "'{value}' is not accepted by the pattern '{pattern}'": what the common patterns say.
 std::string patternHint(std::string_view pattern) {
@@ -373,8 +376,10 @@ std::string explain(const Issue &is, std::string_view element, std::string_view 
         value = between(m, "The value '", "' is ");
         std::string limit(between(m, "allowed ('", "')"));
         return m.find("minInclusive") != npos
-                   ? trf("{what} {value} is less than {limit}, the least it may be.", {{"what", what}, {"value", std::string(value)}, {"limit", limit}})
-                   : trf("{what} {value} is greater than {limit}, the most it may be.", {{"what", what}, {"value", std::string(value)}, {"limit", limit}});
+                   ? trf("{what} {value} is less than {limit}, the least it may be.",
+                         {{"what", what}, {"value", std::string(value)}, {"limit", limit}})
+                   : trf("{what} {value} is greater than {limit}, the most it may be.",
+                         {{"what", what}, {"value", std::string(value)}, {"limit", limit}});
     }
     if (m.find("[facet 'enumeration']") != npos) {
         value = between(m, "The value '", "' is not an element of the set");
@@ -385,7 +390,8 @@ std::string explain(const Issue &is, std::string_view element, std::string_view 
         std::string_view type = between(m, "atomic type '", "'.");
         if (type.compare(0, 3, "xs:") == 0) type.remove_prefix(3);
         return type.empty() ? trf("{what} '{value}' is not valid here.", {{"what", what}, {"value", std::string(value)}})
-                            : trf("{what} '{value}' is not a valid {type}.", {{"what", what}, {"value", std::string(value)}, {"type", std::string(type)}});
+                            : trf("{what} '{value}' is not a valid {type}.",
+                                  {{"what", what}, {"value", std::string(value)}, {"type", std::string(type)}});
     }
     if (m.find("This element is not expected") != npos) {
         std::string out = trf("{element} is not allowed here.", {{"element", std::string(element)}}) + expected(m);
@@ -399,7 +405,8 @@ std::string explain(const Issue &is, std::string_view element, std::string_view 
     if (m.find("Character content other than whitespace is not allowed") != npos)
         return trf("{element} may hold elements but not text.", {{"element", std::string(element)}});
     if (m.find("is not allowed") != npos && m.find("The attribute '") == 0) {
-        std::string out = trf("{element} may not have a {attribute} attribute.", {{"element", std::string(element)}, {"attribute", std::string(attr)}});
+        std::string out = trf("{element} may not have a {attribute} attribute.",
+                              {{"element", std::string(element)}, {"attribute", std::string(attr)}});
         if (hasLower(attr)) out += " " + tr("Element and attribute names are upper case in ADX (§IV.B).");
         return out;
     }
@@ -418,7 +425,7 @@ std::string explain(const Issue &is, std::string_view element, std::string_view 
     return out;
 }
 
-// ── The check ───────────────────────────────────────────────────────────────
+// MARK: - The check
 
 struct DocFree {
     void operator()(xmlDocPtr d) const { xmlFreeDoc(d); }
@@ -695,7 +702,8 @@ std::vector<Issue> Checker::runSchema(xmlDocPtr doc, size_t index, bool *ok) {
     Compiled &c = compiled(index);
     *ok = c.schema != nullptr;
     if (!c.schema) {
-        addSchema(Severity::Error, rootRange(), trf("ADIF Lint could not load the schema {schema}: {problem}", {{"schema", s.file}, {"problem", c.problem}}),
+        addSchema(Severity::Error, rootRange(),
+                  trf("ADIF Lint could not load the schema {schema}: {problem}", {{"schema", s.file}, {"problem", c.problem}}),
                   "adx-internal");
         return issues;
     }
@@ -709,7 +717,8 @@ std::vector<Issue> Checker::runSchema(xmlDocPtr doc, size_t index, bool *ok) {
     xmlSchemaFreeValidCtxt(v);
     if (rc < 0) {
         *ok = false;
-        addSchema(Severity::Error, rootRange(), trf("The schema {schema} could not be applied (libxml2 error {code}).", {{"schema", s.file}, {"code", std::to_string(rc)}}),
+        addSchema(Severity::Error, rootRange(),
+                  trf("The schema {schema} could not be applied (libxml2 error {code}).", {{"schema", s.file}, {"code", std::to_string(rc)}}),
                   "adx-internal");
     }
     return issues;
@@ -781,7 +790,7 @@ void Checker::schemaIssue(const Issue &is, const AdxSchema &s, const AdxSchema *
 void Checker::settleExportOnly() {
     for (ExportOnly &x : exportOnly_) {
         Range w = whole(x.node);
-        // A MODE that is now a SUBMODE is import-only too (a warning; an error when it never was a MODE).
+        // A MODE the version checked has as a SUBMODE is import-only too (a warning; an error when it never was a MODE).
         bool deprecated = std::any_of(own_.begin(), own_.end(), [&](const Diagnostic &d) {
             return d.severity == Severity::Warning && (d.code == "import-only" || d.code == "normalize" || d.code == "mode-is-submode") &&
                    d.start >= w.first && d.start < w.second;
@@ -844,7 +853,8 @@ void Checker::restate(const xmlNode *header, const xmlNode *records) {
             Range rangeAt = raw(c) ? attributeRange(t_, *raw(c), "RANGE") : Range{npos, npos};
             if (hasEnum && hasRange)
                 add(own_, Severity::Error, rangeAt.first != npos ? rangeAt : startTag(c),
-                    trf("USERDEF {field} has both ENUM and RANGE; it may have one or the other (§IV.B.3).", {{"field", name}}), "userdef-enum-range", upperAscii(name));
+                    trf("USERDEF {field} has both ENUM and RANGE; it may have one or the other (§IV.B.3).", {{"field", name}}),
+                    "userdef-enum-range", upperAscii(name));
             // An unusable FIELDID is the schema's to report; restate the field anyway.
             if (id.empty() || id.size() > 9 || id.find_first_not_of("0123456789") != npos) id = std::to_string(900000000 + ++synthetic);
             userTypes_[upperAscii(trimmed(name))] = indicator(type) ? (char)toupper((unsigned char)indicator(type)) : '\0';
@@ -933,9 +943,9 @@ void Checker::restate(const xmlNode *header, const xmlNode *records) {
             d.message = tr("FIELDID must be a positive integer (§IV.B.3).");
         } else if (d.code == "unknown-field") {
             d.message = isElement(node, "USERDEF")
-                            ? trf("USERDEF {field} is not defined in the header (§IV.B.3).", {{"field", d.field}})
-                            : trf("Unknown field {field}: not an ADIF {spec} field. Fields of your own are APP or USERDEF elements (§IV.B.2, §IV.B.3).",
-                                  {{"field", d.field}, {"spec", specVersion()}});
+                ? trf("USERDEF {field} is not defined in the header (§IV.B.3).", {{"field", d.field}})
+                : trf("Unknown field {field}: not an ADIF {spec} field. Fields of your own are APP or USERDEF elements (§IV.B.2, §IV.B.3).",
+                      {{"field", d.field}, {"spec", specVersion()}});
         }
         if (d.code == "non-ascii") {
             // The schema rejects non-ASCII in its String types; the user fields it does not look at are lint()'s.
@@ -1011,7 +1021,8 @@ LintResult Checker::run() {
             trf("The file declares no ADIF version this build knows, so these checks follow ADIF {spec}.", {{"spec", checked}}), "version-missing");
     if (std::string_view(schemas) != checked)
         addSchema(Severity::Info, verAt,
-                  trf("ADIF {declared} has no ADX schemas of its own, so the ADIF {version} ones checked this file.", {{"declared", checked}, {"version", schemas}}),
+                  trf("ADIF {declared} has no ADX schemas of its own, so the ADIF {version} ones checked this file.",
+                      {{"declared", checked}, {"version", schemas}}),
                   "schema-version");
     validate(doc.get(), schemas);
     if (adx) restate(header, records);

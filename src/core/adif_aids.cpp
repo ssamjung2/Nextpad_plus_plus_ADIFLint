@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' logic: see adif_aids.h. Its parts: the categories and their words, the levels, timings and styles, the
+// library of prompts (each practice from the source it names), choosing the suggestions and their turns, Portable's cues, and
+// the panel's blocks.
 #include "adif_aids.h"
 
 #include "adif_i18n.h"
@@ -124,7 +130,8 @@ const std::vector<Prompt> &library() {
          false, 0, N_("47 CFR §97.119(a); IARU Ethics and Operating Procedures, 4th edition, §12.4")},
         {"phonetics", Category::Practice, kSocial | kPortable | kChasing | kContest,
          N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie…), above all when signals are weak"), "", false,
-         scripts::modeBit(scripts::ModeGroup::Phone), N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
+         scripts::modeBit(scripts::ModeGroup::Phone),
+         N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
         {"friendly", Category::Practice, kSocial, N_("Operate slowly and patiently when asked, and help newcomers along"), "", false, 0,
          N_("The Amateur's Code (ARRL): Friendly")},
         {"pota-brief", Category::Practice, kPortable, N_("Busy? Keep exchanges short: calls, a real report and your state"), "", false, 0,
@@ -134,14 +141,15 @@ const std::vector<Prompt> &library() {
         {"dx-listen", Category::Practice, kChasing,
          N_("Listen, and listen again, before calling: call only if you copy the DX well, and be sure of its call, not only the cluster's word"), "",
          false, 0, N_("The DX Code of Conduct, points 1 to 3")},
-        {"dx-wait", Category::Practice, kChasing, N_("Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"),
-         "", false, 0, N_("The DX Code of Conduct, points 4 and 5")},
+        {"dx-wait", Category::Practice, kChasing,
+         N_("Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"), "", false, 0,
+         N_("The DX Code of Conduct, points 4 and 5")},
         {"dx-full-call", Category::Practice, kChasing, N_("Send your full call, then listen a while: don't call continuously"), "", false, 0,
          N_("The DX Code of Conduct, points 6 and 7")},
-        {"dx-not-you", Category::Practice, kChasing, N_("Don't call when the DX calls or asks for another call, or another area than yours"), "", false, 0,
-         N_("The DX Code of Conduct, points 8 to 10")},
-        {"dx-once", Category::Practice, kChasing, N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "", false, 0,
-         N_("The DX Code of Conduct, point 11")},
+        {"dx-not-you", Category::Practice, kChasing, N_("Don't call when the DX calls or asks for another call, or another area than yours"), "",
+         false, 0, N_("The DX Code of Conduct, points 8 to 10")},
+        {"dx-once", Category::Practice, kChasing, N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "",
+         false, 0, N_("The DX Code of Conduct, point 11")},
         {"contest-exchange", Category::Practice, kContest, N_("Send only the exchange the contest asks for"), "", false, 0,
          N_("IARU Ethics and Operating Procedures, 4th edition, §16.6; ARRL's HF Contesting Guidelines")},
         {"contest-call", Category::Practice, kContest, N_("Running? Give your call in every contact, and close with a short TU"), "", false, 0,
@@ -329,7 +337,7 @@ Plan plan(const Known &k) {
     Plan out;
     auto before = [&] {
         if (!k.contact || !k.history || (small && !social)) return;
-        // Three at most, unless you asked for more ("The Last Ten").
+        // As many as the menu says (one, three or "The Last Ten"), and no more than there are.
         const size_t listed = tall ? std::min(k.history, k.earlier) : 0;
         out.blocks.push_back({Block::Before, tall ? Size::Full : Size::OneLine, listed});
     };

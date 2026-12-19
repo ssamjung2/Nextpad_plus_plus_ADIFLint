@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What other programs on this Mac say about the QSOs and the radio: see adif_apps.h. Its parts: dates and frequencies,
+// MacLoggerDX's reports and Log Report, a radio's mode as ADIF, MacLoggerDX's and N1MM Logger+'s radio, and rigctld.
 #include "adif_apps.h"
 
 #include "adif_edit.h"
@@ -172,7 +177,8 @@ std::vector<CapturedQso> parseMacLoggerDx(std::string_view text) {
     put("MODE", mode.first.empty() ? upper(r.get("Mode")) : mode.first);
     put("SUBMODE", mode.second);
     std::string power = r.get("Power");
-    if (!power.empty() && power.find_first_not_of("0123456789.") == std::string::npos && std::strtod(power.c_str(), nullptr) > 0) put("TX_PWR", power);
+    if (!power.empty() && power.find_first_not_of("0123456789.") == std::string::npos && std::strtod(power.c_str(), nullptr) > 0)
+        put("TX_PWR", power);
     std::string dxcc = r.get("dxcc_num");
     if (!dxcc.empty() && dxcc.find_first_not_of("0123456789") == std::string::npos && dxcc != "0") put("DXCC", dxcc);
     put("COUNTRY", r.get("dxcc_string"));

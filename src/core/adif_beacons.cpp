@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The NCDXF/IARU beacons: see adif_beacons.h. Its parts: the roster and bands (ncdxf.org's), and who sends where and when.
 #include "adif_beacons.h"
 
 #include <cmath>

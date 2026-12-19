@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The local database: see adif_db.h. Its parts: prepared statements and the schema of each version, opening (and bringing the
+// schema up to date), the logbooks and their QSOs, Sync's outbox and the QSOs each source has shown, QSOs read and exported,
+// the spots, upkeep, and backup and restore.
 #include "adif_db.h"
 
 #include "adif_capture.h"
@@ -28,6 +34,8 @@ std::string trim(const std::string &s) {
     size_t b = s.find_first_not_of(" \t\r\n"), e = s.find_last_not_of(" \t\r\n");
     return b == std::string::npos ? std::string() : s.substr(b, e - b + 1);
 }
+
+// MARK: - Statements and the schema
 
 // A prepared statement, finalized when it goes out of scope.
 class Stmt {
@@ -139,6 +147,8 @@ std::string qsoKey(const FieldList &fields) {
     return call + "|" + date + "|" + time + "|" + upper(trim(field(fields, "BAND"))) + "|" + upper(trim(field(fields, "MODE")));
 }
 
+// MARK: - Opening
+
 Database::~Database() { close(); }
 
 bool Database::exec(const char *sql, std::string *error) {
@@ -181,7 +191,9 @@ int Database::schemaVersion() {
 bool Database::migrate(std::string *error) {
     int v = schemaVersion();
     if (v > kSchemaVersion) {
-        if (error) *error = "it was made by a newer ADIF Lint (schema " + std::to_string(v) + "); this version reads up to " + std::to_string(kSchemaVersion);
+        if (error)
+            *error = "it was made by a newer ADIF Lint (schema " + std::to_string(v) + "); this version reads up to " +
+                     std::to_string(kSchemaVersion);
         return false;
     }
     if (v == kSchemaVersion) return true;
@@ -207,6 +219,8 @@ long long Database::fileBytes() const {
     }
     return total;
 }
+
+// MARK: - Logbooks and QSOs
 
 std::vector<Logbook> Database::logbooks() {
     std::vector<Logbook> out;
@@ -251,7 +265,8 @@ bool Database::renameLogbook(long long id, const std::string &name, std::string 
     Stmt s(db_, "UPDATE logbooks SET name = ?1 WHERE id = ?2;");
     s.text(1, n).integer(2, id);
     if (!s.ok() || s.step() != SQLITE_DONE) {
-        if (error) *error = sqlite3_extended_errcode(db_) == SQLITE_CONSTRAINT_UNIQUE ? "there is a logbook named " + n + " already" : sqlite3_errmsg(db_);
+        if (error)
+            *error = sqlite3_extended_errcode(db_) == SQLITE_CONSTRAINT_UNIQUE ? "there is a logbook named " + n + " already" : sqlite3_errmsg(db_);
         return false;
     }
     return true;
@@ -311,7 +326,7 @@ long long Database::qsoCount(long long logbook) {
     return s.ok() && s.step() == SQLITE_ROW ? s.col(0) : 0;
 }
 
-// ── Sync's outbox ──
+// MARK: - Sync's outbox
 
 size_t Database::outboxAdd(const std::string &pipeline, const std::string &log, const std::vector<FieldList> &qsos,
                            const std::vector<std::string> &destinations, long long now, std::string *error) {
@@ -322,7 +337,8 @@ size_t Database::outboxAdd(const std::string &pipeline, const std::string &log, 
     for (const FieldList &f : qsos) {
         std::string key = qsoKey(f);
         if (key.empty()) continue;
-        ins.text(1, pipeline).text(2, log).text(3, key).text(4, buildRecord(f, Layout::RecordPerLine, "\n", LengthUnit::Bytes, true).text).integer(5, now);
+        ins.text(1, pipeline).text(2, log).text(3, key).text(4, buildRecord(f, Layout::RecordPerLine, "\n", LengthUnit::Bytes, true).text)
+            .integer(5, now);
         if (ins.step() != SQLITE_DONE) {
             if (error) *error = sqlite3_errmsg(db_);
             exec("ROLLBACK;", nullptr);
@@ -489,6 +505,8 @@ std::vector<std::string> Database::seenNew(const std::string &pipeline, const st
     return fresh;
 }
 
+// MARK: - QSOs read and exported
+
 std::vector<FieldList> Database::qsos(long long logbook) {
     std::vector<FieldList> out;
     if (!db_) return out;
@@ -512,6 +530,8 @@ std::string Database::exportAdif(long long logbook, const std::string &programVe
     while (s.ok() && s.step() == SQLITE_ROW) out += s.str(0) + "\n";
     return out;
 }
+
+// MARK: - Spots
 
 size_t Database::addSpots(const std::vector<Spot> &spots, long long receivedAt, std::string *error) {
     size_t added = 0;
@@ -573,6 +593,8 @@ long long Database::oldestSpot() {
 
 size_t Database::clearSpots() { return pruneSpots(LLONG_MAX); }
 
+// MARK: - Upkeep
+
 bool Database::integrityOk(std::string *problem) {
     if (!db_) return false;
     Stmt s(db_, "PRAGMA integrity_check;");
@@ -583,6 +605,8 @@ bool Database::integrityOk(std::string *problem) {
 }
 
 bool Database::compact(std::string *error) { return db_ && exec("VACUUM;", error); }
+
+// MARK: - Backup and restore
 
 bool Database::backupTo(const std::string &file, const std::string &now, const std::function<void(int, int)> &progress, std::string *error) {
     if (!db_) return false;
@@ -605,8 +629,8 @@ bool Database::backupTo(const std::string &file, const std::string &now, const s
     bool ok = rc == SQLITE_DONE;
     if (ok) {  // when it was made, in the copy itself
         sqlite3_stmt *s = nullptr;
-        if (sqlite3_prepare_v2(dest, "INSERT INTO meta(key, value) VALUES('backedUp', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value;", -1, &s,
-                               nullptr) == SQLITE_OK) {
+        if (sqlite3_prepare_v2(dest, "INSERT INTO meta(key, value) VALUES('backedUp', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+                               -1, &s, nullptr) == SQLITE_OK) {
             sqlite3_bind_text(s, 1, now.c_str(), (int)now.size(), SQLITE_TRANSIENT);
             sqlite3_step(s);
         }

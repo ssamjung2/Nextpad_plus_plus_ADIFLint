@@ -1,14 +1,14 @@
-// Operating Aids (docs/OPERATING_STYLES_PLAN.md, "Human guidance and operating aids"): optional
-// cues for the QSO in hand, in the Social and Portable styles. A curated, deterministic library of
-// the traditional amateur exchange (name and QTH, report, station, conditions, weather, how they
-// started, interests, clubs and nets, QSL, a courteous close), chosen from what is known locally:
-// the fields filled, the notes of this QSO and of earlier ones with the call, the prompts the
-// operator dismissed and the topics turned off. Nothing is fetched and nothing is learned.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' logic: optional suggestions for the QSO in hand, from a curated, deterministic library (the traditional
+// exchange in Social and Portable, and good practice in every style, each from a source it names), chosen from what is known
+// locally: the fields filled, the notes of this QSO and of earlier ones with the call, the prompts dismissed and the topics turned
+// off. Nothing is fetched and nothing is learned. A suggestion is never a fact or a requirement: each can be skipped or dismissed,
+// and its Note is only a few words put in NOTES to finish. Age and career are off until turned on. Portable's cues are facts
+// about the station, kept apart from the suggestions; and the panel's blocks, planned for its height.
 //
-// A suggestion is never a fact or a requirement: each can be skipped or dismissed, and its Note is
-// only a few words put in NOTES for the operator to finish. Age and career are off until turned on.
-// Portable's cues are facts about the station (activation progress, saved, waiting to upload,
-// offline, duplicate check, ready to log), kept apart from the suggestions.
+// See:       docs/OPERATING_STYLES_PLAN.md, "Human guidance and operating aids".
 #pragma once
 
 #include "adif_styles.h"
@@ -20,63 +20,80 @@
 
 namespace adif::aids {
 
+/// A suggestion's topic, which can be turned off as a whole.
 enum class Category { NameQth, Report, Station, Conditions, Weather, Start, Interests, Clubs, Local, Qsl, Career, Age, Closing, Practice };
+/// The number of categories.
 constexpr int kCategoryCount = 14;
 
-std::string_view categoryId(Category c);  // "station", "weather"... (kept in ADIFLint.ini)
-const char *categoryTitle(Category c);    // English, for tr()
-bool onAtFirst(Category c);               // every topic but age and career
+/// A category's id: "station", "weather"... (kept in ADIFLint.ini, in the topics turned off: never renamed).
+std::string_view categoryId(Category c);
+/// A category's title, in English for tr().
+const char *categoryTitle(Category c);
+/// Whether a category is on until turned off: every topic but age and career.
+bool onAtFirst(Category c);
 
-// How many suggestions show at once, the same in every style and as the menu says it: Off none (the rest of the aids as
-// ever), Minimal 1, Standard 2, More 3.
+/// How many suggestions show at once, the same in every style and as the menu says it: Off none (the rest of the aids still
+/// show), Minimal 1, Standard 2, More 3.
 enum class Level { Off, Minimal, Standard, More };
-Level parseLevel(std::string_view s);  // "off", "minimal", "standard", "more"; else Standard
+/// A level from its id: "off", "minimal", "standard", "more"; anything else Standard.
+Level parseLevel(std::string_view s);
+/// A level's id, as parseLevel reads it.
 std::string_view levelId(Level l);
+/// How many suggestions a level shows.
 size_t shown(Level l);
 
-// When the suggestions move on to the next ones: at natural pauses (a new call, a QSO logged), only after each QSO,
-// or only when asked (Skip).
+/// When the suggestions move on to the next ones: at natural pauses (a new call, a QSO logged), only after each QSO, or only
+/// when asked (Skip).
 enum class Timing { Pauses, AfterQso, Manual };
-Timing parseTiming(std::string_view s);  // "pauses", "after", "manual"; else Pauses
+/// A timing from its id: "pauses", "after", "manual"; anything else Pauses.
+Timing parseTiming(std::string_view s);
+/// A timing's id, as parseTiming reads it.
 std::string_view timingId(Timing t);
 
-constexpr unsigned kSocial = 1, kPortable = 2, kChasing = 4, kContest = 8;  // Prompt::styles, scripts::Script::styles
+/// The operating styles as bits, for Prompt::styles and scripts::Script::styles: Social, Portable, Chasing, Contest.
+constexpr unsigned kSocial = 1, kPortable = 2, kChasing = 4, kContest = 8;
+/// An operating style's bit (kSocial...).
 unsigned styleBit(styles::OperatingStyle s);
 
+/// One suggestion of the library.
 struct Prompt {
-    const char *id;     // stable, for Dismiss
-    Category category;
-    unsigned styles;    // kSocial, kPortable, kChasing, kContest
-    const char *text;   // English, for tr(): a suggestion, never a requirement
-    const char *note;   // English, for tr(): the words Note puts in NOTES to finish ("Antenna: "); "" none
-    bool before = false;     // before a contact (no call yet), not during one
-    unsigned modes = 0;      // the mode groups it is for (scripts::modeBit); 0 any
-    const char *source = ""; // English, for tr(): where the practice comes from, said as why it shows; "" none
+    const char *id;     ///< stable, for Dismiss (kept in ADIFLint.ini: never renamed)
+    Category category;  ///< its topic
+    unsigned styles;    ///< the styles it is for: kSocial, kPortable, kChasing, kContest
+    const char *text;   ///< English, for tr(): a suggestion, never a requirement
+    const char *note;   ///< English, for tr(): the words Note puts in NOTES to finish ("Antenna: "); "" none
+    bool before = false;     ///< before a contact (no call yet), not during one
+    unsigned modes = 0;      ///< the mode groups it is for (scripts::modeBit); 0 any
+    const char *source = ""; ///< English, for tr(): where the practice comes from, said as why it shows; "" none
 };
-const std::vector<Prompt> &library();  // in the order of a QSO
+/// The library's prompts, in the order of a QSO.
+const std::vector<Prompt> &library();
 
+/// What is known of the QSO in hand and of the operator's choices, from which the suggestions are chosen.
 struct Context {
-    styles::OperatingStyle style = styles::OperatingStyle::Social;
-    std::string call;
-    bool name = false, qth = false, report = false;  // NAME, QTH and both reports filled
-    std::string notes;                               // this QSO's NOTES and COMMENT
-    std::string earlierNotes;                        // the notes of earlier QSOs with the call
-    size_t earlier = 0;                              // how many earlier QSOs with the call
-    std::set<std::string> dismissed;                 // prompt ids
-    std::set<std::string> off;                       // category ids turned off
-    std::vector<std::string> noteWords;              // each prompt's Note words as shown (translated), by library index
-    Level level = Level::Standard;
-    unsigned modes = 0;                              // the QSO's mode group (scripts::modeBit); 0 not known: any
+    styles::OperatingStyle style = styles::OperatingStyle::Social;  ///< the operating style
+    std::string call;                                               ///< the call; empty before a contact
+    bool name = false, qth = false, report = false;  ///< NAME, QTH and both reports filled
+    std::string notes;                               ///< this QSO's NOTES and COMMENT
+    std::string earlierNotes;                        ///< the notes of earlier QSOs with the call
+    size_t earlier = 0;                              ///< how many earlier QSOs with the call
+    std::set<std::string> dismissed;                 ///< prompt ids
+    std::set<std::string> off;                       ///< category ids turned off
+    std::vector<std::string> noteWords;              ///< each prompt's Note words as shown (translated), by library index
+    Level level = Level::Standard;                   ///< how many show
+    unsigned modes = 0;                              ///< the QSO's mode group (scripts::modeBit); 0 not known: any
 };
 
+/// A prompt chosen, with why it shows.
 struct Suggestion {
-    const Prompt *prompt = nullptr;
-    std::string why;  // when the reason isn't plain (translated); "" none
+    const Prompt *prompt = nullptr;  ///< the library's prompt
+    std::string why;                 ///< when the reason isn't plain (translated); "" none
 };
-// The suggestions for now, the first ones eligible in `order` (the library's prompts as they come up next, by library index;
-// empty: the library's order, a QSO's): without a call, only those for before a contact (listening first); with one, name and
-// QTH while either is empty, the report while one is, no topic the notes (this QSO's or earlier ones') already mention; only
-// those for the style, and for the mode when it is known.
+/// The suggestions for now, the first ones eligible in `order` (the library's prompts as they come up next, by library index;
+/// empty: the library's order, a QSO's): without a call, only those for before a contact (listening first); with one, name and
+/// QTH while either is empty, the report while one is, no topic the notes (this QSO's or earlier ones') already mention; only
+/// those for the style, and for the mode when it is known. Neither dismissed prompts nor topics turned off; as many as the level
+/// shows.
 std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order = {});
 
 /// Whether there is nothing to suggest because of what you dismissed: bringing it back would bring a suggestion. (The others may be
@@ -95,6 +112,7 @@ enum class Moment {
 /// before any is seen again. One nobody saw, or that isn't eligible for this contact (its topic covered, another mode's), keeps its place.
 class Suggester {
 public:
+    /// A suggester with the library's order and no contact yet.
     Suggester();
     /// The suggestions for `c` (its call settled, or none) at `moment`. `seen`: the operator sees them now (not in a closed panel,
     /// say). They move on when `timing` says so, seen now or not: at Pauses, when the contact changes and when a QSO is logged; at
@@ -123,31 +141,36 @@ private:
 /// it, then W1AW). No call is a contact of its own.
 bool sameContact(std::string_view a, std::string_view b);
 
-// Whether `notes` already mention the category (its words, in English, or the prompt's Note words).
+/// Whether `notes` already mention the category (its words, in English, or the prompt's Note words). Case is ignored.
 bool mentioned(Category c, std::string_view notes, std::string_view noteWords = {});
 
-// Portable: the station's state, as cues (facts), in the order they matter in the field.
+/// Portable: the station's state, from which portableCues makes its cues.
 struct PortableState {
+    /// An activation's progress at one reference.
     struct Count {
-        std::string text;             // "US-1234 today: 7 of 10"
-        size_t qsos = 0, needed = 0;  // needed 0: not known (no QSO with it yet)
+        std::string text;             ///< "US-1234 today: 7 of 10"
+        size_t qsos = 0, needed = 0;  ///< the QSOs made and needed; needed 0: not known (no QSO with it yet)
     };
-    std::vector<Count> activation;  // the activation's progress, a reference at a time; empty: none
-    bool callEntered = false;
-    bool duplicate = false;
-    std::vector<std::string> missing;  // required fields still empty
-    bool saved = true;                 // the log saved on this computer
-    bool offline = false;
-    std::vector<std::string> services;  // the upload services this log uses
-    size_t waiting = 0;                 // QSOs not yet uploaded to them
-    bool spots = false;                 // the Map's spots on (Portable fetches them less often)
+    std::vector<Count> activation;  ///< the activation's progress, a reference at a time; empty: none
+    bool callEntered = false;       ///< a call in New QSO
+    bool duplicate = false;         ///< the call already in this log on this band and mode today
+    std::vector<std::string> missing;  ///< required fields still empty
+    bool saved = true;                 ///< the log saved on this computer
+    bool offline = false;              ///< Offline Mode on
+    std::vector<std::string> services;  ///< the upload services this log uses
+    size_t waiting = 0;                 ///< QSOs not yet uploaded to them
+    bool spots = false;                 ///< the Map's spots on (Portable fetches them less often)
 };
+/// One of Portable's cues: a fact about the station.
 struct Cue {
+    /// What the cue is about.
     enum Kind { Activation, Ready, Duplicate, Saved, Sync, Offline, Spots } kind;
-    std::string text;  // translated
-    int severity = 0;  // 0 fine, 1 note, 2 warning
-    size_t count = 0, needed = 0;  // an activation's
+    std::string text;  ///< translated
+    int severity = 0;  ///< 0 fine, 1 note, 2 warning
+    size_t count = 0, needed = 0;  ///< an activation's QSOs made and needed
 };
+/// Portable's cues, in the order they matter in the field: the activation, ready to log, the duplicate check (both with a call
+/// entered), saved, synced, Offline Mode and the spots.
 std::vector<Cue> portableCues(const PortableState &s);
 
 // MARK: - The panel's blocks
@@ -155,41 +178,50 @@ std::vector<Cue> portableCues(const PortableState &s);
 /// The panel is five blocks in a fixed order: the style's facts as a verdict or a count; the scripts, as steps; your QSOs with the
 /// call; the suggestions; the band plan and the Q-codes.
 enum class Block { Now, SendNext, Before, YouMight, Reference };
+/// The number of blocks.
 constexpr int kBlockCount = 5;
-std::string_view blockId(Block b);  // "now", "send", "before", "might", "reference" (in the view's identifiers)
-const char *blockTitle(Block b);    // English, for tr()
+/// A block's id: "now", "send", "before", "might", "reference" (in the view's identifiers).
+std::string_view blockId(Block b);
+/// A block's title, in English for tr().
+const char *blockTitle(Block b);
 
 /// How high the panel's visible area is, which decides how much each block shows. The same thresholds at every text size.
 enum class Height { Short, Middle, Tall };
-constexpr double kMiddleFrom = 120, kMiddleTo = 320;  ///< points: Short is under the first, Tall over the second
+/// The heights between which the panel is Middle, in points: Short is under the first, Tall over the second.
+constexpr double kMiddleFrom = 120, kMiddleTo = 320;
+/// The height class of a visible area `points` high.
 Height heightOf(double points);
 
 /// What there is to show.
 struct Known {
-    styles::OperatingStyle style = styles::OperatingStyle::Social;
-    Height height = Height::Middle;
+    styles::OperatingStyle style = styles::OperatingStyle::Social;  ///< the operating style
+    Height height = Height::Middle;                                 ///< the panel's visible area
     bool contact = false;    ///< a call in New QSO
     size_t facts = 0;        ///< the style's facts
     size_t steps = 0;        ///< the scripts for the style, the mode and the moment
     bool noScripts = false;  ///< why there are none, to be said (no mode yet, or a mode whose program makes its own messages)
     size_t history = 0;      ///< the most QSOs Before lists, as the menu says; 0: no Before
     size_t earlier = 0;      ///< your QSOs with the call
-    size_t suggestions = 0;
-    bool allDismissed = false;
+    size_t suggestions = 0;       ///< the suggestions there are
+    bool allDismissed = false;    ///< none because of what was dismissed (allDismissed())
     bool reference = false;  ///< asked for, with a contact in hand too
 };
 
 /// How much of a block shows: one line; what its height allows; all of it.
 enum class Size { OneLine, Brief, Full };
+/// A block placed in the panel.
 struct Placed {
-    Block block;
-    Size size;
+    Block block;       ///< which block
+    Size size;         ///< how much of it shows
     size_t items = 0;  ///< how many: facts, steps, earlier QSOs under Before's first line, suggestions
 };
+/// The panel's blocks, as plan() places them.
 struct Plan {
     std::vector<Placed> blocks;  ///< in the order they show
     size_t waiting = 0;          ///< suggestions the panel is too short for, which its header counts
+    /// Whether block `b` shows.
     bool has(Block b) const;
+    /// Block `b` as placed, or null when it doesn't show.
     const Placed *find(Block b) const;
 };
 /// Which blocks show, in what order and at what size: a pure function of the style, the height and what is known.

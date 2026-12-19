@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Chasing style's opportunities: see adif_chase.h. Its parts: a QSO's key for today, a spot's age in words, and the ranking.
 #include "adif_chase.h"
 
 #include "adif_enrich.h"
@@ -32,7 +36,8 @@ std::string age(long long s) {
     if (s < 60) return i18n::trf("{n} s", {{"n", std::to_string(s)}});
     if (s < 3600) return i18n::trf("{n} min", {{"n", std::to_string(s / 60)}});
     long long m = (s % 3600) / 60;
-    return m ? i18n::trf("{h} h {m} min", {{"h", std::to_string(s / 3600)}, {"m", std::to_string(m)}}) : i18n::trf("{h} h", {{"h", std::to_string(s / 3600)}});
+    return m ? i18n::trf("{h} h {m} min", {{"h", std::to_string(s / 3600)}, {"m", std::to_string(m)}})
+             : i18n::trf("{h} h", {{"h", std::to_string(s / 3600)}});
 }
 
 std::vector<Opportunity> rank(const std::vector<Spot> &spots, const Inputs &in) {
@@ -53,7 +58,8 @@ std::vector<Opportunity> rank(const std::vector<Spot> &spots, const Inputs &in) 
             o.score += weight;
             words.push_back(std::move(text));
         };
-        if (std::string on = watchedFor(in.watch, s, st.entity); !on.empty()) add(Reason::Watched, k.watched, i18n::trf("On your watch list ({what})", {{"what", on}}));
+        if (std::string on = watchedFor(in.watch, s, st.entity); !on.empty())
+            add(Reason::Watched, k.watched, i18n::trf("On your watch list ({what})", {{"what", on}}));
         switch (st.need) {
             case SpotNeed::NewDxcc: add(Reason::NewDxcc, k.newDxcc, i18n::trf("New DXCC entity ({entity})", {{"entity", st.entity}})); break;
             case SpotNeed::NewBand:
@@ -75,7 +81,8 @@ std::vector<Opportunity> rank(const std::vector<Spot> &spots, const Inputs &in) 
                     add(Reason::NewIota, k.newIota, i18n::trf("IOTA {ref}: a group you haven't worked", {{"ref", upper(r)}}));
                     break;
                 }
-        if (st.newPark) add(Reason::NewPark, k.newPark, i18n::trf("{program} {ref}: a park you haven't worked", {{"program", s.program}, {"ref", s.reference}}));
+        if (st.newPark)
+            add(Reason::NewPark, k.newPark, i18n::trf("{program} {ref}: a park you haven't worked", {{"program", s.program}, {"ref", s.reference}}));
         if (o.reasons.empty()) continue;
         // The most valuable first (the watch list's mention stays where its weight puts it).
         std::vector<size_t> order(o.reasons.size());

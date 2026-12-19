@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The programs ADIF Lint hears: see adif_applications.h. Its parts: the catalog (each setup line from the program's own
+// documentation), the instances read and written (and the settings of earlier versions moved), and the listeners and the
+// instance each message belongs to.
 #include "adif_applications.h"
 
 #include "adif_settings.h"
@@ -113,7 +119,8 @@ int number(const std::string &s) {
     return end && *end == 0 && v > 0 && v < 65536 ? (int)v : 0;
 }
 
-// The protocol's place among Monitor's five sources of earlier versions (the tests' ports are base + it).
+// The protocol's place among the five sources of earlier versions (Sync Activity's, when it was Monitor); the tests' ports are
+// base + it.
 int legacyIndex(Protocol p) {
     switch (p) {
         case Protocol::WsjtxUdp: return 0;
@@ -181,7 +188,8 @@ std::vector<Instance> load(const Get &get, const std::string &wsjtxLog) {
         }
         return out;
     }
-    // Earlier versions: Monitor's sources and watched files, Radio's source. Only for someone who set Monitor up.
+    // Earlier versions: Sync Activity's sources and watched files (when it was Monitor), Radio's source. Only for someone who set
+    // them up.
     bool used = false;
     for (const settings::Spec *s : settings::kMonitorSetUp) used |= !get(s->key).empty();
     if (!used) return out;
@@ -227,7 +235,7 @@ void save(const std::vector<Instance> &instances, const Set &set) {
         set(key + "radio", i.radio ? "1" : "");
     }
     set(settings::applications.key(), list);
-    set(settings::applicationsMoved.key(), "1");  // an empty list stays empty: Monitor's old settings aren't read again
+    set(settings::applicationsMoved.key(), "1");  // an empty list stays empty: the settings of earlier versions aren't read again
 }
 
 std::string newId(const std::vector<Instance> &instances) {
@@ -263,8 +271,10 @@ std::string problem(const Instance &i) {
     const App *a = find(i.app);
     if (!a) return "a program this version doesn't know";
     if (a->protocol == Protocol::FileWatch && i.path.empty()) return "no file chosen";
-    if (!i.multicast.empty() && !multicastGroup(i.multicast)) return i.multicast + " is not a multicast group (224.0.0.0 to 239.255.255.255)";
-    if (a->protocol == Protocol::Rigctld && !i.address.empty() && i.address.find(':') == std::string::npos) return "the address needs a port (host:port)";
+    if (!i.multicast.empty() && !multicastGroup(i.multicast))
+        return i.multicast + " is not a multicast group (224.0.0.0 to 239.255.255.255)";
+    if (a->protocol == Protocol::Rigctld && !i.address.empty() && i.address.find(':') == std::string::npos)
+        return "the address needs a port (host:port)";
     return {};
 }
 
