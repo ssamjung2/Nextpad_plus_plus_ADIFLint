@@ -110,7 +110,7 @@ static void locateCall(const std::string &call) {
     uint64_t token = ++findToken;
     std::string lookup = settings::qsoLookup.get();
     NSInteger source = lookup == "qrz" ? ADIFSourceQRZ : lookup == "hamqth" ? ADIFSourceHamQTH : -1;
-    std::string service = source < 0 ? "" : ADIFSourceName((ADIFSource)source).UTF8String;
+    std::string service = source < 0 ? std::string() : ADIFStd(ADIFSourceName((ADIFSource)source));
     std::string key = adif::lookupCall(call);
     auto fallback = [call, service]() {
         double lat, lon;

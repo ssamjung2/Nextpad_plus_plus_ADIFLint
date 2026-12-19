@@ -375,7 +375,7 @@ void terrain() {  // Terrain: the Himalaya shaded, the open sea as it was, on ev
     auto said = [](NSString *hook) {
         SEL sel = NSSelectorFromString(hook);
         if (![mapView respondsToSelector:sel]) return std::string("none");
-        return std::string(((NSString * (*)(id, SEL)) objc_msgSend)(mapView, sel).UTF8String);
+        return std::string((((NSString * (*)(id, SEL)) objc_msgSend)(mapView, sel) ?: @"").UTF8String);
     };
     auto count = [&](const char *what) {  // a number reliefDrawsForTests says after `what`
         std::string all = said(@"reliefDrawsForTests");

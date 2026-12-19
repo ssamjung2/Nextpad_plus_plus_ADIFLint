@@ -184,7 +184,7 @@ static std::string operatorName(const std::string &call) {
     if (latest) return latest->name;
     std::string lookup = settings::qsoLookup.get();
     NSInteger source = lookup == "qrz" ? ADIFSourceQRZ : lookup == "hamqth" ? ADIFSourceHamQTH : -1;
-    std::string service = source < 0 ? "" : ADIFSourceName((ADIFSource)source).UTF8String;
+    std::string service = source < 0 ? std::string() : ADIFStd(ADIFSourceName((ADIFSource)source));
     if (auto it = mw.callbookNames.find(key); it != mw.callbookNames.end()) {
         if (!it->second.empty()) return it->second;
         return mw.callbookAsking.count(key) ? trf("asking {service}…", {{"service", service}})

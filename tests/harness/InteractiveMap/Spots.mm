@@ -404,7 +404,7 @@ void spots() {
           "a spot clicked: %s", described.UTF8String);
     {  // Its information in the order you work it: what to tune, why, then the details, the source last but Heard by
         // (the rows a spot has: DL1ABC's country isn't in the test country file, nor its mode in the spot)
-        std::string info = ((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String;
+        std::string info = ((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String;
         size_t last = 0, found = 0;
         bool inOrder = true;
         for (const char *label : {"Frequency: ", "Mode: ", "Band: ", "For this log: ", "Reference: ", "Name: ", "Spotted: ", "Comment: ", "Signal report: ",
@@ -504,7 +504,7 @@ void spots() {
         pick(colour, @"Colour by confirmation");
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, pointFor(12.43, 41.9), 1)];
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, pointFor(12.43, 41.9), 1)];
-        std::string smInfo = ((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String;
+        std::string smInfo = ((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String;
         CHECK(smInfo.find("For this log: new band for Sov Mil Order of Malta (40m)") != std::string::npos,
               "the spot says what it means for the log: %s", smInfo.c_str());
         voiceOver();  // the legend with the spots' section, 1A0KM's spot chosen
@@ -552,7 +552,7 @@ void spots() {
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, berlin, 1)];
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, berlin, 1)];
         [wantedLink performClick:nil];
-        std::string chosenInfo = ((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String;
+        std::string chosenInfo = ((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String;
         CHECK(chosenInfo.find("1A0KM\n") == 0, "a wanted spot's link chooses it on the map: %s", chosenInfo.c_str());
         snapshot(mapw, "map-status");
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, berlin, 1)];  // DL1ABC again, for Use in New QSO below
@@ -598,7 +598,7 @@ void spots() {
               useSpot.hidden,
           "a spotter clicked: %s", spotterText.UTF8String);
     // PSKReporter: your signal is the spot; G4RCV (London), which heard it, is a spotter.
-    auto infoText = [&]() { return std::string(((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String); };
+    auto infoText = [&]() { return std::string(((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String); };
     NSPoint london = pointFor(-0.1, 51.5);
     [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, london, 1)];
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, london, 1)];
@@ -775,7 +775,7 @@ void spots() {
         NSTokenField *spotted = (NSTokenField *)popoverView(@"map.filter.spotted"), *heardBy = (NSTokenField *)popoverView(@"map.filter.heardby");
         auto scope = [&]() {
             pump(0.2);
-            return std::string(((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue.UTF8String);
+            return std::string((((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue ?: @"").UTF8String);
         };
         auto calls = [&](NSTokenField *t, NSArray *list) {
             t.objectValue = list;
@@ -1250,7 +1250,7 @@ void spotsAgain() {
         [sortMenu sendAction:sortMenu.action to:sortMenu.target];
         NSButton *newest = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.recent.0");
         [newest performClick:nil];
-        std::string chosenNow = ((NSString *)[mapView performSelector:@selector(infoText)]).UTF8String;
+        std::string chosenNow = ((NSString *)[mapView performSelector:@selector(infoText)] ?: @"").UTF8String;
         CHECK(newest && !viewWithIdentifier(mapw.contentView, @"map.recent.section").hidden &&
                   chosenNow.find(newest.attributedTitle.string.UTF8String) == 0,
               "Recent spots: the newest (%s) chooses its spot (%s)", newest.attributedTitle.string.UTF8String, chosenNow.c_str());

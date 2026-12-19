@@ -1379,7 +1379,7 @@ bool boxesMeet(NSRect a, NSRect b) {
     para.lineBreakMode = NSLineBreakByClipping;
     NSDictionary *head = @{NSFontAttributeName : [NSFont boldSystemFontOfSize:13], NSForegroundColorAttributeName : NSColor.whiteColor};
     NSDictionary *body = @{NSFontAttributeName : [NSFont systemFontOfSize:11], NSForegroundColorAttributeName : [NSColor colorWithCalibratedWhite:1 alpha:0.92]};
-    NSString *title = [NSString stringWithUTF8String:_foundLabel.c_str()];
+    NSString *title = ADIFString(_foundLabel);  // never nil: a callbook's name that isn't UTF-8 is read as Latin-1
     NSSize ts = [title sizeWithAttributes:head];
     CGFloat w = ts.width, h = ts.height;
     for (NSString *line in _foundLines) {
