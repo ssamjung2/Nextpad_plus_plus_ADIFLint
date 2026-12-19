@@ -148,8 +148,6 @@ void applyViewFilters() {
     }
 }
 
-std::string grouped(size_t n) { return ADIFStd([NSNumberFormatter localizedStringFromNumber:@(n) numberStyle:NSNumberFormatterDecimalStyle]); }
-
 // ── Your own Quick Views (Save View...): a workflow's layers, colours and filters as they were,
 // and in Live which spots; kept in mapUserViews (JSON: name, wf, lens, values by setting, and the
 // toolbar's band, mode, dates and confirmation) ──
@@ -325,15 +323,17 @@ void fillQuickViews() {
                 std::pair<size_t, size_t> c = [mw.view workedCount:v.layer];
                 worked = c.first, confirmed = c.second;
             }
-            r.count = grouped(worked);
-            r.tip = tr(v.tip) + (v.layer == -2 || v.layer == -3 ? "" : "\n" + trf("{worked} worked, {confirmed} confirmed", {{"worked", grouped(worked)}, {"confirmed", grouped(confirmed)}}));
+            r.count = ADIFCount(worked);
+            r.tip = tr(v.tip) + (v.layer == -2 || v.layer == -3 ? ""
+                                                                : "\n" + trf("{worked} worked, {confirmed} confirmed",
+                                                                              {{"worked", ADIFCount(worked)}, {"confirmed", ADIFCount(confirmed)}}));
             rows.push_back(r);
         }
     } else {
         for (size_t i = 0; i < kLiveViewCount; ++i) {
             ADIFQuickRow r;
             r.title = tr(kLiveViews[i].title), r.symbol = kLiveViews[i].symbol, r.tip = tr(kLiveViews[i].tip);
-            r.count = mw.view.look[kLayerSpots].show ? grouped(mw.lensCounts[i]) : "";
+            r.count = mw.view.look[kLayerSpots].show ? ADIFCount(mw.lensCounts[i]) : "";
             r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
             rows.push_back(r);
         }
@@ -344,7 +344,7 @@ void fillQuickViews() {
         r.tip = tr("Your own view: the layers, colours and filters as you saved them (right-click to remove it)");
         if (live() && mw.view.look[kLayerSpots].show) {
             int lens = [v[@"lens"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"lens"] intValue], 0, (int)kLiveViewCount - 1) : 0;
-            r.count = grouped(mw.lensCounts[lens]);
+            r.count = ADIFCount(mw.lensCounts[lens]);
         }
         rows.push_back(r);
     }

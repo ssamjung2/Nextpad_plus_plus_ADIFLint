@@ -35,16 +35,10 @@ NSColor *rampColour(double t, bool dark) {  // t in (0, 1]
     return theme::srgb((int)kRamp[dark ? kRampSteps - 1 - i : i]);
 }
 
-// "1,234", and from 10,000 "12.9K".
+// "1,234", and from 10,000 "12.9K" (as the Mac's region writes them).
 std::string compact(double n) {
-    char b[32];
-    if (n >= 10000) {
-        std::snprintf(b, sizeof b, n >= 100000 ? "%.0fK" : "%.1fK", n / 1000);
-        return b;
-    }
-    std::string s = std::to_string((long long)std::llround(n));
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
+    if (n >= 10000) return ADIFCount(n / 1000, n >= 100000 ? 0 : 1) + "K";
+    return ADIFCount(n);
 }
 
 // The axis's top: 1, 2 or 5 times a power of ten, at least `v`.

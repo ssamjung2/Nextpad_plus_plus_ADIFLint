@@ -67,12 +67,6 @@ double awardFraction(const Award &a) {
     return -1;
 }
 
-std::string grouped(double v) {
-    std::string s = std::to_string((long long)std::llround(v));
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
-}
-
 // The card's last line: earned (when), how far, or not yet.
 std::string standing(const Award &a) {
     if (a.earned) {
@@ -81,7 +75,7 @@ std::string standing(const Award &a) {
         return s;
     }
     std::string s;
-    if (a.progress >= 0 && a.threshold > 0) s = trf("{have} of {need}", {{"have", grouped(a.progress)}, {"need", grouped((double)a.threshold)}});
+    if (a.progress >= 0 && a.threshold > 0) s = trf("{have} of {need}", {{"have", ADIFCount(a.progress)}, {"need", ADIFCount((double)a.threshold)}});
     if (a.percent >= 0) s += (s.empty() ? "" : " · ") + std::to_string((int)std::floor(a.percent)) + "%";
     return s.empty() ? tr("Not yet") : s;
 }

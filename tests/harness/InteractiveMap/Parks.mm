@@ -492,9 +492,14 @@ void pota() {
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", many.UTF8String, 1);
         run("Settings...");
         std::string manyStatus = downloadParks(@"3,000 parks");
+        setenv("ADIFLINT_TEST_REGION", "de_DE", 1);  // as a Mac set to Germany's region
+        std::string regionStatus = downloadParks(@"3.000 parks");
+        setenv("ADIFLINT_TEST_REGION", "en_US", 1);
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", fixtures.c_str(), 1);
         doneWithSettings();
         CHECK(manyStatus.find("3,000 parks (3,000 active)") == 0, "a list of 3,000 parks: %s", manyStatus.c_str());
+        CHECK(regionStatus.find("3.000 parks (3.000 active)") == 0, "its counts as the Mac's region writes them (Germany's): %s",
+              regionStatus.c_str());
         [findButton(mapw.contentView, @"World") performClick:nil];
         showBox(-89.9, 44.1, -89.2, 44.9);
         [mapView mouseMoved:mouse(NSEventTypeMouseMoved, pointFor(-89.8, 44.2), 0)];  // US-5000, the first test park

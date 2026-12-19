@@ -437,7 +437,9 @@ void fillBandConditions() {
             [mw.band sendAction:mw.band.action to:mw.band.target];
         });
         std::string best = home && a.nearSnr ? (a.bestNearSnr > 0 ? "+" : "") + std::to_string(a.bestNearSnr) + " dB" : "";
-        [g addRowWithViews:@[ b, cell(grouped(a.stations), false, focused), cell(home ? grouped(a.nearStations) : "", false, focused), cell(best, false, focused) ]];
+        [g addRowWithViews:@[
+            b, cell(ADIFCount(a.stations), false, focused), cell(home ? ADIFCount(a.nearStations) : "", false, focused), cell(best, false, focused)
+        ]];
     }
     for (NSInteger r = 0; r < g.numberOfRows; ++r) [g rowAtIndex:r].yPlacement = NSGridCellPlacementCenter;
     g.translatesAutoresizingMaskIntoConstraints = NO;

@@ -252,7 +252,6 @@ void revealSection(NSString *name);  // a sidebar card's
 void fillOperatingStyleBar();
 void fillBandConditions();
 void switchWorkflow(int to);
-std::string grouped(size_t n);
 int workflow();
 bool live();
 int quickView();

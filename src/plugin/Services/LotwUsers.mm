@@ -9,6 +9,7 @@
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 #include "adif_qsl.h"
 
 #include <sys/stat.h>
@@ -44,12 +45,6 @@ void loadCache() {
     listDate = fileDate(cachePath(), nullptr);
 }
 
-std::string grouped(size_t n) {
-    std::string s = std::to_string(n);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
-}
-
 }  // namespace
 
 bool ADIFLotwUsersOn(void) {
@@ -60,7 +55,7 @@ bool ADIFLotwUsersOn(void) {
 NSString *ADIFLotwUsersStatus(void) {
     if (!loaded) loadCache();
     if (!users.size()) return T(@"Not downloaded yet: press Update.");
-    std::string s = trf("{n} calls, downloaded {date}.", {{"n", grouped(users.size())}, {"date", listDate}});
+    std::string s = trf("{n} calls, downloaded {date}.", {{"n", ADIFCount(users.size())}, {"date", listDate}});
     return @(s.c_str());
 }
 

@@ -145,6 +145,7 @@ bool setUp(void (*seedIni)()) {
     // Keep test windows (New QSO) from taking focus on the desktop.
     [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
     setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);  // lookups read fixtures, never the network
+    setenv("ADIFLINT_TEST_REGION", "en_US", 1);       // counts grouped as in the US ("3,000"), whatever the Mac's region (ADIFCount)
     ownClipboard();                                     // copies and pastes on the run's own pasteboard, never the clipboard
     watchDocument();                                    // the plugin's checks of the document, for documentFollowed()
     tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];

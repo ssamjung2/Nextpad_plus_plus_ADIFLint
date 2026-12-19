@@ -1037,7 +1037,8 @@ static void fillAwards() {
         } else {
             name.enabled = NO;
         }
-        std::string count = grouped(a.have) + (a.goal ? " / " + grouped(a.goal) : a.total ? " " + trf("of {n}", {{"n", grouped(a.total)}}) : "");
+        std::string count =
+            ADIFCount(a.have) + (a.goal ? " / " + ADIFCount(a.goal) : a.total ? " " + trf("of {n}", {{"n", ADIFCount(a.total)}}) : "");
         NSTextField *n = [NSTextField labelWithString:ADIFString(count)];
         n.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightMedium);
         n.alignment = NSTextAlignmentRight;
@@ -1116,10 +1117,11 @@ void showSituation() {
     for (const adif::MapSquare &sq : mw.data.squares) squaresConfirmed += sq.confirmed;
     for (const ADIFMapEntity &e : mw.dxcc) dxccConfirmed += e.confirmed;
     std::pair<size_t, size_t> states = [mw.view workedCount:kLayerStates], parks = [mw.view workedCount:kLayerPota];
-    statRow(tr("Grid squares"), number(grouped(mw.data.squares.size()), false), number(grouped(squaresConfirmed), false), historyViewOf(kLayerSquares));
-    statRow(tr("DXCC entities"), number(grouped(mw.dxcc.size()), false), number(grouped(dxccConfirmed), false), historyViewOf(kLayerCountries));
-    statRow(tr("US states"), number(grouped(states.first), false), number(grouped(states.second), false), historyViewOf(kLayerStates));
-    statRow(tr("POTA parks"), number(grouped(parks.first), false), number(grouped(parks.second), false), historyViewOf(kLayerPota));
+    statRow(tr("Grid squares"), number(ADIFCount(mw.data.squares.size()), false), number(ADIFCount(squaresConfirmed), false),
+            historyViewOf(kLayerSquares));
+    statRow(tr("DXCC entities"), number(ADIFCount(mw.dxcc.size()), false), number(ADIFCount(dxccConfirmed), false), historyViewOf(kLayerCountries));
+    statRow(tr("US states"), number(ADIFCount(states.first), false), number(ADIFCount(states.second), false), historyViewOf(kLayerStates));
+    statRow(tr("POTA parks"), number(ADIFCount(parks.first), false), number(ADIFCount(parks.second), false), historyViewOf(kLayerPota));
     auto spanning = [&](const std::string &text) {  // across both columns
         NSTextField *f = number(text, false);
         f.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize + 1];

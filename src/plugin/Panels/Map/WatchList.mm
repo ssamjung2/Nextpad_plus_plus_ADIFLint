@@ -179,7 +179,7 @@ void fillBell() {
     long long now = (long long)time(nullptr);
     bool stale = mw.view.look[kLayerSpots].show && mw.newestSpot > 0 && now - mw.newestSpot >= 900;
     mw.bell.image = [NSImage imageWithSystemSymbolName:unseen ? @"bell.badge.fill" : n ? @"bell.fill" : @"bell" accessibilityDescription:nil];
-    mw.bell.title = n ? ADIFString(grouped(n)) : @"";
+    mw.bell.title = n ? ADIFString(ADIFCount(n)) : @"";
     mw.bell.imagePosition = n ? NSImageLeading : NSImageOnly;
     mw.bell.contentTintColor = unseen || stale ? theme::warning() : nil;
     std::string tip = n ? trp("{n} station on your watch list is spotted now", "{n} stations on your watch list are spotted now", (long long)n)

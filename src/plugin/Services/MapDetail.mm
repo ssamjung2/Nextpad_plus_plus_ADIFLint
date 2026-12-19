@@ -10,6 +10,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 #import "Foundation/Timers.h"
 
 #include "adif_worked.h"
@@ -62,12 +63,6 @@ std::string bytesText(uint64_t n) {
     else if (n >= 1000000ull) snprintf(buf, sizeof buf, "%.0f MB", n / 1e6);
     else snprintf(buf, sizeof buf, "%.0f KB", std::max(1.0, n / 1e3));
     return buf;
-}
-
-std::string grouped(uint64_t n) {
-    std::string s = std::to_string(n);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
 }
 
 std::string buildDate(const std::string &build) {  // 20261018 -> 2026-10-18
@@ -433,7 +428,7 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
     if (tilesAcross > 4e6)
         return done(NO, @(trf("{region} is too large for this much detail (some {tiles} tiles): choose less detail, or a smaller region (a state, "
                               "or the area shown on the Map).",
-                              {{"region", where.name}, {"tiles", grouped((uint64_t)tilesAcross)}})
+                              {{"region", where.name}, {"tiles", ADIFCount((uint64_t)tilesAcross)}})
                               .c_str()));
     unsigned gen = ++job.generation;
     job.choice = choice, job.zoom = zoom, job.where = where;
@@ -501,7 +496,7 @@ void check(const std::string &choice, int zoom, void (^done)(BOOL ok, NSString *
                             end(YES, @(trf("{region}, {level}: {size} ({tiles} map tiles) from Protomaps' OpenStreetMap build of {date}. Press "
                                            "Download to fetch it.",
                                            {{"region", where.name}, {"level", level}, {"size", bytesText(job.total)},
-                                            {"tiles", grouped(job.extract->tileCount())}, {"date", buildDate(job.build)}})
+                                            {"tiles", ADIFCount(job.extract->tileCount())}, {"date", buildDate(job.build)}})
                                            .c_str()));
                         });
                     }));

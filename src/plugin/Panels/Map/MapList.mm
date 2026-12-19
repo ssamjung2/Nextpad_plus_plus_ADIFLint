@@ -536,7 +536,7 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
         if (id == "entity") return e.name.empty() ? std::to_string(e.dxcc) : e.name;
         if (id == "dxcc") return std::to_string(e.dxcc);
         if (id == "cont") return entityContinent(e.dxcc);
-        if (id == "qsos") return grouped(e.qsos.size());
+        if (id == "qsos") return ADIFCount(e.qsos.size());
         if (id.size() > 1 && id[0] == 'b' && id.back() == 'm') return mark(entitySlot(e.dxcc, id.substr(1), 0));
         if (id == "cw" || id == "phone" || id == "data") return mark(entitySlot(e.dxcc, "", id == "cw" ? 0 : id == "phone" ? 1 : 2));
         auto it = mw.view.worked.entities.find(e.dxcc);

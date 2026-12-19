@@ -7,6 +7,7 @@
 
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 
 #include "adif_geo.h"
 
@@ -44,12 +45,6 @@ void loadCache() {
     listDate = fileDate(cachePath());
 }
 
-std::string grouped(size_t n) {
-    std::string s = std::to_string(n);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
-}
-
 }  // namespace
 
 const adif::PotaParks &ADIFPotaParks(void) {
@@ -60,7 +55,7 @@ const adif::PotaParks &ADIFPotaParks(void) {
 NSString *ADIFPotaParksStatus(void) {
     if (!ADIFPotaParks().size()) return T(@"Not downloaded.");
     std::string s = trf(listDate.empty() ? "{n} parks ({active} active)." : "{n} parks ({active} active), downloaded {date}.",
-                        {{"n", grouped(parks.size())}, {"active", grouped(parks.active())}, {"date", listDate}});
+                        {{"n", ADIFCount(parks.size())}, {"active", ADIFCount(parks.active())}, {"date", listDate}});
     return @(s.c_str());
 }
 

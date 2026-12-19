@@ -7,6 +7,7 @@
 
 #import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
 
 #include <sys/stat.h>
 
@@ -65,12 +66,6 @@ void loadCache() {
     listDate = fileDate(cachePath());
 }
 
-std::string grouped(size_t n) {
-    std::string s = std::to_string(n);
-    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
-    return s;
-}
-
 }  // namespace
 
 const std::vector<adif::IotaGroup> &ADIFIotaGroups(void) {
@@ -80,7 +75,7 @@ const std::vector<adif::IotaGroup> &ADIFIotaGroups(void) {
 
 NSString *ADIFIotaGroupsStatus(void) {
     if (ADIFIotaGroups().empty()) return T(@"Not downloaded.");
-    return @(trf(listDate.empty() ? "{n} groups." : "{n} groups, downloaded {date}.", {{"n", grouped(groups.size())}, {"date", listDate}}).c_str());
+    return @(trf(listDate.empty() ? "{n} groups." : "{n} groups, downloaded {date}.", {{"n", ADIFCount(groups.size())}, {"date", listDate}}).c_str());
 }
 
 void ADIFUpdateIotaGroups(void (^done)(BOOL ok, NSString *message)) {
