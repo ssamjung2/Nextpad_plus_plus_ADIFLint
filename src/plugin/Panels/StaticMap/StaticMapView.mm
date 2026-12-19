@@ -1,4 +1,8 @@
-// The Static Map's content: see StaticMapView.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Static Map's content: see StaticMapView.h. Its parts: where your station and the contact are, the caption, a country's
+// bounds (kept), and ADIFStaticMapView (the map, VoiceOver, Spot Info's card).
 #import "Panels/StaticMap/StaticMapView.h"
 
 #import "Services/Country.h"
@@ -19,6 +23,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#pragma mark - Places and the caption
 
 namespace {
 std::string fieldValue(const char *name) {
@@ -47,8 +53,9 @@ NSString *captionOf(const std::string &call, const adif::ContactPlace &place, bo
         double km = adif::greatCircleKm(hlat, hlon, place.lat, place.lon);
         long bearing = std::lround(adif::initialBearing(hlat, hlon, place.lat, place.lon)) % 360;
         caption = [caption stringByAppendingFormat:@"  ·  %@",
-                                                   ADIFString(trf("{distance} at {bearing}°", {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
-                                                                                               {"bearing", std::to_string(bearing)}}))];
+                                                   ADIFString(trf("{distance} at {bearing}°",
+                                                                  {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
+                                                                   {"bearing", std::to_string(bearing)}}))];
     }
     if (currentqso::logged() && !call.empty()) caption = [NSString stringWithFormat:@"%@  ·  %@", T(@"Logged"), caption];  // held until the next call
     return caption;
@@ -98,6 +105,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     return true;
 }
 }  // namespace
+
+#pragma mark - The view
 
 @implementation ADIFStaticMapView
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -206,7 +215,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     for (size_t i = 0; i < adif::layerShapeCount(adif::MapLayer::Land110); ++i) {
         auto points = adif::layerShape(adif::MapLayer::Land110, i);
         // Antarctica only when the contact is there: its outline runs round the date line, and closed
-        // across the map it drew a band over the southern ocean.
+        // across the map it would draw a band over the southern ocean.
         if (!(located && lat < -60) &&
             std::all_of(points.begin(), points.end(), [](const std::pair<double, double> &pt) { return pt.second < -60; }))
             continue;
@@ -275,6 +284,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     self.toolTip = caption;
 }
 
+#pragma mark - Spot Info
+
 // Spot Info: the contact's spot in short, on a card in the first corner (top left, top right, bottom
 // left, bottom right) that covers neither station.
 - (void)drawSpotCardIn:(NSRect)map clearOf:(const std::vector<NSPoint> &)marked {
@@ -286,7 +297,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     NSDictionary *label = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : theme::faint()};
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSDictionary *value = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : NSColor.labelColor, NSParagraphStyleAttributeName : cut};
+    NSDictionary *value = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : NSColor.labelColor,
+                            NSParagraphStyleAttributeName : cut};
     CGFloat labels = 0, values = 0, line = 15;
     for (const auto &[l, v] : rows) {
         labels = std::max(labels, [ADIFString(l) sizeWithAttributes:label].width);
@@ -295,7 +307,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     NSString *title = TF(@"{call} spotted", @{@"call" : ADIFString(call).uppercaseString});
     CGFloat width = std::min<CGFloat>(std::max<CGFloat>(labels + 8 + values, [title sizeWithAttributes:head].width) + 16, NSWidth(map) - 16);
     CGFloat height = (rows.size() + 1) * line + 10;
-    NSRect corners[] = {NSMakeRect(NSMinX(map) + 8, NSMinY(map) + 8, width, height), NSMakeRect(NSMaxX(map) - 8 - width, NSMinY(map) + 8, width, height),
+    NSRect corners[] = {NSMakeRect(NSMinX(map) + 8, NSMinY(map) + 8, width, height),
+                        NSMakeRect(NSMaxX(map) - 8 - width, NSMinY(map) + 8, width, height),
                         NSMakeRect(NSMinX(map) + 8, NSMaxY(map) - 8 - height, width, height),
                         NSMakeRect(NSMaxX(map) - 8 - width, NSMaxY(map) - 8 - height, width, height)};
     NSRect card = corners[0];

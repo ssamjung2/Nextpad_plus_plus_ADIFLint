@@ -1,4 +1,7 @@
-// The Static Map panel: see StaticMap.h.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Static Map panel: see StaticMap.h. Its parts: its view and host, kept once made; open, shown and toggle.
 #import "Panels/StaticMap/StaticMap.h"
 
 #import "Panels/StaticMap/StaticMapView.h"
@@ -27,7 +30,6 @@ void open() {
     ADIFPanelShownChanged();
 }
 
-// Through its host (none until it is first made): its own window, or its frame in the console.
 bool shown() { return gStaticMapHost.shown; }
 
 void toggle() {

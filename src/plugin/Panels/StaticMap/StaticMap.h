@@ -1,10 +1,20 @@
-// The Static Map panel: its window, made when it first opens, whose view (StaticMapView.h) a frame of the Operating Console shows while it is in the console. A panel of the console (Panels.h).
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Static Map panel: the contact in New QSO and your station on a small map (StaticMapView.h). Its window is made when it
+// first opens.
+//
+// Hosting:   a panel of the console (Windowing/Panels.h): its own window (HostKind::Panel) or a console frame, through its host.
+// See:       docs/USER_GUIDE.md, "The Static Map".
 #pragma once
 
 namespace staticmap {
 
+/// Opens the panel, making its window the first time: in its own window or its console frame, wherever its host has it.
 void open();
-bool shown();  // the Static Map is open, in the console or not
-void toggle();  // open it, or close it when it shows (the Map's toolbar button)
+/// Whether the Static Map shows, in its own window or a console frame (false until it is first made).
+bool shown();
+/// Opens the panel, or closes it when it shows. Its one caller is the panel table's close (PanelTable.mm), only while it shows.
+void toggle();
 
 }  // namespace staticmap
