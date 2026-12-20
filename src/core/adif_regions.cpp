@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// US regions for the Interactive Map's place filters: see adif_regions.h, which names each table's source. Its parts: the
+// regions' table, and the test of a QSO's state and section against a region.
 #include "adif_regions.h"
 
 #include "adif_i18n.h"

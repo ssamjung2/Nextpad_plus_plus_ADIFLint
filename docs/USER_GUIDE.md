@@ -1,34 +1,47 @@
 # ADIF Lint user guide
 
 ADIF Lint checks and repairs amateur-radio logs in ADIF 3.1.8 ADI format in Nextpad++ on
-macOS, and adds logging, activations, spots, a map and QSL sync around them. This guide
+macOS, and adds logging, activations, spots, a map, uploads and confirmations around them. This guide
 describes every window and option; the [README](../README.md) covers installing.
 
 Every command is on the **Plugins → ADIF Lint** menu, grouped under **Logging & Operating**
-(Start Logging, Start Activation, Start Contest), **Map & Spots** (Map & Explorer, Live
-Map, Spots & Hunting), **Validate & Repair**, **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze**,
-**QSL & Integrations**, **Preferences & Appearance** and **Help & About** (Settings, then About).
+(Start Logging, Start Activation..., Start Contest..., and the **Console Layout Options** and **Panels** submenus),
+**Map & Spots** (Map & Explorer..., Live Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
+commands), **Validate & Repair** (Check Log..., Next Problem, Previous Problem, Fix Field Lengths), the submenus
+**Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze** and **QSL & Integrations**, and **Help & About**
+(Settings..., then About ADIF Lint...). Four switches are in Settings, not in the menu: **Check .adi files while typing
+(problem marks)** and **Record Panel** under Editor, **Offline Mode** and **Night Mode** under General. Nextpad++'s
+Shortcut Mapper can give each of them a key.
 **Reformat Log**, under Edit & Transform, opens the two layout commands in a submenu. New QSO, Log
-Table, Check Log and Spots also have toolbar buttons; New QSO is not in the menu (Start Logging and
-its toolbar button open it). **Import…**,
-**Export…** and **Enrich Log…** open the window you used last, and the pop-up at the top of
-each switches to the others; **QSL Sync…** opens each upload window. Every change a command
+Table, Check Log and Spots also have buttons on Nextpad++'s toolbar; New QSO is not in the menu (Start Logging and
+its toolbar button open it). **Import...** and **Export...** open the window you used last, and the pop-up menu at the
+top of each switches to the others; **Enrich Log...** opens on the source you used last; **Uploads & Confirmations...**
+lists the services and opens each one's upload window. Every change a command
 makes to your log is one undo step, and nothing is saved to disk until you save the file.
+
+The windows the commands open (Check Log, Bulk Edit, Import, Export, Enrich Log and the rest) are normal windows: they
+go behind Nextpad++'s window when you click there and come in front when you click them, minimise to the Dock, and
+show in Mission Control and when you cycle windows with ⌘`. Each opens where you left it, at the size you left it, also
+after you start Nextpad++ again (the first time, in the middle of the screen). If its display is gone, it opens on the
+one you have. With Nextpad++, the Operating Console or the Map full
+screen, these windows, Clocks and the panels' own windows open on its space. A file to open or save is chosen in a
+sheet, a panel that slides down from the window you asked in, so only that window waits; **Open Log...** and
+**Save Log As...**, which have no window of their own, show theirs on its own.
 
 **Getting started** (ten minutes)
 
 1. Open an `.adi` file in Nextpad++: problems are marked as you type
    ([Checking and repairing a log](#checking-and-repairing-a-log)).
-2. **Check Log…** lists every problem with its repair; tick the ones to make and press **Repair
+2. **Check Log...** lists every problem with its repair; tick the ones to make and press **Repair
    Ticked**.
    **Fix Field Lengths** corrects the ADIF data lengths in one go.
-3. **Settings…** → **Your Station**: your callsign and grid square. The lookup, the map, the
+3. **Settings...** → **Station & Profiles** → **Your Station**: your callsign and grid square. The lookup, the map, the
    distances and Only DX all start from them ([Settings](#settings)).
 4. **Start Logging** opens the Operating Console; log a contact in the QSO panel and press Return
    ([Log a contact](#log-a-contact)).
-5. **Map & Explorer…** shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
-6. **QSL Sync…** uploads your QSOs and downloads confirmations
-   ([QSL Sync and uploading](#qsl-sync-and-uploading)).
+5. **Map & Explorer...** shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
+6. **Uploads & Confirmations...** uploads your QSOs and downloads confirmations
+   ([Uploading and confirmations](#uploading-and-confirmations)).
 
 The [Step by step](#step-by-step) chapter walks through the common tasks; the chapters after it
 describe every window and option.
@@ -39,7 +52,7 @@ describe every window and option.
   [arrange the console](#arrange-the-operating-console-your-way), [chase DX](#chase-dx),
   [hunt parks](#hunt-parks-pota), [activate a park](#activate-a-park),
   [see who hears you](#see-who-hears-you), [keep time](#keep-time-in-several-places),
-  [Operating Aids](#use-operating-aids-in-a-ragchew)
+  [“Elmer” Operating Aids](#use-elmer-operating-aids-in-a-ragchew)
 - [Checking and repairing a log](#checking-and-repairing-a-log):
   [what is checked](#what-is-checked), [bytes or characters?](#bytes-or-characters)
 - [Logging with the QSO panel](#logging-with-the-qso-panel): [choosing the fields](#choosing-the-fields),
@@ -48,7 +61,7 @@ describe every window and option.
   [frames, tabs and regions](#frames-tabs-and-regions), [QSO Details](#qso-details),
   [the Static Map](#the-static-map), [Clocks](#clocks)
 - [Station profiles and activations](#station-profiles-and-activations)
-- [Monitor: QSOs from WSJT-X and other programs](#monitor-qsos-from-wsjt-x-and-other-programs):
+- [Sync Activity: QSOs from WSJT-X and other programs](#sync-activity-qsos-from-wsjt-x-and-other-programs):
   [setting up the other programs](#setting-up-the-other-programs)
 - [Spots](#spots)
 - [Log Table, Summary and Worked Before](#log-table-summary-and-worked-before)
@@ -58,14 +71,15 @@ describe every window and option.
   [moving around](#moving-around), [the list](#the-list-the-qsos-chosen-and-whats-in-view),
   [the selected panel](#the-selected-panel-and-the-situation),
   [space weather and propagation](#space-weather-and-propagation), [the watch list](#the-watch-list),
-  [Map Detail](#map-detail-streets-and-buildings), [Map Appearance and export](#map-appearance-and-export)
+  [Map Detail](#map-detail-streets-and-buildings), [Map Display and export](#map-display-and-export)
 - [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota)
 - [Editing the whole log](#editing-the-whole-log): [Sort and Organize](#sort-and-organize)
 - [Importing and exporting](#importing-and-exporting)
 - [Importing from LoTW, QRZ.com Logbook and eQSL](#importing-from-lotw-qrzcom-logbook-and-eqsl)
-- [QSL Sync and uploading](#qsl-sync-and-uploading)
+- [Uploading and confirmations](#uploading-and-confirmations)
+- [Awards](#awards)
 - [Enrich](#enrich)
-- [Settings](#settings): [offline mode](#offline-mode), [language](#language)
+- [Settings](#settings): [offline mode](#offline-mode), [night mode](#night-mode), [language](#language)
 - [Command line](#command-line)
 - [Limits](#limits)
 
@@ -78,13 +92,13 @@ Each walkthrough is a task from start to finish, with links to where its windows
 ### Log a contact
 
 1. Open your log (or a new, empty `.adi` file) and choose **Start Logging**. The Operating
-   Console opens: the Map over the Log Table, the QSO panel beside them.
+   Console opens in its **Map + Log** layout: the Map over the Log Table, the QSO panel beside them.
 2. In the QSO panel, type the call. **Look up** (country data at first, or QRZ.com or HamQTH with an
-   account) fills what it can: the country, zones and continent, and from a callbook the name,
-   QTH and grid.
+   account that is switched on in Settings) fills what it can: the country, zones and continent, and from a callbook
+   the name, QTH and grid.
 3. Check **QSO Details** for who it is and why the contact is worth having: a new DXCC, band or
-   mode, a park you haven't hunted, a duplicate. No QSO Details in the console? The QSO panel's **Show in
-   QSO Details** opens it.
+   mode, a park you haven't hunted, a duplicate. No QSO Details in the console? The QSO panel's **View Contact
+   Details** opens it.
 4. Fill in the band (or frequency), mode and reports. QSO_DATE and TIME_ON are the current UTC
    time when you log, unless you untick **Use the current UTC date and time when logging** (for a
    paper log).
@@ -95,8 +109,8 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 
 ### Arrange the Operating Console your way
 
-1. Choose a starting layout in **Console Layout Options**: say *Map over the log, QSO on the
-   right*.
+1. Choose a starting layout in **Console Layout Options**: say **Map + Log** (the Map over the log, the QSO panel on
+   the right).
 2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
    Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
 3. Move frames by dragging their headers: onto another frame's **edge** to go beside it on that
@@ -105,7 +119,8 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 4. Turn a pair of frames: **⋯ → Side by Side** or **One Above the Other**.
 5. Drag the dividers to size the frames. Close what you don't need: it comes back in the same
    place when you open it again.
-6. The layout keeps all of it. Choose another layout and come back: it's as you left it.
+6. The layout keeps all of it, and where you put the panels you open in windows of their own. Choose another layout
+   and come back: it's as you left it.
    **Restore Default Layout** brings back the original; **Save Layout As…** keeps yours under a name.
 
 See [Frames, tabs and regions](#frames-tabs-and-regions).
@@ -116,10 +131,10 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
    DXCC entities and bands you need first (**Needed on its band**), plain DX spots only, and the
    grey line.
 2. DX Chase shows **only DX**: stations in your own country are left out (the tag **Only DX**
-   under the toolbar says so; click it to see them all again). Your country is the one your grid
-   is in.
-3. Press **⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
-   chosen on the map with why it's worth working; **⇧⌘G** steps back.
+   under the toolbar says so; click it to see them all again). Your country is the DXCC entity your grid
+   is in, or your callsign's when Your Station has no grid.
+3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
+   chosen on the map with why it's worth working; **⌥⇧⌘G** steps back.
 4. Choose a spot to see its information in the order you work it: what to tune, why, its park,
    how fresh, where to point. **New QSO** (⌘↩) copies it into the QSO panel.
 5. The **Static Map** shows the station and you, and its spot's card. Log it: in the Chasing
@@ -139,18 +154,18 @@ See [Operating styles](#operating-styles) and [Spots on the map](#spots-on-the-m
    fresh the spot is, and the spotter's comment.
 4. **New QSO** copies the activator, frequency, mode and park (POTA_REF, SIG and SIG_INFO) into
    the QSO panel; the lookup says whether the park is new to you.
-5. **Spots & Hunting…** lists the same activators as a table, with NEW for parks you haven't
-   hunted.
+5. **Spots & Hunting...** lists the same activators as a table in the **Activations & Spots** panel, with NEW for parks
+   you haven't hunted.
 
 See [Spots](#spots) and [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota).
 
 ### Activate a park
 
-1. Choose **Start Activation…**: the **Program** (POTA, WWFF or SOTA) and its **References** (for
+1. Choose **Start Activation...**: the **Program** (POTA, WWFF or SOTA) and its **References** (for
    POTA, type part of a park's name and choose it; two parks make a two-fer), the **Station**
-   (Your Station or a profile), and where to **Log to** (a new file named as the program asks).
+   (Your Station or a profile), and where to **Log to** (a new file named as the program asks, or the log that's open).
 2. Press **Start**: the activation's log opens with its fields ready (MY_SIG, MY_SIG_INFO and the
-   program's reference on every QSO), in the console's activation layout, the QSO panel the whole
+   program's reference on every QSO), in the console's **POTA Activation** layout, the QSO panel the whole
    height on the left.
 3. Log as usual. The QSO panel's top line counts toward the activation ("US-7929 today: 8 of 10").
 4. **Finish…** ends it, checks the log and exports it for the program; for POTA, **Open pota.app
@@ -178,41 +193,46 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### Keep time in several places
 
-1. Show the **Clocks** panel (Panels, or its button in the Map's toolbar): UTC and your local time.
+1. Show the **Clocks** panel (**Panels** → **Show Clocks**, its button in the console's toolbar, or **More** →
+   **Panels** in the Map's own window): UTC and your local time.
 2. Control-click between the clocks: **Add Clock** adds a city's (Chicago, London, Tokyo…) or any
    time zone by region.
 3. Drag a clock to where you want it among the others.
-4. Control-click a clock to make it analog, change its colour, size or format, or remove it.
+4. Control-click a clock to make it **Analog**, change its colour, size or format, or remove it.
 5. Put the clocks where you look: in the console, the QSO panel's **⋯ → Split Down ▸ Clocks**.
 
-### Use Operating Aids in a ragchew
+### Use “Elmer” Operating Aids in a ragchew
 
-1. Choose the **Social** style on the Map. Its layout puts **Operating Aids** under the QSO panel.
-2. Type the call: the aids show your QSOs with it before and what you noted, the scripts for
-   the mode (the report, name and QTH, your station, the weather, the close), written out
-   with your station's facts, then a couple of suggestions for the conversation.
-3. **Copy** puts a script on the clipboard for your keyer or digital-mode program. **Note**
-   starts a note on a topic, **Skip** brings the next one, **Dismiss** stops it.
+1. Choose the **Social** style on the Map. Its layout puts **“Elmer” Operating Aids** under the QSO panel.
+2. Type the call. Once you have finished typing it, the aids show your QSOs with it before and
+   what you noted, then the scripts for the mode as the steps of the exchange (the report, name
+   and QTH, your station, the weather, the close), written out with your station's facts. In a
+   panel taller than 320 points a couple of suggestions for the conversation follow; in a
+   shorter one, the title line says how many wait.
+3. Click the open step to copy its script for your keyer or digital-mode program: it gets a
+   tick, and the next step opens. Click any step to open it again. A script's **Dismiss** hides
+   it until the menu's **Scripts** ticks it again. On a suggestion, **Note** starts a note on
+   its topic, **Skip** brings another, and **Dismiss** stops it.
 4. Control-click the aids for their menu: which scripts show, **Station Facts…** (your name,
    QTH, weather and the rest), how many suggestions, the text size and the look.
 
-![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts written out for K1ABC and KW9D](images/operating-aids.png)
+![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts as steps, the first open and written out for K1ABC and KW9D, and two suggestions for the conversation](images/operating-aids.png)
 
-See [Operating Aids](#operating-aids).
+See [“Elmer” Operating Aids](#elmer-operating-aids).
 
 ## Checking and repairing a log
 
 ADIF Lint checks `.adi` and `.adif` files as you type, against the
 [ADIF 3.1.8 specification](https://www.adif.org/318/ADIF_318.htm) (2026-10-12), or the
-version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX files
-(`.adx`) too; see [ADX files](#adx-files).
+version chosen in Settings → Linting (see [ADIF versions](#adif-versions)). It checks ADX files
+(`.adx`) too, while Settings → Linting → **Check ADX files** is on (it is by default); see [ADX files](#adx-files).
 
 ![Check Log: errors, warnings and notes, each with its record, line, field and repair, ticked to repair together](images/check-log.png)
 
 - **Marks:** red squiggles for errors, orange for warnings, blue dots for notes. Rest the
   mouse on a mark to read why. **Next Problem** and **Previous Problem** move between
   marks and show the message.
-- **Check Log…** checks the current document whatever its extension, and lists every
+- **Check Log...** checks the current document whatever its extension, and lists every
   problem in the log, with the record, line, field and, where
   one is known, the repair. Click a row to see it in the editor. The rows with a repair
   start ticked; **Repair N Ticked** applies them all as one undo step, and the list then
@@ -220,7 +240,7 @@ version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX 
   with a repair, errors, warnings or notes, and the filter box to words. **Check against**
   chooses the ADIF version the log is checked against, as in Settings (see
   [ADIF versions](#adif-versions)), and says which version that was and which one the log
-  declares. Records with a wrong length wait for **Fix Lengths** (a button in the window),
+  declares. Records with a wrong length wait for **Fix Field Lengths** (a button in the window),
   since their boundaries are unclear until then. The repairs:
 
   | Problem | Repair |
@@ -234,12 +254,13 @@ version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX 
   | Lowercase CALL, STATION_CALLSIGN, OPERATOR, STATE or MY_STATE | Upper case |
   | SAT_NAME without PROP_MODE SAT (LoTW needs both) | PROP_MODE SAT |
   | A POTA record without STATION_CALLSIGN or OPERATOR | The log's usual STATION_CALLSIGN |
-  | The same field twice with the same value | The second copy removed |
+  | The same field twice with the same value, or one copy empty | One copy removed, the value kept |
   | The last record has no `<EOR>` | `<EOR>` added |
   | TX_PWR or RX_PWR with a unit (`30W`, `5 w`, `1.5kW`, as WSJT-X writes what you type) | The number of watts (`30`, `5`, `1500`) |
   | A placeholder for "no value" (`none`, `n/a`, `-`, `?`, `unknown`) in a field that isn't free text, such as IOTA `none` | The field removed (it said nothing) |
   | A Field Day class in ARRL_SECT (`1D`, `12F`), when CLASS is empty | Moved to CLASS |
   | A retired code the specification names a replacement for (STATE `DF` for Mexico City) | The new code (`CMX`) |
+  | STATE or CNTY spelt another way than ADIF's code (`AK,Matanuska Susitna`) | ADIF's spelling (`AK,Matanuska-Susitna`) |
   | STATE or CNTY not on the country's ADIF list | Removed, only if you tick it: it starts unticked, and `--fix-all` leaves it |
   | A byte-order mark at the start | Removed |
 
@@ -250,17 +271,17 @@ version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX 
   Problems without a repair need your judgement: a QSO date after today (POTA refuses
   future dates), PROP_MODE SAT without SAT_NAME, the same field twice with different
   values, an invalid value with no obvious meaning.
-- **Record Panel** right-click: **Repair** applies the repair of the problem on that row
-  (or **Repair Record** for one on the record as a whole).
+- **Record Panel** right-click: **Repair: …** applies the repair of the problem on that row
+  (or **Repair Record: …** for one on the record as a whole).
 - **Fix Field Lengths** rewrites every wrong `<FIELD:LENGTH>` to match its data. For example,
-  `<CALL:4>W1AW/P` becomes `<CALL:6>W1AW/P`. In Check Log, the button is labelled **Fix Lengths**.
-- **Reformat Log → One Record per Line / One Field per Line** re-lays the file. Only the
+  `<CALL:4>W1AW/P` becomes `<CALL:6>W1AW/P`.
+- **Reformat Log → Reformat: One Record per Line** or **Reformat: One Field per Line** re-lays the file. Only the
   whitespace between fields changes: every data specifier and comment is copied byte for
   byte, and the header is kept. It refuses while any length is wrong.
 - **Colour ADIF syntax** (Settings → Editor, on by default): field names blue; `<`, `:LENGTH` and `>` grey;
   `<EOH>` and `<EOR>` purple; comments (header text, notes between records) green. Data
   keeps the theme's text colour.
-- **Autocomplete field names and values** (Settings → Editor, on by default):
+- **Autocomplete field names and values, with lengths** (Settings → Editor, on by default):
   - type `<` for a list of field names: QSO fields in records, header fields in the
     header, plus the file's own `USERDEFn` and `APP_` fields;
   - enumerated fields (BAND, MODE, SUBMODE for the record's MODE, STATE for its DXCC, QSL
@@ -268,14 +289,14 @@ version chosen in Settings (see [ADIF versions](#adif-versions)). It checks ADX 
     length;
   - for a free-text field, type the data; the length is filled in when you press Enter,
     type the next `<`, or move the caret away.
-- **Record Panel** docks a table of the header or record at the caret, with each field's
-  position (#) and problem. Edit a value in place (enumerated fields are drop-downs) and
-  the length is set for you; **+** adds a field, **−** removes one, ▲ and ▼ step between
-  records, and double-clicking a row selects that field's data in the editor. Click a
+- **Record Panel** (Settings → Editor, off by default) shows a table of the header or record at the caret beside the
+  editor, with each field's position (#) and problem. Edit a value in place (an enumerated field's value is a combo
+  box: type it or choose it) and the length is set for you; **+** adds a field, **−** removes one, the up and down
+  arrows step between records, and double-clicking a row selects that field's data in the editor. Click a
   heading to sort the rows by field name, value or problem (errors first); click **#** to
   return to the record's own order. Sorting only changes the view, not the record, and the
   choice is remembered.
-- **Check ADI Files While Typing** (on by default, also in Settings → Editor) turns the
+- **Check .adi files while typing (problem marks)** (Settings → Editor, on by default) turns the
   marks on or off.
 - The **Record Panel**'s second line sums up the whole log: its problems, the QSOs waiting
   for each upload service the log has used ("to upload: QRZ 4, LoTW 12"), and today's POTA
@@ -292,9 +313,9 @@ code, its section, the formats it applies to and an example that breaks it;
 
 ### ADIF versions
 
-Settings → Editor → **Check against**, and the same menu in Check Log, chooses the ADIF
+Settings → Linting → **Check against**, and the same pop-up menu in Check Log, chooses the ADIF
 version: **ADIF 3.1.8 (the newest)**, which moves on to newer versions as ADIF Lint learns
-them, **The version each log declares**, which checks every log against its own ADIF_VER
+them, **Each log's ADIF_VER**, which checks every log against its own ADIF_VER
 (the newest when it has none ADIF Lint knows, with a note), or any older one back to 3.0.2
 (3.0.0 and 3.0.1 were never published). Choose an older one when your logs must suit a
 program that reads that version, or each log's own to see whether it keeps the version it
@@ -326,7 +347,7 @@ validity dates are 3.1.8's.
   USACA_COUNTIES (two or more `state,county` separated by `:`), CNTY_ALT
   (`NZ_Regions:Hawkes Bay/Wairoa`, each list name once, codes from ADIF's table), and
   minimum and maximum values (CQZ, ITUZ, AGE, K_INDEX…). ANT_AZ and ANT_EL outside their
-  ranges are import-only, so a warning offers the normalized value (370 → 10, 100 → 80).
+  ranges are import-only, so a warning offers the normalised value (370 → 10, 100 → 80).
 - **Field rules** from their definitions: VUCC_GRIDS and MY_VUCC_GRIDS hold two or four
   adjacent locators of 4 or 6 characters; GRIDSQUARE_EXT is 2 or 4 characters (longer
   ones are cut to 4) after an 8-character GRIDSQUARE.
@@ -390,68 +411,70 @@ specification with a warning. [ADIF conformance](ADIF_CONFORMANCE.md#adx) has th
 ADI files are ASCII only (§III.A), where a length counts bytes and characters equally.
 Some programs write UTF-8 anyway (`Jürg` is 4 characters but 5 bytes), and they disagree
 on which to count. ADIF Lint warns about non-ASCII text, and when a length is wrong it
-also says whether the length would be right in the other unit. Turn on **Count Lengths in
-Characters** for files whose program counted characters; Fix Lengths uses whichever unit
-is selected.
+also says whether the length would be right in the other unit. Turn on **Count lengths in
+characters, not bytes (for UTF-8 logs)** (Settings → Editor) for files whose program counted characters; Fix
+Field Lengths uses whichever unit is selected.
 
 ## Logging with the QSO panel
 
-**New QSO…** opens the QSO window for logging contacts one after another. It is an ordinary window:
-it stays where you left it when you switch to another app, and it minimizes to the Dock.
+The QSO panel is for logging contacts one after another. The **New QSO...** button on Nextpad++'s toolbar opens it
+(the command isn't in the menu), as **Start Logging** does. In a window of its own it is an ordinary window: it stays where you left it when you
+switch to another app or start Nextpad++ again, and it minimises to the Dock. Its height follows its rows.
 
-![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and Show in QSO Details for the rest of what it found](images/new-qso-lookup.png)
+![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and View Contact Details for the rest of what it found](images/qso-lookup.png)
 
 - **Fields:** the window keeps the log's field order, then adds CALL, QSO_DATE, TIME_ON,
   BAND, FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD if the log doesn't have them.
 - **Carry-over:** your station's fields come from the last record (STATION_CALLSIGN,
-  OPERATOR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
-  SUBMODE). Per-contact fields start empty each time.
+  OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
+  SUBMODE, a satellite's PROP_MODE, SAT_NAME and SAT_MODE, and CONTEST_ID). Per-contact fields start empty each time.
 - **Date and time:** QSO_DATE and TIME_ON are the current UTC time when you log. Untick
-  the box to type them, for example when entering a paper log.
+  **Use the current UTC date and time when logging** to type them, for example when entering a paper log.
 - **As you type:** BAND follows FREQ, the SUBMODE list follows MODE, reports default to 59
   (phone) or 599 (CW, RTTY), and every field is checked. CALL, QSO_DATE, TIME_ON, MODE, and
   BAND or FREQ are required.
-- **Duplicates:** a contact already in the log on the same band, mode and UTC day gets a
-  warning. Following POTA's rule, the same activator at another park (SIG_INFO or
-  POTA_REF) is a new contact, and portable forms of a call (`K1ABC/P`) count as the same
-  station.
+- **Duplicates:** a contact already in the log with the same call, band, mode and UTC day gets a
+  warning. Following POTA's rule, the same activator at another park (SIG_INFO, POTA_REF, WWFF_REF or
+  SOTA_REF) is a new contact, and so is one from another of your parks or callsigns (the MY_ references,
+  STATION_CALLSIGN). The call must match as written: `K1ABC/P` and `K1ABC` are not duplicates of each other,
+  though **Worked before** counts them together.
 - **Log QSO** (Return) appends the record with correct lengths, in the log's own layout,
   then clears the window for the next contact. In an empty document it starts a new log
   with a header.
 - **Worked before:** the lookup's **Worked before** fact says when the call is already in
-  this log on other bands, modes or days and, with a logs folder chosen in Worked Before, in
-  your other logs ("4 QSOs in 2 other logs; last 2026-09-30 14:05 on 20m SSB").
+  this log on other bands, modes or days and, with a logs folder chosen (in Worked Before, or Settings → Station &
+  Profiles), in your other logs ("4 QSOs in 2 other logs; last 2026-09-30 14:05 on 20m SSB (2025.adi).").
 
 **Start Logging** opens the QSO panel in the **Operating Console**, with the Map and the Log Table
 beside it; see [The Operating Console](#the-operating-console).
 
 ### Choosing the fields
 
-**Fields…** chooses and orders the fields the window asks for. Your fields are on the
+**Fields…** opens **New QSO Fields**, which chooses and orders the fields the window asks for. Your fields are on the
 left; every field you can add is on the right with its type and the first paragraph of
 its description in the ADIF specification (hover a row for the full text).
 
 - Search matches names and descriptions ("park" finds POTA_REF), exact name matches first.
-- Add the selected fields (several at once) or double-click one; remove fields, and
-  reorder them with Move Up and Move Down.
+- **Add to New QSO** adds the selected fields (several at once), or double-click one; **Remove** takes fields away,
+  and **Move Up** and **Move Down** reorder them.
 - CALL, QSO_DATE, TIME_ON and MODE always stay, and so does BAND or FREQ.
 - **Use the Log's Fields** returns to the automatic list.
 - With "Also copy this station's details…" ticked (the default), station fields you
   don't list are still copied from the last record: STATION_CALLSIGN, OPERATOR,
-  OWNER_CALLSIGN, TX_PWR and the MY_ fields. The window names them, for example "Also
+  OWNER_CALLSIGN, TX_PWR, the MY_ fields, and PROP_MODE, SAT_NAME, SAT_MODE and CONTEST_ID. The window names them, for example "Also
   written, from the last record: MY_SIG_INFO US-7929".
 
 ### Looking up the call
 
-**Look up** fills the fields a new call leaves empty, as you type:
+**Look up** fills the fields a new call leaves empty, as you type (**Off** turns it off):
 
 - **Country data** (the default, offline): DXCC, COUNTRY, CQZ, ITUZ and CONT from the
   call's prefix.
-- **QRZ.com** or **HamQTH**: name, QTH, state, grid and more from your callbook account.
-  For a portable or park station, the home address is shown but not written.
+- **QRZ.com** or **HamQTH**: name, QTH, state, grid and more from your callbook account, the one that is switched on
+  and usable in Settings → Accounts. For a portable or park station, the home address is shown but not written.
 
-What it finds about the station is in **QSO Details** (the QSO panel's **Show in QSO Details** opens
-it while it is closed), a row each:
+What it finds about the station is in **QSO Details** (while QSO Details is closed, the QSO panel's **View Contact
+Details** opens it), a row each:
 
 - **Operator**: the name, QTH and state (the window's, else the callbook's).
 - **Country**: the DXCC entity, continent, CQ and ITU zones and DXCC number.
@@ -462,7 +485,7 @@ it while it is closed), a row each:
 - **Local time**: the time where the station is, from the country file's standard time for
   its entity ("15:08 (UTC+1)": no daylight saving time, and a large country spans several
   zones).
-- **QSL**: with the LoTW users list downloaded (Settings → **LoTW Users**), whether the station uploads to LoTW ("LoTW user
+- **QSL**: with the LoTW users list downloaded (Settings → Reference Data → **LoTW users**), whether the station uploads to LoTW ("LoTW user
   (last upload 2026-09-30)").
 - **Worked before**: the call in this log on other bands, modes or days, and in the logs
   folder Worked Before searches (when, band and mode).
@@ -476,37 +499,81 @@ call takes back what the last lookup filled, unless you edited it.
 In **POTA_REF** and **MY_POTA_REF**, type part of a park's name or reference ("yellowstone",
 "us-12", "lake park") and the field's list offers the parks it could be, nearest your grid
 first and inactive parks last; choosing one puts its reference in. After a comma, the next
-park the same way (a two-fer). It needs POTA's park list (Settings → POTA Parks).
+park the same way (a two-fer). It needs POTA's park list (Settings → Reference Data → POTA parks).
 
-### Operating Aids
+### “Elmer” Operating Aids
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
-(see [Operating styles](#operating-styles)), the **Operating Aids** panel (Panels → Show
-Operating Aids, or its button in the Map's toolbar; the styles' layouts have it under the QSO panel)
-shows, for the contact in the QSO panel: the style's facts, your QSOs with the call before, the
-**scripts** for the mode, then one to three **suggestions**. Control-click anywhere on the aids
-for their menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or
-copy.
+(see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
+“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Social, DX Chasing and
+Portable layouts have it under the QSO panel) shows five blocks for the contact in the QSO panel, always in this order:
 
-The style's facts:
+- **Now**: the style's facts, what matters most first.
+- **Send next**: the **scripts** for the mode, as the steps of the exchange.
+- **Before**: your QSOs with the call.
+- **You might**: one to three **suggestions**.
+- **Reference**: the band plan for the band in the QSO panel, and the Q-codes.
 
-- **Chasing**: the opportunities, where the call in the QSO panel stands ("Opportunity 2 of 7: New
-  DXCC entity (Japan). Spotted 3 min ago."), a duplicate warning, a reminder when the QSO panel's
-  frequency or mode differs from the spot's, and the next opportunity with **Next**, which
-  chooses it on the map. **Show the Opportunities** in the menu turns them off and on.
-- **Contest**: the running contest and what you send, the exchange to copy (its fields), and
-  whether the call is a duplicate under the contest's own rule; or that no contest is running
-  (**Contest…** in the QSO panel starts one).
-- **Portable**: the station's state: the activation's progress, **Ready to log** (or what is
-  missing), the duplicate check, **Saved locally** or **Not saved yet**, and, for the upload
-  services this log uses, **Synced** or **Waiting to sync** (or, offline, how many wait). While
-  Portable is chosen the Map's spots come from Spothole every 5 minutes instead of 2, and the DX
-  cluster and PSKReporter's live feed, which stay connected all the time, are off.
+In Social there is no Now, and Before comes first. Control-click anywhere on the aids for their
+menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or copy. While
+you type a call the aids stay as they are: they follow it once you have finished, when the lookup
+answers or you leave CALL.
 
-**Before**: how many QSOs you have had with the call in this log and the last one, then the
-newest of them (date, band and mode, their name and QTH, the reports; the notes in the
-tooltip), and what you noted then. **Previous QSOs** in the menu lists none, the last one, the
-last three or the last ten (three at first in Social and Chasing, one in Portable and Contest).
+How much of each block shows depends on how tall the panel is, the same at every text size:
+
+| Block | Under 120 points | 120 to 320 points | Over 320 points |
+|---|---|---|---|
+| Now | One line, cut at its end | What matters most, large; the rest on two lines at most | What matters most, large; the rest a line each |
+| Send next | The next step, on one line | The next step, open, and the one after it | Every step, the next one open |
+| Before | One line, in Social only | One line | Its first line, then your newest QSOs and your notes |
+| You might | Counted in the title line | Counted in the title line | As many as the menu says |
+| Reference | Not shown | With no call in the QSO panel | With no call in the QSO panel, or when you ask for it |
+
+Rest the pointer on a line that is cut short to read it all. Each block has a heading over it when
+the panel is taller than 320 points. In a window of its own the panel opens 360 by 440 points, so
+that every block shows, and can be as low as 90 points. In the Operating Console those three
+layouts give it 20 to 30 percent of the height, so there it mostly shows its middle form. With no
+operating style chosen, it says that the aids come with one.
+
+**Now**, by style:
+
+- **Chasing**: where the call in the QSO panel stands among the opportunities ("Opportunity 2
+  of 7: New DXCC entity (Japan). Spotted 3 min ago."), and the next opportunity with **Next**,
+  which chooses it on the map. What to heed comes first, and larger: a duplicate, then a
+  reminder when the QSO panel's frequency or mode isn't the spot's. **Show the Opportunities** in the menu
+  turns them off and on.
+- **Contest**: whether the call is a duplicate under the contest's own rule; what the exchange
+  still needs; what the lookup filled, which you still have to hear ("From the lookup, so listen
+  for it: CQZ 5"); and the running contest. Before a call, the exchange to copy. With no contest
+  running it says so (**Contest…** in the QSO panel starts one). It doesn't say whether a station
+  is a new multiplier: ADIF Lint doesn't know a contest's multipliers.
+- **Portable**: the station's state: the activation's count, as a number and a bar from its
+  first QSO on, **Ready to log** (or what is missing), the duplicate check, **Saved locally** or
+  **Not saved yet**, and, for the upload services this log uses, **Synced** or **Waiting to
+  sync** (or, offline, how many wait). While Portable is chosen the Map's spots come from
+  Spothole every 5 minutes instead of 2, and the DX cluster and PSKReporter's live feed, which
+  stay connected all the time, are off.
+
+**Before** says how many QSOs you have had with the call in this log and when the last was, or
+that this is the first. In a panel taller than 320 points the newest of them follow (date, band
+and mode, their name and QTH, the reports; the notes in the tooltip), and what you noted then.
+**Previous QSOs** in the menu lists none, the last one, the last three or the last ten (three at
+first in Social and Chasing, one in Portable and Contest).
+
+**Reference**, while no call is in the QSO panel (or, in a tall panel, with **Show the Reference
+During a Contact** ticked in the menu):
+
+- **Band plan**: the IARU's plan for the band in the QSO panel, in the IARU Region your callsign
+  is in: each part of the band with what it is for ("Beacons: don't transmit", "DX first"), and,
+  in a tall panel, the centres of activity. The plans are each Region's own (Region 1, October
+  2020; Region 2, September 2020; Region 3, November 2024), for 160 to 10 metres. They are
+  recommendations and can be wider than your licence, so the panel says under each that your
+  licence's limits come first. Point at that line for the plan's source.
+- **Q-codes**: the twenty the IARU lists for use on the air, with what each means (the ITU's
+  meanings, shortened). With a question mark each asks the same thing.
+
+Click **Band plan** or **Q-codes** to open or close it. Until ADIF Lint starts again, the panel keeps
+which are open, and Show the Reference During a Contact.
 
 #### Scripts
 
@@ -517,36 +584,43 @@ fields and your station's. On CW, in Social:
 
 Before a contact (no call in the QSO panel yet) the aids show the scripts for calling: asking whether
 the frequency is in use, and CQ. During one, the rest. They follow the mode, the QSO panel's MODE
-unless the menu chooses one: **Phone**; **CW**; **Digital**, the keyboard modes such as RTTY and
-PSK; and **WSJT-X**, FT8, FT4 and the other WSJT-X modes. Phone scripts are in the language
-ADIF Lint is in; CW, keyboard and WSJT-X ones are as they are sent on the air.
+unless the menu chooses one: **Phone**; **CW**; **RTTY**; **PSK**, for PSK and the other keyboard modes
+(Olivia, MFSK, Hellschreiber, MT63, THOR and the like); and **JS8Call**, which has no built-in scripts, only yours.
+FT8, FT4 and the other WSJT-X modes have none: their program makes its own messages, and the aids say so. Phone
+scripts are in the language ADIF Lint is in; CW and keyboard ones are as they are sent on the air.
 
 | Style | Built-in scripts |
 |---|---|
-| Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them, Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them; on WSJT-X, its standard sequence (CQ and grid, report, R and report, RR73, 73) |
+| Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them (not on phone), Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them |
 | Chasing | Call the DX: your full call, once; When they come back to you (the report and thanks) |
-| Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call; on WSJT-X, ARRL Field Day's sequence |
-| Portable | Is the frequency in use?, Call CQ POTA (with your park), Report and state, Park to park: your park, Thanks and the next |
+| Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call |
+| Portable | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks, and the next, then Your station and Your weather |
 
 They follow conventions their sources set out: the IARU's *Ethics and Operating Procedures
 for the Radio Amateur* (4th edition, 2026) for CW and phone (listening, then "QRL? DE" and your
 call or "Is this frequency in use?"; CQ; the report, then name, then QTH; K, KN and SK); fldigi's
 own default macros for the keyboard modes, and its contest how-to for their exchange (the
-report once, the serial number and the rest twice); the WSJT-X User Guide (3.2) for FT8 and
-FT4; the DX Code of Conduct for calling DX; and docs.pota.app for POTA, which requires no
+report once, the serial number and the rest twice); the DX Code of Conduct for calling DX; and docs.pota.app for POTA, which requires no
 exchange (a real report and your state are usual; park to park, your park after the report).
 
-A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
-**Copy** puts the script, as written out, on the clipboard, to paste into a keyer or a
-digital-mode program.
+The scripts are the steps of the exchange, in their order. The next step is open: its name, with
+**Copy** and **Dismiss** beside it, over its script in an outlined box (monospaced, except on
+phone). The other steps are a line each, with their script in the tooltip. Click anywhere on the
+open script, or **Copy**, to put it on the clipboard as written out, to paste into a keyer or a
+digital-mode program: it gets a tick, and the next step opens. Click any step to open it again, to
+send it twice, say. Another call, style or mode starts again from the first step. VoiceOver says
+each step's number, whether it is open and whether it was copied, and after a copy names the next.
 
-![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts with Station Facts' name and QTH](images/operating-aids-scripts.png)
- The menu's **Scripts** ticks which show for the style and mode, chooses
-the mode (**From New QSO's Mode** or one of the four), and opens **Edit Scripts…** and
+A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
+
+![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts as steps, the first ticked and the next open with Station Facts' name and QTH, Copy and Dismiss](images/operating-aids-scripts.png)
+
+The menu's **Scripts** ticks which show for the style and mode, chooses
+the mode (**From New QSO's Mode** or one of the five), and opens **Edit Scripts…** and
 **Station Facts…**.
 
 **Edit Scripts…** lists every script, built in or yours, with its name, styles, modes, when it
-shows (before a contact or during one) and its text; the tick shows it in Operating Aids.
+shows (before a contact or during one) and its text; the tick shows it in “Elmer” Operating Aids.
 Choose one to change it: its name, when, styles and modes, and its text (**Insert Variable**
 puts a variable at the caret). The status line shows it written out as it would be now, and
 what isn't known yet. **New Script** and **Duplicate** make one of your own, **Remove** takes
@@ -596,41 +670,58 @@ comes from in its tooltip:
   (docs.pota.app).
 
 In Social, suggestions skip anything the notes already cover, this QSO's or earlier ones', and
-say so when that is why ("Not in your notes from 2 earlier QSOs with K1ABC"). Beside each:
+say so when that is why ("Not in your notes from 2 earlier QSOs with K1ABC").
+
+They show in a panel taller than 320 points. In a shorter one the title line says how many wait
+("2 suggestions wait"), and its tooltip lists them. When new suggestions come (the menu's **New
+suggestions** says when), the ones you have seen go to the back, so every other suggestion for the
+contact comes up before you see one again. Where nobody sees them, in a short panel or a closed
+one, they are chosen again at each change, so the ones counted are always the contact's in hand.
+Beside each:
 
 - **Note** starts a note on that topic in NOTES (or COMMENT), such as "Station: ", with the
   caret after it for you to finish or delete. That topic isn't suggested again for the call.
-- **Skip** brings the next suggestion.
-- **Dismiss** stops suggesting it; **Bring Back Dismissed Suggestions** in the menu undoes that.
+- **Skip** puts it at the back and brings another.
+- **Dismiss** stops suggesting it, for good; **Bring Back Dismissed Suggestions** in the menu
+  undoes that. When nothing is left to suggest because of what you dismissed, the panel says so,
+  with **Bring Back** beside it.
 
 #### The menu
 
-**Hide** hides the aids until ADIF Lint starts again. Control-click the aids (VoiceOver: Show
-Menu) for, in each style:
+**Hide**, in the title line, hides the aids until ADIF Lint starts again, and **Show** brings them
+back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
 
-- **Suggestions at once**: Off, Minimal (one), Standard (two) or More (three). Off hides the
-  aids' facts and scripts too.
-- **New suggestions**: at natural pauses (a new call, the lookup's answer, a QSO logged),
-  after each QSO, or only when you press Skip. They never change while you type.
+- **Suggestions at once**: Off, 1, 2 or 3, the same in every style. Off stops the suggestions
+  alone: the other blocks stay as they are.
+- **New suggestions**: at natural pauses (a new call, a QSO logged), after each QSO, or only
+  when you press Skip. A call counts once you have finished typing it, so they never change
+  while you type.
 - **Topics**: each topic on or off, **Good practice** among them. Work and projects, and stage
   of life, are off until you turn them on, and are worded for when the other operator brings
   them up.
-- **Scripts** and **Previous QSOs**, as above.
+- **Scripts**, **Previous QSOs** and **Show the Reference During a Contact** (in a panel taller
+  than 320 points), as above.
 - **Text Size**: small, medium or large.
-- **Prompt Style**: the **layout** (a **List**; **Cards**, a card for each line; or a **Status
-  Display**, a dark block lit in the colour, as the Clocks are), the **font** (System, Rounded,
-  Monospaced or Serif) and the **colour** of the symbols, headings and scripts' names (Plain;
-  **The Operating Style's**: Social purple, Chasing orange, Contest red, Portable green; the
-  Accent Colour; or the status displays' green, amber or blue).
-- In Portable, **Night Mode** and **Offline Mode** too.
+- **Prompt Style**: the **layout** (a **List**, each line with its symbol, the blocks one under
+  another; **Cards**, each block on a card of its own, tinted in the colour; or a **Status Display**, a dark block lit in the
+  colour, as the Clocks are, the same in light and dark), the **font** (System, Rounded, Monospaced
+  or Serif) and the **colour** (Plain; **The Operating Style's**: Social purple, Chasing orange,
+  Contest red, Portable green; the Accent Colour; or the status displays' green, amber or blue). In
+  a List or Cards it colours the symbols, headings and scripts' names. In a Status Display it lights
+  the lines and symbols, and the title, headings, scripts' names and suggestions take its dimmer
+  shade, as a clock's name does; Plain is the clocks' white. Night Mode turns it red, as it does
+  the clocks.
+- In Portable, **Night Mode (red, for your night vision)** and **Offline Mode (nothing fetched or sent)** too.
 
-The panel can be beside the Map or a frame or tab in the Operating Console; closed and opened
+The panel can be a window of its own, or a frame or tab in the Operating Console; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
-suggestion as "Suggestion: …", so it isn't mistaken for a fact.
+block as a group by its name, each suggestion as "Suggestion: …", so it isn't mistaken for a
+fact, and the activation's bar as its count, and names the script each **Copy** copies ("Copy:
+Answer a CQ").
 
 ### Contests and Field Day
 
-**Contest…** in the QSO panel, or **Start Contest…** on the menu (which first opens the Operating
+**Contest…** in the QSO panel, or **Start Contest...** on the menu (which first opens the Operating
 Console in its Contest layout: the QSO panel over the log, the Map beside them), chooses a contest and
 starts it:
 
@@ -678,7 +769,7 @@ The rules were read on 2026-10-25 from the organisers' own pages (cqww.com, cqwp
 contests.arrl.org, ncjweb.com, ssbsprint.com); check the current rules before a contest.
 
 The window lists this log's contest QSOs per band and mode. **Stop** ends it, and the QSO panel
-stops carrying the contest's fields. **Export… → Cabrillo** writes Field Day QSO lines
+stops carrying the contest's fields. **Export... → Cabrillo** writes Field Day QSO lines
 without reports, class and section as separate words (`W1AW 2A CT K1ABC 3A EMA`), and a known
 contest's lines with its exchange's words in order: `KW9D 12 A 72 IL W1AW 34 B 85 EMA` for
 Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
@@ -686,7 +777,8 @@ Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
 ### Spotting a QSO
 
 **Spot when logging**, above the QSO panel's buttons, has two boxes, and three more while their
-accounts are set up and on (Settings → Accounts). All are off at first, and each stays as you
+accounts are set up, switched on and usable (Settings → Accounts; ClubsOTA's and HRDLog.net's also while that source is
+on in Settings → Spot Sources), and each of those three goes as that account. All are off at first, and each stays as you
 leave it: while one is ticked, every QSO you log is spotted that way when you press **Log QSO**.
 The line under them says what was done, and what each service answered.
 
@@ -723,7 +815,7 @@ QSOs, and again when the band or mode changes or 10 minutes have passed.
 
 PSKReporter: reception reports of the stations you log by hand (your station as the
 receiver, marked as taken from your log) would need PSKReporter's author to welcome them,
-since its developer page is unclear about them; ADIF Lint doesn't send any yet.
+since its developer page is unclear about them; ADIF Lint doesn't send any.
 
 ## The Operating Console
 
@@ -731,34 +823,48 @@ The **Operating Console** is one window that holds the panels you operate with, 
 so nothing hides behind anything else. You choose which panels it holds and where; ADIF Lint keeps
 the arrangement for next time.
 
+Its toolbar has two parts. At the left, after the window's title, is the **layout menu**, named for the
+layout in use (All-in-One, Logging, one of your own…): click it for Console Layout Options, the same menu
+as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
+Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
+shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
+them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items.
+
 ![The Operating Console on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
 
 ### Opening it
 
-- **Start Logging** opens it for everyday logging: the Map over the Log Table, the QSO panel beside
+- **Start Logging** opens it for everyday logging (the Map + Log layout): the Map over the Log Table, the QSO panel beside
   them. The Map is set for operating each time: **Live**, spots from the **last 5 minutes**,
-  **plain DX only** (no POTA parks or activators; the toolbar's program menu brings them back)
+  **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
-- **Start Activation…** opens the activation layout and then its setup panel: the QSO panel the whole
-  height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
+- **Start Activation...** opens the POTA Activation layout and then the Start Activation window: the QSO panel the
+  whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
   Static Map, then the activation's log, then the spots. Press Start to open the activation log
   with its station profile and fields ready (see
   [Station profiles and activations](#station-profiles-and-activations)).
-- **Start Contest** opens the Contest layout: the QSO panel over the log, the Map beside them (see
+- **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
   [Contests and Field Day](#contests-and-field-day)).
 - An operating style on the Map (Social, Chasing, Contest, Portable) arranges the console in its
   own layout while **Arrange Panels** is on (see [Operating styles](#operating-styles)).
 
-All of them need an ADIF log open, as the QSO panel does. Close the console's window to close the
-workspace; the status bar along its bottom shows the log, the last action and the UTC time.
+Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
+everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
+panel, and gives its call field the keyboard. Closing the console's window closes the panels in it; the status bar
+along its bottom shows the log, the last action and the UTC date and time.
 
 ### The panels
 
 **Panels** (in the ADIF Lint menu, beside Console Layout Options) shows or hides each one. Each
-item says what it will do (**Show Interactive Map**, **Hide Interactive Map**), and the Map's toolbar has a button for
-the ones you use most, lit while it shows. A panel opens in the console when the console holds
-it, else in a window of its own.
+item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The console's toolbar has a button for
+the ones you use most, lit while it shows; in its own window, the Map's **More** menu has a **Panels** menu of the same
+ones. A panel opens in the console when the console holds it, else in a window of its own.
+
+A panel's window is titled with its name in the language ADIF Lint shows, and follows a change of language at once,
+with no restart, as its frame in the console does (the Interactive Map's when it next reads the log). The Static Map, QSO Details and “Elmer” Operating Aids are panels
+to look at: a click in one leaves the keyboard where it was (in the editor), unless you click its title bar or
+something you type in.
 
 | Panel | What it is for |
 |---|---|
@@ -768,17 +874,20 @@ it, else in a window of its own.
 | **Activations & Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
-| **Operating Aids** | The operating style's facts, your QSOs with the call before, the scripts and suggestions for the contact ([Operating Aids](#operating-aids)). |
+| **“Elmer” Operating Aids** | The operating style's facts, the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
-| **Map Appearance** | The Map's palette, markers and text ([Map Appearance and export](#map-appearance-and-export)). |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
+
+How the Map looks is set in Settings, on the **Map Display** page (see
+[Map Display and export](#map-display-and-export)).
 
 A panel you close in the console (with Panels, a toolbar button or its frame's close button)
 opens there again in the same place.
 
 ### Layouts
 
-**Console Layout Options** (in the ADIF Lint menu) groups the standard and operating layouts.
+**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) groups
+the standard and operating layouts.
 The short names are shown in the menu; each preset's description is available as a tooltip:
 
 | Layout | Made for |
@@ -795,22 +904,30 @@ The short names are shown in the menu; each preset's description is available as
 | Social, DX Chasing, Contest, Portable | Operating-style arrangements |
 
 **Each layout keeps your changes.** The panels you add or close (and where a closed one goes
-back), the tabs, splits and frame sizes are kept for the layout you changed, so choosing another
-and coming back finds it as you left it. **Restore Default Layout** (on while the selected layout
-has changes) restores its original or saved arrangement; **Reset Panel Sizes** keeps its panels
-and only evens out their sizes.
+back), the tabs, splits and frame sizes, and where the panels' own windows are, are kept for the layout
+you changed, so choosing another and coming back finds it as you left it. **Restore Default Layout** (on
+while the selected layout has changes) restores its original or saved arrangement and forgets where its
+panels' own windows were; **Reset Panel Sizes** keeps its panels and only evens out their sizes.
 
-**Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, and whether
-the Map's sidebar, list and selected panel show) as a layout of your own, under a name. Choose
-**Delete Saved Layout...** to remove a saved layout; it is available when a saved layout is
+**The other windows belong to no layout.** Check Log, Bulk Edit, the imports and uploads, Settings and the rest stay
+where they are when you choose another layout. **Reset Tool Windows** (on once you have moved one) puts them all back in
+the middle of the screen at their first size.
+
+**Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, whether the Map's
+sidebar, list and selected panel show, and where the panels' own windows are) as a layout of your own, under a name. Choose
+**Delete Saved Layout…** to remove a saved layout; it is available when a saved layout is
 selected. Saving under a name you have used replaces that layout. **Visible Panels** lists every
-panel, checked while it is in the console, to put it in or take it out.
+panel, checked while it is in the console, to put it in or take it out. An item that can't be used now is dimmed,
+and a shortcut you gave it (System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts) does nothing until it
+can.
 
 ### Frames, tabs and regions
 
 Each frame has a header: its panel's name (a menu to choose what the frame shows: one already in
 another frame swaps with it), its tabs when it holds more than one panel, the **⋯** actions menu
-and the close button.
+and the close button, which closes the panel in front. Right-click (or Control-click) anywhere on the header, its
+name and tabs included, for the same menu as **⋯**. An action that doesn't apply to the frame as it is (Side by Side,
+One Above the Other and Move Frame with one frame in the console, Move to Its Own Frame with one tab) is dimmed.
 
 Everything a drag does can be done from the **⋯** menu too, from the keyboard and with VoiceOver:
 
@@ -822,6 +939,12 @@ Everything a drag does can be done from the **⋯** menu too, from the keyboard 
 | **Side by Side**, **One Above the Other** | The frames of this split arranged that way (the ticked one is how they are). |
 | **Move Frame ▸** | The frame along an edge of the console (left, right, top or bottom), the whole height or width. |
 | **Close** *panel* | The panel in front closed; it comes back to this place when you open it again. |
+| *Panel* **Settings…** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
+| **Find on Map**, **Focus Map**, **Save View…**, **Copy Map**, **Export PNG…** | With the Interactive Map in front: the Map's own commands, as in the **Interactive Map** menu (in the ADIF Lint menu). |
+
+With VoiceOver, each frame is a group named by the panel in front: VO-Shift-M on it opens the same
+menu, and VoiceOver is told whenever the frames change (a layout chosen, a frame added, moved,
+closed, split or made a tab).
 
 Drag a frame by its header onto another frame:
 
@@ -848,7 +971,9 @@ panel does for a spot:
 - **Lookup**: what the lookup found (see [Looking up the call](#looking-up-the-call)): country
   and zones, grid, distance and bearing, local time, LoTW, worked before in your other logs, the
   park;
-- **This QSO** (band, frequency, mode and reports), and your last QSOs with the call.
+- **This QSO** (band, frequency, mode and reports), and **Your QSOs with this call**, the latest first.
+
+After **Log QSO** it keeps the contact just logged, marked **Logged**, until you type the next call or make another log active.
 
 ![QSO Details for DL2XYZ: a new mode for Germany on 20m, the lookup's country, grid, distance and local time, and this QSO](images/qso-details.png)
 
@@ -857,16 +982,24 @@ panel does for a spot:
 The **Static Map** shows the contact in the QSO panel and your station on a small map, with the way
 between them and the distance and bearing under it. Both are always in view.
 
-- **The contact** is where the QSO panel's GRIDSQUARE (or LAT and LON) puts it, else at the grid the
-  lookup found in the callbook, else where its spot places it, else in its country (roughly).
+- **The contact** is where its details put it, the best first: the LAT and LON you typed; a grid
+  square you typed (four characters or more); a park you typed, when POTA's park list (Settings →
+  Reference Data) has it; the callbook's position, else its grid square; where its spot places it;
+  else in its country (roughly). A field the lookup filled counts as the callbook's until you change
+  it, so an activator is at the park, not at home. The caption names the place: its grid square or
+  park, else its position in degrees; placed by its country, it says **Approximate home location** and the country.
+  The Interactive Map marks the contact at the same place (see
+  [The contact you are logging](#the-contact-you-are-logging)).
 - **Your station** is where MY_LAT and MY_LON put it, else at MY_GRIDSQUARE (a station profile's
   or a park's), else at Your Station's grid in Settings, else at the grid the log uses most (as
   the Map's home).
 - **Spot Info** (the ⓘ button, on at first): while the station is spotted, a card of its spot:
   what to tune, why it is worth having, its park, and how fresh the spot is. The card sits in a
   corner clear of both stations.
+- After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call or make another log
+  active.
 
-![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/contact-map.png)
+![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/static-map.png)
 
 ### Clocks
 
@@ -878,9 +1011,13 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   Honolulu, London, Berlin, Tokyo, Sydney); or any time zone under **Other Time Zones**, by region.
   A city's clock is blue and named for its city. **Remove Clock** removes one (the last one stays).
 - Drag a clock to move it: a line shows where it will go. **Move Left** and **Move Right** in its
-  menu, and VoiceOver's actions, move it too.
+  menu (dimmed at the ends), **Option-Left Arrow** and **Option-Right Arrow** with the keyboard on it
+  (Tab reaches a clock with keyboard navigation on), and VoiceOver's actions move it too; VoiceOver
+  says its new place.
 - Control-click a clock for its own menu, which sets how that clock looks:
-  - **Style**: **Digital** (LED digits) or **Analog**, with three faces in the panel's LED look:
+  - **Style**: **Digital** or **Analog**. Digital has two faces: **LED**, seven-segment digits
+    that lean a little, and **VFD**, the upright dot-matrix characters of a vacuum fluorescent
+    display, each glowing, with the unlit dots faintly there. Analog has three faces in the panel's LED look:
     **Studio**, a ring of sixty LEDs that fills with the seconds, as in a broadcast studio;
     **Dial**, a numbered scale like a rig's dial (with 13 to 24 inside when the clock is 24-hour);
     and **Minimal**, bars and a dot that goes round with the seconds.
@@ -894,6 +1031,11 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   It also has Add Clock and **Remove This Clock**. Each clock keeps its own look.
 - The clocks share the panel's width, as many to a row as fit; each row is as tall as its tallest
   clock.
+- Out of the console, the clocks are in a window of their own, a normal window: it stays on screen while you
+  work in another application, and goes behind Nextpad++'s window when you click there. Click it to bring it in
+  front. It can be minimised, and shows in Mission Control and when you cycle windows with ⌘`. It opens where you
+  left it, at the size you left it, also after Nextpad++ starts again (the first time, in the middle of the
+  screen); the layout in use keeps its place, as it does for every panel's own window.
 
 ![The Clocks panel: UTC, local time in 12-hour time, Chicago, and London, Tokyo and Sydney as analog Studio, Dial and Minimal faces](images/clocks.png)
 
@@ -902,15 +1044,24 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
 **Station profiles** are named sets of your station's own fields: callsign, operator,
 grid, state, county, rig, antenna, power; its Station Facts; the TQSL Station Location and
 certificate its LoTW uploads use; and the QRZ.com Logbook and LoTW accounts its QSOs use. They
-are a page of Settings, **Profiles**: open it from the sidebar, from Your Station's
-**Station Profiles…**, the QSO panel's **Station** popup (**Edit Profiles…**) or Start
-Activation's **Profiles…**. Each profile is a card: click its heading to open it, change its
+are in Settings, **Station & Profiles**, under **Station Profiles** (below Your Station): open it from the sidebar, the
+QSO panel's **Station** pop-up menu (**Edit Profiles…**) or Start Activation's **Profiles…**. Each profile is a card:
+click its heading to open it, change its
 fields, and press **Save** (**Revert** puts back what is saved). The grid must be a Maidenhead
 locator and the power a number of watts; callsigns are upper-cased and the grid written as ADIF
 writes it (EN52wa). **Add…** makes a profile from Your Station's callsign and grid,
-**Duplicate** copies one, **Use for New QSO** makes it the QSO panel's, and **Remove** deletes it.
-A card's pills say which is New QSO's and which sign for LoTW. They are kept in
-`ADIFLint-profiles.adi` in the plugin config folder.
+**Duplicate** copies one, **Activate** makes it the one in use now (the QSO panel and Sync's
+Station fields step write its fields), **Default** makes it the one in use each time Nextpad++
+starts, and **Remove** deletes it (a profile you later add with the same name isn't in use until you choose it) once you
+answer its question: a sheet on Settings' window names the profile and says
+what goes with it (its station fields, Station Facts, LoTW upload settings and logbook account choices; QSOs already
+logged keep their station fields), and for the profile in use or the default, what follows: New QSO then writes the
+log's own station fields, or Nextpad++ then starts with the profile last in use. **Cancel** (or Escape) keeps it.
+A card's pills say which is **Active**, which is the **Default**,
+and which sign for LoTW. **Your Station**, on the same page, chooses the profile in use too: **Profile in use**
+has a segment for the log's own fields (**Log's Own**) and one for each profile (a pop-up menu when there are more than
+five profiles). Profiles are kept in `ADIFLint-profiles.adi` in the plugin config folder; the default as
+`profileDefault` in ADIFLint.ini.
 
 **LoTW Uploads** in a profile: the **TQSL Location** its uploads sign with (TQSL's Station
 Locations are listed, or type one), and its **TQSL Certificate**: the Station Location's own
@@ -919,9 +1070,10 @@ special-event call, your old call).
 
 **Logbook Accounts** in a profile: for QRZ.com Logbook and LoTW, which take an account for
 each logbook, the account this profile's QSOs use. **By the log's callsign** (the default)
-uses the account named with the log's station callsign, else the first.
+uses the account named with the log's station callsign, else the first. Only an account that is switched on and usable
+is used: when the one chosen here isn't, the profile goes by the log's callsign, among the accounts that are.
 
-The **TQSL Certificate** popup lists the callsign certificates TQSL holds on this Mac, by
+The **TQSL Certificate** pop-up menu lists the callsign certificates TQSL holds on this Mac, by
 callsign and serial (an expired one says so; hover over one for its DXCC entity, QSO dates and
 validity). Choosing one keeps it in the profile at once. **If its key has a passphrase, ADIF Lint
 asks for it**: it opens the certificate's private key with what you type, as TQSL does, refuses a
@@ -929,15 +1081,14 @@ passphrase that does not unlock it, and keeps the right one in your Keychain (ne
 profiles file); **Cancel** leaves the profile's certificate as it was. A certificate whose key has
 no passphrase, or whose key this Mac doesn't have (TQSL signs only where the certificate was
 requested, or after its `.p12` file is loaded in TQSL), is kept without asking. The line under
-the popup says which, and **Forget Passphrase** (or **Enter Passphrase…**) is beside it. Upload
+the pop-up menu says which, and **Forget Passphrase** (or **Enter Passphrase…**) is beside it. Upload
 to LoTW passes the passphrase to TQSL with `-p`. **Refresh List** reads TQSL's certificates again;
 **Open TQSL…** opens TQSL to request a certificate or load a certificate file. **The Station
 Location's own** signs with the location's callsign.
 
-The single TQSL certificate password that ADIF Lint 1.10 and earlier kept in Settings is no
-longer shown: when a profile chooses a certificate it unlocks, it becomes that certificate's
-passphrase without asking, and Upload to LoTW still tries it for a certificate not chosen again
-since.
+The one TQSL certificate password an earlier version of ADIF Lint saved is used without asking: when a profile chooses a
+certificate it unlocks, it becomes that certificate's passphrase, and Upload to LoTW tries it for a certificate that
+has no passphrase of its own saved.
 
 **Station Facts**, in each profile's card (**Station Facts…** in Operating Aids' Scripts menu
 opens the QSO panel's profile there), are what Operating Aids' scripts say of your station: your
@@ -947,13 +1098,13 @@ MY_ANTENNA and TX_PWR, which are written with each QSO). The facts stay with the
 never written into a QSO; leave any of them empty.
 
 The QSO panel's first row, **Station**, chooses what it writes for your station: **From the log**
-(the log's last record, as before) or a profile, whose fields fill their rows and are written
+(the station fields of the log's last record) or a profile, whose fields fill their rows and are written
 in every QSO even when not shown. Beside it, what that means: your call, grid, power, rig and
 park ("KW9D · EN52wa · 5 W · Elecraft T1").
 
 ![Start Activation: POTA with two parks, the Portable profile, and the log file named as POTA asks](images/start-activation.png)
 
-**Start Activation…**:
+**Start Activation...**:
 
 - **Program** POTA, WWFF or SOTA, and the **References**: one or more parks for POTA (a
   two-fer: `US-7929, US-1234`), one WWFF reference, one summit. For POTA, type part of a
@@ -974,138 +1125,254 @@ park ("KW9D · EN52wa · 5 W · Elecraft T1").
   ([POTA: submitting logs](https://docs.pota.app/docs/activator_reference/submitting_logs.html),
   checked 2026-10-09).
 
-## Monitor: QSOs from WSJT-X and other programs
+## Sync Activity: QSOs from WSJT-X and other programs
 
-**Monitor External Applications…** adds the QSOs other programs log to a log you choose,
-as they log them. It listens for the message a program sends when you log a contact, or
-watches a log file a program adds to. It only listens: it never sends anything, and it
-takes messages only from this Mac unless you tick **Accept from other computers**.
+**Sync Activity...** adds the QSOs other programs log
+to a log you choose, as they log them, and shows what arrived and where it went. It is an
+operating panel: a window of its own, or a frame of the Operating Console, in its layouts
+and its Visible Panels, and in the Panels menu (**Show Sync Activity**). It listens for the message a program sends when you log a contact, or
+watches a log file a program adds to. The programs are set up in **Settings → Applications**
+(see [Applications](#applications) below); **Listens to** names them and **Applications…**
+opens that page. It only listens to the programs and sends them nothing, and it takes messages only from
+this Mac unless you switch on **Accept from other computers** there.
 
-![Monitor listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/monitor.png)
+![Sync Activity listening for WSJT-X, ADIF over UDP, N1MM and logger commands, with each arrived QSO and where it went](images/sync-activity.png)
+
+**Show** lists the applications above the list: **All**, then each application that logs QSOs, with a mark for what it
+is doing (a check in a green circle hearing, an empty blue circle listening, an orange triangle
+needing attention, a grey circle with a minus stopped or off; VoiceOver says which, in the words
+its card in Settings uses) and how many of the rows are its. Choose one to see only its QSOs; choose it again, or All, to see them
+all.
 
 **Add QSOs to**: **Choose…** an `.adi` log, or **Use the Open Log**. Where each QSO goes:
 
 - The log is the document in front: added at its end, one undo step per message, with the
-  caret left where it is.
+  caret left where it is. If it is read-only, the QSOs wait in the queue.
 - The log isn't open in Nextpad++: added to the file.
 - The log is open in another tab: kept in a queue (`ADIFLint-queue.adi` in the plugin
   config folder) and added when you switch to it, or with **Add N Queued QSOs**. The queue
-  survives quitting Nextpad++.
+  survives quitting Nextpad++. If the queue file can't be written, the QSOs are kept until
+  Nextpad++ quits, and the status line says so.
+- No log chosen yet: kept in the queue, and added to the first log you choose.
 
 A QSO the log already has (same call, band and mode, starting within 2 minutes) isn't
 added again. A log with broken structure (wrong lengths, a record without `<EOR>`) isn't
 touched: the QSOs wait in the queue until it's repaired. A message without a call, date,
 time, mode, or band or frequency is listed as **Not logged** and left out.
 
-The sources, each ticked on or off with its port (the defaults are the ports these
-programs use):
-
-| Source | Port | What arrives |
-|---|---|---|
-| WSJT-X, JTDX, JS8Call (UDP Server) | 2237 | WSJT-X and JTDX send *QSO Logged* and *Logged ADIF* when you log a QSO; the Monitor keeps the ADIF one. JS8Call sends its API's `LOG.QSO` message. |
-| ADIF over UDP | 2333 | An ADIF record per QSO: JS8Call's N1MM option, GridTracker logging to N1MM or Log4OM, and other programs that send ADIF |
-| N1MM Logger+ contacts (XML) | 12060 | N1MM Logger+'s contacts as they're added, and its edits and deletions of them (off at first) |
-| Logger commands over TCP | 52001 | What GridTracker sends to DXKeeper or HRD Logbook (off at first) |
-| MacLoggerDX reports (UDP Broadcast) | 9932 | MacLoggerDX's Log Report when you log a QSO, and its Radio Report for the radio below (off at first). It hears the reports MacLoggerDX broadcasts to your network, sharing the port with fldigi or another listener |
-
-**Watch files**: **Watch WSJT-X's Log** watches `~/Library/Application Support/WSJT-X/wsjtx_log.adi`,
-the log WSJT-X keeps on a Mac (WSJT-X User Guide v3.2.0-rc1, pages 45 and 120), and **Add
-File…** any other log a program adds to. QSOs added to the file from now on are captured,
-not the ones already in it (**Import… → WSJT-X log file** adds those). Watching the file
-works however many other programs use WSJT-X's messages.
-
-**Start** listens and **Stop** stops; **Start when Nextpad++ starts** starts it every time.
+**Start** listens and **Stop** stops; **Start when Nextpad++ starts** (here, or its switch in
+Settings → Sync) starts it every time.
 The headline says what it listens to, and the table lists every QSO that arrived and what
 became of it. Double-click one added to the open log to go to its record; **Copy as ADIF**
-copies the selected ones.
+copies the selected ones, and **Clear List** empties the list.
 
-### Setting up the other programs
+**Sync** says what each online logbook of your Sync pipelines is doing (QSOs waiting, sent, or
+stopped), with **Send Now** and **Sync Settings…**. The log above (**Add QSOs to**) takes the
+QSOs no pipeline takes.
+
+### Sync
+
+**Settings → Sync** decides what happens to the QSOs your applications log, and when. Each
+**pipeline** is a card: **Add…** makes one (QSOs from every application that logs them, with the
+Station fields and Country data steps, into Sync Activity's log), and its switch (the card's first row) turns it off without
+removing it; **Remove Pipeline**, a log file's **Remove** and a step's **Remove Step** each ask first, in a sheet. Open
+it: under its **Name**, it is made of sub-cards, one for where its QSOs come from, one for each step, and one for each
+place they go, each opening to its settings. Every change is kept as you make it.
+
+- **From** (**Sources**): the applications whose QSOs it takes (Settings → Applications; at first,
+  every one that logs QSOs), and **local log files**: **Add Log File…** chooses a log on this Mac,
+  and each QSO added to it from then on (by the QSO panel, or typed) goes through the pipeline.
+  The QSOs it holds when you add it are left as they are.
+- **Then**: the steps, run in order on each QSO before it goes into the log. **Add Step** adds one,
+  and a kind may come more than once; each step's sub-card has **Move Up**, **Move Down** and
+  **Remove Step**.
+  - **Station fields**: the fields a QSO doesn't have (MY_GRIDSQUARE, MY_RIG…) from the station
+    profile for its STATION_CALLSIGN, else the active profile.
+  - **Country data**: DXCC, COUNTRY, CQZ, ITUZ and CONT from the call's prefix, where the QSO has none.
+  - **Park data**: the POTA or WWFF park the other station is activating, from its newest spot on
+    the band up to an hour before the QSO (POTA_REF or WWFF_REF, SIG and SIG_INFO), or from SIG and
+    SIG_INFO; for a POTA park, its grid square and (in the US) state where the QSO has none.
+  - **Program data**: the same for SOTA, IOTA, GMA and the other programs Spothole carries
+    (SOTA_REF, IOTA, SIG and SIG_INFO). The spots are those the Map's spot feeds have.
+  - **Add a field**: a field and value, added where the QSO has none, or set over a value it has
+    (**Replace a value the QSO has**).
+  - **Remove a field**: a field taken out of each QSO (a program's own APP_ field, say).
+
+  A QSO the log already has (the same call, band and mode within two minutes) is skipped.
+- **To**: the **Log** it goes into (required: it keeps the record of what was sent; Sync Activity's
+  log at first, or **Choose…**, or **Use the Open Log**; a local log file it takes QSOs from can be
+  its log too), a **Local logbook** (Settings → Database), and the online logbooks:
+  **QRZ.com Logbook**, **Club Log** and **eQSL** in this version, each a sub-card with its switch,
+  its timing (**When**: **As logged**, **At the end of a session**, when you stop Sync or no QSO has come for
+  20 minutes, **Every 30 minutes**, **Daily at 23:00** (the Mac's time), or **Only when I ask**: Send Now, or
+  Uploads & Confirmations), and **Wait** *N* **minutes after a QSO before sending it**, so that a
+  correction you make in the program reaches the log first. None is on until you switch it on:
+  nothing is sent without your asking. Each sends as that service's account in Settings → Accounts:
+  the first one that is switched on and usable.
+
+**Start Sync** and **Stop Sync** are Sync Activity's Start and Stop. Sync runs while Nextpad++
+runs, whether or not Settings or Sync Activity is open. How it sends:
+
+- Only the QSOs a pipeline took in are sent, never the log's older ones. A QSO the log already
+  marks as sent to that service (Y) isn't sent again, and one marked not to send (N) isn't sent.
+- Each service at the rate it allows: QRZ.com one QSO a request (a plain insert: never a
+  replacement, which would undo a confirmation); Club Log up to 100 a request, within the 60 a
+  minute and 1,000 a day your Club Log account allows (all your programs together); eQSL one at a
+  time. Many QSOs waiting (after Offline Mode, say) go as a batch where the service takes batches.
+- A busy service (a timeout, a server error, too many requests) is tried again later: after a
+  minute, then longer, up to an hour, or as long as the service asks. One that refuses your
+  account (a wrong key, a QRZ.com key without a subscription) stops until you fix the account and
+  press **Send Now**. One QSO the service refuses (outside the logbook's dates, say) is left with
+  its reason, and the others go on.
+- A QSO sent is marked in the log (QRZCOM_, CLUBLOG_ or EQSL_ upload status Y, with the date), as
+  Uploads & Confirmations marks it: at once when the log is the open document or not open at all,
+  else when you next switch to its tab. A QSO no longer in the log, or there twice, isn't marked,
+  and the service's line names it.
+- Nothing is sent while Offline Mode is on. What waits is kept in ADIF Lint's database, so it is sent after Offline Mode ends or the next
+  time Nextpad++ starts.
+
+Each card's pill says **Running**, **N waiting**, **Ready** (Sync stopped), **No log**, **Needs
+attention** or **Off**, and each online logbook its own pill (**Sending**, **N waiting**, **N sent**,
+**Ready**, **Needs attention** or **Off**, the words Sync Activity uses) and line. The pipelines are kept in ADIFLint.ini
+(`syncPipelines`, `sync.p1.…`).
+
+### Applications
+
+**Settings → Applications** lists the programs ADIF Lint listens to, a card each, as
+Accounts lists the online services. **Add…** offers the programs it knows, by kind (digital
+modes, loggers, radio control, files); choose one and its card opens, saying how to set the
+program up to send here. A card's heading has:
+
+- **A state pill**:
+  - **Off**: its switch is off; it keeps its settings.
+  - **Ready**: Sync Activity is stopped.
+  - **Listening**: nothing heard yet.
+  - **Hearing**: a message came in the last minute.
+  - **Needs attention**: its port is in use, its multicast group isn't one, or its file
+    isn't chosen or isn't there yet. The line in the card says which.
+
+  rigctld's says **Connected**, **Connecting** or **Not answering** while it is asked, and **Ready**
+  when another radio is chosen.
+- **What it gives**: **QSOs**, **Radio** (**Used for the radio** when New QSO follows it),
+  **Decodes** (WSJT-X's and JTDX's, as spots your station heard on the Map) or **Spots**.
+
+Opened, a card has its switch first (off keeps its settings), then its **Port** (empty is the program's usual one), the
+**Multicast group** (WSJT-X, JTDX, JS8Call), rigctld's **Address**, or the **File** to watch (**Choose…**), N1MM Logger+'s
+and MacLoggerDX's **New QSO follows its radio**, and **Save** (not for a watched file) and **Remove** (it asks first: what
+the application sends stops coming in, its settings go, and New QSO stops following its radio if it did).
+Drag the cards into any order, or Control-click a heading for **Move Up**, **Move Down**, **Move to Top**, **Move to
+Bottom** and **Reset Card Order**; Option-Up Arrow and Option-Down Arrow move a card too.
+
+| Program | Port | What arrives |
+|---|---|---|
+| WSJT-X, JTDX | UDP 2237 | *QSO Logged* and *Logged ADIF* when you log a QSO (the ADIF one is kept), and the decodes |
+| JS8Call | UDP 2237 | Its API's `LOG.QSO` message |
+| N1MM Logger+ | UDP 12060 | Its contacts as they're added, and its edits and deletions of them; its RadioInfo |
+| MacLoggerDX | UDP 9932 | Its Log Report when you log a QSO, its Radio Report; it shares the port with fldigi or another listener |
+| ADIF over UDP, POTACAT, Ham Radio Deluxe | UDP 2333 | An ADIF record per QSO |
+| Wavelog (WaveLogGate) | UDP 2334 | The ADIF of each QSO logged in your Wavelog |
+| GridTracker, logger commands over TCP | TCP 52001 | What GridTracker sends to DXKeeper or HRD Logbook |
+| Hamlib rigctld | TCP 4532 | The radio's frequency, mode and PTT, asked once a second |
+| WSJT-X's log file, an ADIF file | file | The QSOs added to the file from now on |
+
+Programs on the same port share it: WSJT-X and JTDX can both send to 2237, each message told
+apart by its sender, and each card counts its own. A program switched off has its messages
+dropped even when another on its port is on. A watched file catches the QSOs added to it from
+now on, not the ones already in it (**Import... → WSJT-X log file** adds those), and works
+however many other programs use WSJT-X's messages; the same QSO from WSJT-X's log file and its UDP Server is
+added once.
+
+#### Setting up the other programs
 
 - **WSJT-X** and **JTDX**: Settings → Reporting → **UDP Server** `127.0.0.1`, port `2237`
   (WSJT-X User Guide v3.2.0-rc1, section 6.5). If GridTracker or JTAlert already listens on
-  that port, the Monitor says the port is in use. Then watch WSJT-X's log file instead, or
+  that port, the card says the port is in use. Then watch WSJT-X's log file instead, or
   share the messages through a multicast group: type the same group address in WSJT-X's UDP
-  Server and the Monitor's **multicast group** (one from 239.255.0.0 to 239.255.255.255, the
+  Server and the card's **Multicast group** (one from 239.255.0.0 to 239.255.255.255, the
   local range of RFC 2365), and choose the loopback interface among WSJT-X's Outgoing
   interfaces. The other programs must join the group too.
 - **JS8Call**: Settings → Reporting: tick **Enable UDP Server API** and set the UDP Server
-  to `127.0.0.1` and the Monitor's WSJT-X port. Or, under N1MM Logger, tick **Enable
-  sending logged contacts to N1MM logging software** with port `2333`, and use the ADIF
-  source.
+  to `127.0.0.1` and WSJT-X's port. Or, under N1MM Logger, tick **Enable
+  sending logged contacts to N1MM logging software** with port `2333`, and add the ADIF over UDP
+  card.
 - **N1MM Logger+** runs on Windows: in Config → Config Ports… → Broadcast Data, tick
-  **Contacts** and give this Mac's address and port, such as `192.168.1.20:12060`, then tick
-  **Accept from other computers** here
+  **Contacts** (and **Radio**, for New QSO to follow its radio) and give this Mac's address and port, such as
+  `192.168.1.20:12060`, then switch on **Accept from other computers** on the Applications page
   ([N1MM: External UDP Broadcasts](https://n1mmwp.hamdocs.com/appendices/external-udp-broadcasts/),
   read 2026-10-10).
 - **GridTracker**: log to DXKeeper with address `127.0.0.1` and port `52000` (GridTracker
   sends DXKeeper's log command to that port + 1, 52001), or to HRD Logbook with port
-  `52001`, and tick the TCP source. Logging to N1MM or Log4OM with port `2333` uses the ADIF
-  source instead.
+  `52001`, and add the GridTracker card. Logging to N1MM or Log4OM with port `2333` uses the ADIF
+  over UDP card instead.
 - **Ham Radio Deluxe** runs on Windows. Its Logbook's QSO Forwarding sends each QSO over
-  UDP: point it at this Mac's address and port `2333`, and tick **Accept from other
-  computers**. HRD doesn't publish the message's format and the Monitor reads ADIF records,
+  UDP: point it at this Mac's address and port `2333`, add the Ham Radio Deluxe card, and switch on
+  **Accept from other computers**. HRD doesn't publish the message's format and ADIF Lint reads ADIF records,
   so check that your first QSO arrives.
 
-- **MacLoggerDX**: Preferences → Station: tick **UDP Broadcast**, and tick the MacLoggerDX
-  source here. MacLoggerDX sends its reports to your network's broadcast address every 5
+- **MacLoggerDX**: Preferences → Station: tick **UDP Broadcast**, and add the MacLoggerDX
+  card here. MacLoggerDX sends its reports to your network's broadcast address every 5
   seconds and when you log a QSO
   ([MacLoggerDX Help: Scripting and UDP](https://dogparksoftware.com/MacLoggerDX%20Help/mldxfc_script.html),
   read 2026-11-07). A Log Report becomes a QSO: CALL, FREQ, BAND, MODE (FSK as RTTY, since
   ADIF has no FSK mode), TX_PWR, DXCC, COUNTRY, QTH, STATE, NAME, and the date and time it was
-  logged, in UTC. Its own N1MM option (port 12060) works with the N1MM source too.
+  logged, in UTC. Its own N1MM option (port 12060) works with the N1MM Logger+ card too.
 - **POTACAT**: Settings → Logging → **Send Data to Logbook**: choose **Ham Radio Deluxe**
-  (ADIF over UDP to 127.0.0.1, port `2333`) and keep the ADIF source on, or **DXKeeper** (TCP
-  port `52001`) and tick the TCP source. Avoid its WSJT-X option on 2237, which POTACAT
+  (ADIF over UDP to 127.0.0.1, port `2333`) and add the POTACAT card, or **DXKeeper** (TCP
+  port `52001`) and add the Logger commands over TCP card. Avoid its WSJT-X option on 2237, which POTACAT
   itself listens on ([POTACAT documentation](https://docs.potacat.com), read 2026-11-07).
 - **Wavelog** (through WaveLogGate): WaveLogGate's **UDP Emit** sends the ADIF of each QSO
-  logged in your Wavelog to 127.0.0.1:2334; set the ADIF source's port to `2334`. WaveLogGate
+  logged in your Wavelog to 127.0.0.1:2334; add the Wavelog (WaveLogGate) card, which uses port `2334`. WaveLogGate
   itself listens on 2333, so the two can't share that port. To send QSOs the other way, use
-  Upload to Wavelog (QSL Sync).
+  Upload to Wavelog (Uploads & Confirmations).
 
 ### The radio
 
-**Radio** has New QSO follow your radio: when the radio's frequency or mode changes, New QSO's
-FREQ, BAND (and FREQ_RX when you work split), MODE and SUBMODE take the new ones. A value you
-type stays until the radio changes again. It reads the radio and never sets anything on it.
-Choose where it comes from:
+**New QSO follows the radio** (on the Applications page; on at first) has New QSO follow your radio: when
+the radio's frequency or mode changes, New QSO's FREQ, BAND (and FREQ_RX when N1MM Logger+ or MacLoggerDX
+reports a split), MODE and SUBMODE take the new ones. A value you type stays until the radio changes again. It
+reads the radio and never sets anything on it. The radio is the first of these whose card is
+on, and its **Radio** pill says **Used for the radio**:
 
 - **Hamlib rigctld**: give its host and port (`127.0.0.1:4532` unless rigctld was started with
   `-t`). ADIF Lint asks it once a second for the frequency, mode and PTT, with rigctld's
   `\get_freq`, `\get_mode` and `\get_ptt` commands (Hamlib 4.7.2 rigctld man page,
   21 June 2026). Many programs run a rigctld you can share; POTACAT runs its own on 4532.
-- **MacLoggerDX**: its Radio Report, heard by the MacLoggerDX source above.
-- **N1MM Logger+**: its RadioInfo, heard by the N1MM source (its frequency is in 10 Hz units).
+- **N1MM Logger+** or **MacLoggerDX**, with **New QSO follows its radio** ticked in its card:
+  N1MM's RadioInfo (its frequency is in 10 Hz units) or MacLoggerDX's Radio Report, heard
+  while Sync Activity runs.
 
-A data mode the radio can't name (PKTUSB, DIGU) leaves MODE as it is. The line beside the
-Radio choice shows the radio now, or why there is nothing.
+A data mode the radio can't name (PKTUSB, DIGU) leaves MODE as it is. rigctld's card shows
+the radio now, or why there is nothing. rigctld is asked whether or not Sync Activity is started, and Offline Mode
+doesn't stop it, wherever rigctld runs.
 
-**Accept from other computers** lets programs on other computers, or in a Windows virtual
-machine, reach the Monitor: it then listens on every network interface. Anyone on your
+**Accept from other computers** (on the Applications page) lets programs on other computers,
+or in a Windows virtual machine, reach Sync Activity: it then listens on every network interface. Anyone on your
 network could then add QSOs to the chosen log, so use it only on a network you trust.
 macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting…** (or **Spots…** in the QSO panel) lists the activators spotted now,
-with band and mode filters and a search box. (The Map can also show spots, from Spothole, a
-DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The popup at the
-top chooses where from:
+**Spots & Hunting...** (or **Spots…** in the QSO panel) opens **Activations & Spots**, which lists the activators spotted now,
+with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
+Operating Console, and in the Panels menu. (The Map can also show spots, from Spothole, a
+DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at
+the top chooses where from:
 
 - **POTA** (`api.pota.app`) or **WWFF** (`spots.wwff.co`), refreshed every minute while the
-  window is open.
+  panel shows.
 - **More programs (Spothole)**: spots from [Spothole](https://spothole.app), which gathers
   them from dozens of programs: GMA, WWBOTA (bunkers), ZLOTA, IOTA, HEMA, SiOTA, castles,
-  lighthouses, beaches, mills, WAB and WAI, and more. A second popup shows one program at a
+  lighthouses, beaches, mills, WAB and WAI, and more. A second pop-up menu shows one program at a
   time. ADIF Lint asks for every program with references except POTA and WWFF (read from
   their own sites above) and SOTA, whose terms don't allow software like this to use its
   data without approval. It asks once every 2 minutes, as Spothole asks of the programs
   that use it, identifies itself, and never sends a login. Spothole is a volunteer's free
   service, so it may sometimes be down.
 - **ClubsOTA**: the spot board of [ClubsOTA](https://clubsota.app/), an independent club
-  awards programme, refreshed every minute while the window shows it. It holds ClubsOTA's
+  awards programme, refreshed every minute while the panel shows it. It holds ClubsOTA's
   own spots (with the club, when one is named), the RBN's and POTA's, one of each activation
   ([its API](https://clubsota.app/api/docs), read 2026-11-07). It needs no token. The
-  Area column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
+  **Area / Program** column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
   Its park references are POTA's, so **Use in New QSO** fills them as a POTA spot's. Park data
   is provided by Parks on the Air®; ClubsOTA is not affiliated with it.
 
@@ -1115,25 +1382,29 @@ top chooses where from:
   BAND, MODE and the reference: SIG (POTA or WWFF) and SIG_INFO, plus POTA_REF or
   WWFF_REF. A Spothole spot gives SIG the program (GMA, WWBOTA...) and SIG_INFO its
   references, IOTA for an IOTA spot, and GRIDSQUARE when the window shows it and Spothole
-  knows where the reference is. SSB becomes LSB below 10 MHz (except 60 m) and USB above;
+  knows where the reference is. SSB gets SUBMODE LSB below 10 MHz (except 60 m) and USB above;
   FT4 becomes MFSK with SUBMODE FT4; Spothole's DV becomes DIGITALVOICE, and its PHONE
-  leaves MODE for you to choose.
+  leaves MODE for you to choose. The status line says what was copied to New QSO, or why the
+  spots couldn't be fetched.
 - If the QSO panel shows none of SIG_INFO, POTA_REF and WWFF_REF, SIG and SIG_INFO rows are
   added so the reference is logged.
 - The **Worked** column says **NEW** (green) for a park or reference that isn't in this
   log or your logs folder, **worked** for one that is, and **today** (blue) for a station
-  already worked today on that band. References logged in SIG_INFO for any program, and
+  already worked today on that band. "Log:" above the table names the log it is worked out from:
+  the document in front. References logged in SIG_INFO for any program, and
   in IOTA, count as worked, and show on the Map's Other programs layer where the QSO has a grid.
+- **Refresh** fetches the spots again now.
 
-![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/new-qso-spot.png)
+![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/qso-from-spot.png)
 
 ## Log Table, Summary and Worked Before
 
-**Log Table…** shows every record in a table with a filter box, in its own window, and
-edits like a spreadsheet. Dates and times read as 2026-10-06 and 22:30. The `.adi` file
+**Log Table...** shows every record in a table with a filter box and a count of the records shown, and
+edits like a spreadsheet. It is an operating panel: a window of its own, or a frame of the Operating Console.
+Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
-[QSL Sync and uploading](#qsl-sync-and-uploading)).
+[Uploading and confirmations](#uploading-and-confirmations)).
 
 ![Log Table: QSOs with readable dates and times, editable cells, and Bulk Edit, Organize Log, Add Row and Export CSV buttons](images/log-table.png)
 
@@ -1146,14 +1417,14 @@ editor), each field with its length, and an uploaded QSO whose data changes beco
 
 Editing:
 
-- **Click a cell** to make it the active cell (highlighted); Left and Right move it along
+- **Click a cell** to make it the active cell (highlighted); Left and Right, Tab and Shift-Tab move it along
   the row. **Type** to replace its value, or press **Return** (or double-click) to edit
   it. While editing, **Tab** and **Shift-Tab** save and move to the next or previous
   cell, **Return** saves and moves down, and **Esc** cancels.
 - An empty value removes the field from the record. Dates and times may be typed as shown
   (2026-10-06, 22:30) or as ADIF writes them (20261006, 2230).
-- **Delete** removes the active column's field from the selected rows; **Command-Delete**
-  deletes the selected rows.
+- **Delete** removes the active column's field from the selected rows (with no active cell, it
+  clears nothing); **Command-Delete** deletes the selected rows.
 - **Command-D** (Fill Down) copies the first selected row's value in the active column to
   the other selected rows.
 - **Command-C** copies the selected rows as tab-separated text, with a heading row of field
@@ -1163,25 +1434,30 @@ Editing:
   with no row selected) become new QSOs.
 - **Add Row** appends a QSO with today's UTC date and time and the station fields the QSO panel
   would carry over from the last record, and starts editing its CALL.
-- Right-click the headings and choose **Add Field…** to add a column for any ADIF field
-  (one no record has yet starts empty, ready to fill in or paste into), or **Remove
+- Right-click the headings and choose **Add Field…** to add a column for any ADIF field (type or
+  choose it in the **Add field** row, then **Add Column**; one no record has yet starts empty, ready to
+  fill in or paste into), or **Remove
   *FIELD* from Every Record** to delete the field under the pointer from the whole log.
-- Right-click a row for the same commands: Copy, Paste, Fill Down, Clear Cells, Delete
-  Rows, Add Row, Add Field… and Remove This Column's Field from Every Record.
+- Right-click a row for the same commands: **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Delete
+  Rows**, **Add Row**, **Add Field…** and **Remove *FIELD* from Every Record** (the field of the
+  column under the pointer). A right-click on a row outside the selection chooses that row, and the
+  column clicked becomes the active one, so the commands act on what you right-clicked.
 - Editing needs the log the table shows to be the active document, writable, and free of
-  structural errors (run Fix Lengths first if needed); otherwise the table says why and
-  changes nothing.
+  structural errors (run Fix Field Lengths first if needed); otherwise the table says why and
+  changes nothing. If the log changes while you choose rows or type, nothing is written and
+  the status line says so ("Not written: …").
 
 Buttons:
 
-- **New File…** creates a new, empty log (a header only) where you choose and opens it;
+- **New File…** creates a new, empty log (a header only) where you choose (the panel slides down from the table's
+  window, or the console's when the table is in it) and opens it;
   **Open File…** opens a log you have. The table then shows that log.
 - **Organize Log…** opens [Sort and Organize](#sort-and-organize) with the table's sort
   and its columns as shown, so the file can take the order you see.
 - **Bulk Edit Selected…** edits the selected rows, and **Export CSV…** saves the rows
   shown. The table follows your edits, in the table or in the editor.
 
-**Log Summary…** reports records, calls, date range, QSOs per band, mode and UTC day,
+**Log Summary...** reports records, calls, date range, QSOs per band, mode and UTC day,
 DXCC entities, states, grids, parks activated and parks worked (a hunter's tally), and how
 many QSOs are confirmed and uploaded to each service. **Copy** puts it on the clipboard.
 
@@ -1196,10 +1472,11 @@ blue, with no legend: its title says what it shows, and **Text** has the same nu
 
 ![Log Summary's charts of a sample log: QSOs by band, mode and continent, per week, by hour and weekday, and DXCC entities, states and grid squares reached](images/summary-charts.png)
 
-**Worked Before…** searches every `.adi` and `.adif` file in a folder you choose (and its
-subfolders) for a call, matching portable forms (`VE3/K1ABC/P` finds K1ABC). The folder
+**Worked Before...** searches every `.adi` and `.adif` file in a folder you choose (and its
+subfolders) for a call, matching portable forms (`VE3/K1ABC/P` finds K1ABC). The folder is
+your logs folder, also set in Settings → Station & Profiles: **Choose…** picks another. It
 is read in the background; files that changed are read again when you use it after a
-couple of minutes.
+couple of minutes, and **Rescan** reads it again now.
 
 ## Interactive Map
 
@@ -1207,7 +1484,7 @@ The Interactive Map is called "the Map" in this guide.
 
 ![The Interactive Map as a globe centred on your station: a pin at each contact, with a line to it, coloured by band](images/map-globe.png)
 
-**Map & Explorer…** draws the open log on a world map, offline, over
+**Map & Explorer...** draws the open log on a world map, offline, over
 [Natural Earth](https://www.naturalearthdata.com)'s maps (public domain; 1:110m for the whole
 world, 1:50m zoomed in, and 1:10m from 12× down to city level): land, lakes, rivers (the
 largest at first, smaller ones as you zoom in), country borders, state and province lines
@@ -1237,11 +1514,11 @@ countries and parks you worked shaded and the grey line on.
 
 ### Operating styles
 
-The four segments at the very left of the toolbar, **Social**, **Chasing**, **Contest** and
+The four segments in the middle of the toolbar, **Social**, **Chasing**, **Contest** and
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
 the chosen one again for no style. The chosen one takes its style's colour: Social purple,
 Chasing orange, Contest red, Portable green (the workflows stay blue). The menu beside them
-(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**. A style chooses the workflow and its Quick View, the
+(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**, then **Arrange Panels**. A style chooses the workflow and its Quick View, the
 layers, the sun's shading, the palette, the text size and the distance rings; nothing else.
 
 | Style | For | The first time |
@@ -1271,13 +1548,14 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   spot. A station you worked today on that band and mode (a duplicate), and your own signal,
   are never opportunities. The spots list's **Why it matters** sorts in this order, and
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
-  (**⌘G** in the Map; **⇧⌘G** the one before) chooses the next one on the map, and in the
+  (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
 - **Arrange Panels** (on at first): choosing a style, or its Reset, also puts the panels in
   the style's layout in the Operating Console, opening it if it is closed. Social: the Map, with
-  the QSO panel and QSO Details beside it. Chasing: the Map over the spots, the QSO panel beside them.
-  Contest: the QSO panel over the log, the Map beside them. Portable: the QSO panel, with the Map over the
-  log beside it. Move the panels and **Save** keeps the console's arrangement as the style's own
+  the QSO panel, “Elmer” Operating Aids and QSO Details beside it. Chasing: the Map over the spots,
+  the QSO panel and “Elmer” Operating Aids beside them. Contest: the QSO panel over the log, the Map
+  beside them. Portable: the QSO panel over “Elmer” Operating Aids, with the Map over the log beside
+  them. Move the panels and **Save** keeps the console's arrangement as the style's own
   too; Info says which ("Its panels"). Restore Previous Layout puts the panels back as they
   were (when the console was open before), and Use Recommended Defaults brings back the style's
   own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
@@ -1286,46 +1564,58 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
 A style never moves the map or changes its zoom, the band and mode, or what is chosen (a
 square, a contact or a spotted station stays chosen while it is still on the map), and never
 touches Offline Mode, the spot sources, your accounts, the log, an activation or a contest.
+The map moves by itself only to bring the contact you are logging into view (see [The contact you are
+logging](#the-contact-you-are-logging)). That is the QSO panel's doing, not a style's: choosing a style
+moves nothing.
 Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
 
-From the keyboard, the styles are the first control in the toolbar (Tab to them with
-Keyboard navigation on, then the arrow keys and Space). VoiceOver reads them as "Operating
+From the keyboard, Tab to the styles in the toolbar (with Keyboard navigation on), then use the
+arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
 
-The window, from the top (the Map is a window like any other: it minimizes to the Dock and
+The window, from the top (the Map is a window like any other: it minimises to the Dock and
 goes full screen with the green button):
 
-- **The header**: **Operating Map**, your callsign, the log and its QSOs; at the right,
-  **Space weather** (see [Space weather and propagation](#space-weather-and-propagation)), when
-  you last downloaded confirmations (**QSL synced**, the latest of LoTW, QRZ.com and eQSL; a
-  click opens QSL Sync), **Find** (a call, a grid
-  square, a DXCC entity or a POTA park: Return chooses it on the map, or offers a menu when
-  several match; a call chooses your QSOs with it, or its spot), the **bell** (see
-  [The watch list](#the-watch-list)), **Map Appearance** (the palette: its panel), **Export PNG**
-  (the arrow out of a box), **Settings** (the gear: the Settings window) and **Help** (this
-  guide, in your browser). The window's title names the
-  log too.
-- **The toolbar**, in the order Apple's guidelines give: at the far left the **sidebar** button
-  (beside the sidebar it shows or hides), then the operating style (see
-  [Operating styles](#operating-styles)); **History**, **Live**, **DX Chase** or **POTA**; at the
-  right, buttons for the panels: **QSO**, **Log Table**, **Activations & Spots**,
-  **Static Map** and **QSO Details** (each blue while it shows, as a window or a frame of the
-  Operating Console; a click opens or closes it), then at the far right the **list** and the
-  **selected panel** buttons. In a narrow window the right-hand group keeps to the right of the
-  line it falls on. Below them the
+- **The toolbar**, in the window's title bar (the title is **Interactive Map**, the log under it), in the order
+  Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
+  **History**, **Live**, **DX Chase** or **POTA**; in the middle the operating styles (see
+  [Operating styles](#operating-styles)); at the right **Space weather** (see
+  [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
+  [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
+  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and in Live
+  goes to the station's place (from the callbook, else from what is known); **⌥⌘F**, or **⌘F** in the Map; when the field
+  is out of sight, it opens in a popover),
+  the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
+  Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
+  document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
+  again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (**Show** or
+  **Hide** each of QSO, Log Table, Activations & Spots, Static Map, QSO Details, “Elmer” Operating Aids and
+  Clocks; the Operating Console's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
+  browser). In a narrow window the styles go into
+  the toolbar's **»** menu first, and space weather and the bell last.
+  - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
+    (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
+    back. It is kept; **Reset to Defaults** in Map Display puts it back as it came. **Hide Toolbar** (⌥⌘T), in the
+    same menu, hides it, and everything it does is still in that menu.
+  - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce
+    motion** is on in System Settings, Accessibility), and the map then reaches the window's edges. Drag the line
+    between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The
+    window can be made as small as what it shows needs.
+  - **In the Operating Console**, the Map's frame has one row at its top in place of the toolbar: the same
+    controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
+    are on: the filters in a popover) after the styles, and its own **More** (a chevron in a circle, beside the
+    frame's own **⋯**), which also lists what the frame is too narrow to show.
+- **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
   dates and confirmation; in Live **DXCC** (which spots by what they mean for your DXCC, as
   the Quick Views), **Spots** (any program, POTA only, new POTA parks, or plain DX only), how
   new the spots are and from which source, as in Sources and Filters; and the continent),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
-  tooltip. Three buttons end it: **Save View…** (the bookmark; as under the Quick Views),
-  **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message
-  or document) and **Focus Map** (the map alone: the sidebar, the list and the selected panel
-  hidden; again, the ones it hid come back). A filter the
-  toolbar can't show (a place chosen in More Filters; in Live, the dates and confirmation,
-  which spots don't follow, and the Quick View) is a tag beside it: click the tag to remove
-  that filter.
+  tooltip. A filter the
+  filter bar can't show (a line of More Filters in use, such as its places, the distance or
+  the records, but not the continents; in Live, the dates and confirmation, which spots don't
+  follow, and the Quick View) is a tag beside it: click the tag to remove that filter.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
   close or open it; its chevron points right when it is closed and down when it is open.
   Closing a card or a group hides only its controls: what is ticked or chosen in it stays
@@ -1343,7 +1633,8 @@ goes full screen with the green button):
     (and in Live which spots show) as a Quick View of your own in that workflow, after the
     others; right-click one of yours to remove it.
   - **Spots** (Live): **Heat map** (see [Space weather and
-    propagation](#space-weather-and-propagation)), **Sources and Filters…**, refresh, and
+    propagation](#space-weather-and-propagation)), **Lines from the spotters** (see
+    [Spots on the map](#spots-on-the-map)), **Sources and Filters…**, refresh, and
     **Watch List…** (see
     [The watch list](#the-watch-list)). The layer's own boxes are the **Spots** row of
     **Layers**, as every layer's are.
@@ -1351,7 +1642,7 @@ goes full screen with the green button):
     [Layers](#layers-worked-all-and-labels)), then
     **Contacts** (QSO markers, contact paths, your home station), **Sun and propagation**
     (the grey line, day and night, the aurora and the NCDXF beacons) and **Base map**
-    (**Terrain**, subtle or strong; see [Map Appearance and export](#map-appearance-and-export)).
+    (**Terrain**, subtle or strong; see [Map Display and export](#map-display-and-export)).
     Each group (**Worked areas**, **Programs**, **Places**, **Contacts**, **Sun and
     propagation**, **Base map**) is a card of its own inside the card, closing on its own
     with its heading.
@@ -1361,25 +1652,27 @@ goes full screen with the green button):
     descriptions. **Colour by** and the projection pop-up also explain their choices on hover.
 - **The map**, with the zoom buttons at its top left: **+**, the zoom, **−**, then
   **Home**, **Fit Log** and **World** (see [Moving around](#moving-around)). The legend is
-  at its top right (Map Appearance can put it at the bottom left), a distance scale at its
-  bottom left; a map lower than its room sits at the top.
+  at its top right (drag it to another corner; Map Display can choose the corner or turn it
+  off), a distance scale at its bottom left; a map lower than its room sits at the top.
 - **Under the map**, [the list](#the-list-the-qsos-chosen-and-whats-in-view), its tabs
   saying how many each has.
 - **On the right**, the selected panel, in cards as the sidebar is: **Selected** and
   **Situation** (see [the selected panel and the situation](#the-selected-panel-and-the-situation)),
-  **Awards** (in History; see the same section). Map Appearance and Settings, cards here before,
-  are a panel and a window of their own (see [Map Appearance and export](#map-appearance-and-export) and
+  **Awards** (in History; see the same section). The Map's display settings are in the Settings
+  window, on its Map Display page (see [Map Display and export](#map-display-and-export) and
   [Settings](#settings)).
 - **The status bar**, under the map: what the map shows, then what is under the pointer (or a
   hint for the workflow you're in). In History, the QSOs and the dates they span; in Live, the
   stations spotted and when a feed last brought spots. While the filters keep fewer, it says
-  how many of how many, such as "40 of 257 QSOs on the map". In Live a dot before it says how
-  fresh the spots are: green when the newest is less than 15 minutes old and every source you
-  turned on is answering; orange when the spots are older or a source's last request failed
-  (then named, such as "DX cluster not answering", or Offline Mode on); grey with spots off.
+  how many of how many, such as "40 of 257 QSOs on the map". In Live a symbol before it says how
+  fresh the spots are: a green tick when the newest is less than 15 minutes old and every source
+  you turned on is answering; an orange triangle when the spots are older or a source's last
+  request failed (then named, such as "DX cluster not answering", or "Offline Mode: nothing is
+  fetched"); a grey minus with spots off.
   Point at it for what each feed did and when; click it for Sources and Filters. The time is
-  when a spot source last brought spots; the header's **QSL synced** is when your log's
-  confirmations were last downloaded.
+  when a spot source last brought spots. At its right, your callsign, the log and its QSOs, and **QSL synced**:
+  when your log's confirmations were last downloaded (the latest of LoTW, QRZ.com and eQSL; a click opens
+  Uploads & Confirmations).
 
 Drag the dividers to give the sidebar, the list or the selected panel more room. Every
 choice, the cards and groups open or closed and where the dividers were left are remembered.
@@ -1399,7 +1692,9 @@ with the card above it, and is where it was when it shows again.
 
 Each layer in the sidebar's **Layers** card has up to three boxes, in three groups
 (**Worked areas**, **Programs**, **Places**, each a card of its own, closed with its heading);
-the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)):
+the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)), and so
+is **New QSO**, the contact you are logging, with one box, All (see [The contact you are
+logging](#the-contact-you-are-logging)):
 
 - **Worked** marks what you worked on that layer: the worked grid squares, countries, states,
   counties and zones shaded in the map's colours, the POTA parks you worked badged, the IOTA
@@ -1416,7 +1711,7 @@ the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#
 every other program's references at once (see [Contacts](#contacts)); its name is the menu of which.
 
 Right-click a layer's name for its menu: its boxes, **Only This Layer** (it alone, with its
-labels), and how strongly worked areas are shaded.
+labels), and **Worked Areas' Shading**, how strongly worked areas are shaded.
 
 Point at a shaded area for its QSOs, and click it to list them. The selected panel says where
 each QSO's area came from, for example "WI: 12 QSOs (…); 10 by STATE, 2 by where the QSO
@@ -1439,11 +1734,11 @@ Where a QSO counts on each layer:
   QSO was (its LAT and LON or a 6-character grid inside a state's outline, or a 4-character
   square wholly inside one state).
 - **US counties**: the QSO's CNTY ("WI,Dane"; "St." and "Saint", accents, and a trailing
-  "County" or "Parish" are matched either way), else where the QSO was, within its state.
+  "County", "Parish", "Borough" or "Census Area" are matched either way), else where the QSO was, within its state.
 - **CQ zones** and **ITU zones**: the QSO's CQZ or ITUZ, else where the QSO was, else the
   zone the country data gives its call.
 
-**Map Appearance → Other areas** sets how strongly they are shaded.
+**Map Display → Other areas** sets how strongly they are shaded.
 
 ### Contacts
 
@@ -1452,7 +1747,7 @@ The **Contacts** group, under the layers:
 - **QSO markers**: a marker at each contact's own place (see
   [contacts and their places](#contacts-and-their-places)).
 - **Contact paths**: a great-circle line from your station to each contact, in the
-  colour of the contact's marker (see [Map Appearance](#map-appearance-and-export)).
+  colour of the contact's marker (see [Map Display](#map-display-and-export)).
 - **Home station**: a star at each MY_GRIDSQUARE.
 
 **Other programs** (**Others**, in the Programs group of the layers): its name is a list with a colour and
@@ -1462,7 +1757,7 @@ in the log, each a diamond at the QSO's GRIDSQUARE. Tick the ones to show (**Sho
 **Hide All**). Its box hides them all, and ticked again brings back the ones you had shown.
 IOTA starts hidden: a callbook such as QRZ.com fills it in for every island station.
 
-How they are coloured is **Colour by**, in the sidebar's Map section (see [Colours](#colours)).
+How they are coloured is **Colour by**, in the sidebar's Map card (see [Colours](#colours)).
 
 POTA parks you hunted are triangles at the QSO's GRIDSQUARE while POTA's **Worked** box is ticked;
 with POTA's park list downloaded, they get a badge at the parks themselves instead (see
@@ -1478,7 +1773,7 @@ The confirmation menu also has **Confirmed on LoTW**, **Confirmed by eQSL**, **C
 card** and **Not confirmed on LoTW**, each by its own field.
 
 **More Filters…** keeps the QSOs in some places, near you, and of some kinds, in groups
-(**Where**, **How far**, **Programs**, **Which records**; band, mode, dates and confirmation
+(**Where**, **How far**, **Programs**, **Spots** (see [Spots on the map](#spots-on-the-map)), **Which records**; band, mode, dates and confirmation
 are in the toolbar). Within a line any of its values counts, and every line that has values
 must match; **Clear These Filters** clears them all:
 
@@ -1497,13 +1792,14 @@ must match; **Clear These Filters** clears them all:
   too, and with the box below the POTA parks you haven't worked.
 - **Records**: **Without a grid square** (to look up), **Possible duplicates** (the same
   call, band and mode within two minutes, as [Remove Duplicates](#editing-the-whole-log) finds them), or
-  **With problems** (an error or warning from Check Log).
+  **With problems (Check Log)** (an error or warning from Check Log).
 - **Also limit the POTA parks you haven't worked**: the POTA overlay shows only the parks
   in these places.
 
 The toolbar's **continent** menu chooses one continent (More Filters can choose several).
-The button shows how many places are chosen ("More Filters (2)…"), and each place chosen is
-a tag in the toolbar that removes it when clicked; **Clear** shows every QSO again.
+The button shows how many of its lines are in use ("More Filters (2)…"), and each line in use
+(other than the continents) is a tag under the toolbar that removes it when clicked; **Clear**
+shows every QSO again.
 
 **POTA parks in**, under Programs in More Filters, is the parks' own filter (see
 [POTA parks in](#pota-parks-in-fewer-parks)).
@@ -1514,7 +1810,7 @@ The **Spots** layer marks the stations spotted now, live, beside your log:
 
 ![Live: DL1ABC chosen, its line from your station, K9ABC calling from a POTA park, the legend with each kind of spot, and the selected panel with the spot's facts](images/map-spots.png)
 
-- **Show** fetches the spots and marks each station: a dot in a ring in its colour (see
+- **All** fetches the spots and marks each station: a dot in a ring in its colour (see
   [Colours](#colours): by confirmation, what the spot means for your log), solid for 10
   minutes and fainter as it ages. The ring's shape says it too, without colour: two rings for
   a new DXCC, a dashed ring for a new band or mode. A POTA activator (a spot of the POTA program) is POTA's
@@ -1525,20 +1821,20 @@ The **Spots** layer marks the stations spotted now, live, beside your log:
   PSKReporter's receivers. With PSKReporter, your own signal is a spot at your grid and
   the stations that heard it (up to 100) are its triangles; a triangle at your grid means
   your own station reported hearing someone.
-- **Spotter lines** (the layer's Overlay) draws a line from each spotter to the station it
-  heard, while Show is on.
+- **Lines from the spotters**, in the sidebar's Spots card, draws a line from each spotter to
+  the station it heard, while All is ticked.
   Without it, pointing at a spot (or clicking it) still draws its spotters' lines, and
   pointing at a spotter draws the lines to the stations it heard.
 - **Labels** writes each station's call beside it in a tag edged in its colour, where there's
-  room, with its mode, how long ago it was spotted and its signal report under it (Style
-  Options chooses which). The spot you choose always has its tag, edged in your Mac's accent
-  colour, with or without Labels, and a dashed line from your station to it, with the
+  room, with its mode, how long ago it was spotted and its signal report under it (Map
+  Display chooses which, and can add its frequency and the time it was last heard). The spot
+  you choose always has its tag, edged in your Mac's accent colour, with or without Labels, and a dashed line from your station to it, with the
   distance and bearing at its middle (a contact chosen gets the line too).
 
 Where the spots come from is set in **Settings → Spot Sources** (see [Settings](#settings)):
 Spothole and PSKReporter at first, the DX cluster nodes you add, and ClubsOTA. Nothing is
-fetched until you tick Show, and only while the Map is open: closing the Map, or unticking
-Show, stops the polling and closes the nodes' connections. Nothing at all is fetched in
+fetched until you tick the Spots row's **All**, and only while the Map is open: closing the Map,
+or unticking All, stops the polling and closes the nodes' connections. Nothing at all is fetched in
 [Offline mode](#offline-mode).
 
 A station is placed where the spot says it is: Spothole's place for it, or a grid in the
@@ -1556,7 +1852,7 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
 
 **Sources and Filters…** chooses which spots show:
 
-- **Newer than:** 10 minutes, 30 minutes (at first) or 1 hour.
+- **Newer than:** from 1 minute to 24 hours; 30 minutes at first.
 - **From:** Spothole, DX cluster (every node), PSKReporter and ClubsOTA; the ones turned off
   in Settings are greyed out.
 - **Program:** all programs, plain DX spots only (no program reference), or one program
@@ -1569,7 +1865,7 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
   a tag under the toolbar says so (click it to turn it off), and **Clear** turns it off. With
   **Who hears** on, or **Stations spotted** named (More Filters), those stations show whatever
   their country.
-- **Settings…** opens Settings at Spots.
+- **Settings…** opens Settings at Spot Sources.
 
 Below them, the number of stations on the map and of spots received, and what each source
 is doing ("Spothole: 42 new spots at 14:02 UTC (every 2 minutes)", "DX cluster: connected
@@ -1593,39 +1889,40 @@ The round arrow beside **Sources and Filters…** refreshes them now, as far as 
 Spothole is asked again unless it was asked less than a minute ago, PSKReporter only once 5
 minutes have passed since it was last asked (it asks for no more), and a DX cluster waiting
 to reconnect connects at once; a connected cluster sends its spots as they come anyway. The
-footer says what each source did.
+status bar says what each source did.
 
 Click a spot for what it is, in the selected panel (see [the selected panel](#the-selected-panel-and-the-situation)): "K1ABC on 14074 kHz FT8 at POTA US-1234
 (a park's name), spotted 3 minutes ago by W1AW (Spothole); worked on other bands.", with the
 spot's signal report and how many spotters heard it, its comment, and the distance and
-bearing from your grid (Settings, else the log's most used MY_GRIDSQUARE). **Use in New
-QSO** in the selected panel fills the QSO panel from it as the Spots window does: CALL, FREQ,
+bearing from your grid (Settings, else the log's most used MY_GRIDSQUARE). **New QSO** in
+the selected panel (or **New QSO from Spot**, **⌘↩**) fills the QSO panel from it as Activations &
+Spots does: CALL, FREQ,
 BAND, MODE and the program's reference, or GRIDSQUARE when a cluster or PSKReporter spot
 gives the station's grid. Click a spotter for the stations it heard ("W3LPL-#, a spotter:
 heard 3 stations: JA1XYZ 20m, …"). Signal reports come from RBN skimmers and PSKReporter;
 Spothole has no field for them, so they are read from its spots' comments ("CW 20 dB 25
 WPM").
 
-With the selected panel hidden (the button at the right of the header), a click on a spot or
+With the selected panel hidden (the button at the right of the toolbar), a click on a spot or
 a spotter opens an information box at the bottom right of the map instead, with everything
 known about the station:
 
-- **A spot:** frequency, band and mode; when it was spotted (UTC, and how long ago); the
-  source (for Spothole, where it had it from: a cluster, the RBN, POTA…); the program, its
-  reference, the reference's name and POTA's location; the signal report; the grid; the
-  position, and where it came from (its grid, the spot, or the country's from the country
-  data); the country, continent and CQ and ITU zones; the distance and bearing from your
-  grid; whether it is in this log; the comment; and every station that heard it, each with
-  its report and how long ago.
-- **A spotter:** its grid, position, country, continent, zones and distance, whether it is
-  an RBN skimmer, and every station it heard, with band, mode, report and age.
+- **A spot:** frequency, mode and band; what it means for this log; the program and its
+  reference, the reference's name and POTA's location; when it was spotted (UTC, and how long
+  ago); the comment; the signal report; the distance and bearing from your grid; whether it is
+  in this log; the grid; the country, continent and CQ and ITU zones; the position, and where
+  it came from (its grid, the spot, or the country's from the country data); the source (for
+  Spothole, where it had it from: a cluster, the RBN, POTA…); and the stations that heard it,
+  each with its report and how long ago (15 of them, then how many more).
+- **A spotter:** whether it is an RBN skimmer, its grid, position, country, continent, zones
+  and distance, and the stations it heard, with band, mode, report and age.
 
 The box follows the spot as new spots come in, and goes when you click anywhere else.
 VoiceOver reads it as the map's value.
 
 The Map only reads spots. ADIF Lint sends one only when you ask, through [Spot This
 QSO](#spotting-a-qso) after logging: a post on the DX cluster you're connected to, or POTA's
-spot page in your browser. It doesn't report to PSKReporter or upload what Monitor hears;
+spot page in your browser. It doesn't report to PSKReporter or upload what Sync Activity hears;
 PSKReporter's reports of your own station come from the programs you run that upload to it
 (WSJT-X and others).
 
@@ -1635,7 +1932,7 @@ PSKReporter's reports of your own station come from the programs you run that up
 of 6 or 8 characters. A 4-character square is 100 km or more across, so **Grid squares**
 shows those instead. QSOs at the same place share one marker. Point at one for the calls,
 where the place came from and how far it is from home, or click it to list its QSOs.
-**Map Appearance** chooses pins, dots or crosshairs.
+**Map Display** (in Settings) chooses pins, dots or crosshairs.
 
 ![Europe in the Mercator projection, with country outlines and names and a pin at each contact](images/map-europe.png)
 
@@ -1650,6 +1947,35 @@ LAT and LON are left out when:
 Then a 6 or 8 character grid places the contact, or nothing does; the situation counts
 the LAT/LON left out. The grids AA00 and JJ00 are placeholders too, and are drawn nowhere.
 
+### The contact you are logging
+
+While the QSO panel is open, the Map marks the contact in it, until you log it: a ring with its call
+on a tag beside it, over the other marks. It is drawn in the map's own black and white, so it reads in
+every palette; by Night it is red.
+
+- **Where:** the place the Static Map shows (see [The Static Map](#the-static-map)), so the two never
+  disagree. The marker moves as the place gets better: from the call's country as you type it, to
+  the callbook's place when it answers, to the park when you type it.
+- **About:** when only the call's country is known, the ring is dashed and empty, the tag is hollow,
+  and it reads "about" before the call. You can tell the two kinds apart without colour.
+- **Out of view:** once the contact has settled (the lookup has answered, or you leave a field of the
+  QSO panel; with Look up off, when you pause in typing the call), the map moves until the marker is a little
+  inside its edge, clear of the legend and the zoom buttons. It moves only as far as it must and keeps
+  its zoom; the globe turns the short way round. There is no animation. A contact in view already
+  leaves the map still, and no key you type moves it. If you stop part way through a call, that part
+  is looked up, as always, and the map may go to its country.
+- **The map stays yours:** it never moves while you drag, zoom or press on it, and once you move it
+  away it isn't pulled back for the same place. Choosing an operating style, a workflow or a Quick
+  View moves nothing.
+- **Point** at the marker for what it is, how its place is known, and the distance and bearing from
+  your station. **Click** it to see it in the selected panel, with its position and DXCC entity.
+  VoiceOver reads the same words, and a press chooses it.
+- **The legend** explains the marker while the QSO panel is open.
+- **After Log QSO** the marker goes, and the QSO is on the map like any other contact. If the Map's
+  filters hide that QSO (another band, say), nothing stands in for it.
+- **To turn it off,** untick **New QSO** under **Places** in the Layers card. It is on at first, and no
+  workflow, Quick View or style turns it on or off. While it is off, the map never moves for a contact.
+
 ### Overlays
 
 Each layer's **All** box (its overlay), and its **Labels** box its names or numbers (each works while
@@ -1661,9 +1987,10 @@ its layer shows):
 - **Countries**: every country outlined, coasts and borders (Natural Earth), labelled with
   its name where the name fits inside it on screen. The faint land borders are always drawn.
 - **US states**: state lines (Natural Earth), labelled with postal codes where a state is
-  big enough on screen.
+  big enough on screen. Each state is its land: the Great Lakes are no state's, so Illinois ends
+  at Lake Michigan's shore rather than running out to the Michigan line in the water.
 - **US counties**: county lines (Natural Earth) from 2.5×, labelled with names where they
-  fit.
+  fit; land only, as the states.
 - **Cities**: 7,300 cities and towns (Natural Earth), the largest first and more as you zoom
   in, labelled with names where they don't run into each other. With counties labelled too,
   a city's name goes first and a county's name only where it is clear of the cities.
@@ -1684,16 +2011,17 @@ its layer shows):
   renamed its programs in 2024 and kept the numbers (K-, G-, OA-, TG-, T7-, TA-) find the
   park under its new name (US-, GB-, PE-, GT-, SM-, TR-). Programs that were renumbered (the
   US territories, GI, GM and GW) and Canada's old VE- (now Venezuela's) don't, and stay at
-  the QSO's grid as triangles. Download the park list first in Settings → POTA Parks.
+  the QSO's grid as triangles. Download the park list first in Settings → Reference Data → POTA parks.
 
-  With **Park Outlines** downloaded for a location (Settings → POTA Parks), parks there are
+  With **Park outlines** downloaded for a location (Settings → Reference Data → Park outlines,
+  under **Manage…**) and **Show park outlines on the Map** switched on there (it is at first), parks there are
   drawn as their outlines once they are a few points across: filled in the badge's colours
   for a park you worked (with Worked), outlined in the park colour for one you haven't (with
   All). Pointing anywhere inside a park finds it, and its description says where the
   outline came from. An outline matched by name (PAD-US's, for US parks) is dashed and says
   which PAD-US unit it is ("Outline: PAD-US, matched by name: Rock Cave State Natural Area"),
   so a doubtful one is easy to spot. The sources are credited at the bottom right of the map.
-  To see the outlines without the badges on them, choose **Map Appearance → POTA parks →
+  To see the outlines without the badges on them, choose **Map Display → POTA parks →
   Parks with an outline: Outline only**: a park whose outline is big enough to see is then
   just its outline and its label; zoomed further out, where the outline would be too small,
   it gets its badge back.
@@ -1701,7 +2029,7 @@ its layer shows):
   groups in the log's IOTA field are filled in (more strongly when a QSO is confirmed), the
   rest dashed; labels give each group's reference, and its name where the box is wide
   enough. Point at a box for its name and QSOs, click it to list them. The group list isn't
-  included with ADIF Lint: download it first in Settings → IOTA Groups.
+  included with ADIF Lint: download it first in Settings → Reference Data → IOTA groups.
 
 The CQ and ITU zones come from HB9HIL's
 [hamradio-zones-geojson](https://github.com/HB9HIL/hamradio-zones-geojson) (MIT; the files
@@ -1742,7 +2070,7 @@ settings).
 - **By band** and **by mode**, their own band and mode.
 - **By QSO count** and **by year**, your QSOs with that call (grey: none).
 
-The spotters' lines take their spot's colour (Map Appearance can make them faint or grey),
+The spotters' lines take their spot's colour (Map Display can make them faint or grey),
 and the spot's information box says what it means for the log ("For this log: new band for
 Sov Mil Order of Malta (40m)"). The box is in the order you work a station: what to tune
 (frequency, mode, band), why it is worth having, what to log (its park, reference and name),
@@ -1750,8 +2078,8 @@ how fresh the spot is (when, the spotter's comment, the report), where to point 
 bearing), whether it is in this log, then the facts of the place (grid, country, zones,
 position), the source, and who heard it.
 
-**Map Appearance** has five palettes: **Standard**, **Colour-blind safe**, **High contrast**,
-**Light** for printing, and **Night (red)**. The sidebar's Map section has them too, a
+**Map Display** has five palettes: **Standard**, **Colour-blind safe**, **High contrast**,
+**Light** for printing, and **Night (red)**. The sidebar's Map card has them too, a
 swatch each (its sea, land, confirmed and worked colours): one click changes the map.
 
 **Night (red)** draws the whole map, legend and labels too, in shades of red on black, as
@@ -1776,8 +2104,8 @@ station yellow. There is room for about seven colours that everyone can tell apa
 - **Equirectangular**: the grid as rectangles, the usual Maidenhead map.
 - **Mercator**: familiar shapes, but the far north and south grow.
 - **Equal Earth**: every area at its true size (Šavrič, Patterson and Jenny, 2018).
-- **Globe from your grid**: the Earth as seen from space (the orthographic projection), the
-  side facing you only. Home is Settings → Your Station's grid, else the grid the log uses
+- **Globe from** your grid ("Globe from EN53"; **Globe** when there is no home): the Earth as
+  seen from space (the orthographic projection), the side facing you only. Home is Settings → Your Station's grid, else the grid the log uses
   most in MY_GRIDSQUARE; with neither, the globe faces the middle of the squares worked.
 
 On the globe:
@@ -1794,17 +2122,25 @@ On the globe:
 
 - **Zoom** with a pinch, the mouse wheel, Option and a two-finger scroll, a double-click,
   or the **+** and **−** buttons (at the map's top left) or keys, up to 1,024×, where a
-  kilometre is some 30 points across. **Home** (the house) puts your station in the middle
+  kilometre is some 30 points across, and on the globe out to 0.25×, the whole Earth small in
+  the window (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
-  View to This**, and **Forget Home View** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
+  View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
-  **Region**, in the sidebar's Map section, zooms to a continent (Africa, Antarctica, Asia,
+  **Region**, in the sidebar's Map card, zooms to a continent (Africa, Antarctica, Asia,
   Europe, North America, Oceania, South America; the globe turns to face it). Fit Log,
   Region and the zoom buttons work on the part of the map the zoom buttons leave clear.
 - The **distance scale** at the bottom left measures across the middle of the map, in
   kilometres or miles as the list's **mi** and **km** say.
 - **Move** by dragging, a two-finger scroll on a trackpad, or the arrow keys (on the globe
-  these turn it).
+  these turn it, and the place you grab stays under the pointer).
+- While you move or zoom, the map's shading, grey line, aurora, worked areas and borders are
+  drawn as you go, sharp. On a flat map the markers and lines move with the map and are drawn
+  again when you pause a zoom or let go; while the globe turns they wait until you let go. With
+  many layers on, the globe goes on at a lower rate, still sharp, just after you choose it (or
+  change its look) and during a long turn, held arrow keys or a large pinch. The list under the
+  map fills when you let go. The legend, the distance scale and the information box stay where
+  they are.
 - **Point** at a square, DXCC entity, contact, park or IOTA group to read what it is, its
   QSOs, and (for a square, contact or POTA park) how far it is from home and at what
   bearing, in the footer. **Click** it to list its QSOs (the list's Selected) and see it in
@@ -1814,20 +2150,37 @@ On the globe:
 
 #### Keyboard
 
-- **⌘]** and **⌘[** choose the list's next and previous row, on the map as a click would; with
-  the map focused (click it), **]** and **[** do the same, and **Return** fills the QSO panel from
-  the spot chosen (or goes to the one QSO chosen), and **Escape** chooses nothing.
-- **⌘↩** New QSO with the spot chosen; **⌘L** the map centred on what is chosen; **⌘D** watch
-  it (again to stop); **⌘F** the search.
+Everything the Map's toolbar and its keys do is in the ADIF Lint menu too, under **Interactive Map**, with each key
+beside its command. The commands act on the Map wherever it is, in its own window or the Operating Console, and are
+dimmed while it is closed or has nothing for them to act on.
+
+| Key | What it does |
+|---|---|
+| **⌥⌘G**, **⌥⇧⌘G** | Next and previous opportunity. |
+| **⌥⌘]**, **⌥⌘[** | The list's next and previous row, chosen on the map as a click would. With the map focused (click it), **]** and **[** do the same. |
+| **⌥⌘F** | Find on the map (**⌘F** too, in the Map). |
+| **⌘L** | Centre the map on what is chosen. |
+| **⌘D** | Watch what is chosen, or stop. |
+| **⌘↩** | New QSO with the spot chosen. |
+| **⌥⌘K** | Focus Map, and back. |
+| **⌥⌘T** | Show or hide the toolbar (the Map's own window). |
+
+- With the map focused, **Return** fills the QSO panel from the spot chosen (or goes to the one QSO chosen), and
+  **Escape** chooses nothing.
+- Nextpad++'s own menus come first when you are in a document: there **⌥⌘G** is its Go to…, **⌘D** its Duplicate
+  Line and **⌘F** its Find. In the Map they are the Map's.
 - With macOS's keyboard navigation on (System Settings, Keyboard), Tab moves between the
-  sidebar's, the list's and the panel's controls. VoiceOver offers the legend's entries that a
-  click turns off or on as actions of the map.
+  sidebar's, the list's and the panel's controls.
+- **VoiceOver** reads the map as a group: its legend, a section for each layer, with a checkbox for each entry that a
+  click turns off or on; the contact you are logging, while its marker is in view; what is selected; and what is under
+  the VoiceOver cursor, named by its layer. The rotor has
+  **Spots**: each spot in view, the best opportunities first, found by typing its call and chosen with a press.
 
 ### POTA parks in: fewer parks
 
 POTA has tens of thousands of parks, and a map of several states is crowded with them.
-**POTA parks in** (under Programs in **More Filters…**, in the toolbar) chooses where the parks you haven't worked show, on the map
-and in the list beside it; the parks you worked always show. Its button names the places
+**POTA parks in** (under Programs in **More Filters…**, under the toolbar) chooses where the parks you haven't worked show, on the map
+and in the list under it; the parks you worked always show. Its button names the places
 chosen ("US-IL…", "US-NJ, 1 county…", "everywhere…"); click it to change them:
 
 - **Locations**: POTA's locations, as it names them: US states (`US-IL`), Canadian provinces
@@ -1835,7 +2188,7 @@ chosen ("US-IL…", "US-NJ, 1 county…", "everywhere…"); click it to change t
   letters for the choices. With none, the parks show everywhere.
 - **US counties** (`IL,Cook; IL,DuPage`): within a US state, only these counties' parks (by
   the county outline the park's place is in). A state with no county chosen keeps all its
-  parks. The choices offered are the chosen states' counties.
+  parks. The choices offered are the chosen states' counties (every state's when none is chosen).
 - **Your Station's (US-IL)** goes back to the location your station is in (Settings → Your
   Station's grid: its US state, else the location of the nearest park), and follows your
   grid if it changes. **Everywhere** shows every park.
@@ -1846,9 +2199,9 @@ US only, so elsewhere a location is the finest choice.
 
 ### The list: the QSOs chosen, and what's in view
 
-![The list beside the map: the parks the map shows around northern New Jersey, nearest first, with distance and bearing](images/map-parks.png)
+![The list under the map: the parks the map shows around northern New Jersey, nearest first, with distance and bearing](images/map-parks.png)
 
-The list under the map (its button is at the right of the header) can be made taller or
+The list under the map (its button is at the right of the toolbar) can be made taller or
 shorter by dragging the divider above it. Choose what it lists at its top; each tab says
 how many it has, as the filters leave them:
 
@@ -1862,21 +2215,21 @@ how many it has, as the filters leave them:
 - **Parks**: the POTA parks the map marks (with Worked, the parks you worked; with All,
   the others too, as POTA parks in and More Filters let them show), in their colours on the map.
 - **Spots** (while the Spots layer shows): the stations spotted in view, in their colours
-  (POTA's tree for a POTA activator), the most wanted first (**Why it matters**: a new DXCC,
-  then a new band, mode or park). Choosing one chooses the spot, as a click on it does.
+  (POTA's tree for a POTA activator), the best opportunities first (**Why it matters**, in
+  Chasing's order; in POTA, the stations you watch, then the parks you haven't hunted, then the
+  other activators). Choosing one chooses the spot, as a click on it does.
 - **Recent**: the log's QSOs, as the filters keep them, the newest first. Choosing one finds
   it on the map; double-clicking goes to it in the log.
 - **Issues**: Check Log's errors and warnings in the QSOs shown, a row each, with the
   record, call, date, kind, field and problem. Choosing one finds its QSO on the map;
-  double-clicking goes to the problem in the log (right-click: **Go to Problem**, **View
-  QSO**).
+  double-clicking goes to the problem in the log.
 - **DXCC**: DXCC Progress, the entities worked, with their QSOs, bands worked and confirmed,
   and a column for each band from 160m to 6m and for CW, phone and data: **●** confirmed,
   **○** worked. Sort by name, most bands, most or fewest confirmed, most QSOs or nearest.
   Choosing one shows the entity on the map.
 
 The lists in view show each row's distance and bearing (degrees from true north, a beam
-heading), nearest first at first.
+heading); Contacts and Parks are nearest first at first.
 
 - **Search** (over the table) keeps the rows with what you type in any column shown, or in
   the call, reference, name, park, country or grid: a call, `US-2`, `state park`. Under the
@@ -1894,19 +2247,26 @@ heading), nearest first at first.
   title to move its column, its edge to size it. **Reset Columns** goes back to the list's own.
 - **Sort**: the **Sort** menu over the table has the orders that matter for the list (for
   spots **Best opportunity** first, then newest, nearest, strongest signal, band, call; for
-  QSOs newest, oldest, call, band, nearest, log order), or click any column's title (again
+  QSOs newest, oldest, call, band, nearest, log order; for parks nearest, reference, name; for
+  Issues log order, errors first, field, call), or click any column's title (again
   for the other way round). The pager under the table says which rows show ("Showing 1–50
   of 212").
-- **Right-click** a row for its own menu: **New QSO** for a spot, **View QSO** for a QSO,
-  **Center** and **Zoom to It**.
+- **Right-click** a row for its own menu: **New QSO** for a spot; **View QSO** for a QSO;
+  **Go to Problem** and **View QSO** for a problem; **Center** and **Zoom to It** for a row the
+  map can choose: a spot, a park, a DXCC entity, or a QSO in Contacts, Recent or Issues that has
+  a place on the map (**Zoom to It** always zooms). A row in Selected is chosen on the map
+  already, so it has neither. **Watch** or **Stop Watching**, with the call, park or entity
+  ("Watch K1ABC"), is there for a spot, a park, an entity, or a contact made with one call.
 - **Pages**: the list shows 25 to 500 rows a page (**50 a page** at first); the arrows go to
   the previous and next pages, and the line between them says which rows these are.
 - **Nearest to** chooses where distances are measured from: **Your station** (Settings →
   Your Station's grid, else the log's most used MY_GRIDSQUARE), **Map centre**, or a **Grid
   square** you type (4, 6 or 8 characters). **mi** and **km** choose the units.
 - **Click** a row to choose it on the map (as if you clicked it there: it shows in the
-  selected panel); clicking something on the map chooses its row. **Double-click** zooms
-  right in to it: a park's outline, where downloaded, a QSO's square, or a little round it.
+  selected panel); clicking something on the map chooses its row. **Double-click** a QSO in
+  Selected or Recent to go to its record in the log, or a problem in Issues to go to its place in
+  the log; any other row is zoomed right in to: a park's outline, where downloaded, a square,
+  or a little round it.
 
 The lists change as you move and zoom the map, and as spots come. Each list's columns, sort
 and page size are remembered.
@@ -1920,7 +2280,7 @@ The panel on the right shows what you clicked (pointing only describes it, in th
 - **Its name and kind**: a call and frequency, a park, a square, a DXCC entity, an area, a
   beacon, with a badge (**Live spot**, **QSO**, **DXCC entity**, **POTA park**, **NCDXF
   beacon**…) and a line under it (its entity, grid and distance, or its DXCC number and QSOs).
-  A station's call or an entity's name has its country's flag before it (Map Appearance →
+  A station's call or an entity's name has its country's flag before it (Map Display →
   Country flags).
 - **Its facts**, each with its symbol. For a spot: the frequency in MHz with its band, the
   mode, the operator's **Name**, the signal (in dB, and who measured it: an RBN skimmer or PSKReporter), the spotter
@@ -1932,12 +2292,14 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   frequencies.
 
   The **Name** is the NAME of your latest QSO with the call. A call not in your log is looked
-  up in the callbook the QSO panel uses (**Look up**: QRZ.com or HamQTH, with its account in
-  Settings), once per call while the Map is open: the panel says "asking QRZ.com..." and fills
-  in when it answers. With **Look up** off or on country data, or in Offline Mode, nothing is
-  asked and the Name says "not in your log".
-- **Why it's interesting**, for a spot: a new DXCC entity, a band or mode new for the
-  entity, a park you haven't worked; whether the station uses LoTW (with the LoTW users list
+  up in the callbook the QSO panel uses (**Look up**: QRZ.com or HamQTH), as its account that is
+  switched on and usable in Settings, once per call while the Map is open: the panel says
+  "asking QRZ.com…" and fills in when it answers ("not in your log or QRZ.com" when the callbook
+  doesn't have it). With **Look up** off or on country data, with no usable account for the
+  callbook, or in Offline Mode, nothing is asked and the Name says "not in your log".
+- **Why it's interesting**, for a spot: on your watch list; a new DXCC entity, a band or mode
+  new for the entity (or the entity worked, or confirmed, on the band); a park you haven't
+  worked; whether the station uses LoTW (with the LoTW users list
   on, in Settings); how many of the stations that heard it are within 1,500 km of you; and
   your QSOs with the call (on which bands, since when, confirmed or not). A reason with an
   arrow shows more: a new DXCC or a new park its Quick View; a band or mode the entity's
@@ -1951,22 +2313,29 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   map at the zoom it has. With one QSO chosen, **View QSO** goes to its record in the log.
   **Watch** puts the station's call (or the park's or IOTA group's reference, or the DXCC
   entity) on [your watch list](#the-watch-list); it says **Watching** while it is on it.
-  The **×** at the panel's top right hides it (the header's button shows it again).
+  **Next Opportunity**, while there are opportunities, chooses the next one on the map
+  (**⌥⌘G**). The **×** in the Selected card's heading hides the panel (the toolbar's button
+  shows it again).
 - Its description, and for a station its **DXCC entity in your log**: each band from 160m
   to 6m (and any other you worked it on) green when confirmed, orange when only worked, grey
   when not yet; the same for CW, phone and data; and your QSOs with the call.
+
+The panel is a column of cards: **Selected** (what you clicked), **Situation** and **Awards**.
+Each opens and closes from its heading. Drag a card by the grip at the right of its heading
+(it shows while the pointer is there) to move it, or right-click the heading: **Move Up**,
+**Move Down**, **Move to Top**, **Move to Bottom** and **Reset Card Order**. With the heading
+focused, Option-Up Arrow and Option-Down Arrow move it too.
 
 **Situation** keeps watch under it:
 
 - **The log at a glance**: grid squares, DXCC entities, US states and POTA parks, worked and
   confirmed (a click on a name shows that layer in History); today's QSOs; the QSOs without
-  a grid. Its tooltip has the whole summary.
-- **Wanted now**: the spots you most need, as links: a new DXCC first, then a new band or
-  mode for an entity, then a new park; the newest first among them. Click one to choose that
-  spot on the map (and in the list).
-- **On the air** (in History, with spots on): the busiest bands, by stations spotted; and
-  **the sun at your station**: how high it is, when it next rises or sets, and when the grey
-  line is over you.
+  a grid. The tooltip on Today and No grid has the whole summary.
+- **Wanted now**: the best of Chasing's opportunities (see [Operating styles](#operating-styles)),
+  up to six, as links. Click one to choose that spot on the map (and in the list).
+- **On the air** (in History, with spots on): the busiest bands, by stations spotted. With
+  your grid set, **the sun at your station**: how high it is, when it next rises or sets, and
+  when the grey line is over you.
 
 **Awards**, a card of its own under Situation (in History, with a log in the Map), shows how far
 the log, as the filters keep it, is toward awards whose rules were read from their sponsors on
@@ -1980,13 +2349,13 @@ the log, as the filters keep it, is toward awards whose rules were read from the
 - **VUCC 6m** and **VUCC 2m**, with QSOs on those bands: 100 grid squares, by LoTW or a QSL
   card (ARRL).
 - Counts without a goal: **US counties** worked, of 3,077 (MARAC's USA-CA award counts worked
-  counties on its honor system); **Continents** with a confirmed QSO, of 6; **IOTA groups**
+  counties on its honour system); **Continents** with a confirmed QSO, of 6; **IOTA groups**
   confirmed, with IOTA's list downloaded; **POTA parks hunted**.
 
 A name shows its layer in History. The sponsors' rules have more (dates, bands, where you
 operated from): check them before you apply.
 
-**Band conditions** (in Live, closed with its triangle) tells how the bands are doing, from
+**Band conditions** (in Live, closed and opened with its chevron) tells how the bands are doing, from
 the spots the Spots filters keep. It compares every band, so it ignores the band filter, and
 says so while that is on ("Band conditions: every band, 20m in focus"). A line for the band in focus (the band filter's, else the
 chosen spot's, else the one most heard near you), such as "20m: 23 stations spotted (EU 12, NA
@@ -2002,9 +2371,9 @@ list's Spots.
 
 ### Space weather and propagation
 
-![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours, and space weather in the header (test data)](images/map-propagation.png)
+![The NCDXF beacons on the world map, the ones sending now ringed in their bands' colours (test data)](images/map-propagation.png)
 
-**Space weather**, at the right of the header, shows the solar flux, the planetary K index and
+**Space weather**, at the right of the toolbar, shows the solar flux, the planetary K index and
 the A index from NOAA's Space Weather Prediction Center (SWPC, public domain), such as "SFI 101
 · K 2- · A 11", orange during a minor or moderate geomagnetic storm (G1 or G2) and red from G3.
 Nothing is fetched until you click it and tick **Get space weather from NOAA SWPC**; from then
@@ -2030,7 +2399,7 @@ In the sidebar's **Sun and propagation**:
   some beacons can be off the air: see [ncdxf.org/beacon](https://www.ncdxf.org/beacon/) for
   their status.
 
-**Heat map**, in the Spots section (Live), shows the spots the filters keep as warmth: where many
+**Heat map**, in the sidebar's Spots card (Live), shows the spots the filters keep as warmth: where many
 stations are spotted now, the map is warmer, so a band's openings show at a glance.
 
 ### The watch list
@@ -2039,14 +2408,14 @@ Put on it the stations you want to know are on the air: calls, references (a POT
 as US-1234, an IOTA group such as EU-005, any program's) and DXCC entities. A call matches
 with or without a prefix or suffix (VE3/K1ABC/P is K1ABC). Add one with **Watch** in the
 selected panel or **Watch** in a row's right-click menu, or edit the whole list with **Watch
-List…** in the Spots section (the entities' names are completed as you type). When one is
+List…** in the sidebar's Spots card (the entities' names are completed as you type). When one is
 spotted:
 
 - it shows in Live's **My watch list** Quick View, with the others;
 - its call has a star on the map, its row a star in the list (the **★** column), and it comes
   first under **Sort: Best opportunity**; **Why it matters** begins with **Watched**, and the
   selected panel says **On your watch list**;
-- the **bell** in the header counts it. The bell is orange when one was spotted since you
+- the **bell** in the toolbar counts it. The bell is orange when one was spotted since you
   last opened it, or when the feeds have sent nothing for 15 minutes; click it for the
   stations (choose one to show its spot, in Live), the feeds' state when they went quiet, and
   **Edit Watch List…**.
@@ -2060,7 +2429,8 @@ notifications.
 
 For the places you choose, the Map can show OpenStreetMap's detail when you zoom in:
 streets and roads with their names, buildings, parks and other land use, water, rail, and
-the names of towns and neighbourhoods. Download a region in **Settings → Map Detail**:
+the names of towns and neighbourhoods. Download a region in **Settings → Reference Data**: press
+**Manage…** on **Offline map regions** (under **Map detail**), then:
 
 1. Choose the region: **The area shown on the Map** (open the Map and show it first), a US
    state, or a country.
@@ -2074,14 +2444,16 @@ the names of towns and neighbourhoods. Download a region in **Settings → Map D
 3. **Check Size** reads the newest build's index for that region (for a city, under a
    megabyte) and says what the download would take: about 12 MB for 25 by 17 km around
    Madison, Wisconsin, with streets and buildings, hundreds of megabytes for a state. A region too large for
-   that much detail is refused; choose less detail or a smaller region.
-4. **Download** fetches it (**Stop** ends it, keeping nothing).
+   that much detail is refused; choose less detail or a smaller region. If Protomaps hasn't answered
+   within two minutes, it stops and says so: try again later.
+4. **Download** fetches it. While it checks or downloads, the row's button is **Stop**, which ends it,
+   keeping nothing.
 
 The Map draws the detail over its own maps, wherever a downloaded region has it, from about
 100× zoom in (in a window of the usual size), and zooms in up to 16,384× there (elsewhere up to 1,024×). It follows the
 palette, Night (red) included, and the credit "© OpenStreetMap contributors" shows in the
 corner whenever the detail does, in an exported PNG too. Each region you have is a card in
-**Settings → Map**, marked **Installed**, with its detail level and its size, and **Remove**;
+**Settings → Reference Data** (under **Manage…**), marked **Installed**, with its detail level and its size, and **Remove**;
 downloading the same region again replaces it.
 
 Where it comes from: the regions are cut from [Protomaps](https://protomaps.com)' daily
@@ -2094,18 +2466,21 @@ once downloaded, the detail works offline. The data is © OpenStreetMap contribu
 the [Open Database License](https://www.openstreetmap.org/copyright): keep the files for
 your own use; if you pass them on, the licence goes with them.
 
-### Map Appearance and export
+### Map Display and export
 
-**Map Appearance** is a panel of its own (it was the Style Options card in the selected panel):
-the header's palette button opens it beside the Map, **Panels → Show Map Appearance** does too, and
-in the Operating Console it can sit as a tab beside the Map (the frame's **⋯ → Add Tab**). In
-it, each group is a card of its own, closed at first,
-its heading saying what is chosen in it (such as "Dashed · Thick · Medium" for the lines), so
-you can find the setting you want without opening them all. Each choice applies at once and
-is kept; **Reset to Defaults** puts them all back (the layers stay as they are).
+**Map Display** is a page of Settings, under **Data & Display**. **Map Display…** in the Map's **More** menu (in its own
+window) opens Settings at it; in the Operating Console the Map's frame has **⋯ → Interactive Map Settings…**; **Interactive
+Map → Map Display…** in the ADIF Lint menu does it wherever the Map is; and **Settings...** → **Map Display** does too. Its settings are in
+groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
+for the lines); each choice is a menu at the right of its name, or a switch for what is on or off. A choice that
+can't be used now is dimmed, and the line under its name says why: Contact paths or Show Spots off in the Map's
+sidebar, no park outlines downloaded, Day and night and Grey line off, no grid yet, or Night Mode on. Each choice applies at once and is kept; **Reset to Defaults**, at the right of the page's foot, puts them all
+back, and the Map's toolbar as it came (the layers stay as they are).
 
-- **Colours**: the palettes above.
-- **Markers**: size; shapes by layer (dots, triangles, diamonds) or all circles or squares;
+- **Colours**: the palettes above. While Night Mode is on it sets the Night (red) palette, and the line under
+  **Palette** says so.
+- **Markers**: size; shape **By layer** (DXCC entities as dots, POTA parks as triangles, the other programs as
+  diamonds, as its tooltip says), **All circles** or **All squares** (contacts shown as dots then square too);
   contacts as pins, dots or crosshairs.
 - **Worked areas**: grid squares solid, see-through or as outlines; other areas (countries,
   states, counties, zones) shaded lightly, medium or strongly.
@@ -2120,23 +2495,29 @@ is kept; **Reset to Defaults** puts them all back (the layers stay as they are).
   far side. They are for looks: the true path, and the beam heading, is the straight line
   you get with it off. The spotters' lines, and the path to the spot chosen, arch the same
   way (with Spots showing, the setting is there without Contact paths).
-- **POTA parks**: **Parks with an outline**: a badge on the outline, or the outline alone
-  once it is big enough to see (only with outlines downloaded; see [Overlays](#overlays)).
+- **POTA parks**: **Parks with an outline**: **Badge and outline**, or **Outline only** (the
+  outline and the park's label once it is big enough to see; zoomed further out, the badge
+  again), only with outlines downloaded; see [Overlays](#overlays).
 - **Spots** (while the Spots layer shows): **Spotters** hidden, faint grey, as markers, or
-  as markers with their calls (which give way to every other label); **Lines** from the
-  spotters (Spotter lines) in the band's colour, faint in it, or faint grey (the spot
-  under the pointer always shows its lines in its band's colour); what the spot labels show
-  under each call: **Mode**, **Frequency**, **Time since spotted** and **Signal report**;
-  and **Fade older spots**.
+  as markers with their calls (which give way to every other label); **Lines** (with **Lines
+  from the spotters** ticked in the sidebar's Spots card) in the spot's colour, faint in it, or
+  faint grey (the spot under the pointer always shows its lines in its own colour); what the
+  spot labels show under each call (**Labels show**): **Mode**, **Frequency**, **Time since
+  spotted**, **Last heard** (the time, UTC) and **Signal report**; **Fade older spots** (on at
+  first: spots older than 10 minutes fainter, down to half at the Spots filter's age); and
+  **Show the spot rate** (the spots a minute, and the last five minutes' average, in the map's
+  top right corner).
 - **On the map**: **Reference layers** (strong, subtle or faint: how strongly the grid, the
   overlays' lines and names and the distance rings show, so your QSOs, parks and spots stand
   out from them; subtle at first); **Country flags** (on at first: a flag before each DXCC entity's name and station, see
   below); **Spotlight what's chosen** (while something is clicked,
   the rest of the map dims, the chosen marker, square, area, outline or box left clear; what
   you click gets a ring in your Mac's accent colour either way); the **Legend** (off, top
-  right or bottom left); **Map text** (standard or large: labels, legend, tags and the
-  information box); and **Distance rings** from your grid, 2,500 km apart for the whole
-  world, closer as you zoom in, with bearings every 30° when the globe is centred on home.
+  right, bottom left, top left or bottom right; drag it to another corner), and its **Legend
+  layout** (a column in its corner, or a band across the map's top or bottom edge); **Map text**
+  (standard or large: labels, legend, tags and the information box); and **Distance rings from
+  my grid**, 2,500 km apart for the whole world, closer as you zoom in, with bearings every 30°
+  when the globe is centred on home.
 - **Worked areas** also has **Hatch what isn't confirmed** (diagonal lines across the worked
   squares, countries and areas not yet confirmed, so confirmation shows without colour).
 - **Sun**: **Day and night**, **Grey line** (the same as the sidebar's boxes), and **Sun at**
@@ -2169,11 +2550,13 @@ Spratly Islands and Scarborough Reef (disputed), the Sovereign Military Order of
 deleted entities have none. The flags are shown only: sorting and the list's search use the
 names.
 
-**Export PNG…** saves the map as it is shown, legend included, at twice the screen's size.
+**Export PNG…** (in the Map's **More**, its frame's **⋯** in the console, and **Interactive Map** in the ADIF Lint menu) saves
+the map as it is shown, legend included, at twice the screen's size;
+the panel slides down from the Map's window, or the console's when the Map is in it.
 
 ## Activations: POTA, WWFF and SOTA
 
-**Activation Tracker…** counts activations with each program's rule.
+**Activation Tracker...** counts activations with each program's rule.
 Choose the program at the top; it is remembered.
 
 ![Activation Tracker: a POTA park-day with 10 QSOs, activated](images/activation-tracker.png)
@@ -2193,10 +2576,11 @@ Records without STATION_CALLSIGN or OPERATOR count for the log's usual station. 
 headline shows today's activation ("US-7929 today: 7 QSOs, 3 more to activate") and
 updates as you log. **Export Logs…** opens the export for that program.
 
-**Export Activation Logs…** writes one file per park (reference, summit) and UTC day.
+The **Export Activation Logs** window (**Export... → Activation logs (POTA, WWFF, SOTA)**, or
+**Export Logs…** in the tracker) writes one file per park (reference, summit) and UTC day.
 Each file is listed with its QSO count and notes (too few QSOs, duplicates the program
-will drop) before anything is saved, and an existing file is replaced only when you press
-Save a second time. Records without STATION_CALLSIGN or OPERATOR get the callsign you
+will drop) before anything is saved; untick any you don't want. An existing file is replaced
+only when you press Save a second time. Records without STATION_CALLSIGN or OPERATOR get the callsign you
 enter, and a `/` in a callsign becomes `_` in the file name.
 
 - **POTA**, named as POTA asks for emailed logs
@@ -2214,8 +2598,8 @@ enter, and a `/` in a callsign becomes `_` in the file name.
 
 ## Editing the whole log
 
-Bulk Edit and Time Shift work on all records, the records in the editor selection, or the
-rows selected in the Log Table. **Only where** narrows them by one field: it **is**,
+Bulk Edit and Time Shift (**Shift QSO Times...**) work on all records, the records in the editor
+selection, or the rows selected in the Log Table. **Only where** narrows them by one field: it **is**,
 **contains**, **starts with**, **ends with**, **is one of** (`K1AB, W3EF`), **matches
 pattern** (the whole value; `*` any run, `?` one character: `*/P`), **matches regular
 expression** (found anywhere; anchor with `^` and `$`), **is less than**, **is greater
@@ -2224,19 +2608,21 @@ present**. Text ignores case; less, greater and between compare numbers and date
 (an HHMM time as HHMM00). Tick **not** for the records that don't match; a record without
 the field never matches a comparison, so **not** includes it. **Preview** lists every change
 (untick any) and says whether the log would have more errors afterwards; nothing changes
-until **Apply**.
+until **Apply Changes**. If the log changes after the preview, nothing is written from it:
+the window asks you to preview again first.
 
 ![Bulk Edit setting MY_STATE in every record, with the preview listing each change](images/bulk-edit.png)
 
-- **Bulk Edit…** sets, replaces text in, changes the case of, removes or renames a field.
+- **Bulk Edit...** sets, replaces text in, changes the case of, removes or renames a field.
   **Field** takes several fields separated by commas (`NAME, QTH, MY_CITY`), except for a
   rename. **Change case** writes UPPER CASE, lower case or Title Case; Title Case is for
   names and places (`O'BRIEN-SMITH` → `O'Brien-Smith`, `MCDONALD` → `McDonald`, `III`
   kept) and leaves words with digits (`3RD`, `W1AW`) alone. A rename that would
   duplicate a field in a record skips that record. **Fill DISTANCE from grid squares**
   writes DISTANCE (km, great circle between the centres of MY_GRIDSQUARE and GRIDSQUARE)
-  where both grids are known.
-- **Time Shift…** moves QSO_DATE and TIME_ON (and QSO_DATE_OFF and TIME_OFF):
+  where both grids are known and the record has no DISTANCE.
+- **Shift QSO Times...** opens the **Time Shift** window, which moves QSO_DATE and
+  TIME_ON (and QSO_DATE_OFF and TIME_OFF):
   - **From local time to UTC**, for a log written in local time (ADIF times are UTC), or
     **From UTC to local time** to undo that. The zone is a name such as America/Chicago
     (your Mac's zone at first, then the last one used), and each QSO gets the offset in
@@ -2245,14 +2631,14 @@ until **Apply**.
     UTC time is unknown or ambiguous.
   - **By a fixed amount** of days, hours and minutes, for a clock that was wrong.
   - Dates follow across midnight, month and year ends, and times keep HHMM or HHMMSS.
-- **Sort and Organize…**: see [below](#sort-and-organize). Its **Date and Time** button
+- **Sort & Organize...**: see [below](#sort-and-organize). Its **Date and Time** button
   sets the usual order (QSO_DATE, then TIME_ON) in one click.
-- **Remove Duplicates…** finds QSOs logged more than once: the same CALL, band and mode
+- **Remove Duplicates...** finds QSOs logged more than once: the same CALL, band and mode
   starting within 2 minutes (adjustable), and no different STATION_CALLSIGN, MY_SIG_INFO,
   SIG_INFO or POTA reference, so park-to-park lines repeated for each park of a two-fer
   stay. It keeps the record with the most fields and can copy fields only the removed one
   had. Untick any set before removing.
-- **Compare and Merge Logs…** compares this log with another file QSO by QSO: the same
+- **Compare and Merge Logs...** compares this log with another file QSO by QSO: the same
   call, band and mode starting within 2 minutes, with no different station or park, is the
   same QSO. **Show** lists the differences (the default), the QSOs only in that log or only
   in this one, those in both that differ, the same ones, or everything. The difference
@@ -2263,15 +2649,16 @@ until **Apply**.
   counted this log's way); for ticked QSOs in both, the fields this log lacks are copied,
   and with **Also replace values that differ** the ones it has differently too. **Apply**
   does it in one undo step and sorts by date and time if you like; a QSO already uploaded
-  to QRZ.com or Club Log is marked modified when its data changes. It warns about USERDEF
-  fields this log's header lacks.
+  to QRZ.com, Club Log, HRDLog.net or HamQTH is marked modified when its data changes. It
+  warns about USERDEF fields this log's header lacks. If that log changes on disk after the
+  list is made, Apply writes nothing and reads it again.
 
 ![Compare and Merge Logs: QSOs only in one log, and a QSO in both whose fields differ](images/compare.png)
 
 ### Sort and Organize
 
-**Sort and Organize…** rewrites the order of the log, not its data: every data specifier
-is copied byte for byte. Tick one or both parts, then **Apply** (one undo step). Your
+**Sort & Organize...** opens the Sort and Organize window. It rewrites the order of the log,
+not its data: every data specifier is copied byte for byte. Tick one or both parts, then **Apply** (one undo step). Your
 choices are remembered.
 
 - **Sort the records by** up to three fields, each **Ascending** or **Descending**: for
@@ -2285,14 +2672,22 @@ choices are remembered.
   Table Order** starts again from the Log Table's column order. Each record gets the
   fields it has in this order, the others after them; the whitespace between fields stays
   where it was, so the layout (one record or one field per line) is kept. The header is
-  not changed, and a record with a wrong length is left as it is and counted.
+  not changed, and a record with a wrong length, or with text between its fields, is left as
+  it is and counted.
 - Neither part changes QSO data, so uploaded QSOs don't become M.
 
 ## Importing and exporting
 
-**Import…** and **Export…** each open one window with a popup for what to import or export.
+**Open Log...** and **Save Log As...** (ADIF Lint menu, Organize & Manage Logs) are for log files:
+Open lists the formats loggers use (ADIF `.adi` and `.adif`, ADX, Cabrillo `.cbr` and `.log`, EDI,
+CSV) and opens the files you choose in Nextpad++; Save writes the open log as ADIF, `.adi` unless
+you choose `.adif` or `.adx`. Nextpad++'s own **File → Open** and **Save As** can't be told about
+log files: its plugin interface has no way to set their file types.
 
-- **Import… → CSV file** adds the rows of a CSV file (comma, semicolon or tab separated, the
+**Import...** and **Export...** each open the window you used last, with a pop-up menu at the
+top for what to import or export.
+
+- **Import... → CSV file** adds the rows of a CSV file (comma, semicolon or tab separated, the
   first row naming the columns), then sorts by date and time if you like. The window lists
   every row and the column mapping before anything is added.
   - Columns named as ADIF fields are used as they are; common names are mapped too
@@ -2301,15 +2696,16 @@ choices are remembered.
   - Dates must be year first (2026-10-06, 2026/10/06 or 20261006), since 06/10 could be
     either month; times may be 22:30, 2230 or 22:30:15; a frequency in kHz becomes MHz;
     the apostrophe Export CSV puts before a formula is taken off.
-- **Import… → WSJT-X log file** opens Compare and Merge Logs on WSJT-X's own log
+- **Import... → WSJT-X log file** opens Compare and Merge Logs on WSJT-X's own log
   (`~/Library/Application Support/WSJT-X/wsjtx_log.adi`), to add the QSOs this log doesn't
-  have. The Monitor adds new ones as you log them.
-- **Export… → CSV** shows the log as it will be saved, then **Save CSV…** writes it (RFC
-  4180, a column per field used). A value a
+  have. Sync Activity adds new ones as you log them.
+- **Export... → CSV** shows the log as it will be saved (its first 200 records), then
+  **Save CSV…** writes it (RFC 4180, a column per field used). The Log Table's own Export CSV
+  saves its rows and columns instead. A value a
   spreadsheet would run as a formula (`=…`, `@…`) gets a leading apostrophe; numbers like
   `-10` are left alone.
-- **Export… → Activation logs**: see [Activations](#activations-pota-wwff-and-sota).
-- **Export… → QSL labels (PDF)** prints a label for each station whose card is to be sent
+- **Export... → Activation logs (POTA, WWFF, SOTA)**: see [Activations](#activations-pota-wwff-and-sota).
+- **Export... → QSL labels (PDF)** prints a label for each station whose card is to be sent
   (QSL_SENT R, requested, or Q, queued), or for the records in the editor selection: the
   call (and QSL_VIA), each QSO's date, UTC time, band, mode and report, and a closing such
   as "TNX QSO 73 de KW9D". Choose the sheet (Avery 5160, 5163 or L7163) and, for a sheet
@@ -2317,7 +2713,7 @@ choices are remembered.
   Preview: print at 100%, and try a page on plain paper held against a sheet first (the
   5163 and L7163 margins are worked out from the sheet size). **Mark as Sent** then sets
   QSL_SENT Y and today's QSLSDATE (one undo step).
-- **Export… → Cabrillo** writes a Cabrillo 3.0 contest log
+- **Export... → Cabrillo** writes a Cabrillo 3.0 contest log
   ([WWROF specification](https://wwrof.org/cabrillo/)): the header from the contest,
   callsign, category, grid and location you enter, and a QSO line per record with the
   frequency in kHz (or the band for 50 MHz and up), mode CW, PH, FM, RY or DG, date, time,
@@ -2327,10 +2723,14 @@ choices are remembered.
 
 ## Importing from LoTW, QRZ.com Logbook and eQSL
 
-**Import… → LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO** download the QSOs a site holds for you
+**Import... → LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO** download the QSOs a site holds for you
 and compare them with the open log. Choose **QSOs on the log's dates** (all of them for an
 empty log) or **All your QSOs**, press **Download**, and review the list. Nothing changes
-until **Apply**, which is one undo step.
+until **Apply Changes**, which is one undo step.
+
+The **Account** line names the account the download signs in as: the site's account that is
+switched on and has its password or key in Settings (for LoTW, the one for Your Station's
+callsign). **Settings…** opens it. With none, Download fetches nothing and says to add one.
 
 ![Import from QRZ.com Logbook: one QSO to add and one record to update with its confirmation](images/import-qrz.png)
 
@@ -2342,11 +2742,14 @@ until **Apply**, which is one undo step.
   becomes Y; APP_QRZLOG_STATUS becomes C).
 - **in log**: nothing to add. These rows are listed when you tick **Also list QSOs already
   in the log**.
+- **can't add**: a downloaded QSO with no CALL, no valid date and time, no BAND or FREQ, or no
+  MODE. The row says which.
 - Downloaded QSOs are matched the way LoTW matches QSLs: the same call and band, start
   times within 30 minutes, and the same mode or mode group (CW, phone, data). Each
   downloaded QSO matches at most one record: the same mode first, then the closest time.
 - A record whose QSO data changes (for example, a state that comes with a confirmation)
-  and was already uploaded gets QRZ.com and Club Log status M, as with any edit.
+  and was already uploaded gets QRZ.com, Club Log, HRDLog.net and HamQTH status M, as with
+  any edit.
 
 What each site gives:
 
@@ -2371,25 +2774,25 @@ What each site gives:
   is offered with the call, date, time, band, mode, propagation mode, the report you
   received (their RST_SENT) and the confirmation, but not ticked: eQSL warns that the InBox
   is not your log, so check such a QSO before adding it.
-- **eQSL.info** and **DxQSO**: your own log there (see [QSL Sync and uploading](#qsl-sync-and-uploading)).
+- **eQSL.info** and **DxQSO**: your own log there (see [Uploading and confirmations](#uploading-and-confirmations)).
   A new record is the QSO as the site exports it, without its own APP_ fields; a matched one is
   marked as on the site. Neither documents which confirmations its export carries, so none is read.
   DxQSO documents no QSO-date filter: ADIF Lint downloads your whole DxQSO log, a page at a time,
   and keeps the log's dates when that is what you chose.
-- Club Log documents no way for programs to download QSOs or confirmations, so there is no
-  Import from Club Log.
+- There is no Import from Club Log yet. Club Log's REST API can export a log as ADIF
+  (`POST /logs/{call}/adif-export`), but ADIF Lint doesn't use it in this version.
 
-## QSL Sync and uploading
+## Uploading and confirmations
 
-**QSL Sync…** shows each service for the open log: whether its
-account is saved, the QSOs to upload (and how many changed since an upload), uploaded, that
+**Uploads & Confirmations...** shows each service for the open log: whether it has an
+account to use (**saved** when one is switched on in Settings with its key or password), the QSOs to upload (and how many changed since an upload), uploaded, that
 can't be sent, and confirmed (LOTW_QSL_RCVD or EQSL_QSL_RCVD Y or V, or QRZ.com Logbook's
 confirmed status as Import writes it), the newest upload date in the log, and when you last
 downloaded from it. Select a service, then **Upload…** (or double-click it) or
-**Download…**, which opens its Import window. LoTW, QRZ.com Logbook and eQSL have
-confirmations to download; eQSL.info and DxQSO have your QSOs.
+**Download…**, which opens its Import window; **Settings…** opens its account. LoTW, QRZ.com
+Logbook and eQSL have confirmations to download; eQSL.info and DxQSO have your QSOs.
 
-![QSL Sync: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/qsl-sync.png)
+![Uploads & Confirmations: QRZ.com Logbook, LoTW, Club Log and eQSL with their accounts, QSOs to upload, uploaded, confirmed and the last upload and download](images/uploads-confirmations.png)
 
 The upload windows (QRZ.com Logbook, LoTW (TQSL), Club Log, eQSL, World Radio League,
 HRDLog.net, HamQTH, eQSL.info, ClubsOTA, Wavelog, DxQSO, QRZCQ) list the QSOs not yet sent, by the ADIF status field, with the ones that can't be sent (no MODE…)
@@ -2401,6 +2804,20 @@ APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS and APP_ADIFLINT_WRL_QSO_UPLOAD_DATE (N there
 not upload", as for the others), and likewise APP_ADIFLINT_EQSLINFO_, APP_ADIFLINT_CLUBSOTA_, APP_ADIFLINT_WAVELOG_,
 APP_ADIFLINT_DXQSO_ and APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS and _DATE.
 
+Each window's **Account** line names the account the QSOs go as: the service's account that is
+switched on and has its key or password in Settings → Accounts. **Settings…** opens it. With
+none, nothing is sent and the window says so. (LoTW goes through TQSL and its Station Location,
+below.)
+
+- If the log changed since the list was made, **Upload** sends nothing: the list is made again,
+  your ticks kept, for you to check.
+- **Refresh** makes the list again; it is off while an upload runs. **Stop** stops a run.
+  Closing the window doesn't: the run ends as it would, and the window shows how it ended when
+  you open it again.
+- A QSO that changed, or wasn't in the active log, when its reply came isn't marked, and the
+  result names it. So are the QSOs the service took when the log is read-only. Mark them by
+  hand, or send them again: a service answers that it has the QSO, and it is marked then.
+
 - **eQSL.info** (not eQSL.cc) takes the QSOs in imports of 100 and skips the ones it has. It
   counts what it imported, skipped and found invalid without naming them, so the QSOs of an
   import with an invalid one aren't marked. Its key needs `qso:write`. **Import from
@@ -2410,8 +2827,9 @@ APP_ADIFLINT_DXQSO_ and APP_ADIFLINT_QRZCQ_QSO_UPLOAD_STATUS and _DATE.
   and sends each park's QSOs as that park's log; a two-fer QSO goes in each park's log, as POTA
   asks (ClubsOTA doesn't say how it takes them). clubsota.app lets you withdraw or replace a log
   for 30 days, then locks it: the status line says when. Its token needs `logs:write`.
-- **Wavelog** asks your Wavelog for its station locations; choose the one the QSOs go to (its
-  active one at first). QSOs go one at a time, and one Wavelog already has counts as sent. The
+- **Wavelog** asks your Wavelog for its station locations; choose the one the QSOs go to (the
+  one you chose last, else its active one). A run sends to the location chosen when it starts.
+  QSOs go one at a time, and one Wavelog already has counts as sent. The
   key must be read-write. Wavelog doesn't then upload them to QRZ.com or look them up itself.
 - **DxQSO** takes the QSOs in files of up to 500 (it takes 2,000) and says of each whether it
   added it, updated the copy it had, or rejected it; each is marked by what DxQSO said of it
@@ -2434,11 +2852,13 @@ unticked while you edit the log.
 - **Changing an uploaded QSO:** its QRZCOM_, CLUBLOG_, HRDLOG_ and HAMQTH_QSO_UPLOAD_STATUS
   of Y become M, as ADIF prescribes, so the next upload sends the change (to QRZ.com with
   OPTION=REPLACE, to HRDLog as an update, to HamQTH as a replacement; one either doesn't have
-  is sent as new). Bulk Edit, Time Shift, Enrich, Import, Remove Duplicates and the Log Table do
-  this in the same undo step; typing, autocomplete and the Record Panel do it once the log
+  is sent as new). Bulk Edit, Time Shift, Enrich, Import, Remove Duplicates, Compare and Merge
+  Logs and the Log Table do this in the same undo step; typing, autocomplete and the Record Panel do it once the log
   reads cleanly again, as its own undo step. Changes to QSL and upload fields themselves
   don't count.
-- **QRZ.com Logbook:** one INSERT per QSO with your logbook API key
+- **QRZ.com Logbook:** one INSERT per QSO with the API key of the account for the QSO's
+  station callsign: the one its station profile names, else the one with that **Log
+  callsign**, else the first one switched on
   ([QRZ Logbook API](https://www.qrz.com/docs/logbook/QRZLogbookAPI.html); INSERT is a
   single-record operation and the API has no batch upload), three at a time. A QSO the
   logbook already has counts as sent; a key error stops the run.
@@ -2448,14 +2868,16 @@ unticked while you edit the log.
   TQSL signs with that callsign's certificate for the location's DXCC entity in place of
   the location's own callsign (TQSL 2.1 and later; TQSL ends with exit code 4 when it has no
   valid certificate for that call and entity). The certificate's passphrase saved with
-  the profile's **TQSL Certificate** (Settings → Profiles), else the TQSL password saved by ADIF Lint 1.10 or earlier, is
+  the profile's **TQSL Certificate** (Settings → Station & Profiles), else the one TQSL password an earlier version of ADIF Lint saved, is
   passed with `-p`; if it is wrong, TQSL asks for it in a window of its own (TQSL source,
   `apps/tqsl.cpp`, read 2026-11-02), so test it there first. Only exit code 0 marks records: for 8 or 9 TQSL doesn't say which QSOs it
   skipped, so nothing is marked and its report is shown. TQSL is stopped if it hasn't
-  finished in 10 minutes.
-- **LoTW pre-flight:** the Station Location popup lists the locations in TQSL's
-  `station_data` (in `~/.tqsl`, TQSL's folder on a Mac, or `$TQSLDIR`); a station profile's
-  TQSL location and certificate are used when none is chosen. The **Certificate** box lists
+  finished in 10 minutes. **Stop** stops TQSL; nothing is marked then, as TQSL doesn't say
+  which QSOs it sent before it ended.
+- **LoTW pre-flight:** the **Station Location** box lists the locations in TQSL's
+  `station_data` (in `~/.tqsl`, TQSL's folder on a Mac, or `$TQSLDIR`). The TQSL Location and
+  TQSL Certificate of the station profile chosen in the QSO panel are filled in, else the
+  ones last used. The **Certificate** box lists
   the callsigns of the certificates in TQSL's `certs/user` file (its certificates only; a
   private key in `keys/` is read only to test a passphrase, above) and those the locations name; a call TQSL holds no
   certificate for is pointed out. Each QSO's station fields are compared with the location
@@ -2467,10 +2889,17 @@ unticked while you edit the log.
   you can upload them with that one. A field the location or the QSO leaves empty never
   counts. (TQSL source, read 2026-10-10; a value written as TQSL's label rather than its
   code, such as a state's full name, is flagged though TQSL would take it.)
-- **Club Log:** one batch upload to `putlogs.php` with your account email, an Application
-  Password and an API key. Club Log gives each program its own key: request one at
-  clublog.org/requestapikey.php, and never publish it. Club Log blocks programs that
-  repeat failed requests, so the first error stops the run.
+- **Club Log:** its REST API ([Club Log knowledge base](https://clublog.org/support/knowledgebase/rest-api/),
+  updated 2026-10-30, read 2026-11-08), with your token (Club Log: Settings → API; it starts
+  `cl_`). The QSOs go up to 100 at a time (`POST /qso/batch`), a second apart, each under the
+  callsign you choose in the window, which must be one on your Club Log account. Each QSO is
+  marked from Club Log's own answer for it: added, updated, or one it already had counts as
+  sent, and a rejected one shows Club Log's reason. A token made in Club Log's Test mode
+  checks the QSOs without storing them, so nothing is marked. Your Club Log account may make
+  60 requests a minute and 1,000 a day, shared by all your programs: when Club Log asks for a
+  short wait, ADIF Lint waits and goes on, and otherwise it stops and says when to try again.
+  A refused token or callsign stops the run, since Club Log bans programs that repeat failed
+  requests.
 - **World Radio League:** one ADIF import of the ticked QSOs, in WRL's three steps
   ([WRL API](https://worldradioleague.com/developer), 1.1.0, read 2026-10-25): start an import
   with your API key (`POST /v1/imports`, PROGRAMID "ADIF Lint"), send the file to the upload
@@ -2487,7 +2916,7 @@ unticked while you edit the log.
   callsign or code stops the run.
 - **HamQTH:** one QSO per request through HamQTH's API v2
   ([HamQTH developers](https://www.hamqth.com/developers.php), read 2026-10-26), signed in
-  with the HamQTH callsign and password you use for lookups (the sign-in is kept for its hour).
+  with the callsign and password of the HamQTH account (the sign-in is kept for its hour).
   HamQTH stores the QSO's main fields: call, date, time, band, frequency, mode, reports, name,
   QTH, grid, zones, DXCC, state, county, IOTA, power and the QSL fields. A QSO whose
   STATION_CALLSIGN isn't your HamQTH callsign goes to that callsign's log, which HamQTH
@@ -2499,13 +2928,14 @@ unticked while you edit the log.
 
 ## Awards
 
-**Awards…** (QSL & Integrations) shows the award badges of the services that report them, one
+**Awards...** (QSL & Integrations) shows the award badges of the services that report them, one
 section a site, each badge with what it takes and where you stand: **earned** (and when, with
 its certificate when one was issued), how far you are (when the site says), or **not yet**.
-The popups show one site or all of them, and every award, only the earned ones, or only the
-ones still to earn. Hover over a badge for its rules. Nothing is fetched until the window opens
-(and again when it opens ten minutes later) or you press **Refresh**; **Open Awards Page**
-opens the chosen site's own page.
+The **Site** and **Show** pop-up menus show one site or all of them, and every award, only the
+earned ones, or only the ones still to earn. Hover over a badge for its rules. Nothing is fetched
+until the window opens (and again when it opens ten minutes later) or you press **Refresh**;
+**Settings…** opens the chosen site's account (Your Station for POTA), and **Open Awards Page**
+opens the site's own page.
 
 - **ClubsOTA**: its award list is public, so it shows without a token, every badge in the
   colour ClubsOTA gives it. The ones you have earned need a token with the `awards:read` and
@@ -2518,21 +2948,72 @@ opens the chosen site's own page.
   API](https://www.eqsl.info/), read 2026-11-07). An award is earned when eQSL.info says it is
   complete. Its documentation lists the fields without examples, so how a site names an award
   in its progress is matched as best it can be.
+- **LoTW**: ARRL's DXCC awards, from the credits ARRL has granted to your DXCC record. It needs
+  the LoTW account of Your Station's log, and asks LoTW's DXCC credit query, the one LoTW
+  documents for programs ([Querying LoTW for DXCC
+  Credits](https://lotw.arrl.org/lotw-help/developer-query-dxcc-credits/), read 2026-11-07).
+  Each badge counts the entities credited toward it, against what ARRL's rules ask ([DXCC
+  rules](https://www.arrl.org/dxcc-rules), Section I, Rule 1, read 2026-11-07):
+  - 100 entities for Mixed, Phone, CW, Digital, Satellite and each band from 160 m to 2 m;
+  - for **5-Band DXCC**, 100 current entities on each of 80, 40, 20, 15 and 10 m (the badge
+    shows the band with the fewest);
+  - for the **Challenge**, 1,000 band-entities from 160 m to 6 m, leaving out 60 m.
+
+  Deleted entities don't count toward 5-Band DXCC or the Challenge. ARRL issues a certificate
+  when you apply, so a full badge means you have the credits for it, not that the certificate
+  was sent. Honor Roll isn't shown: it means being among the top ten of the current entity
+  count, and that number changes.
+- **POTA**: the awards Parks on the Air lists on Your Station's public profile, with when each
+  was granted and its endorsements. After them come the next Activator and Hunter tiers,
+  worked out from the profile's park counts against POTA's tiers: Bronze 10, Silver 20, Gold
+  30, Platinum 40, Diamond 50 and Sapphire 75 ([POTA
+  achievements](https://docs.pota.app/docs/achievements.html), modified 2026-10-04). No sign-in
+  is needed; only your callsign is sent. POTA documents no interface for programs. This is the
+  profile pota.app's own pages read (`api.pota.app/profile/<call>`, seen 2026-11-07), so it may
+  change without notice.
+- **QRZ.com**: QRZ.com's four awards, counted from the open log:
+  - World Continents: a QSO with each of six continents;
+  - United States: all 50 states, with DC counting as Maryland;
+  - Grid Squared: 100 grid squares;
+  - DX World: 100 DXCC entities.
+
+  Only QSOs QRZ.com confirmed count, as QRZ.com's rules say. These are the records marked
+  APP_QRZLOG_STATUS C, which Import from QRZ.com Logbook writes. Where a QSO has no CONT or
+  DXCC, the country data fills it in. QRZ.com has no interface for programs to read your
+  awards, so this is an estimate, and the Awards tab of your QRZ.com page (Open Awards Page)
+  decides. The count follows the log as you edit it or switch to another.
 - **eQSL.cc**'s eAwards are shown only on its website (My Awards): eQSL.cc documents no way for
   programs to read them ([its programming page](https://www.eqsl.cc/QSLcard/Programming.cfm),
-  read 2026-11-07).
+  read 2026-11-07). Nor do [HamAward](https://hamaward.cloud/) or
+  [HAMLOG](https://hamlog.online/) (their pages, read 2026-11-07): their awards are on their
+  websites.
 
-Neither site serves badge images, so ADIF Lint draws them: a filled badge for an award you have,
-a dashed one with a lock for one you don't. Each site's awards are its own programme's, never
-ARRL's, CQ's or Parks on the Air's. The Map's History also counts your log toward DXCC, WAS,
+None of these sites serves badge images, so ADIF Lint draws each one, in the manner of an award
+patch:
+
+- **The shape says what kind of award it is.** A shield is for a count of places (DXCC, states,
+  zones, grids), an arch for an activity programme (parks, summits, islands, clubs), and a round
+  medal for a tier.
+- **The bezel's metal is the tier:** bronze, silver, gold, platinum, diamond or sapphire when the
+  award's name says one, else gold.
+- **The emblem shows what is counted:** a globe, a flag, a grid, trees with a mast, a summit, an
+  island.
+- **The award's short name sits across the top, and a ribbon says what it takes** or what sets it
+  apart (100 ENTITIES, 20 M, SILVER).
+
+An award you have is in full colour; one you don't is muted, with a lock. Each site's awards are
+its own programme's: ClubsOTA's and eQSL.info's are not ARRL's, CQ's or Parks on the Air's. No
+organisation's logo is drawn. The Map's History also counts your log toward DXCC, WAS,
 WAZ and VUCC (its **Awards** card: see [The selected panel and the situation](#the-selected-panel-and-the-situation)).
 
 ## Enrich
 
-**Enrich Log…**, from QRZ.com, HamQTH or Country Data (chosen in **Enrich from**), adds fields a record lacks: NAME, QTH,
+**Enrich Log...**, from QRZ.com, HamQTH or Country Data (chosen in **Enrich from**), adds fields a record lacks: NAME, QTH,
 STATE, CNTY, GRIDSQUARE, DXCC and COUNTRY, CQZ, ITUZ, IOTA, CONT and, optionally, LAT and
-LON. Every proposed change is listed for review; nothing changes until you press
-**Apply**. Confirmations from LoTW, QRZ.com Logbook and eQSL come in through
+LON. **Find Data** looks the calls up, every proposed change is listed for review, and nothing
+changes until you press **Apply Changes**. The **Account** line names the account the lookups
+sign in as, the source's account that is switched on in Settings; with none, Find Data says to
+add one. Confirmations from LoTW, QRZ.com Logbook and eQSL come in through
 [Import](#importing-from-lotw-qrzcom-logbook-and-eqsl).
 
 - **QRZ.com** (XML interface): grid, county and zones need a QRZ XML Logbook Data
@@ -2568,89 +3049,185 @@ Rules for every source:
 
 ## Settings
 
-Settings is a window of its own, **ADIF Lint Settings** (it was a card in the Map's selected
-panel): **Settings…** in the ADIF Lint menu, the gear in the Map's header, and every "add one in
-Settings" open it, at the section that needs you. A sidebar, as in macOS System Settings, lists
-nine categories, each with its icon: **Station** (with your callsign and grid under it),
-**Profiles**, **Editor**, **Accounts**, **Data**, **POTA**, **Map**, **Spot Sources** and **Application**. Select one to see
-its settings alone. Settings that can be turned on or off are cards with a switch in the heading
-(**Accounts**, **Park Outlines**, **Offline Mode**). Each card's heading has a status pill: **Installed**
-for data that is there and ready to use, **Downloading** only while a download runs, **Not
-installed** when it is missing; for an account, **Saved**, **Signed in** after a successful Test
-Sign-In, **Sign-in failed** or **Not saved**, with the detail on hover. The search field, at the top right of the window, navigates to
-the matching setting, including account credentials and provider options. Online-service
-credentials are in **Accounts**. **Map** lists each region you have downloaded as a card, with its
-**Remove** button. The first time ADIF Lint runs, it opens with a welcome in **Station**.
+Settings is a window of its own: **Settings...** in the ADIF Lint menu, the Map's **Map Display…** (at its own
+page), and every "add one in Settings" open it, at the section that needs you; otherwise it opens at the page you saw
+last, after a restart too. Its title bar names the page shown, and the Window menu lists it as **ADIF Lint Settings**.
+A sidebar, as in macOS System Settings, lists eleven pages under five headings, each page with its icon:
 
-**Spots** and **Your Station** can each be a panel of their own while you operate: the button at
-the right of the section's heading (or **Panels → Show Spot Configuration**, **Show Your Station**)
-moves the section into its own window, which can sit as a tab in the Operating Console (beside
-the spots, say). Settings then says where it is, with **Show It**; close the panel and the
-section is back in Settings. **Spot Sources** lists each source as a card, as Accounts does, with a
-switch to turn it on or off and pills saying what it does. **Configure...**, on the sources with
-settings, opens them on a page of their own; **Back** returns to the list. **Add...** adds a DX
-cluster node or ClubsOTA.
+- **You:** **Station & Profiles** (with your callsign and grid under it).
+- **Logging:** **Editor** and **Linting** (what the checks follow).
+- **Connections:** **Accounts**, **Spot Sources**, **Applications** (the programs Sync Activity listens to) and
+  **Sync** (where their QSOs go, and when: see [Sync](#sync)).
+- **Data & Display:** **Reference Data** (country data, LoTW users, IOTA groups, POTA parks, park
+  outlines and the offline map regions), **Database** (local logbooks, recorded spots and backups) and **Map
+  Display** (how the Map looks: see [Map Display and export](#map-display-and-export)).
+- **App:** **General** (Night Mode, Offline Mode, Slow Network Connection, Language and
+  Keyboard Shortcuts).
+
+Click a page, or move through them with the arrow keys or by typing a page's name, to see its
+settings alone. The window is 720 points wide: it can be made wider or taller, never narrower, and
+it has no minimise button. Each setting is a row: its name, a line under it where the name isn't enough, and its
+control at the right. A switch is a row of its own; a card's switch is the first row inside it, named as the card,
+and the card's pill says **Off** while it is off. A row that can't be used now is dimmed, and the line under its
+name says why; a reason that several rows of a group share is said once, under the group (each row's tooltip says it
+too). A card with a single row shows the row alone, without a heading over it (General's
+Night Mode, Offline Mode, Slow Network Connection and Language). An **i** beside a name shows more about it when you
+point at it, and stays open while the pointer is on what it shows; click it to keep it open. A group's buttons sit at
+its right, and a question about something that can't be taken back (Database's **Delete…**, **Clear Recorded Spots**
+and **Restore…**, and every **Remove** of something you made: an account, a DX cluster node, ClubsOTA, an
+application, a pipeline, its log file or step, a station profile)
+comes as a sheet on the window its button is in (Spot Configuration's, for its Removes there), naming what it is
+about and what goes with it, its button in red: Return doesn't press it, and Escape cancels, in every language. A card that opens and closes has a disclosure triangle at its left: click it or the card's
+heading. In a list you can reorder (Accounts, Spot Sources, Applications), drag a card by its heading; or, with the
+keyboard on its heading (Tab reaches it with keyboard navigation on: System Settings › Keyboard), press
+**Option-Up Arrow** or **Option-Down Arrow**, and Space, Return or the Right and Left Arrows open and close it;
+Control-click the heading for **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom** (greyed where the
+card can't go). VoiceOver offers the same moves on the card and says its new place. In Reference Data each dataset is a row: its name, what it is for, a
+status pill and one button. The pill says **Installed** for data that is there and ready to use,
+**Downloading** only while a download runs, **Not installed** when it is missing and **Failed** when a
+download didn't come, with the reason under the row; park outlines and map regions say how many you
+have ("2 locations"). The button is **Download** or **Update**, **Stop** while map regions are checked or download, or
+**Manage…** for the datasets kept in parts. Elsewhere a card's heading has the pill; for an account, **Saved**,
+**Signed in** after a successful Test Sign-In, **Sign-in failed**, **Not saved**, **Not set** when no sign-in is
+saved, or **Off** while its switch is off, with the detail on hover (**Checking…** for a moment the first time
+Settings opens, while the Keychain is asked in the background). The search field, at the top of the sidebar, lists the
+matching settings in the sidebar's place, each with its page and group under it (**Map Display ›
+Sun**): choose one, or press Return for the first, to go to it; Down moves from the field into
+the list, and Escape goes back. It finds account credentials and provider options too, each in its account's card;
+accounts, station profiles, local logbooks, spot sources, applications and pipelines by name; and a page by another
+name for it (**Preferences** finds General; **Profiles**, **Online Accounts**, **QSO Data**, **POTA** and **Map**
+find the pages that hold them). VoiceOver says how many settings match. Clear the field to bring the sidebar back.
+Online-service credentials are in **Accounts**. The first time ADIF Lint runs, it opens with a welcome in **Station &
+Profiles**.
+
+Spot Sources' list of sources and **Your Station** can each be a panel of their own while you operate (**Spot
+Configuration** and **Your Station**): the button at the right of the section's heading (or **Panels → Show Spot
+Configuration**, **Show Your Station**) moves the section into its own window, which can sit as a tab in the
+Operating Console (beside the spots, say). Settings then says "Shown in a panel of its own.", with **Show It**; close
+the panel and the section is back in Settings. Each page's heading is set apart from its settings by a thin line.
+**Spot Sources** lists each source as a card, as Accounts does: move it as above, switch it on or off
+with its first row, and click its heading or disclosure triangle to open it to what it does, in
+plain words, its settings and what it is doing now. In the Spot Configuration panel, dragging a card
+past the panel's edge scrolls the panel. **Add…**, at the right of the list's heading in Settings (the panel has
+none), adds a DX cluster node or ClubsOTA.
 
 - **Your Station:** your callsign and grid, used where a log doesn't say: the QSO panel fills
   STATION_CALLSIGN and MY_GRIDSQUARE from them in a new log, distances are measured from the
-  grid, and the activation and Cabrillo exports offer the callsign. Also the logs folder
-  Worked Before searches.
-- **Profiles:** your station profiles, a card each (see
+  grid, and the activation and Cabrillo exports offer the callsign. Also the **Logs folder**
+  Worked Before searches (**Choose…**), and the **Profile in use**: **Log's Own** (the station fields of the log's
+  last QSO) or one of your profiles. The callsign and grid are kept as you leave each field (Return, Tab or a
+  click elsewhere), with no Save button; a grid that isn't one is refused in red and left for you to
+  correct.
+- **Station Profiles** (on the same page, under Your Station): your station profiles, a card each (see
   [Station profiles and activations](#station-profiles-and-activations)), each with its LoTW
   signing (TQSL Station Location and certificate, the certificate's passphrase asked for when it
-  has one) and the logbook accounts its QSOs use.
-- **Accounts:** a card for each account you have set up. Its switch turns the account on or off:
-  off keeps the saved sign-in but stops lookups, imports and uploads with it. Open a card to
+  has one, and kept in your Keychain) and the logbook accounts its QSOs use. A card's **Remove** asks first.
+- **Accounts:** a card for each account you have set up. Its switch, the first row inside the card,
+  turns the account on or off:
+  off keeps the saved sign-in but stops lookups, imports and uploads with it. Each lookup, import and upload goes as
+  the first account of its service that is on and has its sign-in saved (for QRZ.com Logbook and LoTW, the one for
+  the log's callsign, or the one its station profile chooses), the account the upload and import windows name. With
+  none, it says so and sends nothing. Open a card to
   change its username or password; **Save** keeps the changes and **Test Sign-In** checks them.
-  **Add...** opens a sheet with a card for each service you can set up, grouped as Callsign
-  Lookup, Logbooks and QSL Services, each saying what it can do (Lookup, Upload, Download,
-  Confirmations); type in its search field to narrow them. Choose one, enter its credentials, and
-  **Add Account** waits for a successful **Test Sign-In** (a service with no sign-in test is
-  **Saved**, its tooltip saying the first upload checks it). QRZ.com Logbook and LoTW take an account for each logbook, named by
-  its callsign, so they are always offered. A new account goes to the end of the list.
+  **Add…** opens a sheet with a card for each service you can set up, grouped as Callsign
+  Lookup, Logbooks, QSL Services, Activity Programs and Station Displays, each saying what it can do (Lookup, Upload,
+  Download, Confirmations and the others below); type in its search field to narrow them. Choose one, enter its
+  credentials, and **Add Account** waits for a successful **Test Sign-In** (a service with no sign-in test is
+  **Saved**, its tooltip saying the first time ADIF Lint uses it checks the credentials). QRZ.com Logbook and LoTW
+  take an account for each logbook, named by its callsign, so they are always offered. A new account goes to the end of
+  the list.
   **Drag a card by its heading to set the order**: it lifts off the list and the others make room
-  where it will drop (Control-click the heading to move it up, down or to the top instead).
-  Look up uses the first callbook account (QRZ.com or HamQTH) that is on, marked **Used for
-  lookup**: drag another above it to change that. **Remove** is at the card's lower right.
+  where it will drop (Control-click the heading to move it up, down, to the top or to the bottom instead).
+  Look up uses the first callbook account (QRZ.com or HamQTH) that is on and saved, marked **Used for
+  lookup**: drag another above it to change that. **Remove** is at the card's lower right. It asks first, naming the
+  account: its saved sign-in is deleted from this Mac, and what ADIF Lint does with it (its pills) stops; for Look
+  up's account, Look up moves on to the next callbook.
   Under each account's name, a pill for each thing ADIF Lint does with it: **Lookup**, **Upload**,
-  **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting** and **Signing** for
+  **Download**, **Confirmations** (and **Awards**, **Spots**, **Spotting**, **Map** and **Signing** for
   services that offer them). A pill is green when it is in use (**Used for lookup**), orange when
-  something it needs is missing (Club Log's Upload needs both your Club Log account and the Club
-  Log API key; LoTW's Upload needs TQSL), and faint when the account is off. Hover over one to see
+  something it needs is missing (DxQSO needs both its vendor and station tokens; LoTW's Upload
+  needs TQSL), and faint when the account is off. The mark after its name says the same without the colour: a
+  check in a circle in use, a triangle when something is missing, a circle with a bar off, an empty
+  circle ready to use; VoiceOver says it in words. Hover over one to see
   where ADIF Lint does it and what is missing.
-- **Editor:** a switch each for checking while typing, syntax colouring, autocomplete, counting
-  lengths in characters instead of bytes, and **Check the log when a file opens** (off by
-  default: an ADI file's Check Log opens the first time the file is opened). **ADX Files**, on
-  by default, checks `.adx` (XML) files against the ADX schemas; off, they are left unchecked.
-  **ADIF Version** holds **Check against**, the ADIF version the checks follow (see
-  [ADIF versions](#adif-versions)).
+- **Editor:** a switch each for checking while typing, syntax colouring, autocomplete and counting
+  lengths in characters instead of bytes, and **Record Panel**, the record at the caret as a table
+  beside the editor (see [Checking and repairing a log](#checking-and-repairing-a-log)).
+- **Linting:** what the checks follow. **ADIF Version** holds **Check against**, the ADIF version
+  the checks follow (see [ADIF versions](#adif-versions)), and newer versions (below). **ADX
+  Files**, on by default, checks `.adx` (XML) files against the ADX schemas; off, they are left
+  unchecked. **Check Log** holds **Check the log when a file opens** (off by default; on, Check Log opens for an
+  ADI file the first time the file is opened). **Rules** links to **The rules ADIF Lint
+  checks**, the list on the project's page (in your browser; not with Offline Mode on). With
+  **Look for new ADIF versions each week (adif.org.uk)** on (it is at first; a switch), ADIF Lint reads adif.org.uk's latest release number once a
+  week (and when you press **Check Now**, on its own row under the switch), never offline or on a slow connection. When a newer
+  version is out, it downloads that release's files (its JSON export and its test QSOs), and,
+  when the release is final ("Released"), adds its new fields, enumerations, values and bands to
+  the checks as the newest version, then checks its test QSOs against it and says how they did.
+  What a table can't say (a new data type, a field whose type changed) waits for a new ADIF Lint,
+  and the line under **Check Now** says which; ADX files keep the newest ADX schemas ADIF Lint has. The release is
+  kept in the plugin config folder (`ADIF/NNN/`), so later runs use it without the network.
 - **Language:** the language of ADIF Lint's menu, windows and messages (see
   [Language](#language)).
-- **Offline Mode:** **Work offline** makes no network requests at all (see
-  [Offline mode](#offline-mode)); the same as the menu's **Offline Mode**.
-- **Keyboard Shortcuts:** where to assign them (Nextpad++'s Edit → Shortcut Mapper…, Plugin
-  commands tab) and suggested keys.
-- **Country Data:** the AD1C country file in use. **Update** downloads the newest Big CTY
+- **Night Mode:** red on black, to keep your night vision (see [Night mode](#night-mode)).
+- **Offline Mode:** its switch stops ADIF Lint's network requests (see
+  [Offline mode](#offline-mode)).
+- **Slow Network Connection:** for a slow or metered link (a phone's hotspot, a satellite link).
+  Callbook lookups, uploads and Sync, imports you ask for, and the spot list from Spothole and
+  ClubsOTA every five minutes go on; DX cluster connections and PSKReporter's reports, Map Detail
+  and park-outline downloads, space weather and the LoTW user list's weekly update wait until you
+  turn it off.
+- **Keyboard Shortcuts:** a table of ADIF Lint's commands that have a shortcut. **Add…** gives
+  one to another command: choose it, type the keys (Command, Control or Option with a key, or a
+  function key alone), **Set**. **Change…** (or double-click) and **Remove** act on the one
+  chosen. A shortcut another menu item already uses is refused, naming that item. A shortcut set
+  in Nextpad++'s Shortcut Mapper (Edit → Shortcut Mapper…, Plugin commands tab) shows here too.
+  Each shortcut you add, change or remove here is kept (in `ADIFLint.ini`, as `shortcut.<command>`) and put back on
+  commands without one each time Nextpad++ starts.
+- **Database:** ADIF Lint's own database on this Mac, one SQLite file (`ADIFLint.sqlite` in the plugin config
+  folder):
+  - **Local Logbooks**, a card each. **Add…** makes one, its card open to name it. A logbook keeps each QSO once (the
+    same call, date, minute, band and mode). **Rename** keeps the name typed in its card; **Add the Open Log's QSOs**
+    copies the open log into it; **Export as ADIF…** writes it as an ADIF file; **Delete…** asks first, in a sheet on
+    the Settings window. Sync can keep QSOs in a local logbook as it does in a log file.
+  - **Spots and Backups**:
+    - **Recorded Spots**: its switch records the spots the Map's spot sources bring (each once, at most every 10
+      seconds, while the Map shows spots); **Keep them** says for how long (a day to a year, or for ever; 30 days at
+      first), and older ones go each hour. **Clear Recorded Spots** empties them: it asks first, saying how many there
+      are.
+    - **Backup & Restore**: **Back Up Now…** saves a copy of the whole database where you choose; **Restore…** (it asks
+      first, in a sheet) puts a backup back, after saving the database as it is among the backups, so a restore can be
+      undone; its switch backs up each day, keeping the newest seven in the `Backups` folder beside it; **Show in
+      Finder** shows the database's file; **Check and Compact** checks the file and frees unused space. If
+      Nextpad++ gives ADIF Lint no plugin config folder, there is no `Backups` folder: Restore then replaces nothing
+      and says why, and the daily backup doesn't run.
+- **Reference Data:** the downloaded data ADIF Lint checks and draws with, in three groups:
+  **Lookups** (country data, LoTW users, IOTA groups), **Parks** (POTA parks, park outlines and
+  **Show park outlines on the Map**) and **Map detail** (the offline map regions). An **i** beside each dataset's
+  name says what it does and where it comes from. The datasets:
+- **Country data:** the AD1C country file in use. **Update** downloads the newest Big CTY
   release from country-files.com into the plugin config folder.
-- **LoTW Users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
+- **LoTW users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
   last upload (`lotw.arrl.org`, about 6 MB, updated weekly). The list is in use whenever it is
-  downloaded: in the QSO panel's lookup line, the Spots window's LoTW column and the Log Table's
+  downloaded: in the QSO panel's lookup line, Activations & Spots' LoTW column and the Log Table's
   optional LoTW column. It is downloaded again when a week old. No terms of use for the list
   were found; it is only fetched when you press Download, or when a downloaded copy is a week old.
-- **POTA Parks:** **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
+- **POTA parks:** **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
   about 9.5 MB: every park's reference, name, location and place) for the Map's POTA
   overlay; download again for new parks. It is only fetched when you press Download. ADIF
   Lint isn't affiliated with Parks on the Air.
 
-  **Park Outlines** downloads the parks' boundaries for one POTA location at a time (type or
+  **Park outlines** downloads the parks' boundaries for one POTA location at a time: press
+  **Manage…** on its row, choose the location (type or
   pick it, such as `US-IL`, `DE-HE` or `VK-NSW`; it starts at the location of the park
-  nearest your grid; the line under it says how many parks it has and what you have of it)
-  and keeps them in the plugin config folder's `parks` folder.   Each location you have is a card: **Installed** in its heading, how many of its parks have an
+  nearest your grid; the line under the row says how many parks it has and what you have of it)
+  and press **Download**. They are kept in the plugin config folder's `parks` folder. Each location you have is a card:
+  **Installed** in its heading, how many of its parks have an
   outline ("2 of 3 parks have an outline (OSM 1, PAD-US 1)."), its **i** with the sources, its
   size and the day it was downloaded along the bottom in smaller type, and **Remove** at its lower
   right. Under them, a line sums them all up
-  ("3 locations, 2.4 MB: 412 of 590 parks have an outline (70%)."). The switch in the heading
-  shows or hides the outlines on the Map; with it off, the cards are greyed out. Download a
+  ("3 locations, 2.4 MB: 412 of 590 parks have an outline (70%)."). **Show park outlines on the
+  Map**, the row under it, shows or hides the outlines on the Map; with it off, the cards are greyed out. Download a
   location again to update it; its card says **Downloading** while it runs. Three sources, each only when you press Download:
   - **OpenStreetMap**: areas tagged with the park's reference
     (`communication:amateur_radio:pota`), through the Overpass API. About 9,700 parks are
@@ -2670,45 +3247,77 @@ cluster node or ClubsOTA.
 
   An exact reference wins over a match by name, and OpenStreetMap's over pota-map.info's. A
   state takes from a few seconds to a minute or two, and a few hundred KB to a few MB.
-- **Map Detail:** OpenStreetMap streets and buildings for the regions you download (see
-  [Map Detail](#map-detail-streets-and-buildings)). Each region you have is a card: its outline,
-  its detail (**Basic**, **Normal** or **Detailed**) with what that level holds, **Installed** in
-  its heading, its size along the bottom, and **Remove** at the lower right. The top card's
-  **i** gives the credits and licence, and its description follows the **Detail** control.
-- **Spots:** where the Map's Spots layer gets its spots (see
-  [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick Show on the Spots
-  row of the Map's Layers card.
+- **Offline map regions** (Map detail): OpenStreetMap streets and buildings for the regions you download (see
+  [Map Detail](#map-detail-streets-and-buildings)). **Manage…** shows **Region** and **Detail** (**Basic**,
+  **Normal** or **Detailed**, the line above them saying what the level chosen holds); **Check Size** says what the
+  download would take (it gives up after two minutes if the server doesn't answer), then **Download** fetches it, and
+  **Stop**, on the row, stops either. Each region you have is a card: its outline, its detail, **Installed** in
+  its heading, its size along the bottom, and **Remove** at the lower right. The row's **i** gives the credits and
+  licence.
+- **Spot Sources:** where the Map's Spots layer and Spots & Hunting get their spots, and where New
+  QSO posts yours (see [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick **All**
+  on the Spots row of the Map's Layers card (the Map's Spots layer). Each card's pill says what it is doing: **Ready** (it
+  starts when the Map shows spots), **Connecting** or **Asking**, **Connected** or **Receiving**, **Not answering**,
+  or **Off**.
+
+  *How spotting works*, for those new to it. A spot says a station is on the air now: its call
+  and frequency, posted by someone who heard it.
+  - **DX cluster spots** are posted by operators to a DX cluster node, which passes each one on to
+    every node it is linked to: "the spot will be forwarded to all other connected stations"
+    ([DXSpider manual](https://www.dxcluster.org/usermanual_en-4.html), v1.51). So posting to one
+    node reaches the network, and New QSO posts to one: the node marked **Used for spotting**, the
+    first in the list that takes your spots (drag another above it to use that one).
+  - **Skimmer spots** come from the [Reverse Beacon Network](https://www.reversebeacon.net/)
+    (RBN): receivers that decode CW, RTTY and FT8 and spot every station calling CQ. They are
+    decoded by machine (their spotter's call ends in `-#`, so **Leave out skimmer spots** can drop
+    them), and there can be tens of thousands an hour ([DXSpider's RBN page](https://wiki.dxcluster.org/wiki/RBN.mojo),
+    8 February 2025). The RBN's own servers "have no filtering features" and are meant for clusters
+    to connect to, so turn skimmer spots on at a node instead (its `set/skimmer`; **Insert
+    Command**). They show who hears your CQ, and where a band is open.
+  - **Program spots** are activators at parks, summits and other places (POTA, WWFF, GMA...):
+    Spothole and ClubsOTA gather them.
+  - **Reception reports** (PSKReporter) are what digital-mode programs such as WSJT-X decoded,
+    sent by themselves: who hears whom, not spots.
+  - **Posting:** spot other stations, not yourself, on a DX cluster, and check a call before you
+    trust a spot. Contests have their own rules: CQ WW's 2026 rules say "Self-spotting or asking to be
+    spotted is not permitted", and skimmer spots are for assisted entries; New QSO doesn't spot
+    during a contest. POTA asks activators to spot themselves, on its own site
+    ([POTA rules](https://docs.pota.app/docs/rules.html)); ClubsOTA does the same for its programme.
+
+  The sources:
   - **Spothole** (on at first; it can be switched off, not removed): spothole.app's spots every
-    2 minutes, from POTA, WWFF, GMA and other programs, and the DX clusters and Reverse Beacon
-    Network it reads; SOTA left out. It never sends a login. **Configure...** chooses what to ask
-    it for: the programs' spots, plain DX spots, or both.
-  - **DX cluster nodes** (none at first: **Add...** → **DX Cluster Node**, as many as you like,
+    2 minutes, from POTA, WWFF, GMA and other programs, and the DX clusters it reads; SOTA left out.
+    It never sends a login and never posts. Its card chooses what to ask it for: the programs'
+    spots, plain DX spots, or both.
+  - **DX cluster nodes** (none at first: **Add…** → **DX Cluster Node**, as many as you like,
     each its own connection and card). **Node** is the cluster's `host:port`. The list offers
     nodes from [NG3K's list](https://www.ng3k.com/Misc/cluster.html) (updated 31 July 2026: "a
     representative selection of normally reliable and consistent nodes", all logging in with a
     callsign) and [DXCluster.info's](https://www.dxcluster.info/telnet/index.php) (7 November
-    2026), and nodes' own pages: G1FEF's and G6NHU's (UK, with the RBN), K1TTT, N2WQ, WB3FFV,
-    W3LPL, W4MYA, K4ZR, W9PA, AE5E, NC7J, N6WS, VE4CDX, the Reverse Beacon Network's own
-    (`telnet.reversebeacon.net:7000`), F5LEN, IZ3MEZ and G5GDX; each one's tooltip says its
-    software and what its list says of it. Neither list says whether a node is up. **Name** is
-    what the card calls it (the node's call when empty). **Login** is the callsign to log in
-    with, your callsign from Your Station when empty. **Then send** takes commands to send after
-    logging in, `;` between them; they are the node's own (see its `help`). **Insert Command**
-    adds ones the node's software documents for choosing spots: CC Cluster's `set/skimmer`,
-    `set/noskimmer`, `set/ft8`, `set/noft8`, `set/ft4` and `set/noft4` (from NG3K's list),
-    DXSpider's `set/skimmer`, `accept/rbn`, `reject/rbn`, `enable/ftx`, `disable/ftx` and
-    `set/dxgrid` (its [command reference](https://wiki.dxcluster.org/wiki/DXSpider_User_Command_Reference),
-    edited 17 July 2025). **Leave out skimmer spots** drops the spots a skimmer made (a spotter
-    ending `-#`) whatever the node sends. Each node reconnects after 15 seconds, then 30, and so
-    on up to 10 minutes, and stops if it asks for a password (ADIF Lint never logs in with one)
-    or refuses the login: some nodes take a callsign alone for reading spots and want a password
-    or registration to post them (IZ3MEZ, G5GDX's DXSpider node). New QSO's Spot when logging
-    posts to the first node in the list that is connected. The connections are plain telnet,
-    unencrypted, as DX clusters are. **Remove Node** on its page removes it.
-  - **PSKReporter**: reception reports of digital modes from `retrieve.pskreporter.info`,
-    asked no more than every 5 minutes, as PSKReporter asks, and at most 1,000 at a time.
-    **Reports** chooses which:
-    - **Of my callsign** (at first): the last hour's reports with the callsign on either
+    2026), and nodes' own pages: G1FEF's and G6NHU's (UK, with the RBN), Spothole's own node, K1TTT, N2WQ, WB3FFV,
+    W3LPL, W4MYA, K4ZR, W9PA, AE5E, NC7J, N6WS, VE4CDX, F5LEN, IZ3MEZ and G5GDX; each one's
+    tooltip says its software and what its list says of it. Neither list says whether a node is
+    up. **Name** is what the card calls it (the node's call when empty). **Login** is the callsign
+    to log in with, your callsign from Your Station when empty. **Then send** takes commands to
+    send after logging in, `;` between them; they are the node's own (see its `help`). **Insert
+    Command** adds ones the node's software documents for choosing spots: CC Cluster's
+    `set/skimmer`, `set/noskimmer`, `set/ft8`, `set/noft8`, `set/ft4` and `set/noft4` (from NG3K's
+    list), DXSpider's `set/skimmer`, `unset/skimmer`, `accept/rbn`, `reject/rbn`, `enable/ftx`,
+    `disable/ftx` and `set/dxgrid` (its [command reference](https://wiki.dxcluster.org/wiki/DXSpider_User_Command_Reference),
+    edited 17 July 2025, and RBN page), and AR-Cluster's `set dx filter not skimmer` (as DXLab's
+    wiki gives it). **New QSO may post my spots to this node** is on unless the node's page says
+    posting needs a password or a registration (IZ3MEZ, G5GDX's node): ADIF Lint never logs in
+    with a password, so such a node is for reading spots. Each node reconnects after 15 seconds,
+    then 30, and so on up to 10 minutes, and stops if it asks for a password or refuses the login.
+    A spot posted is **spotted** when the node echoes it back, **not spotted** when it refuses it,
+    and **sent, not confirmed** when it says nothing within 10 seconds. The connections are plain
+    telnet, unencrypted, as DX clusters are. **Save** keeps a card's changes; **Remove** asks
+    first, then removes the node: its spots leave the Map, and its login and commands go with it.
+  - **PSKReporter** (on at first; it can be switched off, not removed): reception reports of
+    digital modes from `retrieve.pskreporter.info`, asked no more than every 5 minutes, as
+    PSKReporter asks, and at most 1,000 at a time; then its live feed (`mqtt.pskreporter.info`) brings
+    the new ones as they come. **Reports** chooses which:
+    - **My callsign** (at first): the last hour's reports with the callsign on either
       side: your signal and the stations that heard it, and the stations your station
       heard, if your program uploads what it hears (in WSJT-X: Settings, Reporting, Enable
       PSK Reporter Spotting; WSJT-X User Guide 3.2.0, section 6.5). There are none unless
@@ -2717,44 +3326,51 @@ cluster node or ClubsOTA.
       4-character square (Your Station's grid, else the log's most used MY_GRIDSQUARE): who
       the stations around you heard, and who heard them, so there is something to see when
       you are off the air. A square's half hour can be a thousand reports.
+    - **My state** and **My ARRL section's region**: the reports with a station in that state, or in the states of
+      the section's ARRL division. PSKReporter can't be asked by state, so ADIF Lint asks for the squares over it and
+      keeps the reports inside it. **State or section** names it (`WI`; a section such as `EMA` or `STX`); empty,
+      it is where Your Station's grid is.
 
     **Callsign** is the one to ask about: your own (Your Station) when empty, or another,
     such as a club station's or a portable call. **Your email** is optional: PSKReporter
     asks the programs that query it for a contact address (its `appcontact`), and ADIF Lint
-    sends one only if you enter it.
-  - **Save** applies the changes; the line under it says what each source is doing.
-  - **ClubsOTA** (with its account, or added with **Add...**): its spots of park activations, every
-    minute, without a token; **Configure...** chooses its own spots and the RBN's (at first) or its
-    whole board, which adds POTA's (Spothole has those too). With its account, its switch also
-    offers **Myself, on ClubsOTA** in New QSO's Spot when logging; **Account...** opens the account.
-  - **HRDLog.net On Air** (with its account): its switch offers **My frequency, on HRDLog.net On
-    Air** in Spot when logging. It has nothing to configure; **Account...** opens the account.
-- **IOTA Groups:** **Download** fetches IOTA's list of island groups (`iota-world.org`,
+    sends one only if you enter it. **Save** keeps the changes.
+  - **ClubsOTA** (with its account, or added with **Add…**): its spots of park activations, every
+    minute, without a token; its card chooses its own spots and the RBN's (at first) or its whole
+    board, which adds POTA's (Spothole has those too). With its account, its switch also offers
+    **Myself, on ClubsOTA** in New QSO's Spot when logging; **Account…** opens the account. Added without its
+    account, its card has **Remove** (it asks first).
+  - **HRDLog.net On Air** (with its account): not spots, but your frequency, mode and rig shown on
+    hrdlog.net; its switch offers **My frequency, on HRDLog.net On Air** in Spot when logging. It
+    has nothing to set; **Account…** opens the account.
+- **IOTA groups** (in Reference Data): **Download** fetches IOTA's list of island groups (`iota-world.org`,
   about 290 KB) for the Map's IOTA overlay; download again to update it. The list is
   © RSGB and IOTA Ltd, who allow downloading it for personal non-commercial use, so it
   isn't included with ADIF Lint and is only fetched when you press Download.
-- **Accounts**, a card for each service you have set up (**Add...** sets up the rest): QRZ.com
+- **Accounts**, a card for each service you have set up (**Add…** sets up the rest): QRZ.com
   and HamQTH (username and password, for Enrich and the QSO panel's lookup, and HamQTH's also
   for Upload to HamQTH); HRDLog.net (callsign and upload code); LoTW (your LoTW website login,
-  for Import); QRZ.com Logbook (API key, one for each log); Club Log (email and Application
-  Password) and Club Log API key; eQSL (username and password); World Radio League (API
-  key: Integrations → Developer API → Generate API key); ClubsOTA (an API token, with the
+  for Import and Awards; Upload to LoTW signs with TQSL instead); QRZ.com Logbook (API key, one for each log); Club
+  Log (a token: Club Log → Settings → API, shown once, starting `cl_`; one covers every callsign on your account); eQSL
+  (username and password); World Radio League (API
+  key: Integrations → Developer API → Generate API key); ClubsOTA (an API token, starting `cota_`, with the
   `profile:read`, `spots:write`, `logs:write` and, for Awards, `awards:read` scopes); eQSL.info, a different
-  service from eQSL.cc (an API key; for Awards, with `awards:read` and `certificates:read`); DxQSO (your
+  service from eQSL.cc (an API key, starting `eqsl_live_`, with `profile:read`, `qso:write` and `qso:read`, and for
+  Awards `awards:read` and `certificates:read`); DxQSO (your
   station token, and a vendor token DxQSO issues to programs: request one from DxQSO support and add it
-  as the **DxQSO vendor token** account); QRZCQ (username and password, for lookups); QRZCQ Logbook
+  as the **DxQSO vendor token** account); QRZCQ (username and password; sign-in only in this version); QRZCQ Logbook
   (your callsign and the key for QRZCQ's log upload, which can't be tested before an upload);
   OpenHamClock (the address of the copy you run, such as `http://localhost:3000`, and its
   write key if it has one); and Wavelog (the address of your Wavelog, without `/index.php`,
-  and a read-write API key from its API page). A card that says **Sign-in only in this version of ADIF Lint** can be
-  set up and tested now; its uploads, downloads or lookups come in a later version. ClubsOTA's
+  and a read-write API key from its API page). A card that says **Sign-in only in this version of ADIF Lint** (QRZCQ's)
+  can be set up and tested, but this version doesn't use it for uploads, downloads or lookups. ClubsOTA's
   site names no operator, and eQSL.info's policies (28 August 2026) say the company behind it is
   not yet established: each card's **i** says so. A TQSL certificate's passphrase is
-  asked for when a profile chooses the certificate (**Profiles**). Each card's
+  asked for when a profile chooses the certificate (**Station & Profiles**). Each card's
   **i** says what its credentials are and where to find them. **Save** stores them,
   **Test Sign-In** tries them where the service allows it (for QRZ.com it also shows the XML
   subscription end date; for World Radio League, your membership, daily import allowance and
-  default logbook), and **Remove** deletes them.
+  default logbook), and **Remove** deletes them (it asks first).
 
 Where things are kept:
 
@@ -2762,52 +3378,66 @@ Where things are kept:
   "ADIF Lint: LoTW" and so on; never in a file. A saved password is never shown again.
 - **Accounts** (which services are set up, their order and switches, never a credential) in
   `ADIFLint-integrations.json` beside `ADIFLint.ini`, a JSON file with a published schema
-  (`data/integrations/accounts.schema.json`). ADIF Lint 1.10 and earlier kept them in
-  `ADIFLint.ini`; they move to the new file, once, the first time it is needed.
+  (`data/integrations/accounts.schema.json`). Where an earlier version of ADIF Lint kept them in
+  `ADIFLint.ini`, they move to the new file, once, the first time it is needed.
 - **Settings** (menu toggles, the QSO panel's fields and lookup, folders, table columns and sort,
   the last time zone and program) in `ADIFLint.ini`, in Nextpad++'s plugin config folder
   (`~/Library/Application Support/Nextpad++/plugins/Config/`). Beside it: station profiles
-  (`ADIFLint-profiles.adi`), the Monitor's queue (`ADIFLint-queue.adi`), a downloaded
+  (`ADIFLint-profiles.adi`), Sync Activity's queue (`ADIFLint-queue.adi`), a downloaded
   country file (`ADIFLint-cty.csv`), the LoTW user list (`ADIFLint-lotw-users.csv`), POTA's
   park list (`ADIFLint-pota-parks.csv`), IOTA's group list (`ADIFLint-iota-groups.json`), the
-  park outlines (`parks/`) and the Map Detail regions (`maps/`). They survive plugin updates.
+  park outlines (`parks/`), the Map Detail regions (`maps/`), Operating Aids' scripts as you
+  have changed them (`ADIFLint-scripts.adi`), a newer ADIF version once downloaded (`ADIF/`),
+  and the local database (`ADIFLint.sqlite`) with its backups (`Backups/`). They survive
+  plugin updates.
 - **The installed country file**, the Map's 1:10m detail (`map-detail.bin`) and terrain
   (`relief.jpg`), and the language tables (`lang/`) beside the plugin, in
   `~/Library/Application Support/Nextpad++/plugins/ADIFLint/`.
 
-All requests use HTTPS, except a DX cluster's telnet connection. The QRZ.com sign-in is sent as a POST, so the password isn't in
-a URL. HamQTH's sign-in, LoTW's report API and eQSL's DownloadInBox take the login as
+The online services are reached over HTTPS, and PSKReporter's live feed over TLS. A DX
+cluster's connection is plain telnet, as clusters offer it, and so is the link to the radio's
+rigctld. OpenHamClock and Wavelog are reached at the address you give, `http://` or
+`https://`. The QRZ.com sign-in is sent as a POST, so the password isn't in a URL. HamQTH's
+and QRZCQ's sign-ins, LoTW's report API and eQSL's DownloadInBox take the login as
 parameters of their HTTPS address, as those services document it.
 
 ### Offline mode
 
-**Offline Mode** (ticked in the ADIF Lint menu, or **Settings → Offline Mode → Work
-offline**) stops every network request ADIF Lint makes, for off-grid operating or to be sure
-nothing is sent:
+**Offline Mode** (**Settings → General → Offline Mode**, its switch; in the Portable style,
+Operating Aids' menu has it too) stops ADIF Lint's requests to online services, for off-grid
+operating or to be sure nothing is sent:
 
-- callbook lookups (the QSO panel, Enrich) and sign-in tests;
-- the Spots window, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
+- callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
+- Activations & Spots, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
   weather and aurora (NOAA SWPC);
 - the QSO panel's Spot when logging (its boxes are dimmed);
-- uploads, TQSL included, and imports from LoTW, QRZ.com Logbook and eQSL;
-- the downloads in Settings (country data, LoTW users, POTA parks and their outlines, IOTA
-  groups, Map Detail),
-  and the weekly LoTW users refresh;
-- web pages ADIF Lint would open in your browser (About's links, pota.app's uploads and spot
-  pages, the Map's Help and NOAA SWPC links).
+- uploads, TQSL included, and imports from the online services; Sync's uploads wait, and
+  the Sync page says how many;
+- the downloads in Settings → Reference Data (country data, LoTW users, POTA parks and their
+  outlines, IOTA groups, map regions), the weekly LoTW users refresh and the weekly look for a
+  newer ADIF version;
+- web pages ADIF Lint would open in your browser (About's links, Linting's **The rules ADIF Lint checks**, pota.app's
+  uploads and spot pages, an award site's page, the Map's Help and NOAA SWPC links).
 
-Each says "Offline mode is on" instead. Everything that works on your Mac's own files goes
-on as usual: checking and editing logs, the QSO panel, the Map, the exports, and Monitor, which
-only listens to the programs on your Mac. The setting is kept until you turn it off.
+Each says that Offline mode is on instead. About's links and the rules link say it in an
+alert; Start Activation, Awards, the Map and the QSO panel's Spot say in their status line
+what wasn't done or opened. Everything that works on your Mac's own files goes on as usual:
+checking and editing logs, the QSO panel, the Map, the exports, and Sync Activity, which only
+listens to your logging programs. The radio's connection to rigctld stays up as well, even
+when rigctld runs on another computer, so the QSO panel still follows the radio. The setting
+is kept until you turn it off.
 
 ### Night mode
 
-**Night Mode** (ticked in the ADIF Lint menu) keeps your night vision: every ADIF Lint
-window and popover goes dark and red (the Map, the QSO panel, Settings, the Log Table, the Spots
-window and the rest), and the Map takes its **Night (red)** palette; Map Appearance's palette
-choice comes back when you turn it off. The setting is kept.
+**Night Mode** (**Settings → General → Night Mode**; in the Portable style, Operating Aids'
+menu has it too) keeps your night vision: every window of
+the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
+Activations & Spots, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
+any window opened while it is on, title bars and toolbars included; the Map takes its **Night (red)** palette. Map Display's
+palette choice, and each Nextpad++ window's own look, come back when you turn it off. The setting
+is kept.
 
-A plugin can't recolour Nextpad++'s own windows, its menus or the menu bar. For the whole
+Menus and the menu bar are drawn by macOS, outside any app. For the whole
 screen, macOS has a red tint: **System Settings → Accessibility → Display → Color filters**,
 with **Filter type** set to **Color Tint** and a red tint colour, and **Intensity** to taste.
 **Option-Command-F5** (or three quick presses of Touch ID) opens the Accessibility Shortcuts
@@ -2821,12 +3451,15 @@ read 2026-10-20.)
 
 ADIF Lint speaks English, Korean (한국어), French (Français), German (Deutsch), Spanish
 (Español) and Japanese (日本語): its menu, every window, and the messages, the problems
-found in a log among them. **Settings → Language** chooses one; **Same as Nextpad++**, the
-first choice, follows the language Nextpad++ shows (Preferences), or English when it is one
-ADIF Lint doesn't have.
+found in a log among them. **Settings → General → Language** chooses one. The first choice,
+**Same as Nextpad++** (with Nextpad++'s language named in brackets), follows the language
+Nextpad++ shows (Preferences), or English when it is one ADIF Lint doesn't have.
 
-- The menu and new messages change at once. Windows ADIF Lint has already shown keep their
-  language until Nextpad++ starts again.
+- These change at once: ADIF Lint's menus (Console Layout Options and Panels too), the
+  Operating Console's toolbar and frame titles, each panel's window title (the Interactive
+  Map's when it next reads the log), the problems marked in the log, and new messages. What is
+  inside a window ADIF Lint has already shown (its buttons, labels and lists) keeps its language
+  until Nextpad++ starts again.
 - The translations were drafted by Claude, an AI, and are waiting for review by native
   speakers. Anything not translated shows in English.
 - Some things stay in English in every language: this guide, the ADIF specification's
@@ -2844,14 +3477,15 @@ ADIF Lint doesn't have.
 build/adiflint examples/try-me.adi
 ```
 
-Output is `file:line:column: severity: message [code]`, and the exit status is 1 when
-there are errors. The code (`mode-is-submode`, `date-format`, `freq-band`…) names the kind
+Output is `file:line:column: severity: message [code]`. The exit status is 1 when there
+are errors, 2 when an option is wrong, a file can't be read or written, or a tool can't run
+on the file, and 0 otherwise. The code (`mode-is-submode`, `date-format`, `freq-band`…) names the kind
 of problem, for scripts.
 
 An ADX file (`.adx`, or any file that starts as XML) is checked against its version's
 schemas and ADIF Lint's rules; the summary counts them apart ("ADIF 3.1.8 schemas: 0
-error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have the codes `xml`, `adx`,
-`schema` and `schema-export`. The options that write a file work on ADI files only.
+error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have codes that are `xml` or
+start with `adx-` or `schema` (`schema-export`, for one). The options that write a file work on ADI files only.
 
 | Option | Does |
 |---|---|
@@ -2859,12 +3493,13 @@ error(s)… ADIF Lint: 2 error(s)…"), and the schema's findings have the codes
 | `--fix-all OUT` | Write a copy with corrected lengths and every known repair (Check Log's); exit 1 if errors are left |
 | `--reformat records\|fields OUT` | Write a copy with one record (or field) per line |
 | `--adif VERSION` | Check against an older ADIF version (3.0.2 to 3.1.7), and write it as ADIF_VER |
+| `--adif file` | Check each file against the version its ADIF_VER declares |
 | `--chars` | Count lengths in characters instead of bytes |
 | `--quiet` | Show errors only |
 | `--sort OUT` | Write a copy sorted by date and time |
 | `--sort-by KEYS OUT` | Write a copy sorted by fields, e.g. `BAND,CALL:desc,QSO_DATE` |
 | `--field-order FIELDS OUT` | Write a copy with every record's fields in this order, e.g. `CALL,QSO_DATE,TIME_ON` |
-| `--dedupe OUT` | Write a copy without repeated QSOs |
+| `--dedupe OUT` | Write a copy without repeated QSOs (the same CALL, band and mode within 2 minutes) |
 | `--csv OUT` | Write the log as CSV |
 | `--from-csv OUT` | The input is a CSV file: write it as an ADIF log |
 | `--summary` | Print the Log Summary |
@@ -2875,10 +3510,11 @@ The log tools work on one file and never change it.
 
 ## Limits
 
-- Nextpad++ ignores plugin default shortcuts, so ADIF Lint declares none. Assign your
-  own in Nextpad++'s Edit → Shortcut Mapper…; it stores them in `shortcuts.xml` under
+- Nextpad++ ignores plugin default shortcuts, so ADIF Lint declares none. Set your own in
+  Settings → General → Keyboard Shortcuts (kept by command name in `ADIFLint.ini`), or in
+  Nextpad++'s Edit → Shortcut Mapper…, which stores them in `shortcuts.xml` under
   `<PluginCommands>`, keyed by `moduleName="ADIF Lint"` and the command's position, so an
-  update that changes the menu moves them: check them after updating.
+  update that changes the menu moves those: check them after updating.
 - Plugins can't write to the status bar, so summaries appear in a tip at the caret.
 - Plugins can't supply a lexer, so colours are painted for the lines on screen as you
   scroll; while you type, they catch up when you pause.
@@ -2908,8 +3544,8 @@ The log tools work on one file and never change it.
   confirmations weren't confirmed, so its count takes any confirmation.
 - A spot that doesn't say where the station is goes at the country data's place for its
   call, so spots from a large country gather at its middle.
-- TQSL must have the Station Location set up. A certificate password saved in Settings is
-  passed on TQSL's command line (the only way TQSL takes it in batch mode), where other
+- TQSL must have the Station Location set up. A certificate's passphrase saved in Settings
+  (Station & Profiles) is passed on TQSL's command line (the only way TQSL takes it in batch mode), where other
   programs on your Mac could see it while TQSL runs.
 - No SOTA spots: the SOTA API's terms don't allow software written with AI tools without
   the SOTA team's approval. SOTA tracking and export work offline.

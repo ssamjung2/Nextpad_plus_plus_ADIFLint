@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Flags for the DXCC entities: see adif_flags.h. Its parts: the table of codes, and the emoji made from a code.
 #include "adif_flags.h"
 
 #include <algorithm>
@@ -12,7 +16,11 @@ struct FlagCode {
     const char *code;
 };
 
-// Current DXCC entities (ADIF 3.1.7's DXCC_Entity_Code), by code.
+// The DXCC entities ADIF lists as current (DXCC_Entity_Code, the same in ADIF 3.1.7 and 3.1.8), by code; none for code 0
+// or the entities with no flag. Checked 2026-10-24 against k0swe/dxcc-json (Apache-2.0, 7d0c8dd), Wavelog's DxccFlag.php
+// (MIT, 5e9513e) and QLog's dxcc.json (4d41fc7): where they differ it is by policy (a country's flag for a territory with
+// its own code, none for anything claimed by two) or by mistake in theirs (Peter 1 I. as Bouvet's BV; Northern Ireland's
+// tag sequence, which no system draws).
 const FlagCode kFlags[] = {
     {1, "CA"}, {3, "AF"}, {4, "MU"}, {5, "AX"}, {6, "US"}, {7, "AL"}, {9, "AS"}, {10, "TF"}, {11, "IN"}, {12, "AI"},
     {13, "AQ"}, {14, "AM"}, {15, "RU"}, {16, "NZ"}, {17, "VE"}, {18, "AZ"}, {20, "UM"}, {21, "ES"}, {22, "PW"},

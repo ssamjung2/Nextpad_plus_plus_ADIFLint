@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Write data/map-detail.bin: the Map's 1:10m detail, for zooming in, from Natural Earth
 (public domain, naturalearthdata.com/about/terms-of-use, read 2026-10-10; GeoJSON from
 github.com/nvkelso/natural-earth-vector commit ca96624, geojson/).
@@ -124,7 +126,8 @@ for feature in places:
     name = (p.get("name") or p.get("nameascii") or "").strip().encode("utf-8")[:255]
     if not name or p.get("latitude") is None:
         continue
-    cities.append((max(0, int(p.get("pop_max") or 0)), fixed(p["longitude"]), fixed(p["latitude"]), min(255, int(round((p.get("min_zoom") or 0) * 10))), name))
+    cities.append((max(0, int(p.get("pop_max") or 0)), fixed(p["longitude"]), fixed(p["latitude"]),
+                   min(255, int(round((p.get("min_zoom") or 0) * 10))), name))
 cities.sort(key=lambda c: -c[0])
 out += struct.pack("<I", len(cities))
 for pop, lon, lat, zoom, name in cities:

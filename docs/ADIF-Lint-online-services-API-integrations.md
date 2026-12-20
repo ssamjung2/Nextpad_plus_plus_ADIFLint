@@ -76,7 +76,7 @@ ADIF Lint's online-services layer should provide a common integration point for:
 Common interfaces include:
 
 - QSO/QSL report: `https://lotw.arrl.org/lotwuser/lotwreport.adi`
-- QSL card/credit report family: `https://lotw.arrl.org/lotwuser/logbook/qslcards.php`
+- QSL card/credit report family: `https://lotw.arrl.org/lotwuser/logbook/qslcards.php` (DXCC credits: `login`, `password`, optional `entity`; ADIF with the DXCC record in the header and one record per credit, `APP_LoTW_CREDIT_GRANTED` and `CREDIT_GRANTED`, ending `APP_LoTW_EOF`; an HTML page when it fails; [developer page](https://lotw.arrl.org/lotw-help/developer-query-dxcc-credits/), read 2026-11-07. ADIF Lint's Awards reads it.)
 - Upload: `https://lotw.arrl.org/lotw/upload` (signed upload workflow)
 
 Capabilities:
@@ -106,17 +106,19 @@ Logbook API endpoint:
 
 `POST https://logbook.qrz.com/api`
 
-Documented operations include:
+**The guide** (*QRZ Logbook API Developer Guide*, qrz.com/docs/logbook/QRZLogbookAPI.html, "last updated March 7, 2025"; read 8 November 2026 from a copy the user saved, since the site refuses programs):
 
-- `INSERT` — add contacts.
-- `UPDATE` — modify contacts.
-- `DELETE` — delete contacts.
-- `FETCH` — retrieve contacts, with filters/pagination.
-- `STATUS` — retrieve logbook status.
+- **Interface.** Requests are name=value pairs in a URL-encoded HTTP POST, and replies come back the same way. Every request needs `KEY` and `ACTION`. "The server will reject requests containing unrecognized parameters". QSOs go as ADIF in `ADIF=`.
+- **Identification.** "All applications accessing the Logbook API *MUST* provide an identifiable user agent header". For distributed applications, the guide suggests the form `ApplicationName/1.20.2112`. Requests without one, or with a generic one such as `python-requests`, "could be subject to rate limiting or other restrictions". It must be 128 characters or less. ADIF Lint sends `ADIFLint/<version>` with every request, account checks included. No rate limit is published.
+- **The documented actions are `INSERT`, `DELETE`, `STATUS` and `FETCH`; there is no UPDATE.** All four are marked "subscription required".
+  - `INSERT` "inserts one record". `OPTION=REPLACE` overwrites a duplicate, and the reply is `RESULT=REPLACE`. The guide's warning: "This WILL overwrite confirmed QSOs with the supplied unconfirmed QSO until the new QSO data is verified as a match".
+  - `DELETE` takes `LOGIDS`, with no undo.
+  - `STATUS` reports the book: totals, owner, dates and the like. It returns FAIL "if the Access Key is invalid".
+  - `FETCH` takes comma-separated `OPTION`s: `ALL`, `DXCC:`, `BETWEEN:start+end`, `MODSINCE:date`, `AFTERLOGID:` ("greater than or equal"), `BAND:`, `MODE:`, `CALL:`, `LOGIDS:`, `MAX:`, `TYPE:ADIF|LOGIDS` and `STATUS:CONFIRMED|ALL`. The guide recommends paging with `MAX:250,AFTERLOGID:0`, then the highest `APP_QRZLOG_LOGID` + 1, until a short page. With `ALL`, only `TYPE` and `STATUS` may be added.
+- **Results.** `RESULT` is `OK`, `FAIL` (with `REASON`), `AUTH` ("API Access lacked sufficient privileges for the operation"), or action-specific: `REPLACE` for INSERT, `PARTIAL` for DELETE. The guide gives no `REASON` wording. ADIF Lint recognises a duplicate by "duplicate" in the reason, as other projects do ("Unable to add QSO to database: duplicate"); that text is not from the guide.
+- **Logbooks.** Each logbook has a `bookid` (never sent; the access key stands for it). "A given QRZ logbook serves just one callsign": `XX1XX` and `XX1XX/M` "each require their own logbook". A logbook has a date range, and "QSO reports that are received outside the configured date range will be rejected".
 
-QSO data is transported as ADIF. Fetch supports filters including callsign, band, mode, date, confirmation state and incremental record ID (`AFTERLOGID`) as documented by QRZ.
-
-**Authentication:** Per-logbook API key. Some read/fetch features and access levels are subscription-dependent. Treat API keys as credentials capable of granting sensitive logbook access.
+**Authentication:** a per-logbook API access key, shown to the user on the QRZ website. Treat keys as credentials that grant access to the logbook, including DELETE.
 
 Keep QRZ XML Callbook separate from QRZ Logbook in the provider architecture:
 
@@ -168,7 +170,38 @@ Important implementation notes:
 
 **ADIF Lint opportunity:** DXCC rarity overlays, OQRS reconciliation, independent matching and account log synchronization.
 
-Reference: [Club Log](https://clublog.org/).
+**The REST API (read 2026-11-08; knowledge base updated 2026-10-30).** Club Log's PHP endpoints are now its "Legacy
+API", which "is only used by older integrations, and is not available for new projects"; legacy API keys are no longer
+issued ("An API key is not required to use Club Log, and one is not issued on request"). The REST API at
+`https://clublog.org/api/v1`:
+
+- **Auth:** a token each user makes under Settings, API (shown once, beginning `cl_`), sent as
+  `Authorization: Bearer cl_...`; up to ten per account; a Test mode token validates writes without storing them.
+  Requests must carry a User-Agent "which can be uniquely mapped to the owner of the code".
+- **Limits:** "60 requests in a minute and 1,000 requests in a UTC day, for the account" (shared by every program the
+  user runs); file uploads at most five in any five minutes and ten waiting; 429 with `Retry-After` (about 60 s for the
+  minute, until UTC midnight for the day, 300 s for uploads); `X-RateLimit-*` headers cover the minute.
+- **QSOs:** `POST /qso` (one, JSON or one ADIF record: 201 `created` with a `qsoid`, 200 `duplicate` or `updated`, 422
+  refused) "for a contact just made... not the way to send a backlog"; `POST /qso/batch` (1 to 100, one request, a result
+  each); `DELETE /qso/{qsoid}` and `POST /qso/deletions` (up to 100).
+- **Files:** `POST /logs/{call}/uploads` (multipart `file`, `.adi`/`.adif`; 202 queued; 409 the same file within three
+  days), polled at `GET /logs/{call}/uploads/{id}`.
+- **Reading:** `POST /logs/{call}/adif-export` (each record with `APP_CLUBLOG_QSOID`); `GET /logs/{call}/dxcc-matrix`.
+- **Errors:** `{"error":{"code","message","details"}}`; "Do not retry a 401 in a loop"; after a 500, "Do not immediately
+  repeat a write".
+
+**ADIF Lint uses the REST API only** (since 2026-11-08; the legacy key account was removed, as ADIF Lint is new and
+has no users of it to carry over). The Club Log account holds the user's token (Keychain service "ADIF Lint: Club Log
+token", apart from the password the old upload kept, so that password is never sent as a token), and Settings tests it
+with `GET /me/usage?days=1`, a read. Upload to Club Log sends `POST /qso/batch` with up to 100 `{"call", "adif"}`
+objects, a second apart, and marks each QSO from its own result. Two more points come from the pages, read 2026-11-08,
+in prose only: a test-mode token answers `created` with `qsoid` null and `test_mode` true, and a batch answers
+`results`, one each with `status` and `qsoid`. ADIF Lint marks nothing it can't read as stored. The pages show no JSON
+for these replies, and the OpenAPI reference (clublog.org/api/docs) is read while signed in, so these key names are
+checked only against the prose. Not used yet: `POST /qso` for single contacts (Sync's as-logged sends), deletes,
+the file upload and `adif-export`.
+
+Reference: [Club Log](https://clublog.org/), [REST API knowledge base](https://clublog.org/support/knowledgebase/rest-api/).
 
 ### 2.5 World Radio League (WRL)
 
@@ -669,6 +702,16 @@ The user's existing interest in the KC2G MUF(3000)/foF2 overlay makes this a val
 ### 6.1 QRZ XML Callbook
 
 Keep this separate from the QRZ Logbook API. XML Callbook is an operator/callsign lookup service. It can provide operator name, address/QTH, grid, location, license and biography fields depending on subscription level. Store provider timestamp and lookup source; do not silently overwrite station/location fields the operator has explicitly supplied in ADIF.
+
+**The specification** (*The QRZ XML Interface Specification*, version 1.34, dated July 15, 2020; two copies of the qrz.com page supplied as PDFs and read 8 November 2026, one with the footer "This page was last updated April 1, 2024"):
+
+- **Endpoint and versions.** The service is at `https://xmldata.qrz.com/xml/`, followed by a version identifier: none means the legacy 1.24, `1.xx` means that version, and `current` means the latest. The April 2024 copy marks versions 1.0 to 1.20 **EOL**, and adds: "Versioned end points may also be withdrawn and redirected to another version". ADIF Lint asks for `current`.
+- **Sign-in.** `username` and `password` are required. `agent`, "the product name and version of the client program", is "strongly recommended". Without it, the server falls back to the HTTP User-Agent. GET and POST both work. ADIF Lint POSTs, so the password never appears in a URL, and sends `agent=ADIFLint-<version>`, from account checks too.
+- **Sessions.** Keys "have no guaranteed lifetime". Clients "should expect to perform only one login operation per session" and should cache the key. "Any response from the server that does not contain the Key element indicates that no valid session exists and that a re-login is required". A key may also be invalidated when the user's IP address changes. ADIF Lint shares one key between concurrent lookups and signs in again once when a reply lacks `Key`.
+- **Errors and messages.** "Both Error and Message responses should be presented to the end user". ADIF Lint shows `Message` from sign-in and from every lookup. "Connection refused" is special: "service is refused for the given user ... successful login will not be possible for at least 24 hours". ADIF Lint then stops QRZ.com lookups for 24 hours, keeping the wait across restarts (the `qrzRefusedUntil` setting). Testing the account in Settings is the one way to try sooner, and a sign-in that works ends the wait.
+- **Forward compatibility.** QRZ "may add new XML nodes and/or attributes at any time", so clients must ignore unknown ones, without assuming how many nodes come or in what order. ADIF Lint reads the `Callsign` record's children by name.
+- **New in 1.34:** `attn` ("Attention address line, this line should be prepended to the address"), `nickname` ("A different or shortened name used on the air") and `name_fmt` (the full name and nickname combined: "This fortmat is subject to change"). ADIF Lint maps none of them. It builds no address, ADIF has no nickname field, and the spec says not to rely on `name_fmt`'s form.
+- **Still current, and what it costs** (both pages saved by the user at 17:03 UTC on 8 November 2026). [current_spec.html](https://www.qrz.com/page/current_spec.html) is still version 1.34 of July 15, 2020; unlike the April 2024 copy, it has no EOL column. Any QRZ.com user may sign in, but "an active QRZ Logbook Data subscription is required to access most of its features". Non-subscriber access returns fewer fields "and is primarily intended for testing and troubleshooting purposes only". [xml_data.html](https://www.qrz.com/page/xml_data.html) (last updated July 10, 2026) prices the XML Logbook Data subscription at $35.95 a year, and points subscribers to an XML Account Test Page. Neither page publishes a lookup rate limit. The Session's `Count` ("Number of lookups performed by this user in the current 24 hour period") is the only usage figure the service returns.
 
 Reference: [QRZ XML data/API information](https://www.qrz.com/page/xml_data.html).
 

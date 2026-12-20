@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Locators, Locations, distance and bearing: see adif_geo.h. Its parts: locators to degrees and edges, a Location to
+// degrees, the great circle's distance and bearing, and the nearest points.
 #include "adif_geo.h"
 
 #include <algorithm>

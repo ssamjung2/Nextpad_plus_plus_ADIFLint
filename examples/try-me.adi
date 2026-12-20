@@ -6,7 +6,7 @@ Sample log with deliberate mistakes for ADIF Lint. Open it in Nextpad++ and hove
 Correct record:
 <QSO_DATE:8>20260412 <TIME_ON:4>1405 <CALL:5>K1ABC <BAND:3>20m <FREQ:6>14.062 <MODE:2>CW <RST_SENT:3>599 <RST_RCVD:3>579 <EOR>
 
-Call edited from W1AW to W1AW/P without updating the length (Fix Lengths repairs it):
+Call edited from W1AW to W1AW/P without updating the length (Fix Field Lengths repairs it):
 <QSO_DATE:8>20260412 <TIME_ON:4>1422 <CALL:4>W1AW/P <BAND:3>40m <MODE:3>SSB <EOR>
 
 Length too long, so CALL swallows the next field:

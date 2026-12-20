@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What a log has worked, and what a spot or a contact means for it: see adif_needs.h. Its parts: the index, a spot's status,
+// a contact's interest, the watch list, band slots and the log at a glance.
 #include "adif_needs.h"
 
 #include "adif_enrich.h"
@@ -98,7 +103,8 @@ std::vector<Interest> contactInterest(const WorkedIndex &w, const std::vector<Ma
     Spot as;  // the contact as a spot, for what it means to the log
     as.activator = c.call, as.band = c.band, as.mode = c.mode, as.program = c.program, as.refs = c.refs;
     SpotStatus st = spotStatus(w, as, countries);
-    if (std::string on = watchedFor(watch, as, st.entity); !on.empty()) out.push_back({InterestKind::Watched, i18n::trf("On your watch list ({what})", {{"what", on}})});
+    if (std::string on = watchedFor(watch, as, st.entity); !on.empty())
+        out.push_back({InterestKind::Watched, i18n::trf("On your watch list ({what})", {{"what", on}})});
 
     // Today's QSOs with the call on this band and mode group: a duplicate.
     std::string band = lower(c.band);
@@ -109,23 +115,27 @@ std::vector<Interest> contactInterest(const WorkedIndex &w, const std::vector<Ma
             (c.mode.empty() || q.modeGroup == group))
             dupe = true;
     std::string where = c.band + (c.mode.empty() ? "" : " " + c.mode);
-    if (dupe) out.push_back({InterestKind::Duplicate, i18n::trf("Duplicate: {call} worked on {where} today already", {{"call", key}, {"where", where}})});
+    if (dupe) out.push_back({InterestKind::Duplicate,
+                             i18n::trf("Duplicate: {call} worked on {where} today already", {{"call", key}, {"where", where}})});
     else if (c.activating) out.push_back({InterestKind::NewForActivation, i18n::tr("New for this activation")});
 
     if (!c.activating) switch (st.need) {
             case SpotNeed::NewDxcc: out.push_back({InterestKind::NewDxcc, i18n::trf("New DXCC entity ({entity})", {{"entity", st.entity}})}); break;
             case SpotNeed::NewBand:
-                out.push_back({InterestKind::NewBand, i18n::trf("Needed on {band}: {entity} not worked there", {{"band", c.band}, {"entity", st.entity}})});
+                out.push_back({InterestKind::NewBand,
+                               i18n::trf("Needed on {band}: {entity} not worked there", {{"band", c.band}, {"entity", st.entity}})});
                 break;
             case SpotNeed::NewMode:
                 out.push_back({InterestKind::NewMode, i18n::trf("A new mode for {entity} on {band}", {{"band", c.band}, {"entity", st.entity}})});
                 break;
             case SpotNeed::Worked:
                 if (!dupe)
-                    out.push_back({InterestKind::Worked, i18n::trf("{entity} worked on {band}, not confirmed", {{"band", c.band}, {"entity", st.entity}})});
+                    out.push_back({InterestKind::Worked,
+                                   i18n::trf("{entity} worked on {band}, not confirmed", {{"band", c.band}, {"entity", st.entity}})});
                 break;
             case SpotNeed::Confirmed:
-                if (!dupe) out.push_back({InterestKind::Confirmed, i18n::trf("{entity} confirmed on {band}", {{"band", c.band}, {"entity", st.entity}})});
+                if (!dupe)
+                    out.push_back({InterestKind::Confirmed, i18n::trf("{entity} confirmed on {band}", {{"band", c.band}, {"entity", st.entity}})});
                 break;
             default: break;
         }
@@ -135,7 +145,8 @@ std::vector<Interest> contactInterest(const WorkedIndex &w, const std::vector<Ma
     if (!refs.empty()) {
         out.push_back({InterestKind::ParkToPark, c.activating      ? i18n::trf("Park to park: they are at {refs}", {{"refs", refs}})
                                                  : c.program.empty() ? i18n::trf("They are at {refs}", {{"refs", refs}})
-                                                                     : i18n::trf("{program} activator at {refs}", {{"program", c.program}, {"refs", refs}})});
+                                                                     : i18n::trf("{program} activator at {refs}",
+                                                                                 {{"program", c.program}, {"refs", refs}})});
         if (st.newPark) out.push_back({InterestKind::NewPark, i18n::tr("A park you haven't hunted")});
     }
 
@@ -148,7 +159,8 @@ std::vector<Interest> contactInterest(const WorkedIndex &w, const std::vector<Ma
         had += st.callConfirmed ? ", " + i18n::tr("confirmed") : ", " + i18n::tr("not confirmed");
         out.push_back({InterestKind::Before, had});
     } else {
-        out.push_back({InterestKind::FirstQso, c.activating ? i18n::tr("No QSOs with this call in this log yet") : i18n::tr("No QSOs with this call yet")});
+        out.push_back({InterestKind::FirstQso,
+                       c.activating ? i18n::tr("No QSOs with this call in this log yet") : i18n::tr("No QSOs with this call yet")});
     }
     return out;
 }
@@ -221,7 +233,8 @@ std::vector<std::pair<std::string, SlotState>> bandSlots(const WorkedIndex &w, i
     std::vector<std::pair<std::string, SlotState>> out;
     for (const std::string &b : bands) {
         SlotState st = SlotState::None;
-        if (it != w.entities.end()) st = it->second.confirmedBands.count(b) ? SlotState::Confirmed : it->second.bands.count(b) ? SlotState::Worked : SlotState::None;
+        if (it != w.entities.end())
+            st = it->second.confirmedBands.count(b) ? SlotState::Confirmed : it->second.bands.count(b) ? SlotState::Worked : SlotState::None;
         out.emplace_back(b, st);
     }
     return out;

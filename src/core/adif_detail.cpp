@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's 1:10m detail file read: see adif_detail.h. Its parts: a bounded little-endian reader, the file's
+// layers and cities read, and a layer's shapes found by box.
 #include "adif_detail.h"
 #include "adif_i18n.h"
 

@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' scripts: see adif_scripts.h. Its parts: the styles and modes as the scripts file writes them, the mode
+// groups, the built-in scripts and their sources, the scripts file read and written, the scripts that show and their steps,
+// the variables, and the phonetic alphabet.
 #include "adif_scripts.h"
 
 #include "adif_aids.h"
@@ -9,6 +15,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <numeric>
 
 namespace adif::scripts {
 namespace {
@@ -23,6 +30,8 @@ std::string trimmed(std::string_view s) {
     size_t b = s.find_first_not_of(" \t\r\n"), e = s.find_last_not_of(" \t\r\n");
     return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
 }
+
+// MARK: - Styles and modes in the scripts file
 
 const char *const kStyleIds[] = {"social", "portable", "chasing", "contest"};  // aids::kSocial, kPortable, kChasing, kContest
 
@@ -73,6 +82,8 @@ bool sameAsBuiltIn(const Script &s, const Script &b) {
 
 }  // namespace
 
+// MARK: - Mode groups
+
 std::string_view modeGroupId(ModeGroup g) {
     switch (g) {
         case ModeGroup::Phone: return "phone";
@@ -111,10 +122,13 @@ std::optional<ModeGroup> modeGroupOf(std::string_view mode, std::string_view sub
     if (m == "RTTY" || m == "RTTYM") return ModeGroup::Rtty;
     if (m == "JS8" || (m == "MFSK" && sub == "JS8")) return ModeGroup::Js8;
     if (m == "MFSK" && (sub == "FT4" || sub == "FST4" || sub == "FST4W" || sub == "FT2" || sub == "Q65")) return std::nullopt;  // WSJT-X's
-    for (const char *k : {"PSK", "PSK2K", "QPSK31", "OLIVIA", "CONTESTI", "MFSK", "HELL", "MT63", "THOR", "THRB", "DOMINO", "CHIP", "CLO", "PAC", "PAX"})
+    for (const char *k : {"PSK", "PSK2K", "QPSK31", "OLIVIA", "CONTESTI", "MFSK", "HELL", "MT63", "THOR", "THRB", "DOMINO", "CHIP", "CLO",
+                          "PAC", "PAX"})
         if (m == k) return ModeGroup::Psk;
     return std::nullopt;  // the WSJT-X modes (FT8, JT65, Q65, MSK144...), images (SSTV), data links...
 }
+
+// MARK: - The built-in scripts
 
 // The built-in scripts. What each says follows these sources (all read 2026-11-03):
 //  - CW and phone: IARU, Ethics and Operating Procedures for the Radio Amateur, 4th ed. rev. 4.2.0
@@ -131,7 +145,7 @@ std::optional<ModeGroup> modeGroupOf(std::string_view mode, std::string_view sub
 //    capitals: its alphabet, ITA2, has 32 five-unit combinations, letters and figures, and no small
 //    letters (ITU-T Rec. S.1, 03/93, §3.1, §4.4). PSK's in small letters: "the lower case letters
 //    have the shortest patterns and so are the fastest to transmit" (PSK31 specification, §2).
-//  - JS8Call: see the JS8Call group below.
+//  - JS8Call: none is built in, so Operating Aids shows only your own scripts for it.
 //  - Chasing DX: the DX Code of Conduct (as IARU Region 1 publishes it, www.iaru-r1.org, "Updated
 //    on January 2, 2020"): your full call, once, then listen; when called, your call again only if
 //    it was copied wrong.
@@ -152,24 +166,24 @@ const std::vector<Script> &builtIns() {
         return x;
     };
     static const std::vector<Script> all = {
-        // ── A conversation (Social), and the station topics Portable shares ──
+        // A conversation (Social), and the station topics Portable shares.
         s("social.cw.qrl", N_("Is the frequency in use?"), social | contest | portable, cw, "QRL? DE {MYCALL}", true, true, false),
         s("social.rtty.qrl", N_("Is the frequency in use?"), social | contest | portable, rtty, "QRL? DE {MYCALL}", true, true, false),
         s("social.psk.qrl", N_("Is the frequency in use?"), social | contest | portable, psk, "qrl? de {MYCALL}", true, true, false),
-        s("social.phone.qrl", N_("Is the frequency in use?"), social | contest | portable, phone, N_("Is this frequency in use? This is {MYCALL}."), true,
-          true, true),
+        s("social.phone.qrl", N_("Is the frequency in use?"), social | contest | portable, phone,
+          N_("Is this frequency in use? This is {MYCALL}."), true, true, true),
         s("social.cw.cq", N_("Call CQ"), social, cw, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} K", true, true, false),
         s("social.rtty.cq", N_("Call CQ"), social, rtty, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} PSE K", true, true, false),
         s("social.psk.cq", N_("Call CQ"), social, psk, "cq cq cq de {MYCALL} {MYCALL} {MYCALL} pse k", true, true, false),
-        s("social.phone.cq", N_("Call CQ"), social, phone, N_("CQ CQ CQ, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}, calling CQ and standing by."), true,
-          true, true),
+        s("social.phone.cq", N_("Call CQ"), social, phone,
+          N_("CQ CQ CQ, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}, calling CQ and standing by."), true, true, true),
         s("social.cw.answer", N_("Answer a CQ"), social, cw, "{CALL} DE {MYCALL} {MYCALL} KN", false, true, false),
         s("social.rtty.answer", N_("Answer a CQ"), social, rtty, "{CALL} {CALL} DE {MYCALL} {MYCALL} {MYCALL} KN", false, true, false),
         s("social.psk.answer", N_("Answer a CQ"), social, psk, "{CALL} {CALL} de {MYCALL} {MYCALL} {MYCALL} kn", false, true, false),
         s("social.phone.answer", N_("Answer a CQ"), social, phone, N_("{CALL}, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}."), false, true, true),
         s("social.cw.report", N_("Report, name and QTH"), social, cw,
-          "{CALL} DE {MYCALL} R TNX FER CALL RST {RST_SENT} {RST_SENT} NAME {MYNAME} {MYNAME} QTH {MYQTH} {MYQTH} HW CPY? {CALL} DE {MYCALL} KN", false,
-          true, false),
+          "{CALL} DE {MYCALL} R TNX FER CALL RST {RST_SENT} {RST_SENT} NAME {MYNAME} {MYNAME} QTH {MYQTH} {MYQTH} HW CPY? {CALL} DE {MYCALL} KN",
+          false, true, false),
         s("social.rtty.report", N_("Report, name and QTH"), social, rtty,
           "{CALL} DE {MYCALL} TNX FER CALL. RST {RST_SENT} {RST_SENT}, NAME {MYNAME} {MYNAME}, QTH {MYQTH} {MYQTH}. HW CPY? BTU {CALL} DE {MYCALL} K",
           false, true, false),
@@ -184,8 +198,8 @@ const std::vector<Script> &builtIns() {
         s("social.cw.station", N_("Your station"), home, cw, "RIG {MYRIG} {MYPWR} W ANTENNA {MYANT}", false, true, false),
         s("social.rtty.station", N_("Your station"), home, rtty, "MY STATION: {MYRIG} AT {MYPWR} W, ANTENNA {MYANT}.", false, true, false),
         s("social.psk.station", N_("Your station"), home, psk, "my station: a {MYRIG} at {MYPWR} w into a {MYANT}.", false, true, false),
-        s("social.phone.station", N_("Your station"), home, phone, N_("The rig here is a {MYRIG}, running {MYPWR} watts into a {MYANT}."), false, true,
-          true),
+        s("social.phone.station", N_("Your station"), home, phone,
+          N_("The rig here is a {MYRIG}, running {MYPWR} watts into a {MYANT}."), false, true, true),
         s("social.cw.weather", N_("Your weather"), home, cw, "WEATHER {MYWX}", false, true, false),
         s("social.rtty.weather", N_("Your weather"), home, rtty, "WEATHER HERE: {MYWX}.", false, true, false),
         s("social.psk.weather", N_("Your weather"), home, psk, "the weather here: {MYWX}.", false, true, false),
@@ -215,7 +229,7 @@ const std::vector<Script> &builtIns() {
         s("social.phone.close", N_("Close"), social, phone,
           N_("Thanks for the contact, {NAME}. 73, and see you soon. {CALL}, this is {MYCALL}, now clear and standing by."), false, true, true),
 
-        // ── Chasing DX: your full call once, then listen; the report, and thanks ──
+        // Chasing DX: your full call once, then listen; the report, and thanks.
         s("chasing.cw.call", N_("Call the DX: your full call, once"), chasing, cw, "{MYCALL}", false, true, false),
         s("chasing.rtty.call", N_("Call the DX: your full call, once"), chasing, rtty, "{MYCALL} {MYCALL}", false, true, false),
         s("chasing.psk.call", N_("Call the DX: your full call, once"), chasing, psk, "{MYCALL} {MYCALL}", false, true, false),
@@ -223,40 +237,41 @@ const std::vector<Script> &builtIns() {
         s("chasing.cw.report", N_("When they come back to you"), chasing, cw, "R {RST_SENT} TU", false, true, false),
         s("chasing.rtty.report", N_("When they come back to you"), chasing, rtty, "{CALL} R {RST_SENT} {RST_SENT} TU", false, true, false),
         s("chasing.psk.report", N_("When they come back to you"), chasing, psk, "{CALL} r {RST_SENT} {RST_SENT} tu", false, true, false),
-        s("chasing.phone.report", N_("When they come back to you"), chasing, phone, N_("Roger, you're {RST_SENT}. Thank you, 73."), false, true, true),
+        s("chasing.phone.report", N_("When they come back to you"), chasing, phone,
+          N_("Roger, you're {RST_SENT}. Thank you, 73."), false, true, true),
 
-        // ── POTA (Portable): no exchange is required; a real report and your state are usual ──
+        // POTA (Portable): no exchange is required; a real report and your state are usual.
         s("portable.cw.cq", N_("Call CQ POTA"), portable, cw, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} K", true, true, false),
         s("portable.rtty.cq", N_("Call CQ POTA"), portable, rtty, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} PSE K", true, true, false),
         s("portable.psk.cq", N_("Call CQ POTA"), portable, psk, "cq pota cq pota de {MYCALL} {MYCALL} {MYPARK} pse k", true, true, false),
         s("portable.phone.cq", N_("Call CQ POTA"), portable, phone,
           N_("CQ Parks on the Air, CQ POTA, this is {MYCALL_PHONETIC} in {MYPARK}, standing by."), true, true, true),
         s("portable.cw.exchange", N_("Report and state"), portable, cw, "{CALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true, false),
-        s("portable.rtty.exchange", N_("Report and state"), portable, rtty, "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true,
-          false),
-        s("portable.psk.exchange", N_("Report and state"), portable, psk, "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} k", false, true,
-          false),
-        s("portable.phone.exchange", N_("Report and state"), portable, phone, N_("{CALL}, thanks for the call. You're {RST_SENT} in {MYSTATE}."), false,
-          true, true),
+        s("portable.rtty.exchange", N_("Report and state"), portable, rtty,
+          "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true, false),
+        s("portable.psk.exchange", N_("Report and state"), portable, psk,
+          "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} k", false, true, false),
+        s("portable.phone.exchange", N_("Report and state"), portable, phone,
+          N_("{CALL}, thanks for the call. You're {RST_SENT} in {MYSTATE}."), false, true, true),
         s("portable.cw.p2p", N_("Park to park: your park"), portable, cw, "{CALL} {RST_SENT} {RST_SENT} {MYPARK} {MYPARK} K", false, true, false),
-        s("portable.rtty.p2p", N_("Park to park: your park"), portable, rtty, "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} PARK {MYPARK} {MYPARK} K", false,
-          true, false),
-        s("portable.psk.p2p", N_("Park to park: your park"), portable, psk, "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} park {MYPARK} {MYPARK} k", false,
-          true, false),
+        s("portable.rtty.p2p", N_("Park to park: your park"), portable, rtty,
+          "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} PARK {MYPARK} {MYPARK} K", false, true, false),
+        s("portable.psk.p2p", N_("Park to park: your park"), portable, psk,
+          "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} park {MYPARK} {MYPARK} k", false, true, false),
         s("portable.phone.p2p", N_("Park to park: your park"), portable, phone,
           N_("{CALL}, park to park! You're {RST_SENT}, and I'm in {MYPARK}. What's your park?"), false, true, true),
         s("portable.cw.thanks", N_("Thanks, and the next"), portable, cw, "TU 73 {MYCALL} POTA", false, true, false),
         s("portable.rtty.thanks", N_("Thanks, and the next"), portable, rtty, "TU 73 {CALL} DE {MYCALL} POTA K", false, true, false),
         s("portable.psk.thanks", N_("Thanks, and the next"), portable, psk, "tu 73 {CALL} de {MYCALL} pota k", false, true, false),
-        s("portable.phone.thanks", N_("Thanks, and the next"), portable, phone, N_("Thanks, {CALL}, 73. This is {MYCALL}, Parks on the Air. QRZ?"), false,
-          true, true),
+        s("portable.phone.thanks", N_("Thanks, and the next"), portable, phone,
+          N_("Thanks, {CALL}, 73. This is {MYCALL}, Parks on the Air. QRZ?"), false, true, true),
 
-        // ── Contests: only the exchange the contest asks for; your call in every QSO; a short TU ──
+        // Contests: only the exchange the contest asks for; your call in every QSO; a short TU.
         s("contest.cw.cq", N_("Call CQ in the contest"), contest, cw, "CQ TEST {MYCALL} {MYCALL}", true, true, false),
         s("contest.rtty.cq", N_("Call CQ in the contest"), contest, rtty, "CQ TEST DE {MYCALL} {MYCALL} CQ K", true, true, false),
         s("contest.psk.cq", N_("Call CQ in the contest"), contest, psk, "cq test de {MYCALL} {MYCALL} cq k", true, true, false),
-        s("contest.phone.cq", N_("Call CQ in the contest"), contest, phone, N_("CQ contest, CQ contest, this is {MYCALL_PHONETIC}, contest."), true, true,
-          true),
+        s("contest.phone.cq", N_("Call CQ in the contest"), contest, phone,
+          N_("CQ contest, CQ contest, this is {MYCALL_PHONETIC}, contest."), true, true, true),
         s("contest.cw.exchange", N_("The exchange"), contest, cw, "{CALL} {EXCH}", false, true, false),
         s("contest.rtty.exchange", N_("The exchange"), contest, rtty, "{CALL} {EXCH_TWICE} {CALL} K", false, true, false),
         s("contest.psk.exchange", N_("The exchange"), contest, psk, "{CALL} {EXCH_TWICE} {CALL} k", false, true, false),
@@ -265,8 +280,6 @@ const std::vector<Script> &builtIns() {
         s("contest.rtty.tu", N_("Thanks, and your call"), contest, rtty, "QSL TU QRZ TEST {MYCALL} K", false, true, false),
         s("contest.psk.tu", N_("Thanks, and your call"), contest, psk, "qsl tu qrz test {MYCALL} k", false, true, false),
         s("contest.phone.tu", N_("Thanks, and your call"), contest, phone, N_("Thank you. {MYCALL_PHONETIC}, contest."), false, true, true),
-
-        // ── JS8Call ──
     };
     return all;
 }
@@ -276,6 +289,8 @@ const Script *findBuiltIn(std::string_view id) {
         if (s.id == id) return &s;
     return nullptr;
 }
+
+// MARK: - The scripts file
 
 std::vector<Script> load(std::string_view fileText) {
     // The file's records by script id.
@@ -381,12 +396,51 @@ std::string newId(const std::vector<Script> &scripts) {
     }
 }
 
+// MARK: - The scripts that show, as steps
+
 std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned styleBit, ModeGroup group, bool before) {
     std::vector<const Script *> out;
     for (const Script &s : scripts)
         if (s.shown && (s.styles & styleBit) && (s.modes & modeBit(group)) && s.before == before) out.push_back(&s);
+    if (styleBit == aids::kPortable && !before)  // a quick exchange, then what it leaves out: your station, your weather
+        std::stable_partition(out.begin(), out.end(), [](const Script *s) { return s->styles == aids::kPortable; });
     return out;
 }
+
+void Steps::set(const std::vector<std::string> &ids, const std::string &exchange) {
+    ids_ = ids;
+    if (exchange != exchange_) {
+        exchange_ = exchange;
+        copied_.clear();
+        at_ = 0;
+    } else {
+        for (size_t i = 0; i < ids_.size(); ++i)
+            if (ids_[i] == open_) at_ = i;
+        at_ = ids_.empty() ? 0 : std::min(at_, ids_.size() - 1);
+    }
+    open_ = ids_.empty() ? std::string() : ids_[at_];
+}
+
+size_t Steps::open() const { return at_; }
+
+void Steps::choose(size_t step) {
+    if (step < ids_.size()) at_ = step, open_ = ids_[step];
+}
+
+void Steps::copy(size_t step) {
+    if (step >= ids_.size()) return;
+    copied_.insert(ids_[step]);
+    choose(std::min(step + 1, ids_.size() - 1));
+}
+
+std::vector<size_t> Steps::shown(size_t most) const {
+    const size_t n = std::min(most, ids_.size()), first = std::min(at_, ids_.size() - n);
+    std::vector<size_t> out(n);
+    std::iota(out.begin(), out.end(), first);
+    return out;
+}
+
+// MARK: - Variables
 
 const std::vector<Variable> &variables() {
     static const std::vector<Variable> all = {
@@ -430,7 +484,9 @@ std::string fill(std::string_view text, const Values &values, std::vector<std::s
         if (text[i] == '{') {
             size_t close = text.find('}', i + 1);
             std::string_view name = close == std::string_view::npos ? std::string_view() : text.substr(i + 1, close - i - 1);
-            bool word = !name.empty() && std::all_of(name.begin(), name.end(), [](char c) { return std::isupper((unsigned char)c) || std::isdigit((unsigned char)c) || c == '_'; });
+            bool word = !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+                return std::isupper((unsigned char)c) || std::isdigit((unsigned char)c) || c == '_';
+            });
             if (word) {
                 auto it = values.find(std::string(name));
                 if (it != values.end() && !it->second.empty()) {
@@ -447,6 +503,8 @@ std::string fill(std::string_view text, const Values &values, std::vector<std::s
     }
     return out;
 }
+
+// MARK: - The phonetic alphabet
 
 std::string phonetic(std::string_view call) {
     static const char *const kLetters[26] = {"Alfa",  "Bravo",  "Charlie", "Delta",   "Echo",   "Foxtrot", "Golf",   "Hotel",   "India",

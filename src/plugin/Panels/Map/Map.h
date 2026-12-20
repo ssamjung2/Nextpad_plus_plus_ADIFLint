@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map: the log on a world map, offline (Natural Earth's land, adif_world.h), with Live's spots on it. What the rest
+// of the plugin asks of it: open and close it, its commands, the log changed or logged to, reference data downloaded, and what New
+// QSO and Operating Aids read of its spots and opportunities. Its parts are in Panels/Map (MapInternal.h).
+//
+// Hosting:    its own window, or a frame in the Operating Console, through its host (windowing::makeHost).
+// Threading:  the main thread; the calls that read its spots check it in Debug builds (ADIF_ASSERT_MAIN).
+// See:        docs/USER_GUIDE.md, "Interactive Map".
+#pragma once
+
+#ifdef __OBJC__
+#import <Cocoa/Cocoa.h>
+#endif
+
+#import "Services/Opportunities.h"
+
+#include <array>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace map {
+
+/// Map & Explorer..., and the panel table's open: the Map made from its parts the first time, then shown, the log read again, the
+/// spots fetched while it shows.
+void cmdMap();
+/// Live Map...: the Map showing who is on the air now (Live, unless DX Chase or POTA, which are Live already).
+void cmdLiveMap();
+/// Whether the Map is open: its window, or its frame in the Operating Console (false until it is first made).
+bool mapShown();
+/// The Map closed, while it shows: its window, or its frame in the console.
+void closeMap();
+#ifdef __OBJC__
+/// Its commands added to a menu (MapCommands.mm; the panel table's `commands`): the plugin's menu's (`inFrame` false: what its keys
+/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows.
+void addCommands(NSMenu *menu, bool inFrame);
+#endif
+// Chasing (docs/OPERATING_STYLES_PLAN.md): the spots ranked as opportunities (adif_chase.h).
+/// Next Opportunity: the one after the spot chosen (the best when none is; `step` -1 the one before), chosen on the map; false
+/// when there is none.
+bool nextOpportunity(int step);
+/// A QSO logged in New QSO: in the Chasing style, with the station spotted, the next opportunity (the station logged isn't one once
+/// the log has it).
+void qsoLogged(const std::string &call);
+/// What Operating Aids say in the Chasing style for New QSO's call (empty: the next opportunity).
+std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode);
+/// The newest spot of a call on the map, in short: its first rows of the spot's information (what to tune, why it's worth having,
+/// its park, how fresh), `most` of them at most, as label and value; none when it isn't spotted.
+std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &call, size_t most);
+/// Where the newest spot of a call places it (and its grid, "" when the spot gives none); false when it isn't spotted, or is placed
+/// only at its country.
+bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string *grid);
+/// Your station's grid as the Map has it: Your Station's, else the log's most used MY_GRIDSQUARE ("" none).
+std::string stationHome();
+/// Start Logging: the Map, once it is open, as an operating map: Live, all spots of the last five minutes, plain DX (no POTA parks
+/// or activators at them: the toolbar's program menu brings them back), at 2.5× about the Home View you set, else about where the
+/// map is (your station when that can't be told yet).
+void showForLogging();
+/// The log changed or another became active: read again, while the Map shows.
+void documentChanged();
+/// IOTA's group list was downloaded (Settings): its layer drawn again.
+void iotaGroupsChanged();
+/// POTA's park list was downloaded (Settings): the parks drawn again, the park filter and the contact in hand follow.
+void parkListChanged();
+/// The longitudes and latitudes the Map shows (west, south, east, north), when it is open and not showing the whole world:
+/// Settings → Reference Data → Offline map regions' "the area shown on the Map".
+bool shownArea(std::array<double, 4> *box);
+/// Map Detail regions were downloaded or removed: drawn again.
+void detailChanged();
+/// Where a spot's Use in New QSO sends its fields (New QSO, set up by ADIFLint.mm).
+void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields));
+/// The Map's own list hidden (true) while the Log Table shows the same records beside it in the console, shown again after (the
+/// layout's choice of showing it stays as it was).
+void setListSuppressed(bool on);
+/// The panes as the console's arrangement has them now (one of your layouts chosen).
+void applyPanes();
+/// The QSO with this record number shown on the Map, when it is open (after New QSO logs it): listed in Selected, its square
+/// chosen; chosen again when the log's own check after the write finds the same log.
+void showRecord(int record);
+
+}  // namespace map

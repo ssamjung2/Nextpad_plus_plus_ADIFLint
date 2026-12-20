@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The country data: see adif_country.h. Its parts: an alias and its overrides, cty.csv read, a callsign looked up, and its
+// ADIF fields.
 #include "adif_country.h"
 #include "adif_i18n.h"
 

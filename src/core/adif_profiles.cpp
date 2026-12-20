@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Station profiles and activations: see adif_profiles.h. Its parts: a profile's fields, facts and links; a field as typed and
+// a profile's name; the profiles file read and written; and an activation's references, fields and file name.
 #include "adif_profiles.h"
 #include "adif_i18n.h"
 
@@ -25,7 +30,7 @@ std::string trimmed(std::string_view s) {
     return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
 }
 
-// "US-7929, US-1234" or "US-7929 US-1234": the items, trimmed.
+// "US-7929, US-1234" or "US-7929 US-1234": the items, split at commas, semicolons and white space.
 std::vector<std::string> items(std::string_view s) {
     std::vector<std::string> out;
     std::string cur;

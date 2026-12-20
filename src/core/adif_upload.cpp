@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Uploading a log to online services: see adif_upload.h. Its parts: helpers, the services and their status fields, records
+// and files, forms, QRZ Logbook, eQSL, downloads, TQSL's exit codes, HRDLog.net, HamQTH, World Radio League, the status
+// fields written, and multipart bodies.
 #include "adif_upload.h"
 #include "adif_i18n.h"
 
@@ -13,6 +19,9 @@ namespace adif {
 using i18n::tr;
 using i18n::trf;
 using i18n::trp;
+
+// MARK: - Helpers
+
 namespace {
 
 std::string upper(std::string_view s) {
@@ -57,6 +66,8 @@ std::string headerSafe(std::string_view s) {
 }
 
 }  // namespace
+
+// MARK: - Services and their status fields
 
 UploadFields uploadFields(UploadService s) {
     switch (s) {
@@ -125,6 +136,8 @@ std::vector<UploadItem> uploadItems(std::string_view text, const DocModel &m, Up
     return out;
 }
 
+// MARK: - Records and files
+
 std::string recordAdi(std::string_view text, const DocModel &m, int group) {
     if (group < 0 || (size_t)group >= m.groups.size()) return "";
     const ModelGroup &g = m.groups[(size_t)group];
@@ -151,6 +164,8 @@ std::string uploadFile(std::string_view text, const DocModel &m, const std::vect
     for (int gi : groups) out += recordAdi(text, m, gi) + "\n";
     return out;
 }
+
+// MARK: - Forms
 
 std::string formEncode(std::string_view s) {
     static const char kHex[] = "0123456789ABCDEF";
@@ -182,6 +197,8 @@ std::string formDecode(std::string_view s) {
     return o;
 }
 
+// MARK: - QRZ Logbook
+
 std::string qrzInsertBody(std::string_view key, std::string_view adi, bool replace) {
     return "KEY=" + formEncode(key) + "&ACTION=INSERT&ADIF=" + formEncode(adi) + (replace ? "&OPTION=REPLACE" : "");
 }
@@ -210,6 +227,8 @@ QrzReply parseQrzReply(std::string_view body) {
     }
     return r;
 }
+
+// MARK: - eQSL
 
 EqslReply parseEqslReply(std::string_view html) {
     EqslReply r;
@@ -250,6 +269,8 @@ EqslReply parseEqslReply(std::string_view html) {
     }
     return r;
 }
+
+// MARK: - Downloads from QRZ Logbook and eQSL
 
 std::string htmlDecode(std::string_view s) {
     std::string out;
@@ -335,6 +356,8 @@ std::string eqslInboxLink(std::string_view html, std::string *error) {
     return "";
 }
 
+// MARK: - TQSL's exit codes
+
 std::string tqslExitMeaning(int code) {
     switch (code) {
         case 0: return tr("all QSOs were signed and uploaded");
@@ -357,6 +380,8 @@ std::string tqslExitMeaning(int code) {
         default: return trf("TQSL exit code {code}", {{"code", std::to_string(code)}});
     }
 }
+
+// MARK: - HRDLog.net
 
 std::string hrdlogBody(std::string_view callsign, std::string_view code, std::string_view app, std::string_view adi, std::string_view key) {
     std::string out = "Callsign=" + formEncode(callsign) + "&Code=" + formEncode(code) + "&App=" + formEncode(app);
@@ -428,6 +453,8 @@ HrdlogReply parseHrdlogReply(std::string_view xml) {
     return r;
 }
 
+// MARK: - HamQTH
+
 std::string jsonQuote(std::string_view s) {
     static const char kHex[] = "0123456789abcdef";
     std::string out = "\"";
@@ -483,6 +510,8 @@ std::string hamqthQsoJson(std::string_view text, const DocModel &m, int group, b
     return out + "}";
 }
 
+// MARK: - World Radio League
+
 bool wrlImportFinished(std::string_view status) {
     for (const char *s : {"complete", "complete_with_errors", "failed", "rejected", "expired", "cancelled"})
         if (status == s) return true;
@@ -505,9 +534,11 @@ std::string wrlImportSummary(const WrlImport &imp) {
         // The codes the Import schema lists for a rejected file.
         std::string why = e == "FILE_TOO_LARGE"           ? tr("the file is over 10 MB")
                           : e == "NO_RECORDS"             ? tr("it found no records in the file")
-                          : e == "EXCEEDS_DAILY_LIMIT"    ? tr("the file holds more QSOs than your whole daily import allowance: send fewer at a time")
+                          : e == "EXCEEDS_DAILY_LIMIT"
+                              ? tr("the file holds more QSOs than your whole daily import allowance: send fewer at a time")
                           : e == "IMPORT_QUOTA_EXHAUSTED" ? tr("today's import allowance is used up: upload again after 00:00 UTC")
-                          : e == "KEY_REVOKED"            ? tr("the API key was revoked: make a new one in World Radio League and save it in Settings")
+                          : e == "KEY_REVOKED"
+                              ? tr("the API key was revoked: make a new one in World Radio League and save it in Settings")
                           : e == "LOGBOOK_DELETED"        ? tr("the logbook was deleted before the file was imported")
                           : e == "INTERNAL"               ? tr("it could not read the file after several tries")
                           : e.empty()                     ? tr("no reason given")
@@ -519,12 +550,12 @@ std::string wrlImportSummary(const WrlImport &imp) {
                                      : trf("The import failed ({why}).", {{"why", e.empty() ? tr("no reason given") : e}});
     if (s == "expired") return tr("The import expired: World Radio League got no file within two hours.");
     if (s == "cancelled") return tr("The import was cancelled in World Radio League.");
-    if (s == "awaiting_upload") return tr("World Radio League is waiting for the file...");
-    if (s == "uploaded") return tr("World Radio League has the file and is checking it...");
-    if (s == "queued") return tr("World Radio League has queued the import...");
+    if (s == "awaiting_upload") return tr("World Radio League is waiting for the file…");
+    if (s == "uploaded") return tr("World Radio League has the file and is checking it…");
+    if (s == "queued") return tr("World Radio League has queued the import…");
     if (s == "processing")
-        return imp.progress >= 0 ? trf("World Radio League is importing ({percent} done)...", {{"percent", std::to_string((int)imp.progress) + "%"}})
-                                 : tr("World Radio League is importing...");
+        return imp.progress >= 0 ? trf("World Radio League is importing ({percent} done)…", {{"percent", std::to_string((int)imp.progress) + "%"}})
+                                 : tr("World Radio League is importing…");
     return trf("World Radio League: {status}", {{"status", s}});
 }
 
@@ -570,12 +601,17 @@ std::string wrlErrorText(int httpStatus, std::string_view code, std::string_view
     return out;
 }
 
+// MARK: - Status fields written
+
 std::vector<TextEdit> markUploaded(std::string_view text, const DocModel &m, const std::vector<int> &groups, UploadService s,
                                    std::string_view today, LengthUnit unit, bool utf8) {
     UploadFields f = uploadFields(s);
     std::vector<PlannedChange> changes;
+    std::vector<int> seen;  // a record named twice is marked once: its fields added twice would make it invalid
     for (int gi : groups) {
         if (gi < 0 || (size_t)gi >= m.groups.size() || m.groups[(size_t)gi].header) continue;
+        if (std::find(seen.begin(), seen.end(), gi) != seen.end()) continue;
+        seen.push_back(gi);
         const ModelGroup &g = m.groups[(size_t)gi];
         for (const auto &want : {std::make_pair(f.status, std::string("Y")), std::make_pair(f.date, std::string(today))}) {
             PlannedChange c;
@@ -648,6 +684,8 @@ std::vector<TextEdit> mergeEdits(std::vector<TextEdit> edits, const std::vector<
                      [](const TextEdit &a, const TextEdit &b) { return a.start != b.start ? a.start < b.start : a.end < b.end; });
     return edits;
 }
+
+// MARK: - Multipart bodies
 
 std::string multipartBody(const std::vector<MultipartPart> &parts, std::string_view boundary) {
     std::string out;

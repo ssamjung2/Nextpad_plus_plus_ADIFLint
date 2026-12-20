@@ -1,0 +1,730 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's internal header: the window's state (`mw`) and what the Map's parts share, each part's calls under the file
+// that defines them. Not for outside Panels/Map: the rest of the plugin uses Map.h.
+//
+// Threading:  the main thread, as AppKit and the window's state are.
+#pragma once
+
+#import "Panels/Map/Map.h"
+#import "Foundation/PluginHost.h"
+#import "Services/MapDisplay.h"
+#import "Services/Lookup.h"
+#import "Panels/Map/MapView.h"
+#import "Panels/Map/MapLayerTable.h"
+#import "Windowing/Panels.h"
+#import "Windowing/Console.h"
+#import "Windowing/PanelHost.h"
+#import "UI/Cards.h"
+#import "UI/Controls.h"
+#include "adif_styles.h"
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+/// A row of the list under the map (the QSOs chosen; the contacts, parks or spots in view): what it is on the map, where, its
+/// colour; its texts come from the list's `text`, by column. A click chooses it on the map, a double-click opens it (zooms to it,
+/// or goes to the QSO).
+struct ADIFViewRow {
+    ADIFMapHit hit;                 ///< what choosing it chooses on the map (None: nothing)
+    size_t item = 0;                ///< into the list's data: a QSO, a park, a spot
+    double lat = 0, lon = 0;        ///< where it is
+    double km = -1, bearing = 0;    ///< from where the list measures; km < 0: not placed
+    double span = 0.03;             ///< how far round it a double-click shows (degrees)
+    NSColor *color = nil;           ///< its mark's colour (a dot, or POTA's tree); nil: no dot
+    bool tree = false;              ///< its mark POTA's tree (a POTA activator's spot), else a dot
+    bool rough = false;             ///< placed at its country's centre: its distance only roughly
+};
+
+/// The list's table source and delegate (`mw.listRows`): the rows of the page shown, their cells, and what a row chosen or opened,
+/// a sort or a column moved does; also the delegate of the window's menus that fill as they open (`fillMenu`).
+@interface ADIFViewList : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate>
+@property(nonatomic) std::vector<ADIFViewRow> rows;  ///< the page shown
+@property(nonatomic) std::map<std::string, int> styles;  ///< a column's: 0 text, 1 digits, 2 digits on the right
+@property(nonatomic) BOOL quiet;     ///< the map chose the row: don't tell it back
+@property(nonatomic) BOOL building;  ///< the columns are being set: their moves and sizes aren't the user's
+/// A row's text in a column, by the column's identifier (the "mark" column is the row's dot or tree, drawn by the list).
+@property(nonatomic, copy) NSString * (^text)(const ADIFViewRow &row, const std::string &column);
+/// A row selected by the person (not while `quiet`): it is chosen on the map.
+@property(nonatomic, copy) void (^onChoose)(const ADIFViewRow &row);
+/// A row double-clicked (else the one selected): it is opened.
+@property(nonatomic, copy) void (^onOpen)(const ADIFViewRow &row);
+/// A column's title clicked to sort (not while `building`).
+@property(nonatomic, copy) void (^onSort)(void);
+/// A column moved or resized by the person (not while `building`).
+@property(nonatomic, copy) void (^onColumnsChanged)(void);
+/// Fills a menu the list is the delegate of, as it opens: a row's, the bell's, Home's, Find's results, a Quick View's, the operating
+/// styles' menu, a layer's, else the columns' (the table header's and the Columns button's).
+@property(nonatomic, copy) void (^fillMenu)(NSMenu *menu);
+@end
+
+/// The floating controls' view on the map (`map.nav`: the zoom buttons, Home, Fit Log, World): translucent and rounded, with a
+/// hairline edge, light or dark as the map is so that its controls read against it. Clicks, scrolls and pinches on it stay on
+/// it, off the map.
+@interface ADIFFloatingControlsView : NSView
+@end
+
+/// A row of the Quick Views at the top of the Map's sidebar (a symbol, its name, how many of it there are); one is chosen at a time.
+struct ADIFQuickRow {
+    std::string title, count, tip;  ///< its name, how many there are (as text) and its tooltip
+    NSString *symbol = nil;         ///< its SF Symbol
+    unsigned colour = 0;  ///< the symbol's tint as 0xRRGGBB; 0: the secondary label colour
+};
+
+/// The Quick Views' table source and delegate (`mw.quickRows`).
+@interface ADIFQuickViews : NSObject <NSTableViewDataSource, NSTableViewDelegate>
+@property(nonatomic) std::vector<ADIFQuickRow> rows;  ///< the workflow's Quick Views, then the person's own
+@property(nonatomic, copy) void (^onChoose)(NSInteger row);  ///< a row chosen (not while `filling`)
+@property(nonatomic) BOOL filling;  ///< the rows are being set: a selection then is not a choice
+@end
+
+/// Completions for a token field: the candidates that start with what was typed, then those that contain it (case and diacritics
+/// ignored), 40 at most.
+@interface ADIFTokenCompleter : NSObject <NSTokenFieldDelegate>
+@property(nonatomic, copy) NSArray<NSString *> *candidates;  ///< what it completes from
+@end
+
+namespace map {
+
+/// What the list under the map lists (`mapListKind`): the QSOs chosen, the contacts, parks or spots in view, every QSO shown
+/// newest first, Check Log's issues, the DXCC entities.
+enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
+/// How many kinds the list has.
+const int kListKinds = 7;
+static_assert(kListKinds - 1 == settings::mapListKind.spec.high, "mapListKind's range (adif_settings.h)");
+
+/// A problem Check Log finds in one of the QSOs the map shows (the list's Issues).
+struct ADIFIssue {
+    size_t qso = 0;     ///< into MapData::qsos
+    bool error = true;  ///< else a warning
+    std::string field, message;  ///< the field it is in, and what Check Log says
+    size_t start = 0;   ///< where it is in the log (bytes)
+};
+
+/// A station on your watch list, spotted (the bell lists them).
+struct ADIFWatchedSpot {
+    std::string call, band, khz, mode, what;  ///< what: on the list for (adif::watchedFor)
+    long long epoch = 0;                      ///< when it was spotted (Unix seconds)
+};
+
+/// The Map's window and its parts: the controls each part makes and the others reach, and what the window keeps while the plugin
+/// runs. One, `mw`, made empty; its parts are set as the window is made (cmdMap), so each is nil until the Map is first opened.
+struct MapWindowState {
+    /// Its content's host, which shows, hides and asks; set as the window is made, so none until the Map is made. Its window (the
+    /// host's, windowing::makeHost's) shows only while the console doesn't hold its content.
+    ADIFPanelHost *host = nil;
+    ADIFMapView *view = nil;    ///< the map view (MapView.h)
+    NSButton *show[kLayerCount] = {}, *overlay[kLayerCount] = {}, *labels[kLayerCount] = {};  ///< the layers' boxes (no Show for cities)
+    NSButton *contacts = nil, *lines = nil, *mine = nil;  ///< the sidebar's Contacts: the QSO markers, the lines to them, home station
+    NSPopUpButton *programs = nil, *projection = nil, *colorBy = nil;  ///< Other programs' pull-down; the projection; Colour by
+    NSPopUpButton *band = nil, *mode = nil, *dates = nil, *confirmed = nil;  ///< the filter bar's QSO filters
+    NSTextField *status = nil, *zoomLabel = nil;  ///< the selected panel's description; the zoom between the floating controls' buttons
+    NSTextField *situation = nil;  ///< the status bar's right side: the log and the spots, for the operator
+    NSTextField *slots = nil;      ///< the contact's DXCC entity's band slots, under its description
+    NSTextField *contactTitle = nil;  ///< what the Selected card is about, in bold, over its description
+    NSTextField *today = nil, *air = nil, *wantedLabel = nil;  ///< Situation's: today's QSOs; the busiest bands and the sun; wanted now
+    NSStackView *wanted = nil;     ///< the spots most wanted, as links
+    NSView *statHost = nil;        ///< the log at a glance (a table made afresh each time): a row a layer, worked and confirmed
+    ADIFMapHit chosenHit;          ///< what was clicked last (the Selected card shows it when the pointer is on nothing)
+    NSSplitView *bodySplit = nil, *middleSplit = nil;  ///< sidebar | map and list | selected; the map over the list (their controllers')
+    bool splitsRestored = false;  ///< the dividers put where they were left (once, at the first show): their moves are kept from then on
+    // The workflows (History: the log; Live: the spots), the sidebar with its Quick Views and
+    // sections, the selected panel, the zoom buttons on the map, and the footer.
+    NSSegmentedControl *workflow = nil;  ///< the toolbar's workflows: History, Live, DX Chase, POTA
+    NSSegmentedControl *operatingStyleBar = nil;  ///< the toolbar's styles: Social, Chasing, Contest, Portable (operatingStyle)
+    NSPopUpButton *operatingStyleMenu = nil;      ///< beside them: No Style, Reset, Save, Info..., Arrange Panels
+    NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;  ///< the panes; the floating controls; Spots' card
+    NSButton *paneToggle[3] = {};  ///< the sidebar, the list, the selected panel
+    bool focusRestore[3] = {};      ///< the panes Focus Map hid, to show again
+    NSMutableDictionary<NSString *, ADIFCard *> *sectionCards = nil;  ///< the cards of the sidebar and the selected panel, by name
+    // The Layers section's groups (areas, programs, places, contacts, sun), each closed on its
+    // own: its grid rows or views, and its triangle.
+    NSMutableDictionary<NSString *, ADIFCard *> *layerGroupCards = nil;  ///< the Layers sub-cards
+    NSButton *otherBox = nil;              ///< Other programs' row: any of them shown
+    NSSegmentedControl *paletteBar = nil;  ///< the Map section's palettes, one click each
+    NSTableView *quickTable = nil;         ///< the Quick Views' table
+    ADIFQuickViews *quickRows = nil;       ///< its source and delegate
+    NSLayoutConstraint *quickHeight = nil;  ///< its height, as its rows need
+    NSMenu *viewsMenu = nil;          ///< a Quick View's own (right-click): remove one of yours
+    NSPopover *saveViewPopover = nil;  ///< Save View...: its name
+    NSTextField *saveViewName = nil;   ///< the name typed there
+    NSTextField *hover = nil, *summaryLabel = nil;  ///< the status bar's: what is under the pointer; the log and its QSOs
+    NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; in Live a dot of the feeds' health, clicked their state
+    NSPopUpButton *continentPopup = nil;  ///< the toolbar's continent (one of More Filters' continents)
+    NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< Live's: how new the spots, from which source (as Sources and Filters)
+    NSPopUpButton *dxccBar = nil, *potaBar = nil;          ///< Live's: which DXCC needs (the Quick View), which program
+    NSButton *synced = nil;  ///< the status bar's last confirmations download; a click opens Uploads & Confirmations
+    NSStackView *chips = nil;             ///< the filters on that the toolbar doesn't show, each a tag that removes it
+    NSButton *centerButton = nil;         ///< the selected panel's Center
+    NSButton *greyLineBox = nil, *dayNightBox = nil;  ///< the sidebar's Sun boxes (Map Display has them too)
+    NSButton *auroraBox = nil, *beaconsBox = nil, *heatBox = nil;  ///< the sidebar's propagation layers
+    NSButton *terrainBox = nil;                                     ///< Base map: terrain, and how strong
+    NSPopUpButton *terrainStrength = nil;                           ///< how strong: subtle or strong
+    NSButton *solarTile = nil;     ///< the header's space weather (NOAA SWPC)
+    NSPopover *solarPopover = nil;  ///< its popover
+    NSTimer *beaconTimer = nil;    ///< redraws as the beacons take turns
+    // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
+    // for a spot why it's worth working.
+    NSTextField *chosenBadge = nil, *chosenSubtitle = nil;  ///< what kind of thing is chosen; the line under its name
+    NSGridView *chosenFacts = nil;   ///< its facts, a label and a value a row
+    NSButton *viewQso = nil;         ///< the one QSO chosen, in the log
+    NSView *actions = nil;           ///< Center, View QSO, Watch: laid out again as they show and hide
+    NSView *recentHost = nil;        ///< Live's newest spots, a row each (made afresh)
+    NSView *recentSection = nil;     ///< their caption and View all spots
+    NSView *bandHost = nil, *bandSection = nil;  ///< Band conditions (Live): a table a band (made afresh), its line, its caption
+    NSTextField *bandCaption = nil;               ///< its heading, which says it shows every band while the band filter is on
+    NSView *awardsHost = nil, *awardsSection = nil;  ///< Awards (History): a row an award, made afresh
+    NSTextField *bandLine = nil;    ///< Band conditions' line for the band in focus
+    NSView *whyBox = nil;           ///< a spot's reasons to work it, in a tinted box
+    NSStackView *whyList = nil;     ///< the reasons, a row each
+    NSView *detailsSection = nil;  ///< a spot's Details: who heard it, your QSOs with it, its references, its entity
+    NSTextField *detailsText = nil;  ///< their text
+    NSView *bandBody = nil;  ///< Band conditions' body, opened by a reason's arrow
+    int markedDxcc = 0;      ///< the entity a reason's arrow marked in the list's DXCC (what is chosen on the map stays)
+    ADIFMapHit markedFor;    ///< while this stays chosen
+    int spotLens = 0;          ///< Live's Quick View: which of the spots show
+    size_t lensCounts[9] = {};  ///< how many stations each of Live's views has (kLiveViews)
+    bool applyingView = false;  ///< a Quick View is setting the layers: not a change of the user's own
+    bool viewSetConfirmed = false;  ///< Needs confirmation set the Confirmed menu to Not confirmed (undone to All QSOs)
+    // The watch list: the selected panel's Watch, its editor (the Spots section), and the header's
+    // bell, with the watched stations spotted (those not seen since it was last opened tint it).
+    NSButton *watchButton = nil, *watchEdit = nil, *bell = nil;  ///< the selected panel's Watch; Spots' Watch List...; the bell
+    NSButton *nextButton = nil;  ///< the selected panel's Next Opportunity
+    size_t opportunities = 0;    ///< the spots ranked as opportunities (Chasing)
+    NSMenu *bellMenu = nil;      ///< the bell's menu (fillBellMenu)
+    NSMenu *homeMenu = nil;  ///< the Home button's own: set or forget the Home view
+    NSSearchField *findField = nil;  ///< the header's search: a call, grid square, DXCC entity or park, found on the map
+    NSMenu *findMenu = nil;          ///< what it found, when more than one
+    std::vector<ADIFWatchedSpot> watchedSpots;  ///< newest first, whichever Quick View is chosen
+    std::set<std::string> bellSeen;             ///< "call|band" of those listed when the bell was last opened
+    long long newestSpot = 0;                   ///< the newest spot of all, for whether the feeds went quiet
+    // More Filters: places.
+    NSButton *moreFilters = nil, *clearFilters = nil;  ///< the filter bar's More Filters... and Clear
+    NSPopover *filterPopover = nil;  ///< More Filters' popover, made when first shown
+    NSButton *continent[7] = {}, *parksToo = nil;  ///< its continents; the POTA parks you haven't worked limited too
+    NSTokenField *dxccTokens = nil, *stateTokens = nil, *countyTokens = nil, *potaTokens = nil;  ///< its places, as tokens
+    NSTokenField *spottedTokens = nil, *heardByTokens = nil;  ///< More Filters' Spots: the stations spotted, who heard them
+    NSTextField *cqField = nil, *ituField = nil;  ///< its zones
+    NSTextField *withinField = nil, *withinUnits = nil;  ///< within so far of your station
+    NSPopUpButton *recordsPopup = nil;                   ///< which records: all, without a square, duplicates, with problems
+    NSPopover *datesPopover = nil;                       ///< the dates menu's Custom Range
+    NSDatePicker *dateFrom = nil, *dateTo = nil;         ///< its two days
+    NSPopUpButton *regions = nil;                        ///< its regions' pull-down
+    NSMutableArray *completers = nil;  ///< the token fields' completers (ADIFTokenCompleter), kept here: a field holds its delegate weakly
+    // Spots: the popover of their own filters, Refresh, Use in New QSO, and what tells the Map of new ones.
+    /// Spots' Sources and Filters... and Refresh Spots; the selected panel's New QSO; More Filters' Show who hears.
+    NSButton *spotsButton = nil, *refreshSpotsButton = nil, *useSpot = nil, *spotsOnly = nil;
+    NSTextField *spotsOnlyCall = nil;  ///< the station whose listeners Show who hears shows
+    NSPopover *spotsPopover = nil;     ///< Sources and Filters' popover
+    NSPopUpButton *spotAge = nil, *spotProgram = nil;  ///< its age and program
+    NSButton *spotSource[4] = {};  ///< as kSpotSources
+    NSButton *spotDxOnly = nil;  ///< Only DX: your own country's stations left out
+    NSTextField *spotStatus = nil;  ///< Sources and Filters' status: the stations on the map, then the feeds' state
+    // The list under the map: what it lists (the QSOs chosen; the contacts, parks or spots in
+    // view), from where, sorted how, which page, and what places it.
+    NSView *listPanel = nil;  ///< the list's pane (makeList)
+    NSSegmentedControl *listKind = nil, *listUnits = nil;  ///< what it lists (ListKind); miles or kilometres
+    NSTextField *listTitle = nil, *listHint = nil, *listGrid = nil, *listPageLabel = nil;  ///< its title, hint, grid square, page
+    /// Where it measures from, how many a page, which columns, within how far, and the sort.
+    NSPopUpButton *listFrom = nil, *listPageSize = nil, *listColumnsMenu = nil, *listWithin = nil, *listSortMenu = nil;
+    NSMenu *listRowMenu = nil;  ///< a row's own: New QSO, View QSO, Center, Zoom to It
+    NSStackView *listTop = nil, *listFooter = nil;  ///< the list's bars: what gives way when narrow (fitListBars)
+    NSButton *listBack = nil;  ///< after a click on the map switched the list to Selected: back to what it listed
+    int listBackKind = -1;     ///< what it listed then (ListKind); -1 none
+    NSView *nearestTo = nil;   ///< "Nearest to:" and where it measures from
+    NSSearchField *listSearch = nil;  ///< the list's search: the rows with this in a column
+    NSButton *listPrev = nil, *listNext = nil;  ///< the pages
+    NSTableView *listTable = nil;  ///< the list's table
+    ADIFViewList *listRows = nil;  ///< its source and delegate, and the window's menus' delegate
+    bool listQueued = false;  ///< filled again shortly (queueViewList)
+    bool listAfterGesture = false;  ///< asked for while a gesture was under way: filled once it ends (onViewSettled)
+    int listColumnsFor = -1;          ///< the kind the table's columns are for
+    size_t listPage[kListKinds] = {};  ///< each kind's page
+    std::vector<ADIFIssue> issues;     ///< Check Log's errors and warnings in the QSOs shown
+    bool choosingFromList = false;    ///< a row chose it: the list stays as it is
+    // POTA parks in: the park filter's button (its popover ParkFilter.mm's).
+    NSButton *parkPlacesButton = nil;  ///< the park filter's button (POTA parks in)
+    /// Where a spot's New QSO sends its fields (New QSO's handler, map::setSpotHandler).
+    void (^spotHandler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
+    adif::MapData data;               ///< the log as the filters keep it, for the map (refresh)
+    std::vector<ADIFMapEntity> dxcc;  ///< the DXCC entities of its QSOs, from the country data
+    std::vector<size_t> listed;   ///< the QSOs chosen (the list's Selected): indexes into data.qsos
+    std::string summary, chosen;  ///< the status line when nothing is under the pointer (the log's counts); what was clicked last, described
+    std::string home;             ///< the grid the globe, rings and paths start from
+    intptr_t buffer = 0;          ///< the Nextpad++ buffer whose log the map shows
+    // Operators' names from the callbook New QSO looks calls up in (QRZ.com or HamQTH), by call,
+    // each asked once: "" while asking or when it had none.
+    std::map<std::string, std::string> callbookNames;  ///< by call: the name, "" while asking or none
+    std::set<std::string> callbookAsking;              ///< the calls asked and not answered yet
+    ADIFCallbookClient *callbook = nil;                ///< the callbook asked, made when first needed
+    NSInteger callbookSource = -1;                     ///< the ADIFSource it asks; -1 none
+};
+/// The Map's window and its parts (Map.mm): one for the plugin's life.
+extern MapWindowState mw;
+
+// Its window or its frame, through its host (Map.mm).
+/// The keyboard to a view of its content, in the window its content is in (its own, or the console's); false when refused.
+bool makeFirstResponder(NSResponder *responder);
+/// Said by VoiceOver at high priority, posted with the window its content is in (its own window, or the console's).
+void announce(NSString *said);
+
+/// A sidebar card's control asked for (its popover): the sidebar shown and the card open; Spots' card is Live's.
+void revealSection(NSString *name);
+/// The operating styles' segments (the one chosen selected, a dot after its name once its settings were changed) and their menu:
+/// No Style, Reset, Save, Info..., Arrange Panels.
+void fillOperatingStyleBar();
+/// Live's Band conditions, from the spots on every band (as the Spots filters keep them): a row a band, and a line for the band in
+/// focus (the band filter's, else the chosen spot's, else the one most heard near you).
+void fillBandConditions();
+/// To the other workflow (0 History, 1 Live, 2 DX Chase, 3 POTA): this one's settings kept, the other's back.
+void switchWorkflow(int to);
+/// The workflow in force: 0 History, 1 Live, 2 DX Chase, 3 POTA (`mapWorkflow`).
+int workflow();
+/// Whether the Map shows the spots: Live, DX Chase or POTA.
+bool live();
+/// The Quick View chosen; -1 when the layers were changed since (History).
+int quickView();
+/// The workflow's Quick Views, with their counts, the chosen one selected.
+void fillQuickViews();
+/// `text` in the status bar's middle: what is under the pointer (it is its tooltip too).
+void showHover(const std::string &text);
+/// The footer (`map.footer`), made once with the window: what the map shows (`mw.scopeLabel`; in Live the feeds' health, a click
+/// for Sources and Filters) and what is under the pointer (`mw.hover`, how to use the map at first).
+NSView *makeFooter();
+/// Whether a spotted station belongs in one of Live's views (`lens`, kLiveViews; `watched`: on your watch list).
+bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
+/// History's Needs confirmation sets the Confirmed menu to Not confirmed; another view, or Live, sets it to All QSOs, but only
+/// where Needs confirmation set it (`viewSetConfirmed`).
+void applyViewFilters();
+/// History's Quick View for a layer (its row), -1 when none.
+int historyViewOf(int layer);
+/// The watch list (`mapWatch`): calls, references and DXCC entities, as tokens.
+std::vector<std::string> watchList();
+/// What Watch watches for what is chosen: a spotted station's or a contact's call, a park's or an IOTA group's reference, a DXCC
+/// entity; "" for anything else (a place with several stations).
+std::string watchTokenFor(const ADIFMapHit &h);
+/// Whether `token` is on the watch list ("" never is).
+bool onWatchList(const std::string &token);
+/// `token` put on the watch list, or taken off it; saved ("" does nothing).
+void toggleWatch(const std::string &token);
+/// The selected panel's Watch, as whether what is chosen is on the list.
+void showWatchButton(const ADIFMapHit &h);
+/// The watch list's editor, beside `anchor` (Watch List... in Spots, or the bell).
+void showWatchList(NSView *anchor);
+/// The header's bell: how many stations on your watch list are spotted; orange when one came since it was last opened, or when
+/// the feeds have sent nothing for 15 minutes.
+void fillBell();
+/// The bell's menu: the watched stations spotted (each chooses its spot, in Live), whether the feeds have gone quiet, and the watch
+/// list's editor.
+void fillBellMenu(NSMenu *menu);
+/// Home's menu: Set Home View to This (`mapHomeView`), and Forget Home View.
+void fillHomeMenu(NSMenu *menu);
+/// A Quick View's own menu (right-click): one of yours can be removed.
+void fillViewsMenu(NSMenu *menu);
+/// The status bar's last download: when confirmations were last downloaded (the latest of the services).
+void fillSynced();
+/// Live's DXCC and POTA menus in the filter bar, as the Quick View and the spots' program are.
+void fillDxccPotaBars();
+/// A layer's own menu (right-click its name; the menu titled "layer:<ident>"): its boxes; Only This Layer; how strongly worked areas
+/// are shaded.
+void fillLayerMenu(NSMenu *menu);
+/// A key while the Map has the keyboard (its window's, or the console's routing): its command from the Map's table run, or ⌘F as
+/// Find on Map. True when the key is one of the Map's, even if its command can't run now (it beeps).
+bool mapShortcut(NSEvent *e);
+// The Map's commands (MapCommands.mm) where another menu offers them: the toolbar's More and its items' menu forms.
+/// An item that runs the command `command` (map.command.<name>), titled, ticked and enabled as the menu bar's is when its menu opens
+/// (and as `refreshCommandItems` says), with its own identifier `ident`.
+NSMenuItem *commandItem(NSString *command, NSString *ident);
+/// The command items of `menu` titled in the language chosen and ticked as the Map is now, as when the menu opens (for a harness
+/// that opens no menu, and for a menu filled before it opens).
+void refreshCommandItems(NSMenu *menu);
+/// The workflows, as the toolbar's control names them; the one in force is ticked when the menu opens.
+void fillWorkflows(NSMenu *menu);
+/// The operating styles, then No style; the one in force is ticked when the menu opens.
+void fillStyles(NSMenu *menu);
+/// The list's next (`by` 1) or previous (-1) row, the first when none is, chosen on the map as a click on it would; false when the
+/// list is hidden or empty.
+bool stepList(int by);
+/// The spot chosen on the map sent to New QSO (its call, frequency, band, mode and reference), said in the status line.
+void useSelectedSpot();
+/// Chasing's opportunities among the spots: each one's score, reasons and place in the order.
+void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now);
+/// The map centred on what was chosen, at the zoom it has.
+void centerChosen();
+/// The operating style chosen (`mapOperatingStyle`); none when no style is.
+std::optional<adif::styles::OperatingStyle> operatingStyle();
+/// A layer's box changed (`which`: 0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where
+/// Show is Worked.
+void layerChanged(MapLayerId id, int which);
+/// Which spots a Quick View shows (Live): its own, or the one your view was saved with.
+int lensOfView(int view);
+/// The QSOs of what was chosen, for the list's Selected; shown there when a click on the map chose them (`kind`), unless the list
+/// shows that kind of thing already.
+void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHit::None);
+/// The list switched to `kind` (ListKind), kept (`mapListKind`) and filled.
+void showListKind(int kind);
+/// A Quick View chosen. Live: only those spots. History: the layer's worked areas among all of it, named, the other layers' worked
+/// shading off; All QSOs: squares, countries and parks as at first.
+void chooseQuickView(NSInteger row);
+/// The list's DXCC with an entity's row in sight and marked (what is chosen on the map stays); the list shown if hidden.
+void showDxccRow(int dxcc);
+/// Band conditions open and in sight, while Live shows them.
+void revealBands();
+/// A pane (0 the sidebar, 1 the list, 2 the selected panel) shown or hidden by the person or by what the Map follows; it slides
+/// while the Map is on screen and Reduce Motion is off.
+void showPane(int pane, bool on);
+/// Find's results, as a menu: each chooses its thing on the map.
+void fillFindMenu(NSMenu *menu);
+/// The Home view: the one you set (`mapHomeView`: lon, lat, zoom), else your station in the middle at the zoom the map has.
+void goHomeView();
+
+// Map.mm
+/// Whether the system's Increase contrast (Accessibility) is on.
+bool moreContrast();
+/// Faint text, as faint as Increase contrast allows: the theme's fainter, else faint.
+NSColor *faintInk();
+/// The programs (IOTA, SOTA...) hidden on the map (`mapHiddenPrograms`); IOTA alone until you choose (callbooks fill IOTA in for
+/// every island station).
+std::set<std::string> hiddenPrograms();
+/// The programs hidden, kept (and that you chose, `mapHiddenProgramsSet`).
+void saveHidden(const std::set<std::string> &hidden);
+using mapview::MapLayerSpec;  // the sidebar's layers (MapLayerTable.h)
+using mapview::mapLayers;
+using mapview::mapLayer;
+using mapview::LayerBoxes;
+using mapview::LayerCard;
+using mapdisplay::spottersFallback;
+using mapdisplay::kPaletteTitles;
+/// The look as the settings keep it (the Night palette while Night Mode is on), for the map view.
+ADIFMapLook savedLook();
+/// `text` in the status bar's middle, translated where it is a fixed text (tr).
+void setStatus(const std::string &text);
+/// The spot feeds' state, as the status line shows it before its text: none (History), up to date, late or not answering, off.
+enum class FeedState { None, Fine, Late, Off };
+/// A status line with the feeds' state before it, a symbol for each in its colour; the text alone with none.
+NSAttributedString *withFeedState(const std::string &text, FeedState state, NSFont *font);
+/// The feeds' state in words, as VoiceOver says it before the line (nil none, or off: the line says so).
+NSString *feedStateSaid(FeedState state);
+/// A moment (Unix seconds) in UTC, as strftime writes it with `format`.
+std::string utcAt(long long epoch, const char *format);
+/// How to use the map, for the workflow in force: the Selected card and the status bar with nothing under the pointer or chosen.
+std::string idleStatus();
+/// The DXCC entity of a call: `dxcc` when it is known (above 0), else the country file's; 0 when unknown.
+int entityOf(int dxcc, const std::string &call);
+/// A flag and a space before a DXCC entity's name or a call, when Map Display shows flags.
+std::string flagged(int dxcc, const std::string &text);
+/// The zoom between the floating controls' buttons, as the map has it.
+void updateZoomLabel();
+/// The map's projection (`mapProjection`); the globe centred on home, else on the log's squares.
+void applyProjection();
+/// The look as saved given to the map view, and what follows it: the floating controls' light or dark, the hidden programs, the list,
+/// propagation, the contact in hand and the styles' bar.
+void applyLook();
+/// The look's settings shown again in the Map's sidebar; Settings' Map Display page follows (ADIFMapLookShownNotification).
+void fillLook();
+/// The Other programs list: the common programs, then any other SIG in the log, each with its count.
+void fillPrograms();
+/// Other programs' box: off hides them all; on brings back those shown before.
+void otherProgramsChanged();
+/// Your DXCC entity, whose stations Only DX leaves out: the one whose land holds home, else your callsign's; 0 when neither says.
+int homeEntity();
+/// Only DX: your own country's stations left out of the spots (`mapSpotsDxOnly`; on at first in DX Chase).
+bool dxOnly();
+/// The entity Only DX leaves out: yours, while it is on and you haven't named the stations (Show who hears, or Stations spotted:
+/// those show whatever their country); 0 none.
+int dxOnlyEntity();
+/// The Mode filter's choices: the common modes, then the log's and the spots', each once whatever its case; the one chosen kept.
+void fillModeChoices();
+/// The log read again into the map: the filters' choices, the data (`mw.data`, `mw.dxcc`, `mw.issues`), home, the look, the title,
+/// the status bar, the list, Situation, the Quick Views and the spots. Nothing while the Map isn't made.
+void refresh();
+/// The caret on a QSO's record in the log (`qi` an index into `mw.data.qsos`); while another log is active, the status line says so.
+void goToQso(size_t qi);
+/// The caret on a problem in the list's Issues, in the log; while another log is active, the status line says so.
+void goToIssue(size_t i);
+
+// ContactInHand.mm
+/// The contact in New QSO marked on the map where it is by what is known now, or not (logged, none, New QSO closed, the layer off).
+/// Nothing while the Map is closed. On opening the Map, and when what says where it is, or the layer, changed.
+void showInHand();
+/// The map moved, at its zoom, so that the contact in hand shows, once it has settled and its marker is out of view; each place once, so
+/// that a map the operator moved away isn't pulled back. On opening the Map, and as the contact settles (currentqso::settle).
+void bringInHandIn();
+/// What the marker follows, observed for the plugin's life: once, with the window.
+void observeInHand();
+
+// SelectedPanel.mm
+/// "1,234 km" (or miles, as the list measures) from your station to a place; "" without a home.
+std::string homeDistance(double lat, double lon);
+/// The selected panel's badge, the line under the name, the facts, and for a spot the reasons to work it.
+void showChosenFacts(const ADIFMapHit &h);
+/// The Selected card for what is under the pointer, or chosen, or nothing: its description (`text`), and for a station its entity's
+/// band slots.
+void showContact(const ADIFMapHit &h, const std::string &text);
+/// What a hit is, in a line for the status bar: its name, its QSOs and whether confirmed, how far from home; "" for nothing.
+std::string describe(const ADIFMapHit &h);
+/// The information box for a spot or spotter: everything known about the station, as rows.
+std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
+/// Something chosen on the map (`h`; None when nothing is): its QSOs to the list, the selected panel's facts, description and
+/// actions, and Band conditions.
+void selected(const ADIFMapHit &h);
+/// Situation: the log as the map shows it; today's QSOs; the spots you most want now (a link each); the busiest bands; the sun at
+/// your station.
+void showSituation();
+/// The selected panel (`map.selected`), made once with the window: its cards (Selected, Situation, Awards) and their parts, in a
+/// column the user can rearrange, scrolling. Returns `mw.selectedPanel`.
+NSView *makeSelectedPanel();
+
+// Propagation.mm
+/// "SFI 101 · K 2- · A 11", or "" before any.
+std::string solarSummary();
+/// The header's space weather: the indices, coloured by the NOAA geomagnetic storm scale; or the offer to turn it on.
+void fillSolarTile();
+/// Space weather's popover, beside its tile (or where anchorFor says), made again with what is known now.
+void showSolarPopover();
+/// What propagation wants while the Map is open: space weather (the tile's switch, the Aurora layer) and the beacons' timer.
+void updatePropagation();
+
+// MapControls.mm
+/// A 12-point swatch of `color` for a menu item: a square, or a diamond (a program's).
+NSImage *swatch(NSColor *color, bool diamond);
+/// An item added to `menu`, titled `title` translated, ticked when `on`, running `action` (dimmed with none).
+NSMenuItem *menuItem(NSMenu *menu, NSString *title, bool on, void (^action)(void));
+/// A line of views, 8 points apart, for a part to place.
+NSStackView *controlLine(NSArray<NSView *> *views);
+/// Views one under another, each at its own width, `spacing` apart.
+NSStackView *controlRows(NSArray<NSView *> *views, CGFloat spacing);
+/// The button's symbol instead of its title, which stays for VoiceOver (and the tests); its title shows if the symbol is missing.
+void iconOnly(NSButton *b, NSString *symbol);
+// UI/Controls.h's buttons and pull-downs, by the names the Map's parts call them
+using ui::smallButton;
+using ui::pullDown;
+
+// MapFloatingControls.mm
+/// The map's area (`map.host`): the map view, made before it, with the floating controls on it (`map.nav`: zoom in, the zoom,
+/// zoom out, Home and its menu, Fit Log, World), made once with the window after the list (whose rows' delegate fills Home's
+/// menu). Sets the view's clear insets, the room the controls take.
+NSView *makeFloatingControls();
+
+// MapHeader.mm
+/// The header's two rows, as its parts make them: the frame's row (`map.frame.bar`, MapToolbar.mm's: the toolbar's controls while
+/// the Map is in a console frame; empty in its own window) and the filter bar under it (`map.toolbar`).
+struct MapHeader {
+    NSView *bar = nil, *toolbar = nil;  ///< the frame's row; the filter bar
+};
+/// The toolbar's controls (the workflows, the styles and their menu, the panes' buttons, space weather, the bell, Find) and the
+/// filter bar, made once with the window, after the list (whose rows' delegate fills their menus) and the map view (the bell reads
+/// its look); the filter bar not yet in the window: placeHeader puts it there, under the frame's row.
+MapHeader makeHeader();
+/// The frame's row and the filter bar at the top of the window's root view, a rule under; returns the anchor the panes hang from.
+NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &header);
+
+// MapToolbar.mm
+/// The Map's root view, which tells the toolbar when it moves (into its own window, or a console frame).
+NSView *makeRootView(NSRect frame);
+/// The filter bar's place under the toolbar (placeHeader's), which it leaves for a popover from the frame's row (Filters (n)).
+NSView *filterSlot(NSView *filters);
+/// The frame row's Filters button says how many filters are on (`on`), and which (`which`, Clear's tooltip).
+void showFilterCount(size_t on, NSString *which);
+/// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
+/// `root` where a popover shows whose control is out of sight.
+NSView *makeFrameBar(NSView *root);
+/// The toolbar's controls where the Map is now: its own window's NSToolbar, or the frame's row. On each move, and once made.
+void placeToolbar();
+/// The Map's title (Map.mm): "Interactive Map" with the log as its own window's subtitle; in a console frame, "Interactive Map —
+/// {log}". On each refresh and each move.
+void showTitle();
+/// Find (Command-F): the search item of the Map's own window's toolbar (it may show as a button); else the search field where it
+/// is in sight (the frame's row); else the field in a popover.
+void beginFind();
+/// Where a popover for `control` shows: the control, while it is in sight; else, in a frame, the row's More (its control let go
+/// there); else the top trailing corner of the Map's content (its control in the toolbar's overflow menu or More).
+NSView *anchorFor(NSView *control);
+/// One of the controls that choose which QSOs show changed: the toolbar's band, mode, dates or confirmation, or the sidebar's
+/// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, ends Needs confirmation's hold on the Confirmed menu
+/// when the person changes it, and draws the map again.
+void qsoFilterChanged(NSControl *c);
+
+// MapExport.mm
+/// Export PNG: the map as it is when chosen (legend included, at twice the screen's size), saved where the save panel says; the
+/// outcome in the status line.
+void exportPng();
+/// Copy Map: the picture Export PNG saves, on the clipboard as PNG and TIFF; the outcome in the status line.
+void copyMap();
+
+// MapPanes.mm
+/// Focus Map: the map alone (the sidebar, the list and the selected panel hidden); again, the panes it hid come back.
+void focusMap();
+/// The panes' names in the console's arrangement: "sidebar", "list", "selected" (stored with a layout: never renamed).
+extern const char *const kPaneNames[3];
+/// Whether the console's arrangement wants a pane shown (one of your layouts, console::paneShown).
+bool paneWanted(int pane);
+/// Whether a pane is shown or sliding open (not hidden, nor sliding shut): what a layout's panes are compared with.
+bool paneShowing(int pane);
+/// The list hidden while the Log Table shows the same records beside the Map (map::setListSuppressed).
+extern bool gListSuppressed;
+/// A pane at the size it was left, else its first size; the sidebar's and the selected panel's together, so that neither squeezes
+/// the other; a hidden one as it is.
+void restorePane(int pane);
+/// A sub-card of the Layers card open or closed (its header's chevron); remembered (`mapLayerGroupsClosed`).
+void setLayerGroupOpen(NSString *name, bool open);
+/// The panes, made once with the window from its parts: the sidebar, the map's area over the list, the selected panel, as the
+/// items of two split view controllers (their split views `map.body.split`, `map.middle.split`), the body's a child of the Map's
+/// content view controller; `leastSidebar` the sidebar's least width. Each divider's move is kept once they are restored. Returns
+/// the body's view, not yet in the window.
+NSView *makePanes(NSView *sidebar, NSView *mapArea, NSView *list, NSView *selected, CGFloat leastSidebar);
+/// The least size the panes need with every pane shown: the sidebar's least, the map's 420 and the selected panel's 240 wide, with
+/// the dividers; the map's 240 and the list's 110 high.
+NSSize panesLeastSize();
+/// The panes' width at the sizes they are kept at, every pane shown, the map at its least: the Map's least width in a console frame.
+CGFloat panesKeptWidth();
+/// In a console frame, the Map's root held as wide as panesKeptWidth (MapToolbar.mm); none in its own window.
+void fitFrameLeast();
+/// A card of the sidebar or the selected panel (`map.group.<name>`, its header `map.section.<name>`), open or closed as the
+/// user left it (setSectionOpen keeps it), and in `mw.sectionCards` by its name.
+ADIFCard *sectionCard(NSString *name, NSString *title, NSString *symbol, NSView *body);
+/// A column of cards the user can rearrange, in the order kept under `kept` (the cards' names, comma-separated; nothing while it
+/// is the order they came in); the cards keep the column's width less its margins.
+ADIFCardColumn *cardColumn(NSArray<NSView *> *cards, const settings::Text *kept);
+/// `content` in a pane that scrolls, from its top, in the sidebar's material (`sidebar`) or the content's; identified `ident`.
+NSView *scrollingPane(NSView *content, NSString *ident, BOOL sidebar);
+
+// MapSidebar.mm
+/// The sidebar (`map.sidebar`), made once with the window after the list (whose rows' delegate fills the layers' and the Quick
+/// Views' menus): its cards (Quick Views, Spots, Layers, Map) in a column the user can rearrange, scrolling. Returns
+/// `mw.sidebar`; `leastWidth` is as wide as its layers' cards and menus need, in the language shown.
+NSView *makeSidebar(CGFloat *leastWidth);
+
+// PlaceFilters.mm
+/// The places the Filters keep, as saved: continents, DXCC (names or numbers), zones, states, counties, regions and POTA locations,
+/// the distance from your station, and which records.
+adif::MapFilter savedPlaceFilter();
+/// The filters' counts where they show: More Filters (n), Clear (n) and its tooltip, the frame row's Filters (n), the continent popup
+/// and the filters' tags.
+void updateFilterButton();
+/// A token field's tokens, as text (empty ones left out).
+std::vector<std::string> tokens(NSTokenField *t);
+/// More Filters' controls as the places are saved.
+void fillPlaceControls();
+/// More Filters: a popover of places to keep. Changes apply as they're made.
+void showMoreFilters();
+/// The dates menu's Custom Range: a popover of two days.
+void showDateRange();
+
+// SpotsSection.mm
+/// The filter bar's spot ages: "Last 1 minute" to "Last 24 hours", as the spots' age choices (`mapSpotsAgeAt`).
+extern const char *const kSpotAgeBarTitles[10];
+/// The spot sources, in the order of their boxes and the filter bar's source menu: Spothole, the DX cluster, PSKReporter, ClubsOTA.
+extern const adif::SpotSource kSpotSources[4];
+/// How many there are.
+extern const size_t kSpotSourceCount;
+/// Sources and Filters' popover's controls as the feeds and the filters are (nothing until it is made).
+void fillSpotsPopover();
+/// The spots to mark: the feeds' list through the filters, one per station and band, where each is.
+void refreshSpots();
+/// Sources and Filters: the spots' own filters, in a popover (made when first shown).
+void showSpotsPopover();
+/// A Labels box works while its layer shows (outlined, or its worked areas); off, it is faded, so that it doesn't look like a box
+/// merely unticked.
+void labelsFollow();
+
+// ParkFilter.mm
+/// The places chosen for the park filter (`mapParkPlaces`: unset, your station's location; "*" everywhere; else the locations) and
+/// their US counties (`mapParkCounties`).
+adif::ParkPlaces parkPlaces();
+/// The places in short: "US-IL", "US-IL, US-WI", "4 locations", with "2 counties"; "everywhere".
+std::string parkPlacesName(const adif::ParkPlaces &places);
+/// The park filter applied: the map, its button, the list.
+void applyParkPlaces();
+/// The park filter's popover (POTA parks in), beside its button.
+void showParkPlaces();
+
+// Opportunities.mm
+/// How good a chance a spot is, by the workflow's goal (the lower the better): Chasing's order (adif_chase.h); in POTA your watch
+/// list, the parks you haven't hunted, then the other activators, then the rest. Your own signal last.
+int opportunity(const ADIFMapSpot &ms);
+/// Next Opportunity (`step` 1) or the one before (-1), from the spot chosen: chosen and centred on the map, said by VoiceOver;
+/// false, with a beep, when there is none. Posts ADIFOpportunitiesChangedNotification.
+bool stepOpportunity(int step);
+/// A QSO logged with a station spotted, in the Chasing style: the next opportunity chosen, half a second later, once the log has it.
+void advanceAfterLog(const std::string &call);
+/// What Operating Aids say in the Chasing style for New QSO's call: its opportunity, a frequency or mode the spot disagrees with,
+/// and what Next would choose.
+std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, const std::string &freqMHz, const std::string &mode);
+
+// MapList.mm
+/// A sort the list offers for a kind: its title (English, for tr), the column it sorts by, and whether ascending.
+struct SortChoice {
+    const char *title, *id;  ///< its title; the column's identifier
+    bool ascending;          ///< the sort's direction
+};
+/// A DXCC entity's name, from the country data.
+std::string entityName(int dxcc, const std::string &call);
+/// The list's bars in the room the list has: narrow, the page size goes first, then Columns, "Nearest to:", the distance; above,
+/// Sort.
+void fitListBars();
+/// The list again, for the kind chosen: its rows, sorted, the page shown, the title, the pager.
+void fillViewList();
+/// The list filled again a sixth of a second after the view changed; while a gesture is under way, once it ends.
+void queueViewList();
+/// What was chosen on the map, chosen in the list too (its first row on the page; none else).
+void showListRow(const ADIFMapHit &h);
+/// The list under the map (`map.list`), made once with the window: what it lists, its title, search and sort across its top;
+/// the table; under it the pages, where it measures from, the units, the distance, the hint, how many a page and the columns.
+/// Returns `mw.listPanel`. Its rows' delegate (`mw.listRows`) fills every menu of the window as it opens: a part that makes a
+/// menu sets it as the menu's delegate, so the list is made first.
+NSView *makeList();
+
+// Workflows.mm
+/// What each workflow keeps for itself, the keys in the order declared (adif_settings.h, kKeptByWorkflow): a saved view writes its
+/// values in this order.
+std::vector<std::string> workflowKeys();
+/// The filter bar's menus for a workflow (`wf`): History's dates and confirmation, Live's spot age, sources, DXCC and program.
+void workflowBars(int wf);
+/// The controls as the settings say (after a workflow or a Quick View set them), then the map and the spots again.
+void syncControls();
+
+// QuickViews.mm
+/// One of History's Quick Views: the whole log, or one layer (what you worked on it, among all of it).
+struct HistoryView {
+    const char *title;  ///< its name (English, for tr)
+    NSString *symbol;   ///< its SF Symbol
+    int layer;  ///< -1 the whole log, -2 the contacts at their places, -3 the QSOs not confirmed
+    const char *tip;    ///< its tooltip (English, for tr)
+};
+/// History's Quick Views, in their order.
+extern const HistoryView kHistoryViews[11];
+/// One of Live's Quick Views: which of the spots show, by what they mean for the log.
+struct LiveView {
+    const char *title;  ///< its name (English, for tr)
+    NSString *symbol;   ///< its SF Symbol
+    const char *tip;    ///< its tooltip (English, for tr)
+};
+/// Live's Quick Views, in their order (a lens each: mw.spotLens).
+extern const LiveView kLiveViews[9];
+/// How many there are.
+extern const size_t kLiveViewCount;
+/// Live's My watch list view.
+extern const int kWatchView;
+/// Save View...: a popover for a name for the view as it is, beside `anchor`.
+void showSaveView(NSView *anchor);
+
+// OperatingStyles.mm
+namespace styles = adif::styles;
+/// A style chosen (or none): the one left saved as it is, the new one as it was left, else its defaults. None leaves the map as it
+/// is.
+void chooseOperatingStyle(std::optional<adif::styles::OperatingStyle> to);
+
+// WatchList.mm
+/// A spotted station chosen on the map, in Live (My watch list, when the Quick View hides it).
+void chooseSpot(const std::string &call, const std::string &band);
+
+// Search.mm
+/// Return in Find: one thing found, it is chosen; more, a menu of them.
+void findTyped();
+
+}  // namespace map

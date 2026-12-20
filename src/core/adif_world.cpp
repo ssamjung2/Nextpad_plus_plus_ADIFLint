@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What the Map draws: see adif_world.h. Its parts: placeholders and grid squares, a log's QSOs on the map, the land of each
+// DXCC entity, and IOTA groups. The world's layers and the overlays are generated data, in adif_world_data.cpp and
+// adif_overlays_data.cpp.
 #include "adif_world.h"
 
 #include "adif_edit.h"
@@ -17,6 +23,9 @@
 #include <set>
 
 namespace adif {
+
+// MARK: - Helpers
+
 namespace {
 
 std::string trimmed(std::string_view s) {
@@ -48,6 +57,8 @@ std::string square4(std::string_view g) {
 std::string usableSquare(std::string_view g) { return isPlaceholderGrid(g) ? "" : square4(g); }
 
 }  // namespace
+
+// MARK: - Placeholders and grid squares
 
 bool isPlaceholderGrid(std::string_view grid) {
     std::string g = upper(trimmed(grid));
@@ -85,6 +96,8 @@ std::string squareAt(double lon, double lat) {
     return std::string{(char)('A' + fx), (char)('A' + fy), (char)('0' + sx), (char)('0' + sy)};
 }
 
+// MARK: - A log's QSOs on the map
+
 MapData mapData(std::string_view text, const DocModel &m, std::string_view band, std::string_view mode) {
     MapFilter f;
     f.band = std::string(band), f.mode = std::string(mode);
@@ -120,7 +133,8 @@ bool placeMatches(const MapFilter &f, const MapQso &q, const PotaParks *parks) {
         if (!in) return false;
     }
     if (!f.potaLocations.empty()) {
-        // A park's location from POTA's list, else from how the log wrote it ("US-1234@US-WI").
+        // A park's locations from POTA's list; without the list, or for a park not in it, none (the "@US-WI" a log may
+        // write after a reference is not read here).
         bool in = false;
         for (const auto *refs : {&q.potaHunted, &q.potaActivated})
             for (const std::string &ref : *refs) {
@@ -282,6 +296,8 @@ MapData mapData(std::string_view text, const DocModel &m, const MapFilter &filte
     return out;
 }
 
+// MARK: - The land of each DXCC entity
+
 std::map<int, std::vector<RingRef>> dxccRings(const std::vector<EntityPlace> &places) {
     using Ring = std::vector<std::pair<double, double>>;
     struct Area {
@@ -307,7 +323,8 @@ std::map<int, std::vector<RingRef>> dxccRings(const std::vector<EntityPlace> &pl
     auto inside = [](const Ring &r, double lon, double lat) {
         bool in = false;
         for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
-            if ((r[i].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[i].first) * (lat - r[i].second) / (r[j].second - r[i].second) + r[i].first)
+            if ((r[i].second > lat) != (r[j].second > lat) &&
+                lon < (r[j].first - r[i].first) * (lat - r[i].second) / (r[j].second - r[i].second) + r[i].first)
                 in = !in;
         return in;
     };
@@ -476,6 +493,8 @@ std::map<int, std::vector<RingRef>> dxccRings(const std::vector<EntityPlace> &pl
             for (int dxcc : areas[a].owners[r]) out[dxcc].push_back({a, r});
     return out;
 }
+
+// MARK: - IOTA
 
 std::string iotaRef(std::string_view s) {
     std::string v = upper(trimmed(s));

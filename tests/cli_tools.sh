@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The adiflint log tools on the official ADIF test file: each output must lint
 # without errors, and CSV must come back as the same number of records.
 #   cli_tools.sh ADIFLINT OFFICIAL_ADI WORK_DIR

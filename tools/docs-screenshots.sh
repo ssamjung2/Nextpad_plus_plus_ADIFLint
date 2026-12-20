@@ -1,12 +1,15 @@
 #!/bin/sh
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Refreshes the README's and user guide's screenshots in docs/images from the host harness:
 # its usual window snapshots, plus the map and Log Table on a generated sample log
 # (ADIFLINT_DOCS=1; no real log). Each is saved at the screen's 1x size.
 #
 #   tools/docs-screenshots.sh            (after cmake --build build)
 #
-# The Map Detail picture needs a region downloaded in Settings → Map Detail (OpenStreetMap
-# data, which isn't in the repository): give its file, and it shows downtown Springfield from it:
+# The Map detail picture needs a region downloaded in Settings → Reference Data, Map detail
+# (OpenStreetMap data, which isn't in the repository): give its file, and it shows downtown
+# Springfield from it:
 #   ADIFLINT_DOCS_MAPDETAIL=".../maps/Illinois z15 20261020.pmtiles" tools/docs-screenshots.sh
 set -eu
 
@@ -48,11 +51,11 @@ map-status map-status
 docs-log-table log-table
 docs-summary-charts summary-charts
 check-log check-log
-new-qso-lookup new-qso-lookup
-new-qso-spot new-qso-spot
+new-qso-lookup qso-lookup
+new-qso-spot qso-from-spot
 pota-spots spots
-monitor monitor
-qsl-sync qsl-sync
+monitor sync-activity
+qsl-sync uploads-confirmations
 start-activation start-activation
 activation-tracker activation-tracker
 upload-qrz upload-qrz
@@ -62,7 +65,7 @@ compare compare
 docs-operating-console operating-console
 clocks clocks
 qso-details qso-details
-contact-map-spot contact-map
+contact-map-spot static-map
 aids-social operating-aids
 aids-scripts operating-aids-scripts
 map-filters-spots more-filters-spots

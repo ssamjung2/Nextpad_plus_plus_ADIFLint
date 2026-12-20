@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// QSL labels: see adif_labels.h. Its parts: the records wanting a card, the labels and their lines, the sheets and a
+// label's place, and the cards marked sent.
 #include "adif_labels.h"
 
 #include "adif_i18n.h"

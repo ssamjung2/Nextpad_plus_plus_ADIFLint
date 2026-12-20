@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Interactive Map's projections and paths: see adif_projection.h. Its parts: the projector (to the plane and back, the
+// world's extent and edge), shapes cut to the globe's rim, and great circles and arches in space.
 #include "adif_projection.h"
 
 #include <algorithm>
@@ -24,6 +29,8 @@ double normLon(double lon) {
 }
 
 }  // namespace
+
+// MARK: - The projector
 
 Projector::Projector(Projection p, double centerLat, double centerLon)
     : kind_(p), lat0_(std::clamp(centerLat, -90.0, 90.0)), lon0_(normLon(centerLon)) {}
@@ -143,6 +150,8 @@ std::vector<std::pair<double, double>> Projector::outline() const {
     }
     return out;
 }
+
+// MARK: - Shapes on the plane
 
 namespace {
 
@@ -294,6 +303,8 @@ std::vector<ShapePiece> projectShape(const Projector &pr, const std::vector<std:
     if (cur.pts.size() > 1) out.push_back(cur);
     return out;
 }
+
+// MARK: - Great circles and arches
 
 std::vector<std::pair<double, double>> greatCirclePath(double lat1, double lon1, double lat2, double lon2, double stepDeg) {
     double p1 = lat1 * kRad, l1 = lon1 * kRad, p2 = lat2 * kRad, l2 = lon2 * kRad;

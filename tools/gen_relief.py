@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Andrew Blessing
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Writes data/relief.jpg, the Map's terrain, from Natural Earth's 1:50m Shaded Relief Basic.
 
 Usage: python3 -I tools/gen_relief.py SR_50M.tif data/relief.jpg   (needs Pillow)

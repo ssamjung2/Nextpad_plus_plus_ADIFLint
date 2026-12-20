@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// QSOs other programs announce: see adif_capture.h. Its parts: the readers (WSJT-X's QDataStream, XML values, frequencies,
+// JSON strings), a captured QSO normalised, each format's parser and parseCapture, writing captured QSOs into a log, Sync
+// Activity's queue, and WSJT-X messages made for the tests and senders.
 #include "adif_capture.h"
 #include "adif_apps.h"
 #include "adif_i18n.h"
@@ -16,6 +22,8 @@ using i18n::tr;
 using i18n::trf;
 using i18n::trp;
 namespace {
+
+// MARK: - Readers
 
 constexpr uint32_t kWsjtxMagic = 0xadbccbda;
 constexpr size_t kMaxText = 1 << 16;  // a datagram's worth; longer strings are refused
@@ -261,6 +269,8 @@ CapturedQso finish(CapturedQso q) {
 
 }  // namespace
 
+// MARK: - A captured QSO normalised
+
 void normalizeCaptured(FieldList &fields, std::string *problem) {
     FieldList out;
     for (auto &[name, value] : fields) {
@@ -317,6 +327,8 @@ void normalizeCaptured(FieldList &fields, std::string *problem) {
     }
     fields = std::move(out);
 }
+
+// MARK: - Each format's parser
 
 std::vector<CapturedQso> parseWsjtxMessage(std::string_view bytes, bool *isWsjtx) {
     Reader r{bytes};
@@ -512,9 +524,11 @@ std::vector<CapturedQso> parseCapture(std::string_view bytes, std::string_view s
     return parseAdifPayload(bytes, sourceHint);
 }
 
+// MARK: - Writing captured QSOs into a log
+
 std::string captureRefusal(std::string_view text, const LintResult &r) {
     if (text.find_first_not_of(" \t\r\n") == std::string_view::npos) return "";
-    if (!canReformat(r)) return tr("The log has structural problems (wrong lengths or broken tags): run Fix Lengths on it.");
+    if (!canReformat(r)) return tr("The log has structural problems (wrong lengths or broken tags): run Fix Field Lengths on it.");
     bool records = false, header = false;
     for (const ModelGroup &g : r.model.groups) {
         if (g.header) {
@@ -629,6 +643,8 @@ TextEdit minimalEdit(std::string_view before, std::string_view after) {
     return TextEdit{p, before.size() - s, std::string(after.substr(p, after.size() - s - p))};
 }
 
+// MARK: - Sync Activity's queue
+
 std::string queueText(const std::vector<CapturedQso> &qsos, std::string_view programVersion, std::string_view timestamp) {
     std::string out = "ADIF Lint Monitor: QSOs waiting to be added to their log.\n";
     out += makeSpecifier("ADIF_VER", specVersion(), LengthUnit::Bytes, false) + "\n";
@@ -645,6 +661,9 @@ std::string queueText(const std::vector<CapturedQso> &qsos, std::string_view pro
             if (!hasId && !q.id.empty()) fields.emplace_back("APP_N1MM_ID", q.id);
         }
         if (!q.source.empty()) fields.emplace_back("APP_ADIFLINT_SOURCE", q.source);
+        if (!q.app.empty()) fields.emplace_back("APP_ADIFLINT_APP", q.app);
+        if (!q.pipeline.empty()) fields.emplace_back("APP_ADIFLINT_PIPELINE", q.pipeline);
+        if (!q.log.empty()) fields.emplace_back("APP_ADIFLINT_LOG", q.log);
         out += buildRecord(fields, Layout::RecordPerLine, "\n", LengthUnit::Characters, true).text;
     }
     return out;
@@ -665,6 +684,9 @@ std::vector<CapturedQso> parseQueue(std::string_view text) {
                          : equalsNoCase(value, "REPLACE") ? CapturedQso::Kind::Replace
                                                           : CapturedQso::Kind::Add;
             else if (name == "APP_ADIFLINT_SOURCE") q.source = value;
+            else if (name == "APP_ADIFLINT_APP") q.app = value;
+            else if (name == "APP_ADIFLINT_PIPELINE") q.pipeline = value;
+            else if (name == "APP_ADIFLINT_LOG") q.log = value;
             else q.fields.emplace_back(name, value);
             if (name == "APP_N1MM_ID") q.id = value;
         }
@@ -672,6 +694,8 @@ std::vector<CapturedQso> parseQueue(std::string_view text) {
     }
     return out;
 }
+
+// MARK: - WSJT-X messages made
 
 std::string wsjtxString(std::string_view s) {
     std::string out;

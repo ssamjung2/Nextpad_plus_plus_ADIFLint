@@ -1,9 +1,14 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // A developer's tool for the Map's PMTiles code (not installed with the plugin):
-//   pmtiles_dev show FILE
+//   pmtiles_dev show FILE                    the archive's header, and its centre tile at each zoom
+//   pmtiles_dev layers FILE Z LON LAT        the layers of the tile at a place
 //   pmtiles_dev extract URL OUT WEST SOUTH EAST NORTH MAXZOOM [--dry-run]
-// extract cuts a box out of a remote archive with adif::pmtiles::Extract, the way the plugin's
-// Settings → Map Detail does, fetching each range with macOS's curl (the ETag pinned, so two
-// builds are never mixed).
+//   pmtiles_dev fixture OUT                  the tests' stand-in build (tests/fixtures/lookup/mapdetail)
+// extract cuts a box out of a remote archive with adif::pmtiles::Extract, the way Settings → Reference Data's Map detail
+// does, fetching each range with macOS's curl (the ETag pinned, so two builds are never mixed).
+// Its parts: fetching a range, show, extract, layers, and the fixture's vector tiles.
 #include "adif_mvt.h"
 #include "adif_pmtiles.h"
 
@@ -19,6 +24,8 @@
 #include <unistd.h>
 
 using namespace adif::pmtiles;
+
+// MARK: - Fetching a range
 
 static std::string gEtag, gUrl, gTmp;
 static uint64_t gRequests = 0, gBytes = 0;
@@ -56,6 +63,8 @@ static bool fetch(uint64_t offset, uint64_t length, std::string *out) {
     ++gRequests, gBytes += out->size();
     return out->size() == length;
 }
+
+// MARK: - show and extract
 
 static int show(const char *path) {
     Archive a;
@@ -120,6 +129,8 @@ static int extract(int argc, char **argv) {
     return show(outPath.c_str());
 }
 
+// MARK: - layers
+
 // The layers of the tile at a place: each one's features, by geometry type and by kind.
 static int layers(const char *path, int z, double lon, double lat) {
     Archive a;
@@ -139,13 +150,16 @@ static int layers(const char *path, int z, double lon, double lat) {
             for (const auto &p : g) points += p.points.size();
             ++kinds[std::to_string((int)f.type) + ":" + l.text(f, "kind") + (l.text(f, "kind_detail").empty() ? "" : "/" + l.text(f, "kind_detail"))];
         }
-        std::printf("%s (extent %u, v%u): %zu features, %zu points, %zu bad; keys:", l.name.c_str(), l.extent, l.version, l.features.size(), points, bad);
+        std::printf("%s (extent %u, v%u): %zu features, %zu points, %zu bad; keys:", l.name.c_str(), l.extent, l.version,
+                    l.features.size(), points, bad);
         for (const auto &k : l.keys) std::printf(" %s", k.c_str());
         std::printf("\n");
         for (const auto &[k, n] : kinds) std::printf("    %-40s %d\n", k.c_str(), n);
     }
     return 0;
 }
+
+// MARK: - The tests' fixture
 
 // The tests' stand-in for Protomaps' build (tests/fixtures/lookup/mapdetail): made-up
 // features near Madison, Wisconsin (a lake, a park, buildings, two named streets, a place

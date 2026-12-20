@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Log tools built on the DocModel: see adif_tools.h. Its parts: helpers, records, dates and times, the table and summary, bulk
+// edits, sorting, duplicates, spreadsheet editing, quick fixes, merging, CSV, POTA, and worked before.
 #include "adif_tools.h"
 
 #include "adif_enrich.h"
@@ -22,6 +27,8 @@ namespace adif {
 using i18n::tr;
 using i18n::trf;
 using i18n::trp;
+
+// MARK: - Helpers
 
 namespace {
 
@@ -244,7 +251,7 @@ std::string padLeft(const std::string &s, size_t w) {
 
 }  // namespace
 
-// ── Records ─────────────────────────────────────────────────────────────────
+// MARK: - Records
 
 const std::string &Record::get(std::string_view name) const {
     for (const auto &f : fields)
@@ -288,6 +295,83 @@ std::vector<std::string> recordKeys(const std::vector<Record> &recs) {
     return out;
 }
 
+long rowFollowed(const std::vector<std::string> &keys, long row, const std::vector<std::string> &now) {
+    if (row < 0 || (size_t)row >= keys.size()) return -1;
+    const std::string &key = keys[(size_t)row];
+    auto related = [&](const std::string &k) { return k.compare(0, key.size(), key) == 0 || key.compare(0, k.size(), k) == 0; };
+    for (size_t i = 0; i < keys.size(); ++i)
+        if (i != (size_t)row && related(keys[i])) return -1;
+    long found = -1;
+    for (size_t i = 0; i < now.size(); ++i) {
+        if (!related(now[i])) continue;
+        if (now[i] != key || found >= 0) return -1;
+        found = (long)i;
+    }
+    return found;
+}
+
+namespace {
+
+// Which of `keys` no other key is related to as rowFollowed means it (equal, beginning with it, or its beginning); `order`, the keys
+// sorted. Sorted, a key's beginnings come before it, with only keys that begin with them in between, so a stack of the keys that
+// begin the one at hand holds all its beginnings (and an equal key before it); a key that begins with it comes right after it.
+std::vector<bool> keysAlone(const std::vector<std::string> &keys, std::vector<size_t> *order) {
+    order->resize(keys.size());
+    for (size_t i = 0; i < keys.size(); ++i) (*order)[i] = i;
+    std::sort(order->begin(), order->end(), [&](size_t a, size_t b) { return keys[a] < keys[b]; });
+    std::vector<bool> alone(keys.size(), true);
+    std::vector<const std::string *> begins;  // the keys that begin the one at hand, longest last
+    for (size_t at = 0; at < order->size(); ++at) {
+        const std::string &k = keys[(*order)[at]];
+        while (!begins.empty() && k.compare(0, begins.back()->size(), *begins.back()) != 0) begins.pop_back();
+        bool before = !begins.empty(), after = at + 1 < order->size() && keys[(*order)[at + 1]].compare(0, k.size(), k) == 0;
+        if (before || after) alone[(*order)[at]] = false;
+        begins.push_back(&k);
+    }
+    return alone;
+}
+
+}  // namespace
+
+// A row is followed when no other key then is related to its key (alone among `keys`), and its key is in `now` with no other key
+// there related to it (alone among `now`): rowFollowed's two scans, as two lookups.
+std::vector<long> rowsFollowed(const std::vector<std::string> &keys, const std::vector<long> &rows, const std::vector<std::string> &now) {
+    std::vector<size_t> thenOrder, nowOrder;
+    std::vector<bool> aloneThen = keysAlone(keys, &thenOrder), aloneNow = keysAlone(now, &nowOrder);
+    std::vector<long> out;
+    out.reserve(rows.size());
+    for (long row : rows) {
+        long found = -1;
+        if (row >= 0 && (size_t)row < keys.size() && aloneThen[(size_t)row]) {
+            const std::string &key = keys[(size_t)row];
+            auto at = std::lower_bound(nowOrder.begin(), nowOrder.end(), key, [&](size_t i, const std::string &k) { return now[i] < k; });
+            if (at != nowOrder.end() && now[*at] == key && aloneNow[*at]) found = (long)*at;
+        }
+        out.push_back(found);
+    }
+    return out;
+}
+
+std::vector<long> recordsFollowed(const std::vector<Record> &then, const std::vector<long> &rows, const std::vector<Record> &now) {
+    bool same = std::equal(now.begin(), now.end(), then.begin(), then.end(), [](const Record &a, const Record &b) { return a.fields == b.fields; });
+    if (!same) return rowsFollowed(recordKeys(then), rows, recordKeys(now));
+    std::vector<long> out;
+    out.reserve(rows.size());
+    for (long row : rows) out.push_back(row >= 0 && (size_t)row < then.size() ? row : -1);
+    return out;
+}
+
+bool sameData(const Record &then, const Record &now) {
+    auto data = [](const Record &r) {
+        std::vector<std::pair<std::string, std::string>> out;
+        for (const auto &f : r.fields)
+            if (!isTrackingField(f.first)) out.push_back(f);
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    return data(then) == data(now);
+}
+
 std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &edits) {
     std::string out;
     out.reserve(text.size());
@@ -302,7 +386,7 @@ std::string applyTextEdits(std::string_view text, const std::vector<TextEdit> &e
     return out;
 }
 
-// ── Dates and times ─────────────────────────────────────────────────────────
+// MARK: - Dates and times
 
 bool parseAdifDate(std::string_view date, long *days) {
     if (date.size() != 8 || !allDigits(date)) return false;
@@ -374,7 +458,7 @@ std::string effectiveBand(const Record &r) {
     return lowerAscii(band);
 }
 
-// ── Table and summary ───────────────────────────────────────────────────────
+// MARK: - Table and summary
 
 std::vector<std::string> tableColumns(const std::vector<Record> &recs) {
     static const char *const kFirst[] = {"QSO_DATE", "TIME_ON",  "CALL",   "BAND",       "FREQ",  "MODE",
@@ -551,7 +635,7 @@ std::string summaryReport(std::string_view text, const DocModel &m, std::string_
     return out;
 }
 
-// ── Bulk edits ──────────────────────────────────────────────────────────────
+// MARK: - Bulk edits
 
 namespace {
 
@@ -965,7 +1049,8 @@ ChangePlan planDistance(std::string_view text, const DocModel &m, const std::vec
     }
     plan.skipped = noGrid + has;
     if (noGrid && has)
-        plan.skipReason = trf("{n} lack MY_GRIDSQUARE or GRIDSQUARE and {has} already have DISTANCE", {{"n", std::to_string(noGrid)}, {"has", std::to_string(has)}});
+        plan.skipReason = trf("{n} lack MY_GRIDSQUARE or GRIDSQUARE and {has} already have DISTANCE",
+                              {{"n", std::to_string(noGrid)}, {"has", std::to_string(has)}});
     else if (noGrid) plan.skipReason = tr("they lack MY_GRIDSQUARE or GRIDSQUARE");
     else if (has) plan.skipReason = tr("they already have DISTANCE");
     return plan;
@@ -1000,7 +1085,7 @@ std::vector<TextEdit> planEdits(std::string_view text, const DocModel &m, const 
     return edits;
 }
 
-// ── Sorting ─────────────────────────────────────────────────────────────────
+// MARK: - Sorting
 
 namespace {
 
@@ -1119,6 +1204,27 @@ int naturalCompare(std::string_view a, std::string_view b) {
     return a.size() - i < b.size() - j ? -1 : (a.size() - i > b.size() - j ? 1 : 0);
 }
 
+std::string shortened(std::string_view text, size_t most) {
+    static constexpr std::string_view kMore = "…";
+    if (text.size() <= most) return std::string(text);
+    const size_t room = most > kMore.size() ? most - kMore.size() : 0;
+    size_t cut = room;
+    while (cut > 0 && room - cut < 3 && ((unsigned char)text[cut] & 0xC0) == 0x80) --cut;  // a character's last bytes: three at most
+    if (((unsigned char)text[cut] & 0xC0) == 0x80) cut = room;                             // not UTF-8
+    return std::string(text.substr(0, cut)) + std::string(kMore);
+}
+
+std::string shortenedTail(std::string_view text, size_t most) {
+    static constexpr std::string_view kMore = "…";
+    if (text.size() <= most) return std::string(text);
+    const size_t room = most > kMore.size() ? most - kMore.size() : 0;
+    const size_t from = text.size() - room;
+    size_t cut = from;
+    while (cut < text.size() && cut - from < 3 && ((unsigned char)text[cut] & 0xC0) == 0x80) ++cut;  // a character's last bytes: three at most
+    if (cut < text.size() && ((unsigned char)text[cut] & 0xC0) == 0x80) cut = from;                  // not UTF-8
+    return std::string(kMore) + std::string(text.substr(cut));
+}
+
 int compareFieldValues(std::string_view field, std::string_view a, std::string_view b) {
     std::string x = trim(a), y = trim(b);
     const FieldDef *d = findField(field);
@@ -1207,7 +1313,7 @@ std::vector<TextEdit> fieldOrderEdits(std::string_view text, const DocModel &m, 
     return edits;
 }
 
-// ── Duplicates ──────────────────────────────────────────────────────────────
+// MARK: - Duplicates
 
 namespace {
 
@@ -1348,7 +1454,7 @@ std::vector<TextEdit> removeRecordsEdits(std::string_view text, const DocModel &
     return edits;
 }
 
-// ── Spreadsheet editing ─────────────────────────────────────────────────────
+// MARK: - Spreadsheet editing
 
 std::string cellValue(std::string_view field, std::string_view shown) {
     std::string v = trim(shown);
@@ -1421,6 +1527,8 @@ std::string toTsv(const std::vector<std::vector<std::string>> &rows) {
     return out;
 }
 
+// MARK: - Quick fixes
+
 std::vector<TextEdit> quickFixEdits(std::string_view text, const DocModel &m, const std::vector<Diagnostic> &diagnostics,
                                     LengthUnit unit, bool utf8, size_t *applied) {
     auto lengthsOk = [&](int g) {
@@ -1476,7 +1584,7 @@ std::vector<TextEdit> quickFixEdits(std::string_view text, const DocModel &m, co
     return edits;
 }
 
-// ── Merging ─────────────────────────────────────────────────────────────────
+// MARK: - Merging
 
 std::string mergedRecords(std::string_view source, const DocModel &sourceModel, const std::vector<int> &groups,
                           Layout layout, std::string_view eol, LengthUnit unit, bool utf8) {
@@ -1497,7 +1605,7 @@ std::string mergedRecords(std::string_view source, const DocModel &sourceModel, 
     return out;
 }
 
-// ── CSV ─────────────────────────────────────────────────────────────────────
+// MARK: - CSV
 
 std::string toCsv(const std::vector<Record> &recs, const std::vector<std::string> &columns) {
     auto plainNumber = [](std::string_view v) {
@@ -1532,7 +1640,7 @@ std::string toCsv(const std::vector<Record> &recs, const std::vector<std::string
     return out;
 }
 
-// ── POTA ────────────────────────────────────────────────────────────────────
+// MARK: - POTA
 
 bool isPotaRef(std::string_view ref) {
     size_t at = ref.find('@');
@@ -1815,7 +1923,7 @@ std::vector<std::pair<std::string, std::string>> spotFields(std::string_view act
     return out;
 }
 
-// ── Worked before ───────────────────────────────────────────────────────────
+// MARK: - Worked before
 
 std::vector<Contact> contacts(std::string_view text, const DocModel &m) {
     std::vector<Contact> out;

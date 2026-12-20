@@ -190,7 +190,8 @@ assistance, not authoritative safety advice.
 
 Provide global and per-style controls for:
 
-- Operating Aids: **Off**, **Minimal**, **Standard**, or **More**;
+- Operating Aids' suggestions at once: **Off**, **1**, **2**, or **3** (Off stops the suggestions
+  alone; the rest of the aids stay);
 - prompt timing: **At natural pauses**, **After each QSO**, or **Manual**;
 - topic categories and portable connectivity/power cues;
 - local use of contact history;
@@ -367,9 +368,9 @@ primary goal.
 
 Primary integration points:
 
-- [`Map.h`](../src/plugin/Map.h)
-- [`Map.mm`](../src/plugin/Map.mm)
-- [`MapView.h`](../src/plugin/MapView.h)
+- [`Map.h`](../src/plugin/Panels/Map/Map.h)
+- [`Map.mm`](../src/plugin/Panels/Map/Map.mm)
+- [`MapView.h`](../src/plugin/Panels/Map/MapView.h)
 - `ADIFLint.mm` for shared window/layout coordination
 
 ### Stage 2 — Toolbar and reversible transitions
@@ -411,7 +412,7 @@ distinguish a spot from a worked or confirmed contact.
 - Test incomplete and invalid exchanges without network access.
 
 The existing contest implementation is in
-[`Contest.mm`](../src/plugin/Contest.mm). Style selection must prepare the UI
+[`Contest.mm`](../src/plugin/Tools/Contest.mm). Style selection must prepare the UI
 without silently starting or changing the active contest.
 
 ### Stage 6 — Cross-window orchestration
@@ -539,7 +540,8 @@ toolbar (Stage 2); they are still open to review.
 - **Stage 3 is complete (2026-10-31).**
   - The library is `src/core/adif_aids.{h,cpp}`: 16 curated prompts in the order of a QSO,
     13 topics (age and career off at first, with no Note words for age), levels Off, Minimal,
-    Standard and More, and timings (natural pauses, after each QSO, only on Skip). Suggestions
+    Standard and More (since 2026-12-15 Off, 1, 2 and 3, the count the same in every style, Off
+    stopping the suggestions alone), and timings (natural pauses, after each QSO, only on Skip). Suggestions
     skip topics the notes already cover (word starts, so "net" doesn't match "internet"),
     dismissed prompts and topics turned off, and give a reason when it isn't plain.
     `testOperatingAids` covers it.

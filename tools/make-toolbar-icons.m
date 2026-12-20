@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Draws ADIF Lint's toolbar icons: original line art, light and dark, as PNGs.
 //
 //   clang -fobjc-arc -framework AppKit tools/make-toolbar-icons.m -o /tmp/icons && /tmp/icons data/toolbar

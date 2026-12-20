@@ -1,8 +1,15 @@
-// Tests for the ADI validator and length fixer.
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The core's tests (ctest's adif_tests): the validator and its repairs, the document model and the log tools, imports,
+// uploads and the services' replies, the Map's data and projections, spots, Operating Aids, the console's layouts and the
+// settings registry, a test function each, which main() runs in turn.
 //
-// Expected results come from the ADIF 3.1.7 text (section numbers in each case),
-// not from the implementation: each case states what the spec says should be
-// reported, and the official ADIF test-QSO file must lint clean.
+// Expected results come from the ADIF specification's text (its section in each case) and from each service's documents
+// (named, with the date read), not from the implementation; the official ADIF test-QSO file must lint clean.
+// Run:  adif_tests [official.adi [cty.csv [map-detail.bin]]]: the country, place and detail tests need their files.
+//       adif_tests --settings-table prints the registry as docs/SETTINGS_KEYS.md's table.
+// See:  CONTRIBUTING.md, "Test".
 #include "adif_edit.h"
 #include "adif_enrich.h"
 #include "adif_lint.h"
@@ -10,6 +17,12 @@
 #include "adif_profiles.h"
 #include "adif_integrations.h"
 #include "adif_services.h"
+#include "adif_applications.h"
+#include "adif_db.h"
+#include "adif_sync.h"
+#include "adif_spec_update.h"
+
+#include <sqlite3.h>
 #include "adif_capture.h"
 #include "adif_apps.h"
 #include "adif_compare.h"
@@ -18,12 +31,15 @@
 #include "adif_labels.h"
 #include "adif_world.h"
 #include "adif_projection.h"
+#include "adif_viewport.h"
 #include "adif_palette.h"
 #include "adif_detail.h"
 #include "adif_parks.h"
+#include "adif_place.h"
 #include "adif_needs.h"
 #include "adif_worked.h"
 #include "adif_regions.h"
+#include "adif_reference.h"
 #include "adif_sun.h"
 #include "adif_pmtiles.h"
 #include "adif_mvt.h"
@@ -48,8 +64,10 @@
 #include "adif_layout.h"
 #include "adif_chase.h"
 #include "adif_styles.h"
+#include "adif_settings.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <set>
@@ -61,6 +79,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace adif;
@@ -77,6 +96,8 @@ static int gFailures = 0, gChecks = 0;
             std::printf("\n");                              \
         }                                                   \
     } while (0)
+
+// MARK: - The validator
 
 static const char kHeader[] = "test\n<ADIF_VER:5>3.1.7\n<EOH>\n";
 
@@ -104,7 +125,7 @@ static LintResult lintRecord(const std::string &extra, LintOptions opt = {}) {
     return lint(std::string(kHeader) + record(extra), opt);
 }
 
-// The record lints with exactly `n` diagnostics of `sev` containing `needle`.
+// `r` has exactly `n` diagnostics of `sev` whose message contains `needle`.
 static void expect(const char *name, const LintResult &r, Severity sev, const char *needle, size_t n = 1) {
     size_t got = count(r, sev, needle);
     CHECK(got == n, "%s: expected %zu %s containing \"%s\", got %zu\n%s", name, n, severityName(sev), needle, got,
@@ -426,7 +447,8 @@ static void testDefinitionRules() {
     expect("lotw date alone", lintRecord(F("LOTW_QSLSDATE", "20240201")), Severity::Warning, "N (the default: LOTW_QSL_SENT is missing)");
     expectClean("eqsl sent q", lintRecord(F("EQSL_QSL_SENT", "q") + F("EQSL_QSLSDATE", "20240201")));
     // §I.E: STATE without DXCC can't be checked; one note per file, counted.
-    expect("state depends", lint(std::string(kHeader) + record(F("STATE", "MA")) + record(F("STATE", "CT")) + record(F("DXCC", "291") + F("STATE", "RI"))),
+    expect("state depends", lint(std::string(kHeader) + record(F("STATE", "MA")) + record(F("STATE", "CT")) +
+                                     record(F("DXCC", "291") + F("STATE", "RI"))),
            Severity::Info, "STATE depends on DXCC, which 2 records lack, this one first");
     // §IV.A.2 one or more records; §IV.A.5 n is a positive integer (leading zeros allowed, 0 is not).
     expect("no records", lint(std::string(kHeader)), Severity::Info, "header but no records");
@@ -466,14 +488,14 @@ static void testNonAscii() {
     CHECK(r.diagnostics.size() > 0, "malformed UTF-8 still produces diagnostics");
 }
 
-// ── Editing: model, reformat, field edits, choices ──────────────────────────
+// MARK: - Editing: the model, reformatting, field edits and choices
 
 static LintResult lintModel(const std::string &t, LintOptions opt = {}) {
     opt.buildModel = true;
     return lint(t, opt);
 }
 
-// Every field as NAME=VALUE, in order: what an importer would see.
+// Every field as NAME=VALUE, and each record's and the header's marker, in order: what an importer would see.
 static std::vector<std::string> fieldList(const std::string &t, const DocModel &m) {
     std::vector<std::string> v;
     for (const ModelGroup &g : m.groups) {
@@ -637,6 +659,8 @@ static void testChoices() {
           describeField(m, "SweaterSize").c_str());
 }
 
+// MARK: - New QSO and Enrich Log
+
 static void testNewQso() {
     // A log laid out like a POTA activation export (one record per line).
     std::string t = "Generated by X\n<ADIF_VER:5>3.1.7\n<EOH>\n\n"
@@ -720,7 +744,8 @@ static void testNewQso() {
         if (q.name == "RST_SENT") CHECK(q.value == "59", "report default for the carried mode");
     }
     auto withBand = newQsoTemplateFor(t, r.model, "20261007", "013005", {"CALL"});
-    CHECK(withBand.size() == 5 && withBand[3].name == "BAND" && withBand[3].value == "20m" && withBand[4].name == "CALL", "BAND added when neither BAND nor FREQ is listed");
+    CHECK(withBand.size() == 5 && withBand[3].name == "BAND" && withBand[3].value == "20m" && withBand[4].name == "CALL",
+          "BAND added when neither BAND nor FREQ is listed");
     auto hidden = hiddenStationFields(t, r.model, cn);
     using Pairs = std::vector<std::pair<std::string, std::string>>;
     const Pairs wantHidden = {{"STATION_CALLSIGN", "KW9D"}, {"MY_SIG_INFO", "US-7929"}, {"MY_STATE", "KS"}};
@@ -871,8 +896,7 @@ static void testEnrich() {
     }
 }
 
-// Reformatting the official file must keep every field and marker, in order.
-// ── Log tools ───────────────────────────────────────────────────────────────
+// MARK: - Log tools
 
 static int errorsIn(const std::string &t) {
     LintResult r = lint(t);
@@ -1380,7 +1404,7 @@ static void testWorkedBefore() {
     CHECK(workedSummary("K1AB", {}).empty(), "nothing worked");
 }
 
-// ── Frequencies ─────────────────────────────────────────────────────────────
+// MARK: - Frequencies
 
 static void testFrequencies() {
     CHECK(hzToMHz("14074000") == "14.074" && hzToMHz("7000000") == "7.000" && hzToMHz("144390000") == "144.390" &&
@@ -1393,7 +1417,7 @@ static void testFrequencies() {
     CHECK(bandForFrequency(hzToMHz("14074000")) == "20m" && bandForFrequency(hzToMHz("50313000")) == "6m", "band from Hz");
 }
 
-// ── Uploads ─────────────────────────────────────────────────────────────────
+// MARK: - Uploads
 
 static void testUpload() {
     // The status fields exist in ADIF 3.1.7 with the enumerations used.
@@ -1470,6 +1494,15 @@ static void testUpload() {
                   recs[4].get("QRZCOM_QSO_UPLOAD_DATE") == "20261007" && recs[1].get("QRZCOM_QSO_UPLOAD_STATUS") == "N",
               "status and date set:\n%s", marked.c_str());
     }
+    // A record named twice (two QSOs sent that follow to it) is marked once: a status written twice makes the record invalid.
+    std::string twice = applyTextEdits(t, markUploaded(t, r.model, {q[1].group, q[1].group}, UploadService::ClubLog, "20261007",
+                                                       LengthUnit::Bytes, true));
+    LintResult twr = lintModel(twice);
+    size_t statuses = 0;
+    for (size_t at = twice.find("CLUBLOG_QSO_UPLOAD_STATUS"); at != std::string::npos; at = twice.find("CLUBLOG_QSO_UPLOAD_STATUS", at + 1))
+        ++statuses;
+    CHECK(twr.errors == r.errors && statuses == 1, "a record named twice is marked once (%zu statuses, %zu errors, %zu before):\n%s", statuses,
+          twr.errors, r.errors, twice.c_str());
     std::string mp = multipartBody({{"email", "a@b.c", ""}, {"file", "<EOR>", "log.adi"}}, "XyZ");
     CHECK(mp == "--XyZ\r\nContent-Disposition: form-data; name=\"email\"\r\n\r\na@b.c\r\n"
                 "--XyZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"log.adi\"\r\nContent-Type: application/octet-stream"
@@ -1477,7 +1510,7 @@ static void testUpload() {
           "multipart:\n%s", mp.c_str());
 }
 
-// ── Fixes found in review (2026-10-07) ──────────────────────────────────────
+// MARK: - Repeats, activations, upload statuses and record keys
 
 static void testReviewFixes() {
     // New QSO's repeat rule follows POTA: another park is another contact.
@@ -1554,7 +1587,143 @@ static void testReviewFixes() {
     CHECK(keys.size() == 2 && keys[0] == "K1AA|20261006|2200|20m|SSB" && keys[1] == "K1AA|20261006|2200|20m|SSB#2", "keys");
 }
 
-// ── Features added 2026-10-07: distance, country data, SOTA/WWFF, hunting, CSV, Cabrillo, confirmations ──
+// Following records by their keys from one set of rows to another (rowFollowed; rowsFollowed for many rows at once, which the Log
+// Table uses for its rows shown while rows wait for an edit): the batch gives exactly the one-row answers, on keys by hand and on
+// generated sets (short words that are equal to, begin or are the beginning of one another; recordKeys's own repeats; rows
+// added, removed, reordered and repeated; none at all). And it stays quick: every row of 30,000 followed well within the time
+// the one row at a time way takes for them (about 6 s), a generous bound.
+static void testRowFollowing() {
+    {
+        std::vector<std::string> then = {"A|1", "A|1#2", "B|2", "B|2X", "C|3", "D|4"}, now = {"D|4", "C|3", "A|1", "A|1#2", "E|5"};
+        std::vector<long> rows = {0, 1, 2, 3, 4, 5, 6, -1}, want = {-1, -1, -1, -1, 1, 0, -1, -1};
+        std::vector<long> one;
+        for (long r : rows) one.push_back(rowFollowed(then, r, now));
+        CHECK(one == want && rowsFollowed(then, rows, now) == want, "followed by hand: repeats and a key beginning another refused");
+        CHECK(rowFollowed({"C|3"}, 0, {"C|3", "C|3"}) == -1 && rowsFollowed({"C|3"}, {0}, {"C|3", "C|3"}) == std::vector<long>{-1} &&
+                  rowFollowed({"C|3"}, 0, {"C|3#2", "C|3"}) == -1 && rowsFollowed({"C|3"}, {0}, {"C|3#2", "C|3"}) == std::vector<long>{-1} &&
+                  rowsFollowed({}, {0}, {"A"}) == std::vector<long>{-1} && rowsFollowed({"A"}, {0}, {}) == std::vector<long>{-1} &&
+                  rowsFollowed({"", "A"}, {0, 1}, {"", "A"}) == (std::vector<long>{-1, -1}) &&
+                  rowsFollowed({""}, {0}, {""}) == std::vector<long>{0} && rowFollowed({""}, 0, {""}) == 0,
+              "followed by hand: twice now, a repeat now, no rows, an empty key");
+    }
+    std::mt19937 rng(73);
+    auto pick = [&](int n) { return n > 0 ? (int)(rng() % (unsigned)n) : 0; };
+    size_t compared = 0, followed = 0, refused = 0, differ = 0;
+    auto compare = [&](const std::vector<std::string> &then, const std::vector<std::string> &now) {
+        std::vector<long> rows;
+        for (long r = -1; r <= (long)then.size(); ++r) rows.push_back(r);
+        for (int k = pick(4); k-- > 0;) rows.push_back(pick((int)then.size() + 1));  // some asked twice
+        std::shuffle(rows.begin(), rows.end(), rng);
+        std::vector<long> batch = rowsFollowed(then, rows, now);
+        for (size_t i = 0; i < rows.size(); ++i) {
+            long one = rowFollowed(then, rows[i], now);
+            ++compared;
+            ++(one >= 0 ? followed : refused);
+            if (i < batch.size() && batch[i] == one) continue;
+            if (++differ <= 3) {
+                std::string a, b;
+                for (const std::string &k : then) a += "[" + k + "]";
+                for (const std::string &k : now) b += "[" + k + "]";
+                std::printf("  row %ld of %s in %s: one %ld, batch %ld\n", rows[i], a.c_str(), b.c_str(), one, i < batch.size() ? batch[i] : -9);
+            }
+        }
+        if (batch.size() != rows.size()) ++differ;
+    };
+    // The rows given later: those, with rows removed, added (new or a repeat of one there), reordered, or none at all.
+    auto change = [&](auto now, auto made) {
+        for (int c = pick(4); c-- > 0;) {
+            switch (pick(4)) {
+                case 0:
+                    if (!now.empty()) now.erase(now.begin() + pick((int)now.size()));
+                    break;
+                case 1: now.insert(now.begin() + pick((int)now.size() + 1), made()); break;
+                case 2: std::shuffle(now.begin(), now.end(), rng); break;
+                default:
+                    if (!now.empty()) {
+                        auto twin = now[(size_t)pick((int)now.size())];
+                        now.insert(now.begin() + pick((int)now.size() + 1), twin);
+                    }
+            }
+        }
+        if (pick(12) == 0) now.clear();
+        return now;
+    };
+    for (int t = 0; t < 4000; ++t) {  // short words over a, b, | and #: many equal, empty, or the beginning of another
+        auto word = [&]() {
+            std::string w;
+            for (int n = pick(5); n-- > 0;) w += "ab|#"[pick(4)];
+            return w;
+        };
+        std::vector<std::string> then((size_t)pick(12));
+        for (std::string &k : then) k = word();
+        compare(then, change(then, word));
+    }
+    for (int t = 0; t < 600; ++t) {  // recordKeys's, from records with few calls, dates, times, bands and modes: repeats come
+        auto record = [&]() {
+            Record r;
+            r.fields = {{"CALL", std::string("K1A") + "BC"[pick(2)]}, {"QSO_DATE", "2026100" + std::to_string(1 + pick(2))},
+                        {"TIME_ON", "220" + std::to_string(pick(3))}, {"BAND", pick(2) ? "20m" : "40m"}, {"MODE", pick(2) ? "CW" : "SSB"}};
+            return r;
+        };
+        std::vector<Record> then((size_t)pick(40));
+        for (Record &r : then) r = record();
+        compare(recordKeys(then), recordKeys(change(then, record)));
+    }
+    CHECK(differ == 0 && followed > 2000 && refused > 2000,
+          "rowsFollowed answers as rowFollowed: %zu rows compared, %zu followed, %zu refused, %zu differ", compared, followed, refused, differ);
+
+    std::vector<std::string> then;
+    for (int i = 0; i < 30000; ++i) {
+        char key[64];
+        std::snprintf(key, sizeof key, "%c%c%d%c%c|2026%02d%02d|%04d|20m|CW", 'A' + i % 26, 'A' + i / 26 % 26, i / 676 % 10, 'A' + i / 6760 % 26,
+                      'A' + i / 175760 % 26, 1 + i / 2600 % 12, 1 + i / 90 % 28, i % 1440);
+        then.push_back(key);
+    }
+    std::vector<std::string> now = then;
+    now.insert(now.begin(), "K9NEW|20261119|0000|20m|CW");
+    std::vector<long> rows(then.size());
+    for (size_t i = 0; i < rows.size(); ++i) rows[i] = (long)i;
+    auto t0 = std::chrono::steady_clock::now();
+    std::vector<long> at = rowsFollowed(then, rows, now);
+    double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    bool all = at.size() == rows.size();
+    for (size_t i = 0; all && i < at.size(); ++i) all = at[i] == (long)i + 1;
+    CHECK(all && ms < 2000, "30,000 rows followed past a record arriving above, each to its place, in %.0f ms (bound 2,000)", ms);
+
+    // recordsFollowed: records by place while nothing that names one changed (twins included), else by key.
+    {
+        auto rec = [](const char *call, const char *time, const char *name = "") {
+            Record r;
+            r.fields = {{"CALL", call}, {"QSO_DATE", "20261006"}, {"TIME_ON", time}, {"BAND", "20m"}, {"MODE", "CW"}};
+            if (*name) r.fields.push_back({"NAME", name});
+            return r;
+        };
+        std::vector<Record> then = {rec("K7TDX", "1000"), rec("K7AFS", "1010"), rec("K7AFS", "1010", "BOB"), rec("K7BKV", "1020")};
+        std::vector<long> rows = {0, 1, 2, 3, 4, -1};
+        std::vector<Record> above = then, gone = then, twin = then;
+        above.insert(above.begin(), rec("K9NEW", "0900"));
+        gone.erase(gone.begin());
+        twin.insert(twin.begin(), rec("K7AFS", "1010", "SUE"));
+        CHECK(recordsFollowed(then, rows, then) == (std::vector<long>{0, 1, 2, 3, -1, -1}) &&
+                  recordsFollowed(then, rows, above) == (std::vector<long>{1, -1, -1, 4, -1, -1}) &&
+                  recordsFollowed(then, rows, gone) == (std::vector<long>{-1, -1, -1, 2, -1, -1}) &&
+                  recordsFollowed(then, rows, twin) == (std::vector<long>{1, -1, -1, 4, -1, -1}) &&
+                  recordsFollowed({}, {0}, {}) == std::vector<long>{-1},
+              "recordsFollowed: by place when nothing changed, twins too; by key once it did, twins and the gone refused");
+        // sameData: a record found again after a reply is what was sent only if its data is; marks and APP_ fields aside, order aside.
+        Record sent = rec("K7AFS", "1010", "BOB"), marked = sent, reordered = sent, corrected = sent, added = sent;
+        marked.fields.push_back({"QRZCOM_QSO_UPLOAD_STATUS", "Y"});
+        marked.fields.push_back({"APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS", "Y"});
+        std::reverse(reordered.fields.begin(), reordered.fields.end());
+        corrected.fields.back().second = "ROBERT";
+        added.fields.push_back({"COMMENT", "QRP"});
+        CHECK(sameData(sent, sent) && sameData(sent, marked) && sameData(sent, reordered) && !sameData(sent, corrected) &&
+                  !sameData(sent, added) && !sameData(added, sent),
+              "sameData: the same with marks added or the fields in another order; not with a value corrected, or a field added or gone");
+    }
+}
+
+// MARK: - Distance, country data, places, programs, file formats and imports
 
 static std::string gCtyPath;
 
@@ -1607,10 +1776,24 @@ static void testCountry() {
     CHECK(t.lookup("JA1XYZ", &ja) && ja.hasUtcOffset && ja.utcOffset == 9 && t.lookup("VU2ABC", &vu) && vu.utcOffset == 5.5 &&
               t.lookup("K1AB", &us) && us.utcOffset == -5,
           "UTC offsets: Japan %+.1f, India %+.1f, the US %+.1f", ja.utcOffset, vu.utcOffset, us.utcOffset);
+    // The ITU Region, from where the file puts each: the three Regions' lines run between these.
+    const std::pair<const char *, int> kRegions[] = {
+        // KH3AB is Johnston, east of 170 W.
+        {"K1AB", 2},   {"VE3ABC", 2}, {"KH6ABC", 2}, {"KL7AB", 2},  {"OX3XX", 2},  {"PY2AA", 2},  {"CE0YAA", 2}, {"KH3AB", 2},
+        {"TF3AB", 1},  {"CU2AB", 1},  {"EA8ABC", 1}, {"ZS6AB", 1},  {"4X1AB", 1},  {"UA9AB", 1},  {"JT1AB", 1},  {"FR4AB", 1},
+        {"EP2AB", 3},  {"JA1XYZ", 3}, {"VU2ABC", 3}, {"VK2AB", 3},  {"ZL1AB", 3},  {"KH2ZZ", 3},  {"KH8ZZ", 3},  {"FO5AB", 3},
+    };
+    std::string regions;
+    for (const auto &[call, region] : kRegions) {
+        CountryInfo e;
+        const int got = t.lookup(call, &e) ? reference::ituRegion(e) : -1;
+        if (got != region) regions += std::string(call) + " " + std::to_string(got) + " ";
+    }
+    CHECK(regions.empty(), "ITU Regions: %s", regions.c_str());
     const long long noon = 1792929600;  // 2026-10-25 12:00:00 UTC
     CHECK(localTimeText(noon, 9) == "21:00 (UTC+9)" && localTimeText(noon, 5.5) == "17:30 (UTC+5:30)" &&
-              localTimeText(noon, -5) == "07:00 (UTC-5)" && localTimeText(noon, 0) == "12:00 (UTC)" && localTimeText(noon - 13 * 3600, -5) == "18:00 (UTC-5)" &&
-              localTimeText(0, 9).empty(),
+              localTimeText(noon, -5) == "07:00 (UTC-5)" && localTimeText(noon, 0) == "12:00 (UTC)" &&
+              localTimeText(noon - 13 * 3600, -5) == "18:00 (UTC-5)" && localTimeText(0, 9).empty(),
           "local times: %s, %s, %s", localTimeText(noon, 9).c_str(), localTimeText(noon, 5.5).c_str(), localTimeText(noon, -5).c_str());
     LookupSubject s;
     s.call = "JA1XYZ", s.name = "Taro", s.qth = "Tokyo", s.grid = "PM95", s.gridFromCallbook = true;
@@ -1618,12 +1801,269 @@ static void testCountry() {
     std::vector<LookupFact> facts = lookupFacts(s);
     std::string all;
     for (const LookupFact &fact : facts) all += fact.label + ": " + fact.value + "\n";
-    CHECK(facts.size() == 5 && facts[0].value == "Taro \u00B7 Tokyo" && facts[1].value == "JAPAN \u00B7 AS \u00B7 CQ 25 \u00B7 ITU 45 \u00B7 DXCC 339" &&
+    CHECK(facts.size() == 5 && facts[0].value == "Taro \u00B7 Tokyo" &&
+              facts[1].value == "JAPAN \u00B7 AS \u00B7 CQ 25 \u00B7 ITU 45 \u00B7 DXCC 339" &&
               facts[2].value == "PM95 (from the callbook)" && facts[3].label == "Distance" && facts[3].value.find(" at 3") != std::string::npos &&
               facts[3].value.find("(long path 1") != std::string::npos && facts[4].value == "21:00 (UTC+9)",
           "lookup facts:\n%s", all.c_str());
     s.myGrid.clear(), s.name.clear(), s.qth.clear(), s.entity = nullptr, s.country.clear(), s.grid.clear();
     CHECK(lookupFacts(s).empty(), "no facts without their data");
+}
+
+// Where the contact in New QSO is (adif_place.h): each step alone, against the next, and what makes one be passed over.
+static void testContactPlace() {
+    std::ifstream in(gCtyPath, std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    CountryTable countries;
+    countries.load(ss.str());
+    PotaParks parks;
+    parks.load("\"reference\",\"name\",\"active\",\"entityId\",\"locationDesc\",\"latitude\",\"longitude\",\"grid\"\n"
+               "\"US-1234\",\"Test Park\",\"1\",\"291\",\"US-NJ\",\"40.7\",\"-74.4\",\"FN20tq\"\n"
+               "\"US-2001\",\"Other Park\",\"1\",\"291\",\"US-NJ\",\"41.05\",\"-74.6\",\"FN21ab\"\n"
+               "\"US-2005\",\"Unplaced Park\",\"1\",\"291\",\"US-NJ\",\"0\",\"0\",\"\"\n");
+    CHECK(parks.size() == 3, "the park list for the places: %zu", parks.size());
+    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-6; };
+    auto said = [](const ContactPlace &p) {
+        return std::to_string((int)p.from) + " " + std::to_string(p.lat) + "," + std::to_string(p.lon) + " " + p.name +
+               (p.approximate ? " about" : "");
+    };
+
+    // What each step knows, the best first: taken away one by one, the next answers.
+    ContactKnown k;
+    k.parks = &parks, k.countries = &countries;
+    k.fields = {{"CALL", "AA7BQ"},    {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}, {"GRIDSQUARE", "JO62"},
+                {"SIG", "POTA"},      {"SIG_INFO", "US-2001"}, {"POTA_REF", "US-1234"}, {"WWFF_REF", ""},
+                {"SOTA_REF", ""}};
+    k.lookup.call = "AA7BQ", k.lookup.grid = "DM32af";
+    k.spot.placed = true, k.spot.lat = 38.5, k.spot.lon = -109.5, k.spot.grid = "DM58gm";
+    auto set = [&](const char *name, const char *value) {
+        for (auto &f : k.fields)
+            if (f.first == name) f.second = value;
+    };
+    ContactPlace p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::LatLon && near(p.lat, 34 + 14.074 / 60) && near(p.lon, -(112 + 20.614 / 60)) && !p.approximate && p.name.empty(),
+          "LAT and LON first: %s", said(p).c_str());
+    set("LAT", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Grid && p.lat == 52.5 && p.lon == 13 && !p.approximate && p.name == "JO62",
+          "then GRIDSQUARE (LON alone says nothing): %s", said(p).c_str());
+    set("GRIDSQUARE", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Reference && p.lat == 40.7 && p.lon == -74.4 && !p.approximate && p.name == "US-1234", "then the park: %s",
+          said(p).c_str());
+    set("POTA_REF", ""), set("SIG_INFO", "");
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Lookup && near(p.lat, 32 + 5.5 / 24) && near(p.lon, -114 + 1.0 / 24) && !p.approximate && p.name == "DM32af",
+          "then the callbook's grid: %s", said(p).c_str());
+    k.lookup.grid.clear();
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Spot && p.lat == 38.5 && p.lon == -109.5 && !p.approximate && p.name == "DM58gm", "then its spot: %s",
+          said(p).c_str());
+    k.spot.placed = false;
+    p = contactPlace(k);
+    CHECK(p.from == PlaceFrom::Country && p.approximate && p.name == "United States" && p.lat != 0 && p.lon != 0, "then its country, roughly: %s",
+          said(p).c_str());
+    k.countries = nullptr;
+    CHECK(!contactPlace(k) && contactPlace(k).from == PlaceFrom::None, "then nowhere");
+    k.countries = &countries;
+    set("CALL", "QQ0QQ");
+    CHECK(!contactPlace(k), "a call of no country is nowhere: %s", said(contactPlace(k)).c_str());
+
+    // Without a call the form's own grid still places the contact; a lookup's, a spot's or a country's place is nobody's.
+    k.spot.placed = true, k.lookup.grid = "DM32af", k.lookup.call.clear(), set("CALL", "  ");
+    CHECK(!contactPlace(k), "no call: nowhere: %s", said(contactPlace(k)).c_str());
+    set("GRIDSQUARE", "JO62");
+    CHECK(contactPlace(k).from == PlaceFrom::Grid, "no call, a grid: the grid");
+
+    // A callbook's GRIDSQUARE, LAT and LON, in their fields, are the callbook's: a park typed outranks them; so does a grid typed over them.
+    ContactKnown home;
+    home.parks = &parks, home.countries = &countries;
+    home.fields = {{"CALL", "aa7bq"}, {"GRIDSQUARE", "DM32af"}, {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}, {"SIG_INFO", ""}};
+    home.lookup.call = "AA7BQ", home.lookup.filled = {{"GRIDSQUARE", "DM32af"}, {"LAT", "N034 14.074"}, {"LON", "W112 20.614"}};
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Lookup && near(p.lat, 34 + 14.074 / 60) && p.name.empty(), "a callbook's LAT and LON are the lookup's: %s",
+          said(p).c_str());
+    home.fields[4].second = "US-1234";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Reference && p.name == "US-1234", "an activator is at the park, not at home: %s", said(p).c_str());
+    home.fields[1].second = "FN31pr";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Grid && p.name == "FN31pr", "a grid typed over the callbook's is the operator's: %s", said(p).c_str());
+    home.fields[1].second = "DM32af", home.fields[2].second = "N034 15.000";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::LatLon && near(p.lat, 34.25), "so is a LAT typed over it: %s", said(p).c_str());
+    home.fields[2].second = "N034 14.074", home.fields[4].second = "", home.fields[0].second = "DL2XYZ", home.lookup.grid = "DM32af";
+    p = contactPlace(home);
+    CHECK(p.from == PlaceFrom::Country && p.name == "Fed. Rep. of Germany", "another call typed over it isn't at the last one's home: %s",
+          said(p).c_str());
+
+    // References: a list's first that has a place, how logs write them, and those with none.
+    ContactKnown r;
+    r.parks = &parks, r.countries = &countries;
+    r.fields = {{"CALL", "K3MTO"}, {"POTA_REF", "US-9999,US-2005, us-2001@US-NJ ,US-1234"}, {"SIG", ""}, {"SIG_INFO", ""}, {"WWFF_REF", "KFF-1234"},
+                {"SOTA_REF", "W4G/NG-001"}};
+    auto field = [&](size_t i, const char *value) { r.fields[i].second = value; };
+    CHECK(contactPlace(r).name == "US-2001", "the first of several with a place: %s", said(contactPlace(r)).c_str());
+    field(1, "K-1234");
+    CHECK(contactPlace(r).name == "US-1234", "a number from before POTA's renaming: %s", said(contactPlace(r)).c_str());
+    field(1, "US-2005");
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "a park the list doesn't place, a WWFF and a SOTA reference: the country: %s",
+          said(contactPlace(r)).c_str());
+    field(1, ""), field(3, "US-1234"), field(2, "WWFF");
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "SIG_INFO is another program's when SIG says so");
+    field(2, "pota");
+    CHECK(contactPlace(r).from == PlaceFrom::Reference, "SIG_INFO with POTA's SIG");
+    field(2, "");
+    CHECK(contactPlace(r).from == PlaceFrom::Reference, "SIG_INFO without a SIG");
+    PotaParks none;
+    r.parks = &none;
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "no list downloaded: the country");
+    r.parks = nullptr;
+    CHECK(contactPlace(r).from == PlaceFrom::Country, "no list at all: the country");
+
+    // What LAT, LON and GRIDSQUARE hold that isn't a place: while they are typed, out of range, a placeholder.
+    ContactKnown g;
+    g.countries = &countries;
+    g.fields = {{"CALL", "DL2XYZ"}, {"LAT", ""}, {"LON", "E013 00.000"}, {"GRIDSQUARE", "JO62"}};
+    for (const char *lat : {"", "52.5", "N052 3", "N091 00.000", "N052 60.000", "E052 30.000"}) {
+        g.fields[1].second = lat;
+        CHECK(contactPlace(g).from == PlaceFrom::Grid, "LAT \"%s\" isn't one: the grid: %s", lat, said(contactPlace(g)).c_str());
+    }
+    g.fields[1].second = "N000 00.000", g.fields[2].second = "E000 00.000";
+    CHECK(contactPlace(g).from == PlaceFrom::Grid, "0, 0 is a program's placeholder");
+    g.fields[1].second = g.fields[2].second = "";
+    for (const auto &[grid, name] : std::vector<std::pair<const char *, const char *>>{
+             {"JO62q", "JO62"}, {"jo62QM", "JO62qm"}, {" JO62qm1 ", "JO62qm"}, {"JO62qm15", "JO62qm15"}, {"J", ""}, {"JO", ""}, {"JO6", ""},
+             {"ZZ62", ""}, {"JJ00aa", ""}}) {
+        g.fields[3].second = grid;
+        p = contactPlace(g);
+        CHECK(*name ? p.from == PlaceFrom::Grid && p.name == name : p.from == PlaceFrom::Country, "GRIDSQUARE \"%s\": %s", grid, said(p).c_str());
+    }
+
+    // The date line and the poles are places as any other.
+    for (const auto &[lat, lon, la, lo] : std::vector<std::tuple<const char *, const char *, double, double>>{
+             {"S018 00.000", "W180 00.000", -18, -180}, {"S018 00.000", "E180 00.000", -18, 180}, {"N090 00.000", "E000 00.000", 90, 0},
+             {"S090 00.000", "W045 00.000", -90, -45}}) {
+        g.fields[1].second = lat, g.fields[2].second = lon;
+        p = contactPlace(g);
+        CHECK(p.from == PlaceFrom::LatLon && p.lat == la && p.lon == lo, "LAT %s, LON %s: %s", lat, lon, said(p).c_str());
+    }
+}
+
+// The least move that brings a place into the map's view (adif_viewport.h), at the same scale: nothing while it is in view; else no
+// nearer place would do, by trying them all; the world's edge, the poles and the date line; the globe turned toward it.
+static void testViewport() {
+    const double radius = 14, margin = 48;
+    auto flat = [](Projection p, double lat, double lon, double scale) {
+        Viewport v;
+        v.pr = Projector(p), v.scale = scale, v.width = 800, v.height = 500;
+        v.pr.forward(lon, lat, &v.cx, &v.cy);
+        return v;
+    };
+    auto at = [](const Viewport &v, double lat, double lon) {
+        double x = -1, y = -1;
+        return placeInView(v, lat, lon, &x, &y) ? std::pair{x, y} : std::pair{-1.0, -1.0};
+    };
+    auto near = [](double a, double b) { return std::fabs(a - b) < 1e-6; };
+    Viewport v = flat(Projection::Equirectangular, 40, -90, 20);  // 40 by 25 degrees of the middle US
+    Viewport w = broughtIn(v, 39.75, -104.96, radius, margin);
+    CHECK(w.cx == v.cx && w.cy == v.cy && w.scale == v.scale, "viewport: a place in view moves nothing");
+    w = broughtIn(v, 45, -70.8, radius, margin);  // 16 points past the edge's inside: not wholly in
+    CHECK(near(at(v, 45, -70.8).first, 784) && w.cx == v.cx && w.cy == v.cy, "viewport: a ring 16 points from the edge is in view still");
+    w = broughtIn(v, 45, -70, radius, margin);
+    CHECK(near(at(w, 45, -70).first, 800 - margin) && w.cy == v.cy && w.scale == v.scale,
+          "viewport: past the east edge: the map slides west by as much as brings it the margin in (to %.3f), and not up or down",
+          at(w, 45, -70).first);
+    w = broughtIn(v, 20, -120, radius, margin);
+    CHECK(near(at(w, 20, -120).first, margin) && near(at(w, 20, -120).second, margin) && w.scale == v.scale,
+          "viewport: past a corner: the margin in from both edges");
+
+    // Under the legend (top left), or the zoom bar beside it: out from under them by the least that clears them both.
+    v.covered = {{8, 300, 208, 492}, {8, 180, 48, 290}};
+    double lon = -90 + (100 - 400) / 20.0, lat = 40 + (400 - 250) / 20.0;
+    CHECK(!inView(v, lat, lon, radius), "viewport: under the legend isn't in view");
+    auto leastBy = [&](const Viewport &from, double la, double lo, const Viewport &to) {  // no nearer place in reach would do
+        const double room = margin / 2 + radius;
+        const auto start = at(from, la, lo), end = at(to, la, lo);
+        const double moved = std::hypot(end.first - start.first, end.second - start.second);
+        double least = HUGE_VAL;
+        for (double x = margin; x <= from.width - margin; x += 1)
+            for (double y = margin; y <= from.height - margin; y += 1) {
+                bool clear = true;
+                for (const ViewRect &c : from.covered)
+                    clear = clear && !(x > c.left - room && x < c.right + room && y > c.bottom - room && y < c.top + room);
+                if (clear) least = std::min(least, std::hypot(x - start.first, y - start.second));
+            }
+        return inView(to, la, lo, radius) && moved <= least + 1e-6 && moved >= least - 1.5;
+    };
+    size_t tried = 0, least = 0;
+    for (double x : {-900.0, -60.0, 20.0, 100.0, 190.0, 420.0, 790.0, 1500.0})
+        for (double y : {-700.0, 10.0, 200.0, 280.0, 400.0, 495.0, 900.0}) {
+            const double lo = -90 + (x - 400) / 20, la = 40 + (y - 250) / 20;
+            if (std::fabs(la) > 70 || inView(v, la, lo, radius)) continue;
+            ++tried, least += leastBy(v, la, lo, broughtIn(v, la, lo, radius, margin));
+        }
+    CHECK(tried > 30 && least == tried, "viewport: the least move that clears the edges and what covers them, of every one tried (%zu of %zu)", least,
+          tried);
+
+    // The world's edge: no further than a drag goes, so a place by the date line or a pole comes as near as it can, in view.
+    v.covered.clear();
+    for (const auto &[la, lo] : std::vector<std::pair<double, double>>{{52, 179.9}, {52, -179.9}, {89.9, 10}, {-89.9, -60}, {-77.85, 166.67}})
+        for (Projection p : {Projection::Equirectangular, Projection::Mercator, Projection::EqualEarth}) {
+            v = flat(p, 40, -90, 20);
+            w = broughtIn(v, la, lo, radius, margin);
+            double minX, minY, maxX, maxY, x = 0, y = 0;
+            w.pr.bounds(&minX, &minY, &maxX, &maxY);
+            const bool placed = placeInView(w, la, lo, &x, &y);
+            CHECK(placed && x >= 0 && x <= 800.001 && y >= -0.001 && y <= 500.001 && w.cx - 20 >= minX - 1e-9 && w.cx + 20 <= maxX + 1e-9 &&
+                      w.cy - 12.5 >= minY - 1e-9 && w.cy + 12.5 <= maxY + 1e-9 && w.scale == v.scale,
+                  "viewport: %.1f, %.1f on projection %d: in view (%.1f, %.1f), the world's edge no further in than the view's", la, lo, (int)p, x,
+                  y);
+        }
+    Viewport world;  // the whole world, with room over: it stays where it is
+    world.scale = 2, world.width = 800, world.height = 500;
+    w = broughtIn(world, 10, -179.9, radius, margin);
+    CHECK(w.cx == world.cx && w.cy == world.cy, "viewport: a map smaller than the view doesn't slide");
+    world.width = 0;
+    w = broughtIn(world, 80, 300, radius, margin);
+    CHECK(w.cx == world.cx && w.cy == world.cy, "viewport: no room yet (a window just made): nothing to move");
+
+    // The globe turns the short way toward it, no further than shows it clear of the rim, the edges and the covers; the scale stays.
+    auto globe = [](double lat0, double lon0, double scale) {
+        Viewport g;
+        g.pr = Projector(Projection::Globe, lat0, lon0), g.scale = scale, g.width = 800, g.height = 500;
+        return g;
+    };
+    auto apart = [](double la1, double lo1, double la2, double lo2) {
+        const double k = 3.14159265358979323846 / 180;
+        return std::acos(std::clamp(std::sin(la1 * k) * std::sin(la2 * k) +
+                                        std::cos(la1 * k) * std::cos(la2 * k) * std::cos((lo1 - lo2) * k), -1.0, 1.0)) / k;
+    };
+    Viewport g = globe(42, -88, 4);
+    w = broughtIn(g, 51, 10, radius, margin);
+    CHECK(inView(g, 51, 10, radius) && w.pr.centerLat() == 42 && w.pr.centerLon() == -88, "viewport: a place on the globe's near side turns nothing");
+    for (const auto &[la, lo] : std::vector<std::pair<double, double>>{{-33.9, 151.2}, {35.7, 139.7}, {-42, 92}, {-90, 0}, {-17.8, 179.9},
+                                                                       {-17.8, -179.9}}) {
+        w = broughtIn(g, la, lo, radius, margin);
+        const double before = apart(42, -88, la, lo), after = apart(w.pr.centerLat(), w.pr.centerLon(), la, lo),
+                     turn = apart(42, -88, w.pr.centerLat(), w.pr.centerLon());
+        const auto p = at(w, la, lo);
+        // byEdge: the south pole, which stops low in the view, at the margin
+        const bool byRim = std::fabs(after - 78) < 0.01, byEdge = after < 78 && std::fabs(p.second - margin) < 0.01;
+        CHECK(inView(w, la, lo, radius) && (byRim || byEdge) && std::fabs(turn + after - before) < 0.01 && w.scale == g.scale,
+              "viewport: the globe turns toward %.1f, %.1f the short way (%.2f of %.2f degrees), until it is clear of the rim (%.2f from the middle) or "
+              "the view's edge (%.1f)",
+              la, lo, turn, before, after, p.second);
+    }
+    g = globe(42, -88, 40);  // close in: the view is 20 by 12 degrees of it
+    g.covered = {{8, 300, 208, 492}};
+    w = broughtIn(g, 60, -130, radius, margin);
+    const auto p = at(w, 60, -130);
+    CHECK(inView(w, 60, -130, radius) && p.first >= margin - 1e-3 && p.second <= 500 - margin + 1e-3 &&
+              (std::fabs(p.first - margin) < 0.1 || std::fabs(p.second - (500 - margin)) < 0.1 || std::fabs(p.first - 208 - 38) < 0.1 ||
+               std::fabs(p.second - 300 + 38) < 0.1),
+          "viewport: the globe close in: turned until it is just clear of an edge or the legend (%.1f, %.1f)", p.first, p.second);
 }
 
 static void testPrograms() {
@@ -1807,6 +2247,20 @@ static void testOrganize() {
               compareFieldValues("CALL", "K2AB", "K10AB") < 0 && compareFieldValues("CALL", "k1ab", "K1AB") == 0,
           "numbers and calls");
     CHECK(naturalCompare("-10", "2") < 0 && naturalCompare("A9", "A10") < 0 && naturalCompare("abc", "ABD") < 0, "natural order");
+    CHECK(shortened("talked about his yagi", 21) == "talked about his yagi" && shortened("talked about his yagi", 20) == "talked about his …" &&
+              shortened("", 0).empty(),
+          "a text whole when it fits, else its start and an ellipsis, in as many bytes");
+    CHECK(shortened("Zoë, München", 7) == "Zoë…" && shortened("Zoë, München", 6) == "Zo…" &&
+              shortened("三エレ八木", 14) == "三エレ…" &&
+              shortened("QSL 📮 📮", 10) == "QSL …" && shortened("\xB0\xB0\xB0\xB0\xB0\xB0\xB0\xB0", 7) == "\xB0\xB0\xB0\xB0…",
+          "cut between letters: accented, Japanese, an emoji; Latin-1 where the bytes end");
+    CHECK(shortenedTail("talked about his yagi", 21) == "talked about his yagi" &&
+              shortenedTail("talked about his yagi", 20) == "…ed about his yagi" && shortenedTail("", 0).empty(),
+          "a text whole when it fits, else an ellipsis and its end, in as many bytes");
+    CHECK(shortenedTail("München, Zoë", 7) == "…Zoë" && shortenedTail("Zoë, München", 9) == "…nchen" &&
+              shortenedTail("三エレ八木", 12) == "…レ八木" && shortenedTail("三エレ八木", 11) == "…八木" &&
+              shortenedTail("📮 📮 QSL", 10) == "… QSL" && shortenedTail("\xB0\xB0\xB0\xB0\xB0\xB0\xB0\xB0", 7) == "…\xB0\xB0\xB0\xB0",
+          "its end cut between letters: accented, Japanese, an emoji; Latin-1 where the bytes start");
 
     // Records by BAND, then CALL descending; a record without BAND goes last; a comment moves with its record.
     std::string t = std::string(kHeader) +
@@ -1990,6 +2444,10 @@ static void testImport() {
           "eQSL error: %s", err.c_str());
 }
 
+// MARK: - The official test file and the quick fixes
+
+// Reformatting the official file keeps its header and every field and marker in order, lints clean, and gives the same text when
+// done again.
 static void testOfficialReformat(const std::string &text) {
     LintResult r = lintModel(text);
     CHECK(canReformat(r), "official file can be reformatted");
@@ -2192,7 +2650,7 @@ static void testQuickFixes() {
     CHECK(potaFixed.find("<MY_POTA_REF:7>US-7929 <STATION_CALLSIGN:4>KW9D <EOR>") != std::string::npos, "pota-station:\n%s",
           potaFixed.c_str());
 
-    // A record with a wrong length is left for Fix Lengths.
+    // A record with a wrong length is left for Fix Field Lengths.
     std::string broken = std::string(kHeader) + "<CALL:3>K1AB <QSO_DATE:10>2026-10-06 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <EOR>\n";
     r = lintModel(broken);
     CHECK(quickFixEdits(broken, r.model, r.diagnostics, LengthUnit::Bytes, true).empty(), "no repairs in a record with a wrong length");
@@ -2209,6 +2667,8 @@ static void testQuickFixes() {
                   std::string::npos,
           "five repairs at once (%zu):\n%s%s", applied, all.c_str(), dump(after).c_str());
 }
+
+// MARK: - Profiles, online services, sync and captured QSOs
 
 // Station profiles and activations.
 static void testProfiles() {
@@ -2307,7 +2767,8 @@ static void testServices() {
     CHECK(clubsotaSpotJson("KW9D", "US-0016", "7.040", "CW", "also US-1234").find(R"("comments":"also US-1234")") != std::string::npos,
           "ClubsOTA spot comments");
     // eQSL.info: its envelope and fields (www.eqsl.info, eQSL Public API, 2026-11-07).
-    EqslInfoReply e = parseEqslInfoReply(R"({"data":{"id":"u1","callsign":"KW9D","display_name":"Andy"},"error":null,"meta":{"request_id":"req_1"}})");
+    EqslInfoReply e =
+            parseEqslInfoReply(R"({"data":{"id":"u1","callsign":"KW9D","display_name":"Andy"},"error":null,"meta":{"request_id":"req_1"}})");
     CHECK(e.ok && e.callsign == "KW9D", "eQSL.info /me");
     e = parseEqslInfoReply(R"({"data":{"parsed":3,"imported":2,"skipped_duplicates":1,"invalid":0},"error":null,"meta":{}})");
     CHECK(e.ok && e.parsed == 3 && e.imported == 2 && e.skippedDuplicates == 1 && e.invalid == 0, "eQSL.info import counts");
@@ -2324,7 +2785,8 @@ static void testServices() {
           "On Air body: %s", hrdlogOnAirBody("KW9D", "0000000000", "ADIF Lint", 7100000, "USB", "QMX").c_str());
     CHECK(hrdlogOnAirBody("KW9D", "c", "a", 14074000, "FT8", "", "KW9D/P").find("&Station=KW9D%2FP") != std::string::npos,
           "On Air: another station callsign goes as Station");
-    HrdlogReply on = parseHrdlogOnAirReply(R"(<?xml version="1.0" ?><HrdLog xmlns="http://xml.hrdlog.com"><OnAir><insert>OK</insert></OnAir></HrdLog>)");
+    HrdlogReply on =
+            parseHrdlogOnAirReply(R"(<?xml version="1.0" ?><HrdLog xmlns="http://xml.hrdlog.com"><OnAir><insert>OK</insert></OnAir></HrdLog>)");
     CHECK(on.ok && !on.duplicate, "On Air accepted");
     on = parseHrdlogOnAirReply(R"(<HrdLog xmlns="http://xml.hrdlog.com"><OnAir><error>Unknown user</error></OnAir></HrdLog>)");
     CHECK(!on.ok && on.unknownUser, "On Air: a wrong callsign or code");
@@ -2411,6 +2873,392 @@ static void testServices() {
     CHECK(std::string(adif::importSiteName(adif::ImportSite::DxQSO)) == "DxQSO" && adif::kImportSites == 5, "DxQSO import site");
 }
 
+// Sync's engine: limits, the token bucket, failures, backoff, the planner, and the pipelines kept in ADIFLint.ini.
+static void testSyncEngine() {
+    namespace sy = adif::sync;
+    CHECK(sy::limitsFor("wrl").perMinute == 60 && sy::limitsFor("wrl").perDay == 5000 && sy::limitsFor("qrzcq-log").minSeconds == 60 &&
+              sy::limitsFor("clublog").perMinute == 60 && sy::limitsFor("clublog").perDay == 1000 && sy::limitsFor("clublog").batchAt == 2 &&
+              sy::limitsFor("nobody").minSeconds == 1,
+          "each service's documented limits; one a second for one nobody documented");
+    sy::TokenBucket qrzcq = sy::bucketFor(sy::limitsFor("qrzcq-log"));
+    CHECK(qrzcq.take(0) && !qrzcq.take(10) && std::fabs(qrzcq.waitFor(10) - 50) < 0.01 && qrzcq.take(60), "QRZCQ: once a minute");
+    sy::TokenBucket eqi = sy::bucketFor(sy::limitsFor("eqsl-info"));
+    CHECK(eqi.take(0) && !eqi.take(0.2) && eqi.take(0.5), "eQSL.info: two a second (120 a minute)");
+    CHECK(sy::classify(200, false, false) == sy::Outcome::Sent && sy::classify(409, false, true) == sy::Outcome::Sent &&
+              sy::classify(403, false, false) == sy::Outcome::Stop && sy::classify(401, false, false) == sy::Outcome::Stop &&
+              sy::classify(429, false, false) == sy::Outcome::Retry && sy::classify(503, false, false) == sy::Outcome::Retry &&
+              sy::classify(0, true, false) == sy::Outcome::Retry && sy::classify(400, false, false) == sy::Outcome::Drop,
+          "failures: sent, stop (a refused credential), retry, drop");
+    CHECK(sy::backoffSeconds(1, 0) == 30 && sy::backoffSeconds(1, 1) == 60 && sy::backoffSeconds(2, 0.5) == 90 &&
+              sy::backoffSeconds(9, 1) == 3600 && sy::backoffSeconds(3, 0.2, 120) == 120,
+          "backoff: a minute doubling to an hour, half of it random; Retry-After wins");
+    // The planner.
+    sy::Schedule asLogged;
+    sy::DestinationState d;
+    d.waiting = 1, d.oldestWaiting = 1000, d.newestWaiting = 1000;
+    const sy::Limits &qrz = sy::limitsFor("qrz-logbook"), &clublog = sy::limitsFor("clublog");
+    sy::Plan pl = sy::plan(asLogged, qrz, d, 1000, 600);
+    CHECK(pl.due && !pl.batch && pl.why == "as logged", "as logged: due at once");
+    d.lastSent = 999.5;
+    pl = sy::plan(asLogged, qrz, d, 1000, 600);
+    CHECK(!pl.due && pl.at == 1000.5, "the service's rate first (%g)", pl.at);
+    d.lastSent = 0;
+    sy::Schedule held = asLogged;
+    held.holdMinutes = 2;
+    pl = sy::plan(held, qrz, d, 1060, 600);
+    CHECK(!pl.due && pl.at == 1120 && pl.why == "waiting for the 2-minute hold", "a hold: %s at %g", pl.why.c_str(), pl.at);
+    sy::Schedule session;
+    session.timing = sy::Timing::EndOfSession;
+    d.waiting = 3, d.newestWaiting = 1300;
+    pl = sy::plan(session, clublog, d, 1500, 600);
+    CHECK(!pl.due && pl.at == 1300 + 20 * 60 && pl.batch, "end of session: after a quiet 20 minutes, as one batch");
+    d.sessionEnded = true;
+    CHECK(sy::plan(session, clublog, d, 1500, 600).due, "end of session: Sync stopped");
+    d.sessionEnded = false;
+    sy::Schedule every;
+    every.timing = sy::Timing::EveryMinutes, every.everyMinutes = 5;  // 15 at least
+    d.lastSent = 2000;
+    pl = sy::plan(every, clublog, d, 2100, 600);
+    CHECK(!pl.due && pl.at == 2000 + 15 * 60 && pl.why == "every 15 minutes", "every N minutes, 15 at least");
+    sy::Schedule daily;
+    daily.timing = sy::Timing::Daily, daily.dailyAt = "23:00";
+    d.lastSent = 0;
+    pl = sy::plan(daily, clublog, d, 100000, 22 * 60);
+    CHECK(!pl.due && pl.at == 100000 + 3600, "daily: later today");
+    CHECK(sy::plan(daily, clublog, d, 100000, 23 * 60 + 10).due, "daily: its time came");
+    d.lastSent = 100000 - 600;
+    pl = sy::plan(daily, clublog, d, 100000, 23 * 60 + 10);
+    CHECK(!pl.due && pl.at == 100000 + (1440 - (23 * 60 + 10) + 23 * 60) * 60, "daily: done today, so tomorrow");
+    d.lastSent = 0, d.retryAt = 5000;
+    pl = sy::plan(asLogged, qrz, d, 3000, 600);
+    CHECK(!pl.due && pl.at == 5000 && pl.why == "retrying after a failure", "after a failure, not before its retry");
+    d.retryAt = 0, d.stopped = true;
+    CHECK(!sy::plan(asLogged, qrz, d, 3000, 600).due, "a refused credential: stopped");
+    d.stopped = false, d.waiting = 30;
+    CHECK(sy::plan(asLogged, clublog, d, 3000, 600).batch, "a backlog goes as one batch where the service takes them (Club Log: two or more)");
+    d.waiting = 1;
+    CHECK(!sy::plan(asLogged, clublog, d, 3000, 600).batch, "one QSO just made: one request");
+    sy::Schedule ask;
+    ask.timing = sy::Timing::OnRequest;
+    CHECK(!sy::plan(ask, qrz, d, 3000, 600).due, "only when asked");
+    // The pipelines, kept and read back; the summary.
+    std::map<std::string, std::string> ini;
+    sy::Pipeline p;
+    p.id = sy::newId({});
+    p.name = "FT8 log";
+    p.sources = {"a1", "a3"};
+    p.steps = {"station", "country"};
+    sy::Destination log, club, qrzDest, book;
+    log.kind = "log", log.target = "/logs/FT8.adi";
+    book.kind = "logbook", book.target = "1";
+    qrzDest.kind = "account", qrzDest.target = "qrz-logbook";
+    club.kind = "account", club.target = "clublog", club.schedule.timing = sy::Timing::EndOfSession;
+    p.destinations = {log, book, qrzDest, club};
+    sy::save({p}, [&](const std::string &k, const std::string &v) { ini[k] = v; });
+    std::vector<sy::Pipeline> back = sy::load([&](const std::string &k) { return ini.count(k) ? ini[k] : std::string(); });
+    CHECK(back.size() == 1 && back[0].id == "p1" && back[0].sources.size() == 2 && back[0].destinations.size() == 4 &&
+              back[0].destinations[3].schedule.timing == sy::Timing::EndOfSession && back[0].destinations[0].target == "/logs/FT8.adi",
+          "a pipeline kept and read back");
+    std::string said = sy::summary(back[0], [](const std::string &kind, const std::string &id) -> std::string {
+        if (kind == "source") return id == "a1" ? "WSJT-X" : "JTDX";
+        if (kind == "step") return id == "country" ? "their country data" : "station fields";
+        if (kind == "log") return "FT8.adi";
+        if (kind == "logbook") return "the Home logbook";
+        return id == "clublog" ? "Club Log" : "QRZ.com";
+    });
+    CHECK(said == "QSOs from WSJT-X and JTDX go into FT8.adi and the Home logbook with station fields and their country data; QRZ.com each as "
+                  "it's logged, Club Log at the end of the session.",
+          "its summary: %s", said.c_str());
+
+    // Sources and steps kept one key each: a file's path and a field's value may hold commas; the comma lists an earlier version kept still read.
+    sy::Pipeline q;
+    q.id = "p2";
+    q.sources = {"a1", "file:/Users/me/Logs/Home, portable.adi"};
+    q.steps = {"station", "add:COMMENT=FT8, via Sync", "remove:APP_N1MM_ID", "set:MY_RIG=IC-705", "park", "program"};
+    std::map<std::string, std::string> ini2;
+    sy::save({q}, [&](const std::string &k, const std::string &v) { ini2[k] = v; });
+    std::vector<sy::Pipeline> back2 = sy::load([&](const std::string &k) { return ini2.count(k) ? ini2[k] : std::string(); });
+    CHECK(back2.size() == 1 && back2[0].sources == q.sources && back2[0].steps == q.steps && ini2["sync.p2.sourceCount"] == "2" &&
+              sy::isFileSource(back2[0].sources[1]) && sy::fileOf(back2[0].sources[1]) == "/Users/me/Logs/Home, portable.adi" &&
+              !sy::isFileSource("a1"),
+          "sources and steps kept one key each, commas and all");
+    std::map<std::string, std::string> legacy = {{"syncPipelines", "p3"}, {"sync.p3.sources", "a1,a2"}, {"sync.p3.steps", "station,country"}};
+    std::vector<sy::Pipeline> old = sy::load([&](const std::string &k) { return legacy.count(k) ? legacy[k] : std::string(); });
+    CHECK(old.size() == 1 && old[0].sources.size() == 2 && old[0].steps.size() == 2, "the older comma lists still read");
+
+    // Steps: parsed and written back; adding (unless a value is there, or replacing), removing.
+    sy::Step add = sy::parseStep("add: my_rig =IC-705"), set = sy::parseStep("set:COMMENT=a=b"), rem = sy::parseStep("remove:app_x");
+    CHECK(add.kind == "add" && add.field == "MY_RIG" && add.value == "IC-705" && !add.replace && set.replace && set.value == "a=b" &&
+              rem.kind == "remove" && rem.field == "APP_X" && sy::parseStep("add:bad name=1").kind.empty() &&
+              sy::parseStep("nonsense").kind.empty() && sy::parseStep("add:=").kind == "add" && sy::parseStep("remove:").kind == "remove" &&
+              sy::stepText(add) == "add:MY_RIG=IC-705" && sy::stepText(set) == "set:COMMENT=a=b",
+          "steps parsed and written back");
+    adif::FieldList qso = {{"CALL", "K1AB"}, {"MY_RIG", "FT-891"}, {"APP_X", "1"}};
+    sy::applyFieldStep(add, qso);
+    sy::applyFieldStep(set, qso);
+    sy::applyFieldStep(rem, qso);
+    auto val = [&](const char *n) {
+        for (const auto &f : qso)
+            if (f.first == n) return f.second;
+        return std::string("(none)");
+    };
+    CHECK(val("MY_RIG") == "FT-891" && val("COMMENT") == "a=b" && val("APP_X") == "(none)", "add keeps a value there; set replaces; remove removes");
+
+    // Park and program data from the spots: the station's newest spot on its band, from an hour before the QSO.
+    auto spot = [](adif::SpotSource src, const char *call, const char *band, long long epoch, const char *program, const char *ref) {
+        adif::Spot sp;
+        sp.source = src, sp.activator = call, sp.band = band, sp.epoch = epoch, sp.program = program, sp.khz = "14062", sp.mode = "CW";
+        sp.reference = ref, sp.refs = {ref};
+        return sp;
+    };
+    long long at = 1793275200;  // 2026-10-29 12:00:00 UTC
+    std::vector<adif::Spot> spots = {spot(adif::SpotSource::Pota, "N0POT", "20m", at - 600, "POTA", "US-1234"),
+                                     spot(adif::SpotSource::Pota, "N0POT", "40m", at - 300, "POTA", "US-9999"),  // another band
+                                     spot(adif::SpotSource::Spothole, "G4SOT", "20m", at - 120, "SOTA", "G/LD-001"),
+                                     spot(adif::SpotSource::Pota, "W1OLD", "20m", at - 7200, "POTA", "US-0001")};  // two hours before
+    adif::FieldList hunted = {{"CALL", "N0POT/P"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1200"}, {"BAND", "20m"}};
+    sy::activationFromSpots(hunted, spots, true);
+    adif::FieldList summit = {{"CALL", "G4SOT"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1201"}, {"BAND", "20M"}};
+    sy::activationFromSpots(summit, spots, false);
+    adif::FieldList late = {{"CALL", "W1OLD"}, {"QSO_DATE", "20261029"}, {"TIME_ON", "1200"}, {"BAND", "20m"}};
+    sy::activationFromSpots(late, spots, true);
+    auto in = [](const adif::FieldList &f, const char *n) {
+        for (const auto &x : f)
+            if (x.first == n) return x.second;
+        return std::string();
+    };
+    CHECK(in(hunted, "POTA_REF") == "US-1234" && in(hunted, "SIG") == "POTA" && in(summit, "SOTA_REF") == "G/LD-001" &&
+              in(summit, "POTA_REF").empty() && in(late, "POTA_REF").empty(),
+          "park and program data from the spots: %s / %s", in(hunted, "POTA_REF").c_str(), in(summit, "SOTA_REF").c_str());
+    adif::FieldList sigOnly = {{"CALL", "K1AB"}, {"SIG", "wwff"}, {"SIG_INFO", "kff-1234"}};
+    sy::programRefs(sigOnly, true);
+    CHECK(in(sigOnly, "WWFF_REF") == "KFF-1234", "SIG and SIG_INFO into the program's own field");
+    // A POTA park's place: its grid and its state.
+    adif::PotaParks parks;
+    parks.load("reference,name,active,entityId,locationDesc,latitude,longitude,grid\nUS-1234,Test Park,1,291,US-IL,41.8781,-87.6298,EN61\n");
+    adif::FieldList inPark = {{"CALL", "N0POT"}, {"POTA_REF", "US-1234"}};
+    sy::parkPlace(inPark, parks);
+    CHECK(in(inPark, "GRIDSQUARE") == "EN61ev" && in(inPark, "STATE") == "IL" && sy::gridOf(41.8781, -87.6298) == "EN61ev",
+          "the park's place: %s %s", in(inPark, "GRIDSQUARE").c_str(), in(inPark, "STATE").c_str());
+}
+
+// The local database: logbooks, QSOs kept once, spots kept for a while, backup and restore.
+static void testDatabase() {
+    namespace dbn = adif::db;
+    char tmpl[] = "/tmp/adiflint-db-XXXXXX";
+    std::string dir = mkdtemp(tmpl) ? tmpl : "/tmp";
+    std::string path = dir + "/ADIFLint.sqlite", backup = dir + "/backup.sqlite", error;
+    dbn::Database d;
+    CHECK(d.open(path, &error) && d.schemaVersion() == dbn::kSchemaVersion && d.logbooks().empty(), "a new database (%s)", error.c_str());
+    long long home = d.createLogbook("Home", "kw9d", "2026-11-08T12:00:00Z", &error);
+    CHECK(home > 0 && d.createLogbook("HOME", "", "2026-11-08T12:00:00Z", &error) < 0 && error.find("already") != std::string::npos,
+          "a logbook; the same name twice refused (%s)", error.c_str());
+    long long pota = d.createLogbook("POTA", "KW9D", "2026-11-08T12:00:00Z", &error);
+    std::vector<adif::FieldList> recs = {
+        {{"CALL", "K1AB"}, {"QSO_DATE", "20261108"}, {"TIME_ON", "140215"}, {"BAND", "20m"}, {"MODE", "FT8"}, {"FREQ", "14.074"}},
+        {{"CALL", "k1ab"}, {"QSO_DATE", "20261108"}, {"TIME_ON", "1402"}, {"BAND", "20M"}, {"MODE", "ft8"}},  // the same QSO again
+        {{"CALL", "DL1XY"}, {"QSO_DATE", "20261107"}, {"TIME_ON", "0900"}, {"BAND", "40m"}, {"MODE", "CW"}, {"STATION_CALLSIGN", "KW9D"}},
+        {{"QSO_DATE", "20261107"}, {"BAND", "40m"}},  // no call: not a QSO
+    };
+    dbn::AddResult r = d.addQsos(home, recs, "WSJT-X", "2026-11-08T14:03:00Z", &error);
+    CHECK(r.added == 2 && r.duplicates == 1 && d.qsoCount(home) == 2 && d.qsoCount(pota) == 0, "QSOs kept once by identity (%zu added, %zu again)",
+          r.added, r.duplicates);
+    CHECK(dbn::qsoKey(recs[0]) == "K1AB|20261108|1402|20M|FT8" && dbn::qsoKey(recs[3]).empty(), "a QSO's identity");
+    std::vector<adif::FieldList> back = d.qsos(home);
+    auto get = [](const adif::FieldList &f, const char *name) {
+        for (const auto &p : f)
+            if (p.first == name) return p.second;
+        return std::string();
+    };
+    CHECK(back.size() == 2 && get(back[0], "CALL") == "DL1XY" && get(back[1], "FREQ") == "14.074", "read back, oldest first");
+    std::string out = d.exportAdif(home, "1.0", "20261108 140500");
+    CHECK(out.find("<PROGRAMID:9>ADIF Lint") != std::string::npos && out.find("<EOH>") != std::string::npos &&
+              out.find("<CALL:4>K1AB") != std::string::npos && out.find("<CALL:5>DL1XY") != std::string::npos,
+          "exported as ADIF:\n%s", out.c_str());
+    std::vector<dbn::Logbook> books = d.logbooks();
+    CHECK(books.size() == 2 && books[0].name == "Home" && books[0].callsign == "KW9D" && books[0].qsos == 2 && books[0].lastQso == "20261108",
+          "the logbooks, with counts");
+    CHECK(d.renameLogbook(pota, "Parks", &error) && !d.renameLogbook(pota, "home", &error), "renamed; not to another's name");
+    // Spots: kept once (source, key, time), the older ones removed.
+    adif::Spot a, b;
+    a.source = adif::SpotSource::Cluster, a.key = "c1", a.epoch = 1000, a.activator = "VK9XX", a.khz = "14025.0", a.band = "20m", a.mode = "CW";
+    b.source = adif::SpotSource::PskReporter, b.key = "p1", b.epoch = 5000, b.activator = "JA1ABC", b.hasSnr = true, b.snr = -12;
+    CHECK(d.addSpots({a, b}, 6000, &error) == 2 && d.addSpots({a}, 6100, &error) == 0 && d.spotCount() == 2 && d.oldestSpot() == 6000,
+          "spots kept once");
+    a.key = "c2";
+    d.addSpots({a}, 1000, &error);
+    CHECK(d.pruneSpots(5000) == 1 && d.spotCount() == 2, "the older spots removed");
+    std::string problem;
+    CHECK(d.integrityOk(&problem), "integrity: %s", problem.c_str());
+    // Backup, then restore after a change.
+    CHECK(d.backupTo(backup, "2026-11-08T15:00:00Z", nullptr, &error), "backed up (%s)", error.c_str());
+    dbn::BackupInfo info;
+    CHECK(dbn::Database::readBackup(backup, &info, &error) && info.version == dbn::kSchemaVersion && info.logbooks == 2 && info.qsos == 2 &&
+              info.spots == 2 && info.created == "2026-11-08T15:00:00Z",
+          "a backup read without changing it (%s)", error.c_str());
+    CHECK(d.deleteLogbook(home, &error) && d.logbooks().size() == 1 && d.qsoCount(home) == 0, "a logbook deleted, with its QSOs");
+    CHECK(d.restoreFrom(backup, &error) && d.logbooks().size() == 2 && d.qsoCount(home) == 2, "restored from the backup (%s)", error.c_str());
+    CHECK(!dbn::Database::readBackup(dir + "/missing.sqlite", &info, &error), "not a backup: refused");
+    d.close();
+    dbn::Database again;
+    CHECK(again.open(path, &error) && again.logbooks().size() == 2 && again.spotCount() == 2, "kept on disk, opened again");
+    again.close();
+    // A database from a newer ADIF Lint isn't touched.
+    {
+        dbn::Database newer;
+        std::string newerPath = dir + "/newer.sqlite";
+        newer.open(newerPath, &error);
+        newer.close();
+        sqlite3 *raw = nullptr;
+        sqlite3_open(newerPath.c_str(), &raw);
+        sqlite3_exec(raw, "PRAGMA user_version = 99;", nullptr, nullptr, nullptr);
+        sqlite3_close(raw);
+        CHECK(!newer.open(newerPath, &error) && error.find("newer") != std::string::npos, "a newer schema refused: %s", error.c_str());
+    }
+    // A version 1 database (before Sync's outbox) is brought up to date, its logbooks kept.
+    {
+        std::string oldPath = dir + "/old.sqlite";
+        dbn::Database old;
+        old.open(oldPath, &error);
+        old.createLogbook("Old", "", "2026-11-08T12:00:00Z", &error);
+        old.close();
+        sqlite3 *raw = nullptr;
+        sqlite3_open(oldPath.c_str(), &raw);
+        sqlite3_exec(raw, "DROP TABLE seen; DROP TABLE deliveries; DROP TABLE outbox; PRAGMA user_version = 1;", nullptr, nullptr, nullptr);
+        sqlite3_close(raw);
+        CHECK(old.open(oldPath, &error) && old.schemaVersion() == dbn::kSchemaVersion && old.logbooks().size() == 1 &&
+                  old.outboxAdd("p1", "/l.adi", {recs[0]}, {"account:clublog"}, 100, &error) == 1,
+              "version 1 migrated to %d (%s)", dbn::kSchemaVersion, error.c_str());
+    }
+
+    // Sync's outbox: each QSO once per pipeline, a state per destination.
+    {
+        dbn::Database o;
+        CHECK(o.open(dir + "/outbox.sqlite", &error), "outbox database (%s)", error.c_str());
+        const std::string qrz = "account:qrz-logbook", club = "account:clublog";
+        size_t n = o.outboxAdd("p1", "/logs/FT8.adi", {recs[0], recs[2]}, {qrz, club}, 1000, &error);
+        size_t again = o.outboxAdd("p1", "/logs/FT8.adi", {recs[1]}, {qrz, club}, 1100, &error);  // recs[1] is recs[0] again
+        size_t other = o.outboxAdd("p2", "/logs/Other.adi", {recs[1]}, {qrz}, 1200, &error);      // another pipeline's own
+        CHECK(n == 2 && again == 0 && other == 1, "kept once per pipeline (%zu, %zu, %zu)", n, again, other);
+        std::vector<dbn::OutboxQso> w = o.outboxWaiting("p1", qrz, 10);
+        dbn::OutboxCounts c = o.outboxCounts("p1", qrz);
+        CHECK(w.size() == 2 && w[0].qkey == "K1AB|20261108|1402|20M|FT8" && get(w[0].fields, "FREQ") == "14.074" && w[0].arrived == 1000 &&
+                  w[0].log == "/logs/FT8.adi" && c.waiting == 2 && c.sent == 0 && c.oldestWaiting == 1000 && c.newestWaiting == 1000,
+              "waiting for QRZ.com: %zu, counts %lld", w.size(), c.waiting);
+        CHECK(o.outboxWaiting("p1", qrz, 1).size() == 1, "at most the limit");
+        // Sent, a retry, dropped.
+        CHECK(o.outboxSet({w[0].id}, qrz, dbn::Delivery::Sent, "", 1500, 0, &error) &&
+                  o.outboxSet({w[1].id}, qrz, dbn::Delivery::Waiting, "HTTP 503", 1500, 1560, &error),
+              "states set (%s)", error.c_str());
+        c = o.outboxCounts("p1", qrz);
+        std::vector<dbn::OutboxQso> left = o.outboxWaiting("p1", qrz, 10);
+        CHECK(c.waiting == 1 && c.sent == 1 && c.lastSent == 1500 && c.retryAt == 1560 && left.size() == 1 && left[0].tries == 1 &&
+                  left[0].note == "HTTP 503" && o.outboxCounts("p1", club).waiting == 2,
+              "one sent, one to retry at 1560 (%lld); Club Log's own still waiting", c.retryAt);
+        o.outboxSet({w[1].id}, qrz, dbn::Delivery::Dropped, "Outside the logbook's dates", 1600, 0, &error);
+        CHECK(o.outboxCounts("p1", qrz).dropped == 1 && o.outboxCounts("p1", qrz).waiting == 0, "dropped");
+        // Marked in the log once the log can be changed.
+        std::vector<dbn::OutboxQso> unmarked = o.outboxUnmarked("/logs/FT8.adi");
+        CHECK(unmarked.size() == 1 && unmarked[0].destination == qrz && o.outboxLogs() == std::vector<std::string>{"/logs/FT8.adi"},
+              "sent, to be marked in its log");
+        CHECK(o.outboxMarked({{unmarked[0].id, qrz}}, &error) && o.outboxUnmarked("/logs/FT8.adi").empty() && o.outboxLogs().empty(), "marked");
+        // Pruned only when nothing waits: Club Log still waits for both of p1's.
+        CHECK(o.outboxPrune(5000) == 0, "nothing pruned while a destination waits");
+        o.outboxSet({w[0].id, w[1].id}, club, dbn::Delivery::Sent, "", 1700, 0, &error);
+        std::vector<std::pair<long long, std::string>> marks = {{w[0].id, club}, {w[1].id, club}};
+        o.outboxMarked(marks, &error);
+        CHECK(o.outboxPrune(500) == 0 && o.outboxPrune(5000) == 2 && o.outboxCounts("p2", qrz).waiting == 1,
+              "p1's two pruned once done and old enough; p2's QSO waits on");
+        CHECK(o.outboxForget("p2") == 1 && o.outboxCounts("p2", qrz).waiting == 0, "a removed pipeline's outbox forgotten");
+        // A local log source: what it has shown, so only what comes later is new.
+        const std::string file = "file:/logs/Home.adi";
+        std::vector<std::string> first = o.seenNew("p1", file, {"A|1", "B|2"}, &error);
+        std::vector<std::string> later = o.seenNew("p1", file, {"A|1", "B|2", "C|3"}, &error);
+        CHECK(first.size() == 2 && later == std::vector<std::string>{"C|3"} && o.seenCount("p1", file) == 3 && o.seenCount("p2", file) == 0,
+              "a local log's QSOs: only those not seen before are new");
+        o.outboxForget("p1");
+        CHECK(o.seenCount("p1", file) == 0, "forgotten with its pipeline");
+    }
+}
+
+// Settings → Applications: the catalog, the instances in ADIFLint.ini, earlier versions' settings for Monitor (Sync Activity then)
+// moved, listeners and owners.
+static void testApplications() {
+    namespace ap = adif::apps;
+    CHECK(ap::find("wsjtx") && ap::find("rigctld") && !ap::find("nope") && ap::catalog().size() >= 12, "the catalog");
+    for (const ap::App &a : ap::catalog())
+        CHECK(*a.name && *a.setup && *a.summary && *a.symbol && (a.port > 0) == ap::usesPort(a.protocol), "%s: complete", a.id);
+    std::map<std::string, std::string> ini;
+    auto get = [&](const std::string &k) { return ini.count(k) ? ini[k] : std::string(); };
+    auto set = [&](const std::string &k, const std::string &v) { ini[k] = v; };
+    const std::string wsjtxLog = "/Users/me/Library/Application Support/WSJT-X/wsjtx_log.adi";
+
+    // Nothing set up, in this version or an earlier one: no applications.
+    CHECK(ap::load(get, wsjtxLog).empty(), "nothing set up: no applications");
+    // An earlier version's settings for Monitor and the radio: WSJT-X and ADIF by default, N1MM switched on, two files, rigctld the radio.
+    ini = {{"monitorTarget", "/logs/a.adi"}, {"monitorN1mm", "1"}, {"monitorN1mmPort", "12061"}, {"monitorMulticast", "239.255.0.1"},
+           {"monitorAdif", "0"}, {"monitorFiles", wsjtxLog + "|/logs/other.adi"}, {"radioSource", "rigctld"}, {"radioRigctld", "pi.local:4532"}};
+    std::vector<ap::Instance> moved = ap::load(get, wsjtxLog);
+    CHECK(moved.size() == 5 && moved[0].app == "wsjtx" && moved[0].multicast == "239.255.0.1" && moved[1].app == "n1mm" && moved[1].port == 12061 &&
+              !moved[1].radio && moved[2].app == "wsjtx-log" && moved[3].app == "adif-file" && moved[3].path == "/logs/other.adi" &&
+              moved[4].app == "rigctld" && moved[4].address == "pi.local:4532",
+          "Monitor's settings become applications (%zu)", moved.size());
+    CHECK(moved[0].id == "a1" && moved[4].id == "a5" && ap::newId(moved) == "a6", "their ids");
+    ap::save(moved, set);
+    ini["monitorN1mm"] = "0";  // once the applications are kept, the earlier version's keys aren't read again
+    std::vector<ap::Instance> again = ap::load(get, wsjtxLog);
+    CHECK(again.size() == 5 && again[1].app == "n1mm" && again[1].on && again[4].address == "pi.local:4532" &&
+              ini["applications"] == "a1,a2,a3,a4,a5",
+          "kept and read back (%s)", ini["applications"].c_str());
+    again.clear();
+    ap::save(again, set);
+    CHECK(ap::load(get, wsjtxLog).empty(), "every application removed stays removed");
+    // MacLoggerDX as the radio.
+    ini = {{"monitorMaclogger", "1"}, {"monitorWsjtx", "0"}, {"monitorAdif", "0"}, {"radioSource", "maclogger"}};
+    moved = ap::load(get, wsjtxLog);
+    CHECK(moved.size() == 1 && moved[0].app == "maclogger" && moved[0].radio, "MacLoggerDX, New QSO's radio");
+
+    // Listeners: WSJT-X and JTDX share 2237; ADIF over UDP and POTACAT 2333; one switched off doesn't open one.
+    std::vector<ap::Instance> mine;
+    for (const char *id : {"wsjtx", "jtdx", "adif-udp", "potacat", "n1mm", "rigctld", "wsjtx-log"}) {
+        ap::Instance i = ap::make(*ap::find(id), mine);
+        if (std::string(id) == "wsjtx-log") i.path = wsjtxLog;
+        mine.push_back(i);
+    }
+    mine[4].on = false;
+    std::vector<ap::Listener> ls = ap::listeners(mine);
+    CHECK(ls.size() == 2 && ls[0].port == 2237 && ls[0].instances.size() == 2 && ls[1].protocol == ap::Protocol::AdifUdp && ls[1].port == 2333 &&
+              ls[1].instances.size() == 2,
+          "one listener a port (%zu)", ls.size());
+    ls = ap::listeners(mine, 47000);
+    CHECK(ls[0].port == 47000 && ls[1].port == 47001, "the tests' ports");
+    mine[0].multicast = "239.255.0.1";
+    CHECK(ap::listeners(mine)[0].multicast == "239.255.0.1", "WSJT-X's multicast group");
+    // Owners: by the sender's Id on the WSJT-X port.
+    ls = ap::listeners(mine);
+    const ap::Instance *o = ap::owner(mine, ls[0], "WSJT-X - IC7300");
+    CHECK(o && o->app == "wsjtx", "WSJT-X with a rig name is WSJT-X's");
+    o = ap::owner(mine, ls[0], "JTDX");
+    CHECK(o && o->app == "jtdx", "JTDX's");
+    mine[1].on = false;
+    o = ap::owner(mine, ap::listeners(mine)[0], "JTDX");
+    CHECK(o && o->app == "jtdx" && !o->on, "JTDX switched off: found, so its messages are dropped");
+    o = ap::owner(mine, ap::listeners(mine)[0], "MSHV");
+    CHECK(o && o->app == "wsjtx", "another program: the first on");
+    o = ap::owner(mine, ls[1], "");
+    CHECK(o && o->app == "adif-udp", "ADIF over UDP: the first on");
+    // Problems; ports.
+    ap::Instance bad = ap::make(*ap::find("wsjtx"), {});
+    bad.multicast = "10.0.0.1";
+    CHECK(!ap::problem(bad).empty() && ap::listeners({bad}).empty(), "not a multicast group: no listener");
+    CHECK(!ap::problem(ap::make(*ap::find("adif-file"), {})).empty(), "a file to watch needs its file");
+    CHECK(ap::portOf(mine[5]) == 4532 && ap::make(*ap::find("rigctld"), {}).address == "127.0.0.1:4532", "rigctld's port from its address");
+    // WSJT-X's header Id.
+    std::string msg = std::string("\xad\xbc\xcb\xda", 4) + std::string("\0\0\0\x02", 4) + std::string("\0\0\0\x05", 4) +
+                      std::string("\0\0\0\x04", 4) + "JTDX";
+    CHECK(ap::wsjtxClientId(msg) == "JTDX" && ap::wsjtxClientId("{\"type\":\"LOG.QSO\"}").empty(), "the sender's Id");
+}
+
 static void testServiceAwards() {
     {  // ClubsOTA's spots (GET /spots/board, observed 2026-11-07): MHz to kHz, UTC times, the park's place, QRT left out.
         std::vector<adif::Spot> cs;
@@ -2451,11 +3299,41 @@ static void testServiceAwards() {
     CHECK(qrzcqLogUploadJson(" KW9D ", "BBB", "<CALL:4>K1AB <EOR>\n") ==
               R"({"auth":{"call":"KW9D","key":"BBB"},"data":{"adif":"<CALL:4>K1AB <EOR>\n"}})",
           "QRZCQ upload JSON: %s", qrzcqLogUploadJson(" KW9D ", "BBB", "<CALL:4>K1AB <EOR>\n").c_str());
-    QrzcqReply q = parseQrzcqReply(R"({"status":"OK","message":"DATA_QUEUED","method":"logupload","postdata":{"auth":{"key":"********"}},"cpu":"0.01"})");
+    QrzcqReply q =
+            parseQrzcqReply(R"({"status":"OK","message":"DATA_QUEUED","method":"logupload","postdata":{"auth":{"key":"********"}},"cpu":"0.01"})");
     CHECK(q.ok && q.queued, "QRZCQ queued");
     q = parseQrzcqReply(R"({"status":"ERROR","message":"AUTH_REQUIRED","request":{"method":"logupload"}})");
     CHECK(!q.ok && !q.queued && q.message == "AUTH_REQUIRED", "QRZCQ refusal");
     CHECK(!parseQrzcqReply("<html>").ok, "QRZCQ: not JSON");
+
+    // Club Log's REST API (knowledge base, 2026-10-30): a batch of {"call", "adif"} objects; per-QSO results; errors in
+    // an envelope. The pages describe replies in prose only, so these replies are built from that prose.
+    CHECK(clublogBatchJson({{"KW9D", "<CALL:4>K1AB <EOR>"}, {"KW9D/P", "<CALL:4>N0\"Q <EOR>"}}) ==
+              R"({"qsos":[{"call":"KW9D","adif":"<CALL:4>K1AB <EOR>"},{"call":"KW9D/P","adif":"<CALL:4>N0\"Q <EOR>"}]})",
+          "Club Log batch JSON: %s", clublogBatchJson({{"KW9D", "<CALL:4>K1AB <EOR>"}, {"KW9D/P", "<CALL:4>N0\"Q <EOR>"}}).c_str());
+    ClubLogReply cl = parseClubLogReply(200, R"({"results":[{"status":"created","qsoid":81723},{"status":"Duplicate","qsoid":81001},
+        {"status":"updated","qsoid":"81002"},{"status":"rejected","qsoid":null,"message":"Unknown band"}]})");
+    CHECK(cl.ok() && cl.results.size() == 4 && cl.results[0].stored() && cl.results[0].qsoid == "81723" && cl.results[1].status == "duplicate" &&
+              cl.results[1].stored() && cl.results[2].stored() && cl.results[2].qsoid == "81002" && !cl.results[3].stored() &&
+              cl.results[3].message == "Unknown band",
+          "Club Log batch results: %zu", cl.results.size());
+    cl = parseClubLogReply(201, R"({"status":"created","qsoid":null,"test_mode":true,"message":"Test mode: parameters ok, nothing stored."})");
+    CHECK(cl.ok() && cl.results.size() == 1 && cl.results[0].testMode && !cl.results[0].stored() && cl.results[0].qsoid.empty(),
+          "a test-mode token's answer is not stored");
+    cl = parseClubLogReply(201, R"({"status":"created","qsoid":5,"warning":"Logged outside the licence dates"})");
+    CHECK(cl.results.size() == 1 && cl.results[0].stored() && cl.results[0].message == "Logged outside the licence dates", "Club Log warning kept");
+    cl = parseClubLogReply(429, R"({"error":{"code":"rate_limited","message":"Too many requests","details":{"retry_after":57}}})");
+    CHECK(!cl.ok() && cl.code == "rate_limited" && cl.retryAfter == 57 && cl.message == "Too many requests", "Club Log 429");
+    cl = parseClubLogReply(401, R"({"error":{"code":"unauthorized","message":"Token not valid","details":null}})");
+    CHECK(!cl.ok() && cl.code == "unauthorized" && cl.message == "Token not valid" && cl.retryAfter == 0, "Club Log 401");
+    cl = parseClubLogReply(422, R"({"message":"Between one and a hundred contacts"})");
+    CHECK(!cl.ok() && cl.code == "unprocessable" && cl.message == "Between one and a hundred contacts", "Club Log 422 without an envelope");
+    cl = parseClubLogReply(502, "<html>Bad gateway</html>");
+    CHECK(!cl.ok() && cl.code == "http_502" && cl.message == "HTTP 502", "Club Log: an HTML error page");
+    cl = parseClubLogReply(200, "<html>");
+    CHECK(!cl.ok() && cl.code == "unreadable" && cl.results.empty(), "Club Log: a 200 that isn't JSON is not a success");
+    cl = parseClubLogReply(200, R"({"results":[{"qsoid":7}]})");
+    CHECK(cl.ok() && cl.results.size() == 1 && !cl.results[0].stored(), "Club Log: a result without a status is not taken as stored");
 
     // ClubsOTA's definitions (GET /awards/definitions, observed 2026-11-07): flat, unsorted, a colour each.
     std::string why;
@@ -2510,6 +3388,146 @@ static void testServiceAwards() {
     CHECK(applyEqslInfoProgress(R"({"data":null,"error":{"code":"forbidden","message":"Missing scope awards:read"}})", &e, &why) < 0 &&
               why == "Missing scope awards:read",
           "eQSL.info refusal: %s", why.c_str());
+
+    // POTA: a profile (GET api.pota.app/profile/{call}, as observed 2026-11-07): the awards earned, then the next tiers.
+    PotaStats ps;
+    std::vector<Award> p = parsePotaProfile(R"({"id":1,"callsign":"K1AB","name":"Ann","qth":"Here","grid":"FN31",)"
+                                            R"("stats":{"activator":{"activations":12,"parks":9,"qsos":410},"hunter":{"parks":23,"qsos":40},)"
+                                            R"("awards":2,"endorsements":3},"recent_activity":{},)"
+                                            R"("awards":[{"name":"Hunter Bronze","granted":"2026-03-01T00:00:00","endorsements":["CW","SSB"],)"
+                                            R"("lastEndorsed":"2026-05-01"},{"name":"Hunter Silver","granted":"2026-09-14T00:00:00","endorsements":[]},)"
+                                            R"({"name":"  ","granted":"x"}]})",
+                                            &ps, &why);
+    CHECK(p.size() == 4 && p[0].earned && p[0].name == "Hunter Bronze" && p[0].earnedOn == "2026-03-01T00:00:00" &&
+              p[0].description == "Endorsements: CW, SSB" && p[1].description.empty() && p[1].category.empty() && p[2].category == "Next",
+          "POTA: the awards earned (%zu)", p.size());
+    CHECK(p[2].name == "Activator Bronze" && p[2].threshold == 10 && p[2].progress == 9 && !p[2].earned && p[3].name == "Hunter Gold" &&
+              p[3].threshold == 30 && p[3].progress == 23,
+          "POTA: the next tiers (%s, %s)", p[2].name.c_str(), p[3].name.c_str());
+    CHECK(ps.callsign == "K1AB" && ps.activations == 12 && ps.activatedParks == 9 && ps.huntedParks == 23 && ps.awards == 2, "POTA: the stats");
+    std::string tier;
+    long long need = 0;
+    CHECK(potaNextTier(0, &tier, &need) && tier == "Bronze" && need == 10 && potaNextTier(50, &tier, &need) && tier == "Sapphire" &&
+              need == 75 && !potaNextTier(75, &tier, &need),
+          "POTA tiers: Bronze at 10 ... Sapphire at 75, then the advanced ones");
+    CHECK(parsePotaProfile(R"({"message":"not found"})", &ps, &why).empty() && why == "not a POTA profile" &&
+              parsePotaProfile("<html>", nullptr, &why).empty(),
+          "POTA: not a profile");
+
+    // QRZ.com's awards, counted from the QSOs QRZ.com confirmed: CONT and DXCC from the country data when missing, DC as MD.
+    CountryTable qct;
+    qct.load("DL,Fed. Rep. of Germany,230,EU,14,28,51.00,-10.00,-1.0,DA DB DC DD DE DF DG DH DI DJ DK DL;\n"
+             "JA,Japan,339,AS,25,45,36.40,-138.38,-9.0,JA JE JF;\n"
+             "K,United States,291,NA,5,8,37.60,91.87,5.0,AA K N W;\n");
+    std::string qlog = "<ADIF_VER:5>3.1.7\n<EOH>\n"
+                       "<CALL:5>DL1AB <APP_QRZLOG_STATUS:1>C <GRIDSQUARE:6>JO62qm <EOR>\n"
+                       "<CALL:5>JA1XY <APP_QRZLOG_STATUS:1>c <CONT:2>AS <DXCC:3>339 <GRIDSQUARE:4>PM95 <EOR>\n"
+                       "<CALL:4>K1AB <APP_QRZLOG_STATUS:1>C <STATE:2>DC <GRIDSQUARE:4>FM18 <EOR>\n"
+                       "<CALL:4>W1CD <APP_QRZLOG_STATUS:1>C <STATE:2>MD <GRIDSQUARE:4>fm19 <EOR>\n"
+                       "<CALL:4>N1EF <APP_QRZLOG_STATUS:1>N <STATE:2>CA <GRIDSQUARE:4>CM87 <EOR>\n"
+                       "<CALL:5>VK2GH <APP_QRZLOG_STATUS:1>C <CONT:2>OC <DXCC:3>150 <STATE:3>NSW <EOR>\n";
+    LintResult qr = lintModel(qlog);
+    size_t qn = 0;
+    std::vector<Award> qa = qrzLogAwards(qlog, qr.model, &qct, &qn);
+    CHECK(qn == 5 && qa.size() == 4, "QRZ.com: five QSOs confirmed there (%zu)", qn);
+    CHECK(qa[0].code == "WCA" && qa[0].progress == 4 && qa[0].threshold == 6 && !qa[0].earned, "QRZ.com WCA: EU, AS, NA, OC (%g)", qa[0].progress);
+    CHECK(qa[1].code == "USA" && qa[1].progress == 1 && qa[1].threshold == 50, "QRZ.com USA: DC is Maryland, NSW isn't a state (%g)", qa[1].progress);
+    CHECK(qa[2].code == "GSA" && qa[2].progress == 4, "QRZ.com GSA: JO62, PM95, FM18, FM19 (%g)", qa[2].progress);
+    CHECK(qa[3].code == "DXWA" && qa[3].progress == 4 && qa[3].threshold == 100, "QRZ.com DXWA: 230, 339, 291, 150 (%g)", qa[3].progress);
+    qa = qrzLogAwards(qlog, qr.model, nullptr, &qn);
+    CHECK(qa[0].progress == 2 && qa[1].progress == 0 && qa[3].progress == 2,
+          "QRZ.com without the country data: only what the QSOs say (AS, OC; no DXCC for the US calls)");
+
+    // LoTW: qslcards.php's DXCC credits (its developer page's fields, read 2026-11-07), LoTW's codes and ADIF's.
+    std::string lotw = "<ADIFVER:5>3.1.4 <PROGRAMID:17>LoTW qslcards.php <APP_LoTW_DXCCRecord_Call:4>K1AB "
+                       "<APP_LoTW_DXCCRecord_Entity:3>291 <APP_LoTW_DXCCRecord_Country:24>UNITED STATES OF AMERICA "
+                       "<APP_LoTW_DXCCRecord_Updated:10>2026-10-01 <APP_LoTW_NUMREC:1>5\n<eoh>\n"
+                       "<CALL:3>DL1 <DXCC:3>230 <BAND:3>20M <APP_LoTW_MODEGROUP:2>CW <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<APP_LoTW_CREDIT_GRANTED:22>DXCC-M,DXCC-CW,DXCC-20 <eor>\n"
+                       "<CALL:2>JA <DXCC:3>339 <BAND:3>20M <APP_LoTW_MODEGROUP:5>PHONE <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<APP_LoTW_CREDIT_GRANTED:22>DXCC-M,DXCC-PH,DXCC-20 <eor>\n"
+                       "<CALL:2>JA <DXCC:3>339 <BAND:3>40M <APP_LoTW_MODEGROUP:5>PHONE <APP_LOTW_DELETED_ENTITY:2>No "
+                       "<CREDIT_GRANTED:14>DXCC_BAND:lotw <eor>\n"
+                       "<CALL:3>VK9 <DXCC:3>303 <BAND:3>15M <APP_LoTW_MODEGROUP:4>DATA <APP_LOTW_DELETED_ENTITY:3>Yes "
+                       "<CREDIT_GRANTED:39>DXCC:lotw,DXCC_MODE:lotw,DXCC_BAND:card <eor>\n"
+                       "<CALL:1>F <DXCC:3>227 <APP_LoTW_CREDIT_GRANTED:8>DXCC-SAT <eor>\n"
+                       "<APP_LoTW_EOF>\n";
+    LotwDxccRecord lrec;
+    std::vector<Award> la = parseLotwDxccCredits(lotw, &lrec, &why);
+    auto lotwAward = [&](const char *code) -> const Award * {
+        for (const Award &a : la)
+            if (a.code == code) return &a;
+        return nullptr;
+    };
+    CHECK(lrec.call == "K1AB" && lrec.entity == 291 && lrec.credits == 5 && lrec.records == 5 && lrec.complete && lrec.updated == "2026-10-01",
+          "LoTW: the DXCC record's header (%s, %d, %lld credits, %zu read)", lrec.call.c_str(), lrec.entity, lrec.credits, lrec.records);
+    CHECK(la.size() == 18 && lotwAward("DXCC-M") && lotwAward("DXCC-M")->progress == 3 && lotwAward("DXCC-M")->threshold == 100 &&
+              !lotwAward("DXCC-M")->earned,
+          "LoTW Mixed: 230, 339 and the deleted 303 (%zu awards)", la.size());
+    CHECK(lotwAward("DXCC-CW")->progress == 1 && lotwAward("DXCC-PH")->progress == 1 && lotwAward("DXCC-RTTY")->progress == 1 &&
+              lotwAward("DXCC-SAT")->progress == 1,
+          "LoTW modes: LoTW's codes, and DXCC_MODE by APP_LoTW_MODEGROUP");
+    CHECK(lotwAward("DXCC-20")->progress == 2 && lotwAward("DXCC-40")->progress == 1 && lotwAward("DXCC-15")->progress == 1,
+          "LoTW bands: LoTW's codes and DXCC_BAND with BAND");
+    CHECK(lotwAward("DXCC-CHAL")->progress == 3 && lotwAward("DXCC-CHAL")->threshold == 1000,
+          "LoTW Challenge: current band-entities only (the deleted 303 left out): %g", lotwAward("DXCC-CHAL")->progress);
+    CHECK(lotwAward("DXCC-5B")->progress == 0 && lotwAward("DXCC-5B")->description.find("on 80 m") != std::string::npos,
+          "LoTW 5-Band: the fewest of the five bands");
+    std::string cut = lotw.substr(0, lotw.find("<APP_LoTW_EOF>"));
+    parseLotwDxccCredits(cut, &lrec, &why);
+    CHECK(!lrec.complete, "LoTW: a reply without APP_LoTW_EOF was cut short");
+    {  // The badges' look: shape, metal, emblem, title and ribbon from each site's awards
+        auto look = [](const char *name, const char *code, const char *metric, long long threshold) {
+            Award a;
+            a.name = name, a.code = code, a.metric = metric, a.threshold = threshold;
+            return badgeLook(a);
+        };
+        BadgeLook b = look("DXCC Mixed", "DXCC-M", "entities", 100);
+        CHECK(b.shape == BadgeShape::Shield && b.emblem == BadgeEmblem::Globe && b.title == "DXCC" && b.ribbon == "MIXED", "DXCC Mixed: %s / %s",
+              b.title.c_str(), b.ribbon.c_str());
+        b = look("DXCC 20 m", "DXCC-20", "entities", 100);
+        CHECK(b.title == "DXCC" && b.ribbon == "20 M", "DXCC 20 m: %s", b.ribbon.c_str());
+        b = look("5-Band DXCC", "DXCC-5B", "current entities on each of 80, 40, 20, 15 and 10 m", 100);
+        CHECK(b.emblem == BadgeEmblem::Bands && b.title == "DXCC" && b.ribbon == "5 BANDS", "5-Band DXCC: %s", b.ribbon.c_str());
+        b = look("DXCC Satellite", "DXCC-SAT", "entities", 100);
+        CHECK(b.emblem == BadgeEmblem::Satellite && b.ribbon == "SATELLITE", "DXCC Satellite");
+        b = look("World Continents Award", "WCA", "continents", 6);
+        CHECK(b.emblem == BadgeEmblem::Continents && b.title == "WCA" && b.ribbon == "6 CONTINENTS", "QRZ.com WCA: %s / %s", b.title.c_str(),
+              b.ribbon.c_str());
+        b = look("DX World Award", "DXWA", "DXCC entities", 100);
+        CHECK(b.title == "DXWA" && b.emblem == BadgeEmblem::Globe && b.ribbon == "100 DXCC ENTITIES", "QRZ.com DXWA: %s / %s", b.title.c_str(),
+              b.ribbon.c_str());
+        b = look("United States Award", "USA", "states", 50);
+        CHECK(b.emblem == BadgeEmblem::States && b.ribbon == "50 STATES", "QRZ.com USA");
+        b = look("Worked All States", "was", "", 50);
+        CHECK(b.title == "WAS" && b.emblem == BadgeEmblem::States && b.ribbon == "50 STATES", "eQSL.info WAS: %s", b.ribbon.c_str());
+        b = look("Hunter Gold", "", "", -1);
+        CHECK(b.shape == BadgeShape::Medal && b.metal == BadgeMetal::Gold && b.emblem == BadgeEmblem::Hunter && b.title == "HUNTER" &&
+                  b.ribbon == "GOLD",
+              "POTA Hunter Gold");
+        b = look("Activator Silver", "", "parks activated", 20);
+        CHECK(b.shape == BadgeShape::Medal && b.metal == BadgeMetal::Silver && b.emblem == BadgeEmblem::Activator && b.ribbon == "SILVER",
+              "POTA Activator Silver");
+        b = look("Activator Bronze", "activator-bronze", "unique_parks", 10);
+        CHECK(b.metal == BadgeMetal::Bronze && b.title == "ACTIVATOR" && b.ribbon == "BRONZE", "ClubsOTA Activator Bronze: %s", b.title.c_str());
+        b = look("Club Activations", "club-activations", "activations", 10);
+        CHECK(b.shape == BadgeShape::Arch && b.emblem == BadgeEmblem::Club && b.title == "CLUB" && b.ribbon == "ACTIVATIONS",
+              "ClubsOTA Club Activations: %s", b.ribbon.c_str());
+        b = look("VUCC 6m", "vucc-6m", "", 100);
+        CHECK(b.emblem == BadgeEmblem::Grid && b.title == "VUCC" && b.ribbon == "6M", "eQSL.info VUCC 6m: %s", b.ribbon.c_str());
+        b = look("Washington Parks", "", "", -1);
+        CHECK(b.emblem == BadgeEmblem::Parks && b.title != "WAS", "WAS isn't found inside Washington");
+    }
+    CHECK(parseLotwDxccCredits("<html><head><title>x</title></head><body><p>Why the query failed</p></body></html>", &lrec, &why).empty() &&
+              why == "Why the query failed",
+          "LoTW: a failed query's page, in its words (%s)", why.c_str());
+    {  // A long page cut between letters: an accented letter across the cut leaves valid UTF-8.
+        std::string words(240, 'a');
+        words += "\xC3\xA9 and more words after it";  // é at bytes 240 and 241, across the 241st
+        parseLotwDxccCredits("<html><body><p>" + words + "</p></body></html>", &lrec, &why);
+        CHECK(why == std::string(240, 'a') + "…" && why.size() <= 244, "LoTW: a long page's words cut between letters (%zu bytes, ending %s)",
+              why.size(), why.substr(why.size() > 8 ? why.size() - 8 : 0).c_str());
+    }
 }
 
 static void testApps() {
@@ -2542,7 +3560,8 @@ static void testApps() {
               field(got[0], "STATE") == "IL" && field(got[0], "NAME") == "Barry COHEN" && field(got[0], "TX_PWR") == "5" &&
               field(got[0], "FREQ_RX").empty(),
           "MacLoggerDX Log Report as a QSO: %s", got.empty() ? "none" : got[0].problem.c_str());
-    got = parseCapture("Log Report:Call:K1AB, RxMHz:14.07600, TxMHz:14.07400, Band:20M, Mode:FT8, logged_time:2026-11-07 00:30:00 +0100", "MacLoggerDX");
+    got = parseCapture("Log Report:Call:K1AB, RxMHz:14.07600, TxMHz:14.07400, Band:20M, Mode:FT8, logged_time:2026-11-07 00:30:00 +0100",
+                       "MacLoggerDX");
     CHECK(got.size() == 1 && field(got[0], "QSO_DATE") == "20261106" && field(got[0], "TIME_ON") == "233000" && field(got[0], "MODE") == "FT8" &&
               field(got[0], "FREQ_RX") == "14.076000",
           "a local logged_time becomes UTC; split gives FREQ_RX: %s %s", got.empty() ? "" : field(got[0], "QSO_DATE").c_str(),
@@ -2569,7 +3588,8 @@ static void testApps() {
     // rigctld's Extended Response Protocol (Hamlib 4.7.2 rigctld(1)).
     CHECK(rigctldRequest() == "+\\get_freq\n+\\get_mode\n+\\get_ptt\n", "rigctld asks only get commands");
     RadioState rig;
-    CHECK(parseRigctldReply("get_freq:\nFrequency: 14250000\nRPRT 0\nget_mode:\nMode: USB\nPassband: 2400\nRPRT 0\nget_ptt:\nPTT: 0\nRPRT 0\n", &rig) == 3 &&
+    CHECK(parseRigctldReply("get_freq:\nFrequency: 14250000\nRPRT 0\nget_mode:\nMode: USB\nPassband: 2400\nRPRT 0\nget_ptt:\nPTT: 0\nRPRT 0\n",
+                            &rig) == 3 &&
               rig.hz == 14250000 && rig.mode == "SSB" && rig.submode == "USB" && rig.ptt == 0,
           "rigctld reply: %lld %s", rig.hz, rig.mode.c_str());
     RadioState partial;
@@ -2587,7 +3607,7 @@ static void testIntegrations() {
     // The shipped catalog follows its schema: no entry left out.
     Catalog cat;
     std::vector<std::string> problems;
-    CHECK(parseCatalog(builtinCatalogJson(), &cat, &problems) && problems.empty() && cat.integrations.size() == 18 &&
+    CHECK(parseCatalog(builtinCatalogJson(), &cat, &problems) && problems.empty() && cat.integrations.size() == 17 &&
               builtinCatalog().integrations.size() == cat.integrations.size(),
           "built-in catalog: %zu integrations, problems: %s", cat.integrations.size(), problems.empty() ? "none" : problems[0].c_str());
     const Integration *qrz = cat.find("qrz-xml"), *log = cat.find("qrz-logbook"), *tqsl = cat.find("tqsl");
@@ -2598,19 +3618,25 @@ static void testIntegrations() {
               log->has(kLogbookImport) && cat.findLegacy(3) == log,
           "QRZ.com Logbook: one API key per logbook");
     CHECK(tqsl && tqsl->scope == Scope::Internal && tqsl->has(kQslSigning), "TQSL's old password is never offered in Settings");
-    // What each does in ADIF Lint: QSL Sync downloads QRZ.com Logbook's, LoTW's and eQSL's confirmations; LoTW's upload is TQSL's.
+    // What each does in ADIF Lint: Uploads & Confirmations downloads QRZ.com Logbook's, LoTW's and eQSL's confirmations; LoTW's upload is TQSL's.
     const Integration *lotw = cat.find("lotw"), *eqsl = cat.find("eqsl");
     CHECK(log->has(kQslConfirmations) && lotw && lotw->has(kQslConfirmations) && eqsl && eqsl->has(kQslConfirmations) && eqsl->has(kLogbookImport) &&
-              !cat.find("clublog")->has(kQslConfirmations) && lotw->use(kLogbookUpload).find("TQSL") != std::string::npos && lotw->use(kLogbookImport).empty(),
+              !cat.find("clublog")->has(kQslConfirmations) && lotw->use(kLogbookUpload).find("TQSL") != std::string::npos &&
+              lotw->use(kLogbookImport).empty(),
           "capabilities as ADIF Lint uses them");
     for (Capability c : kCapabilities) CHECK(capabilityBit(capabilityName(c)) == c, "capability %s named both ways", capabilityName(c));
-    // Every Keychain name the plugin used before the catalog is kept, so saved credentials stay found.
-    const char *services[] = {"QRZ.com", "HamQTH", "LoTW", "QRZ.com Logbook", "Club Log", "Club Log API key",
+    // The Keychain name of each source as earlier versions numbered them (findLegacy). Club Log's token has a name of its own, so the
+    // password an earlier version kept for Club Log's upload is never sent as a token; source 5, Club Log's program key, has no entry.
+    const char *services[] = {"QRZ.com", "HamQTH", "LoTW", "QRZ.com Logbook", "Club Log token", nullptr,
                               "eQSL", "TQSL certificate", "World Radio League", "HRDLog.net"};
     for (int s = 0; s < 10; ++s) {
         const Integration *in = cat.findLegacy(s);
-        CHECK(in && in->keychainService == std::string("ADIF Lint: ") + services[s], "legacy source %d's Keychain name", s);
+        if (!services[s]) CHECK(!in, "legacy source %d is no longer used", s);
+        else CHECK(in && in->keychainService == std::string("ADIF Lint: ") + services[s], "legacy source %d's Keychain name", s);
     }
+    const Integration *clublog = cat.find("clublog");
+    CHECK(clublog && clublog->credential == CredentialKind::ApiKey && clublog->canTest && !cat.find("clublog-apikey"),
+          "Club Log: one account, a token it can test");
 
     // The schema's rules: an entry that breaks one is left out, with the reason.
     const char *bad = R"({"catalogVersion": 1, "integrations": [
@@ -2893,13 +3919,17 @@ static void testCapture() {
     // The queue file round trip keeps actions and sources.
     std::vector<CapturedQso> queue = batch;
     queue.push_back(parseCapture("<contactdelete><ID>abc</ID><call>W1AW</call></contactdelete>", "UDP")[0]);
+    queue[1].app = "wsjtx-1", queue[1].pipeline = "p2", queue[1].log = "/Users/me/Logs/FT8 log.adi";  // a pipeline's
     std::string qt = queueText(queue, "0.10", "20261009 120000");
     std::vector<CapturedQso> back = parseQueue(qt);
     CHECK(lint(qt).errors == 0 && back.size() == 4 && back[0].source == "N1MM Logger+" && back[0].id == "f9ffac4fcd3e479ca86e137df1338531" &&
               back[3].kind == CapturedQso::Kind::Delete && back[3].id == "abc" && capturedGet(back[1], "CALL") == "K1AB" &&
-              capturedGet(back[1], "APP_ADIFLINT_SOURCE").empty(),
-          "queue round trip:\n%s", qt.c_str());
+              capturedGet(back[1], "APP_ADIFLINT_SOURCE").empty() && back[1].app == "wsjtx-1" && back[1].pipeline == "p2" &&
+              back[1].log == "/Users/me/Logs/FT8 log.adi" && capturedGet(back[1], "APP_ADIFLINT_LOG").empty() && back[0].pipeline.empty(),
+          "queue round trip, with each QSO's application, pipeline and log:\n%s", qt.c_str());
 }
+
+// MARK: - Comparing logs, contests, Spothole and labels
 
 static void testCompareAndQsl() {
     std::string here = std::string(kHeader) +
@@ -2967,7 +3997,7 @@ static void testCompareAndQsl() {
         CHECK(lotwLocationProblem(rec({{"MY_STATE", "QC"}}), ca) == "", "QC is TQSL's PQ");
     }
 
-    // QSL Sync's summary.
+    // Uploads & Confirmations' summary.
     std::string log = std::string(kHeader) +
                       "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <LOTW_QSL_SENT:1>Y "
                       "<LOTW_QSLSDATE:8>20261009 <LOTW_QSL_RCVD:1>Y <QRZCOM_QSO_UPLOAD_STATUS:1>M <EOR>\n"
@@ -3127,6 +4157,8 @@ static void testLabels() {
           "marked sent:\n%s", marked.c_str());
 }
 
+// MARK: - The Map's data
+
 // Projections: known values, round trips, the globe's bearings and arcs checked against
 // adif_geo (an independent calculation), and shapes cut at the globe's horizon.
 static void testProjections() {
@@ -3184,7 +4216,8 @@ static void testProjections() {
     auto onRim = [&](std::pair<double, double> q) { return std::fabs(std::hypot(q.first, q.second) - kDeg) < 1e-6; };
     // A line from Kansas to Sydney goes behind at the horizon, 90 degrees out.
     std::vector<ShapePiece> line = projectShape(globe, greatCirclePath(39.0, -98.0, -33.9, 151.2, 2), false, false);
-    CHECK(line.size() == 1 && std::hypot(line[0].pts.front().first, line[0].pts.front().second) < 1e-9 && onRim(line[0].pts.back()) && !line[0].closed,
+    CHECK(line.size() == 1 && std::hypot(line[0].pts.front().first, line[0].pts.front().second) < 1e-9 && onRim(line[0].pts.back()) &&
+              !line[0].closed,
           "a line going behind ends on the rim (%zu pieces)", line.size());
     // Sydney to Perth is all behind; a line in and out of view is cut twice.
     CHECK(projectShape(globe, greatCirclePath(-33.9, 151.2, -31.9, 115.9, 2), false, false).empty(), "a line all behind is dropped");
@@ -3196,9 +4229,11 @@ static void testProjections() {
           wave.size());
     // Polygons: one in front stays as it is; one behind is dropped; one across the horizon
     // follows the rim behind.
-    std::vector<std::pair<double, double>> kansas = {{-100, 37}, {-95, 37}, {-95, 40}, {-100, 40}}, australia = {{115, -35}, {150, -35}, {150, -12}, {115, -12}};
+    std::vector<std::pair<double, double>> kansas = {{-100, 37}, {-95, 37}, {-95, 40}, {-100, 40}},
+                                           australia = {{115, -35}, {150, -35}, {150, -12}, {115, -12}};
     std::vector<ShapePiece> front = projectShape(globe, kansas, true, false);
-    CHECK(front.size() == 1 && front[0].closed && front[0].pts.size() == 4 && projectShape(globe, australia, true, false).empty(), "polygons in front and behind");
+    CHECK(front.size() == 1 && front[0].closed && front[0].pts.size() == 4 && projectShape(globe, australia, true, false).empty(),
+          "polygons in front and behind");
     std::vector<std::pair<double, double>> band = {{-120, -20}, {-40, -20}, {-40, -60}, {-120, -60}};  // reaches past the horizon south of Kansas
     std::vector<ShapePiece> cut = projectShape(globe, band, true, false);
     size_t rimPts = 0;
@@ -3239,12 +4274,14 @@ static void testProjections() {
         auto offLine = [&](const ShapePiece &piece) {  // the furthest a point is from the straight line between the ends
             double ex = piece.pts.back().first - piece.pts.front().first, ey = piece.pts.back().second - piece.pts.front().second, most = 0;
             for (const auto &q : piece.pts)
-                most = std::max(most, std::fabs(ex * (q.second - piece.pts.front().second) - ey * (q.first - piece.pts.front().first)) / std::hypot(ex, ey));
+                most = std::max(most, std::fabs(ex * (q.second - piece.pts.front().second) - ey * (q.first - piece.pts.front().first)) /
+                                    std::hypot(ex, ey));
             return most;
         };
         double x2 = 0, y2 = 0;
         globe.forward(-0.1, 51.5, &x2, &y2);
-        CHECK(flat.size() == 1 && bent.size() == 1 && offLine(flat[0]) < 1e-9 && std::fabs(offLine(bent[0]) - 0.2 * std::sin(35 * M_PI / 180) * kDeg) < 0.02 &&
+        CHECK(flat.size() == 1 && bent.size() == 1 && offLine(flat[0]) < 1e-9 &&
+                  std::fabs(offLine(bent[0]) - 0.2 * std::sin(35 * M_PI / 180) * kDeg) < 0.02 &&
                   std::hypot(bent[0].pts.front().first, bent[0].pts.front().second) < 1e-9 &&
                   std::hypot(bent[0].pts.back().first - x2, bent[0].pts.back().second - y2) < 1e-9,
               "from above its start: rising only stays straight (%.2g off), leaning bows %.2f; it ends at London's place",
@@ -3253,7 +4290,8 @@ static void testProjections() {
         // then goes behind it, ending on the edge.
         std::vector<ShapePiece> far = projectSpace(globe, archedPath(39.0, -98.0, -33.9, 151.2, 0.4, 35));
         double furthest = 0;
-        for (const auto &q : far.empty() ? std::vector<std::pair<double, double>>() : far[0].pts) furthest = std::max(furthest, std::hypot(q.first, q.second));
+        for (const auto &q : far.empty() ? std::vector<std::pair<double, double>>() : far[0].pts)
+            furthest = std::max(furthest, std::hypot(q.first, q.second));
         CHECK(far.size() == 1 && furthest > kDeg * 1.1 && std::fabs(std::hypot(far[0].pts.back().first, far[0].pts.back().second) - kDeg) < 1e-3 &&
                   projectSpace(globe, {{-0.5, 0.9, -0.7}, {-0.6, 0.8, -0.75}}).empty() && projectSpace(merc, up).empty(),
               "an arch to the far side shows %.0f past the edge and ends on it; behind the globe, and on flat maps, nothing", furthest - kDeg);
@@ -3392,7 +4430,8 @@ static void testDetail(const char *path) {
     bool ok = !lakes.empty();
     for (size_t i : lakes) {
         const DetailShape &s = detail.shapes(DetailLayer::Lakes)[i];
-        for (const auto &p : detail.points(DetailLayer::Lakes, s)) ok &= p.first >= s.west - 0.011 && p.first <= s.east + 0.011 && p.second >= s.south - 0.011 && p.second <= s.north + 0.011;
+        for (const auto &p : detail.points(DetailLayer::Lakes, s))
+            ok &= p.first >= s.west - 0.011 && p.first <= s.east + 0.011 && p.second >= s.south - 0.011 && p.second <= s.north + 0.011;
     }
     CHECK(ok && detail.within(DetailLayer::Urban, -87.8, 41.8, -87.5, 42.0).size() > 0, "shapes in a box: Lake Michigan and Chicago's urban area");
     MapDetail broken;
@@ -3430,7 +4469,8 @@ static void testWorld() {
     double w, s, e, n;
     CHECK(squareBounds("fn31pr", &w, &s, &e, &n) && w == -74 && s == 41 && e == -72 && n == 42 && !squareBounds("ZZ99", &w, &s, &e, &n),
           "FN31 spans 74-72 W, 41-42 N");
-    CHECK(squareAt(-72.5, 41.5) == "FN31" && squareAt(-89.5, 42.5) == "EN52" && squareAt(-87.9, 42.9) == "EN62" && squareAt(200, 0).empty(), "the square at a point");
+    CHECK(squareAt(-72.5, 41.5) == "FN31" && squareAt(-89.5, 42.5) == "EN52" && squareAt(-87.9, 42.9) == "EN62" && squareAt(200, 0).empty(),
+          "the square at a point");
     std::string log = std::string(kHeader) +
                       "<CALL:4>K1AB <QSO_DATE:8>20261009 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <GRIDSQUARE:6>FN31pr <MY_GRIDSQUARE:6>EN52wa "
                       "<LOTW_QSL_RCVD:1>Y <NAME:3>Ann <EOR>\n"
@@ -3503,7 +4543,8 @@ static void testWorld() {
         double d = 0;
         CHECK(locationToDegrees("S033 52.000", true, &d) && std::fabs(d + 33 + 52.0 / 60) < 1e-9 && locationToDegrees("E180 00.000", false, &d) &&
                   d == 180 && !locationToDegrees("E180 00.001", false, &d) && !locationToDegrees("N091 00.000", true, &d) &&
-                  !locationToDegrees("W072 60.000", false, &d) && !locationToDegrees("N41 42.840", true, &d) && !locationToDegrees("W072 43.620", true, &d),
+                  !locationToDegrees("W072 60.000", false, &d) && !locationToDegrees("N41 42.840", true, &d) &&
+                  !locationToDegrees("W072 43.620", true, &d),
               "ADIF Locations: hemispheres, limits and form");
     }
     // Placeholders and disagreements, as a QRZ.com Logbook export has them: LAT/LON at 0, 0
@@ -3536,7 +4577,8 @@ static void testWorld() {
               "placeholders and disagreeing LAT/LON: %d %d %d %d %d %d %d", md.qsos[0].located, md.qsos[1].located, md.qsos[2].located,
               md.qsos[3].located, md.qsos[4].located, md.qsos[5].located, md.qsos[6].located);
         CHECK(md.unusedLatLon == 4 && noPlaceholderSquare && md.squares.size() == 4 && md.withoutGrid == 3,
-              "no square for AA00 or JJ00; %zu LAT/LON not used, %zu squares, %zu without a grid", md.unusedLatLon, md.squares.size(), md.withoutGrid);
+              "no square for AA00 or JJ00; %zu LAT/LON not used, %zu squares, %zu without a grid", md.unusedLatLon, md.squares.size(),
+              md.withoutGrid);
     // Overlays: every zone and state, inside the map; a city falls in exactly one zone, the one
     // AD1C's country file (data/cty.csv, an independent source) gives its country.
     {
@@ -3570,11 +4612,18 @@ static void testWorld() {
         for (const auto &c : cities)
             CHECK(zoneAt(Overlay::CqZones, c.lon, c.lat) == c.cq && zoneAt(Overlay::ItuZones, c.lon, c.lat) == c.itu, "%s: CQ %s, ITU %s", c.city,
                   zoneAt(Overlay::CqZones, c.lon, c.lat).c_str(), zoneAt(Overlay::ItuZones, c.lon, c.lat).c_str());
-        CHECK(zoneAt(Overlay::UsStates, -87.6, 41.9) == "IL" && zoneAt(Overlay::UsStates, -149.9, 61.2) == "AK" && zoneAt(Overlay::UsStates, -0.13, 51.5).empty(),
+        // Chicago a little inland: at 1:50m the lake shore is coarse, and the lakefront itself can fall in the lake.
+        CHECK(zoneAt(Overlay::UsStates, -87.7, 41.85) == "IL" && zoneAt(Overlay::UsStates, -149.9, 61.2) == "AK" &&
+                  zoneAt(Overlay::UsStates, -0.13, 51.5).empty(),
               "US states: Chicago is in IL, Anchorage in AK, London in none");
+        // A state is its land (Natural Earth's "_lakes" file): Lake Michigan off Chicago, and Lake Erie off Cleveland, are no state's.
+        CHECK(zoneAt(Overlay::UsStates, -87.3, 42.0).empty() && zoneAt(Overlay::UsStates, -81.7, 41.8).empty() &&
+                  zoneAt(Overlay::UsStates, -87.65, 41.85) == "IL" && zoneAt(Overlay::UsStates, -81.69, 41.48) == "OH",
+              "states end at the Great Lakes' shores: in the lake '%s' and '%s'", zoneAt(Overlay::UsStates, -87.3, 42.0).c_str(),
+              zoneAt(Overlay::UsStates, -81.7, 41.8).c_str());
         CHECK(overlayCount(Overlay::Countries) > 230 && zoneAt(Overlay::Countries, -0.13, 51.5) == "United Kingdom" &&
-                  zoneAt(Overlay::Countries, -87.6, 41.9) == "United States of America" && zoneAt(Overlay::Countries, 174.76, -36.85) == "New Zealand" &&
-                  zoneAt(Overlay::Countries, -30, 30).empty(),
+                  zoneAt(Overlay::Countries, -87.6, 41.9) == "United States of America" &&
+                  zoneAt(Overlay::Countries, 174.76, -36.85) == "New Zealand" && zoneAt(Overlay::Countries, -30, 30).empty(),
               "countries: %zu; London %s, Chicago, Auckland; none in the mid-Atlantic", overlayCount(Overlay::Countries),
               zoneAt(Overlay::Countries, -0.13, 51.5).c_str());
     }
@@ -3597,18 +4646,19 @@ static void testWorld() {
             for (const RingRef &ref : land[dxcc]) {
                 std::vector<std::pair<double, double>> r = overlayArea(Overlay::Subunits, ref.area).rings[ref.ring];
                 for (size_t k = 0, j = r.size() - 1; k < r.size(); j = k++)
-                    if ((r[k].second > lat) != (r[j].second > lat) && lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
+                    if ((r[k].second > lat) != (r[j].second > lat) &&
+                        lon < (r[j].first - r[k].first) * (lat - r[k].second) / (r[j].second - r[k].second) + r[k].first)
                         in = !in;
             }
             return in;
         };
         // Chicago, Long Island, Fairbanks, Kodiak, Maui and Kauai (inland points).
-        CHECK(holds(291, 41.9, -87.9) && holds(291, 40.85, -73.0) && !holds(291, 64.84, -147.72) && !holds(291, 20.75, -156.25) && holds(6, 64.84, -147.72) &&
-                  holds(6, 57.4, -153.4) && holds(110, 20.75, -156.25) && holds(110, 22.05, -159.5) && !land.count(289),
+        CHECK(holds(291, 41.9, -87.9) && holds(291, 40.85, -73.0) && !holds(291, 64.84, -147.72) && !holds(291, 20.75, -156.25) &&
+                  holds(6, 64.84, -147.72) && holds(6, 57.4, -153.4) && holds(110, 20.75, -156.25) && holds(110, 22.05, -159.5) && !land.count(289),
               "United States without Alaska and Hawaii; Alaska has the Aleutians, Hawaii has Maui and Kauai; UN HQ has no land (%zu rings for the US)",
               land[291].size());
-        CHECK(holds(248, 45.5, 9.2) && holds(248, 37.6, 14.2) && !holds(248, 40.1, 9.1) && holds(225, 40.1, 9.1) && holds(214, 42.2, 9.1) && !land.count(246) &&
-                  holds(70, 22.0, -79.5) && !land.count(105),
+        CHECK(holds(248, 45.5, 9.2) && holds(248, 37.6, 14.2) && !holds(248, 40.1, 9.1) && holds(225, 40.1, 9.1) && holds(214, 42.2, 9.1) &&
+                  !land.count(246) && holds(70, 22.0, -79.5) && !land.count(105),
               "Italy has Sicily, not Sardinia or Corsica; the Order of Malta and Guantanamo Bay are spots; Cuba is Cuba's");
         // Birmingham, Edinburgh, Cardiff, Belfast, Shetland, Moscow, Novosibirsk.
         CHECK(holds(223, 52.5, -1.9) && !holds(279, 52.5, -1.9) && holds(279, 55.95, -3.2) && !holds(223, 55.95, -3.2) && holds(294, 51.5, -3.2) &&
@@ -3634,14 +4684,16 @@ static void testWorld() {
     }
     {  // IOTA: references as logs write them, and group boxes as IOTA's list writes them
         CHECK(iotaRef("EU-005") == "EU-005" && iotaRef(" eu-5 ") == "EU-005" && iotaRef("OC001") == "OC-001" && iotaRef("na-18") == "NA-018" &&
-                  iotaRef("XX-001").empty() && iotaRef("EU-").empty() && iotaRef("EU-0005").empty() && iotaRef("EU-00A").empty() && iotaRef("").empty(),
+                  iotaRef("XX-001").empty() && iotaRef("EU-").empty() && iotaRef("EU-0005").empty() && iotaRef("EU-00A").empty() &&
+                  iotaRef("").empty(),
               "IOTA references as the list writes them");
         IotaGroup g;
         CHECK(iotaGroup("AF-001", "Test Islands", "4", "-10.00", "-10.75", "56.5", "56.75", &g) && g.ref == "AF-001" && g.dxcc == 4 &&
                   g.south == -10.75 && g.north == -10.0 && g.west == 56.5 && g.east == 56.75 && iotaBoxes(g).size() == 1,
               "an IOTA box with its latitudes the other way round is sorted");
         CHECK(iotaGroup("AS-027", "Test", "15", "70.5", "71.5", "178.25", "-175.25", &g) && g.west == 178.25 && g.east == 184.75 &&
-                  iotaBoxes(g).size() == 2 && iotaBoxes(g)[0][2] == 180 && iotaBoxes(g)[1][0] == -180 && std::fabs(iotaBoxes(g)[1][2] + 175.25) < 1e-9,
+                  iotaBoxes(g).size() == 2 && iotaBoxes(g)[0][2] == 180 && iotaBoxes(g)[1][0] == -180 &&
+                  std::fabs(iotaBoxes(g)[1][2] + 175.25) < 1e-9,
               "an IOTA box across the 180th meridian (%g to %g)", g.west, g.east);
         CHECK(iotaGroup("OC-016", "Test", "176", "-17", "-16", "-179.65", "177.17", &g) && g.west == 177.17 && std::fabs(g.east - 180.35) < 1e-9,
               "the same, written the other way round");
@@ -3673,7 +4725,8 @@ static void testWorld() {
         CHECK(second && second->name == "Second Park, \"North\"" && second->entity == 291 && second->location == "US-WI" && second->placed &&
                   std::fabs(second->lat - 43.1) < 1e-9 && std::fabs(second->lon + 89.4) < 1e-9,
               "a park found by its reference with a location");
-        CHECK(pp.find("K-0001") && pp.find("K-0001")->ref == "US-0001" && !pp.find("US-0001")->active && pp.find("US-0001")->location == "US-DC,US-MD",
+        CHECK(pp.find("K-0001") && pp.find("K-0001")->ref == "US-0001" && !pp.find("US-0001")->active &&
+                  pp.find("US-0001")->location == "US-DC,US-MD",
               "an old K- reference finds the US- park");
         CHECK(!pp.find("G-0001") && !pp.find("VE-0002"), "a renamed program's park not in the list isn't found");
         CHECK(!pp.find("FR-0001")->placed && !pp.find("US-0003")->placed && !pp.find("US-9999") && !pp.find("junk") && !pp.find(""),
@@ -3690,7 +4743,8 @@ static void testWorld() {
             accented.load("\"reference\",\"name\",\"active\",\"entityId\",\"locationDesc\",\"latitude\",\"longitude\",\"grid\"\r\n"
                           "\"FR-0002\",\"\xC3\x89tang de Berre\",\"1\",\"227\",\"FR-PAC\",\"43.5\",\"5.1\",\"JN23\"\r\n");
             std::vector<size_t> etang = accented.search("etang", 5), berre = accented.search("BERRE \xC3\xA9tang", 5);
-            CHECK(refs("second") == "US-0002" && refs("north park") == "US-0002" && refs("parc") == "FR-0001" && etang.size() == 1 && berre.size() == 1,
+            CHECK(refs("second") == "US-0002" && refs("north park") == "US-0002" && refs("parc") == "FR-0001" && etang.size() == 1 &&
+                      berre.size() == 1,
                   "by the words of a name, in any order, case and accents ignored (%s)", refs("north park").c_str());
             CHECK(refs("us-wi") == "US-0002 US-0003" && refs("US-MD") == "US-0001", "by location (%s)", refs("us-wi").c_str());
             double wiLat = 43.0, wiLon = -89.0;
@@ -3743,7 +4797,8 @@ static void testWorked() {
     CHECK(counties.byCounty("mo,st. louis") != AreaIndex::npos && counties.area(counties.byCounty("mo,st. louis")).name == "MO,Saint Louis" &&
               counties.byCounty("WI,Nowhere") == AreaIndex::npos,
           "a county found by how a log writes it");
-    CHECK(states.at(-89.40, 43.07) != AreaIndex::npos && states.area(states.at(-89.40, 43.07)).name == "WI" && states.at(-30, 40) == AreaIndex::npos &&
+    CHECK(states.at(-89.40, 43.07) != AreaIndex::npos && states.area(states.at(-89.40, 43.07)).name == "WI" &&
+              states.at(-30, 40) == AreaIndex::npos &&
               counties.area(counties.at(-89.40, 43.07, "WI,")).name == "WI,Dane" && counties.at(-89.40, 43.07, "IL,") == AreaIndex::npos,
           "the state and county at a place (Madison: Wisconsin, Dane)");
 
@@ -3756,9 +4811,11 @@ static void testWorked() {
                           "\"VK-0001\",\"Sydney Park\",\"1\",\"150\",\"VK-NSW\",\"-33.87\",\"151.21\",\"\"\r\n";
         PotaParks pp;
         CHECK(pp.load(csv) == 5, "a park list for places");
-        const PotaPark &madison = *pp.find("US-0001"), &milwaukee = *pp.find("US-0002"), &chicago = *pp.find("US-0003"), &border = *pp.find("US-0004"),
+        const PotaPark &madison = *pp.find("US-0001"), &milwaukee = *pp.find("US-0002"), &chicago = *pp.find("US-0003"),
+                       &border = *pp.find("US-0004"),
                        &sydney = *pp.find("VK-0001");
-        CHECK(parkCounty(madison) == "WI,Dane" && parkCounty(milwaukee) == "WI,Milwaukee" && parkCounty(chicago) == "IL,Cook" && parkCounty(sydney).empty(),
+        CHECK(parkCounty(madison) == "WI,Dane" && parkCounty(milwaukee) == "WI,Milwaukee" && parkCounty(chicago) == "IL,Cook" &&
+                  parkCounty(sydney).empty(),
               "a park's US county (%s, %s)", parkCounty(madison).c_str(), parkCounty(chicago).c_str());
         ParkPlaces wi;
         wi.locations = {"US-WI"};
@@ -3777,8 +4834,8 @@ static void testWorked() {
         CHECK(parkInPlaces(chicago, onlyCounty, "IL,Cook") && parkInPlaces(madison, onlyCounty, "WI,Dane") &&
                   !parkInPlaces(*pp.find("US-0003"), onlyCounty, "IL,DuPage") && parkInPlaces(border, onlyCounty, "WI,Rock"),
               "counties without locations: every location, those states narrowed (a park in two states passes by the other)");
-        CHECK(parkLocationAt(pp, 43.07, -89.40) == "US-WI" && parkLocationAt(pp, 41.9, -87.7) == "US-IL" && parkLocationAt(pp, -33.8, 151.0) == "VK-NSW" &&
-                  parkLocationAt(pp, -33.8, 160.0).empty() && parkLocationAt(pp, 0, -30).empty(),
+        CHECK(parkLocationAt(pp, 43.07, -89.40) == "US-WI" && parkLocationAt(pp, 41.9, -87.7) == "US-IL" &&
+                  parkLocationAt(pp, -33.8, 151.0) == "VK-NSW" && parkLocationAt(pp, -33.8, 160.0).empty() && parkLocationAt(pp, 0, -30).empty(),
               "the location a place is in: its US state, else the nearest park's within 300 km (%s)", parkLocationAt(pp, -33.8, 151.0).c_str());
         std::vector<PointDistance> near = nearestPoints({{43.2, -89.4}, {43.0, -89.4}, {43.0, -89.4}, {50, 0}}, 43.0, -89.4, 3);
         CHECK(near.size() == 3 && near[0].index == 1 && near[1].index == 2 && near[2].index == 0 && std::fabs(near[2].km - 22.24) < 0.05 &&
@@ -3835,7 +4892,8 @@ static void testWorked() {
               d.qsos[0].arrlSect == "WWI" && d.qsos[0].areas.state == "WI" && d.qsos[0].areas.county == "WI,Dane" &&
               d.qsos[0].areas.countyFrom == AreaFrom::Field && d.qsos[0].areas.cq == 4 && d.qsos[1].areas.state == "TX" && d.qsos[1].areas.cq == 4 &&
               d.qsos[2].areas.state.empty() && d.qsos[2].areas.cont == "EU" && d.qsos[3].areas.state == "NY",
-          "the map's QSOs with their areas (%s, %s)", d.qsos.size() > 1 ? d.qsos[1].areas.state.c_str() : "", d.qsos.size() ? d.qsos[0].areas.county.c_str() : "");
+          "the map's QSOs with their areas (%s, %s)", d.qsos.size() > 1 ? d.qsos[1].areas.state.c_str() : "",
+          d.qsos.size() ? d.qsos[0].areas.county.c_str() : "");
     auto count = [&](MapFilter f) { return mapData(log, lr.model, f).qsos.size(); };
     MapFilter mf;
     mf.continents = {"EU"};
@@ -3891,7 +4949,8 @@ static void testWorked() {
     kf.records = 3, kf.problemGroups = problemGroups(kr);
     std::string problems = calls(kf);
     CHECK(noGrid == "DL1ABC" && dupes == "K1ABC K1ABC" && problems.find("JA1XYZ") != std::string::npos && problems.find("W9AB") == std::string::npos,
-          "records without a square (VUCC_GRIDS counts), possible duplicates, with problems (%s | %s | %s)", noGrid.c_str(), dupes.c_str(), problems.c_str());
+          "records without a square (VUCC_GRIDS counts), possible duplicates, with problems (%s | %s | %s)", noGrid.c_str(), dupes.c_str(),
+          problems.c_str());
 }
 
 static void testRegionsAndSun() {
@@ -3910,7 +4969,8 @@ static void testRegionsAndSun() {
           "the sun's declination and equation of time (%.4f, %.3f; %.4f, %.3f)", june.declination, june.eqTime, dec.declination, dec.eqTime);
     CHECK(std::fabs(june.subLat - june.declination) < 1e-9 && std::fabs(june.subLon - 0.4544) < 0.05,
           "where the sun is overhead (noon by the sun 1.8 minutes after 12:00 UTC: %.3f E)", june.subLon);
-    CHECK(std::fabs(solarElevation(june, june.subLat, june.subLon) - 90) < 1e-6 && std::fabs(solarElevation(june, -june.subLat, june.subLon + 180) + 90) < 1e-6,
+    CHECK(std::fabs(solarElevation(june, june.subLat, june.subLon) - 90) < 1e-6 &&
+              std::fabs(solarElevation(june, -june.subLat, june.subLon + 180) + 90) < 1e-6,
           "the sun overhead, and straight below on the far side");
     std::vector<std::pair<double, double>> edge = sunCircle(june, 0, 10);
     bool onEdge = edge.size() == 36;
@@ -3967,10 +5027,11 @@ static void testPmtiles() {
     std::string raw = directoryBytes(dir);
     bool same = parseDirectory(raw, &got, &why) && got.size() == dir.size();
     for (size_t i = 0; same && i < dir.size(); ++i)
-        same = got[i].tileId == dir[i].tileId && got[i].offset == dir[i].offset && got[i].length == dir[i].length && got[i].runLength == dir[i].runLength;
+        same = got[i].tileId == dir[i].tileId && got[i].offset == dir[i].offset && got[i].length == dir[i].length &&
+               got[i].runLength == dir[i].runLength;
     CHECK(same && raw.find('\0') != std::string::npos, "a directory written and read back (an offset following on stored as 0)");
-    CHECK(findEntry(dir, 7) == &dir[1] && findEntry(dir, 8) == &dir[1] && !findEntry(dir, 4) && !findEntry(dir, 10) && findEntry(dir, 25) == &dir[3] &&
-              findEntry(dir, 41) == &dir[4] && !findEntry(dir, 42),
+    CHECK(findEntry(dir, 7) == &dir[1] && findEntry(dir, 8) == &dir[1] && !findEntry(dir, 4) && !findEntry(dir, 10) &&
+              findEntry(dir, 25) == &dir[3] && findEntry(dir, 41) == &dir[4] && !findEntry(dir, 42),
           "finding a tile: in a run, in a leaf, or nowhere");
     CHECK(!parseDirectory(raw.substr(0, raw.size() - 1), &got, &why) && !parseDirectory(std::string(1, '\0'), &got, &why) &&
               !parseDirectory(std::string("\x05\x01", 2), &got, &why),
@@ -3978,8 +5039,8 @@ static void testPmtiles() {
     std::string text(5000, 'x'), back2;
     for (size_t i = 0; i < text.size(); ++i) text[i] = (char)('a' + i * 7 % 26);
     std::string gz = gzip(text);
-    CHECK(gunzip(gz, &back2, 1 << 20, &why) && back2 == text && !gunzip(gz, &back2, 100, &why) && !gunzip(gz.substr(0, gz.size() / 2), &back2, 1 << 20, &why) &&
-              !gunzip("not gzip", &back2, 1 << 20, &why),
+    CHECK(gunzip(gz, &back2, 1 << 20, &why) && back2 == text && !gunzip(gz, &back2, 100, &why) &&
+              !gunzip(gz.substr(0, gz.size() / 2), &back2, 1 << 20, &why) && !gunzip("not gzip", &back2, 1 << 20, &why),
           "gzip, with a size limit, and damaged data refused");
 
     std::vector<uint64_t> box = coveringTiles({{{-179, 67}, {-91, 67}, {-91, 84}, {-179, 84}}}, 0, 4);
@@ -3989,11 +5050,13 @@ static void testPmtiles() {
           "the tiles an area touches: a box (%zu), a triangle (%zu)", box.size(), tri.size());
 
     // An archive of zooms 0-4 with leaf directories and shared tiles (z4's south-east quarter is
-    // all one "ocean" tile), cut down to the box above as Settings → Map Detail does.
+    // all one "ocean" tile), cut down to the box above as Map detail in Settings → Reference Data does.
     std::string data, leafBytes;
     std::vector<Entry> entries;
     std::map<std::string, uint64_t> stored;
-    auto content = [](int z, uint32_t x, uint32_t y) { return z == 4 && x >= 8 && y >= 8 ? std::string("ocean") : "tile " + std::to_string(z) + "/" + std::to_string(x) + "/" + std::to_string(y); };
+    auto content = [](int z, uint32_t x, uint32_t y) {
+        return z == 4 && x >= 8 && y >= 8 ? std::string("ocean") : "tile " + std::to_string(z) + "/" + std::to_string(x) + "/" + std::to_string(y);
+    };
     std::vector<std::pair<uint64_t, std::string>> all;
     for (int z = 0; z <= 4; ++z)
         for (uint32_t x = 0; x < (1u << z); ++x)
@@ -4009,7 +5072,8 @@ static void testPmtiles() {
     }
     std::vector<Entry> rootEntries;
     for (size_t i = 0; i < entries.size(); i += 50) {
-        std::string leaf = gzip(directoryBytes(std::vector<Entry>(entries.begin() + (long)i, entries.begin() + (long)std::min(entries.size(), i + 50))));
+        std::string leaf = gzip(directoryBytes(std::vector<Entry>(entries.begin() + (long)i,
+                                                                  entries.begin() + (long)std::min(entries.size(), i + 50))));
         rootEntries.push_back({entries[i].tileId, leafBytes.size(), (uint32_t)leaf.size(), 0});
         leafBytes += leaf;
     }
@@ -4025,8 +5089,8 @@ static void testPmtiles() {
     int rounds = 0;
     for (; ok && !x.planned() && rounds < 4; ++rounds)
         for (const Range &rg : x.directoryRanges()) ok = ok && x.addDirectories(rg, archive.substr(rg.offset, rg.length), &why);
-    CHECK(ok && x.planned() && rounds == 1 && x.tileCount() == box.size(), "an extract reads the leaves it needs, then plans (%s, %zu tiles)", why.c_str(),
-          x.tileCount());
+    CHECK(ok && x.planned() && rounds == 1 && x.tileCount() == box.size(), "an extract reads the leaves it needs, then plans (%s, %zu tiles)",
+          why.c_str(), x.tileCount());
     std::string out = x.head();
     std::vector<Range> ranges = x.dataRanges(0.05);
     for (size_t i = 0; i < ranges.size(); ++i) out += x.copyFrom(i, archive.substr(ranges[i].offset, ranges[i].length));
@@ -4046,7 +5110,8 @@ static void testPmtiles() {
         tilesOk = tilesOk && tileZxy(id, &z, &tx, &ty) && a.tile(z, tx, ty, &t) && t == content(z, tx, ty);
     }
     std::string none;
-    CHECK(tilesOk && !a.tile(4, 10, 10, &none) && !a.tile(5, 0, 0, &none), "the extract opens, with each tile of the box and no others (%s)", why.c_str());
+    CHECK(tilesOk && !a.tile(4, 10, 10, &none) && !a.tile(5, 0, 0, &none), "the extract opens, with each tile of the box and no others (%s)",
+          why.c_str());
     {
         std::ofstream f(path, std::ios::binary | std::ios::trunc);
         f << out.substr(0, out.size() - 3);
@@ -4072,10 +5137,11 @@ static void testMvt() {
     auto zz = [](int32_t v) { return (uint32_t)((uint32_t)v << 1) ^ (uint32_t)(v >> 31); };
     auto cmd = [](uint32_t id, uint32_t count) { return (id & 7) | (count << 3); };
     std::string line, poly, pts, kindValue, nameValue, num, layer, tile;
-    var(line, 1, 7), len(line, 2, packed({0, 0})), var(line, 3, 2), len(line, 4, packed({cmd(1, 1), zz(2), zz(2), cmd(2, 2), zz(3), zz(0), zz(0), zz(3)}));
+    var(line, 1, 7), len(line, 2, packed({0, 0})), var(line, 3, 2),
+        len(line, 4, packed({cmd(1, 1), zz(2), zz(2), cmd(2, 2), zz(3), zz(0), zz(0), zz(3)}));
     var(poly, 3, 3), len(poly, 2, packed({1, 1}));
-    len(poly, 4, packed({cmd(1, 1), zz(0), zz(0), cmd(2, 3), zz(10), zz(0), zz(0), zz(10), zz(-10), zz(0), cmd(7, 1), cmd(1, 1), zz(2), zz(-8), cmd(2, 3),
-                         zz(0), zz(6), zz(6), zz(0), zz(0), zz(-6), cmd(7, 1)}));
+    len(poly, 4, packed({cmd(1, 1), zz(0), zz(0), cmd(2, 3), zz(10), zz(0), zz(0), zz(10), zz(-10), zz(0), cmd(7, 1), cmd(1, 1), zz(2), zz(-8),
+                         cmd(2, 3), zz(0), zz(6), zz(6), zz(0), zz(0), zz(-6), cmd(7, 1)}));
     var(pts, 3, 1), len(pts, 2, packed({0, 2})), len(pts, 4, packed({cmd(1, 2), zz(1), zz(1), zz(2), zz(2)}));
     len(kindValue, 1, "major_road"), len(nameValue, 1, "Lake"), var(num, 6, zz(-7));
     len(layer, 1, "roads"), len(layer, 2, line), len(layer, 2, poly), len(layer, 2, pts), len(layer, 3, "kind"), len(layer, 3, "name");
@@ -4090,8 +5156,8 @@ static void testMvt() {
     const Layer &l = layers[0];
     std::vector<Path> g;
     const std::vector<std::pair<int32_t, int32_t>> wantLine = {{2, 2}, {5, 2}, {5, 5}};
-    CHECK(l.features[0].id == 7 && l.features[0].type == GeomType::Line && l.text(l.features[0], "kind") == "major_road" && geometry(l.features[0], &g) &&
-              g.size() == 1 && g[0].points == wantLine,
+    CHECK(l.features[0].id == 7 && l.features[0].type == GeomType::Line && l.text(l.features[0], "kind") == "major_road" &&
+              geometry(l.features[0], &g) && g.size() == 1 && g[0].points == wantLine,
           "a line: its kind and its points (deltas from a cursor)");
     CHECK(geometry(l.features[1], &g) && g.size() == 2 && g[0].exterior && !g[1].exterior && g[1].points.front() == std::make_pair(2, 2) &&
               g[1].points.back() == std::make_pair(8, 2) && l.text(l.features[1], "name") == "Lake",
@@ -4107,6 +5173,8 @@ static void testMvt() {
           "a LineTo with no MoveTo, and a cut-off tile, are refused");
 }
 
+// MARK: - Translations
+
 // Translations: the tables, English as the key and the fallback, placeholders, plurals.
 static void testI18n() {
     using namespace adif::i18n;
@@ -4118,7 +5186,8 @@ static void testI18n() {
                        "   \"Upload %zu QSOs\": \"Envoyer %zu QSO\", \"Map\": \"\\ud83d\\uddfa Carte\", \"Empty\": \"\",\n"
                        "   \"{n} record|{n} records\": {\"one\": \"{n} enregistrement\", \"other\": \"{n} enregistrements\"}}}";
     bool ok = parseTable(json, &t, &why);
-    CHECK(ok && t.language == "fr" && t.name == "Français" && t.strings.size() == 5 && t.plurals.size() == 1 && t.strings["Map"] == "\xF0\x9F\x97\xBA Carte",
+    CHECK(ok && t.language == "fr" && t.name == "Français" && t.strings.size() == 5 && t.plurals.size() == 1 &&
+              t.strings["Map"] == "\xF0\x9F\x97\xBA Carte",
           "a table: meta, strings, a plural, \\u escapes and a surrogate pair (%s)", why.c_str());
     CHECK(!parseTable("{\"strings\": {}}", &t, &why) && !parseTable("{\"meta\": {\"language\": \"fr\"}, \"strings\": {\"a\": 1}}", &t, &why) &&
               !parseTable("{\"meta\": {\"language\": \"fr\"}, \"strings\": {\"a\": \"b\"}} x", &t, &why) &&
@@ -4179,6 +5248,8 @@ static void testI18n() {
     CHECK(rep.find("Records               1") != std::string::npos, "English again with no table");
 }
 
+// MARK: - Spots and DX clusters
+
 // Spots: times, places, filters, the running list.
 static void testSpotsCore() {
     CHECK(spotEpoch("2026-10-07T21:11:57") == 1791407517 && spotEpoch("2026-10-07 21:11:57") == 1791407517 &&
@@ -4208,7 +5279,8 @@ static void testSpotsCore() {
                   clusterSpotCommand("DL1ABC", 7012.25, "", "KW9D") == "dx 7012.2 DL1ABC" &&
                   clusterSpotCommand("KW9D/P", 14074, "x", "kw9d").empty() && clusterSpotCommand("not a call", 14074, "", "KW9D").empty() &&
                   clusterSpotCommand("K1ABC", 0, "", "KW9D").empty() &&
-                  clusterSpotCommand("K1ABC", 14074, "a very long comment that goes on and on", "KW9D") == "dx 14074.0 K1ABC a very long comment that goes",
+                  clusterSpotCommand("K1ABC", 14074, "a very long comment that goes on and on", "KW9D") ==
+                  "dx 14074.0 K1ABC a very long comment that goes",
               "a cluster spot of the station worked: never your own call, the remarks cut to 30");
         {
             long long now = 1791407517;  // 21:11 UTC
@@ -4221,8 +5293,8 @@ static void testSpotsCore() {
                   "the node's answer to a spot: its echo, someone else's spot, a refusal, a prompt");
         }
         CHECK(qsoSpotComment({{"CALL", "K1ABC"}, {"MODE", "SSB"}, {"SUBMODE", "USB"}, {"POTA_REF", "US-1234"}}) == "POTA US-1234 USB" &&
-                  qsoSpotComment({{"MODE", "FT8"}}) == "FT8" && qsoSpotComment({{"SIG", "gma"}, {"SIG_INFO", "DL/AM-001"}, {"MODE", "CW"}}) == "GMA DL/AM-001 CW" &&
-                  qsoSpotComment({}).empty(),
+                  qsoSpotComment({{"MODE", "FT8"}}) == "FT8" &&
+                  qsoSpotComment({{"SIG", "gma"}, {"SIG_INFO", "DL/AM-001"}, {"MODE", "CW"}}) == "GMA DL/AM-001 CW" && qsoSpotComment({}).empty(),
               "a logged QSO's spot comment: program and reference, then the mode");
         SpotFilter only;
         only.onlyCall = "kw9d";
@@ -4242,7 +5314,8 @@ static void testSpotsCore() {
         none.mode = none.age = none.snr = false;
         Spot bare;
         bare.khz = "7012";
-        CHECK(spotLabelDetails(s, none, now).empty() && spotLabelDetails(bare, SpotLabel(), now).empty() && spotLabelDetails(bare, all, now) == "7012 kHz",
+        CHECK(spotLabelDetails(s, none, now).empty() && spotLabelDetails(bare, SpotLabel(), now).empty() &&
+                  spotLabelDetails(bare, all, now) == "7012 kHz",
               "details left out when not chosen or not known");
     }
 
@@ -4256,7 +5329,8 @@ static void testSpotsCore() {
             q.call = call, q.band = band, q.mode = mode, q.modeGroup = modeGroup(mode), q.confirmed = confirmed, q.date8 = date;
             return q;
         };
-        std::vector<MapQso> log = {qso("DL1ABC", "20m", "CW", true, "20220501"), qso("DL2XYZ", "40M", "FT8", false), qso("dl1abc/p", "40m", "SSB", false)};
+        std::vector<MapQso> log = {qso("DL1ABC", "20m", "CW", true, "20220501"), qso("DL2XYZ", "40M", "FT8", false),
+                                   qso("dl1abc/p", "40m", "SSB", false)};
         log[2].potaHunted = {"US-1234"};
         WorkedIndex w = workedIndex(log, &ct);
         CHECK(w.entities.size() == 1 && w.entities[230].bands == std::set<std::string>({"20m", "40m"}) &&
@@ -4280,7 +5354,8 @@ static void testSpotsCore() {
             ContactSubject c;
             c.call = "JA1XYZ", c.band = "20m", c.mode = "CW", c.date8 = "20240101";
             std::vector<Interest> v = contactInterest(w, log, c, &ct, {});
-            CHECK(has(v, InterestKind::NewDxcc) && has(v, InterestKind::FirstQso) && !has(v, InterestKind::Duplicate) && v[0].text == "New DXCC entity (Japan)",
+            CHECK(has(v, InterestKind::NewDxcc) && has(v, InterestKind::FirstQso) && !has(v, InterestKind::Duplicate) &&
+                      v[0].text == "New DXCC entity (Japan)",
                   "a new entity, a first QSO: %s", kinds(v).c_str());
             c.call = "DL2XYZ/P", c.band = "40m", c.mode = "FT4";  // FT8 on 40m that day: the data group
             v = contactInterest(w, log, c, &ct, {"DL2XYZ"});
@@ -4304,7 +5379,8 @@ static void testSpotsCore() {
         CHECK(st.need == SpotNeed::Confirmed && st.callQsos == 2 && st.callFirstYear == 2022 && st.entity == "Fed. Rep. of Germany" &&
                   spotStatus(w, spot("DL9AAA", "40m", "FT8"), &ct).need == SpotNeed::Worked,
               "worked and confirmed on the band; the call's QSOs (%zu)", st.callQsos);
-        CHECK(spotStatus(w, spot("ZZ9ZZ", "20m", "CW"), &ct).need == SpotNeed::Unknown && spotStatus(w, spot("JA1XYZ", "20m", "CW"), nullptr).need == SpotNeed::Unknown,
+        CHECK(spotStatus(w, spot("ZZ9ZZ", "20m", "CW"), &ct).need == SpotNeed::Unknown &&
+                  spotStatus(w, spot("JA1XYZ", "20m", "CW"), nullptr).need == SpotNeed::Unknown,
               "no entity without the country data or a known prefix");
         Spot park = spot("K9ABC", "40m", "SSB");
         park.program = "POTA", park.refs = {"US-1234"};
@@ -4312,8 +5388,8 @@ static void testSpotsCore() {
         newPark.refs = {"US-9999"};
         Spot dlPark = spot("DL1ABC", "20m", "CW");  // a slot confirmed, from a park not hunted
         dlPark.program = "POTA", dlPark.refs = {"US-9999"};
-        CHECK(spotPriority(spotStatus(w, spot("JA1XYZ", "20m", "CW"), &ct)) == 0 && spotPriority(spotStatus(w, spot("DL9AAA", "17m", "CW"), &ct)) == 1 &&
-                  spotPriority(spotStatus(w, dlPark, &ct)) == 3 &&
+        CHECK(spotPriority(spotStatus(w, spot("JA1XYZ", "20m", "CW"), &ct)) == 0 &&
+                  spotPriority(spotStatus(w, spot("DL9AAA", "17m", "CW"), &ct)) == 1 && spotPriority(spotStatus(w, dlPark, &ct)) == 3 &&
                   spotPriority(spotStatus(w, spot("DL1ABC", "20m", "CW"), &ct)) == 4,
               "the most wanted first: a new DXCC, a new band, a new park, then the rest");
         {  // Chasing's opportunities: every need counted, weighed, explained, in a fixed order
@@ -4348,7 +5424,8 @@ static void testSpotsCore() {
                       o[0].why == "New DXCC entity (Japan); On your watch list (JA1XYZ). Spotted 3 min ago." &&
                       o[1].reasons == std::vector<Reason>({Reason::NewDxcc, Reason::NewPark}) &&
                       o[5].why == "Fed. Rep. of Germany worked on 40m, not confirmed; they use LoTW. Spotted 20 s ago.",
-                  "explained, the most valuable reason first, with how fresh: %s | %s", o.empty() ? "" : o[0].why.c_str(), o.size() > 5 ? o[5].why.c_str() : "");
+                  "explained, the most valuable reason first, with how fresh: %s | %s", o.empty() ? "" : o[0].why.c_str(),
+                  o.size() > 5 ? o[5].why.c_str() : "");
             in.usesLotw = nullptr;
             in.weights.newBand = 200;
             std::vector<Opportunity> again = rank(spots, in);
@@ -4382,18 +5459,20 @@ static void testSpotsCore() {
                   !spotWanted(spotStatus(w, spot("DL1ABC", "20m", "CW"), &ct)) && spotWanted(spotStatus(w, spot("JA1XYZ", "20m", "CW"), &ct)),
               "a park not hunted is wanted; a slot already worked isn't");
         std::vector<std::string> watch = watchList(" k9abc, us-9999,\nFed. Rep. of Germany ,, K9ABC\r\n");
-        CHECK(watch == std::vector<std::string>({"K9ABC", "US-9999", "FED. REP. OF GERMANY"}) && watchListText(watch) == "K9ABC, US-9999, FED. REP. OF GERMANY" &&
-                  watchList("").empty() && watchList(" , \n").empty(),
+        CHECK(watch == std::vector<std::string>({"K9ABC", "US-9999", "FED. REP. OF GERMANY"}) &&
+                  watchListText(watch) == "K9ABC, US-9999, FED. REP. OF GERMANY" && watchList("").empty() && watchList(" , \n").empty(),
               "a watch list: trimmed, upper case, no repeats or empty ones (%zu)", watch.size());
         Spot portable = spot("VE3/k9abc/P", "20m", "CW");
         CHECK(watchedFor(watch, portable, "Canada") == "K9ABC" && watchedFor(watch, newPark, "") == "K9ABC" &&
-                  watchedFor({"US-9999"}, newPark, "") == "US-9999" && watchedFor(watch, spot("DL9AAA", "17m", "CW"), "Fed. Rep. of Germany") == "FED. REP. OF GERMANY" &&
+                  watchedFor({"US-9999"}, newPark, "") == "US-9999" &&
+                  watchedFor(watch, spot("DL9AAA", "17m", "CW"), "Fed. Rep. of Germany") == "FED. REP. OF GERMANY" &&
                   watchedFor(watch, spot("JA1XYZ", "20m", "CW"), "Japan").empty() && watchedFor({}, park, "").empty(),
               "a spot is watched for its call (portable or not), a reference, else its entity");
     }
 
     SpotPlace p = stationPlace("DL1ABC", "JO62qm", &ct);
-    CHECK(p.ok && p.exact && p.from == "grid" && std::fabs(p.lat - 52.52) < 0.05 && std::fabs(p.lon - 13.38) < 0.05, "a spot at its 6-character grid");
+    CHECK(p.ok && p.exact && p.from == "grid" && std::fabs(p.lat - 52.52) < 0.05 && std::fabs(p.lon - 13.38) < 0.05,
+          "a spot at its 6-character grid");
     p = stationPlace("DL1ABC", "", &ct);
     CHECK(p.ok && !p.exact && p.from == "country data" && p.lat == 51.0 && p.lon == 10.0, "else at its country's place (%f %f)", p.lat, p.lon);
     p = stationPlace("DL1ABC", "JJ00", &ct);
@@ -4419,9 +5498,11 @@ static void testSpotsCore() {
         d.spotter = "JA1AAA", d.spotterGrid = "PM95";
         mine.heardMe = true, mine.spotter = "W9QQQ", mine.spotterGrid = "EN53";
         std::vector<BandActivity> act = bandActivity({a, b, c, d, mine}, true, 43.07, -89.4, 1500, &ct);
-        CHECK(act.size() == 2 && act[0].band == "40m" && act[1].band == "20m" && act[1].stations == 3 && act[1].spotters == 3 && act[1].nearSpotters == 1 &&
+        CHECK(act.size() == 2 && act[0].band == "40m" && act[1].band == "20m" && act[1].stations == 3 && act[1].spotters == 3 &&
+                  act[1].nearSpotters == 1 &&
                   act[1].nearStations == 1 && act[1].nearSnr && act[1].bestNearSnr == 12 && act[0].nearSpotters == 1 && !act[0].nearSnr &&
-                  act[1].continents.size() == 2 && act[1].continents[0].first == "EU" && act[1].continents[0].second == 2 && act[1].newest == berlin.epoch,
+                  act[1].continents.size() == 2 && act[1].continents[0].first == "EU" && act[1].continents[0].second == 2 &&
+                  act[1].newest == berlin.epoch,
               "band activity: 40m then 20m; on 20m 3 stations, 1 heard near home at +12 dB, EU first (%zu bands)", act.size());
         CHECK(bandActivity({a}, false, 0, 0, 1500, &ct)[0].nearSpotters == 0, "without a home nothing is near");
     }
@@ -4513,7 +5594,8 @@ static void testCluster() {
     Spot sp;
     CHECK(parseClusterSpot("DX de G4XYZ:     14285.0  M0TRT/P      SSB POTA GB-0001 tnx 73         1234Z", now, &sp) && sp.spotter == "G4XYZ" &&
               sp.activator == "M0TRT/P" && sp.khz == "14285" && sp.band == "20m" && sp.mode == "SSB" && sp.comments == "SSB POTA GB-0001 tnx 73" &&
-              sp.time == "12:34" && sp.epoch == now - (21 * 3600 + 11 * 60 + 57) + 12 * 3600 + 34 * 60 && sp.source == SpotSource::Cluster && !sp.hasSnr,
+              sp.time == "12:34" && sp.epoch == now - (21 * 3600 + 11 * 60 + 57) + 12 * 3600 + 34 * 60 && sp.source == SpotSource::Cluster &&
+              !sp.hasSnr,
           "a DXSpider spot line (DXSpider wiki)");
     CHECK(parseClusterSpot("DX de DJ9IE-#:    14034.9 UN7BBD       CW   4dB Q:5*+              17 1444Z 14", now, &sp) && sp.spotter == "DJ9IE-#" &&
               sp.khz == "14034.9" && sp.mode == "CW" && sp.hasSnr && sp.snr == 4 && sp.comments == "CW 4dB Q:5*+" && sp.grid.empty(),
@@ -4531,8 +5613,8 @@ static void testCluster() {
               sp.khz == "18083.2" && sp.band == "17m" && sp.comments == "IOTA NA-099" && sp.mode.empty() && !sp.hasSnr,
           "cluster: a plain spot with a comment");
     CHECK(!parseClusterSpot("KW9D de G1FEF-2 19-Oct-2026 2351Z dxspider >", now, &sp), "cluster: the node's prompt is not a spot");
-    CHECK(parseClusterSpot("DX de WE9V-#: 10118.0 N5JCB CW 15 dB 10 WPM CQ 2259Z", now, &sp) && sp.snr == 15 && sp.band == "30m" && sp.time == "22:59" &&
-              sp.epoch < now && now - sp.epoch < 86400,
+    CHECK(parseClusterSpot("DX de WE9V-#: 10118.0 N5JCB CW 15 dB 10 WPM CQ 2259Z", now, &sp) && sp.snr == 15 && sp.band == "30m" &&
+              sp.time == "22:59" && sp.epoch < now && now - sp.epoch < 86400,
           "an RBN relay line; a time ahead of now is yesterday's");
     CHECK(parseClusterSpot("DX de K1TTT:      7012.0  JA1XYZ       up 1 FN42                       0712Z FN32", now, &sp) && sp.grid == "FN42" &&
               sp.spotterGrid == "FN32" && sp.comments == "up 1",
@@ -4587,7 +5669,8 @@ static void testCluster() {
               "a state's squares");
         PskArea hudson = pskAreaForSection("NLI");
         CHECK(hudson.states.count("NY") && hudson.states.count("NJ") && !hudson.states.count("PA"), "a split section's division");
-        CHECK(pskAreaForSection("", "IL").states == pskAreaForSection("WI").states && pskAreaForSection("ZZZ").empty(), "a division by state or section");
+        CHECK(pskAreaForSection("", "IL").states == pskAreaForSection("WI").states && pskAreaForSection("ZZZ").empty(),
+              "a division by state or section");
         Spot inWi, outWi;
         inWi.grid = "EN53", outWi.grid = "FN42", outWi.spotterGrid = "EN34";
         CHECK(pskStateOfGrid("EN53wc") == "WI" && pskInArea(wi, inWi) && !pskInArea(wi, outWi), "reports kept to the area");
@@ -4660,13 +5743,16 @@ static void testCluster() {
           "asked by K9ABC: your signal heard by JA1XYZ, and DL1ABC heard by your station; ones without a call or frequency skipped");
     CHECK(!parsePskReports("<html>Too many requests</html>", &reports, &why) && !why.empty() && reports.empty(), "an answer that isn't reports");
     CHECK(pskQueryUrl(" k9abc ", PskQuery::Callsign, 1800, "me@example.org") ==
-                  "https://retrieve.pskreporter.info/query?callsign=K9ABC&flowStartSeconds=-1800&rronly=1&rptlimit=1000&appcontact=me%40example.org" &&
+                  "https://retrieve.pskreporter.info/query?callsign=K9ABC&flowStartSeconds=-1800&rronly=1&rptlimit=1000&appcontact=me%40example.org"
+                  &&
               pskQueryUrl("K9ABC/P", PskQuery::Callsign, 999999, "") ==
                   "https://retrieve.pskreporter.info/query?callsign=K9ABC%2FP&flowStartSeconds=-86400&rronly=1&rptlimit=1000" &&
               pskQueryUrl("en52wa", PskQuery::Grid, 1800, "") ==
                   "https://retrieve.pskreporter.info/query?callsign=EN52&modify=grid&flowStartSeconds=-1800&rronly=1&rptlimit=1000",
           "the PSKReporter queries: a callsign on either side, or a grid square");
 }
+
+// MARK: - JSON, TQSL certificates, versions and uploads
 
 static void testJson() {
     json::Value v;
@@ -4678,7 +5764,8 @@ static void testJson() {
           "JSON: numbers, escapes and surrogate pairs, literals (%s)", why.c_str());
     CHECK(json::parse("[[1,2],[3,4],[5,6]]", &v, &why) && v.stride == 2 && v.size() == 3 && v.packed[4] == 5 &&
               json::parse("[{\"lat\":51.5,\"lon\":-0.1},{\"lon\":1,\"lat\":2}]", &v, &why) && v.stride == 2 && v.packed[0] == -0.1 &&
-              v.packed[1] == 51.5 && v.packed[2] == 1 && v.packed[3] == 2 && json::parse("[[1,2],[3]]", &v, &why) && v.stride == 0 && v.items.size() == 2,
+              v.packed[1] == 51.5 && v.packed[2] == 1 && v.packed[3] == 2 && json::parse("[[1,2],[3]]", &v, &why) && v.stride == 0 &&
+              v.items.size() == 2,
           "JSON: coordinate pairs and lat/lon objects packed; uneven arrays not");
     CHECK(!json::parse("{\"a\":1,}", &v, &why) && !json::parse("[1 2]", &v, &why) && !json::parse("012", &v, &why) &&
               !json::parse("\"\x01\"", &v, &why) && !json::parse("[1] x", &v, &why) && !json::parse("", &v, &why) &&
@@ -4689,7 +5776,8 @@ static void testJson() {
           "JSON: numbers read without the locale");
 }
 
-// Flags: each current entity has one, but for the four without; as emoji.
+// TQSL's certificates and locations: the callsigns in certificates, a profile's certificate callsign, serial and Station Facts,
+// the QSO's call against -c's certificate, and TQSL's exit codes.
 static void testTqslCertificates() {
     // Made-up certificate fragments: a subject attribute OID 1.3.6.1.4.1.12348.1.1 with a callsign each
     // (a PrintableString, a UTF8String; KW9D twice).
@@ -4723,7 +5811,8 @@ static void testTqslCertificates() {
     CHECK(!lotwLocationProblem(q, loc).empty() && lotwLocationProblem(q, loc, "W9CLB").empty() &&
               lotwLocationProblem(q, loc, "k9xyz") == "STATION_CALLSIGN W9CLB (the certificate: K9XYZ)",
           "the QSO's call against -c's certificate, not the location's CALL: %s", lotwLocationProblem(q, loc, "k9xyz").c_str());
-    CHECK(tqslExitMeaning(15).find(".p12") != std::string::npos && tqslExitMeaning(13).find("busy") != std::string::npos, "TQSL's exit codes 12 to 15");
+    CHECK(tqslExitMeaning(15).find(".p12") != std::string::npos && tqslExitMeaning(13).find("busy") != std::string::npos,
+          "TQSL's exit codes 12 to 15");
 }
 
 static void testSpecVersions() {
@@ -4732,7 +5821,9 @@ static void testSpecVersions() {
     CHECK(n == 17 && std::string(v[0].name) == "3.0.2" && std::string(specVersion()) == "3.1.8" && std::string(specDate()) == "2026-10-12" &&
               findSpecVersion("3.0.9") == 7 && findSpecVersion("3.0.0") == SIZE_MAX,
           "ADIF versions 3.0.2 to 3.1.8, the newest in use (%zu, %s)", n, specVersion());
-    auto rec = [](const std::string &fields) { return std::string("h <EOH>\n<CALL:4>K1AB <QSO_DATE:8>20260101 <TIME_ON:4>1200 ") + fields + " <EOR>\n"; };
+    auto rec = [](const std::string &fields) {
+        return std::string("h <EOH>\n<CALL:4>K1AB <QSO_DATE:8>20260101 <TIME_ON:4>1200 ") + fields + " <EOR>\n";
+    };
     auto says = [](const LintResult &r, const std::string &text) {
         for (const Diagnostic &d : r.diagnostics)
             if (d.message.find(text) != std::string::npos) return true;
@@ -4742,7 +5833,8 @@ static void testSpecVersions() {
     // A field from a later version.
     useSpecVersion(findSpecVersion("3.1.3"));
     LintResult r = lint(rec("<BAND:3>20m <MODE:2>CW <POTA_REF:7>US-1234"));
-    CHECK(says(r, "POTA_REF is not an ADIF 3.1.3 field. It was added in ADIF 3.1.4.") && r.warnings == 1, "POTA_REF before 3.1.4: %s", dump(r).c_str());
+    CHECK(says(r, "POTA_REF is not an ADIF 3.1.3 field. It was added in ADIF 3.1.4.") && r.warnings == 1, "POTA_REF before 3.1.4: %s",
+          dump(r).c_str());
     CHECK(std::string(specVersion()) == "3.1.3" && quiet(lint(rec("<BAND:3>20m <MODE:4>MFSK <SUBMODE:3>FT4"))), "FT4 is in 3.1.3");
     // A value from a later version, and values that became import-only.
     useSpecVersion(findSpecVersion("3.0.9"));
@@ -4778,14 +5870,15 @@ static void testWrl() {
     CHECK(items.size() == 2 && items[0].skip && uploadWanted(items[1]) && std::string(uploadServiceName(UploadService::WRL)) == "World Radio League",
           "WRL upload items: N is not to be sent");
     CHECK(recordAdi(text, r.model, items[0].group).find("APP_ADIFLINT_WRL") == std::string::npos, "the WRL status is never uploaded");
-    std::string marked = applyTextEdits(text, markUploaded(text, r.model, {items[1].group}, UploadService::WRL, "20261026", LengthUnit::Characters, true));
+    std::string marked = applyTextEdits(text,
+                                        markUploaded(text, r.model, {items[1].group}, UploadService::WRL, "20261026", LengthUnit::Characters, true));
     CHECK(marked.find("<APP_ADIFLINT_WRL_QSO_UPLOAD_STATUS:1>Y") != std::string::npos &&
               marked.find("<APP_ADIFLINT_WRL_QSO_UPLOAD_DATE:8>20261026") != std::string::npos && isTrackingField("APP_ADIFLINT_WRL_QSO_UPLOAD_DATE"),
           "WRL uploads marked:\n%s", marked.c_str());
     // Import statuses, as the API's Import schema gives them.
     WrlImport imp;
     imp.status = "processing", imp.progress = 45;
-    CHECK(!wrlImportFinished(imp.status) && wrlImportSummary(imp) == "World Radio League is importing (45% done)...", "processing: %s",
+    CHECK(!wrlImportFinished(imp.status) && wrlImportSummary(imp) == "World Radio League is importing (45% done)…", "processing: %s",
           wrlImportSummary(imp).c_str());
     imp.status = "complete", imp.total = 5, imp.imported = 3, imp.duplicates = 2, imp.failed = 0;
     CHECK(wrlImportFinished(imp.status) && wrlImportAllIn(imp, 5) && !wrlImportAllIn(imp, 6) &&
@@ -4815,7 +5908,8 @@ static void testHrdlogHamqth() {
     LintResult r = lint(text, opt);
     int g = records(text, r.model).front().group;
     // HRDLog: the form, as HRDLOG-net-library's HrdProtocol.cs builds it; its replies.
-    CHECK(hrdlogBody("KW9D", "a1b2", "ADIF Lint", "<CALL:4>K1AB <EOR>") == "Callsign=KW9D&Code=a1b2&App=ADIF%20Lint&ADIFData=%3CCALL%3A4%3EK1AB%20%3CEOR%3E" &&
+    CHECK(hrdlogBody("KW9D", "a1b2", "ADIF Lint", "<CALL:4>K1AB <EOR>") ==
+              "Callsign=KW9D&Code=a1b2&App=ADIF%20Lint&ADIFData=%3CCALL%3A4%3EK1AB%20%3CEOR%3E" &&
               hrdlogBody("KW9D", "c", "A", "x", "<CALL:4>K1AB <EOR>").find("&Cmd=UPDATE&ADIFKey=%3CCALL") != std::string::npos,
           "HRDLog form: %s", hrdlogBody("KW9D", "a1b2", "ADIF Lint", "<CALL:4>K1AB <EOR>").c_str());
     CHECK(qsoKeyAdi(text, r.model, g) == "<CALL:4>K1AB <QSO_DATE:8>20261025 <TIME_ON:4>1200 <BAND:3>20m <MODE:3>USB <EOR>", "the QSO's key: %s",
@@ -4840,9 +5934,12 @@ static void testHrdlogHamqth() {
     // Both mark M when an uploaded QSO changes, as QRZ.com and Club Log do.
     std::string m = applyTextEdits(text, markModified(text, r.model, {g}, LengthUnit::Characters, true));
     CHECK(m.find("<HRDLOG_QSO_UPLOAD_STATUS:1>M") != std::string::npos && m.find("<HAMQTH_QSO_UPLOAD_STATUS:1>M") != std::string::npos &&
-              std::string(uploadServiceName(UploadService::HRDLog)) == "HRDLog.net" && recordAdi(text, r.model, g).find("HRDLOG_") == std::string::npos,
+              std::string(uploadServiceName(UploadService::HRDLog)) == "HRDLog.net" &&
+              recordAdi(text, r.model, g).find("HRDLOG_") == std::string::npos,
           "HRDLog and HamQTH statuses");
 }
+
+// MARK: - Contests and statistics
 
 static void testContestDefs() {
     using F = std::vector<std::pair<std::string, std::string>>;
@@ -4886,8 +5983,8 @@ static void testContestDefs() {
     // Sweepstakes: no report; precedence, check and section; once in the contest.
     ContestSetup ss{ContestPreset::Defined, "a 72 il", "ARRL-SS-CW", ""};
     F ssf = contestFields(ss, {{"CALL", "W1AW"}, {"SRX", "34"}, {"PRECEDENCE", "B"}, {"CHECK", "85"}, {"ARRL_SECT", "EMA"}}, 12);
-    CHECK(sentProblem(ss).empty() && rows(ss) == "SRX PRECEDENCE CHECK ARRL_SECT" && find(ssf, "STX") == "12" && find(ssf, "STX_STRING") == "A 72 IL" &&
-              find(ssf, "MY_ARRL_SECT") == "IL" && find(ssf, "SRX_STRING") == "B 85 EMA",
+    CHECK(sentProblem(ss).empty() && rows(ss) == "SRX PRECEDENCE CHECK ARRL_SECT" && find(ssf, "STX") == "12" &&
+              find(ssf, "STX_STRING") == "A 72 IL" && find(ssf, "MY_ARRL_SECT") == "IL" && find(ssf, "SRX_STRING") == "B 85 EMA",
           "Sweepstakes: STX_STRING %s, SRX_STRING %s", find(ssf, "STX_STRING").c_str(), find(ssf, "SRX_STRING").c_str());
     CHECK(!sentProblem({ContestPreset::Defined, "Z 72 IL", "ARRL-SS-CW", ""}).empty() && !contestRowProblem(ss, "PRECEDENCE", "Z").empty() &&
               !contestRowProblem(ss, "CHECK", "7").empty(),
@@ -4902,15 +5999,16 @@ static void testContestDefs() {
     // ARRL 10 m: DX stations send serials (an empty exchange); a DX station's serial typed in STATE goes to SRX.
     ContestSetup ten{ContestPreset::Defined, "", "ARRL-10", ""};
     F tenf = contestFields(ten, {{"CALL", "DL1ABC"}, {"STATE", "045"}}, 3);
-    CHECK(contestSerial(ten) && !contestSerial({ContestPreset::Defined, "IL", "ARRL-10", ""}) && find(tenf, "STX") == "3" && find(tenf, "SRX") == "45" &&
-              contestDrops(ten, {{"STATE", "045"}}) == std::vector<std::string>{"STATE"},
+    CHECK(contestSerial(ten) && !contestSerial({ContestPreset::Defined, "IL", "ARRL-10", ""}) && find(tenf, "STX") == "3" &&
+              find(tenf, "SRX") == "45" && contestDrops(ten, {{"STATE", "045"}}) == std::vector<std::string>{"STATE"},
           "ARRL 10 m: serials for DX");
     Record tenq;
     tenq.fields = {{"CALL", "K1AB"}, {"FREQ", "28.400"}, {"MODE", "CW"}};
     CHECK(!contestRuleProblem(ten, tenq).empty(), "ARRL 10 m: CW below 28.3 MHz");
     // The party's own CONTEST_ID.
     ContestSetup party{ContestPreset::Defined, "COOK", "QSO-PARTY", "IL QSO Party"};
-    CHECK(contestIdFor(party) == "IL QSO Party" && sentProblem(party).empty() && !sentProblem({ContestPreset::Defined, "COOK", "QSO-PARTY", ""}).empty(),
+    CHECK(contestIdFor(party) == "IL QSO Party" && sentProblem(party).empty() &&
+              !sentProblem({ContestPreset::Defined, "COOK", "QSO-PARTY", ""}).empty(),
           "a QSO party writes its own CONTEST_ID");
     // Duplicates by each rule.
     std::string log = std::string(kHeader) +
@@ -4924,7 +6022,8 @@ static void testContestDefs() {
     ContestSetup wwcw{ContestPreset::Defined, "4", "CQ-WW-CW", ""};
     CHECK(contestDupes(log, lr.model, wwcw, again).empty(), "CQ WW: another band is a new QSO");
     again.fields = {{"CALL", "DL1ABC"}, {"BAND", "20m"}, {"MODE", "CW"}};
-    CHECK(contestDupes(log, lr.model, wwcw, again).size() == 1 && dupeRuleText(wwcw) == "a station counts once per band", "CQ WW: the same band again");
+    CHECK(contestDupes(log, lr.model, wwcw, again).size() == 1 && dupeRuleText(wwcw) == "a station counts once per band",
+          "CQ WW: the same band again");
     // Cabrillo: the words in order, no report for Sweepstakes.
     std::string clog = std::string(kHeader) +
                        "<CALL:4>W1AW <QSO_DATE:8>20261107 <TIME_ON:4>2100 <FREQ:6>14.050 <MODE:2>CW <CONTEST_ID:10>ARRL-SS-CW <STX:2>12 "
@@ -4972,6 +6071,9 @@ static void testStats() {
     CHECK(none.qsos == 0 && none.bands.empty() && none.growth.empty(), "an empty log: nothing");
 }
 
+// MARK: - Flags, beacons, space weather and park outlines
+
+// Flags: each current entity has one, but for the four without; as emoji.
 static void testFlags() {
     size_t n = 0;
     const adif::DxccName *table = adif::dxccTable(&n);
@@ -4984,10 +6086,11 @@ static void testFlags() {
                  code != "GB-ENG" && code != "GB-SCT" && code != "GB-WLS")
             ++bad;
     }
-    CHECK(n > 400 && missing == 0 && bad == 0 && deletedWithFlag == 0, "flags: every current entity has one (missing %d, bad %d, deleted %d)", missing,
-          bad, deletedWithFlag);
+    CHECK(n > 400 && missing == 0 && bad == 0 && deletedWithFlag == 0, "flags: every current entity has one (missing %d, bad %d, deleted %d)",
+          missing, bad, deletedWithFlag);
     CHECK(adif::dxccFlag(291) == "\xF0\x9F\x87\xBA\xF0\x9F\x87\xB8", "flags: the US, two regional indicators");
-    CHECK(adif::dxccFlag(6) == adif::dxccFlag(291) && adif::dxccFlagCode(110) == "US" && adif::dxccFlagCode(29) == "IC" && adif::dxccFlagCode(5) == "AX",
+    CHECK(adif::dxccFlag(6) == adif::dxccFlag(291) && adif::dxccFlagCode(110) == "US" && adif::dxccFlagCode(29) == "IC" &&
+              adif::dxccFlagCode(5) == "AX",
           "flags: Alaska and Hawaii the US's; the Canaries and Aland their own");
     CHECK(adif::dxccFlag(223) == "\xF0\x9F\x8F\xB4\xF3\xA0\x81\xA7\xF3\xA0\x81\xA2\xF3\xA0\x81\xA5\xF3\xA0\x81\xAE\xF3\xA0\x81\xA7\xF3\xA0\x81\xBF",
           "flags: England's tag sequence");
@@ -5001,19 +6104,23 @@ static void testFlags() {
 static void testBeacons() {
     double t = 1792800000;  // 2026-10-24 00:00:00 UTC, a multiple of 180 s
     CHECK(std::fmod(t, 180) == 0, "beacons: the test time starts a cycle");
-    CHECK(std::string(adif::kBeacons[adif::beaconOn(0, t)].call) == "4U1UN" && std::string(adif::kBeacons[adif::beaconOn(0, t + 10)].call) == "VE8AT" &&
-              std::string(adif::kBeacons[adif::beaconOn(0, t + 20)].call) == "W6WX" && std::string(adif::kBeacons[adif::beaconOn(0, t + 179)].call) == "YV5B",
+    CHECK(std::string(adif::kBeacons[adif::beaconOn(0, t)].call) == "4U1UN" &&
+              std::string(adif::kBeacons[adif::beaconOn(0, t + 10)].call) == "VE8AT" &&
+              std::string(adif::kBeacons[adif::beaconOn(0, t + 20)].call) == "W6WX" &&
+              std::string(adif::kBeacons[adif::beaconOn(0, t + 179)].call) == "YV5B",
           "beacons: 14.100 MHz, 4U1UN first, YV5B last");
     CHECK(std::string(adif::kBeacons[adif::beaconOn(1, t)].call) == "YV5B" && std::string(adif::kBeacons[adif::beaconOn(4, t)].call) == "CS3B" &&
               std::string(adif::kBeacons[adif::beaconOn(4, t + 40)].call) == "4U1UN",
           "beacons: 18.110 YV5B and 28.200 CS3B at 00:00; 4U1UN on 28.200 at 00:40");
-    CHECK(adif::beaconBand(0, t + 25) == 2 && adif::beaconBand(0, t + 55) == adif::kBeaconBands && std::fabs(adif::beaconSlotLeft(t + 3.5) - 6.5) < 1e-9,
+    CHECK(adif::beaconBand(0, t + 25) == 2 && adif::beaconBand(0, t + 55) == adif::kBeaconBands &&
+              std::fabs(adif::beaconSlotLeft(t + 3.5) - 6.5) < 1e-9,
           "beacons: 4U1UN on 21.150 at 00:20-00:30, silent at 00:50; 6.5 s left at 00:03.5");
     bool once = true;
     for (size_t band = 0; band < adif::kBeaconBands; ++band)
         for (int slot = 0; slot < 18; ++slot) {
             size_t n = 0;
-            for (size_t other = 0; other < adif::kBeaconBands; ++other) n += adif::beaconOn(other, t + slot * 10) == adif::beaconOn(band, t + slot * 10);
+            for (size_t other = 0; other < adif::kBeaconBands; ++other)
+                n += adif::beaconOn(other, t + slot * 10) == adif::beaconOn(band, t + slot * 10);
             once = once && n == 1;
         }
     CHECK(once, "beacons: no beacon on two bands at once");
@@ -5025,40 +6132,44 @@ static void testSolar() {
     CHECK(adif::parseSolarFlux(R"([{"flux":101,"time_tag":"2026-10-23T20:00:00"}])", w) && w.sfi == 101 && w.sfiTime == "2026-10-23T20:00:00",
           "solar: the 10.7 cm flux");
     std::string kp = "[";
-    for (int i = 0; i < 10; ++i) kp += std::string(i ? "," : "") + R"({"time_tag":"2026-10-24T)" + std::to_string(10 + i) + R"(:00:00","Kp":)" + (i == 9 ? "1.67" : "2.00") +
+    for (int i = 0; i < 10; ++i)
+        kp += std::string(i ? "," : "") + R"({"time_tag":"2026-10-24T)" + std::to_string(10 + i) + R"(:00:00","Kp":)" + (i == 9 ? "1.67" : "2.00") +
                                     R"(,"a_running":7,"station_count":8})";
     kp += "]";
     CHECK(adif::parsePlanetaryK(kp, w) && std::fabs(w.kp - 1.67) < 1e-9 && w.kpRecent.size() == 8 && w.kpTime == "2026-10-24T19:00:00",
           "solar: the planetary K, the last of the file, and the last 8");
-    CHECK(adif::kpText(1.67) == "2-" && adif::kpText(2.0) == "2" && adif::kpText(2.33) == "2+" && adif::kpText(0.33) == "0+" && adif::kpText(9) == "9" &&
-              adif::kpText(-1).empty(),
+    CHECK(adif::kpText(1.67) == "2-" && adif::kpText(2.0) == "2" && adif::kpText(2.33) == "2+" && adif::kpText(0.33) == "0+" &&
+              adif::kpText(9) == "9" && adif::kpText(-1).empty(),
           "solar: Kp in thirds");
     const char *dgd = "#  Date        A     K-indices        A     K-indices        A     K-indices\n"
                       "2026 10 22    15  2 3 3 3 4 3 2 3    45  2 2 5 7 6 5 3 3    20   2.33  3.00  3.00  4.33  4.00  3.67  3.67  3.33\n"
                       "2026 10 23     7  1 1 1 2 3 2 3 1    21  2 1 4 5 5 3 3 2    11   1.67  1.67  1.67  2.33  2.67  2.67  4.33  1.67\n"
                       "2026 10 24    -1  1 1 1 1 2 1-1-1    -1  1 1 1 4 3 3-1-1     9   2.00  1.33  0.67  2.00  1.67  1.67 -1.00 -1.00\n";
-    CHECK(adif::parseDailyIndices(dgd, w) && w.ap == 11 && w.apDate == "2026 10 23", "solar: the daily A, the last whole day's (%d, %s)", w.ap, w.apDate.c_str());
+    CHECK(adif::parseDailyIndices(dgd, w) && w.ap == 11 && w.apDate == "2026 10 23", "solar: the daily A, the last whole day's (%d, %s)", w.ap,
+          w.apDate.c_str());
     std::string xr = R"([{"time_tag":"2026-10-24T18:42:00Z","satellite":18,"flux":3.7374374528553744e-07,"energy":"0.1-0.8nm"},)"
                      R"({"time_tag":"2026-10-24T18:43:00Z","satellite":18,"flux":9.2e-09,"energy":"0.05-0.4nm"}])";
     xr += std::string(2, '\0');
     CHECK(adif::parseXrays(xr, w) && std::fabs(w.xray - 3.7374374528553744e-07) < 1e-15 && w.xrayTime == "2026-10-24T18:42:00Z",
           "solar: the long X-ray band's last value, NULs after the file");
-    CHECK(adif::flareClass(3.74e-7) == "B3.7" && adif::flareClass(2.3e-6) == "C2.3" && adif::flareClass(1.2e-3) == "X12.0" && adif::flareClass(5e-9) == "A0.5" &&
-              adif::flareClass(0).empty(),
+    CHECK(adif::flareClass(3.74e-7) == "B3.7" && adif::flareClass(2.3e-6) == "C2.3" && adif::flareClass(1.2e-3) == "X12.0" &&
+              adif::flareClass(5e-9) == "A0.5" && adif::flareClass(0).empty(),
           "solar: flare classes (%s %s)", adif::flareClass(3.74e-7).c_str(), adif::flareClass(5e-9).c_str());
     CHECK(adif::parseNoaaScales(R"({"0":{"R":{"Scale":"0","Text":"none"},"S":{"Scale":"0","Text":"none"},"G":{"Scale":"1","Text":"minor"}},"1":{"R":{"Scale":null}}})", w) &&
               w.r == 0 && w.s == 0 && w.g == 1 && w.gText == "minor",
           "solar: the NOAA scales now");
     adif::SpaceWeather none;
-    CHECK(!adif::parseSolarFlux("[]", none) && !adif::parsePlanetaryK("{}", none) && !adif::parseXrays("not json", none) && !adif::parseDailyIndices("", none) &&
-              none.sfi < 0 && none.kp < 0 && none.ap < 0,
+    CHECK(!adif::parseSolarFlux("[]", none) && !adif::parsePlanetaryK("{}", none) && !adif::parseXrays("not json", none) &&
+              !adif::parseDailyIndices("", none) && none.sfi < 0 && none.kp < 0 && none.ap < 0,
           "solar: broken files change nothing");
     std::string ov = R"({"Observation Time":"2026-10-24T18:33:00Z","Forecast Time":"2026-10-24T19:46:00Z","coordinates":[)";
     for (int lon = 0; lon < 360; ++lon)
-        for (int lat = 60; lat < 64; ++lat) ov += (lon || lat > 60 ? "," : "") + std::string("[") + std::to_string(lon) + "," + std::to_string(lat) + ",40]";
+        for (int lat = 60; lat < 64; ++lat)
+            ov += (lon || lat > 60 ? "," : "") + std::string("[") + std::to_string(lon) + "," + std::to_string(lat) + ",40]";
     ov += "]}";
     adif::AuroraGrid g;
-    CHECK(adif::parseOvation(ov, g) && g.at(-100, 61) == 40 && g.at(10, 50) == 0 && std::fabs(g.at(359.5, 61) - 40) < 1e-9 && g.observed == "2026-10-24T18:33:00Z",
+    CHECK(adif::parseOvation(ov, g) && g.at(-100, 61) == 40 && g.at(10, 50) == 0 && std::fabs(g.at(359.5, 61) - 40) < 1e-9 &&
+              g.observed == "2026-10-24T18:33:00Z",
           "solar: the aurora grid, west longitudes and across 0");
 }
 
@@ -5159,11 +6270,14 @@ static void testOutlines() {
           "the outline cache written and read back (%s)", why.c_str());
 }
 
-// Operating Styles: each style's defaults, its saved state, and the report of a change.
+// MARK: - The console's layouts
+
+// The Operating Console's layouts (adif_layout.h): the built-in ones, reading and writing, tidying, tabs, frames and regions,
+// panels closed and reopened, migration from earlier versions' settings, your layouts, the windows' frames, and the versions.
 static void testLayouts() {
     using namespace adif::layout;
     using Ids = std::vector<std::string>;
-    // The built-in layouts: sound, and as the console had them.
+    // The built-in layouts: each sound, with its panels where its name says.
     CHECK(presets().size() == 13, "thirteen built-in layouts, the styles' four last (%zu)", presets().size());
     for (const char *style : {"social", "chasing", "contest", "portable"})
         CHECK(preset(style) && inConsole(preset(style)->arrangement, kMap) && inConsole(preset(style)->arrangement, kNewQso),
@@ -5175,17 +6289,18 @@ static void testLayouts() {
           "the aids under New QSO; Contest, which has none, no aids");
     for (const Preset &p : presets()) CHECK(problems(p.arrangement).empty(), "layout %s is sound", p.id.c_str());
     const Preset *act = preset("activation"), *qsoLog = preset("qso-log");
-    CHECK(act && shown(act->arrangement) == (Ids{kNewQso, kQsoDetails, kContactMap, kLogTable, kSpots}) && act->arrangement.console.kind == Node::Kind::Row &&
-              std::fabs(act->arrangement.console.children[0].share - 0.34) < 1e-9,
+    CHECK(act && shown(act->arrangement) == (Ids{kNewQso, kQsoDetails, kStaticMap, kLogTable, kSpots}) &&
+              act->arrangement.console.kind == Node::Kind::Row && std::fabs(act->arrangement.console.children[0].share - 0.34) < 1e-9,
           "Activation: New QSO a third on the left, then details and its map, the log, the spots");
     CHECK(qsoLog && shown(qsoLog->arrangement) == (Ids{kNewQso, kLogTable}) && qsoLog->arrangement.console.children.size() == 2,
           "QSO and log only: its empty places left out");
-    CHECK(preset("logging") && shown(preset("logging")->arrangement) == (Ids{kMap, kLogTable, kNewQso}) && !preset("nope"), "Logging: the Map over the log, New QSO beside");
+    CHECK(preset("logging") && shown(preset("logging")->arrangement) == (Ids{kMap, kLogTable, kNewQso}) && !preset("nope"),
+          "Logging: the Map over the log, New QSO beside");
 
     // Written and read back exactly; another version, or something else, reads as nothing.
     Arrangement a = showInWindow(act->arrangement, kMap, {10, 20, 800, 600});
     a = setPane(a, kMap, "sidebar", false);
-    a = showInConsole(a, kMapStyle, kContactMap);
+    a = showInConsole(a, kClocks, kStaticMap);
     std::string text = write(a), why;
     std::optional<Arrangement> back = read(text, &why);
     CHECK(back && *back == a, "an arrangement written and read back is the same (%s)", text.c_str());
@@ -5193,30 +6308,90 @@ static void testLayouts() {
     CHECK(!read("not json") && !read("{\"v\":1,\"console\":{\"stack\":[1]}}") && !read("{\"v\":1,\"console\":{\"row\":[],\"stack\":[]}}") &&
               !read("{\"v\":1,\"console\":{\"stack\":[],\"share\":2}}"),
           "broken arrangements read as nothing");
-    std::optional<Arrangement> stray = read("{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"gone\"]},{\"stack\":[\"newqso\"]}]},\"windows\":{\"newqso\":{}}}");
-    CHECK(stray && shown(*stray) == (Ids{kNewQso}) && stray->console.kind == Node::Kind::Stack, "read tidied: an unknown panel and a repeated one dropped");
+    std::optional<Arrangement> stray =
+            read("{\"v\":1,\"console\":{\"row\":[{\"stack\":[\"newqso\",\"gone\"]},{\"stack\":[\"newqso\"]}]},\"windows\":{\"newqso\":{}}}");
+    CHECK(stray && shown(*stray) == (Ids{kNewQso}) && stray->console.kind == Node::Kind::Stack,
+          "read tidied: an unknown panel and a repeated one dropped");
+
+    // Map Appearance's id (kMapAppearance) is reserved: Map Display is a Settings page, not a panel, so a layout of version 1 that
+    // names it reads without it, everything else as it was, and nothing of it is written back.
+    {
+        const std::vector<std::string> &known = knownPanels();
+        CHECK(known.size() == 11 && std::find(known.begin(), known.end(), kMapAppearance) == known.end(),
+              "the layouts' %zu panels: mapstyle none of them", known.size());
+        // A tab: its stack keeps the others, the one in front kept there, else the first.
+        const std::string tabJson = R"({"v":1,"console":{"row":[{"stack":["newqso","mapstyle"],"front":1,"share":0.5},)"
+                                    R"({"stack":["mapstyle","logtable","clocks"],"front":2,"share":0.5}]}})";
+        std::optional<Arrangement> tabbed = read(tabJson);
+        CHECK(tabbed && tabbed->console.children.size() == 2 && tabbed->console.children[0].panels == (Ids{kNewQso}) &&
+                  tabbed->console.children[0].front == 0 && tabbed->console.children[1].panels == (Ids{kLogTable, kClocks}) &&
+                  tabbed->console.children[1].front == 1 && tabbed->console.children[0].share == 0.5 && problems(*tabbed).empty(),
+              "mapstyle as a tab read: the others in its stack, the one in front kept, else the first (%s)",
+              tabbed ? write(*tabbed).c_str() : "unread");
+        // A frame of its own, in a row and in a column: gone, the column left with one child that child, the shares summing to 1.
+        const std::string frameJson = R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.25},{"stack":["mapstyle"],"share":0.25},)"
+                                      R"({"column":[{"stack":["mapstyle"],"share":0.5},{"stack":["clocks"],"share":0.5}],"share":0.5}]}})";
+        std::optional<Arrangement> framed = read(frameJson);
+        CHECK(framed && framed->console.kind == Node::Kind::Row && framed->console.children.size() == 2 &&
+                  framed->console.children[0].panels == (Ids{kNewQso}) && framed->console.children[1].panels == (Ids{kClocks}) &&
+                  std::fabs(framed->console.children[0].share - 1.0 / 3) < 1e-9 && std::fabs(framed->console.children[1].share - 2.0 / 3) < 1e-9 &&
+                  problems(*framed).empty(),
+              "mapstyle in frames of its own read: a row of New QSO and Clocks, their shares a third and two (%s)",
+              framed ? write(*framed).c_str() : "unread");
+        // The whole console: an empty one. A window and a closed place of its own: dropped. Another panel's place beside it or next to
+        // it: kept, and that panel opens again at the end of the top row.
+        std::optional<Arrangement> alone = read(R"({"v":1,"console":{"stack":["mapstyle"]}})");
+        CHECK(alone && shown(*alone).empty() && alone->console.kind == Node::Kind::Stack && problems(*alone).empty(),
+              "mapstyle as the whole console read: an empty console (%s)", alone ? write(*alone).c_str() : "unread");
+        std::optional<Arrangement> placed =
+            read(R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]},"windows":{"mapstyle":{"x":10,"y":20,"w":340,"h":640}},)"
+                 R"("closed":{"mapstyle":{"tab":"newqso","at":1},"clocks":{"tab":"mapstyle","at":1},)"
+                 R"("aids":{"next":["mapstyle"],"split":"row","before":false,"share":0.4}}})");
+        CHECK(placed && placed->windows.empty() && placed->closed.size() == 2 && !placed->closed.count(kMapAppearance) &&
+                  placed->closed.count(kClocks) && placed->closed.count(kAids) && problems(*placed).empty(),
+              "mapstyle's window and closed place read: dropped, the places beside it kept (%s)", placed ? write(*placed).c_str() : "unread");
+        Arrangement clocksBack = placed ? reopenPanel(*placed, kClocks) : Arrangement();
+        Arrangement aidsBack = placed ? reopenPanel(*placed, kAids) : Arrangement();
+        CHECK(shown(clocksBack) == (Ids{kNewQso, kLogTable, kClocks}) && clocksBack.console.children.size() == 3 && problems(clocksBack).empty() &&
+                  shown(aidsBack) == (Ids{kNewQso, kLogTable, kAids}) && aidsBack.console.children.size() == 3 && problems(aidsBack).empty(),
+              "a panel whose place was beside mapstyle, or next to it, opens again at the end of the top row (%s; %s)", write(clocksBack).c_str(),
+              write(aidsBack).c_str());
+        // Your layouts and the layouts as adjusted read so too. Written again, no layout has it as a panel; another panel's closed place
+        // still names it as its neighbour (tidy keeps a place by its own panel), and that panel reopens at the end of the top row, as above.
+        std::vector<Named> yours = readNamed(R"({"v":1,"layouts":[{"name":"Old","layout":)" + tabJson + "}]}");
+        std::map<std::string, Arrangement> adjustedOld = readAdjusted(R"({"v":1,"adjusted":{"logging":)" + frameJson + "}}");
+        CHECK(tabbed && framed && yours.size() == 1 && yours[0].arrangement == *tabbed && adjustedOld.size() == 1 &&
+                  adjustedOld["logging"] == *framed,
+              "a layout of yours and an adjusted one naming mapstyle read the same way");
+        CHECK(placed && writeNamed(yours).find("mapstyle") == std::string::npos && writeAdjusted(adjustedOld).find("mapstyle") == std::string::npos &&
+                  read(write(*placed)) == placed,
+              "written again, mapstyle no panel of a layout; only as another closed place's neighbour (%s)",
+              placed ? write(*placed).c_str() : "unread");
+    }
 
     // Tidy: unknown and repeated panels out, empty stacks and one-child splits gone, a row in a row merged, shares summing to 1.
     Arrangement messy;
     messy.console = row({stack({kNewQso, "bogus"}, 0.5), row({stack({kNewQso}, 0.5), stack({kLogTable}, 0.5)}, 0.5), column({stack({kSpots})}, 0)});
     Arrangement t = tidy(messy);
-    CHECK(problems(t).empty() && shown(t) == (Ids{kNewQso, kLogTable, kSpots}) && t.console.kind == Node::Kind::Row && t.console.children.size() == 3 &&
-              t.console.children[0].share == 0,
+    CHECK(problems(t).empty() && shown(t) == (Ids{kNewQso, kLogTable, kSpots}) && t.console.kind == Node::Kind::Row &&
+              t.console.children.size() == 3 && t.console.children[0].share == 0,
           "tidy: a sound row of three, shares dropped where a sibling had none");
     Arrangement shares;
     shares.console = row({stack({kNewQso}, 0.5), row({stack({kLogTable}, 0.5), stack({kSpots}, 0.5)}, 0.5)});
     shares = tidy(shares);
-    CHECK(shares.console.children.size() == 3 && std::fabs(shares.console.children[1].share - 0.25) < 1e-9, "a row in a row: its shares scaled into the outer one");
+    CHECK(shares.console.children.size() == 3 && std::fabs(shares.console.children[1].share - 0.25) < 1e-9,
+          "a row in a row: its shares scaled into the outer one");
 
     // Tabs: beside a panel, to the front, to another stack; panels appended; windows; swaps.
-    Arrangement b = showInConsole(qsoLog->arrangement, kMapStyle, kNewQso);
+    Arrangement b = showInConsole(qsoLog->arrangement, kClocks, kNewQso);
     const Node &first = b.console.children[0];
-    CHECK(first.panels == (Ids{kNewQso, kMapStyle}) && first.front == 1 && problems(b).empty(), "Map Style a tab beside New QSO, in front");
+    CHECK(first.panels == (Ids{kNewQso, kClocks}) && first.front == 1 && problems(b).empty(), "Clocks a tab beside New QSO, in front");
     b = bringToFront(b, kNewQso);
     CHECK(b.console.children[0].front == 0, "New QSO back in front");
-    b = moveToTab(b, kMapStyle, kLogTable);
-    CHECK(b.console.children[0].panels == (Ids{kNewQso}) && b.console.children[1].panels == (Ids{kLogTable, kMapStyle}) && b.console.children[1].front == 1,
-          "Map Style moved to the log's stack");
+    b = moveToTab(b, kClocks, kLogTable);
+    CHECK(b.console.children[0].panels == (Ids{kNewQso}) && b.console.children[1].panels == (Ids{kLogTable, kClocks}) &&
+              b.console.children[1].front == 1,
+          "Clocks moved to the log's stack");
     b = showInConsole(b, kSpots);
     CHECK(shown(b).back() == kSpots && b.console.children.size() == 3, "a panel shown without a neighbour: a stack of its own at the end of the row");
     b = showInWindow(b, kSpots, {});
@@ -5227,7 +6402,8 @@ static void testLayouts() {
     CHECK(b.console.children[0].panels == (Ids{kLogTable}) && b.console.children[1].panels[0] == kNewQso, "New QSO and the log trade places");
     Arrangement w = showInWindow(b, kMap, {1, 2, 3, 4});
     w = swap(w, kMap, kLogTable);
-    CHECK(w.windows.count(kLogTable) && w.windows[kLogTable] == (Frame{1, 2, 3, 4}) && inConsole(w, kMap), "a window and a console tab trade places, the frame staying");
+    CHECK(w.windows.count(kLogTable) && w.windows[kLogTable] == (Frame{1, 2, 3, 4}) && inConsole(w, kMap),
+          "a window and a console tab trade places, the frame staying");
     for (const std::string &p : shown(b)) b = hide(b, p);
     CHECK(shown(b).empty() && problems(b).empty() && b.console.kind == Node::Kind::Stack, "every panel hidden: an empty console");
 
@@ -5237,14 +6413,16 @@ static void testLayouts() {
     for (const std::string &p : shown(act->arrangement)) {
         std::optional<Place> at = placeOf(act->arrangement, p);
         Arrangement back = at ? showAt(hide(act->arrangement, p), p, *at) : Arrangement();
-        CHECK(at && !at->tab && back == act->arrangement, "Activation: %s closed and opened again, back in its place (%s)", p.c_str(), write(back).c_str());
+        CHECK(at && !at->tab && back == act->arrangement, "Activation: %s closed and opened again, back in its place (%s)", p.c_str(),
+              write(back).c_str());
     }
     {
-        Arrangement tabs = showInConsole(act->arrangement, kMapStyle, kLogTable);
-        std::optional<Place> tab = placeOf(tabs, kMapStyle);
-        CHECK(tab && tab->tab && tab->beside == kLogTable && showAt(hide(tabs, kMapStyle), kMapStyle, *tab) == tabs, "a tab: back beside the log, in front");
+        Arrangement tabs = showInConsole(act->arrangement, kClocks, kLogTable);
+        std::optional<Place> tab = placeOf(tabs, kClocks);
+        CHECK(tab && tab->tab && tab->beside == kLogTable && showAt(hide(tabs, kClocks), kClocks, *tab) == tabs,
+              "a tab: back beside the log, in front");
         std::optional<Place> details = placeOf(act->arrangement, kQsoDetails);
-        Arrangement gone = hide(hide(act->arrangement, kQsoDetails), kContactMap);
+        Arrangement gone = hide(hide(act->arrangement, kQsoDetails), kStaticMap);
         Arrangement again = details ? showAt(gone, kQsoDetails, *details) : gone;
         CHECK(details && shown(again).back() == kQsoDetails && problems(again).empty(),
               "its neighbour closed too: at the end of the top row (%s)", write(again).c_str());
@@ -5261,7 +6439,7 @@ static void testLayouts() {
         CHECK(r && *r == c && c.closed.size() == 2 && !shows(c, kLogTable) && problems(c).empty(), "closed places kept, written and read back (%s)",
               write(c).c_str());
         CHECK(reopenPanel(reopenPanel(c, kLogTable), kQsoDetails) == act->arrangement, "both opened again: Activation as it was");
-        CHECK(reopenPanel(c, kMapStyle) == showInConsole(c, kMapStyle) && showInConsole(c, kLogTable).closed.count(kLogTable) == 0,
+        CHECK(reopenPanel(c, kClocks) == showInConsole(c, kClocks) && showInConsole(c, kLogTable).closed.count(kLogTable) == 0,
               "a panel with no place: at the end of the top row; one shown another way: its place forgotten");
         CHECK(read("{\"v\":1,\"console\":{\"stack\":[\"map\"]},\"closed\":{\"logtable\":{\"split\":\"diagonal\"},\"spots\":{\"tab\":\"map\",\"at\":0}}}")
                       ->closed.size() == 1,
@@ -5273,7 +6451,8 @@ static void testLayouts() {
     {
         Arrangement r = splitBeside(qsoLog->arrangement, kMap, kLogTable, Side::Top);
         const Node &right = r.console.children[1];
-        CHECK(r.console.kind == Node::Kind::Row && right.kind == Node::Kind::Column && right.children.size() == 2 && right.children[0].panels == (Ids{kMap}) &&
+        CHECK(r.console.kind == Node::Kind::Row && right.kind == Node::Kind::Column && right.children.size() == 2 &&
+                  right.children[0].panels == (Ids{kMap}) &&
                   right.children[1].panels == (Ids{kLogTable}) && std::fabs(right.children[0].share - 0.5) < 1e-9 && problems(r).empty(),
               "Split Down above the log: its region in two halves, the Map on top (%s)", write(r).c_str());
         r = splitBeside(r, kSpots, kNewQso, Side::Right);
@@ -5286,25 +6465,28 @@ static void testLayouts() {
         CHECK(splitOf(r, kMap) == Node::Kind::Column && splitOf(r, kSpots) == Node::Kind::Row && splitOf(r, kNewQso) == Node::Kind::Column,
               "the split each frame is in");
         r = alignSplit(r, kMap, Node::Kind::Row);
-        CHECK(r.console.children[0].kind == Node::Kind::Row && r.console.children[0].children.size() == 3 && shown(r) == (Ids{kSpots, kMap, kLogTable, kNewQso}) &&
-                  problems(r).empty(),
+        CHECK(r.console.children[0].kind == Node::Kind::Row && r.console.children[0].children.size() == 3 &&
+                  shown(r) == (Ids{kSpots, kMap, kLogTable, kNewQso}) && problems(r).empty(),
               "the Map and the log side by side: in the row with the spots (%s)", write(r).c_str());
         r = moveFrame(r, kSpots, kLogTable, Side::Bottom);
         CHECK(splitOf(r, kSpots) == Node::Kind::Column && shown(r) == (Ids{kMap, kLogTable, kSpots, kNewQso}) && problems(r).empty(),
               "the spots' frame moved below the log (%s)", write(r).c_str());
         Arrangement tabbed = moveToTab(r, kSpots, kMap);
         Arrangement out = splitBeside(tabbed, kSpots, kMap, Side::Left);
-        CHECK(splitOf(out, kSpots) == Node::Kind::Row && placeOf(tabbed, kSpots)->tab && placeOf(out, kMap) && !placeOf(out, kMap)->tab && problems(out).empty(),
+        CHECK(splitOf(out, kSpots) == Node::Kind::Row && placeOf(tabbed, kSpots)->tab && placeOf(out, kMap) && !placeOf(out, kMap)->tab &&
+                  problems(out).empty(),
               "a tab split out to the left of its own frame");
         Arrangement solo;
         solo.console = stack({kMap});
-        CHECK(moveFrame(solo, kMap, "", Side::Left) == solo && moveFrame(r, kMap, kMap, Side::Left) == r && splitBeside(r, kMap, kMap, Side::Top) == r,
+        CHECK(moveFrame(solo, kMap, "", Side::Left) == solo && moveFrame(r, kMap, kMap, Side::Left) == r &&
+                  splitBeside(r, kMap, kMap, Side::Top) == r,
               "nothing to move beside itself, or in a console of one frame");
     }
 
     // The layouts as adjusted: written and read back; what can't be read left out.
     {
-        std::map<std::string, Arrangement> adjusted = {{"logging", closePanel(preset("logging")->arrangement, kLogTable)}, {"mine:Evening on 40m", act->arrangement}};
+        std::map<std::string, Arrangement> adjusted = {{"logging", closePanel(preset("logging")->arrangement, kLogTable)},
+                                                       {"mine:Evening on 40m", act->arrangement}};
         CHECK(readAdjusted(writeAdjusted(adjusted)) == adjusted, "adjusted layouts written and read back (%s)", writeAdjusted(adjusted).c_str());
         CHECK(readAdjusted("{\"v\":1,\"adjusted\":{\"x\":{\"v\":2},\"y\":{\"v\":1,\"console\":{\"stack\":[\"map\"]}}}}").size() == 1 &&
                   readAdjusted("nope").empty() && readAdjusted("{\"v\":2,\"adjusted\":{}}").empty(),
@@ -5317,7 +6499,8 @@ static void testLayouts() {
     two = showInConsole(tidy(two), kSpots);
     double sum = 0;
     for (const Node &c : two.console.children) sum += c.share;
-    CHECK(two.console.children.size() == 3 && std::fabs(sum - 1) < 1e-9 && std::fabs(two.console.children[2].share - 1.0 / 3) < 1e-9, "a joining panel takes its share");
+    CHECK(two.console.children.size() == 3 && std::fabs(sum - 1) < 1e-9 && std::fabs(two.console.children[2].share - 1.0 / 3) < 1e-9,
+          "a joining panel takes its share");
 
     // Panes: shown unless hidden.
     CHECK(paneShown(b, kMap, "sidebar") && !paneShown(setPane(b, kMap, "sidebar", false), kMap, "sidebar"), "panes: shown at first, hidden when set");
@@ -5329,6 +6512,16 @@ static void testLayouts() {
         return it == ini.end() ? std::string() : it->second;
     };
     CHECK(migrate(get) == presets()[0].arrangement, "nothing saved: the first layout");
+    // layoutPreset, the index earlier versions kept before arrangements, names one of the nine standard layouts, the same one for
+    // migrate and for the console.
+    CHECK(standardCount() == 9 && presets()[standardCount()].id == "social", "nine standard layouts, then the operating ones (%zu)",
+          standardCount());
+    for (int i : {-3, 0, 5, 8, 9, 10, 12, 99}) {
+        ini["layoutPreset"] = std::to_string(i);
+        const Preset &p = standardPreset(i);
+        CHECK(migrate(get) == p.arrangement && &p < &presets()[standardCount()] && (i < 0 || i > 8 || &p == &presets()[(size_t)i]),
+              "layoutPreset %d: migrate builds the standard layout the console has in force (%s)", i, p.id.c_str());
+    }
     ini["layoutPreset"] = "7";
     CHECK(migrate(get) == act->arrangement, "the activation layout");
     ini["layoutItemsV3"] = "3,6,5,2,1";
@@ -5338,6 +6531,42 @@ static void testLayouts() {
     ini["mapSidebar"] = "0", ini["mapList"] = "1";
     Arrangement m = migrate(get);
     CHECK(!paneShown(m, kMap, "sidebar") && paneShown(m, kMap, "list") && paneShown(m, kMap, "selected"), "the Map's panes as they were left");
+    {  // Each of the nine presets, and places naming each panel of layoutItemsV3 (0 none to 6 QSO Details), read exactly as pinned
+       // here. Map Appearance's reserved id changes none of them: layoutItemsV3 has its own numbers, none of them Map Appearance.
+        struct Legacy {
+            const char *preset, *items, *json;
+        };
+        static const Legacy kLegacy[] = {
+            {"0", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["newqso"]},{"stack":["logtable"]}]},{"column":[{"stack":["spots"]},)"
+                      R"({"row":[{"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"1", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"column":[{"stack":["logtable"]},{"row":[{"stack":["spots"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"2", "", R"({"v":1,"console":{"column":[{"row":[{"stack":["logtable"]},{"stack":["newqso"]}]},{"row":[{"stack":["spots"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]},"windows":{},"panes":{}})"},
+            {"3", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["newqso"]},{"stack":["logtable"]}]},{"column":[{"stack":["spots"]},)"
+                      R"({"row":[{"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"4", "", R"({"v":1,"console":{"row":[{"stack":["spots"]},{"column":[{"stack":["newqso"]},{"row":[{"stack":["logtable"]},)"
+                      R"({"stack":["contactmap"]},{"stack":["qsodetails"]}]}]}]},"windows":{},"panes":{}})"},
+            {"5", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]},"windows":{},"panes":{}})"},
+            {"6", "", R"({"v":1,"console":{"row":[{"stack":["newqso"]},{"stack":["spots"]},{"stack":["qsodetails"]}]},"windows":{},"panes":{}})"},
+            {"7", "", R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.34},{"column":[{"row":[{"stack":["qsodetails"],"share":0.6},)"
+                      R"({"stack":["contactmap"],"share":0.4}],"share":0.29},{"stack":["logtable"],"share":0.27},{"stack":["spots"],"share":0.44}],)"
+                      R"("share":0.66}]},"windows":{},"panes":{}})"},
+            {"8", "", R"({"v":1,"console":{"row":[{"column":[{"stack":["map"]},{"stack":["logtable"]}]},{"stack":["newqso"]}]},"windows":{},)"
+                      R"("panes":{}})"},
+            {"0", "6,5,4,3,2", R"({"v":1,"console":{"row":[{"column":[{"stack":["qsodetails"]},{"stack":["contactmap"]}]},)"
+                               R"({"column":[{"stack":["spots"]},{"row":[{"stack":["newqso"]},{"stack":["logtable"]}]}]}]},"windows":{},"panes":{}})"},
+            {"0", "1,0,2,0,3", R"({"v":1,"console":{"row":[{"stack":["map"]},{"column":[{"stack":["logtable"]},{"stack":["newqso"]}]}]},)"
+                               R"("windows":{},"panes":{}})"},
+        };
+        std::string bad;
+        for (const Legacy &l : kLegacy) {
+            std::map<std::string, std::string> old = {{"layoutPreset", l.preset}, {"layoutItemsV3", l.items}};
+            std::string got = write(migrate([&](const std::string &k) { return old.count(k) ? old[k] : std::string(); }));
+            if (got != l.json) bad += std::string(" ") + l.preset + "/" + l.items + ": " + got;
+        }
+        CHECK(bad.empty(), "the console's settings from before layouts: each preset and place as before;%s", bad.c_str());
+    }
 
     // Your own layouts: names cleaned, kept in order, one per name (letter case ignored), written and read back.
     CHECK(cleanName("  Evening\non 40m  ") == "Evening on 40m" && cleanName("   ").empty() && cleanName(std::string(70, 'x')).size() == 60 &&
@@ -5351,30 +6580,209 @@ static void testLayouts() {
               mine[1].name == "Contest weekend" && findNamed(mine, "CONTEST WEEKEND") == &mine[1] && !findNamed(mine, "Morning"),
           "your layouts: saved again under the same name in its place, a blank name ignored");
     std::vector<Named> again = readNamed(writeNamed(mine));
-    CHECK(again.size() == 2 && again[0].name == mine[0].name && again[0].arrangement == mine[0].arrangement && again[1].arrangement == mine[1].arrangement,
+    CHECK(again.size() == 2 && again[0].name == mine[0].name && again[0].arrangement == mine[0].arrangement &&
+              again[1].arrangement == mine[1].arrangement,
           "your layouts written and read back: the same (%s)", writeNamed(mine).c_str());
     std::vector<Named> partly = readNamed("{\"v\":1,\"layouts\":[{\"name\":\"Bad\",\"layout\":{\"v\":9}},{\"name\":\"Good\",\"layout\":" +
-                                          write(preset("qso-log")->arrangement) + "},{\"layout\":{}},{\"name\":\"good\",\"layout\":" + write(act->arrangement) + "}]}");
+                                          write(preset("qso-log")->arrangement) + "},{\"layout\":{}},{\"name\":\"good\",\"layout\":" +
+                                          write(act->arrangement) + "}]}");
     CHECK(partly.size() == 1 && partly[0].name == "Good" && partly[0].arrangement == preset("qso-log")->arrangement && readNamed("[1]").empty() &&
               readNamed("{\"v\":2,\"layouts\":[]}").empty(),
           "your layouts read: an entry not sound left out, a name twice kept once; another version is none");
+    // The windows' frames. A panel's own window, kept with the layout wherever the panel is: in the console, closed from it (its place
+    // kept), or never there; none of it read as a panel shown.
+    {
+        Arrangement logging = closePanel(preset("logging")->arrangement, kLogTable);  // the Map and New QSO; the Log Table's place kept
+        Arrangement k = keepFrame(keepFrame(keepFrame(logging, kMap, {5, 6, 1200, 800}), kLogTable, {-900, 40.5, 980, 560}), kClocks,
+                                  {1, 2, 460, 150});
+        Arrangement without = k;
+        without.frames.clear();
+        CHECK(without == logging && k != logging && shown(k) == shown(logging) && !shows(k, kClocks) && k.closed.count(kLogTable) &&
+                  inConsole(k, kMap) && problems(k).empty() && tidy(k) == k,
+              "a panel's own window's frame kept: only the frame changes (no panel shown or moved, the Log Table's place in the console kept)");
+        CHECK(frameOf(k, kMap) == (Frame{5, 6, 1200, 800}) && frameOf(k, kLogTable) == (Frame{-900, 40.5, 980, 560}) && !frameOf(k, kSpots) &&
+                  !frameOf(logging, kMap),
+              "each panel's own frame, nothing for one that has none");
+        // A layout that shows a panel in a window of its own has its frame there, and it is the one read and kept.
+        Arrangement own = keepFrame(showInWindow(logging, kClocks), kClocks, {7, 8, 300, 200});
+        CHECK(own.frames.empty() && own.windows[kClocks] == (Frame{7, 8, 300, 200}) && frameOf(own, kClocks) == (Frame{7, 8, 300, 200}) &&
+                  !frameOf(showInWindow(logging, kClocks), kClocks),
+              "a panel the layout shows in a window of its own: its frame is the window's there; all 0, none");
+        CHECK(keepFrame(k, kMap, {1, 2, 0, 5}) == k && keepFrame(k, kMap, {NAN, 2, 3, 5}) == k && keepFrame(k, kMap, {1e9, 2, 3, 5}) == k,
+              "what isn't a window's frame isn't kept");
+        // Through the panels' changes and back from its text.
+        Arrangement moved = moveToTab(closePanel(reopenPanel(k, kLogTable), kMap), kLogTable, kNewQso);
+        CHECK(moved.frames == k.frames, "a panel closed, opened again and moved to a tab: every window's frame as it was");
+        const std::string text = write(k), plain = write(logging);
+        const std::string member = R"(,"frames":{"clocks":{"x":1,"y":2,"w":460,"h":150},"logtable":{"x":-900,"y":40.5,"w":980,"h":560},)"
+                                   R"("map":{"x":5,"y":6,"w":1200,"h":800}}})";
+        CHECK(text == plain.substr(0, plain.size() - 1) + member && plain.find("frames") == std::string::npos && read(text) == k &&
+                  read(plain) == logging,
+              "written as a member of version 1 after what earlier builds wrote, byte for byte; none kept, none written; an old file reads (%s)",
+              text.c_str());
+        // As an earlier build reads it: the member is one it doesn't know, which version 1's reader ignores (as this build one it doesn't).
+        std::string later = text;
+        later.replace(later.find("\"frames\""), 8, "\"later1\"");
+        CHECK(read(later) == logging && savedAs(later) == Saved::readable, "a member a build doesn't know is ignored, the layout read whole");
+        // A frame that can't be read left out, not the layout.
+        std::optional<Arrangement> bent = read(plain.substr(0, plain.size() - 1) +
+                                               R"(,"frames":{"map":{"x":"a","y":6,"w":0,"h":800},"gone":{"x":1,"y":2,"w":3,"h":4},"spots":7,"clocks":{"x":1,"y":2,"w":3,"h":4}}})");
+        std::optional<Arrangement> list = read(plain.substr(0, plain.size() - 1) + R"(,"frames":[1,2]})");
+        CHECK(bent && bent->frames.size() == 1 && bent->frames.count(kClocks) && list == logging,
+              "a frame with no size, of no panel, or not an object left out; a member of another shape read as none");
+        // In the layouts' lists.
+        std::map<std::string, Arrangement> two = {{"logging", k}, {"contest", keepFrame(preset("contest")->arrangement, kClocks, {9, 9, 9, 9})}};
+        CHECK(readAdjusted(writeAdjusted(two)) == two && readNamed(writeNamed({{"Evening", k}}))[0].arrangement == k,
+              "each layout's own frames, in the adjusted layouts and in yours");
+    }
+    // The tool windows' frames: by each window's identifier, once for every layout.
+    {
+        std::map<std::string, Frame> tools = {{"checklog.window", {100, 200, 960, 580}}, {"upload.clublog.window", {-1200, 40, 860, 560}},
+                                              {"upload.qrz.window", {30, 20.5, 700, 420}}};
+        const std::string text = writeFrames(tools);
+        CHECK(text == R"({"v":1,"frames":{"checklog.window":{"x":100,"y":200,"w":960,"h":580},"upload.clublog.window":{"x":-1200,"y":40,"w":860,"h":560},)"
+                      R"("upload.qrz.window":{"x":30,"y":20.5,"w":700,"h":420}}})" &&
+                  readFrames(text) == tools,
+              "the tool windows' frames written and read: two of a family's apart (%s)", text.c_str());
+        CHECK(readFrames("").empty() && readFrames("nonsense").empty() && readFrames(R"({"v":2,"frames":{"a":{"x":1,"y":1,"w":1,"h":1}}})").empty() &&
+                  readFrames(R"({"v":1})").empty() &&
+                  readFrames(R"({"v":1,"frames":{"a":{"x":1,"y":1,"w":0,"h":1},"later.window":{"x":1,"y":1,"w":2,"h":1}}})").size() == 1,
+              "nothing from another version or what isn't JSON; a window this build doesn't know keeps its frame, one with no size is left out");
+    }
+    // A kept frame on the screens there are: 1512 × 982 with its menu bar (33) and Dock (70), a second to its right, 1920 × 1080, with a menu bar.
+    {
+        const Frame laptop{0, 70, 1512, 879}, second{1512, 0, 1920, 1050};
+        const std::vector<Frame> both = {laptop, second}, alone = {laptop};
+        const Frame onSecond{1700, 300, 960, 580}, across{1300, 200, 600, 400};
+        CHECK(fitted(onSecond, 520, 320, both) == onSecond && fitted(across, 520, 320, both) == across &&
+                  fitted({100, 100, 700, 400}, 520, 320, alone) == (Frame{100, 100, 700, 400}),
+              "a window all in sight comes back as it was, on either screen or across the two");
+        Frame back = fitted(onSecond, 520, 320, alone);
+        CHECK(back == (Frame{552, 300, 960, 580}), "its screen gone: wholly on the main one, its size kept (%g %g %g %g)", back.x, back.y, back.w,
+              back.h);
+        Frame off = fitted({9000, -4000, 300, 200}, 520, 320, both);
+        CHECK(off == (Frame{992, 70, 520, 320}), "off every screen, smaller than its least: on the main one, at least its least size (%g %g %g %g)",
+              off.x, off.y, off.w, off.h);
+        Frame under = fitted({200, 10, 700, 400}, 520, 320, alone), over = fitted({200, 700, 700, 270}, 520, 250, alone);
+        CHECK(under == (Frame{200, 70, 700, 400}) && over == (Frame{200, 679, 700, 270}), "never under the Dock, nor under the menu bar (%g, %g)",
+              under.y, over.y + over.h);
+        CHECK(fitted({1600, 100, 1900, 1040}, 520, 320, alone) == (Frame{0, 70, 1512, 879}), "larger than the screen left: all of its visible part");
+        Frame least = fitted({100, 500, 300, 200}, 520, 320, alone);
+        CHECK(least == (Frame{100, 380, 520, 320}), "made its least size, its top where it was (%g %g)", least.y, least.h);
+        Frame huge = fitted({50, 60, 1600, 1000}, 1600, 1000, alone);
+        CHECK(huge == (Frame{0, -51, 1600, 1000}), "a least size larger than the screen: kept, the title bar and the left edge in sight (%g %g)",
+              huge.x, huge.y);
+        CHECK(fitted({1400, 100, 900, 400}, 520, 320, both) == (Frame{1400, 100, 900, 400}) &&
+                  fitted({1400, 20, 900, 400}, 520, 320, both) == (Frame{1512, 20, 900, 400}),
+              "partly under the first screen's Dock: wholly on the screen it is on most");
+        CHECK(fitted({1, 2, 3, 4}, 10, 10, {}) == (Frame{1, -4, 10, 10}), "no screen: only its least size");
+    }
     CHECK(removeNamed(mine, "EVENING").size() == 1 && removeNamed(mine, "nope").size() == 2, "your layouts: one removed by name");
+
+    // The versions: reading looks at "v" first, brings an earlier version up to the current one by its migrations,
+    // and reads nothing of another version, which the plugin keeps as it is (keep) when it saves.
+    {
+        using adif::json::Value;
+        // Version 1's text as this build writes it, pinned here: read and written back byte for byte.
+        const std::string v1 = R"({"v":1,"console":{"row":[{"stack":["newqso"],"share":0.34},{"column":[{"row":[{"stack":["qsodetails"],"share":0.6},)"
+                               R"({"stack":["contactmap","clocks"],"front":1,"share":0.4}],"share":0.5178571429},{"stack":["logtable"],"share":0.4821428571}],)"
+                               R"("share":0.66}]},"windows":{"map":{"x":10,"y":20,"w":800,"h":600}},"panes":{"map":{"sidebar":false}},)"
+                               R"("closed":{"spots":{"next":["logtable"],"split":"column","before":false,"share":0.44}}})";
+        Arrangement built = closePanel(showInConsole(setPane(showInWindow(act->arrangement, kMap, {10, 20, 800, 600}), kMap, "sidebar", false),
+                                                     kClocks, kStaticMap),
+                                       kSpots);
+        std::optional<Arrangement> one = read(v1);
+        CHECK(kVersion == 1 && versions().current == 1 && versions().migrations.empty() && write(built) == v1 && one && *one == built &&
+                  write(*one) == v1 && savedAs(v1) == Saved::readable,
+              "version 1 still the one written, byte for byte as before, and read back to the same bytes");
+        const std::string adjusted = "{\"v\":1,\"adjusted\":{\"logging\":" + write(closePanel(preset("logging")->arrangement, kLogTable)) +
+                                     ",\"style:chasing\":" + v1 + "}}";
+        const std::string yours = "{\"v\":1,\"layouts\":[{\"name\":\"Evening on 40m\",\"layout\":" + v1 + "},{\"name\":\"Contest\",\"layout\":" +
+                                  write(preset("contest")->arrangement) + "}]}";
+        CHECK(writeAdjusted(readAdjusted(adjusted)) == adjusted && writeNamed(readNamed(yours)) == yours && savedAs(adjusted) == Saved::readable &&
+                  savedAs(yours) == Saved::readable,
+              "the adjusted layouts and yours, of version 1, read and written back byte for byte");
+
+        // A version 2 made only here: version 1's shape and a mark of its own, which its migration from version 1 adds.
+        int migrations = 0;
+        Versions two{2, {[&](Value &v, std::string *) {
+                         ++migrations;
+                         for (auto &[key, value] : v.members)
+                             if (key == "v") value.number = 2;
+                         Value mark;
+                         mark.type = Value::Type::Bool;
+                         mark.boolean = true;
+                         v.members.push_back({"free", mark});
+                         return true;
+                     }}};
+        std::string why;
+        std::optional<Arrangement> up = read(v1, &why, two);
+        CHECK(up && *up == built && migrations == 1 && savedAs(v1, two) == Saved::readable,
+              "version 1 migrates to a version 2 made in the test, then reads (%s)", why.c_str());
+        const std::string v2 = R"({"v":2,"free":true,"console":{"row":[{"stack":["map","newqso"],"front":1},{"stack":["logtable"]}]}})";
+        std::optional<Arrangement> own = read(v2, &why, two);
+        CHECK(own && migrations == 1 && shown(*own) == (Ids{kMap, kNewQso, kLogTable}) && own->console.children[0].front == 1 &&
+                  savedAs(v2, two) == Saved::readable,
+              "that version 2 reads as it is, with no migration (%s)", why.c_str());
+        CHECK(readAdjusted(adjusted, two) == readAdjusted(adjusted) && migrations == 3 && readNamed(yours, two).size() == 2 && migrations == 5 &&
+                  readAdjusted("{\"v\":2,\"adjusted\":{\"logging\":" + v2 + "}}", two).size() == 1 && migrations == 5,
+              "the adjusted layouts and yours of version 1 read through it, each layout migrated; of version 2, none (%d)", migrations);
+        Versions failing{2, {[](Value &, std::string *w) { return *w = "can't", false; }}};
+        Versions stuck{2, {[](Value &, std::string *) { return true; }}};  // leaves it at version 1
+        Versions gap{3, {}};                                                 // no migration from version 1 or 2
+        CHECK(!read(v1, &why, failing) && why == "can't" && !read(v1, &why, stuck) && why == "a migration left another version" &&
+                  !read(v1, &why, gap) && why == "another version" && savedAs(v1, gap) == Saved::anotherVersion,
+              "a migration that fails, or leaves another version, reads as nothing; one missing makes version 1 another version");
+
+        // Another version (a newer build's, 99 here): nothing restored, and kept as it is when this build saves, beside version 1's
+        // layouts saved in the same run. This build reads no version 2 either.
+        const std::string newer = R"({"v":99,"stencil":"rails","console":{"stack":["map"]}})";
+        CHECK(!read(newer, &why) && why == "another version" && savedAs(newer) == Saved::anotherVersion && !read(v2) &&
+                  savedAs(v2) == Saved::anotherVersion && readAdjusted(R"({"v":99,"adjusted":{"logging":)" + v1 + "}}").empty() &&
+                  readNamed(R"({"v":99,"layouts":[{"name":"Evening","layout":)" + v1 + "}]}").empty(),
+              "another version restores nothing (%s)", why.c_str());
+        std::map<std::string, std::string> kept = {{"consoleLayout", v1}, {"consoleLayouts", newer}, {"consoleLayoutsAdjusted", adjusted},
+                                                   {"consoleStyleLayoutChasing", R"({"v":7})"}};
+        const std::string fresh = write(preset("logging")->arrangement);
+        kept["consoleLayout"] = keep(kept["consoleLayout"], fresh);
+        kept["consoleLayouts"] = keep(kept["consoleLayouts"], writeNamed({{"Morning", preset("logging")->arrangement}}));
+        kept["consoleLayoutsAdjusted"] = keep(kept["consoleLayoutsAdjusted"], writeAdjusted({{"logging", preset("logging")->arrangement}}));
+        kept["consoleStyleLayoutChasing"] = keep(kept["consoleStyleLayoutChasing"], std::string());
+        CHECK(kept["consoleLayout"] == fresh && kept["consoleLayouts"] == newer && kept["consoleStyleLayoutChasing"] == R"({"v":7})" &&
+                  readAdjusted(kept["consoleLayoutsAdjusted"]).size() == 1 && readAdjusted(kept["consoleLayoutsAdjusted"]).count("logging"),
+              "saving: another version's text written back untouched (and never cleared), version 1's written as this build has it");
+
+        // A version 2 of layouts leaves the tool windows' frames alone: their version is their own.
+        CHECK(savedAs(writeFrames({{"checklog.window", {1, 2, 3, 4}}}), framesVersions()) == Saved::readable && framesVersions().current == 1 &&
+                  keep(R"({"v":2,"frames":{}})", writeFrames({}), framesVersions()) == R"({"v":2,"frames":{}})",
+              "the tool windows' frames have a version of their own; another version's text kept as it is");
+
+        // A malformed text: nothing read, and written over.
+        for (const char *bad : {"", "not json", "[1]", R"({"console":{"stack":[]}})", R"({"v":"1"})", R"({"v":0})", R"({"v":1.5})", R"({"v":-2})"})
+            CHECK(!read(bad) && savedAs(bad) == Saved::malformed && keep(bad, fresh) == fresh && readAdjusted(bad).empty() && readNamed(bad).empty(),
+                  "malformed, read as nothing and written over: '%s'", bad);
+        CHECK(!read(R"({"console":{"stack":["map"]}})", &why) && why == "no version", "an arrangement with no version reads as nothing (%s)",
+              why.c_str());
+    }
 }
+
+// MARK: - Operating Aids and operating styles
 
 static void testScripts() {
     using namespace adif::scripts;
     namespace aids = adif::aids;
     CHECK(modeGroupOf("SSB", "USB") == ModeGroup::Phone && modeGroupOf("fm", "") == ModeGroup::Phone && modeGroupOf("CW", "") == ModeGroup::Cw &&
               !modeGroupOf("FT8", "") && !modeGroupOf("MFSK", "FT4") && modeGroupOf("MFSK", "OLIVIA 8/500") == ModeGroup::Psk &&
-              modeGroupOf("RTTY", "") == ModeGroup::Rtty && modeGroupOf("PSK", "PSK31") == ModeGroup::Psk && modeGroupOf("JS8", "") == ModeGroup::Js8 &&
-              !modeGroupOf(" ", ""),
+              modeGroupOf("RTTY", "") == ModeGroup::Rtty && modeGroupOf("PSK", "PSK31") == ModeGroup::Psk &&
+              modeGroupOf("JS8", "") == ModeGroup::Js8 && !modeGroupOf(" ", ""),
           "scripts: a QSO's mode as phone, CW, RTTY, PSK or JS8Call (none for WSJT-X's)");
     std::vector<std::string> missing;
     Values v = {{"CALL", "K1ABC"}, {"MYCALL", "KW9D"}, {"MYAGE", ""}};
     std::string filled = adif::scripts::fill("{CALL} DE {MYCALL} {MYAGE} {MYAGE} {call} {NOPE} {CALL", v, &missing);
     CHECK(filled == "K1ABC DE KW9D {MYAGE} {MYAGE} {call} {NOPE} {CALL" && missing == std::vector<std::string>({"MYAGE", "NOPE"}),
           "scripts: variables written out; one without a value (or not one) left, and listed once: %s", filled.c_str());
-    CHECK(phonetic("kw9d/p") == "Kilo Whiskey 9 Delta / Papa" && phonetic("J5X") == "Juliett 5 X-ray", "scripts: ITU phonetics: %s", phonetic("kw9d/p").c_str());
+    CHECK(phonetic("kw9d/p") == "Kilo Whiskey 9 Delta / Papa" && phonetic("J5X") == "Juliett 5 X-ray", "scripts: ITU phonetics: %s",
+          phonetic("kw9d/p").c_str());
 
     // The built-ins: unique ids, only variables there are, words (translated) only on phone.
     std::set<std::string> ids, names;
@@ -5401,6 +6809,9 @@ static void testScripts() {
           "scripts: Social on CW in a contact: answer, report... (not CQ, which comes before; not age, hidden at first)");
     std::vector<std::string> potaPhone = ids_of(applicable(all, aids::kPortable, ModeGroup::Phone, true));
     CHECK(potaPhone == std::vector<std::string>({"social.phone.qrl", "portable.phone.cq"}), "scripts: Portable on phone, before: ask, then CQ POTA");
+    CHECK(ids_of(applicable(all, aids::kPortable, ModeGroup::Cw, false)) ==
+              std::vector<std::string>({"portable.cw.exchange", "portable.cw.p2p", "portable.cw.thanks", "social.cw.station", "social.cw.weather"}),
+          "scripts: Portable in a contact: the report first, your station and weather after the thanks");
     CHECK(ids_of(applicable(all, aids::kContest, ModeGroup::Rtty, false)) ==
               std::vector<std::string>({"contest.rtty.exchange", "contest.rtty.tu"}),
           "scripts: an RTTY contest: the exchange, then TU");
@@ -5465,19 +6876,14 @@ static void testOperatingAids() {
     s = suggest(c);
     bool weatherOrClub = false;
     for (const Suggestion &x : s) weatherOrClub |= x.prompt->category == Category::Weather || x.prompt->category == Category::Clubs;
-    CHECK(!weatherOrClub && s[0].why == "Not in your notes from 2 earlier QSOs with K1ABC", "aids: nor one an earlier QSO's notes have, and it says why (%s)",
-          s[0].why.c_str());
+    CHECK(!weatherOrClub && s[0].why == "Not in your notes from 2 earlier QSOs with K1ABC",
+          "aids: nor one an earlier QSO's notes have, and it says why (%s)", s[0].why.c_str());
     c.earlierNotes.clear(), c.earlier = 0;
     c.notes = "Station: ";  // Note's own words, translated as shown
     c.noteWords.assign(library().size(), "");
     for (size_t i = 0; i < library().size(); ++i) c.noteWords[i] = library()[i].note;
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: Note's words count as noted");
     c.notes.clear();
-    c.skip = 1;
-    CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: Skip moves on one");
-    c.skip = 1000;
-    CHECK(suggest(c).size() == 2, "aids: Skip wraps round");
-    c.skip = 0;
     c.dismissed.insert("station");
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: a dismissed prompt doesn't come back");
     c.dismissed.clear();
@@ -5485,11 +6891,12 @@ static void testOperatingAids() {
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: nor does a topic turned off");
     c.off.clear();
     bool sensitive = false;
+    Suggester turns;
     for (int k = 0; k < 40; ++k) {
-        c.skip = (size_t)k;
-        for (const Suggestion &x : suggest(c)) sensitive |= x.prompt->category == Category::Age || x.prompt->category == Category::Career;
+        for (const Suggestion &x : turns.update(c, Timing::Manual, Moment::None, true))
+            sensitive |= x.prompt->category == Category::Age || x.prompt->category == Category::Career;
+        turns.skip(*turns.update(c, Timing::Manual, Moment::None, true)[0].prompt);
     }
-    c.skip = 0;
     CHECK(!onAtFirst(Category::Age) && !onAtFirst(Category::Career) && onAtFirst(Category::Weather), "aids: age and career off until turned on");
     CHECK(sensitive, "aids: age and career offered once the setting turns them on (the plugin passes them in `off` at first)");
     for (const Prompt &p : library()) {
@@ -5503,22 +6910,37 @@ static void testOperatingAids() {
     c.style = OperatingStyle::Portable;
     c.name = c.qth = c.report = false;
     s = suggest(c);
-    CHECK(s.size() == 2 && std::string(s[0].prompt->id) == "portable-quick", "aids: Portable's are brief and fewer: its quick exchange first (%zu)", s.size());
+    CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "portable-quick", "aids: Portable's are brief: its quick exchange first (%zu)", s.size());
     c.style = OperatingStyle::Chasing;
     s = suggest(c);
-    CHECK(s.size() == 2 && std::string(s[0].prompt->id) == "phonetics" && std::string(s[1].prompt->id) == "dx-listen" &&
+    CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "phonetics" && std::string(s[1].prompt->id) == "dx-listen" &&
               s[1].why == "The DX Code of Conduct, points 1 to 3",
           "aids: Chasing's are good practice: phonetics (no mode known), then the DX Code of Conduct, with its source (%zu)", s.size());
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Cw);
     CHECK(std::string(suggest(c)[0].prompt->id) == "dx-listen", "aids: phonetics only on phone");
+    {  // the number the menu says, in every style
+        std::string counts;
+        for (OperatingStyle style : {OperatingStyle::Social, OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {
+            c.style = style;
+            for (Level l : {Level::Off, Level::Minimal, Level::Standard, Level::More}) {
+                c.level = l;
+                counts += std::to_string(suggest(c).size());
+            }
+        }
+        CHECK(counts == "0123012301230123" && shown(Level::Standard) == 2, "aids: Off, 1, 2 and 3 show none, one, two and three in each style (%s)",
+              counts.c_str());
+    }
     c.style = OperatingStyle::Contest;
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Rtty);
     c.level = Level::Off;
     CHECK(suggest(c).empty(), "aids: Contest's off too");
     c.level = Level::More;
     std::vector<std::string> contestIds;
-    for (c.skip = 0; c.skip < 5; ++c.skip) contestIds.push_back(suggest(c)[0].prompt->id);
-    c.skip = 0;
+    Suggester contest;
+    for (int k = 0; k < 5; ++k) {
+        contestIds.push_back(contest.update(c, Timing::Manual, Moment::None, true)[0].prompt->id);
+        contest.skip(*contest.update(c, Timing::Manual, Moment::None, true)[0].prompt);
+    }
     CHECK(std::find(contestIds.begin(), contestIds.end(), "contest-exchange") != contestIds.end() &&
               std::find(contestIds.begin(), contestIds.end(), "rtty-serial") != contestIds.end() &&
               std::find(contestIds.begin(), contestIds.end(), "friendly") == contestIds.end(),
@@ -5534,14 +6956,15 @@ static void testOperatingAids() {
           "aids: words matched at their start (net, not internet)");
 
     PortableState p;
-    p.activation = "US-1234 today: 7 of 10";
+    p.activation = {{"US-1234 today: 7 of 10", 7, 10}};
     p.callEntered = true;
     p.missing = {"MODE"};
     p.saved = false;
     p.services = {"QRZ.com", "LoTW"};
     p.waiting = 3;
     std::vector<Cue> cues = portableCues(p);
-    CHECK(cues.size() == 5 && cues[0].kind == Cue::Activation && cues[1].text == "Before logging: MODE" && cues[2].kind == Cue::Duplicate &&
+    CHECK(cues.size() == 5 && cues[0].kind == Cue::Activation && cues[0].count == 7 && cues[0].needed == 10 &&
+              cues[1].text == "Before logging: MODE" && cues[2].kind == Cue::Duplicate &&
               cues[2].severity == 0 && cues[3].kind == Cue::Saved && cues[3].severity == 1 &&
               cues[4].text == "Waiting to sync: 3 QSOs not yet uploaded to QRZ.com, LoTW",
           "aids: Portable's cues: progress, what is missing, the duplicate check, not saved, waiting to sync (%zu)", cues.size());
@@ -5556,6 +6979,319 @@ static void testOperatingAids() {
     CHECK(cues.size() == 2 && cues[1].text == "Synced: every QSO is uploaded to QRZ.com, LoTW", "aids: synced");
 }
 
+// The Operating Aids panel's blocks: which show, in what order, at what size, for each style, height and moment.
+static void testAidsBlocks() {
+    using namespace adif::aids;
+    using adif::styles::OperatingStyle;
+    CHECK(heightOf(119.9) == Height::Short && heightOf(120) == Height::Middle && heightOf(320) == Height::Middle && heightOf(320.1) == Height::Tall,
+          "under 120 points, 120 to 320, over 320");
+    auto said = [](const Plan &p) {  // "send:brief:2 reference:brief:0 (waiting 2)"
+        static const char *const kSizes[] = {"line", "brief", "full"};
+        std::string out;
+        for (const Placed &b : p.blocks) out += std::string(blockId(b.block)) + ":" + kSizes[(int)b.size] + ":" + std::to_string(b.items) + " ";
+        return out + "waiting " + std::to_string(p.waiting);
+    };
+    Known k;
+    k.facts = 3, k.steps = 5, k.history = 3, k.earlier = 7, k.suggestions = 2;
+    auto at = [&](OperatingStyle style, Height h, bool contact) {
+        k.style = style, k.height = h, k.contact = contact;
+        return said(plan(k));
+    };
+    for (OperatingStyle s : {OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {  // Now leads
+        const char *name = styles::title(s);
+        CHECK(at(s, Height::Short, true) == "now:line:1 send:line:1 waiting 2", "%s under 120: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Middle, true) == "now:brief:3 send:brief:2 before:line:0 waiting 2", "%s, 120 to 320: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Tall, true) == "now:full:3 send:full:5 before:full:3 might:full:2 waiting 0", "%s over 320: %s", name,
+              said(plan(k)).c_str());
+        CHECK(at(s, Height::Short, false) == "now:line:1 send:line:1 waiting 2", "%s under 120, no contact: %s", name, said(plan(k)).c_str());
+        CHECK(at(s, Height::Middle, false) == "now:brief:3 send:brief:2 reference:brief:0 waiting 2", "%s, 120 to 320, no contact: %s", name,
+              said(plan(k)).c_str());
+        CHECK(at(s, Height::Tall, false) == "now:full:3 send:full:5 might:full:2 reference:full:0 waiting 0", "%s over 320, no contact: %s", name,
+              said(plan(k)).c_str());
+    }
+    k.facts = 0;  // Social has none: Before leads, under 120 too
+    CHECK(at(OperatingStyle::Social, Height::Short, true) == "before:line:0 send:line:1 waiting 2", "Social under 120: %s", said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Middle, true) == "before:line:0 send:brief:2 waiting 2", "Social, 120 to 320: %s",
+          said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "before:full:3 send:full:5 might:full:2 waiting 0", "Social over 320: %s",
+          said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Social, Height::Middle, false) == "send:brief:2 reference:brief:0 waiting 2", "Social, no contact: %s",
+          said(plan(k)).c_str());
+    k.reference = true;  // asked for: with a contact in hand, over 320 alone
+    CHECK(plan(k).has(Block::Reference) && (k.height = Height::Tall, k.contact = true, plan(k).has(Block::Reference)) &&
+              (k.height = Height::Middle, !plan(k).has(Block::Reference)) &&
+              (k.height = Height::Short, k.contact = false, !plan(k).has(Block::Reference)),
+          "Reference asked for: over 320 with a contact; never under 120");
+    k.reference = false;
+    // Previous QSOs as the menu says: none, the last one, ten; fewer than it allows.
+    k.history = 0;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "send:full:5 might:full:2 waiting 0", "Previous QSOs, none: %s", said(plan(k)).c_str());
+    k.history = 1;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:1 ") == 0, "Previous QSOs, the last: %s", said(plan(k)).c_str());
+    k.history = 10;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:7 ") == 0, "Previous QSOs, ten, and there are seven: %s",
+          said(plan(k)).c_str());
+    k.history = 3, k.earlier = 0;
+    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:0 ") == 0, "a first QSO: Before says so, with none under it");
+    // Nothing to send: no block, unless there is a reason to say; nothing to suggest: no block, unless all are dismissed.
+    k.steps = 0, k.suggestions = 0;
+    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "before:full:0 waiting 0", "no facts, scripts or suggestions: %s",
+          said(plan(k)).c_str());
+    k.noScripts = k.allDismissed = true;
+    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "send:full:0 before:full:0 might:full:0 waiting 0", "why there are none: %s",
+          said(plan(k)).c_str());
+    CHECK(at(OperatingStyle::Contest, Height::Short, true) == "send:line:0 waiting 0", "and under 120: %s", said(plan(k)).c_str());
+    // Now's order: what is wrong leads; in Chasing what to note comes next (the form isn't where the spot says).
+    const std::vector<int> severities = {0, 1, 2, 0};
+    CHECK((factOrder(OperatingStyle::Portable, severities) == std::vector<size_t>{2, 0, 1, 3}) &&
+              (factOrder(OperatingStyle::Chasing, severities) == std::vector<size_t>{2, 1, 0, 3}),
+          "the facts' order");
+}
+
+// The scripts as steps: the next open, a copy moving on, any opened again.
+static void testScriptSteps() {
+    adif::scripts::Steps s;
+    CHECK(s.count() == 0 && s.open() == 0 && s.shown(2).empty(), "no scripts, no steps");
+    const std::vector<std::string> five = {"answer", "report", "station", "over", "close"};
+    using Seen = std::vector<size_t>;
+    s.set(five, "social cw K1ABC");
+    CHECK(s.count() == 5 && s.open() == 0 && !s.copied(0) && s.shown(1) == Seen{0} && (s.shown(2) == Seen{0, 1}) &&
+              (s.shown(9) == Seen{0, 1, 2, 3, 4}),
+          "the first open, the others after it");
+    s.copy(0);
+    CHECK(s.open() == 1 && s.copied(0) && !s.copied(1) && (s.shown(2) == Seen{1, 2}), "a copy moves on to the next step");
+    s.choose(3);
+    CHECK(s.open() == 3 && !s.copied(2), "a click on a step opens it, the one passed over not copied");
+    s.copy(3), s.copy(4);
+    CHECK(s.open() == 4 && s.copied(4) && (s.shown(2) == Seen{3, 4}) && s.shown(1) == Seen{4}, "the last stays open, with the one before it");
+    s.choose(0);
+    s.copy(0);
+    CHECK(s.open() == 1 && s.copied(0), "a step opened again and copied again moves on again");
+    s.choose(2);
+    s.set({"answer", "report", "over", "close"}, "social cw K1ABC");  // the open one hidden: the one in its place opens
+    CHECK(s.open() == 2 && s.copied(0) && s.count() == 4, "the open script hidden: the next one opens in its place");
+    s.set(five, "social cw K1ABC");
+    CHECK(s.open() == 3, "shown again: \"over\" stays the open one");
+    s.set(five, "social cw W9XY");
+    CHECK(s.open() == 0 && !s.copied(0), "another contact: from the first step");
+    s.copy(0);
+    s.set({"qrl", "cq"}, "social cw ");
+    CHECK(s.open() == 0 && s.shown(2).size() == 2 && !s.copied(0), "no contact: the steps before one");
+    s.set({}, "social cw ");
+    s.copy(0), s.choose(7);
+    CHECK(s.count() == 0 && s.open() == 0 && s.shown(3).empty(), "none left: nothing to open or copy");
+    using adif::aids::sameContact;
+    CHECK(sameContact("W1A", "W1AW") && sameContact("", "") && !sameContact("W1AW", "W1AX") && !sameContact("", "W1AW"),
+          "one call typed further is one contact");
+}
+
+// The reference tables' shape, and what each row must have. The rows themselves are the sources', not this test's: it says what
+// would be wrong in any of them (a band left out, a segment out of order or outside its band, a centre outside the plan).
+static void testReference() {
+    using namespace adif::reference;
+    std::string before;
+    bool ordered = !qCodes().empty(), worded = ordered;
+    for (const QCode &q : qCodes()) {
+        ordered = ordered && before < q.code;
+        worded = worded && std::strlen(q.code) == 3 && q.code[0] == 'Q' && *q.text;
+        before = q.code;
+    }
+    CHECK(ordered && worded && qCodes().size() == 20, "twenty Q-codes, in the alphabet's order, each with its words");
+    CHECK(*qCodesSource().url && *qCodesSource().dated && *qCodesMeaningSource().url && *qCodesMeaningSource().read,
+          "the Q-codes' sources are dated");
+    const char *const bands[] = {"160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"};
+    std::string wrong;
+    for (int region = 1; region <= 3; ++region) {
+        CHECK(*bandPlanSource(region).title && *bandPlanSource(region).dated && *bandPlanSource(region).read, "Region %d's plan has its source",
+              region);
+        for (const char *band : bands) {
+            const BandPlan *p = bandPlan(region, band);
+            const std::string at = std::to_string(region) + " " + band + "; ";
+            if (!p || p->segments.empty()) {
+                wrong += "none: " + at;
+                continue;
+            }
+            auto inBand = [&](double khz) { return bandForFrequency(std::to_string(khz / 1000)) == band; };
+            double lo = 0;
+            for (const Segment &s : p->segments) {
+                if (s.lo >= s.hi || s.lo < lo) wrong += "order: " + at;
+                if (!inBand(s.lo + 0.1) || !inBand(s.hi - 0.1)) wrong += "outside the band: " + at;
+                if (!*useText(s.use)) wrong += "no words: " + at;
+                lo = s.lo;
+            }
+            for (const Centre &c : p->centres)
+                if (c.khz < p->segments.front().lo || c.khz > p->segments.back().hi || !*activityText(c.activity)) wrong += "centre: " + at;
+            for (bool brief : {false, true}) {  // as lines: in order, none over another, the first and the last frequency kept
+                std::vector<Segment> lines = planLines(*p, brief);
+                for (size_t i = 1; i < lines.size(); ++i)
+                    if (lines[i].lo < lines[i - 1].hi) wrong += "lines: " + at;
+                if (lines.empty() || lines.front().lo != p->segments.front().lo || lines.back().hi != p->segments.back().hi) wrong += "ends: " + at;
+            }
+        }
+    }
+    CHECK(wrong.empty() && bandPlans().size() == 30, "ten bands in each Region's plan, %zu in all: %s", bandPlans().size(), wrong.c_str());
+    CHECK(!bandPlan(2, "6m") && !bandPlan(0, "20m") && !bandPlan(2, "") && bandPlan(2, "20M"), "no plan for a band the tables don't have");
+    // Neighbours for one use on one line: 14.000-14.070 CW in Region 1 when brief, 14.060 its own segment in print.
+    std::vector<Segment> twenty = planLines(*bandPlan(1, "20m"), true);
+    CHECK(twenty.size() == 5 && twenty[0].hi == 14070 && twenty[1].hi == 14099 && twenty[2].use == Use::Beacons && twenty[4].lo == 14112,
+          "20 m in brief, Region 1: %zu lines", twenty.size());
+    // The second of two that overlap in print starts where the first ends.
+    std::vector<Segment> eighty = planLines(*bandPlan(1, "80m"), false);
+    bool from3620 = false;
+    for (const Segment &s : eighty) from3620 |= s.lo == 3620 && s.use == Use::All;
+    CHECK(from3620, "3600-3620 and 3600-3650: the second from 3620");
+    // The Regions, where an entity lies plainly on one side; those told by name in the Regulations; none.
+    auto region = [](int dxcc, double lat, double lon) {
+        CountryInfo c;
+        c.dxcc = dxcc, c.lat = lat, c.lon = lon;
+        return ituRegion(c);
+    };
+    CHECK(region(291, 37.6, -91.9) == 2 && region(230, 51, 10) == 1 && region(339, 36.4, 138.4) == 3, "the US 2, Germany 1, Japan 3");
+    CHECK(region(330, 32, 53) == 3 && region(15, 55.9, 84) == 1 && region(13, -90, 0) == 0 && region(0, 10, 10) == 0,
+          "Iran 3 and Asiatic Russia 1 by name, Antarctica and no entity none");
+}
+
+// The suggestions' turns from one call to the next (aids::Suggester): moved on when the timing says so, Skip, what is covered or
+// dismissed left out.
+static void testSuggesterTurns() {
+    using namespace adif::aids;
+    using adif::styles::OperatingStyle;
+    auto said = [](const std::vector<Suggestion> &shown) {
+        std::string ids;
+        for (const Suggestion &s : shown) ids += (ids.empty() ? "" : " ") + std::string(s.prompt->id);
+        return ids;
+    };
+    Context c;
+    c.style = OperatingStyle::Chasing;
+    c.level = Level::Standard;
+    auto at = [&](Suggester &s, const char *call, Moment m, Timing t = Timing::Pauses, bool seen = true) {
+        c.call = call;
+        return said(s.update(c, t, m, seen));
+    };
+    {  // a natural pause moves on to the next ones, round the whole list before any comes again
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled), again = at(s, "W1AW", Moment::Settled), other = at(s, "W1AW", Moment::None);
+        std::string second = at(s, "K1JT", Moment::Settled), third = at(s, "N0AX", Moment::Settled), fourth = at(s, "JA1XYZ", Moment::Settled);
+        CHECK(first == "phonetics dx-listen" && again == first && other == first && second == "dx-wait dx-full-call" &&
+                  third == "dx-not-you dx-once" && fourth == "no-overcall phonetics",
+              "aids: each new call brings the next suggestions, the same call the same ones, round the list (%s; %s; %s; %s)", first.c_str(),
+              second.c_str(), third.c_str(), fourth.c_str());
+    }
+    {  // a QSO logged is a pause too, and one pause with the call after it: nothing is passed over
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled), none = at(s, "", Moment::Logged), next = at(s, "K1JT", Moment::Settled);
+        CHECK(first == "phonetics dx-listen" && none.empty() && next == "dx-wait dx-full-call",
+              "aids: after a QSO logged, the next call's are the next ones (%s; %s)", first.c_str(), next.c_str());
+    }
+    {  // a pause in the typing caught half a call: typed further, it is the same contact
+        Suggester s;
+        std::string half = at(s, "W1A", Moment::Settled), whole = at(s, "W1AW", Moment::Settled);
+        std::string cleared = at(s, "", Moment::Settled), next = at(s, "K1JT", Moment::Settled);
+        CHECK(half == "phonetics dx-listen" && whole == half && cleared.empty() && next == "dx-wait dx-full-call",
+              "aids: W1A then W1AW is one contact (%s; %s); cleared, the next call moves on (%s)", half.c_str(), whole.c_str(), next.c_str());
+    }
+    {  // Skip: that one to the back, the other as it is; the place kept for the next call
+        Suggester s;
+        at(s, "W1AW", Moment::Settled);
+        s.skip(*s.update(c, Timing::Pauses, Moment::None, true)[1].prompt);
+        std::string skipped = at(s, "W1AW", Moment::None), next = at(s, "K1JT", Moment::Settled);
+        CHECK(skipped == "phonetics dx-wait" && next == "dx-full-call dx-not-you",
+              "aids: Skip puts the next in that one's place, and the next call goes on from there (%s; %s)", skipped.c_str(), next.c_str());
+        for (int k = 0; k < 7; ++k) s.skip(*s.update(c, Timing::Pauses, Moment::None, true)[0].prompt);
+        CHECK(at(s, "K1JT", Moment::None) == next, "aids: Skip goes round the list");
+    }
+    {  // only after each QSO; only on Skip
+        Suggester s;
+        std::string first = at(s, "W1AW", Moment::Settled, Timing::AfterQso), other = at(s, "K1JT", Moment::Settled, Timing::AfterQso);
+        at(s, "", Moment::Logged, Timing::AfterQso);
+        std::string after = at(s, "N0AX", Moment::Settled, Timing::AfterQso);
+        Suggester m;
+        std::string one = at(m, "W1AW", Moment::Settled, Timing::Manual);
+        at(m, "", Moment::Logged, Timing::Manual);
+        std::string two = at(m, "K1JT", Moment::Settled, Timing::Manual);
+        CHECK(other == first && first == "phonetics dx-listen" && after == "dx-wait dx-full-call" && one == first && two == first,
+              "aids: After each QSO moves on only when one is logged (%s; %s); Only when I press Skip never does (%s)", other.c_str(), after.c_str(),
+              two.c_str());
+    }
+    {  // a topic this contact covers is passed over, and keeps its turn for the next
+        Suggester s;
+        c.style = OperatingStyle::Social;
+        c.name = c.qth = c.report = true;
+        std::string named = at(s, "W1AW", Moment::Settled);
+        c.name = c.qth = false;
+        std::string unnamed = at(s, "K1JT", Moment::Settled);
+        CHECK(named == "station conditions" && unnamed == "name-qth weather", "aids: a covered topic keeps its turn (%s; %s)", named.c_str(),
+              unnamed.c_str());
+    }
+    {  // where nobody sees them: the contact in hand's all the same, whatever the moment and the timing, and none used up
+        c.name = c.qth = c.report = false;
+        std::string wrong;
+        for (Timing t : {Timing::Pauses, Timing::AfterQso, Timing::Manual}) {
+            Suggester s;
+            auto expect = [&](const char *call, Moment m, bool seen, const char *ids) {
+                const std::string got = at(s, call, m, t, seen);
+                if (got != ids) wrong += std::string("; ") + std::string(timingId(t)) + ", \"" + call + "\": " + got + ", not " + ids;
+            };
+            for (int k = 0; k < 2; ++k) {
+                expect("", Moment::None, false, "listen-first");
+                expect("K1ABC", k ? Moment::None : Moment::Settled, false, "name-qth report");
+                c.name = c.qth = true;  // filled meanwhile, by hand or by the lookup
+                expect("K1ABC", k ? Moment::None : Moment::Settled, false, "report station");
+                c.name = c.qth = false;
+                expect("", Moment::Logged, false, "listen-first");
+            }
+            expect("K1ABC", Moment::Settled, false, "name-qth report");
+            expect("K1ABC", Moment::None, true, "name-qth report");  // seen now: the same ones
+        }
+        CHECK(wrong.empty(), "aids: unseen, always for the contact in hand, and none used up%s", wrong.c_str());
+    }
+    {  // those seen move on at the next call, whether anyone sees it or not; those nobody saw keep their turn
+        Suggester s;
+        const std::string seen = at(s, "W1AW", Moment::Settled), unseen = at(s, "K1JT", Moment::Settled, Timing::Pauses, false);
+        at(s, "", Moment::Logged, Timing::Pauses, false);
+        const std::string before = at(s, "", Moment::None), next = at(s, "N0AX", Moment::Settled);
+        Suggester never;
+        at(never, "W1AW", Moment::Settled, Timing::Pauses, false);
+        const std::string first = at(never, "K1JT", Moment::Settled);
+        CHECK(seen == "name-qth report" && unseen == "station conditions" && before == "listen-first" && next == unseen && first == seen,
+              "aids: the next call moves on from those seen, seen itself or not (%s; then %s); unseen, they keep their turn (%s, after %s); "
+              "those nobody saw come first (%s)",
+              seen.c_str(), unseen.c_str(), next.c_str(), before.c_str(), first.c_str());
+    }
+    {  // every one dismissed: said so; not before that, nor where there is none to dismiss, nor when they are off
+        c.style = OperatingStyle::Chasing;
+        c.call = "W1AW";
+        std::string notYet;
+        for (const Prompt &p : library())
+            if (p.styles & kChasing) {
+                notYet += allDismissed(c) ? "x" : ".";
+                c.dismissed.insert(p.id);
+            }
+        bool all = allDismissed(c) && suggest(c).empty();
+        c.level = Level::Off;
+        bool off = allDismissed(c);
+        c.level = Level::Standard, c.call.clear();
+        bool before = allDismissed(c);  // Chasing suggests nothing before a contact
+        c.call = "W1AW", c.style = OperatingStyle::Contest;
+        CHECK(notYet == "......." && all && !off && !before && !allDismissed(c) && !suggest(c).empty(),
+              "aids: all of Chasing's dismissed, and said so only then (%s)", notYet.c_str());
+    }
+    {  // your notes cover one topic and the rest are dismissed: nothing left either, and said so; not when the topics are off
+        Context n;
+        n.call = "W1AW", n.name = n.qth = n.report = true;
+        for (const Prompt &p : library())
+            if (p.category != Category::Station) n.dismissed.insert(p.id);
+        const bool left = !allDismissed(n) && suggest(n).size() == 1;
+        n.notes = "Her antenna is a yagi";
+        const bool none = allDismissed(n) && suggest(n).empty();
+        n.dismissed.clear();
+        for (int i = 0; i < kCategoryCount; ++i) n.off.insert(std::string(categoryId((Category)i)));
+        CHECK(left && none && !allDismissed(n) && suggest(n).empty(),
+              "aids: the topics left dismissed, the others covered: said so (%d%d)", left, none);
+    }
+}
+
+// Operating Styles: each style's defaults, its saved state, and the report of a change.
 static void testOperatingStyles() {
     using namespace adif::styles;
     std::map<std::string, std::string> ini;
@@ -5572,7 +7308,8 @@ static void testOperatingStyles() {
         OperatingStyle s = (OperatingStyle)i;
         CHECK(parse(id(s)) == s, "style %s parses back", std::string(id(s)).c_str());
         // Safe: a style sets only the Map's own settings, never Offline Mode, accounts, a contest or the log.
-        for (const auto &[k, v] : defaults(s)) CHECK(k.rfind("map", 0) == 0 && k != "mapWorkflowSaved", "%s's default %s is a Map setting", title(s), k.c_str());
+        for (const auto &[k, v] : defaults(s))
+            CHECK(k.rfind("map", 0) == 0 && k != "mapWorkflowSaved", "%s's default %s is a Map setting", title(s), k.c_str());
         CHECK(defaults(s).count("mapWorkflow"), "%s chooses a workflow", title(s));
     }
     CHECK(!parse("") && !parse("Social") && !parse("dx"), "no style: empty or unknown");
@@ -5583,7 +7320,7 @@ static void testOperatingStyles() {
           "Chasing: DX Chase, Needed on its band");
     CHECK(defaults(OperatingStyle::Contest).at("mapBeacons") == "0", "Contest: nothing on the map moves by itself (the beacons off)");
 
-    std::vector<std::string> owned = ownedKeys({"mapContacts", "mapPaths", "mapQuickView"});
+    std::vector<std::string> owned = ownedKeys();
     CHECK(std::is_sorted(owned.begin(), owned.end()) && std::count(owned.begin(), owned.end(), "mapQuickView") == 1 &&
               std::count(owned.begin(), owned.end(), "mapContacts") && std::count(owned.begin(), owned.end(), "mapRings"),
           "owned: the workflow's keys and every style's, once each");
@@ -5598,7 +7335,8 @@ static void testOperatingStyles() {
     Transition t = diff(std::nullopt, OperatingStyle::Social, before, snapshot(owned, get));
     std::string changed;
     for (const Change &c : t.changes) changed += c.key + ":" + c.before + ">" + c.after + " ";
-    CHECK(changed == "mapPalette:1>0 mapQuickView:>10 mapShowSpots:>0 mapWorkflow:1>0 ", "the report: each key changed, before and after: %s", changed.c_str());
+    CHECK(changed == "mapPalette:1>0 mapQuickView:>10 mapShowSpots:>0 mapWorkflow:1>0 ", "the report: each key changed, before and after: %s",
+          changed.c_str());
     CHECK(ini["mapContacts"] == "1" && ini["mapCountryLabels"] == "1", "keys the style doesn't name are left alone");
     CHECK(!customized(OperatingStyle::Social, get), "as recommended: not customized");
 
@@ -5631,7 +7369,8 @@ static void testOperatingStyles() {
     ini["mapPalette"] = "1";
     CHECK(customized(OperatingStyle::Social, get, owned), "changed from the recommended");
     saveMine(OperatingStyle::Social, owned, get, set);
-    CHECK(hasMine(OperatingStyle::Social, get) && !customized(OperatingStyle::Social, get, owned) && startingPoint(OperatingStyle::Social, owned, get)["mapPalette"] == "1",
+    CHECK(hasMine(OperatingStyle::Social, get) && !customized(OperatingStyle::Social, get, owned) &&
+              startingPoint(OperatingStyle::Social, owned, get)["mapPalette"] == "1",
           "saved: not changed now; its starting point has the palette");
     ini["mapPalette"] = "0";  // the recommended value, but not the style's own any more
     CHECK(customized(OperatingStyle::Social, get, owned), "changed from your own defaults, even back to the recommended");
@@ -5642,7 +7381,840 @@ static void testOperatingStyles() {
           "the recommended again once your own are forgotten");
 }
 
+// MARK: - A newer ADIF version
+
+// A newer ADIF version read at run time (adif_spec_update.h). It changes the tables for the rest of the process, so it runs
+// last.
+static void testSpecUpdate() {
+    namespace su = adif::specupdate;
+    CHECK(su::releaseVersion("318") == "3.1.8" && su::releaseVersion("319\n") == "3.1.9" && su::releaseVersion("3.1.8").empty() &&
+              su::releaseVersion("<html>").empty() && su::releaseVersion("3189").empty(),
+          "adiflatestrelease.txt read");
+    CHECK(su::compareVersions("3.1.9", "3.1.8") > 0 && su::compareVersions("3.2.0", "3.1.9") > 0 && su::compareVersions("3.1.8", "3.1.8") == 0 &&
+              su::compareVersions("x", "3.1.8") < 0 && su::newestBuiltin() == "3.1.8",
+          "versions compared");
+    std::string json;
+    {
+        std::FILE *f = std::fopen(ADIFLINT_SOURCE_DIR "/spec/adif-3.1.8/all.json", "rb");
+        char buf[65536];
+        size_t n;
+        while (f && (n = std::fread(buf, 1, sizeof buf, f)) > 0) json.append(buf, n);
+        if (f) std::fclose(f);
+    }
+    su::Export x;
+    std::string why;
+    CHECK(su::parseExport(json, &x, &why) && x.version == "3.1.8" && x.status == "Released" && x.fields.size() > 150 && x.enumerations.size() >= 20 &&
+              x.bands.size() > 20 && !x.dataTypes.empty(),
+          "the 3.1.8 export read: %zu fields, %zu enumerations (%s)", x.fields.size(), x.enumerations.size(), why.c_str());
+    su::Delta same = su::compare(x);
+    CHECK(same.empty() && same.unsupported.empty(),
+          "3.1.8's export against the tables built from it: nothing new (%zu fields, %zu values, %zu bands; %s %s)",
+          same.fields.size(), same.values.size(), same.bands.size(), same.values.empty() ? "" : same.values[0].c_str(),
+          same.unsupported.empty() ? "" : same.unsupported[0].c_str());
+    CHECK(!su::parseExport("{\"Adif\":{\"Version\":\"next\"}}", &x, &why) && !su::parseExport("<html>", &x, &why), "not an export: refused");
+    // A 3.1.9 with a new field, mode, band and data type.
+    su::Export y;
+    su::parseExport(json, &y, &why);
+    y.version = "3.1.9", y.date = "2027-03-01T00:00:00Z";
+    y.dataTypes.push_back("FancyType");
+    y.fields.push_back({"TEST_NEW_FIELD", "String", "", "A field 3.1.9 adds.", "", "", false, false});
+    y.fields.push_back({"TEST_FANCY", "FancyType", "", "A field of a type ADIF Lint doesn't know.", "", "", false, false});
+    for (su::ExportEnum &e : y.enumerations)
+        if (e.name == "Mode") e.values.push_back({"NEWMODE", "", "a new mode", false});
+    y.bands.push_back({"TESTBAND", 1000.0, 1001.0});
+    su::Delta d = su::compare(y);
+    auto has = [](const std::vector<std::string> &v, const std::string &s) { return std::find(v.begin(), v.end(), s) != v.end(); };
+    CHECK(has(d.fields, "TEST_NEW_FIELD") && has(d.values, "Mode: NEWMODE") && has(d.bands, "TESTBAND") && has(d.unsupported, "data type FancyType"),
+          "what 3.1.9 adds, and what a table can't carry");
+    su::Export proposed = y;
+    proposed.status = "Proposed";
+    CHECK(!su::install(proposed, &why) && why.find("Proposed") != std::string::npos, "a Proposed version isn't used: %s", why.c_str());
+    size_t before = 0;
+    adif::specVersions(&before);
+    CHECK(su::install(y, &why) && su::installed() && su::installed()->version == "3.1.9", "3.1.9 installed (%s)", why.c_str());
+    size_t after = 0;
+    const adif::SpecVersion *versions = adif::specVersions(&after);
+    const adif::EnumDef *mode = adif::findEnum("Mode");
+    CHECK(after == before + 1 && std::string(versions[after - 1].name) == "3.1.9" && std::string(adif::specVersion()) == "3.1.9" &&
+              adif::findField("TEST_NEW_FIELD") && adif::inSpecVersion(adif::findField("TEST_NEW_FIELD")->versions) &&
+              adif::findField("CALL") && adif::inSpecVersion(adif::findField("CALL")->versions) && mode && adif::findEnumValue(*mode, "NEWMODE") &&
+              adif::findEnumValue(*mode, "FT8") && adif::findBand("TESTBAND") && adif::findBand("20m"),
+          "3.1.9 in the tables: its new field, mode and band, and everything 3.1.8 has");
+    const std::string qso = std::string(kHeader) +
+                            "<CALL:4>K1AB <QSO_DATE:8>20261108 <TIME_ON:4>1200 <BAND:3>20m <MODE:7>NEWMODE <TEST_NEW_FIELD:3>abc <EOR>\n";
+    adif::LintOptions newer, older;
+    older.specVersion = adif::findSpecVersion("3.1.8");
+    adif::LintResult r9 = adif::lint(qso, newer), r8 = adif::lint(qso, older);
+    CHECK(r9.errors == 0 && r8.errors > 0, "checked against 3.1.9 its new mode and field are fine (%zu errors); against 3.1.8 not (%zu)",
+          (size_t)r9.errors, (size_t)r8.errors);
+    CHECK(!su::install(y, &why), "installed once a run");
+}
+
+// MARK: - The settings registry
+
+// The settings registry (adif_settings.h): each declaration's default and range, a family's entries, the editor's options (the
+// head) read and written in the form the menu keeps them, unknown keys written back, dropped keys dropped, and every declaration once.
+static void testSettings() {
+    namespace st = adif::settings;
+    int saves = 0;
+    st::setSaver([&] { ++saves; });
+    st::forgetAll();
+    // Absent: each declaration's default.
+    CHECK(st::colour.get() && !st::countCharacters.get() && st::radioFollow.get() && st::adifCheckWeekly.get(),
+          "settings: flags absent read their defaults");
+    CHECK(st::mapMarkerSize.get() == 1 && st::dbKeepSpotDays.get() == 30 && st::mapQuickView.get() == 0 && st::mapSpotsAgeAt.get() == 4,
+          "settings: numbers absent read their defaults (%d %d %d %d)", st::mapMarkerSize.get(), st::dbKeepSpotDays.get(), st::mapQuickView.get(),
+          st::mapSpotsAgeAt.get());
+    CHECK(st::radioRigctld.get() == "127.0.0.1:4532" && st::clockZones.get() == "UTC,local" && st::mapListUnits.get() == "km" &&
+              st::radioRigctld.text().empty(),
+          "settings: text absent reads its default, its stored text empty");
+    // Each flag's reading of a value the plugin never writes.
+    st::mapArcs.setText("yes"), st::radioFollow.setText("yes"), st::mapPaths.setText("yes");
+    CHECK(!st::mapArcs.get() && st::radioFollow.get() && !st::mapPaths.get(), "settings: \"yes\" is off for On and Off, on for OnUnless0");
+    st::radioFollow.set(false);
+    CHECK(!st::radioFollow.get() && st::radioFollow.text() == "0", "settings: a flag set off reads off, kept as 0");
+    // Ranges applied when read; a reader's own default when empty.
+    st::mapPalette.setText("9"), st::mapQuickView.setText("-5"), st::dbKeepSpotDays.setText("-2"), st::mapListHeight.setText("900.4");
+    CHECK(st::mapPalette.get() == 4 && st::mapQuickView.get() == -1 && st::dbKeepSpotDays.get() == 0 && st::mapListHeight.get() == 600,
+          "settings: ranges applied (%d %d %d %.1f)", st::mapPalette.get(), st::mapQuickView.get(), st::dbKeepSpotDays.get(),
+          st::mapListHeight.get());
+    st::mapPalette.setText("abc");
+    CHECK(st::mapPalette.get() == 0 && st::mapSpotterStyle.get(3) == 3 && st::mapSpotsDxOnly.get(true),
+          "settings: not a number reads 0; a reader's own default");
+    st::mapSelectedWidth.setRounded(300.6);
+    CHECK(st::mapSelectedWidth.text() == "301", "settings: a size kept rounded (%s)", st::mapSelectedWidth.text().c_str());
+    // A family's entries.
+    CHECK(st::shortcut.key("org.nextpad.adiflint.map") == "shortcut.org.nextpad.adiflint.map" &&
+              st::clusterHost.key("c2") == "spotsCluster.c2.host" &&
+              st::mapWfSaved.key("2") == "mapWf2Saved" && st::aidsLevel.key("Social") == "aidsLevelSocial",
+          "settings: a family's keys are its prefix, what varies and its suffix");
+    CHECK(st::clusterOn.get("c9") && !st::clusterNoSkimmer.get("c9") && st::clusterPort.get("c9") == 0,
+          "settings: a family's entry absent reads its default");
+    st::clusterPort.set("c9", 7300), st::clusterOn.set("c9", false), st::mapListColumns.setItems("3", {"CALL", "BAND"});
+    CHECK(st::clusterPort.text("c9") == "7300" && !st::clusterOn.get("c9") && st::mapListColumns.text("3") == "CALL,BAND" &&
+              st::mapListColumns.items("3").size() == 2,
+          "settings: a family's entries kept");
+    CHECK(st::declarationOf("spotsCluster.c9.port") == &st::clusterPort.spec() && st::declarationOf("spotsClusterIds") == &st::spotsClusterIds.spec &&
+              st::declarationOf("application.a1.kind") == &st::application.spec && st::declarationOf("mapWf1Saved") == &st::mapWfSaved.spec() &&
+              st::declarationOf("mapWf1mapGrid") == &st::mapWf.spec() && !st::declarationOf("noSuchKey"),
+          "settings: a key named in stored data finds its declaration");
+    st::removeUnder(st::clusterNode.spec, "c9");
+    CHECK(st::clusterPort.text("c9").empty() && st::clusterOn.text("c9").empty(), "settings: a node's keys removed");
+    // A declaration's place in the store, found once, follows a key added, set, removed and read again.
+    bool before = st::mapGrid.get();
+    st::mapGrid.set(false);
+    bool set = st::mapGrid.get();
+    st::remove({&st::mapGrid.spec});
+    bool removed = st::mapGrid.get();
+    st::read("mapGrid=0\n");
+    CHECK(before && !set && removed && !st::mapGrid.get(), "settings: a read follows its key added, set, removed and read again");
+    // A write that changes nothing saves nothing; an absent key set empty isn't kept.
+    saves = 0;
+    st::mapPalette.setText("abc"), st::mapHomeView.clear();
+    CHECK(saves == 0, "settings: nothing saved when nothing changed (%d)", saves);
+    st::mapPalette.set(2);
+    CHECK(saves == 1, "settings: a change saves once (%d)", saves);
+    // The head: written first, in order, whatever it holds; "1" on, anything else off; qsoFields' items without spaces.
+    st::forgetAll();
+    st::read("zzzNewer=5\nautoValidate=0\ncolour=yes\r\nqsoFields=CALL, ,QSO_DATE\nradioKind=icom\nradioFollow=0\n=x\nnoEquals\nmapPalette=1\nmapPalette=3\n");
+    CHECK(!st::autoValidate.get() && !st::colour.get() && st::autocomplete.get() &&
+              st::qsoFields.items() == std::vector<std::string>({"CALL", "QSO_DATE"}),
+          "settings: the editor's options read as the menu read them");
+    std::string w = st::written();
+    CHECK(w == "autoValidate=0\ncolour=0\nautocomplete=1\ncountCharacters=0\ncheckAdx=1\ncheckLogOnOpen=0\nrecordPanel=0\nqsoCarryHidden=1\n"
+               "qsoFields=CALL,QSO_DATE\nmapPalette=3\nradioFollow=0\nzzzNewer=5\n",
+          "settings: written as ADIFLint.ini always was: the head, then the rest in byte order, an unknown key kept, a dropped one "
+          "dropped, the last of a key's lines:\n%s",
+          w.c_str());
+    // radioFollow=0 is kept across a reload, though radioKind beside it is dropped.
+    st::forgetAll();
+    st::read(w);
+    CHECK(!st::radioFollow.get() && st::written() == w, "settings: a saved radioFollow=0 is read back after a reload");
+    // A value holding a line break isn't written; the parse the harness reads with is read()'s.
+    st::mapWatch.setText("a\nb");
+    CHECK(st::written() == w && st::parse(w).at("radioFollow") == "0" && st::parse("radioKind=1\n").empty(),
+          "settings: a value holding a line break left out; parse as read keeps");
+    // Every declaration once; the head's declarations in all().
+    std::set<std::pair<std::string, std::string>> keys;
+    bool once = true;
+    for (const st::Spec *s : st::all()) once &= keys.insert({s->key, s->suffix}).second;
+    CHECK(once && st::all().size() > 250 && st::writtenFirst().size() == 9, "settings: %zu declarations, each key once", st::all().size());
+    // What a style's defaults set is kept by a style.
+    bool styled = true;
+    const styles::OperatingStyle kStyles[] = {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
+                                              styles::OperatingStyle::Portable};
+    for (styles::OperatingStyle s : kStyles)
+        for (const auto &kv : styles::defaults(s)) {
+            const st::Spec *d = st::declarationOf(kv.first);
+            styled &= d && (d->groups & st::kKeptByStyle);
+        }
+    for (const st::Spec *s : st::all())
+        if (s->groups & st::kKeptByStyle) {
+            bool named = false;
+            for (styles::OperatingStyle o : kStyles) named |= styles::defaults(o).count(s->key) != 0;
+            styled &= named;
+        }
+    CHECK(styled, "settings: the keys the styles' defaults set, and only those, are kept by a style");
+    st::forgetAll();
+    st::setSaver(nullptr);
+}
+
+// What follows from the declarations: a change told once (none for a value written as it was), a Batch's changes once, each Reset
+// putting back exactly its declarations, the moved keys removed by their owner; and the groups' lists equal to the lists pinned
+// here, so that a change to one is made on purpose.
+static void testSettingsFollow() {
+    namespace st = adif::settings;
+    struct Told {
+        std::vector<std::vector<std::string>> posts;  // each tell's keys
+        std::vector<unsigned> madeBy;
+    } told;
+    st::setSaver([] {});
+    st::setTeller([&](const std::vector<st::Change> &changes, unsigned madeBy) {
+        std::vector<std::string> keys;
+        for (const st::Change &c : changes) keys.push_back(c.key + (c.setting ? "" : "?"));
+        told.posts.push_back(keys);
+        told.madeBy.push_back(madeBy);
+    });
+    auto keysOf = [](const std::vector<const st::Spec *> &specs) {
+        std::vector<std::string> out;
+        for (const st::Spec *s : specs) out.push_back(s->key);
+        return out;
+    };
+    auto sorted = [](std::vector<std::string> v) {
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    st::forgetAll();
+    // One change, one tell, naming its declaration; the same value again, none; a removal, one.
+    st::mapPalette.set(2);
+    st::mapPalette.set(2);
+    st::mapPalette.setText("2");
+    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>{"mapPalette"} && told.madeBy[0] == 0,
+          "settings: a change told once, naming its declaration; written as it was, nothing told (%zu)", told.posts.size());
+    told = {};
+    st::mapHomeView.clear();  // absent, kept empty: no change
+    st::clusterHost.setText("c7", "dx.example.net");
+    st::setTextNamed("mapWf1mapGrid", "1");
+    st::setTextNamed("zzzNewer", "5");  // a newer version's key: kept, no declaration to tell
+    CHECK(told.posts.size() == 2 && told.posts[0] == std::vector<std::string>{"spotsCluster.c7.host"} &&
+              told.posts[1] == std::vector<std::string>{"mapWf1mapGrid"},
+          "settings: a family's entry and a key named in stored data told by their keys; an unknown key not told (%zu)", told.posts.size());
+    told = {};
+    // A Batch: told once when the outermost ends, each change once, in the order first made.
+    {
+        st::Batch outer;
+        st::mapPalette.set(3);
+        {
+            st::Batch inner(st::kKeptByStyle);
+            st::mapGrid.set(false);
+            st::mapPalette.set(1);
+        }
+        CHECK(told.posts.empty(), "settings: nothing told while a Batch lives");
+    }
+    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>({"mapPalette", "mapGrid"}) && told.madeBy[0] == st::kKeptByStyle,
+          "settings: a Batch's changes told once, in the order made, with what made them (%zu)", told.posts.size());
+    told = {};
+    { st::Batch none; }
+    CHECK(told.posts.empty(), "settings: a Batch with no change tells nothing");
+    // A Batch saves the file once, when the outermost ends, before its changes are told; a Reset is one Batch; none changed, no save.
+    {
+        int saves = 0;
+        size_t toldAtSave = SIZE_MAX;
+        st::setSaver([&] {
+            ++saves;
+            toldAtSave = told.posts.size();
+        });
+        {
+            st::Batch outer;
+            st::mapPalette.set(4);
+            st::mapGrid.set(true);
+            {
+                st::Batch inner;
+                st::mapArcs.set(true);
+            }
+            CHECK(saves == 0, "settings: nothing saved while a Batch lives (%d saves)", saves);
+        }
+        CHECK(saves == 1 && toldAtSave == 0 && told.posts.size() == 1, "settings: a Batch saved once, before its changes are told (%d saves)",
+              saves);
+        saves = 0;
+        st::reset(st::kResetByMapDisplay);
+        CHECK(saves == 1, "settings: Map Display's Reset saves once (%d saves)", saves);
+        saves = 0;
+        { st::Batch none; }
+        st::mapPalette.setText(st::mapPalette.text());
+        CHECK(saves == 0, "settings: a Batch with no change, and a value written as it was, save nothing (%d saves)", saves);
+        st::setSaver([] {});
+        told = {};
+    }
+    // Each Reset puts back exactly its declarations, told once as its own; the rest stays.
+    st::forgetAll();
+    for (const st::Spec *s : st::all())
+        if (!*s->varies && s->type != st::Type::record && s->state != st::State::dropped) st::setTextOf(*s, "7");
+    told = {};
+    st::reset(st::kResetByMapDisplay);
+    std::vector<std::string> emptied;
+    for (const auto &[key, value] : st::kept())
+        if (value.empty()) emptied.push_back(key);
+    // Map Display's Reset to Defaults: its keys, pinned (Settings/Pages/MapDisplayPage.mm).
+    const std::vector<std::string> kMapDisplayWas = {
+        "mapPalette",       "mapMarkerSize",   "mapMarkerShape",   "mapContactMarker", "mapSquareFill",    "mapAreaShade",     "mapLineStyle",
+        "mapLineWidth",     "mapLineOpacity",  "mapArcs",          "mapLegend",        "mapLegendLayout",  "mapSpotRate",      "mapTextSize",
+        "mapHatch",         "mapRings",        "mapDayNight",      "mapGreyLine",      "mapSunTime",       "mapSpotters",      "mapSpotterStyle",
+        "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge", "mapSpotLabelTime", "mapSpotLabelSnr",  "mapSpotFade",
+        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags"};
+    std::vector<std::string> missing, extra, was = sorted(kMapDisplayWas), now = sorted(emptied);
+    std::set_difference(was.begin(), was.end(), now.begin(), now.end(), std::back_inserter(missing));
+    std::set_difference(now.begin(), now.end(), was.begin(), was.end(), std::back_inserter(extra));
+    auto joined = [](const std::vector<std::string> &v) {
+        std::string s;
+        for (const std::string &k : v) s += " " + k;
+        return s.empty() ? std::string(" none") : s;
+    };
+    CHECK(missing.empty() && extra.empty() && told.posts.size() == 1 && told.posts[0].size() == kMapDisplayWas.size() &&
+              told.madeBy[0] == st::kResetByMapDisplay,
+          "settings: Map Display's Reset puts back exactly base40's 32 keys, told once as its Reset, the rest left (not put back:%s; put "
+          "back too:%s)",
+          joined(missing).c_str(), joined(extra).c_str());
+    // The Map's Clear, More Filters' Clear These Filters (PlaceFilters.mm) and Reset Columns (MapList.mm): their keys, pinned.
+    const std::vector<std::string> kPlaces = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
+                                              "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords"};
+    std::vector<std::string> more = kPlaces;
+    more.push_back("mapSpotsStations"), more.push_back("mapSpotsSpotters");
+    CHECK(keysOf(st::inGroup(st::kResetByMapClear)) == kPlaces && sorted(keysOf(st::inGroup(st::kResetByMoreFilters))) == sorted(more) &&
+              keysOf(st::inGroup(st::kResetByListColumns)) == std::vector<std::string>({"mapListColumns", "mapListSort"}),
+          "settings: the Map's Clear, More Filters' Clear These Filters and Reset Columns put back base40's keys");
+    st::mapListColumns.setText("3", "CALL"), st::mapListSort.setText("3", "-CALL"), st::mapListColumns.setText("4", "BAND");
+    told = {};
+    st::reset(st::kResetByListColumns, "3");
+    CHECK(st::mapListColumns.text("3").empty() && st::mapListSort.text("3").empty() && st::mapListColumns.text("4") == "BAND" &&
+              told.posts.size() == 1 && told.posts[0].size() == 2,
+          "settings: Reset Columns puts back its list kind's columns and sort, told once, and leaves the other kinds'");
+    // A migration's moved keys, by their owner.
+    st::forgetAll();
+    st::read("spotsCluster=1\nspotsClusterHost=h\nspotsClusterPort=7300\nspotsClusterLogin=l\nspotsClusterCommands=c\nspotsClustersMoved=0\n"
+             "spotsCluster.c1.host=h\naccounts=a,b\nlookupDefault=qrz\naccountOn1:x=0\nmapPalette=1\n");
+    st::removeMoved(st::Owner::spotSources);
+    st::removeMoved(st::Owner::accounts);
+    std::vector<std::string> left;
+    for (const auto &[key, value] : st::kept()) left.push_back(key);
+    CHECK(left == std::vector<std::string>({"mapPalette", "spotsCluster.c1.host", "spotsClustersMoved"}),
+          "settings: the single node's and the accounts' moved keys removed by their owners, the rest left:%s", joined(left).c_str());
+    // The keys a workflow keeps (Workflows.mm's workflowKeys), a style's (adif_styles' ownedKeys: those and the styles' defaults) and
+    // what a Quick View keeps besides its workflow's, each pinned.
+    const std::vector<std::string> kWorkflowWas = {
+        "mapContacts",      "mapPaths",        "mapMine",         "mapColorBy",    "mapListKind",     "mapQuickView",     "mapGreyLine",
+        "mapDayNight",      "mapSpotsProgram", "mapSpotsDxOnly",  "mapSquares",    "mapGrid",         "mapLabels",        "mapDxcc",
+        "mapCountries",     "mapCountryLabels", "mapShowStates",  "mapUsStates",   "mapStateLabels",  "mapShowCounties",  "mapCounties",
+        "mapCountyLabels",  "mapShowCq",       "mapCqZones",      "mapCqLabels",   "mapShowItu",      "mapItuZones",      "mapItuLabels",
+        "mapShowPota",      "mapPota",         "mapPotaLabels",   "mapShowIota",   "mapIota",         "mapIotaLabels",    "mapCities",
+        "mapCityLabels",    "mapShowSpots",    "mapSpotLines",    "mapSpotLabels"};
+    std::vector<std::string> workflow = keysOf(st::inGroup(st::kKeptByWorkflow));
+    CHECK(sorted(workflow) == sorted(kWorkflowWas), "settings: the declarations a workflow keeps are base40's workflowKeys (%zu)", workflow.size());
+    std::set<std::string> ownedWas(kWorkflowWas.begin(), kWorkflowWas.end());
+    for (styles::OperatingStyle s : {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
+                                     styles::OperatingStyle::Portable})
+        for (const auto &kv : styles::defaults(s)) ownedWas.insert(kv.first);
+    CHECK(styles::ownedKeys() == std::vector<std::string>(ownedWas.begin(), ownedWas.end()),
+          "settings: a style's keys (styleKeys) are base40's, in key order (%zu)", styles::ownedKeys().size());
+    const std::vector<std::string> kViewWas = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
+                                               "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords",
+                                               "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
+    CHECK(keysOf(st::inGroup(st::kKeptByView)) == kViewWas,
+          "settings: what a Quick View keeps besides its workflow's is base40's kViewFilters, in order");
+    // The styles' defaults and the workflows' first values, pinned.
+    auto preset = [](const st::Preset *p, size_t n) {
+        std::string s;
+        for (size_t i = 0; i < n; ++i) s += std::string(p[i].setting->key) + "=" + p[i].value + ";";
+        return s;
+    };
+    CHECK(preset(st::kSocialDefaults, std::size(st::kSocialDefaults)) == "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapPalette=0;" &&
+              preset(st::kChasingDefaults, std::size(st::kChasingDefaults)) == "mapWorkflow=2;mapQuickView=1;mapGreyLine=1;mapPalette=0;" &&
+              preset(st::kContestDefaults, std::size(st::kContestDefaults)) ==
+                  "mapWorkflow=1;mapQuickView=0;mapShowSpots=1;mapSpotLabels=1;mapShowCq=1;mapCqZones=1;mapDxcc=0;mapBeacons=0;mapPalette=2;" &&
+              preset(st::kPortableDefaults, std::size(st::kPortableDefaults)) ==
+                  "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapGreyLine=0;mapDayNight=0;mapSolar=0;mapAurora=0;mapGrid=0;mapPalette=2;"
+                  "mapTextSize=1;mapRings=1;" &&
+              preset(st::kDxChaseFirst, std::size(st::kDxChaseFirst)) == "mapQuickView=1;mapShowPota=0;mapSpotsProgram=-;mapSpotsDxOnly=1;" &&
+              preset(st::kPotaFirst, std::size(st::kPotaFirst)) ==
+                  "mapQuickView=6;mapShowPota=1;mapPota=1;mapPotaLabels=1;mapDxcc=0;mapGreyLine=0;mapSpotsProgram=POTA;",
+          "settings: the styles' defaults and DX Chase's and POTA's first values are base40's, in order");
+    CHECK(preset(st::kLiveFirst, std::size(st::kLiveFirst)) ==
+              "mapShowSpots=1;mapSpotLines=0;mapSpotLabels=1;mapSquares=0;mapGrid=0;mapLabels=0;mapDxcc=1;mapCountries=0;mapShowPota=1;mapPota=0;"
+              "mapShowStates=0;mapUsStates=0;mapShowCounties=0;mapCounties=0;mapShowCq=0;mapCqZones=0;mapShowItu=0;mapItuZones=0;mapShowIota=0;"
+              "mapIota=0;mapCities=0;mapContacts=0;mapPaths=0;mapMine=1;mapColorBy=0;mapListKind=3;mapQuickView=0;mapGreyLine=1;mapDayNight=0;",
+          "settings: Live's first values are base40's, in order");
+    std::vector<std::string> monitor;
+    for (const st::Spec *s : st::kMonitorSetUp) monitor.push_back(s->key);
+    CHECK(monitor == std::vector<std::string>({"monitorTarget", "monitorWsjtx", "monitorAdif", "monitorN1mm", "monitorTcp", "monitorMaclogger",
+                                               "monitorFiles", "monitorAutoStart", "radioSource"}),
+          "settings: the keys that say Monitor was set up are base40's");
+    st::setTeller(nullptr);
+    st::setSaver(nullptr);
+    st::forgetAll();
+}
+
+// A declaration's default and range or values, as the printed table and the pins say them.
+static std::string settingsDefault(const adif::settings::Spec &s) {
+    namespace st = adif::settings;
+    if (s.type == st::Type::flag) return s.flag == st::FlagDefault::off ? "off" : s.flag == st::FlagDefault::on ? "on" : "on unless 0";
+    if (s.type == st::Type::number) return std::to_string(s.byNumber);
+    return s.type == st::Type::record ? "" : s.byDefault;
+}
+static std::string settingsRange(const adif::settings::Spec &s) {
+    namespace st = adif::settings;
+    if (s.type == st::Type::number || s.type == st::Type::decimal)
+        return s.low <= s.high ? std::to_string(s.low) + "..." + std::to_string(s.high) : "";
+    if (s.type == st::Type::choice) return s.values;
+    if (s.type == st::Type::list) return std::string("separator ") + (s.values[0] == ',' ? "\",\"" : s.values[0] == ';' ? "\";\"" : "\"|\"");
+    return s.state == st::State::stored || s.state == st::State::dropped ? s.values : "";
+}
+
+// The registry as a Markdown table, a row a declaration (adif_tests --settings-table): docs/SETTINGS_KEYS.md is made from it.
+static std::string settingsTable() {
+    namespace st = adif::settings;
+    auto type = [](st::Type t) {
+        switch (t) {
+            case st::Type::flag: return "flag";
+            case st::Type::number: return "number";
+            case st::Type::decimal: return "decimal";
+            case st::Type::choice: return "choice";
+            case st::Type::list: return "list";
+            case st::Type::json: return "JSON";
+            case st::Type::text: return "text";
+            case st::Type::record: return "record";
+        }
+        return "";
+    };
+    auto kind = [](st::Kind k) { return k == st::Kind::setting ? "setting" : k == st::Kind::view ? "view state" : "internal"; };
+    auto state = [](st::State s) {
+        return s == st::State::live ? "" : s == st::State::moved ? "moved" : s == st::State::dropped ? "dropped" : "stored";
+    };
+    auto cell = [](std::string s) {
+        std::string out;
+        for (char c : s) out += c == '|' ? std::string("\\|") : std::string(1, c);
+        return out;
+    };
+    std::string out = "| Key or family | Kind | Type | Default | Range or values | Owner | Settings page | Panel or window | Kept by | Reset by | State |\n"
+                      "|---|---|---|---|---|---|---|---|---|---|---|\n";
+    for (const st::Spec *s : st::all()) {
+        std::string key = std::string("`") + s->key + (*s->varies ? std::string("…") + s->suffix : std::string()) + "`";
+        if (*s->varies) key += std::string(" (") + s->varies + ")";
+        std::string def = settingsDefault(*s), range = settingsRange(*s);
+        // Its groups: what else keeps it (a workflow, a style, a Quick View) and the Reset that puts it back, each a list.
+        auto names = [&](std::initializer_list<std::pair<unsigned, const char *>> groups) {
+            std::string out;
+            for (const auto &[bit, name] : groups)
+                if (s->groups & bit) out += (out.empty() ? "" : ", ") + std::string(name);
+            return out;
+        };
+        std::string keeps = names({{st::kKeptByWorkflow, "workflow"}, {st::kKeptByStyle, "style"}, {st::kKeptByView, "Quick View"}});
+        std::string resets = names({{st::kResetByMapDisplay, st::resetName(st::kResetByMapDisplay)},
+                                    {st::kResetByMapClear, st::resetName(st::kResetByMapClear)},
+                                    {st::kResetByMoreFilters, st::resetName(st::kResetByMoreFilters)},
+                                    {st::kResetByListColumns, st::resetName(st::kResetByListColumns)},
+                                    {st::kResetByToolWindows, st::resetName(st::kResetByToolWindows)}});
+        for (const std::string &c : {cell(key), std::string(kind(s->kind)), std::string(type(s->type)), cell(def), cell(range),
+                                      std::string(st::ownerName(s->owner)), std::string(s->page), std::string(s->panel), keeps, cell(resets),
+                                      std::string(state(s->state))})
+            out += "| " + c + " ";
+        out += "|\n";
+    }
+    return out;
+}
+static int printSettingsTable() {
+    std::fputs(settingsTable().c_str(), stdout);
+    return 0;
+}
+
+// The store's thread check, in every build: each way into the store tells it what was done to which key, so the plugin's Debug
+// build can assert the main thread there; with none set, nothing is told.
+static std::vector<std::string> gStoreReached;
+static void testSettingsThreadCheck() {
+    namespace st = adif::settings;
+    st::setSaver([] {});
+    st::forgetAll();
+    st::setThreadCheck([](const char *key, const char *doing) { gStoreReached.push_back(std::string(key) + " " + doing); });
+    auto told = [](const std::function<void()> &doIt, const std::string &said) {
+        gStoreReached.clear();
+        doIt();
+        return std::find(gStoreReached.begin(), gStoreReached.end(), said) != gStoreReached.end();
+    };
+    CHECK(told([] { (void)st::mapPalette.get(); }, "mapPalette read"), "settings' thread check: a declaration's read");
+    CHECK(told([] { (void)st::clusterPort.get("c4"); }, "spotsCluster.c4.port read"), "settings' thread check: a family's entry read");
+    CHECK(told([] { (void)st::textNamed("mapWf1mapGrid"); }, "mapWf1mapGrid read"), "settings' thread check: a key named in stored data read");
+    CHECK(told([] { st::mapPalette.set(2); }, "mapPalette written"), "settings' thread check: a declaration written");
+    CHECK(told([] { st::clusterPort.set("c4", 7300); }, "spotsCluster.c4.port written"), "settings' thread check: a family's entry written");
+    CHECK(told([] { st::setTextNamed("mapWf1mapGrid", "1"); }, "mapWf1mapGrid written"), "settings' thread check: a named key written");
+    CHECK(told([] { st::remove({&st::mapPalette.spec}); }, " removed"), "settings' thread check: declarations removed");
+    CHECK(told([] { st::removeUnder(st::clusterNode.spec, "c4"); }, "spotsCluster.c4. removed"), "settings' thread check: a record's entry removed");
+    CHECK(told([] { st::Batch batch; }, " a Batch made") && told([] { st::Batch batch; }, " a Batch ended"),
+          "settings' thread check: a Batch made and ended");
+    CHECK(told([] { st::read("mapGrid=0\n"); }, " the file read"), "settings' thread check: the file read");
+    st::setThreadCheck(nullptr);
+    gStoreReached.clear();
+    (void)st::mapGrid.get();
+    st::mapGrid.set(true);
+    CHECK(gStoreReached.empty(), "settings' thread check: none set, nothing told (%zu)", gStoreReached.size());
+    st::forgetAll();
+    st::setSaver(nullptr);
+}
+
+// docs/SETTINGS_KEYS.md is what the registry prints: its hand-written header, the marker line and a blank line, then the table
+// exactly. A declaration changed without the doc fails here.
+static void testSettingsDoc() {
+    std::string doc;
+    {
+        std::FILE *f = std::fopen(ADIFLINT_SOURCE_DIR "/docs/SETTINGS_KEYS.md", "rb");
+        char buf[65536];
+        size_t n;
+        while (f && (n = std::fread(buf, 1, sizeof buf, f)) > 0) doc.append(buf, n);
+        if (f) std::fclose(f);
+    }
+    const std::string marker = "<!-- Printed by adif_tests --settings-table below this line. -->\n\n";
+    size_t at = doc.find(marker);
+    std::string printed = at == std::string::npos ? std::string() : doc.substr(at + marker.size()), table = settingsTable();
+    size_t line = 1, i = 0;
+    while (i < printed.size() && i < table.size() && printed[i] == table[i]) line += printed[i++] == '\n';
+    std::string why = at == std::string::npos ? ": it has no marker line"
+                      : printed == table          ? ""
+                                                  : ": the table's line " + std::to_string(line) + " differs; print it again into the doc";
+    CHECK(at != std::string::npos && printed == table, "docs/SETTINGS_KEYS.md is the registry as adif_tests --settings-table prints it, below "
+          "its marker line%s", why.c_str());
+}
+
+// Every declaration's default and range as a user sees them: a change to one fails here, naming its key, so it is made on
+// purpose (and this list with it).
+static void testSettingsPinned() {
+    struct Pin {
+        const char *key, *suffix, *byDefault, *range;
+    };
+    static const Pin kPins[] = {
+        {"autoValidate", "", "on", ""},
+        {"colour", "", "on", ""},
+        {"autocomplete", "", "on", ""},
+        {"countCharacters", "", "off", ""},
+        {"checkAdx", "", "on", ""},
+        {"checkLogOnOpen", "", "off", ""},
+        {"recordPanel", "", "off", ""},
+        {"qsoCarryHidden", "", "on", ""},
+        {"qsoFields", "", "", "separator \",\""},
+        {"adifVersion", "", "", "|file|3.1.x"},
+        {"adifCheckWeekly", "", "on unless 0", ""},
+        {"adifCheckedAt", "", "0", ""},
+        {"adifUpdateNote", "", "", ""},
+        {"panelSort", "", "", ""},
+        {"qsoLookup", "", "", "off|country|qrz|hamqth"},
+        {"qsoProfile", "", "", ""},
+        {"spotClusterOnLog", "", "off", ""},
+        {"spotPotaOnLog", "", "off", ""},
+        {"spotClubsotaOnLog", "", "off", ""},
+        {"spotHrdlogOnLog", "", "off", ""},
+        {"spotOpenHamClockOnLog", "", "off", ""},
+        {"aidsOpportunities", "", "on unless 0", ""},
+        {"aidsScriptsMode", "", "", "|phone|cw|rtty|psk|js8"},
+        {"aidsDismissed", "", "", "separator \",\""},
+        {"aidsTextSize", "", "small", "small|medium|large"},
+        {"aidsLayout", "", "list", "list|cards|display"},
+        {"aidsFont", "", "system", "system|rounded|monospaced|serif"},
+        {"aidsColour", "", "plain", "plain|style|accent|green|amber|blue"},
+        {"aidsLevel", "", "", "off|minimal|standard|more"},
+        {"aidsTiming", "", "", "pauses|after|manual"},
+        {"aidsTopicsOff", "", "", "separator \",\""},
+        {"aidsHistory", "", "", "0|1|3|10"},
+        {"contactMapSpotInfo", "", "on unless 0", ""},
+        {"tableHidden", "", "", "separator \",\""},
+        {"tableLotw", "", "off", ""},
+        {"tableSort", "", "", ""},
+        {"spotsProgram", "", "", "POTA|WWFF|SPOTHOLE|CLUBSOTA"},
+        {"spotsSpotholeProgram", "", "", ""},
+        {"clockZones", "", "UTC,local", "separator \",\""},
+        {"clockLooks", "", "", ""},
+        {"consoleLayout", "", "", ""},
+        {"consoleLayoutPreset", "", "", ""},
+        {"consoleLayouts", "", "", ""},
+        {"consoleLayoutsAdjusted", "", "", ""},
+        {"consoleStyleLayout", "", "", ""},
+        {"stylesArrangePanels", "", "on unless 0", ""},
+        {"layoutPreset", "", "0", ""},
+        {"layoutItemsV3", "", "", "separator \",\""},
+        {"mapSidebar", "", "off", ""},
+        {"mapList", "", "off", ""},
+        {"mapSelected", "", "off", ""},
+        {"mapWorkflow", "", "0", "0...3"},
+        {"mapQuickView", "", "0", "-1...99"},
+        {"mapUserViews", "", "", ""},
+        {"mapWf", "", "", ""},
+        {"mapWf", "Saved", "off", ""},
+        {"mapOperatingStyle", "", "", "|social|chasing|contest|portable"},
+        {"mapStyle", "", "", ""},
+        {"mapColorBy", "", "0", "0...4"},
+        {"mapListKind", "", "0", "0...6"},
+        {"mapListFrom", "", "0", "0...2"},
+        {"mapListGrid", "", "", ""},
+        {"mapListUnits", "", "km", "mi|km"},
+        {"mapListPageSize", "", "0", ""},
+        {"mapListWithin", "", "0", ""},
+        {"mapListColumns", "", "", "separator \",\""},
+        {"mapListSort", "", "", ""},
+        {"mapListHeight", "", "", "0...600"},
+        {"mapSidebarWidth", "", "", "0...380"},
+        {"mapSelectedWidth", "", "", "0...480"},
+        {"mapSectionsClosed", "", "", "separator \",\""},
+        {"mapSectionsOpen", "", "", "separator \",\""},
+        {"mapSidebarOrder", "", "", "separator \",\""},
+        {"mapPanelOrder", "", "", "separator \",\""},
+        {"mapLayerGroupsClosed", "", "", "separator \",\""},
+        {"mapDetailsOpen", "", "off", ""},
+        {"mapRecentClosed", "", "off", ""},
+        {"mapBandsClosed", "", "off", ""},
+        {"mapAwardsClosed", "", "off", ""},
+        {"mapLegendHidden", "", "", "separator \",\""},
+        {"mapHomeView", "", "", "separator \",\""},
+        {"mapWatch", "", "", ""},
+        {"mapProjection", "", "0", "0...3"},
+        {"mapTerrain", "", "0", "0...2"},
+        {"mapTerrainStrength", "", "0", "0...1"},
+        {"mapHiddenPrograms", "", "", "separator \",\""},
+        {"mapHiddenProgramsSet", "", "", ""},
+        {"mapHiddenProgramsBefore", "", "", "separator \",\""},
+        {"mapSquares", "", "on", ""},
+        {"mapGrid", "", "on", ""},
+        {"mapLabels", "", "on", ""},
+        {"mapDxcc", "", "on", ""},
+        {"mapCountries", "", "off", ""},
+        {"mapCountryLabels", "", "on", ""},
+        {"mapShowStates", "", "off", ""},
+        {"mapUsStates", "", "off", ""},
+        {"mapStateLabels", "", "on", ""},
+        {"mapShowCounties", "", "off", ""},
+        {"mapCounties", "", "off", ""},
+        {"mapCountyLabels", "", "on", ""},
+        {"mapShowCq", "", "off", ""},
+        {"mapCqZones", "", "off", ""},
+        {"mapCqLabels", "", "on", ""},
+        {"mapShowItu", "", "off", ""},
+        {"mapItuZones", "", "off", ""},
+        {"mapItuLabels", "", "on", ""},
+        {"mapShowPota", "", "on", ""},
+        {"mapPota", "", "off", ""},
+        {"mapPotaLabels", "", "on", ""},
+        {"mapParks", "", "on", ""},
+        {"mapShowIota", "", "off", ""},
+        {"mapIota", "", "off", ""},
+        {"mapIotaLabels", "", "on", ""},
+        {"mapCities", "", "off", ""},
+        {"mapCityLabels", "", "on", ""},
+        {"mapShowSpots", "", "off", ""},
+        {"mapSpotLines", "", "off", ""},
+        {"mapSpotLabels", "", "on", ""},
+        {"mapShowNewQso", "", "on", ""},
+        {"mapContacts", "", "off", ""},
+        {"mapPaths", "", "off", ""},
+        {"mapMine", "", "on", ""},
+        {"mapGreyLine", "", "off", ""},
+        {"mapDayNight", "", "off", ""},
+        {"mapSolar", "", "off", ""},
+        {"mapAurora", "", "off", ""},
+        {"mapBeacons", "", "off", ""},
+        {"mapSpotHeat", "", "off", ""},
+        {"mapFilterContinents", "", "", "separator \",\""},
+        {"mapFilterDxcc", "", "", "separator \";\""},
+        {"mapFilterCq", "", "", "separator \",\""},
+        {"mapFilterItu", "", "", "separator \",\""},
+        {"mapFilterStates", "", "", "separator \",\""},
+        {"mapFilterCounties", "", "", "separator \";\""},
+        {"mapFilterRegions", "", "", "separator \",\""},
+        {"mapFilterPota", "", "", "separator \",\""},
+        {"mapFilterWithinKm", "", "", ""},
+        {"mapFilterRecords", "", "0", "0...3"},
+        {"mapFilterParks", "", "off", ""},
+        {"mapDateFrom", "", "", ""},
+        {"mapDateTo", "", "", ""},
+        {"mapSpotsAgeAt", "", "4", "0...9"},
+        {"mapSpotsHidden", "", "", "separator \",\""},
+        {"mapSpotsOnly", "", "off", ""},
+        {"mapSpotsOnlyCall", "", "", ""},
+        {"mapSpotsProgram", "", "", "|-|POTA|a program"},
+        {"mapSpotsDxOnly", "", "off", ""},
+        {"mapSpotsStations", "", "", "separator \",\""},
+        {"mapSpotsSpotters", "", "", "separator \",\""},
+        {"mapParkPlaces", "", "", "separator \",\""},
+        {"mapParkCounties", "", "", "separator \";\""},
+        {"mapPalette", "", "0", "0...4"},
+        {"mapMarkerSize", "", "1", "0...3"},
+        {"mapMarkerShape", "", "0", "0...2"},
+        {"mapContactMarker", "", "0", "0...2"},
+        {"mapSquareFill", "", "0", "0...2"},
+        {"mapAreaShade", "", "1", "0...2"},
+        {"mapHatch", "", "off", ""},
+        {"mapLineStyle", "", "0", "0...2"},
+        {"mapLineWidth", "", "1", "0...2"},
+        {"mapLineOpacity", "", "1", "0...2"},
+        {"mapArcs", "", "on", ""},
+        {"mapSpotterStyle", "", "2", "0...3"},
+        {"mapSpotLineStyle", "", "0", "0...2"},
+        {"mapSpotLabelMode", "", "on", ""},
+        {"mapSpotLabelFreq", "", "off", ""},
+        {"mapSpotLabelAge", "", "on", ""},
+        {"mapSpotLabelTime", "", "off", ""},
+        {"mapSpotLabelSnr", "", "on", ""},
+        {"mapSpotFade", "", "on", ""},
+        {"mapSpotRate", "", "off", ""},
+        {"mapSpotters", "", "0", "0...2"},
+        {"mapParkOutlines", "", "0", "0...1"},
+        {"mapSunTime", "", "0", "0...1"},
+        {"mapReference", "", "1", "0...2"},
+        {"mapLegend", "", "1", "0...4"},
+        {"mapLegendLayout", "", "0", "0...1"},
+        {"mapTextSize", "", "0", "0...1"},
+        {"mapFlags", "", "on", ""},
+        {"mapSpotlight", "", "off", ""},
+        {"mapRings", "", "off", ""},
+        {"mapStyleGroupsOpen", "", "", "Map Appearance's cards open"},
+        {"monitorAutoStart", "", "off", ""},
+        {"monitorRemote", "", "off", ""},
+        {"monitorTarget", "", "", ""},
+        {"monitorFileOffsets", "", "", "separator \"|\""},
+        {"monitorWsjtx", "", "on", ""},
+        {"monitorWsjtxPort", "", "0", ""},
+        {"monitorAdif", "", "on", ""},
+        {"monitorAdifPort", "", "0", ""},
+        {"monitorN1mm", "", "off", ""},
+        {"monitorN1mmPort", "", "0", ""},
+        {"monitorTcp", "", "off", ""},
+        {"monitorTcpPort", "", "0", ""},
+        {"monitorMaclogger", "", "off", ""},
+        {"monitorMacloggerPort", "", "0", ""},
+        {"monitorFiles", "", "", "separator \"|\""},
+        {"monitorMulticast", "", "", ""},
+        {"applications", "", "", "separator \",\""},
+        {"application.", "", "", ""},
+        {"applicationsMoved", "", "off", ""},
+        {"syncPipelines", "", "", "separator \",\""},
+        {"sync.", "", "", ""},
+        {"radioSource", "", "", "|rigctld|maclogger|n1mm"},
+        {"radioRigctld", "", "127.0.0.1:4532", ""},
+        {"radioFollow", "", "on unless 0", ""},
+        {"radioKind", "", "", "the removed radio connection"},
+        {"radioHost", "", "", "the removed radio connection"},
+        {"radioPort", "", "", "the removed radio connection"},
+        {"stationCall", "", "", ""},
+        {"stationGrid", "", "", ""},
+        {"logsFolder", "", "", ""},
+        {"profileDefault", "", "", ""},
+        {"activationActive", "", "off", ""},
+        {"activationProgram", "", "", ""},
+        {"activationRefs", "", "", "separator \",\""},
+        {"activationLog", "", "", ""},
+        {"activationFolder", "", "", ""},
+        {"trackerProgram", "", "", ""},
+        {"potaFolder", "", "", ""},
+        {"potaStation", "", "", ""},
+        {"contestActive", "", "off", ""},
+        {"contestStopped", "", "off", ""},
+        {"contestPreset", "", "", "FD|WFD|SERIAL|DEF"},
+        {"contestDef", "", "", ""},
+        {"contestId", "", "", ""},
+        {"contestParty", "", "", ""},
+        {"contestSent", "", "", ""},
+        {"tqslPath", "", "", ""},
+        {"eqslNickname", "", "", ""},
+        {"clublogCall", "", "", ""},
+        {"wavelogStation", "", "", ""},
+        {"tqslLocation", "", "", ""},
+        {"tqslCall", "", "", ""},
+        {"tqslLocation.", "", "", ""},
+        {"tqslCall.", "", "", ""},
+        {"lastDownloadQRZ", "", "", ""},
+        {"lastDownloadLoTW", "", "", ""},
+        {"lastDownloadEQSL", "", "", ""},
+        {"lastDownloadEqslInfo", "", "", ""},
+        {"lastDownloadDxqso", "", "", ""},
+        {"qrzcqLastUpload", "", "0", ""},
+        {"qrzRefusedUntil", "", "0", ""},
+        {"accounts", "", "", "separator \",\""},
+        {"lookupDefault", "", "", ""},
+        {"accountOn", "", "on unless 0", ""},
+        {"spotsSpothole", "", "on", ""},
+        {"spotsSpotholePrograms", "", "on", ""},
+        {"spotsSpotholeDx", "", "on", ""},
+        {"spotsClusterIds", "", "", "separator \",\""},
+        {"spotsCluster.", ".name", "", ""},
+        {"spotsCluster.", ".host", "", ""},
+        {"spotsCluster.", ".port", "0", ""},
+        {"spotsCluster.", ".login", "", ""},
+        {"spotsCluster.", ".commands", "", ""},
+        {"spotsCluster.", ".on", "on", ""},
+        {"spotsCluster.", ".noSkimmer", "off", ""},
+        {"spotsCluster.", ".post", "on", ""},
+        {"spotsCluster.", "", "", ""},
+        {"spotsCluster", "", "off", ""},
+        {"spotsClusterHost", "", "", ""},
+        {"spotsClusterPort", "", "", ""},
+        {"spotsClusterLogin", "", "", ""},
+        {"spotsClusterCommands", "", "", ""},
+        {"spotsClustersMoved", "", "off", ""},
+        {"spotsPsk", "", "on", ""},
+        {"spotsPskQuery", "", "0", "0...3"},
+        {"spotsPskCall", "", "", ""},
+        {"spotsPskArea", "", "", ""},
+        {"spotsPskEmail", "", "", ""},
+        {"spotsPskLast", "", "0", ""},
+        {"spotsClubsotaAdded", "", "off", ""},
+        {"spotsClubsota", "", "on", ""},
+        {"spotsClubsotaBoard", "", "off", ""},
+        {"spotsHrdlog", "", "on", ""},
+        {"spotsOrder", "", "", "separator \",\""},
+        {"dbRecordSpots", "", "off", ""},
+        {"dbKeepSpotDays", "", "30", "0...2147483647"},
+        {"dbAutoBackup", "", "off", ""},
+        {"dbLastBackup", "", "", ""},
+        {"dbLastBackupEpoch", "", "0", ""},
+        {"dbPath", "", "", ""},
+        {"countryRelease", "", "", ""},
+        {"outlinesLocation", "", "", ""},
+        {"parkOutlinesOn", "", "on unless 0", ""},
+        {"uiLanguage", "", "", ""},
+        {"nightMode", "", "off", ""},
+        {"offline", "", "off", ""},
+        {"slowNetwork", "", "off", ""},
+        {"shortcut.", "", "", ""},
+        {"firstRunDone", "", "off", ""},
+        {"windowContainment", "", "", "panels' content in their hosts, now always"},
+        {"settingsPage", "", "station", ""},
+        {"windowFrames", "", "", ""},
+        {"checkLogGroup", "", "on unless 0", ""},
+        {"awardsSite", "", "", ""},
+        {"awardsShow", "", "0", "0...2"},
+        {"labelSheet", "", "0", ""},
+        {"labelClosing", "", "", ""},
+        {"organizeDo", "", "", ""},
+        {"organizeSort", "", "", ""},
+        {"organizeFields", "", "", "separator \",\""},
+        {"summaryView", "", "text", "text|charts"},
+        {"enrichLast", "", "0", ""},
+        {"importLast", "", "0", ""},
+        {"exportLast", "", "0", ""},
+        {"uploadLast", "", "0", ""},
+        {"timeShiftZone", "", "", ""},
+    };
+    size_t pinned = 0;
+    for (const adif::settings::Spec *s : adif::settings::all()) {
+        const Pin *pin = nullptr;
+        for (const Pin &p : kPins)
+            if (std::string(p.key) == s->key && std::string(p.suffix) == s->suffix) pin = &p;
+        pinned += pin != nullptr;
+        CHECK(pin && settingsDefault(*s) == pin->byDefault && settingsRange(*s) == pin->range,
+              "settings: %s%s's default is \"%s\" (%s), pinned \"%s\" (%s)",
+              s->key, s->suffix, settingsDefault(*s).c_str(), settingsRange(*s).c_str(), pin ? pin->byDefault : "nothing", pin ? pin->range : "");
+    }
+    CHECK(pinned == std::size(kPins), "settings: %zu pins, %zu declarations", std::size(kPins), pinned);
+}
+
+// MARK: - Running the tests
+
 int main(int argc, char **argv) {
+    if (argc == 2 && std::string(argv[1]) == "--settings-table") return printSettingsTable();
     testStructure();
     testHeader();
     testTypes();
@@ -5668,10 +8240,12 @@ int main(int argc, char **argv) {
     testSpots();
     testUpload();
     testReviewFixes();
+    testRowFollowing();
     testGeo();
     if (argc > 2) {
         gCtyPath = argv[2];
         testCountry();
+        testContactPlace();
     } else {
         std::printf("note: cty.csv not given; skipping\n");
     }
@@ -5685,6 +8259,9 @@ int main(int argc, char **argv) {
     testIntegrations();
     testServices();
     testServiceAwards();
+    testApplications();
+    testDatabase();
+    testSyncEngine();
     testApps();
     testCapture();
     testCompareAndQsl();
@@ -5710,15 +8287,26 @@ int main(int argc, char **argv) {
     testHrdlogHamqth();
     testSolar();
     testProjections();
+    testViewport();
     testPalettes();
     testOperatingStyles();
     testOperatingAids();
+    testSuggesterTurns();
+    testAidsBlocks();
+    testScriptSteps();
+    testReference();
     testScripts();
     testLayouts();
+    testSettings();
+    testSettingsPinned();
+    testSettingsFollow();
+    testSettingsThreadCheck();
+    testSettingsDoc();
     for (int i = 1; i < argc; ++i)
         if (std::string(argv[i]).size() > 4 && std::string(argv[i]).substr(std::string(argv[i]).size() - 4) == ".bin") testDetail(argv[i]);
     if (argc > 1) testOfficialFile(argv[1]);
     else std::printf("note: official test file not given; skipping\n");
+    testSpecUpdate();  // last: it adds a version to the tables
     std::printf("%d/%d checks passed\n", gChecks - gFailures, gChecks);
     return gFailures ? 1 : 0;
 }

@@ -4,9 +4,9 @@
 from https://www.country-files.com/bigcty/download/2026/bigcty-20260915.zip
 (downloaded 2026-10-07). It is MIT-licensed; the notice is in `cty-copyright.txt`.
 
-The plugin installs this copy next to `ADIFLint.dylib`. **Settings → Country Data →
-Update** downloads the newest release into the plugin config folder, and that copy
-is used from then on.
+The plugin installs this copy next to `ADIFLint.dylib`. **Settings → Reference Data →
+Country data → Update** downloads the newest release into the plugin config folder, and that
+copy is used from then on.
 
 # Map overlays
 
@@ -18,14 +18,16 @@ repository does not say where the lines were drawn from, so treat them as approx
 lines across the sea are not exact in any source, and sources disagree in places.
 
 **US states** and **Countries** come from Natural Earth's
-`ne_50m_admin_1_states_provinces.geojson` and `ne_50m_admin_0_countries.geojson` (public
-domain), from https://github.com/nvkelso/natural-earth-vector commit ca96624 (downloaded
-2026-10-10).
+`ne_50m_admin_1_states_provinces_lakes.geojson` and `ne_50m_admin_0_countries.geojson` (public
+domain), from https://github.com/nvkelso/natural-earth-vector commit ca96624 (states downloaded
+2026-11-08, countries 2026-10-10). The `_lakes` file has the large lakes cut out, so each state
+is its land only: Illinois ends at Lake Michigan's shore, not at its line with Michigan in the
+water.
 
 **US counties** and the **map subunits** the DXCC layer shades (England apart from Scotland,
-Alaska apart from the lower 48) come from Natural Earth's `ne_10m_admin_2_counties.geojson`
-and `ne_50m_admin_0_map_subunits.geojson` (public domain), same commit ca96624 (downloaded
-2026-10-13).
+Alaska apart from the lower 48) come from Natural Earth's `ne_10m_admin_2_counties_lakes.geojson`
+(land only, as the states; downloaded 2026-11-08) and `ne_50m_admin_0_map_subunits.geojson`
+(public domain), same commit ca96624 (subunits downloaded 2026-10-13).
 
 `tools/gen_map_overlays.py` turns the six files into `src/core/adif_overlays_data.cpp`.
 
@@ -41,12 +43,18 @@ the plugin installs it next to `ADIFLint.dylib`.
 
 # Terrain
 
-`relief.jpg`, the Map's **Terrain** (Style Options), is Natural Earth's 1:50m Shaded Relief
+`relief.jpg`, the Map's **Terrain** (a box in its sidebar), is Natural Earth's 1:50m Shaded Relief
 Basic (`SR_50M.tif`, 10,800 x 5,400 8-bit grey, plate carrée, public domain; VERSION 2.0.0),
 from https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip (11,380,369 bytes, SHA-256
 ff810f5f2747463fd8ffa612b23e5f5e5d593a345218976872b6749610976ab7; downloaded 2026-10-24).
 `tools/gen_relief.py` scales it to 8,192 x 4,096 and maps its flat grey (206, measured: the sea
 and flat land) to 128; the plugin installs it next to `ADIFLint.dylib`.
+
+# Toolbar icons
+
+`toolbar/` holds the icons Nextpad++ shows in its toolbar for the plugin's commands, light and
+dark. They are original line art, drawn by `tools/make-toolbar-icons.m` for this plugin; nothing
+in them is copied.
 
 # Country flags
 
@@ -63,9 +71,9 @@ The Map's space weather and aurora come from NOAA's Space Weather Prediction Cen
 `products/summary/10cm-flux.json`, `products/noaa-planetary-k-index.json`,
 `text/daily-geomagnetic-indices.txt`, `json/goes/primary/xrays-6-hour.json`,
 `products/noaa-scales.json` and `json/ovation_aurora_latest.json`, in the formats served since
-SWPC's change of 31 March 2026 (SCN 26-21; read 2026-10-24). Only when you turn them on, every
-15 minutes at most. `tests/fixtures/lookup/swpc/` holds files in their layout for the tests;
-the values in them are examples and the aurora ring is made up.
+SWPC's change of 31 March 2026 (SCN 26-21; read 2026-10-24). Only while the Map is open with
+them turned on, every 15 minutes at most. `tests/fixtures/lookup/swpc/` holds files in their
+layout for the tests; the values in them are examples and the aurora ring is made up.
 
 # NCDXF beacons
 
@@ -78,33 +86,35 @@ read its status file on each user's behalf.
 
 POTA's park list (`all_parks_ext.csv`, about 9.5 MB, rebuilt daily) has no published terms of
 use (docs.pota.app and parksontheair.com, read 2026-10-14), so it is not in this repository or
-in a release: **Settings → POTA Parks → Download** fetches it from https://pota.app into the
-plugin config folder, on the user's request, as other loggers (Ham2K PoLo, Wavelog) fetch it at
-run time. `tests/fixtures/lookup/pota/all_parks_ext.csv` is made-up test data in its layout.
+in a release: **Settings → Reference Data → POTA parks → Download** fetches it from
+https://pota.app into the plugin config folder, on the user's request, as other loggers (Ham2K
+PoLo, Wavelog) fetch it at run time. `tests/fixtures/lookup/pota/all_parks_ext.csv` is made-up
+test data in its layout.
 
-IOTA's group list (`groups.json`) is © RSGB and IOTA Ltd, who allow downloading it for
-personal non-commercial use (iota-world.org, read 2026-10-13). It is not in this repository
-or in a release: **Settings → IOTA Groups → Download** fetches it into the plugin config
-folder, on the user's request. `tests/fixtures/lookup/iota/groups.json` is made-up test data
-in the same layout.
+IOTA's group list (`groups.json`) is © RSGB and IOTA Ltd, who allow downloading it for personal
+non-commercial use (iota-world.org, read 2026-10-13). It is not in this repository or in a
+release: **Settings → Reference Data → IOTA groups → Download** fetches it into the plugin
+config folder, on the user's request. `tests/fixtures/lookup/iota/groups.json` is made-up test
+data in the same layout.
 
 ## Map Detail (not included)
 
-The streets and buildings of **Settings → Map Detail** are OpenStreetMap data, © OpenStreetMap
-contributors under the Open Database License (https://www.openstreetmap.org/copyright), in
-Protomaps' basemap (v4, https://docs.protomaps.com/basemaps/layers; its code is BSD and its
-map styles CC0). Nothing of it is in the repository or a release: the plugin cuts the
-regions the user chooses out of Protomaps' daily planet build (https://build.protomaps.com,
-listed in https://build-metadata.protomaps.dev/builds.json, read 2026-10-18) by HTTP byte
-ranges and keeps them in the plugin config folder. Protomaps' download page discourages
-hotlinking its builds (docs.protomaps.com/basemaps/downloads, read 2026-10-18), so the Map
-reads only the downloaded files, never the build, while it draws. The tests use a made-up
-stand-in (`tests/fixtures/lookup/mapdetail`, made by `tools/pmtiles_dev.cpp fixture`).
+The streets and buildings of **Settings → Reference Data → Map detail** are OpenStreetMap data,
+© OpenStreetMap contributors under the Open Database License
+(https://www.openstreetmap.org/copyright), in Protomaps' basemap (v4,
+https://docs.protomaps.com/basemaps/layers; its code is BSD and its map styles CC0). Nothing of
+it is in the repository or a release: the plugin cuts the regions the user chooses out of
+Protomaps' daily planet build (https://build.protomaps.com, listed in
+https://build-metadata.protomaps.dev/builds.json, read 2026-10-18) by HTTP byte ranges and keeps
+them in the plugin config folder. Protomaps' download page discourages hotlinking its builds
+(docs.protomaps.com/basemaps/downloads, read 2026-10-18), so the Map reads only the downloaded
+files, never the build, while it draws. The tests use a made-up stand-in
+(`tests/fixtures/lookup/mapdetail`, made by `tools/pmtiles_dev.cpp fixture`).
 
 ## Park outlines (not included)
 
-The outlines of **Settings → POTA Parks → Park Outlines** are downloaded by the user, for one
-POTA location at a time, into the plugin config folder's `parks` folder; nothing of them is in
+The outlines of **Settings → Reference Data → Park outlines** are downloaded by the user, for
+one POTA location at a time, into the plugin config folder's `parks` folder; nothing of them is in
 the repository or a release, and the tests use made-up stand-ins written by the harness.
 
 - **OpenStreetMap** areas tagged `communication:amateur_radio:pota` (9,666 on taginfo,

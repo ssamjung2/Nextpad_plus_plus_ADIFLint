@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A small JSON reader: see adif_json.h. Its parts: a value's members, and the reader (strings, numbers without the C
+// library's locale, arrays packed where they can be).
 #include "adif_json.h"
 
 #include <cmath>

@@ -1,0 +1,125 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Log Table's state, and the functions its two files share: LogTable.mm (the panel, its table filled from the active log) and
+// LogTableEditing.mm (its editing, as in a spreadsheet). The panel's interface is LogTable.h.
+#pragma once
+
+#import "UI/ToolPane.h"
+#import "Foundation/PluginHost.h"
+#import "Windowing/PanelHost.h"
+#include "adif_tools.h"
+
+#include <set>
+#include <string>
+#include <vector>
+
+namespace logtable::internal {
+
+/// What a row action acts on, taken when it is chosen: the rows and the active column's field, by name.
+struct Chosen {
+    std::vector<NSInteger> rows;  ///< model rows of the table's records, in the order shown
+    std::string field;            ///< the active column's field, or "" ("#", or no column active)
+};
+
+/// What the rows' menu acts on, taken as it opens. A write elsewhere may make the table's rows and columns again while it is open;
+/// its rows follow their records through each refresh until it closes, and its fields are kept by name.
+struct RowMenu {
+    bool open = false;    ///< taken, and not yet acted on
+    bool closed = false;  ///< closed (AppKit may say so before it sends the item's action): a refresh forgets it
+    Chosen chosen;        ///< the selection and the active column's field as it opened
+    std::string clicked;  ///< the field of the column right-clicked (Remove FIELD), or ""
+};
+
+/// The Log Table's views, the log as it last showed it, and its menus.
+struct Table {
+    ADIFToolPane *w = nil;                        ///< the panel's content: its search row, table, buttons and status line
+    ADIFPanelHost *host = nil;                    ///< w in a panel host, shown through it (in its window or a console frame)
+    NSSearchField *search = nil;                  ///< the filter
+    NSTextField *count = nil;                     ///< the records, or those shown of them while filtered
+    intptr_t buffer = 0;                          ///< the Nextpad++ buffer of the log shown
+    adifhost::Version shown;                      ///< the log as the table last showed it: a change it wrote and showed isn't shown again
+    std::vector<adif::Record> recs;               ///< per model row
+    std::vector<std::string> columns;             ///< the fields shown, after "#"
+    std::vector<std::string> all;                 ///< every field the log uses, and those added with Add Field
+    std::vector<size_t> starts;                   ///< each model row's record start in the text
+    std::vector<std::vector<std::string>> cells;  ///< the rows as shown (dates and times readable)
+    std::vector<std::string> extra;               ///< columns added with Add Field, before any record has the field
+    NSMenu *menu = nil;                           ///< the headings' menu: show or hide columns, add or remove a field
+    NSMenuItem *removeItem = nil;                 ///< "Remove FIELD from Every Record" in it
+    std::string menuField;                        ///< the field the headings' menu opened over (by name: the columns may be made again)
+    NSMenuItem *rowRemoveItem = nil;              ///< "Remove FIELD from Every Record" in the rows' menu
+    RowMenu rowMenu;                              ///< what the rows' menu took as it opened
+    NSView *addRow = nil;                         ///< the Add Field row: the name to add, Add Column and Cancel
+    NSComboBox *addName = nil;                    ///< the field's name in it, typed or chosen
+    bool lotwShown = false;                       ///< the LoTW column (each call's last LoTW upload) shows, after the fields
+};
+/// The Log Table's state (LogTable.mm).
+extern Table table;
+
+// In LogTable.mm.
+
+/// The columns hidden (tableHidden, a comma-separated list of fields).
+std::set<std::string> tableHidden();
+/// Whether the panel shows, through its host: in its own window or in a console frame; false before it is first made.
+bool tableVisible();
+/// Shows the active log in the table again: its records, the columns not hidden (and the LoTW column when wanted), the headings'
+/// menu and the status line; the sort kept (tableSort) when the columns are made again. The rows the rows' menu took follow their
+/// records (tableRowMenuFollows).
+void tableRefresh();
+
+// In LogTableEditing.mm. An action on rows finds their records in the log as it is now (the table follows the log a moment after
+// it changes) and writes nothing when one went or can't be told from another: the status line says so, and VoiceOver.
+
+/// The field of a table column (0 is "#"), or "".
+std::string tableField(NSInteger column);
+/// The Remove item's title, naming the field when there is one.
+NSString *tableRemoveTitle(const std::string &field);
+/// The selection and the active column as they are (for the keys).
+Chosen tableChosen();
+/// What the rows' menu took as it opened, then forgotten; the selection as it is when the menu didn't open.
+Chosen tableMenuChosen();
+/// The rows' menu opens over `column`: the table has chosen the row clicked and made the column clicked active. Takes them, with
+/// the field of the column clicked for Remove, named in its title.
+void tableRowMenuOpens(NSInteger column);
+/// The table's records are about to become `now`: the rows the open menu took follow their records there (adif::recordsFollowed),
+/// -1 for one that went or can't be told from another, or for every one when `now` is another log's (`sameLog` false). A closed
+/// menu is forgotten.
+void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog);
+/// A value edited in the table (its onEditCell): written with its length (an empty value removes the field), as one undo step; an
+/// uploaded QSO becomes M (modified since upload). Only into the record edited: when it went while the value was typed, or can't
+/// be told from another, nothing is written, the status line says so, and it returns -1. Returns the record's row once written
+/// (the table then shows the log as it is), and `row` when nothing is written for another reason: the "#" column, or a write
+/// refused (the status line says why).
+NSInteger tableEdit(NSInteger row, size_t column, NSString *text);
+/// Copies the selected rows' cells, in the columns' order shown, with a heading row of field names, as tab-separated text: for
+/// Numbers or Excel, or this table.
+void tableCopy();
+/// Pastes tab-separated text (or one cell per line): by field name when its first row names fields, else column by column from the
+/// active cell; from the first selected row down (from the end when none is), rows past the end of the log as new QSOs; one undo
+/// step.
+void tablePaste(NSString *pasted);
+/// The first chosen row's value of the chosen field, as the log has it, into the other chosen rows (one undo step).
+void tableFillDown(const Chosen &chosen);
+/// Removes the chosen field from the chosen rows' records (one undo step).
+void tableClearCells(const Chosen &chosen);
+/// Deletes the chosen rows' records (one undo step).
+void tableDeleteRows(const Chosen &chosen);
+/// New File…: a new log (its header only), saved where the user chooses and opened in Nextpad++; the table then shows it, as it
+/// shows whichever log is active.
+void tableNewFile();
+/// Open File…: a log already made, chosen and opened in Nextpad++.
+void tableOpenFile();
+/// A new QSO at the end: today's UTC date and time and the station's fields from the last record (as New QSO carries them over);
+/// then its CALL cell is edited.
+void tableAddRow();
+/// Shows the Add Field row, listing the fields the table doesn't show, with the keyboard in it.
+void tableShowAddField();
+/// Adds the column the Add Field row names (an ADIF QSO field, an APP_ field, or a field the log uses), shown before any record
+/// has it.
+void tableAddField();
+/// Removes `field` from every record that has it in the log as it is now (one undo step); when none has it, the status line says
+/// so.
+void tableRemoveField(const std::string &field);
+
+}  // namespace logtable::internal

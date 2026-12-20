@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Aids' logic: see adif_aids.h. Its parts: the categories and their words, the levels, timings and styles, the
+// library of prompts (each practice from the source it names), choosing the suggestions and their turns, Portable's cues, and
+// the panel's blocks.
 #include "adif_aids.h"
 
 #include "adif_i18n.h"
@@ -6,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <numeric>
 
 namespace adif::aids {
 namespace {
@@ -70,10 +77,7 @@ std::string_view levelId(Level l) {
     }
     return "more";
 }
-size_t shown(Level l, styles::OperatingStyle s) {
-    size_t n = l == Level::Off ? 0 : l == Level::Minimal ? 1 : l == Level::Standard ? 2 : 3;
-    return s != styles::OperatingStyle::Social && n > 1 ? n - 1 : n;
-}
+size_t shown(Level l) { return l == Level::Off ? 0 : l == Level::Minimal ? 1 : l == Level::Standard ? 2 : 3; }
 
 unsigned styleBit(styles::OperatingStyle s) {
     switch (s) {
@@ -125,8 +129,9 @@ const std::vector<Prompt> &library() {
          N_("Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)"), "",
          false, 0, N_("47 CFR §97.119(a); IARU Ethics and Operating Procedures, 4th edition, §12.4")},
         {"phonetics", Category::Practice, kSocial | kPortable | kChasing | kContest,
-         N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie...), above all when signals are weak"), "", false,
-         scripts::modeBit(scripts::ModeGroup::Phone), N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
+         N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie…), above all when signals are weak"), "", false,
+         scripts::modeBit(scripts::ModeGroup::Phone),
+         N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
         {"friendly", Category::Practice, kSocial, N_("Operate slowly and patiently when asked, and help newcomers along"), "", false, 0,
          N_("The Amateur's Code (ARRL): Friendly")},
         {"pota-brief", Category::Practice, kPortable, N_("Busy? Keep exchanges short: calls, a real report and your state"), "", false, 0,
@@ -136,14 +141,15 @@ const std::vector<Prompt> &library() {
         {"dx-listen", Category::Practice, kChasing,
          N_("Listen, and listen again, before calling: call only if you copy the DX well, and be sure of its call, not only the cluster's word"), "",
          false, 0, N_("The DX Code of Conduct, points 1 to 3")},
-        {"dx-wait", Category::Practice, kChasing, N_("Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"),
-         "", false, 0, N_("The DX Code of Conduct, points 4 and 5")},
+        {"dx-wait", Category::Practice, kChasing,
+         N_("Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"), "", false, 0,
+         N_("The DX Code of Conduct, points 4 and 5")},
         {"dx-full-call", Category::Practice, kChasing, N_("Send your full call, then listen a while: don't call continuously"), "", false, 0,
          N_("The DX Code of Conduct, points 6 and 7")},
-        {"dx-not-you", Category::Practice, kChasing, N_("Don't call when the DX calls or asks for another call, or another area than yours"), "", false, 0,
-         N_("The DX Code of Conduct, points 8 to 10")},
-        {"dx-once", Category::Practice, kChasing, N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "", false, 0,
-         N_("The DX Code of Conduct, point 11")},
+        {"dx-not-you", Category::Practice, kChasing, N_("Don't call when the DX calls or asks for another call, or another area than yours"), "",
+         false, 0, N_("The DX Code of Conduct, points 8 to 10")},
+        {"dx-once", Category::Practice, kChasing, N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "",
+         false, 0, N_("The DX Code of Conduct, point 11")},
         {"contest-exchange", Category::Practice, kContest, N_("Send only the exchange the contest asks for"), "", false, 0,
          N_("IARU Ethics and Operating Procedures, 4th edition, §16.6; ARRL's HF Contesting Guidelines")},
         {"contest-call", Category::Practice, kContest, N_("Running? Give your call in every contact, and close with a short TU"), "", false, 0,
@@ -169,15 +175,24 @@ bool mentioned(Category c, std::string_view notes, std::string_view noteWords) {
     return !mine.empty() && text.find(mine) != std::string::npos;
 }
 
-std::vector<Suggestion> suggest(const Context &c) {
+namespace {
+
+std::vector<size_t> libraryOrder() {
+    std::vector<size_t> order(library().size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    return order;
+}
+
+}  // namespace
+
+std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order) {
     std::vector<Suggestion> out;
-    size_t n = shown(c.level, c.style);
-    if (!n) return out;
-    unsigned style = styleBit(c.style);
-    bool before = c.call.empty();  // no contact yet
-    std::vector<Suggestion> eligible;
+    const size_t n = shown(c.level);
+    const unsigned style = styleBit(c.style);
+    const bool before = c.call.empty();  // no contact yet
     const std::vector<Prompt> &all = library();
-    for (size_t i = 0; i < all.size(); ++i) {
+    for (size_t i : order.empty() ? libraryOrder() : order) {
+        if (out.size() >= n) break;
         const Prompt &p = all[i];
         if (!(p.styles & style) || p.before != before || c.dismissed.count(p.id) || c.off.count(std::string(categoryId(p.category)))) continue;
         if (p.modes && c.modes && !(p.modes & c.modes)) continue;
@@ -197,15 +212,59 @@ std::vector<Suggestion> suggest(const Context &c) {
                 why = trp("Not in your notes from {n} earlier QSO with {call}", "Not in your notes from {n} earlier QSOs with {call}",
                           (long long)c.earlier, {{"call", c.call}});
         }
-        eligible.push_back({&p, why});
+        out.push_back({&p, why});
     }
-    for (size_t k = 0; k < std::min(n, eligible.size()); ++k) out.push_back(eligible[(c.skip + k) % eligible.size()]);
     return out;
+}
+
+bool allDismissed(const Context &c) {
+    if (c.dismissed.empty() || !suggest(c).empty()) return false;
+    Context back = c;
+    back.dismissed.clear();
+    return !suggest(back).empty();
+}
+
+Suggester::Suggester() : order_(libraryOrder()) {}
+
+void Suggester::toTheBack(size_t prompt) {
+    auto at = std::find(order_.begin(), order_.end(), prompt);
+    if (at != order_.end()) std::rotate(at, at + 1, order_.end());
+}
+
+void Suggester::skip(const Prompt &p) {
+    toTheBack((size_t)(&p - library().data()));
+    stale_ = true;
+}
+
+bool sameContact(std::string_view a, std::string_view b) {
+    const size_t common = std::min(a.size(), b.size());  // one call typed further is the other's start
+    return a.empty() == b.empty() && a.substr(0, common) == b.substr(0, common);
+}
+
+const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing, Moment moment, bool seen) {
+    const bool pause = moment != Moment::None, logged = moment == Moment::Logged;
+    const bool another = !sameContact(contact_, c.call);
+    const bool moveOn = timing == Timing::Pauses ? logged || another : timing == Timing::AfterQso && logged;
+    if (moveOn) {
+        for (size_t prompt : seen_) toTheBack(prompt);
+        seen_.clear();
+    }
+    if (!seen || stale_ || moveOn || another || c.style != style_ || (pause && timing == Timing::Pauses)) {
+        shown_ = suggest(c, order_);
+        stale_ = false, style_ = c.style;
+    }
+    contact_ = c.call;
+    if (seen)
+        for (const Suggestion &s : shown_) {
+            const size_t prompt = (size_t)(s.prompt - library().data());
+            if (std::find(seen_.begin(), seen_.end(), prompt) == seen_.end()) seen_.push_back(prompt);
+        }
+    return shown_;
 }
 
 std::vector<Cue> portableCues(const PortableState &s) {
     std::vector<Cue> out;
-    if (!s.activation.empty()) out.push_back({Cue::Activation, s.activation, 0});
+    for (const PortableState::Count &c : s.activation) out.push_back({Cue::Activation, c.text, 0, c.qsos, c.needed});
     if (s.callEntered) {
         if (s.missing.empty()) out.push_back({Cue::Ready, tr("Ready to log"), 0});
         else {
@@ -237,6 +296,68 @@ std::vector<Cue> portableCues(const PortableState &s) {
     if (s.offline) out.push_back({Cue::Offline, tr("Offline Mode: nothing is fetched or sent; you can keep operating"), 0});
     if (s.spots) out.push_back({Cue::Spots, tr("Spots every 5 minutes; the DX cluster and live feeds stay off to save power and data"), 0});
     return out;
+}
+
+// MARK: - The panel's blocks
+
+std::string_view blockId(Block b) {
+    switch (b) {
+        case Block::Now: return "now";
+        case Block::SendNext: return "send";
+        case Block::Before: return "before";
+        case Block::YouMight: return "might";
+        case Block::Reference: break;
+    }
+    return "reference";
+}
+
+const char *blockTitle(Block b) {
+    switch (b) {
+        case Block::Now: return N_("Now");
+        case Block::SendNext: return N_("Send next");
+        case Block::Before: return N_("Before");
+        case Block::YouMight: return N_("You might");
+        case Block::Reference: break;
+    }
+    return N_("Reference");
+}
+
+Height heightOf(double points) { return points < kMiddleFrom ? Height::Short : points > kMiddleTo ? Height::Tall : Height::Middle; }
+
+const Placed *Plan::find(Block b) const {
+    for (const Placed &p : blocks)
+        if (p.block == b) return &p;
+    return nullptr;
+}
+bool Plan::has(Block b) const { return find(b) != nullptr; }
+
+Plan plan(const Known &k) {
+    const bool social = k.style == styles::OperatingStyle::Social, tall = k.height == Height::Tall, small = k.height == Height::Short;
+    const Size size = small ? Size::OneLine : tall ? Size::Full : Size::Brief;
+    Plan out;
+    auto before = [&] {
+        if (!k.contact || !k.history || (small && !social)) return;
+        // As many as the menu says (one, three or "The Last Ten"), and no more than there are.
+        const size_t listed = tall ? std::min(k.history, k.earlier) : 0;
+        out.blocks.push_back({Block::Before, tall ? Size::Full : Size::OneLine, listed});
+    };
+    if (social) before();
+    else if (k.facts) out.blocks.push_back({Block::Now, size, small ? 1 : k.facts});
+    const size_t steps = small ? 1 : tall ? k.steps : 2;
+    if (k.steps || k.noScripts) out.blocks.push_back({Block::SendNext, size, std::min(steps, k.steps)});
+    if (!social) before();
+    if (tall && (k.suggestions || k.allDismissed)) out.blocks.push_back({Block::YouMight, size, k.suggestions});
+    if (!tall) out.waiting = k.suggestions;
+    if (!small && (!k.contact || (tall && k.reference))) out.blocks.push_back({Block::Reference, size, 0});
+    return out;
+}
+
+std::vector<size_t> factOrder(styles::OperatingStyle style, const std::vector<int> &severities) {
+    std::vector<size_t> order(severities.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    auto weight = [&](size_t i) { return severities[i] == 2 ? 2 : severities[i] == 1 && style == styles::OperatingStyle::Chasing ? 1 : 0; };
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return weight(a) > weight(b); });
+    return order;
 }
 
 }  // namespace adif::aids

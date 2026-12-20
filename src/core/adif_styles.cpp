@@ -1,12 +1,21 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Operating Styles: see adif_styles.h. Its parts: the styles (their defaults from the settings registry), their keys, saved
+// state and the operator's own defaults, and the transitions.
 #include "adif_styles.h"
 
 #include "adif_i18n.h"
+#include "adif_settings.h"
 
 #include <algorithm>
 #include <array>
 #include <set>
 
 namespace adif::styles {
+
+// MARK: - The styles
+
 namespace {
 
 struct Style {
@@ -22,26 +31,17 @@ const std::array<Style, kStyleCount> kStyles = {{
 
 const Style &find(OperatingStyle s) { return kStyles[(size_t)s]; }
 
-// The Map's workflows (mapWorkflow): 0 History, 1 Live, 2 DX Chase, 3 POTA. Quick Views
-// (mapQuickView): History's 10 is Contacts; Live's 0 is All spots, 1 Needed on its band.
-// Palettes (mapPalette): 0 Standard, 2 High contrast. See docs/OPERATING_STYLES_PLAN.md,
-// "Stage 0 definition".
-const Settings kSocial = {
-    {"mapWorkflow", "0"}, {"mapQuickView", "10"}, {"mapShowSpots", "0"}, {"mapPalette", "0"},
-};
-const Settings kChasing = {
-    {"mapWorkflow", "2"}, {"mapQuickView", "1"}, {"mapGreyLine", "1"}, {"mapPalette", "0"},
-};
-// Nothing moves by itself: the beacons, which take turns every 10 seconds, off.
-const Settings kContest = {
-    {"mapWorkflow", "1"}, {"mapQuickView", "0"}, {"mapShowSpots", "1"}, {"mapSpotLabels", "1"}, {"mapShowCq", "1"},
-    {"mapCqZones", "1"},  {"mapDxcc", "0"},      {"mapBeacons", "0"},   {"mapPalette", "2"},
-};
-// No feed starts by itself: no spots, solar data or aurora; and no grid over the contacts.
-const Settings kPortable = {
-    {"mapWorkflow", "0"}, {"mapQuickView", "10"}, {"mapShowSpots", "0"}, {"mapGreyLine", "0"}, {"mapDayNight", "0"}, {"mapSolar", "0"},
-    {"mapAurora", "0"},   {"mapGrid", "0"},       {"mapPalette", "2"},   {"mapTextSize", "1"}, {"mapRings", "1"},
-};
+// Each style's defaults, as the settings registry declares them (adif_settings.h, kSocialDefaults ...).
+template <size_t N>
+Settings from(const settings::Preset (&presets)[N]) {
+    Settings out;
+    for (const settings::Preset &p : presets) out[p.setting->key] = p.value;
+    return out;
+}
+const Settings kSocial = from(settings::kSocialDefaults);
+const Settings kChasing = from(settings::kChasingDefaults);
+const Settings kContest = from(settings::kContestDefaults);
+const Settings kPortable = from(settings::kPortableDefaults);
 
 }  // namespace
 
@@ -55,6 +55,8 @@ std::optional<OperatingStyle> parse(std::string_view id) {
 
 const char *title(OperatingStyle s) { return find(s).title; }
 
+// MARK: - Keys, saved state and the operator's own defaults
+
 const Settings &defaults(OperatingStyle s) {
     switch (s) {
         case OperatingStyle::Social: return kSocial;
@@ -65,14 +67,13 @@ const Settings &defaults(OperatingStyle s) {
     return kPortable;
 }
 
-std::vector<std::string> ownedKeys(const std::vector<std::string> &workflowKeys) {
-    std::set<std::string> keys(workflowKeys.begin(), workflowKeys.end());
-    for (const Style &s : kStyles)
-        for (const auto &kv : defaults(s.style)) keys.insert(kv.first);
+std::vector<std::string> ownedKeys() {
+    std::set<std::string> keys;
+    for (const settings::Spec *s : settings::inGroup(settings::kKeptByWorkflow | settings::kKeptByStyle)) keys.insert(s->key);
     return {keys.begin(), keys.end()};
 }
 
-std::string savedKey(OperatingStyle s, std::string_view key) { return std::string("mapStyle") + find(s).savedId + std::string(key); }
+std::string savedKey(OperatingStyle s, std::string_view key) { return settings::mapStyle.key() + std::string(find(s).savedId) + std::string(key); }
 
 bool hasSaved(OperatingStyle s, const Getter &get) { return get(savedKey(s, "Saved")) == "1"; }
 
@@ -106,6 +107,8 @@ Settings startingPoint(OperatingStyle s, const std::vector<std::string> &owned, 
     for (const std::string &k : owned) out[k] = get(mineKey(s, k));
     return out;
 }
+
+// MARK: - Transitions
 
 Settings target(OperatingStyle s, const std::vector<std::string> &owned, const Getter &get) {
     if (!hasSaved(s, get)) return startingPoint(s, owned, get);

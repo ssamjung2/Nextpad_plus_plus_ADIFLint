@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The online services' requests and replies: see adif_services.h, which names each fact's source. Its parts: ClubsOTA,
+// eQSL.info, DxQSO, QRZCQ, Club Log, the awards (ClubsOTA's and eQSL.info's, POTA's, QRZ.com's, LoTW's DXCC credits), the
+// badges and the awards' order, Wavelog and OpenHamClock.
 #include "adif_services.h"
 
 #include "adif_json.h"
@@ -7,8 +13,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <map>
+#include <set>
 
 namespace adif::services {
 namespace {
@@ -37,7 +46,14 @@ std::string trim(std::string_view s) {
     return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
 }
 
+std::string upper(std::string s) {
+    for (char &c : s) c = (char)std::toupper((unsigned char)c);
+    return s;
+}
+
 }  // namespace
+
+// MARK: - ClubsOTA
 
 ClubsotaReply parseClubsotaReply(std::string_view body) {
     ClubsotaReply r;
@@ -102,6 +118,8 @@ std::string clubsotaSpotJson(std::string_view activator, std::string_view park, 
     return out + "}";
 }
 
+// MARK: - eQSL.info
+
 EqslInfoReply parseEqslInfoReply(std::string_view body) {
     EqslInfoReply r;
     json::Value root;
@@ -132,6 +150,8 @@ EqslInfoReply parseEqslInfoReply(std::string_view body) {
     }
     return r;
 }
+
+// MARK: - DxQSO
 
 DxqsoReply parseDxqsoReply(std::string_view body, long status) {
     DxqsoReply r;
@@ -190,6 +210,8 @@ std::string dxqsoPageRecords(std::string_view page, bool first) {
     return std::string(page.substr(eoh + 5));
 }
 
+// MARK: - QRZCQ
+
 std::string qrzcqLogUploadJson(std::string_view call, std::string_view key, std::string_view adif) {
     return "{\"auth\":{\"call\":" + jsonQuote(trim(call)) + ",\"key\":" + jsonQuote(trim(key)) + "},\"data\":{\"adif\":" + jsonQuote(adif) +
            "}}";
@@ -211,7 +233,61 @@ QrzcqReply parseQrzcqReply(std::string_view body) {
     return r;
 }
 
-// ── Awards ──
+// MARK: - Club Log
+
+std::string clublogBatchJson(const std::vector<ClubLogQso> &qsos) {
+    std::string out = "{\"qsos\":[";
+    for (size_t i = 0; i < qsos.size(); ++i)
+        out += (i ? "," : "") + std::string("{\"call\":") + jsonQuote(qsos[i].call) + ",\"adif\":" + jsonQuote(qsos[i].adif) + "}";
+    return out + "]}";
+}
+
+namespace {
+ClubLogResult clublogResult(const json::Value &o) {
+    ClubLogResult r;
+    r.status = o.str("status");
+    for (char &c : r.status) c = (char)std::tolower((unsigned char)c);
+    r.qsoid = idText(o.get("qsoid"));
+    r.message = o.str("message");
+    if (r.message.empty()) r.message = o.str("warning");
+    const json::Value *test = o.get("test_mode");
+    r.testMode = test && test->type == json::Value::Type::Bool && test->boolean;
+    return r;
+}
+}  // namespace
+
+ClubLogReply parseClubLogReply(int httpStatus, std::string_view body) {
+    ClubLogReply r;
+    r.http = httpStatus;
+    json::Value root;
+    std::string why;
+    bool parsed = json::parse(body, &root, &why, 200'000) && root.isObject();
+    if (parsed) {
+        if (const json::Value *e = root.get("error"); e && e->isObject()) {
+            r.code = e->str("code");
+            r.message = e->str("message");
+            if (const json::Value *d = e->get("details"); d && d->isObject()) r.retryAfter = std::max(0LL, number(d->get("retry_after")));
+        } else if (const json::Value *list = root.get("results"); list && list->isArray()) {
+            for (const json::Value &item : list->items)
+                if (item.isObject()) r.results.push_back(clublogResult(item));
+        } else if (root.get("status")) {
+            r.results.push_back(clublogResult(root));
+        }
+        if (r.code.empty() && r.message.empty() && (httpStatus < 200 || httpStatus >= 300)) r.message = root.str("message");
+    }
+    if (httpStatus < 200 || httpStatus >= 300) {
+        if (r.code.empty()) r.code = httpStatus == 401 ? "unauthorized" : httpStatus == 403 ? "forbidden" : httpStatus == 404 ? "not_found"
+                                     : httpStatus == 422 ? "unprocessable" : httpStatus == 429 ? "rate_limited"
+                                                                                               : "http_" + std::to_string(httpStatus);
+        if (r.message.empty()) r.message = "HTTP " + std::to_string(httpStatus);
+    } else if (!parsed) {
+        r.code = "unreadable";
+        r.message = "Club Log's reply could not be read";
+    }
+    return r;
+}
+
+// MARK: - Awards: ClubsOTA's and eQSL.info's
 
 namespace {
 
@@ -311,7 +387,7 @@ Award *awardFor(const json::Value &item, std::vector<Award> *awards, std::initia
     return nullptr;
 }
 
-// An award named by an item that isn't among the definitions: added as it came, when it has a name or id.
+// An award named by an item that isn't among the definitions: added as it came, when it has a name, code or id.
 Award *addNamed(std::vector<Award> *awards, const std::string &id, const std::string &code, const std::string &name) {
     if (name.empty() && code.empty() && id.empty()) return nullptr;
     Award a;
@@ -463,6 +539,388 @@ long long applyEqslInfoCertificates(std::string_view body, std::vector<Award> *a
     return n;
 }
 
+// MARK: - POTA's awards
+
+bool potaNextTier(long long parks, std::string *name, long long *need) {
+    static const std::pair<const char *, long long> kTiers[] = {{"Bronze", 10}, {"Silver", 20}, {"Gold", 30},
+                                                                 {"Platinum", 40}, {"Diamond", 50}, {"Sapphire", 75}};
+    for (const auto &t : kTiers)
+        if (parks < t.second) {
+            *name = t.first;
+            *need = t.second;
+            return true;
+        }
+    return false;
+}
+
+std::vector<Award> parsePotaProfile(std::string_view body, PotaStats *stats, std::string *error) {
+    std::vector<Award> out;
+    json::Value root;
+    std::string why;
+    if (!json::parse(body, &root, &why, 2'000'000) || !root.isObject() || !root.get("callsign")) {
+        if (error) *error = "not a POTA profile";
+        return out;
+    }
+    PotaStats st;
+    st.callsign = root.str("callsign");
+    if (const json::Value *sv = root.get("stats"); sv && sv->isObject()) {
+        if (const json::Value *a = sv->get("activator"); a && a->isObject())
+            st.activations = number(a->get("activations")), st.activatedParks = number(a->get("parks"));
+        if (const json::Value *h = sv->get("hunter"); h && h->isObject()) st.huntedParks = number(h->get("parks"));
+        st.awards = number(sv->get("awards"));
+        st.endorsements = number(sv->get("endorsements"));
+    }
+    if (const json::Value *list = root.get("awards"); list && list->isArray())
+        for (const json::Value &v : list->items) {
+            if (!v.isObject()) continue;
+            Award a;
+            a.name = trim(v.str("name"));
+            if (a.name.empty()) continue;
+            a.id = a.name;
+            a.earned = true;
+            a.earnedOn = v.str("granted");
+            if (const json::Value *e = v.get("endorsements"); e && e->isArray() && e->size()) {
+                std::string list;
+                for (const json::Value &x : e->items)
+                    if (x.isString()) list += (list.empty() ? "" : ", ") + x.text;
+                a.description = "Endorsements: " + list;
+                a.progress = (double)e->size();
+            }
+            out.push_back(std::move(a));
+        }
+    // The next tiers, from the counts: the activator's parks and the hunter's.
+    for (int k = 0; k < 2; ++k) {
+        long long have = k == 0 ? st.activatedParks : st.huntedParks;
+        std::string tier;
+        long long need = 0;
+        if (have < 0 || !potaNextTier(have, &tier, &need)) continue;
+        Award a;
+        a.name = std::string(k == 0 ? "Activator " : "Hunter ") + tier;
+        a.id = "next." + a.name;
+        a.category = "Next";
+        a.metric = k == 0 ? "parks activated" : "parks hunted";
+        a.threshold = need;
+        a.progress = (double)have;
+        a.description = k == 0 ? "Parks activated, as POTA's profile counts them" : "Parks hunted, as POTA's profile counts them";
+        out.push_back(std::move(a));
+    }
+    if (stats) *stats = st;
+    return out;
+}
+
+// MARK: - QRZ.com's awards
+
+std::vector<Award> qrzLogAwards(std::string_view text, const DocModel &m, const CountryTable *countries, size_t *confirmed) {
+    static const char *const kStates[] = {"AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY",
+                                          "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND",
+                                          "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"};
+    std::set<std::string> continents, states, grids;
+    std::set<int> entities;
+    size_t n = 0;
+    for (const Record &r : records(text, m)) {
+        std::string status = trim(r.get("APP_QRZLOG_STATUS"));
+        if (!equalsNoCase(status, "C")) continue;
+        ++n;
+        CountryInfo info;
+        bool looked = countries && countries->lookup(r.get("CALL"), &info);
+        std::string cont = upper(trim(r.get("CONT")));
+        if (cont.empty() && looked) cont = info.continent;
+        if (cont == "NA" || cont == "SA" || cont == "EU" || cont == "AF" || cont == "AS" || cont == "OC") continents.insert(cont);
+        int dxcc = std::atoi(r.get("DXCC").c_str());
+        if (dxcc <= 0 && looked) dxcc = info.dxcc;
+        if (dxcc > 0) entities.insert(dxcc);
+        std::string state = upper(trim(r.get("STATE")));
+        if (state == "DC") state = "MD";  // QRZ: the District of Columbia counts as Maryland
+        if ((dxcc == 291 || dxcc == 6 || dxcc == 110) && std::find(std::begin(kStates), std::end(kStates), state) != std::end(kStates))
+            states.insert(state);
+        std::string g = upper(trim(r.get("GRIDSQUARE")));
+        if (g.size() >= 4 && g[0] >= 'A' && g[0] <= 'R' && g[1] >= 'A' && g[1] <= 'R' && std::isdigit((unsigned char)g[2]) &&
+            std::isdigit((unsigned char)g[3]))
+            grids.insert(g.substr(0, 4));
+    }
+    if (confirmed) *confirmed = n;
+    auto award = [](const char *code, const char *name, const char *metric, long long need, size_t have, const char *about) {
+        Award a;
+        a.id = code;
+        a.code = code;
+        a.name = name;
+        a.metric = metric;
+        a.threshold = need;
+        a.progress = (double)have;
+        a.earned = (long long)have >= need;
+        a.description = about;
+        return a;
+    };
+    return {award("WCA", "World Continents Award", "continents", 6, continents.size(),
+                  "A QSO confirmed on QRZ.com with each of six continents (North and South America, Europe, Africa, Asia, Oceania)"),
+            award("USA", "United States Award", "states", 50, states.size(), "All 50 states confirmed on QRZ.com; DC counts as Maryland"),
+            award("GSA", "Grid Squared Award", "grid squares", 100, grids.size(),
+                  "100 grid squares (two letters, two digits) confirmed on QRZ.com"),
+            award("DXWA", "DX World Award", "DXCC entities", 100, entities.size(), "100 DXCC entities confirmed on QRZ.com")};
+}
+
+// MARK: - LoTW's DXCC credits
+
+namespace {
+
+// A header field's value (case-insensitive name) from the text before <EOH>; "" when absent.
+std::string headerValue(std::string_view text, size_t eoh, std::string_view name) {
+    for (size_t at = 0; (at = text.find('<', at)) != std::string_view::npos && at < eoh; ++at) {
+        size_t colon = text.find(':', at), gt = text.find('>', at);
+        if (colon == std::string_view::npos || gt == std::string_view::npos || colon > gt) continue;
+        if (!equalsNoCase(text.substr(at + 1, colon - at - 1), name)) continue;
+        size_t len = (size_t)std::strtoul(std::string(text.substr(colon + 1, gt - colon - 1)).c_str(), nullptr, 10);
+        return std::string(text.substr(gt + 1, std::min(len, text.size() - gt - 1)));
+    }
+    return {};
+}
+
+// An HTML page's words, short: LoTW's explanation of a failed query, cut between letters.
+std::string pageWords(std::string_view html) {
+    constexpr size_t kMost = 244;  // 241 bytes of words and "…"
+    std::string out;
+    bool tag = false, space = false;
+    size_t body = html.find("<body");
+    if (body == std::string_view::npos) body = html.find("<BODY");
+    for (char c : html.substr(body == std::string_view::npos ? 0 : body)) {
+        if (c == '<') tag = true;
+        else if (c == '>') tag = false, space = true;
+        else if (!tag) {
+            if (std::isspace((unsigned char)c)) space = true;
+            else {
+                if (space && !out.empty()) out += ' ';
+                space = false;
+                out += c;
+            }
+        }
+        if (out.size() > kMost) break;  // enough to know it is cut
+    }
+    return shortened(out, kMost);
+}
+
+}  // namespace
+
+std::vector<Award> parseLotwDxccCredits(std::string_view text, LotwDxccRecord *record, std::string *error) {
+    std::vector<Award> out;
+    std::string up = upper(std::string(text.substr(0, std::min<size_t>(text.size(), 200'000))));
+    size_t eoh = up.find("<EOH>");
+    if (eoh == std::string::npos) {
+        if (error) *error = pageWords(text);
+        if (error && error->empty()) *error = "not a LoTW DXCC credit report";
+        return out;
+    }
+    LotwDxccRecord rec;
+    rec.call = headerValue(text, eoh, "APP_LoTW_DXCCRecord_Call");
+    rec.country = headerValue(text, eoh, "APP_LoTW_DXCCRecord_Country");
+    rec.updated = headerValue(text, eoh, "APP_LoTW_DXCCRecord_Updated");
+    rec.entity = std::atoi(headerValue(text, eoh, "APP_LoTW_DXCCRecord_Entity").c_str());
+    std::string numrec = trim(headerValue(text, eoh, "APP_LoTW_NUMREC"));
+    if (!numrec.empty()) rec.credits = std::atoll(numrec.c_str());
+    rec.complete = upper(std::string(text)).find("<APP_LOTW_EOF") != std::string::npos;
+
+    // The bands LoTW names its band awards by ("DXCC-20"), and the Challenge's (160 to 6 m, not 60 or 2).
+    static const char *const kBands[] = {"160", "80", "40", "30", "20", "17", "15", "12", "10", "6", "2"};
+    std::map<std::string, std::set<int>> credited;          // an award code: the entities credited
+    std::map<std::string, std::set<int>> currentOnBand;     // a band: the current (not deleted) entities on it
+    std::set<std::pair<int, std::string>> challenge;        // current band-entities, 160 to 6 m
+    LintOptions lo;
+    lo.buildModel = true;
+    LintResult lr = lint(text, lo);
+    for (const Record &r : records(text, lr.model)) {
+        int dxcc = std::atoi(r.get("DXCC").c_str());
+        if (dxcc <= 0) continue;
+        ++rec.records;
+        bool deleted = equalsNoCase(trim(r.get("APP_LOTW_DELETED_ENTITY")), "Yes");
+        std::string band = upper(trim(r.get("BAND")));
+        if (band.size() > 1 && band.back() == 'M') band.pop_back();
+        std::set<std::string> codes;
+        auto each = [](const std::string &list, auto add) {
+            std::string item;
+            for (size_t i = 0; i <= list.size(); ++i) {
+                char c = i < list.size() ? list[i] : ',';
+                if (c == ',' || c == ';' || std::isspace((unsigned char)c)) {
+                    if (!item.empty()) add(item);
+                    item.clear();
+                } else item += (char)std::toupper((unsigned char)c);
+            }
+        };
+        each(r.get("APP_LOTW_CREDIT_GRANTED"), [&](const std::string &c) { codes.insert(c); });
+        // ADIF's own enumeration, as a second word for the same credits ("DXCC_BAND:LOTW": the award, then the medium).
+        std::string group = upper(trim(r.get("APP_LOTW_MODEGROUP")));
+        each(r.get("CREDIT_GRANTED"), [&](const std::string &c0) {
+            std::string c = c0.substr(0, c0.find(':'));
+            if (c == "DXCC") codes.insert("DXCC-M");
+            else if (c == "DXCC_BAND" && !band.empty()) codes.insert("DXCC-" + band);
+            else if (c == "DXCC_SATELLITE") codes.insert("DXCC-SAT");
+            else if (c == "DXCC_MODE")
+                codes.insert(group == "CW" ? "DXCC-CW" : group == "PHONE" ? "DXCC-PH" : group == "DATA" ? "DXCC-RTTY" : "");
+        });
+        for (const std::string &c : codes)
+            if (!c.empty()) credited[c].insert(dxcc);
+        bool onBand = !band.empty() && (codes.count("DXCC-" + band) || codes.count("DXCC-5B") || codes.count("DXCC-CHAL"));
+        if (onBand && !deleted) {
+            currentOnBand[band].insert(dxcc);
+            if (band != "2" && band != "60" && std::find(std::begin(kBands), std::end(kBands), band) != std::end(kBands))
+                challenge.insert({dxcc, band});
+        }
+    }
+    const char *const kAbout = "Counted from the credits ARRL has granted to your DXCC record; ARRL issues the certificate when you apply.";
+    auto award = [&](const std::string &code, const std::string &name, const char *category, const char *metric, long long need,
+                     size_t have, const std::string &about) {
+        Award a;
+        a.id = a.code = code;
+        a.name = name;
+        a.category = category;
+        a.metric = metric;
+        a.threshold = need;
+        a.progress = (double)have;
+        a.earned = (long long)have >= need;
+        a.description = about;
+        out.push_back(std::move(a));
+    };
+    award("DXCC-M", "DXCC Mixed", "DXCC", "entities", 100, credited["DXCC-M"].size(), kAbout);
+    award("DXCC-PH", "DXCC Phone", "DXCC", "entities", 100, credited["DXCC-PH"].size(), kAbout);
+    award("DXCC-CW", "DXCC CW", "DXCC", "entities", 100, credited["DXCC-CW"].size(), kAbout);
+    award("DXCC-RTTY", "DXCC Digital", "DXCC", "entities", 100, credited["DXCC-RTTY"].size(), kAbout);
+    award("DXCC-SAT", "DXCC Satellite", "DXCC", "entities", 100, credited["DXCC-SAT"].size(), kAbout);
+    for (const char *b : kBands)
+        award(std::string("DXCC-") + b, std::string("DXCC ") + b + " m", "Band", "entities", 100, credited[std::string("DXCC-") + b].size(),
+              kAbout);
+    size_t fewest = SIZE_MAX;
+    std::string fewestBand;
+    for (const char *b : {"80", "40", "20", "15", "10"})
+        if (currentOnBand[b].size() < fewest) fewest = currentOnBand[b].size(), fewestBand = b;
+    award("DXCC-5B", "5-Band DXCC", "5-Band", "current entities on each of 80, 40, 20, 15 and 10 m", 100, fewest,
+          "100 current entities on each of 80, 40, 20, 15 and 10 m (deleted ones don't count); this is the fewest, on " + fewestBand +
+              " m. " + kAbout);
+    award("DXCC-CHAL", "DXCC Challenge", "Challenge", "band-entities", 1000, challenge.size(),
+          std::string("Current entities on each band from 160 to 6 m (not 60 m), one for each band; deleted ones don't count. ") + kAbout);
+    if (record) *record = rec;
+    return out;
+}
+
+// MARK: - Badges, and the awards' order
+
+namespace {
+
+bool hasWord(const std::string &text, std::string_view word) {  // `word`, whole, in upper-case `text`
+    for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+        size_t end = at + word.size();
+        if ((at == 0 || !std::isalnum((unsigned char)text[at - 1])) && (end >= text.size() || !std::isalnum((unsigned char)text[end])))
+            return true;
+    }
+    return false;
+}
+
+std::vector<std::string> words(const std::string &s) {
+    std::vector<std::string> out;
+    std::string w;
+    for (char c : s + " ") {
+        if (c == ' ' || c == '\t') {
+            if (!w.empty()) out.push_back(w);
+            w.clear();
+        } else w += c;
+    }
+    return out;
+}
+
+// "DXCC", "WAS", "VUCC", "5BDXCC": an acronym, not a word (letters and digits, upper case, 2 to 6, a letter among them).
+bool acronym(const std::string &w) {
+    if (w.size() < 2 || w.size() > 6) return false;
+    bool letter = false;
+    for (char c : w) {
+        if (std::isupper((unsigned char)c)) letter = true;
+        else if (!std::isdigit((unsigned char)c)) return false;
+    }
+    return letter;
+}
+
+}  // namespace
+
+BadgeLook badgeLook(const Award &a) {
+    BadgeLook look;
+    std::string name = trim(a.name), text = upper(name + " " + a.code + " " + a.category + " " + a.metric);
+    for (char &c : text)
+        if (c == '_' || c == '-') c = ' ';
+    // The tier, from its metal's name.
+    static const std::pair<const char *, BadgeMetal> kMetals[] = {{"BRONZE", BadgeMetal::Bronze},     {"SILVER", BadgeMetal::Silver},
+                                                                  {"GOLD", BadgeMetal::Gold},         {"PLATINUM", BadgeMetal::Platinum},
+                                                                  {"DIAMOND", BadgeMetal::Diamond},   {"SAPPHIRE", BadgeMetal::Sapphire}};
+    std::string metalWord;
+    for (const auto &m : kMetals)
+        if (hasWord(upper(name), m.first)) metalWord = m.first, look.metal = m.second;
+    // What it counts.
+    auto any = [&](std::initializer_list<const char *> keys) {
+        for (const char *k : keys)
+            if (hasWord(text, k)) return true;
+        return false;
+    };
+    using E = BadgeEmblem;
+    look.emblem = any({"SATELLITE"})                                             ? E::Satellite
+                  : any({"CHALLENGE", "5 BAND", "5BDXCC", "BANDS"})              ? E::Bands
+                  : any({"SUMMIT", "SOTA"})                                      ? E::Summit
+                  : any({"ISLAND", "IOTA"})                                      ? E::Island
+                  : any({"CLUB", "CLUBS"})                                       ? E::Club
+                  : any({"HUNTER", "HUNTED", "HUNTING"})                         ? E::Hunter
+                  : any({"ROVER", "LOCATIONS"})                                  ? E::Rover
+                  : any({"ACTIVATOR", "ACTIVATED", "ACTIVATION", "ACTIVATIONS"}) ? E::Activator
+                  : any({"PARK", "PARKS", "POTA", "WWFF", "UNIQUE PARKS"})       ? E::Parks
+                  : any({"CONTINENT", "CONTINENTS", "WAC", "WCA"})               ? E::Continents
+                  : any({"ZONE", "ZONES", "WAZ"})                                ? E::Zones
+                  : any({"STATE", "STATES", "WAS", "USA"})                       ? E::States
+                  : any({"GRID", "GRIDS", "VUCC", "GSA", "SQUARES"})             ? E::Grid
+                  : any({"PREFIX", "PREFIXES", "WPX"})                           ? E::Prefixes
+                  : any({"DXCC", "ENTITY", "ENTITIES", "COUNTRY", "COUNTRIES", "DXWA", "DX"}) ? E::Globe
+                                                                                 : E::Radio;
+    // Its shape: a medal for a tier, an arch for an activity, else a shield.
+    bool activity = look.emblem == E::Parks || look.emblem == E::Hunter || look.emblem == E::Activator || look.emblem == E::Rover ||
+                    look.emblem == E::Summit || look.emblem == E::Island || look.emblem == E::Club;
+    look.shape = !metalWord.empty() || a.tier > 0 ? BadgeShape::Medal : activity ? BadgeShape::Arch : BadgeShape::Shield;
+
+    // The title: a short code ("WCA", "WAS"), else the name's acronym ("DXCC"), else its first word when short ("HUNTER").
+    std::vector<std::string> ws = words(name);
+    size_t titleAt = std::string::npos;
+    std::string code = upper(trim(a.code));
+    bool shortCode = !code.empty() && code.size() <= 5 &&
+                     std::all_of(code.begin(), code.end(), [](char c) { return std::isalnum((unsigned char)c); });
+    if (shortCode) look.title = code;
+    for (size_t i = 0; i < ws.size() && !shortCode && titleAt == std::string::npos; ++i)
+        if (acronym(ws[i])) titleAt = i, look.title = ws[i];
+    if (look.title.empty() && !ws.empty() && ws[0].size() <= 10 && !std::isdigit((unsigned char)ws[0][0])) look.title = upper(ws[0]), titleAt = 0;
+
+    // The ribbon: the tier; else what follows the title in the name ("MIXED", "20 M", "CHALLENGE"); else what it takes.
+    static const std::pair<E, const char *> kCounted[] = {{E::Globe, "ENTITIES"},  {E::States, "STATES"},     {E::Continents, "CONTINENTS"},
+                                                          {E::Zones, "ZONES"},     {E::Grid, "SQUARES"},      {E::Prefixes, "PREFIXES"},
+                                                          {E::Parks, "PARKS"},     {E::Hunter, "PARKS"},      {E::Activator, "PARKS"},
+                                                          {E::Summit, "SUMMITS"},  {E::Island, "ISLANDS"},    {E::Rover, "LOCATIONS"}};
+    std::string rest;
+    if (titleAt != std::string::npos)
+        for (size_t i = 0; i < ws.size(); ++i)
+            if (i != titleAt) rest += (rest.empty() ? "" : " ") + upper(ws[i]);
+    bool numeric = !rest.empty() && std::all_of(rest.begin(), rest.end(), [](char c) { return std::isdigit((unsigned char)c) || c == ' '; });
+    std::string counted;  // what the threshold counts, in a word or two
+    if (!a.metric.empty()) {
+        std::string m = upper(a.metric);
+        for (char &c : m)
+            if (c == '_') c = ' ';
+        for (const char *cut : {" ON ", " IN ", " FROM "})
+            if (size_t at = m.find(cut); at != std::string::npos) m.resize(at);
+        for (const char *drop : {"UNIQUE ", "CURRENT ", "CONFIRMED "})
+            if (m.rfind(drop, 0) == 0) m.erase(0, std::strlen(drop));
+        counted = m;
+    }
+    if (counted.empty())
+        for (const auto &k : kCounted)
+            if (k.first == look.emblem) counted = k.second;
+    if (look.emblem == E::Bands && any({"5 BAND", "5BDXCC"})) look.ribbon = "5 BANDS";
+    else if (!metalWord.empty()) look.ribbon = metalWord;
+    else if (!rest.empty() && !numeric && rest.size() <= 14) look.ribbon = rest;
+    else if (a.threshold > 0) look.ribbon = std::to_string(a.threshold) + (counted.empty() ? "" : " " + counted);
+    else if (!rest.empty() && rest.size() <= 14) look.ribbon = rest;
+    if (look.ribbon == look.title) look.ribbon.clear();
+    return look;
+}
+
 void sortAwards(std::vector<Award> *awards) {
     std::map<std::string, size_t> category, metric;
     for (const Award &a : *awards) {
@@ -479,6 +937,8 @@ void sortAwards(std::vector<Award> *awards) {
         return false;
     });
 }
+
+// MARK: - Wavelog
 
 std::string wavelogQsoJson(std::string_view key, std::string_view stationId, std::string_view adifRecord) {
     return "{\"key\":" + jsonQuote(trim(key)) + ",\"station_profile_id\":" + jsonQuote(trim(stationId)) +
@@ -532,6 +992,8 @@ bool parseWavelogAuth(std::string_view xml, bool *valid, std::string *rights, st
     *message = element("message");
     return true;
 }
+
+// MARK: - OpenHamClock
 
 std::string openHamClockQsoJson(std::string_view call, std::string_view grid, std::string_view freqMhz, std::string_view band,
                                 std::string_view mode, std::string_view qsoDate, std::string_view timeOn) {

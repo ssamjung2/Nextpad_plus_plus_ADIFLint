@@ -1,0 +1,96 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The page table (SettingsPage.h): Settings' pages in the sidebar's order, each with its key, group, title, about, symbol and page
+// class; and the aliases, the older keys and titles that still lead to a page; and looking a key up in them.
+#import "Settings/SettingsPage.h"
+
+#import "Settings/Pages/AccountsPage.h"
+#import "Settings/Pages/ApplicationsPage.h"
+#import "Settings/Pages/DatabasePage.h"
+#import "Settings/Pages/EditorPage.h"
+#import "Settings/Pages/GeneralPage.h"
+#import "Settings/Pages/LintingPage.h"
+#import "Settings/Pages/MapDisplayPage.h"
+#import "Settings/Pages/ReferenceDataPage.h"
+#import "Settings/Pages/SpotSourcesPage.h"
+#import "Settings/Pages/StationPage.h"
+#import "Settings/Pages/SyncPage.h"
+#import "Foundation/L10n.h"
+
+#include <iterator>
+
+namespace settingspage {
+
+const std::vector<Entry> &all() {
+    // The pages, in the sidebar's order, under five headings (You, Logging, Connections, Data & Display, App), each page where the
+    // Settings plan puts it: each one's key, group, title, description, symbol and page, together so they stay in step.
+    static const Entry table[] = {
+        {@"station", N(@"You"), N(@"Station & Profiles"),
+         N(@"Your station's callsign, grid square and logs folder, and station profiles for the places, rigs and callsigns you operate from."),
+         @"antenna.radiowaves.left.and.right", ADIFStationPage.class},
+        {@"editor", N(@"Logging"), N(@"Editor"), N(@"Validation, syntax highlighting, autocomplete and the Record Panel."), @"square.and.pencil",
+         ADIFEditorPage.class},
+        {@"linting", N(@"Logging"), N(@"Linting"),
+         N(@"What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."),
+         @"checkmark.seal", ADIFLintingPage.class},
+        {@"accounts", N(@"Connections"), N(@"Accounts"), N(@"Accounts for the online services ADIF Lint looks up and uploads to."), @"key",
+         ADIFAccountsPage.class},
+        {@"spot-sources", N(@"Connections"), N(@"Spot Sources"),
+         N(@"Where spots come from: Spothole, PSKReporter, DX cluster nodes and ClubsOTA; and where yours are posted."),
+         @"dot.radiowaves.left.and.right", ADIFSpotSourcesPage.class},
+        {@"applications", N(@"Connections"), N(@"Applications"),
+         N(@"Programs on this Mac that ADIF Lint listens to: WSJT-X, N1MM Logger+, MacLoggerDX, rigctld and others, and the log files they write."),
+         @"macwindow.on.rectangle", ADIFApplicationsPage.class},
+        {@"sync", N(@"Connections"), N(@"Sync"),
+         N(@"What happens to the QSOs your applications log: the log they go into, a local logbook, and the online logbooks that get "
+           @"them, each when you choose."),
+         @"arrow.triangle.2.circlepath", ADIFSyncPage.class},
+        {@"data", N(@"Data & Display"), N(@"Reference Data"),
+         N(@"Everything ADIF Lint downloads and keeps on this Mac. Each set shows its status and one action."), @"cylinder.split.1x2",
+         ADIFReferenceDataPage.class},
+        {@"database", N(@"Data & Display"), N(@"Database"),
+         N(@"ADIF Lint's own database on this Mac: local logbooks, the spots it records, and backups of them."), @"externaldrive",
+         ADIFDatabasePage.class},
+        {@"map-display", N(@"Data & Display"), N(@"Map Display"),
+         N(@"How the Map looks: its colours, markers, worked areas, lines to contacts, spots, parks, the sun and the legend. Each choice shows on "
+           @"the Map at once."),
+         @"paintpalette", ADIFMapDisplayPage.class},
+        {@"general", N(@"App"), N(@"General"), N(@"Night Mode, Offline Mode, a slow connection, language and keyboard shortcuts."),
+         @"slider.horizontal.3", ADIFGeneralPage.class},
+    };
+    static const std::vector<Entry> entries(std::begin(table), std::end(table));
+    return entries;
+}
+
+const std::vector<Alias> &aliases() {
+    // Each leads to the page that holds its settings: profiles (Profiles) to Station & Profiles' profiles; application (Preferences) to
+    // General; Online Accounts to Accounts; pota (POTA) to Reference Data's Parks; map (Map, which held Map Detail) to its Map detail;
+    // QSO Data to its Lookups. Search finds each by its title in the language shown: Profiles, Preferences, Online Accounts and QSO
+    // Data have no translation (each language showed them in English), Map's is translated, and POTA is POTA in each.
+    static const std::vector<Alias> table = {
+        {@"profiles", @"station", @"settings.profiles", N(@"Profiles")},
+        {@"application", @"general", nil, N(@"Preferences")},
+        {nil, @"accounts", nil, N(@"Online Accounts")},
+        {@"pota", @"data", @"settings.parks", N(@"POTA")},
+        {@"map", @"data", @"settings.mapdetail", N(@"Map")},
+        {nil, @"data", @"settings.lookups", N(@"QSO Data")},
+    };
+    return table;
+}
+
+NSString *pageFor(NSString *key) {
+    for (const Alias &a : aliases())
+        if ([a.key isEqualToString:key]) key = a.page;
+    for (const Entry &e : all())
+        if ([e.key isEqualToString:key]) return e.key;  // the table's own string, which the sidebar knows its row by
+    return nil;
+}
+
+NSString *groupFor(NSString *key) {
+    for (const Alias &a : aliases())
+        if ([a.key isEqualToString:key]) return a.group;
+    return nil;
+}
+
+}  // namespace settingspage

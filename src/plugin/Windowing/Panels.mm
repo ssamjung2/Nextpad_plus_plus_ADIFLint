@@ -1,0 +1,99 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The panels: see Panels.h. Its parts: the Panels menu's target, the shown notification's post, and the table's calls.
+#import "Windowing/Panels.h"
+
+#import "Foundation/L10n.h"
+#import "Foundation/MainThread.h"
+
+// The Panels menu's target: its titles set as it opens (Show or Hide), its items enabled by validation (AppKit asks the target of each,
+// as the menu opens and before a key equivalent runs one), a choice toggling that panel.
+@interface ADIFPanelsMenu : NSObject <NSMenuDelegate, NSMenuItemValidation>
+@end
+
+@implementation ADIFPanelsMenu
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    for (NSMenuItem *item in menu.itemArray) {
+        const panels::Spec *spec = item.representedObject ? panels::find([item.representedObject UTF8String]) : nullptr;
+        if (!spec) continue;
+        // HIG: the title says what it will do.
+        item.title = TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : T(spec->title)});
+    }
+}
+// Every panel of the table can be shown or hidden at any time; an item for none is unavailable.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    return item.action != @selector(panelChosen:) || (item.representedObject && panels::find([item.representedObject UTF8String]));
+}
+- (void)panelChosen:(NSMenuItem *)item {
+    if (item.representedObject) panels::toggle([item.representedObject UTF8String]);
+}
+@end
+
+NSString *const ADIFPanelShownNotification = @"ADIFPanelShownNotification";
+
+void ADIFPanelShownChanged(void) {
+    ADIF_ASSERT_MAIN("ADIFPanelShownChanged");  // its flag is unlocked
+    static bool queued = false;
+    if (queued) return;
+    queued = true;
+    dispatch_async(dispatch_get_main_queue(), ^{  // after the window's own change has taken
+        queued = false;
+        [[NSNotificationCenter defaultCenter] postNotificationName:ADIFPanelShownNotification object:nil];
+    });
+}
+
+namespace panels {
+
+const Spec *find(const std::string &id) {
+    for (const Spec &s : all())
+        if (id == s.id) return &s;
+    return nullptr;
+}
+
+bool shown(const std::string &id) {
+    ADIF_ASSERT_MAIN("the panel table asked whether a panel shows (panels::shown)");
+    const Spec *s = find(id);
+    return s && s->shown();
+}
+
+void setShown(const std::string &id, bool on) {
+    ADIF_ASSERT_MAIN("a panel shown or hidden (panels::setShown)");
+    const Spec *s = find(id);
+    if (!s) return;
+    if (on) s->open();  // opened, or brought forward
+    else if (s->shown()) s->close();
+    ADIFPanelShownChanged();
+}
+
+void toggle(const std::string &id) { setShown(id, !shown(id)); }
+
+NSMenu *menu(const std::vector<const Spec *> &which, NSString *prefix) {
+    static ADIFPanelsMenu *target = [[ADIFPanelsMenu alloc] init];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Panels")];
+    menu.delegate = target;
+    for (const Spec *s : which) {
+        NSMenuItem *mi = [menu addItemWithTitle:TF(@"Show {panel}", @{@"panel" : T(s->title)}) action:@selector(panelChosen:) keyEquivalent:@""];
+        mi.target = target;
+        mi.representedObject = @(s->id);
+        mi.image = [NSImage imageWithSystemSymbolName:s->symbol accessibilityDescription:nil];
+        mi.identifier = [prefix stringByAppendingString:@(s->id)];
+    }
+    return menu;
+}
+
+NSMenuItem *menuItem() {
+    static NSMenuItem *item;
+    if (item) return item;
+    std::vector<const Spec *> every;
+    for (const Spec &s : all()) every.push_back(&s);
+    // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). org.nextpad.adiflint.panels.mapstyle is reserved,
+    // never to be used again: an earlier version's Map Appearance panel had it (its settings are Settings' Map Display page).
+    NSMenu *menu = panels::menu(every, @"org.nextpad.adiflint.panels.");
+    item = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
+    item.identifier = @"org.nextpad.adiflint.menu.panels";
+    item.submenu = menu;
+    return item;
+}
+
+}  // namespace panels

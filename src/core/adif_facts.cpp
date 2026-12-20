@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What New QSO's lookup says about the station being logged: see adif_facts.h. Its parts: the local time's text, and the
+// facts in order.
 #include "adif_facts.h"
 
 #include "adif_geo.h"
@@ -34,7 +39,9 @@ std::vector<LookupFact> lookupFacts(const LookupSubject &s) {
         std::string value = s.name;
         if (!place.empty()) value += (value.empty() ? "" : " · ") + place;
         out.push_back({tr("Operator"), value,
-                       s.away && !place.empty() ? tr("The callbook's address is the station's home; it is away now (a portable call, or a park)") : ""});
+                       s.away && !place.empty()
+                           ? tr("The callbook's address is the station's home; it is away now (a portable call, or a park)")
+                           : ""});
     }
     if (!s.country.empty() || s.entity) {
         std::string value = !s.country.empty() ? s.country : s.entity->name;

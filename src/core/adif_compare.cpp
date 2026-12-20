@@ -1,3 +1,8 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Comparing two logs QSO by QSO: see adif_compare.h. Its parts: values compared as two logs might write them, pairing the
+// records, and the changes a copy makes.
 #include "adif_compare.h"
 
 #include "adif_enrich.h"

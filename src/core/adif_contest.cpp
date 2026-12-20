@@ -1,3 +1,9 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Contests and Field Days in New QSO: see adif_contest.h. Its parts: the contests defined by their rules (each row's source and
+// the date it was read), what a defined contest asks and writes, the Field Days and serial numbers, the rules a QSO must meet,
+// and the duplicates.
 #include "adif_contest.h"
 #include "adif_i18n.h"
 
@@ -47,7 +53,8 @@ std::string get(const std::vector<std::pair<std::string, std::string>> &f, const
 
 }  // namespace
 
-// ── Contests defined by their rules ──
+// MARK: - Contests defined by their rules
+
 // Each row's rules were read on 2026-10-25 from the organiser's page or PDF named in `source` (the
 // ARRL and NCJ PDFs through a text reader): the exchange, the duplicate rule, the bands and modes.
 // CONTEST_ID values are ADIF 3.1.7's Contest_ID enumeration (adif.org/317, 2026-03-22); the
@@ -144,6 +151,8 @@ const ContestDef *findContestDef(std::string_view contestId) {
     return nullptr;
 }
 
+// MARK: - What a defined contest asks and writes
+
 namespace {
 
 const ContestDef *defOf(const ContestSetup &s) { return s.preset == ContestPreset::Defined ? findContestDef(s.contestId) : nullptr; }
@@ -163,7 +172,9 @@ std::vector<std::string> wordsOf(std::string_view text) {
 
 bool allDigits(std::string_view v) { return !v.empty() && std::all_of(v.begin(), v.end(), [](char c) { return c >= '0' && c <= '9'; }); }
 bool allLetters(std::string_view v) { return !v.empty() && std::all_of(v.begin(), v.end(), [](char c) { return c >= 'A' && c <= 'Z'; }); }
-bool inRange(std::string_view v, int lo, int hi) { return allDigits(v) && v.size() <= 3 && std::atoi(std::string(v).c_str()) >= lo && std::atoi(std::string(v).c_str()) <= hi; }
+bool inRange(std::string_view v, int lo, int hi) {
+    return allDigits(v) && v.size() <= 3 && std::atoi(std::string(v).c_str()) >= lo && std::atoi(std::string(v).c_str()) <= hi;
+}
 // A power as ARRL DX sends it: a number of watts, or an abbreviation (KW, 1K...).
 bool isPower(std::string_view v) { return allDigits(v) || v == "KW" || (v.size() >= 2 && v.back() == 'K' && allDigits(v.substr(0, v.size() - 1))); }
 // A US state or Canadian province abbreviation as contests send it (two or three letters, not DX).
@@ -214,7 +225,8 @@ std::string contestRowProblem(const ContestSetup &s, std::string_view field, std
     std::string v = upper(trimmed(value)), f(field);
     if (!d || v.empty()) return "";
     if (f == "CQZ" && !inRange(v, 1, 40)) return tr("A CQ zone is a number from 1 to 40.");
-    if (f == "ITUZ" && !inRange(v, 1, 90) && !(allLetters(v) && v.size() <= 6)) return tr("An ITU zone is a number from 1 to 90, or an HQ station's society.");
+    if (f == "ITUZ" && !inRange(v, 1, 90) && !(allLetters(v) && v.size() <= 6))
+        return tr("An ITU zone is a number from 1 to 90, or an HQ station's society.");
     if (f == "PRECEDENCE" && (v.size() != 1 || std::string("QABUMS").find(v[0]) == std::string::npos))
         return tr("The precedence is one of Q, A, B, U, M or S.");
     if (f == "CHECK" && !(allDigits(v) && v.size() == 2)) return tr("The check is the year first licensed, two digits.");
@@ -247,22 +259,26 @@ std::string definedSentProblem(const ContestSetup &s, const ContestDef &d) {
         case SentKind::None: return "";
         case SentKind::CqZone: return w.size() == 1 && inRange(w[0], 1, 40) ? "" : tr("Type your CQ zone, a number from 1 to 40.");
         case SentKind::CqZoneQth:
-            return w.size() == 2 && inRange(w[0], 1, 40) && allLetters(w[1]) ? ""
-                                                                            : tr("Type your CQ zone and your state or province, or DX, such as 4 IL.");
+            return w.size() == 2 && inRange(w[0], 1, 40) && allLetters(w[1])
+                       ? ""
+                       : tr("Type your CQ zone and your state or province, or DX, such as 4 IL.");
         case SentKind::ItuZone:
-            return w.size() == 1 && (inRange(w[0], 1, 90) || (allLetters(w[0]) && w[0].size() <= 6)) ? ""
-                                                                                                     : tr("Type your ITU zone, or your society's abbreviation.");
+            return w.size() == 1 && (inRange(w[0], 1, 90) || (allLetters(w[0]) && w[0].size() <= 6))
+                       ? ""
+                       : tr("Type your ITU zone, or your society's abbreviation.");
         case SentKind::State: return w.size() == 1 && allLetters(w[0]) ? "" : tr("Type your state or province.") + " " + example;
         case SentKind::StateOrPower:
-            return w.size() == 1 && (isStateWord(w[0]) || isPower(w[0])) ? ""
-                                                                         : tr("Type your state or province (W/VE), or your power (DX), such as IL or 100.");
+            return w.size() == 1 && (isStateWord(w[0]) || isPower(w[0]))
+                       ? ""
+                       : tr("Type your state or province (W/VE), or your power (DX), such as IL or 100.");
         case SentKind::Sweepstakes: {
             bool ok = w.size() == 3 && w[0].size() == 1 && std::string("QABUMS").find(w[0][0]) != std::string::npos && allDigits(w[1]) &&
                       w[1].size() == 2 && isSection(w[2]);
             return ok ? "" : tr("Type your precedence (Q, A, B, U, M or S), check and section, such as A 72 IL.");
         }
         case SentKind::NameQth: return w.size() >= 2 ? "" : tr("Type your name and your state, province or country prefix, such as ANDY IL.");
-        case SentKind::StateOrSerial: return w.empty() || (w.size() == 1 && allLetters(w[0])) ? "" : tr("Type your state or province, or nothing (DX).");
+        case SentKind::StateOrSerial:
+            return w.empty() || (w.size() == 1 && allLetters(w[0])) ? "" : tr("Type your state or province, or nothing (DX).");
         case SentKind::SectionOrNone:
             return w.empty() || (w.size() == 1 && isSection(w[0])) ? "" : tr("Type your ARRL or RAC section, or nothing (DX).");
         case SentKind::Location:
@@ -313,6 +329,8 @@ void definedSentFields(const ContestSetup &s, const ContestDef &d, std::vector<s
 }
 
 }  // namespace
+
+// MARK: - Field Days and serial numbers
 
 const char *contestPresetName(ContestPreset p) {
     switch (p) {
@@ -447,6 +465,8 @@ std::string modeCategory(std::string_view mode) {
     if (m == "SSB" || m == "AM" || m == "FM" || m == "DIGITALVOICE" || m == "USB" || m == "LSB") return "PH";
     return "DG";
 }
+
+// MARK: - Rules and duplicates
 
 std::string contestRuleProblem(ContestPreset p, const Record &qso) {
     if (p != ContestPreset::FieldDay && p != ContestPreset::WinterFieldDay) return "";

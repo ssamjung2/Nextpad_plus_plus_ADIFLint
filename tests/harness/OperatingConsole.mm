@@ -1,0 +1,1013 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Operating Console's checks: Start Logging's layout (the Map in Live, the Log Table and New QSO), its Map put back; a long note
+// wrapping; the Log Table's New File and Open File; the layouts (Console Layout Options' items) and the console's toolbar, each
+// layout at the window's least size with nothing cut off; frames dragged into tabs, their actions and regions, all kept by the
+// layout; Night Mode; Save Layout As; each panel's own view keeping none of the console's least sizes; Start Contest's layout. And,
+// in a mode of their own, layouts saved by a newer build (another version).
+//
+// Needs:    the Map open (InteractiveMap's opening); HRDLog.net On Air said in New QSO, as the Map's spots leave it (onAirShown()
+//           posts it when they haven't run).
+// Modes:    versions() alone, in the layout versions mode (ADIFLINT_TEST_LAYOUT_VERSIONS), its ini seeded first (seedIni).
+
+#import "Harness.h"
+#import "Parts.h"
+
+namespace operatingconsole {
+
+using namespace interactivemap;
+
+NSWindow *qwL;
+static NSWindow *host, *mapw0, *tw;
+static NSTableView *tt;
+
+// HRDLog.net On Air said in New QSO's spot line, as the Map's spots leave it (Spot when logging posts it once, and the line stays):
+// posted here, once, when they haven't run, so the layouts' checks see New QSO as in the whole run.
+static void onAirShown() {
+    if (partRan("InteractiveMap.spots")) return;
+    NSWindow *q = qsoWindow();
+    NSTextField *line = (NSTextField *)viewWithIdentifier(panelView(q), @"qso.spot.status");
+    NSButton *box = (NSButton *)viewWithIdentifier(panelView(q), @"qso.spot.hrdlog");
+    setBox(box, true);
+    qsoControl(q, @"CALL").stringValue = @"DL2XYZ";
+    qsoControl(q, @"FREQ").stringValue = @"7.012";
+    qsoControl(q, @"MODE").stringValue = @"CW";
+    [findButton(panelView(q), @"Log QSO") performClick:nil];
+    waitUntil([&] { return [line.stringValue containsString:@"On Air: 7012"]; });
+    setBox(box, false);
+}
+
+#pragma mark - Start Logging
+
+void startLogging() {
+    for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
+        if ([key hasPrefix:@"NSSplitView Subview Frames adif.layout"]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+    // New QSO with a contact half typed: Start Logging brings it into the console with what is typed kept. It starts in its own
+    // window, or in the console when the console is open already (in the whole run, the activation layout is left open before this).
+    run("New QSO...");
+    NSWindow *own = qsoWindow();
+    const bool inOwn = own && own.visible && !consoleOf(own);
+    qsoControl(own, @"CALL").stringValue = @"W1AW";
+    qsoControl(own, @"RST_SENT").stringValue = @"579";
+    run("Start Logging");
+    pump(0.3);
+    host = windowTitled(@"Operating Console");
+    mapw0 = mapw;
+    qwL = qsoWindow(), tw = windowTitled(@"Log Table");
+    tt = tw ? findTable(panelView(tw)) : nil;
+    CHECK(host && host.visible && panelShown(qwL) && panelShown(mapw0) && panelShown(tw),
+          "Start Logging: Map, Log Table and New QSO share the logging layout");
+    CHECK(consoleOf(qwL) && [qsoControl(qwL, @"CALL").stringValue isEqualToString:@"W1AW"] &&
+              [qsoControl(qwL, @"RST_SENT").stringValue isEqualToString:@"579"],
+          "Start Logging: New QSO, half typed (%s), in the console with what was typed kept (CALL %s, RST_SENT %s)",
+          inOwn ? "in its own window" : "docked already", qsoControl(qwL, @"CALL").stringValue.UTF8String,
+          qsoControl(qwL, @"RST_SENT").stringValue.UTF8String);
+    {  // and the keyboard in its call field, as when New QSO opens with Start Logging
+        NSTextField *call = qsoControl(qwL, @"CALL");
+        id responder = host.firstResponder;
+        const bool callTyped =
+            call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
+        CHECK(callTyped, "Start Logging: New QSO, half typed (%s), has the keyboard in its call field (the console's first responder: %s)",
+              inOwn ? "in its own window" : "docked already", responder ? NSStringFromClass([responder class]).UTF8String : "none");
+    }
+    qsoControl(qwL, @"CALL").stringValue = @"";
+    qsoControl(qwL, @"RST_SENT").stringValue = @"599";
+    if (qwL && consoleOf(qwL)) {  // its rows made again while in the console: its own window keeps its width, not the frame's
+        const NSSize was = [qwL contentRectForFrameRect:qwL.frame].size;
+        const CGFloat frameWidth = NSWidth(panelView(qwL).frame), own = frameWidth + 157;
+        [qwL setContentSize:NSMakeSize(own, was.height)];
+        run("New QSO...");
+        pump(0.2);
+        const CGFloat after = [qwL contentRectForFrameRect:qwL.frame].size.width;
+        CHECK(consoleOf(qwL) && after == own, "New QSO's rows made again in the console: its own window keeps its width (%g, not the frame's %g): %g",
+              own, frameWidth, after);
+        [qwL setContentSize:was];
+    }
+    // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
+    pump(0.2);
+    if (mapw0) {
+        NSView *mc = panelView(mapw0);  // in the console its window has no content
+        NSTextField *zoomText = nil;
+        std::function<void(NSView *)> seekZoom = [&](NSView *v) {
+            if ([v isKindOfClass:NSTextField.class] && [((NSTextField *)v).stringValue hasSuffix:@"×"]) zoomText = (NSTextField *)v;
+            for (NSView *k in v.subviews) seekZoom(k);
+        };
+        seekZoom(mc);
+        CHECK(((NSSegmentedControl *)viewWithIdentifier(mc, @"map.workflow")).selectedSegment == 1 &&
+                  ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age")).indexOfSelectedItem == 1 &&
+                  ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.pota")).indexOfSelectedItem == 3 &&
+                  [zoomText.stringValue isEqualToString:@"2.5×"],
+              "Start Logging's Map: Live, the last 5 minutes, plain DX, at 2.5× (%s)", zoomText.stringValue.UTF8String);
+        // Back as the tests after expect: the whole world in view (the list shows the stations in view), the
+        // last 30 minutes' spots, every program.
+        NSButton *world = nil;
+        std::function<void(NSView *)> seekWorld = [&](NSView *v) {
+            if ([v isKindOfClass:NSButton.class] && [v.toolTip hasPrefix:@"The whole world"]) world = (NSButton *)v;
+            for (NSView *k in v.subviews) seekWorld(k);
+        };
+        seekWorld(mc);
+        CHECK(world != nil, "the Map's World button");
+        [world performClick:nil];
+        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age"),
+                      *program = (NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.pota");
+        [age selectItemAtIndex:4];
+        [age sendAction:age.action to:age.target];
+        [program selectItemAtIndex:0];
+        [program sendAction:program.action to:program.target];
+    }
+}
+
+#pragma mark - Layouts, frames and tabs
+
+void layouts() {
+    onAirShown();
+    if (qwL) {  // within the frame as it is seen, with a long note: the note wraps, nothing widens it
+        NSView *qc = panelView(qwL);
+        NSTextField *note = (NSTextField *)viewWithIdentifier(qc, @"newqso.note");
+        NSString *was = note.stringValue;
+        note.stringValue = @"Also written, from the profile Profile 1: MY_STATE IN, MY_RIG QMX, TX_PWR 5 W, MY_ANTENNA EFHW, "
+                           @"MY_CITY Indianapolis, MY_COUNTY Marion";
+        [host.contentView layoutSubtreeIfNeeded];
+        [host.contentView layoutSubtreeIfNeeded];  // the note's height follows its width
+        NSClipView *clip = qc.enclosingScrollView.contentView;
+        CGFloat seen = clip ? NSWidth(clip.bounds) : NSWidth(qc.bounds);
+        NSRect nr = note ? [note convertRect:note.bounds toView:qc] : NSZeroRect;
+        // What it needs fits the Operating Console's least frame (420, New QSO's entry in the panel table, PanelTable.mm), so its clocks
+        // and notes never run past a narrow frame's edge.
+        CHECK(qc.fittingSize.width <= 420, "New QSO needs no more than its least frame: %.0f wide", qc.fittingSize.width);
+        CHECK(clip && NSWidth(qc.frame) <= seen + 0.5 && note && NSMaxX(nr) <= seen &&
+                  (NSHeight(nr) > 20 || note.attributedStringValue.size.width <= NSWidth(nr) + 1),  // wrapped, or it fits on one line
+              "New QSO with a long note: as wide as its frame (%.0f of %.0f), the note wrapped (to %.0f, %.0f high)", NSWidth(qc.frame), seen,
+              NSMaxX(nr), NSHeight(nr));
+        note.stringValue = was;
+    }
+    // The Log Table's New File... and Open File..., before Bulk Edit Selected...
+    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newfile") : nil;
+    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openfile") : nil;
+    NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected…") : nil;
+    CHECK(newFile && openFile && bulk &&
+              [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
+              [openFile convertRect:openFile.bounds toView:nil].origin.x < [bulk convertRect:bulk.bounds toView:nil].origin.x,
+          "Log Table: New File... and Open File... before Bulk Edit Selected...");
+    // The layouts: Console Layout Options' items (the menu bar's Logging & Operating).
+    NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
+    std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
+        [m.delegate menuNeedsUpdate:m];
+        for (NSMenuItem *mi in m.itemArray) {
+            if (mi.action == NSSelectorFromString(@"presetChosen:")) [layouts addObject:mi];
+            if (mi.submenu) findLayouts(mi.submenu);
+        }
+    };
+    findLayouts(NSApp.mainMenu);
+    auto resetLayout = [&](NSMenu *options) {  // Restore Default Layout, when the chosen layout was changed
+        [options.delegate menuNeedsUpdate:options];
+        for (NSMenuItem *r in options.itemArray)
+            if ([r.identifier isEqualToString:@"org.nextpad.adiflint.layouts.reset"] && r.enabled)
+                return [options performActionForItemAtIndex:[options indexOfItem:r]], true;
+        return false;
+    };
+    auto chooseAsChanged = [&](NSInteger i) {  // a layout as you left it
+        NSMenuItem *mi = layouts[(NSUInteger)i];
+        [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    };
+    auto chooseLayout = [&](NSInteger i) {  // a layout as it comes: a layout keeps your changes, so the tests' own are reset
+        chooseAsChanged(i);
+        resetLayout(layouts[(NSUInteger)i].menu);
+    };
+    NSInteger count = (NSInteger)layouts.count;
+    CHECK(count == 13, "Start Logging: all 13 layouts to choose (%ld)", (long)count);
+    if (count > 8 && mapw0) {  // a request isn't given back later: Start Logging asks New QSO for the keyboard, a layout chosen doesn't
+        NSView *map = nil;
+        std::function<void(NSView *)> seekMap = [&](NSView *v) {
+            if ([v isKindOfClass:NSClassFromString(@"ADIFMapView")]) map = v;
+            for (NSView *k in v.subviews)
+                if (!map) seekMap(k);
+        };
+        seekMap(panelView(mapw0));
+        const bool clicked = map && [host makeFirstResponder:map];  // the keyboard in the Map, as a click there puts it
+        chooseLayout(8);  // Map over the log, QSO on the right: the same layout, rebuilt
+        NSTextField *call = qsoControl(qwL, @"CALL");
+        id responder = host.firstResponder;
+        const bool callTyped =
+            call && (responder == call || ([responder isKindOfClass:NSTextView.class] && ((NSTextView *)responder).delegate == (id)call));
+        CHECK(clicked && !callTyped, "the keyboard put in the Map, then a layout chosen: New QSO's call field doesn't take it back (%s)",
+              responder ? NSStringFromClass([responder class]).UTF8String : "none");
+    }
+    NSMenu *layoutMenu = layouts.firstObject.menu;
+    auto menuItem = [&](NSString *identifier) -> NSMenuItem * {
+        for (NSMenuItem *mi in layoutMenu.itemArray)
+            if ([mi.identifier isEqualToString:identifier]) return mi;
+        return nil;
+    };
+    NSInteger standard = [layoutMenu indexOfItem:menuItem(@"org.nextpad.adiflint.layouts.standard")];
+    NSInteger operating = [layoutMenu indexOfItem:menuItem(@"org.nextpad.adiflint.layouts.operating")];
+    NSInteger visible = [layoutMenu indexOfItem:menuItem(@"org.nextpad.adiflint.layouts.visible")];
+    NSMenuItem *removeLayout = menuItem(@"org.nextpad.adiflint.layouts.delete");
+    CHECK(standard >= 0 && operating > standard && visible > operating &&
+              [layoutMenu itemAtIndex:standard].title.length && [layoutMenu itemAtIndex:operating].title.length &&
+              [layoutMenu itemAtIndex:visible].title.length &&
+              [[layouts.firstObject title] isEqualToString:@"All-in-One"] &&
+              [[layouts.lastObject title] isEqualToString:@"Portable"] &&
+              [layouts.firstObject.toolTip isEqualToString:@"QSO, log and spots with map and details below"],
+          "Console Layout Options groups short preset names and retains descriptions as tooltips");
+    CHECK(removeLayout && !removeLayout.enabled, "Delete Saved Layout is disabled for a built-in layout");
+    // The console's toolbar (Windowing/ConsoleToolbar.h): its layout menu shows Console Layout Options' own menu, the one the plugin's
+    // menu holds (not a copy); and the toolbar keeps nothing: not customisable, its configuration not autosaved (AppKit would keep it in
+    // the defaults, as "NSToolbar Configuration" and its identifier), nothing of it in the ini.
+    NSMenuToolbarItem *layoutItem = (NSMenuToolbarItem *)toolbarItem(host, @"console.toolbar.layout");
+    {
+        NSToolbar *bar = host.toolbar;
+        std::string kept;
+        for (NSString *key in NSUserDefaults.standardUserDefaults.dictionaryRepresentation.allKeys)
+            if ([key containsString:@"console.toolbar"]) kept += std::string(" ") + key.UTF8String;
+        CHECK([layoutItem isKindOfClass:NSMenuToolbarItem.class] && layoutItem.menu == layoutMenu && layoutMenu.supermenu != nil &&
+                  [bar.identifier isEqualToString:@"console.toolbar"],
+              "the console's toolbar: its layout menu is Console Layout Options' own menu, the plugin's menu's still (%s in %s)",
+              layoutItem.menu.title.UTF8String ?: "no menu", layoutMenu.supermenu.title.UTF8String ?: "none");
+        CHECK(bar && !bar.allowsUserCustomization && !bar.autosavesConfiguration && kept.empty() && ini().find("toolbar") == std::string::npos,
+              "the console's toolbar keeps nothing: not customisable, its configuration not autosaved, no defaults key and no ini line for "
+              "it (%s)", kept.empty() ? "none" : kept.c_str());
+    }
+    auto mapNamed = [&]() {  // a frame of the console names the Map (its menu, or a tab): asked of the console, not the Map
+        bool named = false;
+        std::function<void(NSView *)> seek = [&](NSView *v) {
+            if ([v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"] && !v.hidden)
+                named |= [((NSPopUpButton *)v).titleOfSelectedItem isEqualToString:@"Interactive Map"];
+            if ([v isKindOfClass:NSSegmentedControl.class] && [v.identifier isEqualToString:@"frame.tabs"] && !v.hidden)
+                for (NSInteger k = 0; k < ((NSSegmentedControl *)v).segmentCount; ++k)
+                    named |= [[(NSSegmentedControl *)v labelForSegment:k] isEqualToString:@"Interactive Map"];
+            for (NSView *k in v.subviews) seek(k);
+        };
+        if (host.visible) seek(host.contentView);
+        return named;
+    };
+    std::string misnamed;  // each layout the toolbar's layout menu doesn't name as it is chosen
+    for (NSInteger i = 0; i < count; ++i) {
+        chooseLayout(i);
+        pump(0.3);
+        if (![layoutItem.title isEqualToString:layouts[(NSUInteger)i].title])
+            misnamed += std::string(" ") + layouts[(NSUInteger)i].title.UTF8String + ": " + (layoutItem.title.UTF8String ?: "none") + ";";
+        [host.contentView layoutSubtreeIfNeeded];
+        std::vector<NSRect> rects;
+        std::string bad;
+        bool mapLooked = false;  // the positive half: where a frame holds the Map, it was measured (not skipped as not shown)
+        for (NSWindow *w : {mapw0, tw, qwL}) {
+            if (!panelShown(w)) continue;
+            mapLooked |= w == mapw0 && panelView(w);
+            NSView *c = panelView(w);
+            NSRect r = [c convertRect:c.visibleRect toView:nil];
+            for (const NSRect &o : rects)
+                if (NSIntersectionRect(o, r).size.width > 1 && NSIntersectionRect(o, r).size.height > 1) bad += " overlap";
+            rects.push_back(r);
+        }
+        for (NSWindow *w : {qwL, tw})
+            for (NSString *title : {@"Log QSO", @"Close", @"Fields…", @"Spots…", @"Contest…"}) {
+                NSButton *btn = findButton(panelView(w), title);
+                if (!btn || btn.hidden) continue;
+                NSRect vis = btn.visibleRect;
+                if (vis.size.width < btn.bounds.size.width - 0.5 || vis.size.height < btn.bounds.size.height - 0.5)
+                    bad += std::string(" ") + title.UTF8String + " cut off";
+            }
+        if (mapNamed() && !mapLooked) bad += " the Map in a frame but not measured";
+        CHECK(bad.empty(), "Operating Console %ld: no frame over another, New QSO's buttons in view (%s)", (long)i, bad.c_str());
+    }
+    CHECK(count && misnamed.empty(), "the console's toolbar names each layout as it is chosen, as Console Layout Options does (%ld layouts;%s)",
+          (long)count, misnamed.c_str());
+    {  // every layout at the window's least size: no button or menu cut off in any frame
+        int controls = 0;  // the buttons and menus looked at (the positive half: the Map's were found)
+        std::function<void(NSView *, std::string &)> cut = [&](NSView *v, std::string &out) {
+            if (v.hidden) return;
+            if ([v isKindOfClass:NSScrollView.class] &&
+                ![NSStringFromClass([((NSScrollView *)v).documentView class]) isEqualToString:@"ADIFConsoleBody"])
+                return;
+            if ([v isKindOfClass:NSButton.class] || [v isKindOfClass:NSPopUpButton.class]) {
+                ++controls;
+                NSRect vr = v.visibleRect;
+                if (v.bounds.size.width > 4 && (vr.size.width < v.bounds.size.width - 0.5 || vr.size.height < v.bounds.size.height - 0.5))
+                    out += std::string(" [") + (([v isKindOfClass:NSButton.class] ? ((NSButton *)v).title : @"menu") ?: @"").UTF8String + "]";
+            }
+            for (NSView *k in v.subviews) cut(k, out);
+        };
+        // With the toolbar (Windowing/ConsoleToolbar.h): at its least size the window is its content's least (the frames' and the status
+        // bar's, to which the toolbar adds nothing) under its title bar with the toolbar; the toolbar's height is what that bar has over
+        // a title bar alone (measured, not assumed: it differs between macOS versions).
+        // The panel buttons go into the toolbar's overflow menu first, the layout menu last (HIG Toolbars: define which items move
+        // there): at each layout's least size the layout menu in view (and the buttons, which these layouts' widths leave room for).
+        std::string overflowed, overflowBad, overflowSaid;
+        std::string lessThan;
+        CGFloat barHeight = 0, titleBar = NSHeight([NSWindow frameRectForContentRect:NSMakeRect(0, 0, 100, 100) styleMask:host.styleMask]) - 100;
+        for (NSInteger i = 0; i < count; ++i) {
+            chooseLayout(i);
+            [host setContentSize:host.contentMinSize];
+            pump(0.3);
+            {
+                CGFloat bar = NSHeight(host.frame) - NSHeight(host.contentView.frame);
+                if (!barHeight) barHeight = bar;
+                if (std::fabs(bar - barHeight) > 0.5 || std::fabs(host.minSize.height - (host.contentMinSize.height + bar)) > 0.5 ||
+                    std::fabs(host.minSize.width - host.contentMinSize.width) > 0.5 ||
+                    std::fabs(NSHeight(host.contentView.frame) - host.contentMinSize.height) > 0.5)
+                    lessThan += " " + std::to_string((long)i) + ": the window " + NSStringFromSize(host.frame.size).UTF8String + ", least " +
+                                NSStringFromSize(host.minSize).UTF8String + ", content least " +
+                                NSStringFromSize(host.contentMinSize).UTF8String + ";";
+            }
+            {
+                NSToolbarItem *layoutShown = toolbarItem(host, @"console.toolbar.layout");
+                NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
+                NSArray *inView = host.toolbar.visibleItems ?: @[];
+                if (![inView containsObject:layoutShown]) overflowBad += " " + std::to_string((long)i) + ": the layout menu not in view;";
+                if (buttons && ![inView containsObject:buttons]) overflowed += " " + std::to_string((long)i);
+            }
+            std::string o;
+            bool mapLooked = false;
+            for (NSWindow *w : {mapw0, tw, qwL}) {
+                if (!panelShown(w)) continue;  // not in this layout: its content back in its own (hidden) window
+                std::string one;
+                int before = controls;
+                cut(panelView(w), one);
+                mapLooked |= w == mapw0 && controls > before;
+                if (!one.empty()) o += std::string(" | ") + w.title.UTF8String + ":" + one;
+            }
+            if (mapNamed() && !mapLooked) o += " | the Map in a frame, none of its buttons or menus found";
+            CHECK(o.empty(), "Operating Console %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
+                  NSStringFromSize(host.contentMinSize).UTF8String, o.c_str());
+        }
+        {   // At its narrowest, 480 points (rebuild's floor: a console of one narrow panel at its least), the panel buttons are in the
+            // overflow menu, which lists every one as the Panels menu does (Show or Hide each, as each is lit), and the layout menu stays
+            // in view. The window narrowed alone, the arrangement left as it is (nothing saved).
+            [host setContentSize:NSMakeSize(480, host.contentMinSize.height)];
+            pump(0.5);
+            NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
+            NSArray *inView = host.toolbar.visibleItems ?: @[];
+            std::string expected = std::string(buttons.menuFormRepresentation.title.UTF8String ?: "?") + " >";
+            for (NSUInteger k = 0; k < buttons.subitems.count; ++k)
+                expected += std::string(k ? " | " : " ") + ([buttons isSelectedAtIndex:(NSInteger)k] ? "Hide " : "Show ") +
+                            (buttons.subitems[k].label.UTF8String ?: "");
+            std::vector<std::string> said = toolbarOverflow(host);
+            for (const std::string &line : said) overflowSaid += " [" + line + "]";
+            if (![inView containsObject:toolbarItem(host, @"console.toolbar.layout")]) overflowBad += " at 480: the layout menu not in view;";
+            if (!buttons || [inView containsObject:buttons]) overflowBad += " at 480: the panel buttons in view;";
+            if (std::find(said.begin(), said.end(), expected) == said.end()) overflowBad += " at 480: not listed: " + expected + ";";
+            [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
+            pump(0.3);
+        }
+        CHECK(count && overflowBad.empty() && overflowed.empty(),
+              "the console's toolbar: at each layout's least size its layout menu and panel buttons in view (%ld layouts); at 480 points "
+              "wide, the panel buttons in the overflow menu, listed there as the Panels menu lists them (%s;%s%s)",
+              (long)count, overflowSaid.c_str(), overflowBad.c_str(),
+              overflowed.empty() ? "" : (" overflowed at the least size of" + overflowed).c_str());
+        // And the room it keeps is whole: each layout chosen with the window at its least size (the console sizes its frames as it
+        // builds them), every frame at least its panels' least size. (A window made smaller with a layout in it shares the change among
+        // each split's frames in proportion: the frames are sized to their least only as the console builds them.)
+        for (NSInteger i = 0; i < count; ++i) {
+            chooseLayout(i);
+            [host setContentSize:host.contentMinSize];
+            pump(0.2);
+            chooseLayout(i);
+            pump(0.3);
+            NSMutableArray *framesNow = [NSMutableArray array];
+            std::function<void(NSView *)> seekFrames = [&](NSView *v) {
+                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"]) [framesNow addObject:v];
+                else
+                    for (NSView *k in v.subviews) seekFrames(k);
+            };
+            seekFrames(host.contentView);
+            for (NSView *f in framesNow) {
+                NSSize least = [[f valueForKey:@"leastSize"] sizeValue];
+                if (NSWidth(f.frame) < least.width - 0.5 || NSHeight(f.frame) < least.height - 0.5)
+                    lessThan += " " + std::to_string((long)i) + ": a frame " + NSStringFromSize(f.frame.size).UTF8String + " under its least " +
+                                NSStringFromSize(least).UTF8String + " in " + NSStringFromSize(host.contentView.frame.size).UTF8String + ";";
+            }
+            if (framesNow.count == 0) lessThan += " " + std::to_string((long)i) + ": no frames;";
+        }
+        CHECK(count && lessThan.empty() && barHeight > titleBar,
+              "Operating Console at its least size, with its toolbar: the window its content's least (the frames' and the status bar's) "
+              "under a title bar of %.0f points with the toolbar (%.0f more than a title bar alone); each layout chosen there, every frame "
+              "at least its panels' least size (%ld layouts;%s)",
+              barHeight, barHeight - titleBar, (long)count, lessThan.c_str());
+        [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
+    }
+    {  // the window at its least: the buttons move, none is lost
+        [host setContentSize:host.contentMinSize];
+        pump(0.3);
+        [host.contentView layoutSubtreeIfNeeded];
+        std::string bad;
+        for (NSString *title : {@"Log QSO", @"Close", @"Fields…", @"Spots…", @"Contest…"}) {
+            NSButton *btn = findButton(panelView(qwL), title);
+            if (btn && (btn.visibleRect.size.width < btn.bounds.size.width - 0.5 || btn.visibleRect.size.height < btn.bounds.size.height - 0.5))
+                bad += std::string(" ") + title.UTF8String;
+        }
+        CHECK(bad.empty(), "Operating Console at its least size: New QSO's buttons all in view (%s)", bad.c_str());
+        NSTextField *st = (NSTextField *)viewWithIdentifier(host.contentView, @"console.status");
+        NSTextField *clk = (NSTextField *)viewWithIdentifier(host.contentView, @"console.clock");
+        CHECK(st && clk && st.stringValue.length > 0 && [clk.stringValue hasSuffix:@"UTC"] && NSMinY(st.frame) >= 0,
+              "Operating Console: a status bar with the log and the UTC time (%s; %s)", st.stringValue.UTF8String, clk.stringValue.UTF8String);
+        // Its clock keeps time on the second, with every clock (one shared tick: Foundation/Timers.h), and in every run loop mode: it
+        // goes on while a menu is open or a window is resized (the event-tracking mode, run here in slices of 5 ms).
+        NSString *shownBefore = clk.stringValue;
+        double turnedAt = -1;
+        for (NSDate *until = [NSDate dateWithTimeIntervalSinceNow:1.5]; turnedAt < 0 && until.timeIntervalSinceNow > 0;) {
+            [NSRunLoop.currentRunLoop runMode:NSEventTrackingRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+            if (![clk.stringValue isEqualToString:shownBefore]) turnedAt = std::fmod(NSDate.date.timeIntervalSince1970, 1);
+        }
+        CHECK(turnedAt >= 0 && turnedAt < 0.25,
+              "Operating Console: its UTC clock ticks while a menu tracks, just after each second turns (%.3f s after it; -1: no tick)", turnedAt);
+        [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
+        pump(0.2);
+    }
+    if (count) chooseLayout(0);
+    pump(0.3);
+    qsoControl(qwL, @"CALL").stringValue = @"W1LAY";
+    qsoControl(qwL, @"FREQ").stringValue = @"14.074";
+    qsoControl(qwL, @"MODE").stringValue = @"FT8";
+    if (NSTextField *grid = qsoControl(qwL, @"GRIDSQUARE")) grid.stringValue = @"FN42";
+    [findButton(panelView(qwL), @"Log QSO") performClick:nil];
+    pump(0.5);
+    NSString *chosenCall = @"none";
+    NSString *callColumn = @"";
+    for (NSTableColumn *c in tt.tableColumns)
+        if ([c.title isEqualToString:@"CALL"]) callColumn = c.identifier;
+    if (tt.selectedRow >= 0) chosenCall = cell(tt, tt.selectedRow, callColumn);
+    CHECK([chosenCall isEqualToString:@"W1LAY"], "the QSO logged is chosen in the Log Table (%s)", chosenCall.UTF8String);
+    {  // A frame dragged onto another's header becomes a tab there; a tab brings its panel forward; both are kept
+        auto framesOf = [&]() {
+            std::vector<NSView *> out;
+            std::function<void(NSView *)> seek = [&](NSView *v) {
+                if ([NSStringFromClass(v.class) isEqualToString:@"ADIFConsoleFrame"]) out.push_back(v);
+                for (NSView *k in v.subviews) seek(k);
+            };
+            seek(host.contentView);
+            return out;
+        };
+        auto headerOf = [&](NSView *f) -> NSView * {
+            for (NSView *k in f.subviews)
+                if ([NSStringFromClass(k.class) isEqualToString:@"ADIFConsoleHeader"]) return k;
+            return nil;
+        };
+        auto frameShowing = [&](NSWindow *w) -> NSView * {  // the frame whose front panel is that window's
+            for (NSView *f : framesOf())
+                if ([panelView(w) isDescendantOf:f]) return f;
+            return nil;
+        };
+        auto ini = [&]() {
+            return @(::ini().c_str());
+        };
+        NSView *qf = frameShowing(qwL), *lf = frameShowing(tw);
+        size_t before = framesOf().size();
+        FakeDrag *fake = [[FakeDrag alloc] init];
+        fake.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
+        [fake.draggingPasteboard clearContents];
+        [fake.draggingPasteboard setString:[[lf valueForKey:@"index"] stringValue] forType:@"org.nextpad.adiflint.frame"];
+        id<NSDraggingInfo> info = (id<NSDraggingInfo>)(id)fake;
+        NSView *qh = headerOf(qf);
+        NSRect qhr = qh ? [qh convertRect:qh.bounds toView:nil] : NSZeroRect;
+        NSRect qbr = qf ? [qf convertRect:qf.bounds toView:nil] : NSZeroRect;
+        fake.draggingLocation = NSMakePoint(NSMidX(qbr), NSMidY(qbr) - NSHeight(qbr) / 4);  // its body: they would swap
+        NSDragOperation overBody = qf ? [(id<NSDraggingDestination>)qf draggingUpdated:info] : NSDragOperationNone;
+        bool bodyMarked = qf.layer.borderWidth > 0;
+        fake.draggingLocation = NSMakePoint(NSMidX(qhr), NSMidY(qhr));  // its header: a tab there
+        NSDragOperation overHeader = qf ? [(id<NSDraggingDestination>)qf draggingUpdated:info] : NSDragOperationNone;
+        bool headerMarked = qf.layer.borderWidth == 0;
+        NSDragOperation overItself = lf ? [(id<NSDraggingDestination>)lf draggingUpdated:info] : NSDragOperationMove;
+        bool dropped = qf && [(id<NSDraggingDestination>)qf performDragOperation:info];
+        pump(0.3);
+        [host.contentView layoutSubtreeIfNeeded];
+        NSView *both = frameShowing(tw);
+        NSSegmentedControl *tabs = both ? (NSSegmentedControl *)viewWithIdentifier(both, @"frame.tabs") : nil;
+        NSArray *items = [both valueForKey:@"panels"];
+        NSString *saved = ini();
+        CHECK(qf && lf && qf != lf && overBody == NSDragOperationMove && bodyMarked && overHeader == NSDragOperationMove && headerMarked &&
+                  overItself == NSDragOperationNone && dropped && framesOf().size() == before - 1 && tabs && !tabs.hidden &&
+                  tabs.segmentCount == 2 && items.count == 2 && [[tabs labelForSegment:tabs.selectedSegment] isEqualToString:@"Log Table"] &&
+                  panelShown(tw) && panelShown(qwL) && !frameShowing(qwL) &&
+                  [saved containsString:@"{\"stack\":[\"newqso\",\"logtable\"],\"front\":1}"],
+              "The Log Table's frame dropped on New QSO's header: one frame, two tabs, the Log Table in front, New QSO behind "
+              "its tab, the layout saved (%zu to %zu frames; %ld tabs)",
+              before, framesOf().size(), (long)tabs.segmentCount);
+        if (tabs) {
+            NSInteger qsoTab = -1;
+            for (NSInteger k = 0; k < tabs.segmentCount; ++k)
+                if ([[tabs labelForSegment:k] isEqualToString:@"QSO"]) qsoTab = k;
+            tabs.selectedSegment = qsoTab;
+            [tabs sendAction:tabs.action to:tabs.target];
+            pump(0.3);
+            NSView *front = frameShowing(qwL);
+            NSSegmentedControl *after = front ? (NSSegmentedControl *)viewWithIdentifier(front, @"frame.tabs") : nil;
+            CHECK(qsoTab >= 0 && front && !frameShowing(tw) && after && [[after labelForSegment:after.selectedSegment] isEqualToString:@"QSO"] &&
+                      [findButton(panelView(qwL), @"Log QSO") window] == host && panelShown(tw),
+                  "New QSO's tab: New QSO in front, the Log Table behind its tab and still open");
+        }
+        chooseLayout(0);  // as it was
+        pump(0.3);
+        CHECK(framesOf().size() == before && frameShowing(qwL) && frameShowing(tw) && frameShowing(qwL) != frameShowing(tw),
+              "The layout chosen again: a frame each, no tabs");
+        // The Map's list is hidden while the Log Table shares the console. The Log Table's frame closed, then the Map's: the Map opens
+        // in its place again. In a layout without it, the Map opens on its own with its list at its size (at least 110 points high,
+        // not collapsed with its search field's button over the status bar), nothing overlapping.
+        auto closeFrameOf = [&](NSWindow *w) {
+            NSView *f = frameShowing(w);
+            NSButton *close = nil;
+            std::function<void(NSView *)> seek = [&](NSView *v) {
+                if ([v isKindOfClass:NSButton.class] && [v.toolTip isEqualToString:@"Close this frame"]) close = (NSButton *)v;
+                for (NSView *k in v.subviews) seek(k);
+            };
+            if (f) seek(f);
+            [close performClick:nil];
+            pump(0.3);
+            return close != nil;
+        };
+        chooseLayout(8);  // Map over the log, QSO on the right
+        pump(0.3);
+        NSView *mapList = viewWithIdentifier(panelView(mapw0), @"map.list");  // in the console
+        bool hiddenWithLog = mapList.hidden;
+        bool closedBoth = closeFrameOf(tw) && closeFrameOf(mapw0);
+        run("Map & Explorer...");
+        pump(0.5);
+        bool mapBack = frameShowing(mapw0) != nil;
+        chooseLayout(5);  // QSO and log only: no Map
+        pump(0.3);
+        run("Map & Explorer...");
+        pump(0.5);
+        mapList = viewWithIdentifier(mapw0.contentView, @"map.list");
+        CHECK(hiddenWithLog && closedBoth && mapBack && mapw0.visible && !frameShowing(mapw0) && mapList && !mapList.hidden &&
+                  NSHeight(mapList.frame) >= 110 && overlaps(mapw0.contentView) == 0,
+              "The Map's frame closed: it opens in its place again (%d); on its own, its list shown at its size (%.0f high)", mapBack,
+              NSHeight(mapList.frame));
+        [mapw0 performClose:nil];
+        chooseLayout(0);
+        pump(0.3);
+        {  // The frame's actions menu: what a drag does, from the keyboard and VoiceOver
+            auto actions = [&](NSWindow *w) -> NSMenu * {
+                NSView *f = frameShowing(w);
+                NSPopUpButton *more = f ? (NSPopUpButton *)viewWithIdentifier(f, @"frame.actions") : nil;
+                if (more) [more.menu.delegate menuNeedsUpdate:more.menu];  // as when it opens
+                return more.menu;
+            };
+            auto act = [&](NSMenu *m, NSString *ident, NSString *sub) {
+                for (NSMenuItem *mi in m.itemArray) {
+                    if (![mi.identifier isEqualToString:ident]) continue;
+                    if (!sub) return mi.enabled ? ([m performActionForItemAtIndex:[m indexOfItem:mi]], pump(0.3), true) : false;
+                    for (NSMenuItem *k in mi.submenu.itemArray)
+                        if ([k.title isEqualToString:sub])
+                            return [mi.submenu performActionForItemAtIndex:[mi.submenu indexOfItem:k]], pump(0.3), true;
+                }
+                return false;
+            };
+            auto detailsCall = [&]() -> NSString * {
+                for (NSWindow *w in NSApp.windows)
+                    if ([w.title isEqualToString:@"QSO Details"] && panelShown(w))
+                        return ((NSTextField *)viewWithIdentifier(panelView(w), @"qsodetails.call")).stringValue ?: @"";
+                return @"(closed)";
+            };
+            NSWindow *qdw = nil;
+            for (NSWindow *w in NSApp.windows)
+                if ([w.title isEqualToString:@"QSO Details"]) qdw = w;
+            auto typeCall = [&](NSString *c) {
+                qsoControl(qwL, @"CALL").stringValue = c;
+                [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwL, @"CALL")];
+                pump(0.4);
+            };
+            typeCall(@"W9DET");
+            NSString *shownFirst = detailsCall();
+            bool closed = qdw && act(actions(qdw), @"frame.actions.close", nil) && !qdw.visible;
+            typeCall(@"W9NEW");  // QSO Details closed: not worked out
+            NSMenu *qsoActions = actions(qwL);
+            bool splitOff = true;
+            for (NSMenuItem *mi in qsoActions.itemArray)
+                if ([mi.identifier isEqualToString:@"frame.actions.split"]) splitOff = !mi.enabled;
+            bool added = act(qsoActions, @"frame.actions.addtab", @"QSO Details");
+            NSView *both = frameShowing(qdw);
+            NSArray *items = [both valueForKey:@"panels"];
+            CHECK([shownFirst isEqualToString:@"W9DET"] && closed && splitOff && added && items.count == 2 &&
+                      [detailsCall() isEqualToString:@"W9NEW"],
+                  "Frame actions: Close closes QSO Details; Add Tab opens it as a tab in New QSO's frame, worked out for the call as it "
+                  "opens (%s, then %s); Move to Its Own Frame off with one tab",
+                  shownFirst.UTF8String, detailsCall().UTF8String);
+            size_t tabbed = framesOf().size();
+            bool split = act(actions(qdw), @"frame.actions.split", nil);
+            CHECK(split && framesOf().size() == tabbed + 1 && frameShowing(qdw) && frameShowing(qwL) && frameShowing(qdw) != frameShowing(qwL) &&
+                      [[frameShowing(qwL) valueForKey:@"panels"] count] == 1,
+                  "Frame actions: Move QSO Details to Its Own Frame gives it a frame again (%zu to %zu frames)", tabbed, framesOf().size());
+            bool logTab = act(actions(qwL), @"frame.actions.addtab", @"Log Table");
+            CHECK(logTab && frameShowing(tw) && !frameShowing(qwL) && [[frameShowing(tw) valueForKey:@"panels"] count] == 2,
+                  "Frame actions: Add Tab moves the Log Table from its frame into New QSO's, in front of it");
+            typeCall(@"");
+            chooseLayout(0);
+            pump(0.3);
+        }
+        {  // Regions: a frame's region split in two (Split Down), its frames side by side, a frame to the console's edge,
+           // one dropped near another's edge; a panel chosen into a frame too small for it gets the room it needs; and
+           // the layout keeps all of it (a closed panel's place too) until Restore Default Layout.
+            auto menuOf = [&](NSWindow *w) -> NSMenu * {
+                NSView *f = frameShowing(w);
+                NSPopUpButton *more = f ? (NSPopUpButton *)viewWithIdentifier(f, @"frame.actions") : nil;
+                if (more) [more.menu.delegate menuNeedsUpdate:more.menu];
+                return more.menu;
+            };
+            auto item = [&](NSMenu *m, NSString *ident) -> NSMenuItem * {
+                for (NSMenuItem *mi in m.itemArray)
+                    if ([mi.identifier isEqualToString:ident]) return mi;
+                return nil;
+            };
+            auto choose = [&](NSMenuItem *mi, NSString *sub) {
+                NSMenu *m = sub ? mi.submenu : mi.menu;
+                NSInteger at = sub ? [m indexOfItemWithTitle:sub] : [m indexOfItem:mi];
+                if (!mi || at < 0 || !(sub ? [m itemAtIndex:at] : mi).enabled) return false;
+                [m performActionForItemAtIndex:at];
+                pump(0.4);
+                [host.contentView layoutSubtreeIfNeeded];
+                return true;
+            };
+            auto rectOf = [&](NSWindow *w) {
+                NSView *f = frameShowing(w);
+                return f ? [f convertRect:f.bounds toView:nil] : NSZeroRect;
+            };
+            NSWindow *qdw = nil;
+            for (NSWindow *w in NSApp.windows)
+                if ([w.title isEqualToString:@"QSO Details"]) qdw = w;
+            chooseLayout(8);  // the Map over the log, New QSO on the right
+            pump(0.3);
+            size_t frames = framesOf().size();
+            NSMenu *qsoMenu = menuOf(qwL);
+            bool aloneInRow = !item(qsoMenu, @"frame.actions.oneabove").state && item(qsoMenu, @"frame.actions.sidebyside").state;
+            bool splitDown = choose(item(qsoMenu, @"frame.actions.splitdown"), @"QSO Details");
+            if (!qdw)
+                for (NSWindow *w in NSApp.windows)
+                    if ([w.title isEqualToString:@"QSO Details"]) qdw = w;
+            NSRect q = rectOf(qwL), d = rectOf(qdw);
+            CHECK(aloneInRow && splitDown && framesOf().size() == frames + 1 && std::fabs(NSMinX(q) - NSMinX(d)) < 2 && NSMaxY(d) <= NSMinY(q) + 2 &&
+                      std::fabs(NSWidth(q) - NSWidth(d)) < 2,
+                  "Split Down: New QSO's region in two, QSO Details below it (%s under %s)", NSStringFromRect(d).UTF8String,
+                  NSStringFromRect(q).UTF8String);
+            NSMenu *detailsMenu = menuOf(qdw);
+            bool above = item(detailsMenu, @"frame.actions.oneabove").state == NSControlStateValueOn;
+            bool turned = choose(item(detailsMenu, @"frame.actions.sidebyside"), nil);
+            q = rectOf(qwL), d = rectOf(qdw);
+            CHECK(above && turned && std::fabs(NSMinY(q) - NSMinY(d)) < 2 && NSMinX(d) >= NSMaxX(q) - 2,
+                  "Side by Side: New QSO and QSO Details beside each other (%s, %s)", NSStringFromRect(q).UTF8String, NSStringFromRect(d).UTF8String);
+            NSRect all = [framesOf().front().superview convertRect:framesOf().front().superview.bounds toView:nil];
+            for (NSView *f : framesOf()) all = NSUnionRect(all, [f convertRect:f.bounds toView:nil]);
+            bool moved = choose(item(menuOf(qdw), @"frame.actions.move"), @"To the Left Edge");
+            d = rectOf(qdw);
+            CHECK(moved && std::fabs(NSMinX(d) - NSMinX(all)) < 2 && NSHeight(d) >= NSHeight(all) - 2,
+                  "Move Frame to the left edge: QSO Details the whole height on the left (%s in %s)", NSStringFromRect(d).UTF8String,
+                  NSStringFromRect(all).UTF8String);
+            // QSO Details' frame dropped near the bottom edge of the log's: below the log, the log's region in two.
+            NSView *df = frameShowing(qdw), *lfr = frameShowing(tw);
+            FakeDrag *edge = [[FakeDrag alloc] init];
+            edge.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
+            [edge.draggingPasteboard clearContents];
+            [edge.draggingPasteboard setString:[[df valueForKey:@"index"] stringValue] forType:@"org.nextpad.adiflint.frame"];
+            NSRect lr = [lfr convertRect:lfr.bounds toView:nil];
+            edge.draggingLocation = NSMakePoint(NSMidX(lr), NSMinY(lr) + 6);
+            bool edgeMarked =
+                [(id<NSDraggingDestination>)lfr draggingUpdated:(id<NSDraggingInfo>)(id)edge] == NSDragOperationMove && !lfr.layer.borderWidth;
+            bool edgeDropped = [(id<NSDraggingDestination>)lfr performDragOperation:(id<NSDraggingInfo>)(id)edge];
+            pump(0.4);
+            [host.contentView layoutSubtreeIfNeeded];
+            NSRect l = rectOf(tw);
+            d = rectOf(qdw);
+            CHECK(edgeMarked && edgeDropped && NSMaxY(d) <= NSMinY(l) + 2 && std::fabs(NSMinX(d) - NSMinX(l)) < 2,
+                  "A frame dropped near the log's bottom edge: below the log (%s under %s)", NSStringFromRect(d).UTF8String,
+                  NSStringFromRect(l).UTF8String);
+            // The Map chosen in QSO Details' frame (the header's menu): they swap, and the Map's frame gets what the Map needs.
+            NSPopUpButton *contents = nil;
+            std::function<void(NSView *)> seekChoice = [&](NSView *v) {
+                if ([v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"]) contents = (NSPopUpButton *)v;
+                for (NSView *k in v.subviews) seekChoice(k);
+            };
+            seekChoice(frameShowing(qdw));
+            [contents selectItemWithTitle:@"Interactive Map"];
+            [contents sendAction:contents.action to:contents.target];
+            pump(0.4);
+            [host.contentView layoutSubtreeIfNeeded];
+            NSRect m = rectOf(mapw0);
+            CHECK(contents && NSWidth(m) >= 720 - 1 && NSHeight(m) >= 460 + 24 - 1 && frameShowing(qdw),
+                  "The Map chosen in a small frame: it swaps in, its frame at least the Map's least size (%s)", NSStringFromRect(m).UTF8String);
+            // The layout keeps it all: another chosen, then this one again; a closed panel's place too.
+            closeFrameOf(tw);
+            NSMenu *options = layouts.firstObject.menu;
+            chooseAsChanged(0);
+            pump(0.3);
+            chooseAsChanged(8);
+            pump(0.3);
+            bool kept = frameShowing(qdw) != nil && !frameShowing(tw);
+            [options.delegate menuNeedsUpdate:options];
+            bool resettable = item(options, @"org.nextpad.adiflint.layouts.reset").enabled;
+            bool logButton = clickToolbarItem(host, @"console.toolbar.logtable");  // the console's toolbar's Log Table button
+            pump(0.4);
+            bool placed = frameShowing(tw) != nil && panelShown(tw);
+            bool reset = resetLayout(options);
+            pump(0.4);
+            [options.delegate menuNeedsUpdate:options];
+            CHECK(kept && resettable && logButton && placed && reset && !frameShowing(qdw) && frameShowing(tw) && frameShowing(mapw0) &&
+                      framesOf().size() == frames && !item(options, @"org.nextpad.adiflint.layouts.reset").enabled,
+                  "Another layout and back: the changes kept, the Log Table opening in its place (%d %d); Restore Default Layout: as the layout comes",
+                  kept, placed);
+            chooseLayout(0);
+            pump(0.3);
+        }
+        {  // Night Mode in the console: themed once, by the console; a panel that leaves it themed on its own again
+            auto filtersAbove = [&](NSView *v) {
+                int n = 0;
+                for (NSView *p = v; p; p = p.superview) n += p.contentFilters.count > 0;
+                return n;
+            };
+            chooseLayout(8);  // the Map, the log and New QSO in the console
+            pump(0.3);
+            NSView *call = qsoControl(qwL, @"CALL"), *workflow = viewWithIdentifier(panelView(mapw0), @"map.workflow");  // in the console
+            run("Night Mode");
+            pump(0.2);
+            int qsoOn = filtersAbove(call), mapOn = filtersAbove(workflow);
+            bool dark = [host.appearance.name isEqualToString:NSAppearanceNameDarkAqua];
+            chooseLayout(0);  // the Map out of the console
+            pump(0.3);
+            run("Map & Explorer...");
+            pump(0.3);
+            int alone = filtersAbove(workflow);
+            bool own = workflow.window == mapw0 && mapw0.visible;
+            run("Night Mode");
+            pump(0.2);
+            CHECK(dark && qsoOn == 1 && mapOn == 1 && own && alone == 1 && filtersAbove(call) == 0 && filtersAbove(workflow) == 0,
+                  "Night Mode in the console: New QSO and the Map tinted once, by the console (%d, %d); the Map on its own tinted by its "
+                  "window (%d); off, none (%d, %d)",
+                  qsoOn, mapOn, alone, filtersAbove(call), filtersAbove(workflow));
+            [mapw0 performClose:nil];
+            pump(0.2);
+        }
+        {  // Map Appearance, an earlier version's panel (its settings are Settings' Map Display page), is no panel: the Map's frame offers
+           // it in none of its menus (Add Tab, Split Right, Split Down, its contents), nor do Console Layout Options' own items. The Map's
+           // console frame's Interactive Map Settings... shows Settings, open behind the console, in front of it at Map Display;
+           // Settings put back after.
+            chooseLayout(8);
+            pump(0.3);
+            NSView *mapFrame = frameShowing(mapw0);
+            NSPopUpButton *more = mapFrame ? (NSPopUpButton *)viewWithIdentifier(mapFrame, @"frame.actions") : nil;
+            NSPopUpButton *contents = nil;
+            NSMutableArray *popups = [NSMutableArray array];
+            if (mapFrame) collect(mapFrame, NSPopUpButton.class, popups);
+            for (NSPopUpButton *p in popups)
+                if ([p.accessibilityLabel isEqualToString:@"Frame contents"]) contents = p;
+            [more.menu.delegate menuNeedsUpdate:more.menu];
+            NSMenu *options = layouts.firstObject.menu;
+            [options.delegate menuNeedsUpdate:options];
+            std::string offered;
+            int lists = 0;
+            auto offers = [&](NSMenu *m, const char *where) {
+                ++lists;
+                for (NSMenuItem *mi in m.itemArray)
+                    if ([mi.title containsString:@"Map Appearance"] || [mi.title containsString:@"Map Display"])
+                        offered += std::string(" ") + where;
+            };
+            for (NSMenuItem *mi in more.menu.itemArray)
+                if ([@[ @"frame.actions.addtab", @"frame.actions.splitright", @"frame.actions.splitdown" ]
+                        containsObject:mi.identifier ?: @""])
+                    offers(mi.submenu, mi.identifier.UTF8String);
+            if (contents) offers(contents.menu, "contents");
+            if (options) offers(options, "Console Layout Options");
+            CHECK(lists == 5 && offered.empty(), "the Map's frame and Console Layout Options offer no Map Appearance (%d menus;%s)", lists,
+                  offered.c_str());
+            NSString *pageWas = settingsPageShown();
+            watchFront();
+            [settingsWindow() makeKeyAndOrderFront:nil];
+            [host makeKeyAndOrderFront:nil];
+            auto above = [&]() {  // as the window server orders them now (the check's own is what was asked)
+                NSArray *order = NSApp.orderedWindows;
+                NSUInteger s = [order indexOfObject:settingsWindow()], c = [order indexOfObject:host];
+                return s != NSNotFound && c != NSNotFound && s < c;
+            };
+            bool behind = settingsWindow().visible && gAskedFront == host;
+            NSMenuItem *docked = nil;  // the frame's ⋯: Interactive Map Settings... (the frame's row has no Map Display...)
+            [more.menu.delegate menuNeedsUpdate:more.menu];
+            for (NSMenuItem *mi in more.menu.itemArray)
+                if ([mi.identifier isEqualToString:@"frame.actions.settings"]) docked = mi;
+            if (docked) [more.menu performActionForItemAtIndex:[more.menu indexOfItem:docked]];
+            pump(0.2);
+            NSView *displayPage = viewWithIdentifier(settingsWindow().contentView, @"settings.page.map-display");
+            CHECK(behind && docked && gAskedFront == settingsWindow() && displayPage && !displayPage.hidden &&
+                      [settingsPageShown() isEqualToString:@"map-display"],
+                  "the docked Map's frame's Interactive Map Settings...: Settings, open behind the console (%d), asked in front of it at Map "
+                  "Display (%s, %s; in front now: %d)",
+                  behind, gAskedFront.title.UTF8String ?: "none", settingsPageShown().UTF8String, above());
+            showSettingsPage(pageWas);
+            doneWithSettings();
+            chooseLayout(0);
+            pump(0.3);
+        }
+        {  // Save Layout As...: the console as it is, the Map's panes too, as a layout of your own; chosen again; deleted
+            NSMenu *options = layouts.firstObject.menu;
+            auto item = [&](NSString *ident) -> NSMenuItem * {
+                [options.delegate menuNeedsUpdate:options];  // as when it opens
+                for (NSMenuItem *mi in options.itemArray)
+                    if ([mi.identifier isEqualToString:ident]) return mi;
+                return nil;
+            };
+            auto ini = [&]() {
+                return @(::ini().c_str());
+            };
+            chooseLayout(8);  // Map over the log, QSO on the right
+            pump(0.3);
+            NSButton *sideToggle = (NSButton *)viewWithIdentifier(panelView(mapw0), @"map.sidebar.toggle");  // in the console
+            NSView *sidebar = viewWithIdentifier(panelView(mapw0), @"map.sidebar");
+            if (sideToggle.state == NSControlStateValueOn) [sideToggle performClick:nil];
+            pump(0.2);
+            bool sideHidden = sidebar.hidden;
+            NSMenuItem *saveAs = item(@"org.nextpad.adiflint.layouts.save");
+            bool canSave = saveAs.enabled;
+            if (saveAs) [options performActionForItemAtIndex:[options indexOfItem:saveAs]];
+            pump(0.3);
+            NSWindow *sheet = host.attachedSheet;
+            NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+            NSButton *ok = sheet ? (NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") : nil;
+            name.stringValue = @"  Test Evening  ";
+            [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:name];
+            NSString *okTitle = ok.title;
+            [ok performClick:nil];
+            pump(0.3);
+            NSMenuItem *mine = item(@"org.nextpad.adiflint.layouts.mine.Test Evening");
+            NSString *saved = ini();
+            CHECK(sideHidden && canSave && sheet && name && [okTitle isEqualToString:@"Save"] && !host.attachedSheet && mine &&
+                      mine.state == NSControlStateValueOn &&
+                      [saved containsString:@"consoleLayouts={\"v\":1,\"layouts\":[{\"name\":\"Test Evening\""] &&
+                      [saved containsString:@"\"selected\":true,\"sidebar\":false}}}}]}"] && removeLayout.enabled,
+                  "Save Layout As...: a sheet for its name; the console and the Map's hidden sidebar kept as \"Test Evening\", listed and ticked");
+            {  // the toolbar's layout menu, the same menu: your layout listed as it opens, and its name the menu's title
+                [layoutItem.menu.delegate menuNeedsUpdate:layoutItem.menu];
+                bool listed = false;
+                for (NSMenuItem *mi in layoutItem.menu.itemArray)
+                    listed = listed || [mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.mine.Test Evening"];
+                CHECK(listed && [layoutItem.title isEqualToString:@"Test Evening"],
+                      "the console's toolbar follows a layout of yours: listed in its layout menu, which names it (%s)", layoutItem.title.UTF8String);
+            }
+            chooseLayout(0);
+            pump(0.3);
+            [sideToggle performClick:nil];  // the sidebar shown again outside your layout
+            pump(0.2);
+            mine = item(@"org.nextpad.adiflint.layouts.mine.Test Evening");
+            bool unticked = mine.state == NSControlStateValueOff && !panelShown(mapw0);
+            bool deleteDisabled = !removeLayout.enabled;
+            if (mine) [options performActionForItemAtIndex:[options indexOfItem:mine]];
+            pump(0.5);
+            CHECK(unticked && deleteDisabled && panelShown(mapw0) && frameShowing(mapw0) && frameShowing(tw) && frameShowing(qwL) && sidebar.hidden &&
+                      item(@"org.nextpad.adiflint.layouts.mine.Test Evening").state == NSControlStateValueOn,
+                  "Your layout chosen: the Map, the log and New QSO back in their frames, the Map's sidebar hidden as it was saved");
+            if (saveAs) [options performActionForItemAtIndex:[options indexOfItem:saveAs]];
+            pump(0.3);
+            sheet = host.attachedSheet;
+            name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+            ok = sheet ? (NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") : nil;
+            NSString *offered = name.stringValue, *again = ok.title;
+            [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.cancel") performClick:nil];
+            pump(0.2);
+            CHECK([offered isEqualToString:@"Test Evening"] && [again isEqualToString:@"Replace"] && !host.attachedSheet,
+                  "Save Layout As... again: your layout's name offered, Replace; Cancel keeps it as it was (%s, %s)", offered.UTF8String,
+                  again.UTF8String);
+            [sideToggle performClick:nil];
+            pump(0.2);
+            NSMenuItem *remove = item(@"org.nextpad.adiflint.layouts.delete");
+            NSMenuItem *gone = remove.submenu.itemArray.firstObject;
+            if (gone) [remove.submenu performActionForItemAtIndex:0];
+            pump(0.2);
+            CHECK(remove.enabled && [remove.title isEqualToString:@"Delete Saved Layout…"] &&
+                      [gone.title isEqualToString:@"Test Evening"] && !item(@"org.nextpad.adiflint.layouts.mine.Test Evening") &&
+                      !item(@"org.nextpad.adiflint.layouts.delete").enabled && ![ini() containsString:@"Test Evening"] && !sidebar.hidden,
+                  "Delete Saved Layout: your layout gone from the menu and settings; the console stays as it is");
+            CHECK([layoutItem.title isEqualToString:@"Console Layout Options"],
+                  "the console's toolbar, your layout in force deleted: its layout menu names none, titled Console Layout Options (%s)",
+                  layoutItem.title.UTF8String);
+            chooseLayout(0);
+            pump(0.3);
+        }
+    }
+    [host performClose:nil];
+    pump(0.2);
+    CHECK(!host.visible && !qwL.visible && !panelShown(mapw0) && !tw.visible,
+          "Operating Console closes with its frames");
+    {  // After all the frames above, each panel's own view keeps none of the least sizes its frames gave it: those constraints are on
+        // the panel's view itself, so a frame must take them off as the panel leaves it.
+        auto leftover = [](NSWindow *w, CGFloat width) {
+            int n = 0;
+            NSView *c = w.contentView;
+            if (!c) return -1;  // no view of its own back in its window: nothing to look at
+            for (NSLayoutConstraint *k in c.constraints)
+                if (k.firstItem == c && !k.secondItem && k.relation == NSLayoutRelationGreaterThanOrEqual &&
+                    k.firstAttribute == NSLayoutAttributeWidth && k.constant == width)
+                    ++n;
+            return n;
+        };
+        int mapLeft = leftover(mapw0, 720), logLeft = leftover(tw, 380);  // the panel table's least sizes (PanelTable.mm)
+        CHECK(mapLeft == 0 && logLeft == 0, "Undocked, the Map and the Log Table keep none of the console's least sizes (%d, %d left)",
+              mapLeft, logLeft);
+    }
+    // The Map again, on its own (the tests after use it): as a user would, from the menu.
+    run("Map & Explorer...");
+    pump(0.3);
+    CHECK(mapw.visible && mapw.contentView.window == mapw && mapControl(@"map.workflow").window == mapw,
+          "Map & Explorer after the console closed: the Map in its own window again");
+    {  // Start Contest: the console in the Contest layout (New QSO over the log, the Map beside them), then the Contest window
+        run("Start Contest...");
+        pump(0.5);
+        NSWindow *contestW = nil;
+        for (NSWindow *w in NSApp.windows)
+            if (w.visible && viewWithIdentifier(w.contentView, @"contest.preset")) contestW = w;
+        NSWindow *qwC = qsoWindow();
+        CHECK(host.visible && consoleOf(mapw) == host && consoleOf(tw) == host && consoleOf(qwC) == host &&
+                  !panelShown(windowTitled(@"QSO Details")) && contestW,
+              "Start Contest: the console in the Contest layout (New QSO, the log, the Map), and the Contest window");
+        [contestW performClose:nil];
+        [host performClose:nil];
+        pump(0.3);
+        run("Map & Explorer...");
+        pump(0.3);
+    }
+}
+
+#pragma mark - Layouts of another version
+
+// A newer build's layouts, of version 99, as it saved them: the console's arrangement and the layout it came from, the adjusted
+// layouts, and a style's own; beside them a layout of yours of version 1.
+static const std::string kNewerLayout = R"({"v":99,"stencil":"rails","console":{"stack":["clocks"]}})";
+static const std::string kNewerPreset = "rails:activation";
+static const std::string kNewerAdjusted = R"({"v":99,"adjusted":{"rails:activation":{"v":99,"console":{"stack":["map"]}}}})";
+static const std::string kNewerStyle = R"({"v":99,"console":{"stack":["map","newqso"]}})";
+static const std::string kYours =
+    R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,"console":{"row":[{"stack":["newqso"],"share":0.4},{"stack":["logtable"],"share":0.6}]}}}]})";
+
+void seedIni() {
+    std::string ini = "consoleLayout=" + kNewerLayout + "\nconsoleLayoutPreset=" + kNewerPreset + "\nconsoleLayoutsAdjusted=" + kNewerAdjusted +
+                      "\nconsoleStyleLayoutContest=" + kNewerStyle + "\nconsoleLayouts=" + kYours + "\n";
+    [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+// Nothing of the newer layouts restored, and each kept as it is through a run that saves layouts every way the console does (its
+// arrangement as it changes, your layouts, the adjusted ones, a style's own kept and forgotten), while yours of version 1 is restored
+// and saved again beside them.
+void versions() {
+    H.doc = demoLog();
+    H.path = std::string(tmp.UTF8String) + "/sample.adi";
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.3);
+    run("Start Logging");
+    NSWindow *console = nil;
+    waitUntil([&] { return (console = windowTitled(@"Operating Console")) && console.visible && panelShown(qsoWindow()); });
+    NSWindow *qw = qsoWindow(), *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window");
+    NSWindow *clocksWindow = windowIdentified(@"clocks.window");
+    CHECK(console.visible && consoleOf(qw) == console && consoleOf(log) == console && consoleOf(map) == console && !panelShown(clocksWindow),
+          "Layouts of another version: Start Logging's own layout (the Map, the Log Table and New QSO), nothing of the newer build's "
+          "arrangement (Clocks alone) or its adjusted layouts");
+
+    NSMenu *options = nil;  // Console Layout Options
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if (mi.action == NSSelectorFromString(@"presetChosen:")) options = m;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    auto item = [&](NSString *ident) -> NSMenuItem * {
+        [options.delegate menuNeedsUpdate:options];  // as when it opens
+        for (NSMenuItem *mi in options.itemArray)
+            if ([mi.identifier isEqualToString:ident]) return mi;
+        return nil;
+    };
+    auto choose = [&](NSMenuItem *mi) {
+        if (mi) [options performActionForItemAtIndex:[options indexOfItem:mi]];
+        pump(0.5);
+    };
+    NSMenuItem *evening = item(@"org.nextpad.adiflint.layouts.mine.Evening");
+    choose(evening);
+    CHECK(evening && consoleOf(qw) == console && panelShown(qw) && consoleOf(log) == console && panelShown(log) && !panelShown(map),
+          "Layouts of another version: your layout of version 1 beside them restored, listed and chosen (New QSO and the Log Table)");
+
+    // Saved every way: your layouts (Save Layout As), the console's arrangement and its adjusted layouts as it changes (Start Logging
+    // again, Evening again), a style's own layout kept (its Save) and forgotten (Use Recommended Defaults).
+    choose(item(@"org.nextpad.adiflint.layouts.save"));
+    NSWindow *sheet = console.attachedSheet;
+    NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
+    name.stringValue = @"Morning";
+    [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:name];
+    [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
+    pump(0.3);
+    run("Start Logging");
+    pump(0.5);
+    choose(item(@"org.nextpad.adiflint.layouts.mine.Evening"));
+    id consoleObject = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"shared"));
+    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"keepStyleLayout:"), std::string("contest"));
+    pump(0.3);
+    std::string styleKept = iniValue("consoleStyleLayoutContest");
+    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"forgetStyleLayout:"), std::string("contest"));
+    pump(0.3);
+    [console performClose:nil];
+    pump(0.3);
+    std::string text = ini(), yours = iniValue("consoleLayouts");
+    auto line = [&](const std::string &key, const std::string &value) { return text.find("\n" + key + "=" + value + "\n") != std::string::npos; };
+    CHECK(sheet && name && !console.visible && line("consoleLayout", kNewerLayout) && line("consoleLayoutPreset", kNewerPreset) &&
+              line("consoleLayoutsAdjusted", kNewerAdjusted) && line("consoleStyleLayoutContest", kNewerStyle) && styleKept == kNewerStyle,
+          "Layouts of another version: each kept in the ini as the newer build wrote it, through a run that saved layouts every way");
+    CHECK(yours.rfind(R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,)", 0) == 0 &&
+              yours.find(R"({"name":"Morning","layout":{"v":1,)") != std::string::npos,
+          "Layouts of another version: yours saved beside them, of version 1, Evening and Morning (%s)", yours.c_str());
+}
+
+}  // namespace operatingconsole
