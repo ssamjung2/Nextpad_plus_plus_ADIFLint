@@ -870,6 +870,8 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
             case NPPN_FILESAVED:  // a document saved as .adi starts being checked
                 editor::endCompletion();
                 editor::schedule(0.05);
+                // Another log: the QSO just logged, held by QSO Details and the Static Map, is let go before New QSO hands on again.
+                newqso::documentActivated(editor::isAdifBuffer(adifhost::buffer()) || editor::isAdxBuffer(adifhost::buffer()));
                 if (newqso::qsoVisible()) {
                     newqso::refreshQsoTarget();
                     newqso::scheduleQsoCheck();

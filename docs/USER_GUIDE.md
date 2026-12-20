@@ -973,7 +973,7 @@ panel does for a spot:
   park;
 - **This QSO** (band, frequency, mode and reports), and **Your QSOs with this call**, the latest first.
 
-After **Log QSO** it keeps the contact just logged, marked **Logged**, until you type the next call.
+After **Log QSO** it keeps the contact just logged, marked **Logged**, until you type the next call or make another log active.
 
 ![QSO Details for DL2XYZ: a new mode for Germany on 20m, the lookup's country, grid, distance and local time, and this QSO](images/qso-details.png)
 
@@ -996,7 +996,8 @@ between them and the distance and bearing under it. Both are always in view.
 - **Spot Info** (the ⓘ button, on at first): while the station is spotted, a card of its spot:
   what to tune, why it is worth having, its park, and how fresh the spot is. The card sits in a
   corner clear of both stations.
-- After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call.
+- After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call or make another log
+  active.
 
 ![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/static-map.png)
 

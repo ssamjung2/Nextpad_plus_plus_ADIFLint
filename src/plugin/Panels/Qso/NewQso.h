@@ -35,6 +35,9 @@ void openPanel();
 void toggleNewQso();
 /// The station profile or activation changed: its rows follow, the station fields from it, while it shows.
 void stationChanged();
+/// Another document became active (or the active one was saved): when it is a log (`isLog`) and not the one the QSO just logged
+/// went in, QSO Details and the Static Map let that QSO go, as they do when the next call is typed. Whether or not New QSO shows.
+void documentActivated(bool isLog);
 
 /// QSO Details worked out for its contact; nothing while QSO Details doesn't show.
 void updateQsoDetails();

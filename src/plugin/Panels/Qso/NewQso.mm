@@ -346,6 +346,7 @@ static void logQso() {
         // The QSO as logged is the one the panels hold until the next call, whatever is handed on while the form is made ready.
         handOnFields();
         currentqso::setLogged();
+        gNewQso.loggedBuffer = adifhost::buffer();
 
         std::string call, mode;
         for (const auto &f : c.fields) {
@@ -784,6 +785,14 @@ void stationChanged() {
         scheduleQsoCheck();
     } catch (...) {
     }
+}
+
+void documentActivated(bool isLog) {
+    if (!isLog || !holdingLogged() || adifhost::buffer() == gNewQso.loggedBuffer) return;
+    // The QSO just logged belongs to the log left, so the panels let it go. CALL is empty while it is held, so QSO Details has no
+    // contact, as updateQsoDetails would say; set here also when QSO Details is closed, for when it opens.
+    currentqso::setFields([gNewQso.qso values], gNewQso.lookup.filled);
+    currentqso::setDetails({});
 }
 
 }  // namespace newqso

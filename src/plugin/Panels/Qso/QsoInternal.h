@@ -42,6 +42,8 @@ struct NewQsoState {
     std::string qsoMode;
     /// Counts the checks scheduled: a check runs only when no later one was scheduled, nor a QSO logged.
     int64_t qsoToken = 0;
+    /// The document the last QSO was logged in (adifhost::buffer()): the panels hold that QSO only while it is the active log.
+    intptr_t loggedBuffer = 0;
 
     /// New QSO's call lookup (the country data, QRZ.com, HamQTH).
     struct {
@@ -82,7 +84,8 @@ extern DetailsLookup gDetailsLookup;
 /// The QSO as the window holds it, handed to the panels that show it (Services/CurrentQso.h): its fields, and which of them the lookup
 /// filled. After every change to them but a run of changes, which ends with it. Not while the QSO just logged is held.
 void handOnFields();
-/// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed after it.
+/// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed after it, nor another log
+/// made active (documentActivated).
 bool holdingLogged();
 /// Makes New QSO's rows again from the field list (or the log's own fields) and shows them, making the panel the first time.
 /// `keepValues`: what is typed into fields that stay is kept. `keepStation` false: the station changed, so the station fields come

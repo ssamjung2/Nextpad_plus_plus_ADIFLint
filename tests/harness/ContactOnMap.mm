@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The checks of New QSO's contact on the maps: where it is as its details come in (its country, the callbook's grid, a park, a grid,
-// or a LAT and LON typed), the same on every map that shows it, and kept, marked Logged, until the next call; its marker on the
-// Interactive Map (Panels/Map/ContactInHand.mm): drawn alone as a key is typed, read by the pointer, a click and VoiceOver, in every
-// palette, gone when the QSO is logged; the Map moved to it, at its zoom, once its place has settled out of view; the Map's line for
-// today.
+// or a LAT and LON typed), the same on every map that shows it, and kept, marked Logged, until the next call or another log; its
+// marker on the Interactive Map (Panels/Map/ContactInHand.mm): drawn alone as a key is typed, read by the pointer, a click and
+// VoiceOver, in every palette, gone when the QSO is logged; the Map moved to it, at its zoom, once its place has settled out of view;
+// the Map's line for today.
 //
 // Modes:    the contact mode alone (ADIFLINT_TEST_CONTACT_ON_MAP, the test host_harness_contact_on_map), its ini seeded (seedIni).
 // Never:    the network: W0TEST (made up) is at home in Denver in the lookup fixtures' stand-in QRZ.com; POTA's test parks are
@@ -154,6 +154,28 @@ void staticMap() {
     pump(0.3);
     CHECK(detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") != std::string::npos,
           "a key in another field: both keep it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+    {  // Another document made active: a text file keeps the hold, another log ends it; back on the log, nothing comes back.
+        const intptr_t logBuffer = H.bufferId;
+        const std::string logPath = H.path;
+        auto activate = [&](intptr_t buffer, const std::string &path) {
+            H.bufferId = buffer, H.path = path;
+            notify(NPPN_BUFFERACTIVATED);
+            pump(0.3);
+        };
+        activate(logBuffer + 21, std::string(tmp.UTF8String) + "/notes.txt");
+        CHECK(detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") != std::string::npos,
+              "a text file made active: both keep it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+        activate(logBuffer, logPath);
+        CHECK(detailsCall() == "DL2XYZ" && detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") != std::string::npos,
+              "the log made active again: both keep it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+        activate(logBuffer + 22, std::string(tmp.UTF8String) + "/other.adi");
+        CHECK(detailsCall().empty() && !detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") == std::string::npos &&
+                  staticMapSays(map).find("DL2XYZ") == std::string::npos,
+              "another log made active: both let it go (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+        activate(logBuffer, logPath);
+        CHECK(detailsCall().empty() && staticMapSays(map).find("DL2XYZ") == std::string::npos,
+              "the log made active again: the QSO stays let go (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
+    }
     enter(@"CALL", @"W0TEST");
     pump(0.3);
     CHECK(detailsCall() == "W0TEST" && !detailsHas(@"qsodetails.logged") && staticMapSays(map).find("Logged") == std::string::npos,
