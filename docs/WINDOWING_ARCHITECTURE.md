@@ -299,7 +299,10 @@ Profile
   Panels** (`stylesArrangePanels`), on at first, turns it off; each style can also keep your layout
   instead of its own.
 - Choosing a style applies its profile through the controller, as one change: Info shows it, Restore
-  Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores it.
+  Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores it. Its
+  arrangement comes as Save kept it, else as built in: changes made to the console since, which a layout
+  chosen from Console Layout Options keeps, are forgotten (decided 2026-12-20, after a hand trial lost the
+  Map that way).
 - **Start Logging**, **Start Activation** and **Start Contest** are a profile plus their own set-up
   (an activation's references; the contest's exchange), not code paths of their own.
 - A style never moves focus while you type, never starts a contest or an activation, and never changes

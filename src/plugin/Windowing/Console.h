@@ -57,7 +57,8 @@ void keepPanelFrame(const char *panel, NSRect frame);
 bool stylesArrange();
 /// Arrange Panels turned on or off (the stylesArrangePanels setting).
 void setStylesArrange(bool on);
-/// A style chosen, by its id ("social"): the console in its layout while Arrange Panels is on; empty: none, nothing moves.
+/// A style chosen, by its id ("social"): the console in its layout while Arrange Panels is on, as it comes (changes made to it since
+/// forgotten; Save keeps them); empty: none, nothing moves.
 void styleChosen(const std::string &style);
 /// The style's Save: the console as it is, kept as the style's own layout, when the console is open and Arrange Panels is on.
 void keepStyleLayout(const std::string &style);

@@ -1087,12 +1087,15 @@ void (^gSetListSuppressed)(bool on);
     return [field isKindOfClass:NSView.class] ? field : nil;
 }
 
+// The style's layout as its Info names it (its own from Save, else its built-in one): the console as it was last changed while that
+// layout was in force is forgotten, as Restore Default Layout forgets it, so a panel closed then (the Map) is back in its place.
 - (void)arrangeForStyle:(const std::string &)style {
     [self loadSettings];
     std::string id = [self styleLayoutId:style];
     if (![self arrangementFor:id]) return;
     windowing::settleFrames();
     _beforeStyle = _layout, _beforeStyleId = _presetId, _beforeStyleActive = _active, _hasBeforeStyle = YES;
+    [self forgetAdjusted:id];
     NSView *typing = [self typingField];
     if (_active) [self applyPreset:id];
     else [self openPreset:id allowEmptyQso:YES];  // no log yet: New QSO's place waits for one

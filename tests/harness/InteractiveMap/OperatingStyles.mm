@@ -396,6 +396,27 @@ void arrangePanels() {
         CHECK(social && restored && styleShown() == "Chasing" && consoleOf(logW) == console && consoleOf(detailsW) != console &&
                   consoleOf(mapw) == console,
               "Social arranges its panels (the Map, New QSO, QSO Details); Restore Previous Layout puts back Chasing and its own panels");
+        {  // A style chosen again brings its layout as Info names it, not the console as it was last changed while it was in force
+            styleMenu(@"social");
+            pump(0.5);
+            NSView *frame = panelView(mapw);  // the Map's frame closed from its actions menu (it has no toolbar button): Social's change
+            while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
+            NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
+            [more.menu.delegate menuNeedsUpdate:more.menu];
+            for (NSMenuItem *mi in more.menu.itemArray)
+                if ([mi.identifier isEqualToString:@"frame.actions.close"]) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+            pump(0.4);
+            bool closed = consoleOf(mapw) != console, kept = iniValue("consoleLayoutsAdjusted").find("social\":") != std::string::npos;
+            styleMenu(@"chasing");
+            pump(0.5);
+            styleMenu(@"social");
+            pump(0.5);
+            CHECK(closed && kept && consoleOf(mapw) == console && panelShown(mapw) && consoleOf(detailsW) == console,
+                  "Social chosen again: the Map back in its place, though its frame was closed while Social was in force (closed %d, "
+                  "kept as a change %d)", closed, kept);
+            styleMenu(@"chasing");  // as the checks after expect
+            pump(0.5);
+        }
         styleMenu(@"Info…");
         if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
         pump(0.5);

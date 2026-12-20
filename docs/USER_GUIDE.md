@@ -905,7 +905,8 @@ The short names are shown in the menu; each preset's description is available as
 
 **Each layout keeps your changes.** The panels you add or close (and where a closed one goes
 back), the tabs, splits and frame sizes, and where the panels' own windows are, are kept for the layout
-you changed, so choosing another and coming back finds it as you left it. **Restore Default Layout** (on
+you changed, so choosing another and coming back finds it as you left it (a style chosen on the Map brings its
+layout as it comes: [Operating styles](#operating-styles)). **Restore Default Layout** (on
 while the selected layout has changes) restores its original or saved arrangement and forgets where its
 panels' own windows were; **Reset Panel Sizes** keeps its panels and only evens out their sizes.
 
@@ -1555,8 +1556,9 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   the QSO panel, “Elmer” Operating Aids and QSO Details beside it. Chasing: the Map over the spots,
   the QSO panel and “Elmer” Operating Aids beside them. Contest: the QSO panel over the log, the Map
   beside them. Portable: the QSO panel over “Elmer” Operating Aids, with the Map over the log beside
-  them. Move the panels and **Save** keeps the console's arrangement as the style's own
-  too; Info says which ("Its panels"). Restore Previous Layout puts the panels back as they
+  them. The style's layout comes as Info names it: panels you moved or closed since are put
+  back, so a style always brings its Map. Move the panels and **Save** keeps the console's
+  arrangement as the style's own too; Info says which ("Its panels"). Restore Previous Layout puts the panels back as they
   were (when the console was open before), and Use Recommended Defaults brings back the style's
   own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
   changes only the map. The styles' layouts are also in Console Layout Options.

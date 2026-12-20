@@ -139,6 +139,7 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **Choosing an operating style could make the Map disappear.** With Arrange Panels on, a style brought back the Operating Console as it was last changed while its layout was in force, so a panel closed then, the Map among them, stayed closed. A style now brings its layout as its Info names it: yours from Save, else its built-in one.
 - **Operating Aids' new suggestions are new.** At a pause the same ones could come back. Now those you have seen go to the back, and the others come first. When nothing was left to suggest because you had dismissed the rest, the panel said nothing: it now says so, with **Bring Back**.
 - **Operating Aids follow a call once you have finished typing it**, when the lookup answers or you leave CALL (with Look up Off, when you pause typing), not at each key, so the suggestions don't change while you type.
 - **Your notes from earlier QSOs**, in Operating Aids, could turn into wrong characters when long and written in accented or Japanese letters: they are now cut between letters.
