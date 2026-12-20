@@ -2472,6 +2472,27 @@ integration, not only for faults.
   - **Tests:** at 196ee5ae, all 19 pass: `host_harness` 2,328 of 2,328, containment 578 of 578, the Map never opened 97,
     layout versions 90, window frames 119 and 119, the contact on the map 129, `lang_layout` and the twelve outside the
     GUI. `adif_tests` 2,590 under CTest. Snapshot base77.
+- **2026-12-19, the exit: the owner's answers and the exit's checks (base78).** Since base77, 1 commit:
+  - **The owner's answers** to the Review's six questions: the Map's card menus follow Apple's guidance (no keys shown),
+    Offline Mode keeps the link to rigctld (the guide said so already), the Map's least size stays 720 × 460 with scrolls,
+    the weekly look for a newer ADIF version stays on by default, and the duplicate check stays exact (K1ABC/P is not
+    K1ABC). One changes the code: **switching logs ends the hold** of the QSO just logged. New QSO notes the document each
+    QSO goes into; when another log (ADI or ADX) becomes active, QSO Details and the Static Map let it go, whether or not
+    New QSO shows. A text file made active keeps it; the log made active again brings nothing back. Four checks in
+    ContactOnMap; the guide and the changelog say so.
+  - **The exit's checks:** the universal build (x86_64 and arm64) builds, its twelve tests outside the GUI pass and
+    `adif_tests` passes on Intel. The Debug build (the main-thread asserts on) builds with no warning; its twelve outside
+    the GUI pass and no assert fires in the GUI tests, but `host_harness` fails two Map checks Release passes:
+    Drawing.mm:441 (one terrain pixel more than 2 levels off, once; not in a second run) and Gestures.mm:851 (the Map
+    closed and opened again: the globe's turn's pictures not made again within 60 s; in both runs). Each surface run
+    alone, timed: 27 surfaces in 36 minutes (Interactive Map 7.8, Operating Aids 7.3, Settings 3.3); 24 pass alone, and
+    the Interactive Map (41 checks, mostly the spot sources' setup), Map Display (1) and Offline Mode (3) still need
+    surfaces before them (the tests' reorganisation, Follow-ups). Sync Activity now passes alone.
+  - **Nothing stored changed:** no settings key or value format, layout or panel id, autosave name, command identifier
+    or title, `map.*` view id, toolbar item identifier or Keychain item name.
+  - **Tests:** at ed70c52d, all 19 pass: `host_harness` 2,328 of 2,328, containment 578 of 578, the Map never opened 97,
+    layout versions 90, window frames 119 and 119, the contact on the map 133, `lang_layout` and the twelve outside the
+    GUI. `adif_tests` 2,590 under CTest. Snapshot base78.
 
 ## Follow-ups found on the way
 
