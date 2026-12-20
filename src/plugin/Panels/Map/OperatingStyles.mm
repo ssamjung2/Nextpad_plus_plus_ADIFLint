@@ -3,9 +3,9 @@
 
 // The Map's operating styles: Social, Chasing, Contest and Portable, each the Map's own settings for a way of operating
 // (adif_styles.h), chosen from the toolbar's styles. The style left keeps what it was as it was left; its last change can be shown
-// (Info) and undone (Restore Previous Layout). A style never moves the map, changes the band and mode, or what is chosen; unless
-// Arrange Panels is off, it lays out the Operating Console's panels too. Its parts: the style in force, what is chosen kept across a
-// change, choosing, Reset, Save and the recommended defaults, Info, the styles and their menu (interface in MapInternal.h).
+// (Info) and undone (Restore Previous Layout). A style never moves the map, changes the band and mode, or what is chosen; it lays
+// out the open console's panels too, unless the Map is in its own window (arrangesPanels). Its parts: the style in force, what is
+// chosen kept across a change, choosing, Reset, Save and the recommended defaults, Info, the styles and their menu (MapInternal.h).
 //
 // Settings:     mapOperatingStyle; mapStyle<Style><key>, each style's saved state and your own defaults (adif_styles.h)
 //               (stored keys: never renamed).
@@ -42,8 +42,10 @@ static std::vector<std::string> styleKeys() { return styles::ownedKeys(); }
 static std::string styleGet(const std::string &key) { return settings::textNamed(key); }
 static void styleSet(const std::string &key, const std::string &value) { settings::setTextNamed(key, value); }
 
-// This session's last change of style: Info shows it, Restore Previous Layout undoes it.
+// This session's last change of style: Info shows it, Restore Previous Layout undoes it; and whether it laid out the console's
+// panels, which Restore Previous Layout then puts back, and only then.
 static std::optional<styles::Transition> lastStyleChange;
+static bool lastChangeArranged = false;
 static NSPopover *styleChangesPopover = nil;  // Info's, held while it shows
 
 void fillOperatingStyleBar();
@@ -133,9 +135,20 @@ static void noteStyleChange(std::optional<styles::OperatingStyle> from, std::opt
     announce(said);
 }
 
-// The panels as the style lays them out (Console.h; unless Arrange Panels is off). After the click that chose it: the Map itself may
-// move into the console.
+// Whether a style lays out the console's panels: with Arrange Panels on and the console open, unless the Map is in its own window,
+// where a style is the map's alone (in the console, or closed there, the Map is brought to its place). A closed console stays closed.
+static bool arrangesPanels() {
+    return mw.host.place != ADIFPanelPlaceWindow && console::active() && console::stylesArrange();
+}
+
+// Whether Save keeps the console's arrangement as the style's own: only with the Map in it, so that a layout without the Map is never
+// the style's.
+static bool keepsPanels() { return mw.host.place == ADIFPanelPlaceConsole && console::stylesArrange(); }
+
+// The panels as the style lays them out (Console.h), when the style does (arrangesPanels), after the click that chose it.
 static void arrangeForStyle(styles::OperatingStyle s) {
+    lastChangeArranged = arrangesPanels();
+    if (!lastChangeArranged) return;
     std::string id(styles::id(s));
     dispatch_async(dispatch_get_main_queue(), ^{
         console::styleChosen(id);
@@ -158,6 +171,7 @@ void chooseOperatingStyle(std::optional<styles::OperatingStyle> to) {
         if (from == styles::OperatingStyle::Portable || to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();  // its lighter spots
     }
     if (to) arrangeForStyle(*to);
+    else lastChangeArranged = false;  // No Style moves nothing
 }
 
 // Reset: the style's defaults again, its saved changes forgotten.
@@ -179,7 +193,7 @@ static void saveOperatingStyle() {
     std::vector<std::string> keys = styleKeys();
     styles::saveMine(*s, keys, styleGet, styleSet);
     styles::save(*s, keys, styleGet, styleSet);
-    console::keepStyleLayout(std::string(styles::id(*s)));  // the console's arrangement too, when it is open
+    if (keepsPanels()) console::keepStyleLayout(std::string(styles::id(*s)));  // the console's arrangement too, the Map in it
     fillOperatingStyleBar();
     NSString *said = TF(@"{style}: these settings are now its own defaults", @{@"style" : T(ADIFString(styles::title(*s)))});
     announce(said);
@@ -203,6 +217,8 @@ static void recommendedOperatingStyle() {
 // was, as when another is chosen.
 static void restorePreviousStyle() {
     if (!lastStyleChange) return;
+    bool panels = lastChangeArranged;
+    lastChangeArranged = false;
     {
         settings::Batch restored(settings::kKeptByStyle);  // one change, made by a style, as choosing one is
         styles::Transition back = styles::reversed(*lastStyleChange);
@@ -216,7 +232,7 @@ static void restorePreviousStyle() {
         fillOperatingStyleBar();
         if (back.from == styles::OperatingStyle::Portable || back.to == styles::OperatingStyle::Portable) spotfeeds::policyChanged();
     }
-    dispatch_async(dispatch_get_main_queue(), ^{ console::restoreBeforeStyle(); });  // the panels as they were too
+    if (panels) dispatch_async(dispatch_get_main_queue(), ^{ console::restoreBeforeStyle(); });  // the panels as they were too
 }
 
 #pragma mark - Info
@@ -344,7 +360,11 @@ static void showStyleInfo() {
         bool mine = styles::hasMine(*now, styleGet);
         [parts addObject:label(mine ? T(@"Its defaults: yours, saved with Save") : T(@"Its defaults: the recommended ones"), small,
                                NSFontWeightMedium, NSColor.labelColor)];
-        NSTextField *panels = label(TF(@"Its panels: {layout}", @{@"layout" : ADIFString(console::styleLayoutName(std::string(styles::id(*now))))}),
+        // Its layout named; in the Map's own window, said to be the console's, for when the Map is in it.
+        NSString *layoutName = ADIFString(console::styleLayoutName(std::string(styles::id(*now))));
+        NSTextField *panels = label(console::stylesArrange() && mw.host.place == ADIFPanelPlaceWindow
+                                        ? TF(@"Its panels, with the Map in the Operating Console: {layout}", @{@"layout" : layoutName})
+                                        : TF(@"Its panels: {layout}", @{@"layout" : layoutName}),
                                     small, NSFontWeightRegular, theme::faint());
         panels.identifier = @"map.operatingstyle.layout";
         [parts addObject:panels];
@@ -486,7 +506,8 @@ void fillOperatingStyleBar() {
         : T(@"Choose a style first");
     ADIFBlockMenuItem(reset, ^{ resetOperatingStyle(); });
     NSMenuItem *save = [menu addItemWithTitle:T(@"Save") action:nil keyEquivalent:@""];
-    save.enabled = changed || (now && console::styleLayoutDiffers(std::string(styles::id(*now))));  // its settings, or the panels moved
+    // Its settings changed, or the panels moved while the Map is in the console.
+    save.enabled = changed || (now && keepsPanels() && console::styleLayoutDiffers(std::string(styles::id(*now))));
     save.toolTip = now
         ? TF(@"Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
              @{@"style" : styleName})
@@ -500,7 +521,8 @@ void fillOperatingStyleBar() {
     arrange.state = console::stylesArrange() ? NSControlStateValueOn : NSControlStateValueOff;
     arrange.identifier = @"map.operatingstyle.arrange";
     arrange.toolTip =
-        T(@"Choosing a style puts the panels in its layout in the Operating Console (yours, after Save); off, a style changes only the map");
+        T(@"With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own "
+          @"window, or off, a style changes only the map");
     ADIFBlockMenuItem(arrange, ^{
         console::setStylesArrange(!console::stylesArrange());
         fillOperatingStyleBar();

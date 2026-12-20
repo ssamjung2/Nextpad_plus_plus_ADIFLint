@@ -184,6 +184,8 @@ int tearDown();
 
 /// Runs the menu command `name` as its menu item does (a check that it exists).
 void runItem(const char *name);
+/// runItem() by the command's English title, in the language the run shows (the language report's table; the English without one).
+void runItemShown(const char *english);
 /// Runs the menu command `name` as a person gets there: a command the Import, Export, Upload and Enrich windows took over opens its
 /// family's window and switches its popup (Uploads & Confirmations: the service's row, then Upload...); any other, its menu item.
 void run(const char *name);

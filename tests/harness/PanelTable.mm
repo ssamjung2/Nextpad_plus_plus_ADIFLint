@@ -2208,14 +2208,17 @@ void commands() {
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
 // and fails on its FAIL line): every panel's window made (each shown from the Panels menu and hidden again, by its id), the console
-// opened by the Social style (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames), then commands()' last check, once.
+// opened by Start Logging and put in the Social style's layout (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames),
+// then commands()' last check, once.
 void titles() {
     for (const auto &[id, mi] : entries())
         if (!ownWindow(id)) choose(id), choose(id);
     if (NSWindow *console = consoleWindow()) [console performClose:nil];  // the report orders every window out, the console too
     settle();
+    runItemShown("Start Logging");  // the console again, the Map in it: there a style lays out the panels
+    settle();
     NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");  // the Map's operating styles, wherever they are
-    [bar setSelected:YES forSegment:0];  // Social: with Arrange Panels (on at first), it opens the console in its layout
+    [bar setSelected:YES forSegment:0];  // Social: with Arrange Panels (on at first), the console in its layout
     [bar sendAction:bar.action to:bar.target];
     settle();
     waitUntil([] { return !frames().empty(); }, 3);

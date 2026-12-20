@@ -26,6 +26,17 @@ void runItem(const char *name) {
     if (f && f->_pFunc) f->_pFunc();
 }
 
+void runItemShown(const char *english) {
+    static NSDictionary *table = [] {  // the table the plugin reads in the language report; none in English
+        const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
+        NSData *d = dir && code ? [NSData dataWithContentsOfFile:[NSString stringWithFormat:@"%s/%s.json", dir, code]] : nil;
+        NSDictionary *json = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        return [json isKindOfClass:NSDictionary.class] && [json[@"strings"] isKindOfClass:NSDictionary.class] ? json[@"strings"] : @{};
+    }();
+    NSString *said = [table[@(english)] isKindOfClass:NSString.class] ? table[@(english)] : @(english);
+    runItem([said stringByReplacingOccurrencesOfString:@"\u00A0" withString:@" "].UTF8String);  // as the plugin names its items
+}
+
 // The commands the Import..., Export..., Uploads & Confirmations... and Enrich Log... windows took over: the window's menu item opens
 // it, then its popup (or Uploads & Confirmations' row) chooses the command's item, the way a person gets there.
 struct Hub {

@@ -295,9 +295,14 @@ Profile
   layout     a named arrangement, or none ("keep my layout")
 ```
 
-- **Choosing a style arranges the panels by default** (decided 2026-10-31). A setting, **Arrange
-  Panels** (`stylesArrangePanels`), on at first, turns it off; each style can also keep your layout
-  instead of its own.
+- **Choosing a style arranges the panels by default** (decided 2026-10-31), **while the console is open and
+  the Map is not in its own window** (decided 2026-12-20, after a hand trial: a style chosen in the Map's own
+  window opened the console and moved the Map into it, its toolbar the console's). In the Map's own window a
+  style is the map's alone, and a closed console stays closed. Save keeps the console's arrangement only with
+  the Map in it, and Restore Previous Layout puts panels back only after a change that arranged them
+  (`arrangesPanels`, `keepsPanels`, `Panels/Map/OperatingStyles.mm`). A
+  setting, **Arrange Panels** (`stylesArrangePanels`), on at first, turns it off; each style can also keep your
+  layout instead of its own.
 - Choosing a style applies its profile through the controller, as one change: Info shows it, Restore
   Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores it. Its
   arrangement comes as Save kept it, else as built in: changes made to the console since, which a layout

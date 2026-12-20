@@ -231,9 +231,10 @@ void report() {
             for (NSWindow *w in NSApp.windows)
                 if (w.visible && dir) snapshot(w, ("lang-" + std::to_string(i)).c_str());
     }
-    // Operating Aids with lines to show, in each text size and layout: Social chosen on the Map (its layout, the aids in the console),
-    // a call typed in New QSO, each choice of the aids' menu found by its words in the language's table (as the plugin reads it;
-    // English with none), and the aids visited at each, as a window is; then no style again, as the panel table's titles find it.
+    // Operating Aids with lines to show, in each text size and layout: Social chosen on the Map in the console (Start Logging puts it
+    // there; Social's layout, the aids in the console), a call typed in New QSO, each choice of the aids' menu found by its words in
+    // the language's table (as the plugin reads it; English with none), and the aids visited at each, as a window is; then no style
+    // again, as the panel table's titles find it.
     {
         NSDictionary *table = [] {
             const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
@@ -268,6 +269,8 @@ void report() {
             return shown(ident);
         };
         closeAll();
+        runItemShown("Start Logging");
+        pump(0.5);
         if (NSSegmentedControl *styles = (NSSegmentedControl *)show(@"map", @"map.operatingstyle")) {
             [styles setSelected:YES forSegment:0];  // Social
             [styles sendAction:styles.action to:styles.target];

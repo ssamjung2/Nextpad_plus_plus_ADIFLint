@@ -343,6 +343,24 @@ void arrangePanels() {
             pump(0.5);
         };
         styleMenu(@"Arrange Panels");  // on again
+        {  // In the Map's own window a style changes only the map: the console not opened, the Map left in its window
+            if (NSWindow *open = windowTitled(@"Operating Console"); open.visible) [open performClose:nil];
+            pump(0.3);
+            run("Map & Explorer...");
+            pump(0.3);
+            if (styleShown() == "Social") styleMenu(@"No Style");
+            bool own = mapw.visible && !consoleOf(mapw);
+            styleMenu(@"social");
+            pump(0.5);
+            NSWindow *after = windowTitled(@"Operating Console");
+            std::string panels = infoPanels();
+            CHECK(own && !after.visible && mapw.visible && !consoleOf(mapw) && styleShown() == "Social" &&
+                      panels.rfind("Its panels, with the Map in the Operating Console: ", 0) == 0,
+                  "Arrange Panels: Social chosen in the Map's own window changes only the map (console open %d, the Map in its window "
+                  "%d; %s)", (bool)after.visible, mapw.visible && !consoleOf(mapw), panels.c_str());
+        }
+        run("Start Logging");  // the Map in the console (Map + Log), where a style lays out the panels
+        pump(0.5);
         styleMenu(@"chasing");
         pump(0.5);
         NSWindow *console = windowTitled(@"Operating Console");
@@ -415,6 +433,38 @@ void arrangePanels() {
                   "Social chosen again: the Map back in its place, though its frame was closed while Social was in force (closed %d, "
                   "kept as a change %d)", closed, kept);
             styleMenu(@"chasing");  // as the checks after expect
+            pump(0.5);
+        }
+        {  // The Map in its own window beside the open console: a style changes only the map, Save keeps no arrangement of the
+           // console's, and Restore Previous Layout puts back no panel (the last one a style arranged before is not brought back)
+            chooseConsoleLayout(@"Logging");  // QSO and the log: the Map's frame closed
+            run("Map & Explorer...");
+            pump(0.5);
+            bool beside = console.visible && mapw.visible && !consoleOf(mapw);
+            styleMenu(@"social");
+            pump(0.5);
+            // "Social •" once Start Logging has changed it
+            bool social = styleShown().rfind("Social", 0) == 0 && mapw.visible && !consoleOf(mapw);
+            wfBar.selectedSegment = 1;  // Live: a change to Social, so that Save is on
+            [wfBar sendAction:wfBar.action to:wfBar.target];
+            pump(0.2);
+            bool saveOn = [styleActions.menu itemAtIndex:styleItem(@"Save")].enabled;
+            styleMenu(@"Save");
+            bool kept = !iniValue("consoleStyleLayoutSocial").empty();
+            styleMenu(@"chasing");
+            pump(0.5);
+            styleMenu(@"Restore Previous Layout");
+            pump(0.5);
+            CHECK(beside && social && saveOn && !kept && styleShown().rfind("Social", 0) == 0 && mapw.visible && !consoleOf(mapw) &&
+                      console.visible,
+                  "the Map in its own window beside the console: a style, Save and Restore Previous Layout leave the panels where they "
+                  "are (beside %d, Social %d, Save on %d, the console's arrangement kept %d)", beside, social, saveOn, kept);
+            styleMenu(@"Info…");
+            if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
+            pump(0.5);
+            closePopovers();  // Social's own defaults forgotten again
+            chooseConsoleLayout(@"DX Chasing");  // the Map back in the console, in Chasing's layout
+            styleMenu(@"chasing");
             pump(0.5);
         }
         styleMenu(@"Info…");

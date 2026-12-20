@@ -846,8 +846,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   [Station profiles and activations](#station-profiles-and-activations)).
 - **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
   [Contests and Field Day](#contests-and-field-day)).
-- An operating style on the Map (Social, Chasing, Contest, Portable) arranges the console in its
-  own layout while **Arrange Panels** is on (see [Operating styles](#operating-styles)).
+- An operating style chosen on the Map while it is in the console (Social, Chasing, Contest, Portable)
+  arranges the console in its own layout while **Arrange Panels** is on (see [Operating styles](#operating-styles)).
+  In the Map's own window a style changes only the map.
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -1551,16 +1552,18 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
   (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
-- **Arrange Panels** (on at first): choosing a style, or its Reset, also puts the panels in
-  the style's layout in the Operating Console, opening it if it is closed. Social: the Map, with
+- **Arrange Panels** (on at first): while the Operating Console is open, choosing a style, or its Reset,
+  also puts the console's panels in the style's layout, the Map among them. In the Map's own window a style
+  changes only the map: it never opens the console or moves the Map into it, and Info says the layout is for
+  when the Map is in the console. Social: the Map, with
   the QSO panel, “Elmer” Operating Aids and QSO Details beside it. Chasing: the Map over the spots,
   the QSO panel and “Elmer” Operating Aids beside them. Contest: the QSO panel over the log, the Map
   beside them. Portable: the QSO panel over “Elmer” Operating Aids, with the Map over the log beside
   them. The style's layout comes as Info names it: panels you moved or closed since are put
-  back, so a style always brings its Map. Move the panels and **Save** keeps the console's
-  arrangement as the style's own too; Info says which ("Its panels"). Restore Previous Layout puts the panels back as they
-  were (when the console was open before), and Use Recommended Defaults brings back the style's
-  own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
+  back, so a style always brings its Map. Move the panels and **Save** (with the Map in the console) keeps the
+  console's arrangement as the style's own too; Info says which ("Its panels"). Restore Previous Layout puts the panels
+  back as they were after a style arranged them (when the console was open before), and Use Recommended Defaults brings
+  back the style's own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
   changes only the map. The styles' layouts are also in Console Layout Options.
 
 A style never moves the map or changes its zoom, the band and mode, or what is chosen (a

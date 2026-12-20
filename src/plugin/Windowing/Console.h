@@ -52,21 +52,22 @@ NSRect panelFrame(const char *panel);
 /// Keeps where a panel's own window was left, in the layout in force: the window's keeper tells (WindowFrames.h).
 void keepPanelFrame(const char *panel, NSRect frame);
 /// Whether operating styles arrange the panels (the Map's Operating Style menu, Arrange Panels; on unless turned off): a style
-/// chosen, or reset, puts the console in its layout (its own from Save, else its built-in one), opening the console when it is
-/// closed. A field being typed in keeps the keyboard (docs/WINDOWING_ARCHITECTURE.md, "Operating styles as profiles").
+/// chosen, or reset, while the console is open puts it in the style's layout (its own from Save, else its built-in one); in the
+/// Map's own window a style is the map's alone, and a closed console is never opened (the Map decides, OperatingStyles.mm). A field
+/// being typed in keeps the keyboard (docs/WINDOWING_ARCHITECTURE.md, "Operating styles as profiles").
 bool stylesArrange();
 /// Arrange Panels turned on or off (the stylesArrangePanels setting).
 void setStylesArrange(bool on);
-/// A style chosen, by its id ("social"): the console in its layout while Arrange Panels is on, as it comes (changes made to it since
-/// forgotten; Save keeps them); empty: none, nothing moves.
+/// A style chosen, by its id ("social"), the console open and the Map not in its own window: the console in its layout while Arrange
+/// Panels is on, as it comes (changes made to it since forgotten; Save keeps them); empty: none, nothing moves.
 void styleChosen(const std::string &style);
-/// The style's Save: the console as it is, kept as the style's own layout, when the console is open and Arrange Panels is on.
+/// The style's Save, the Map in the console: the console as it is, kept as the style's own layout, while Arrange Panels is on.
 void keepStyleLayout(const std::string &style);
 /// The style's Use Recommended Defaults: its own layout forgotten, and its built-in one as it comes.
 void forgetStyleLayout(const std::string &style);
 /// Whether the console is open in another shape than the style's layout (false while Arrange Panels is off).
 bool styleLayoutDiffers(const std::string &style);
-/// Restore Previous Layout: the console as it was before a style last arranged it, when it was open then and is open now.
+/// Restore Previous Layout after a style arranged the console: the console as it was before, when it was open then and is open now.
 void restoreBeforeStyle();
 /// The style's layout as its Info says it, translated: yours, its built-in layout's description, or not arranged.
 std::string styleLayoutName(const std::string &style);

@@ -305,6 +305,22 @@
     "ko": "Choose the scripts to remove."
    }
   },
+  "Choosing a style puts the panels in its layout in the Operating Console (yours, after Save); off, a style changes only the map": {
+   "translations": {
+    "de": "Ein gewählter Stil ordnet die Bereiche in der Funkkonsole nach seiner Anordnung an (Ihrer, nach Sichern); aus: Ein Stil ändert nur die Karte",
+    "es": "Al elegir un estilo, los paneles se colocan en su disposición en la consola de operación (la suya, tras Guardar); desactivado, un estilo solo cambia el mapa",
+    "fr": "Choisir un style place les panneaux selon sa disposition dans la console de trafic (la vôtre, après Enregistrer) ; désactivé, un style ne change que la carte",
+    "ja": "スタイルを選ぶと、運用コンソールのパネルがそのレイアウトに並びます(保存後は自分のレイアウト)。オフにすると、スタイルはマップだけを変えます",
+    "ko": "스타일을 고르면 운용 콘솔의 패널이 그 레이아웃으로 배치됩니다(저장 후에는 내 레이아웃). 끄면 스타일은 지도만 바꿉니다"
+   },
+   "after": {
+    "de": "Arrange Panels",
+    "es": "Arrange Panels",
+    "fr": "Arrange Panels",
+    "ja": "Arrange Panels",
+    "ko": "Arrange Panels"
+   }
+  },
   "Club:": {
    "translations": {
     "de": "Club:",
