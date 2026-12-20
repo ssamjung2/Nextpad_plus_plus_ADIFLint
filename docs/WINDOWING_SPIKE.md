@@ -13,7 +13,8 @@ it. This page tracks it; the architecture document holds the design, the gaps (G
 - **Paused.** SYNC_PLAN.md phase 3's remaining work (uploaders for the other accounts; editing the
   "every N minutes" and "daily at" values) and BACKLOG.md's open items. They resume when the spike
   ends.
-- **Started** 2026-11-13.
+- **Started** 2026-11-13. **Ended** 2026-12-20: merged into `main` by a merge commit and pushed, before the owner's
+  by-hand trials (Log, 2026-12-20).
 
 ## Scope and order
 
@@ -2493,6 +2494,20 @@ integration, not only for faults.
   - **Tests:** at ed70c52d, all 19 pass: `host_harness` 2,328 of 2,328, containment 578 of 578, the Map never opened 97,
     layout versions 90, window frames 119 and 119, the contact on the map 133, `lang_layout` and the twelve outside the
     GUI. `adif_tests` 2,590 under CTest. Snapshot base78.
+- **2026-12-20, the end: the Debug run settled and the spike merged.** Since base78, this commit (the tracker only):
+  - **The Debug run's two exceptions** need no change. Gestures.mm:851, traced in Debug and in Release: when the Map
+    opens again, the region's turn picture (terrain on) is begun at once; Release makes it in 43 slices and 0.39 s,
+    while Debug (unoptimised) was still on it after 6,660 slices at 60 s. Nothing is stuck: each drag step is drawn
+    meanwhile (Gestures.mm:650 passes in Debug). Drawing.mm:441 did not come back in three more runs. Expect both in a
+    Debug run; Release passes them.
+  - **The owner's decisions:** the spike goes into `main` now, before the by-hand trials (the trail's
+    `review/by-hand-trials.md`), by a merge commit, with no pull request; the other sessions' documents in it
+    (LAYOUT_STENCILS_PLAN.md, PANEL_PRESENTATIONS.md, SYNC_PLAN.md) stay.
+  - **Before the push:** gitleaks over the 506 commits since b37101c, no finding; the largest file 3.1 MB; the
+    commits' email the one `main` already carries. No release: the version unchanged, the changelog under Unreleased,
+    no tag. Tests as base78 (the code unchanged since ed70c52d).
+  - **Next:** the owner's by-hand trials, then Phase I is scheduled and the paused work resumes, with the tests
+    reorganised by surface and file (Follow-ups).
 
 ## Follow-ups found on the way
 
@@ -3205,6 +3220,10 @@ under the ground rules.
   too. Opening a file while a class 2 list shows refuses its Apply (the conservative count). The harness's Scintilla
   sends no `SCN_MODIFIED` for the plugin's own writes, and its fixture has one document (two logs in two views not
   modelled).
+- **From the exit (the trail's `review/exit-checks.txt`).** The globe's turn pictures size their pieces to the
+  machine's speed, so a slow one makes them in many more slices (Debug: 6,660 and more where Release takes 43): time
+  them on an Intel Mac. Run alone, the Interactive Map (41 checks, mostly the spot sources' setup), Map Display (1)
+  and Offline Mode (3) still need surfaces before them: for the tests' reorganisation.
 
 ## Exit
 
