@@ -1,29 +1,32 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console's toolbar: the layout menu (Console Layout Options' own menu, titled by the layout in force), then a button
-// for each panel the panel table gives one (its toolbar flag), lit while that panel shows.
-//
-// Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of it is stored.
-// Identifiers:   console.toolbar; its items console.toolbar.layout and console.toolbar.panels, the panels' buttons
-//                console.toolbar.<panel id>, their Show and Hide items in the overflow menu console.toolbar.panels.<panel id> (none
-//                stored).
+// The one window's toolbars, one for each view, the view switcher first in each. The Console view's has the layout menu after it
+// (Console Layout Options' own menu, titled by the layout in force), then a button for each panel the panel table gives one (its
+// toolbar flag), lit while that panel shows; the others have the switcher alone.
+// Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of them is stored.
+// Identifiers:   views.toolbar.<view id>; the Console view's console.toolbar, its items console.toolbar.layout and .panels, the panels'
+//                buttons console.toolbar.<panel id>, their items in the overflow menu console.toolbar.panels.<panel id> (none stored).
 // Notifications: follows ADIFPanelShownNotification (Windowing/Panels.h).
 // See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
-/// The console's toolbar and its delegate, made once with the console's window, which keeps it (a toolbar's delegate is weak).
-/// Main thread only.
+namespace adif::layout {
+enum class View;
+}
+
+/// The window's toolbars and their delegate, made once with the window, which keeps it (a toolbar's delegate is weak). Main thread
+/// only.
 @interface ADIFConsoleToolbar : NSObject
 
-/// A toolbar for the console's window. `layouts` is Console Layout Options' own menu, which the plugin's menu also shows: the layout
-/// menu shows that menu itself, never a copy.
+/// The toolbars, each made as its view first shows. `layouts` is Console Layout Options' own menu, which the plugin's menu also shows:
+/// the layout menu shows that menu itself, never a copy.
 - (instancetype)initWithLayouts:(NSMenu *)layouts;
 
-/// The toolbar to give the console's window.
-@property(nonatomic, readonly) NSToolbar *toolbar;
+/// The toolbar to give the window in a view.
+- (NSToolbar *)toolbarFor:(adif::layout::View)view;
 
 /// The layout menu names the layout in force, `tip` saying what it is for.
 - (void)showLayout:(NSString *)name tip:(NSString *)tip;

@@ -129,8 +129,12 @@ struct ADIFQsoRow {
 - (void)refreshTime;
 /// Puts the keyboard in the field, through its host: in the console, in the console's window.
 - (void)focusField:(const std::string &)name;
+/// The keyboard where it last was in the panel, a field's text selected as it was; NO when it was nowhere.
+- (BOOL)focusAgain;
 /// Whether its window is on screen, or its frame in the console shows.
 @property(nonatomic, readonly) BOOL shown;
+/// Put away by the one window, going to a view or a layout without it (Windowing/PanelHost.h): what is typed is still wanted.
+@property(nonatomic, readonly) BOOL putAway;
 /// Shows it through its host, in its window or its frame in the console; the clock ticks while the current time is used.
 - (void)show;
 /// Closes its window, or in the console its frame; its clock stops.

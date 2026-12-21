@@ -6286,7 +6286,7 @@ static void testLayouts() {
     // Each layout no longer offered, by its id, and the one its console opens in; one still there is its own.
     const std::map<std::string, std::string> opensIn = {
         {"qso-log-spots", "logging"}, {"qso-left", "logging"}, {"log-qso-top", "logging"}, {"map-details-right", "logging"},
-        {"spots-left", "chasing"}, {"qso-log", "logging"}, {"qso-spots-details", "chasing"}, {"activation", "activation"},
+        {"spots-left", "chasing"}, {"qso-log", "logging"}, {"qso-spots-details", "chasing"}, {"activation", "logging"},
         {"logging", "logging"}, {"social", "logging"}, {"chasing", "chasing"}, {"contest", "contest"}, {"portable", "logging"}};
     std::string wrong;
     for (const Preset &p : presets()) {
@@ -6296,6 +6296,27 @@ static void testLayouts() {
     }
     CHECK(wrong.empty() && successor("nope").empty() && successor("").empty() && successor("mine:Evening").empty(),
           "each layout's successor, those no longer offered nameless; none for an id that is no built-in layout's (%s)", wrong.c_str());
+    // The one window's views: the Console's layout is chosen, the others' never change; a kept copy of one gives its frames' sizes alone.
+    CHECK(kViews.size() == 4 && !fixedIn(View::Console) && shown(*fixedIn(View::Map)) == Ids{kMap} &&
+              shown(*fixedIn(View::Log)) == Ids{kLogTable} &&
+              *fixedIn(View::Activation) == preset("activation")->arrangement && std::string(idOf(View::Activation)) == "activation",
+          "the views: the Map alone, the Log Table alone, Activation its layout, the Console any");
+    std::string unsound;
+    for (View v : kViews) {
+        if (!*nameOf(v) || !*idOf(v)) unsound += " nameless";
+        const Arrangement *f = fixedIn(v);
+        if (f && (!problems(*f).empty() || !inConsole(*f, mainPanel(v)))) unsound += std::string(" ") + idOf(v);
+    }
+    CHECK(unsound.empty(), "each view: a name, an id, and its panel for the keyboard in it (%s)", unsound.c_str());
+    {
+        const Arrangement &fixed = *fixedIn(View::Activation);
+        Arrangement sized = setPane(showInWindow(fixed, kClocks, {1, 2, 300, 200}), kMap, "list", false);
+        sized.console.children[0].share = 0.4, sized.console.children[1].share = 0.6;
+        const Arrangement left = asLeft(fixed, &sized), less = closePanel(sized, kSpots);
+        CHECK(left.console == sized.console && left.windows.empty() && left.panes.empty() && asLeft(fixed, &less) == fixed &&
+                  asLeft(fixed, nullptr) == fixed && sameShape(fixed.console, sized.console) && !sameShape(fixed.console, less.console),
+              "a view as it was left: its frames' sizes, and nothing else kept with them; as it comes with none, or with a panel closed");
+    }
     CHECK(shown(preset("chasing")->arrangement) == (Ids{kMap, kSpots, kNewQso, kAids}) &&
               shown(preset("social")->arrangement) == (Ids{kMap, kNewQso, kAids, kQsoDetails}) &&
               shown(preset("portable")->arrangement) == (Ids{kNewQso, kAids, kMap, kLogTable}) && !inConsole(preset("contest")->arrangement, kAids),

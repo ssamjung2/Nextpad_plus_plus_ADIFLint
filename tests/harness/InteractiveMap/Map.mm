@@ -180,7 +180,7 @@ void opening() {
     pump(0.3);
     // The Map in its own window, as these tests measure it: not in a frame an activation layout left free in the console (its size is
     // the layout's, not the Map's).
-    if (NSWindow *console = windowTitled(@"Operating Console")) {
+    if (NSWindow *console = windowIdentified(@"console.window")) {
         [console performClose:nil];
         pump(0.2);
     }

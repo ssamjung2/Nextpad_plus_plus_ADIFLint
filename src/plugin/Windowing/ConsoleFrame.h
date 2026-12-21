@@ -1,13 +1,12 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A frame of the Operating Console: its header (the panel it shows, or its tabs; its title and close button; a handle to drag it by)
-// over its panel's content, and its actions (the ⋯ menu, the header's context menu). It tells the console what was asked of it through
-// its blocks, and the console arranges the frames (Console.mm).
-//
+// A frame of the one window: its header (the panel it shows, or its tabs; its title and close button; a handle to drag it by) over its
+// panel's content, and its actions (the ⋯ menu, the header's context menu). It tells the console what was asked of it through its
+// blocks, and the console arranges the frames (Console.mm). In a view that keeps its panels it has none of these (fixWithHeader:).
 // Hosting:       the console's window (Console.mm), a frame for each stack of its arrangement; a panel's content is its panel host's
 //                (PanelHost.h), adopted by the console.
-// Identifiers:   frame.tabs, frame.actions and its items (frame.actions.addtab and the rest); none stored.
+// Identifiers:   frame.name, frame.tabs, frame.actions and its items (frame.actions.addtab and the rest); none stored.
 // Drag and drop: a frame's header dragged within the console (org.nextpad.adiflint.frame, its index), onto another frame.
 // Threading:     the main thread.
 // See:           docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement"; HIG, Pull-down buttons, Menus.
@@ -57,6 +56,10 @@
 @property(nonatomic, copy) void (^onOpenWindow)(int index);
 /// Its front panel closed.
 @property(nonatomic, copy) void (^onClose)(int index);
+/// Fixed, for a view that keeps its panels (the Map, the Log, Activation): no menu of panels, tabs, close button or actions, neither
+/// dragged nor dropped on. Its header is its panel's name, or it has none (`header` NO, a view of one panel). Once, before it shows
+/// anything.
+- (void)fixWithHeader:(BOOL)header;
 /// Shows `panels` (its menu for one, a tab each for more), `front` in front, beside it what its window's `title` adds to its name, and
 /// `content` (the front panel's view, nil for none) in its body at its least size.
 - (void)showPanels:(NSArray<NSString *> *)panels front:(NSString *)front title:(NSString *)title content:(NSView *)content;

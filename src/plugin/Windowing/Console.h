@@ -1,16 +1,15 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console: the operating panels as frames of one window, in the layout in force (built in, or yours). Each panel's
-// content is a view controller in its panel host (PanelHost.h); while the console is open it adopts the content of each panel its
-// layout holds, shows its view in a frame, and gives it back to the panel's own window as it leaves.
-//
-// Hosting:     its own window (console.window), filling its screen as it opens; its frame kept under ADIFLoggingLayout (never renamed).
-// Settings:    consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted; an earlier version's read once: layoutPreset,
-//              layoutItemsV3, mapSidebar, mapList, mapSelected, consoleStyleLayout<Style> (consoleStyleLayoutsMoved) (never renamed).
-// Identifiers: console.window, console.status, console.clock; Save Layout As's layouts.name, layouts.save and layouts.cancel;
-//              Console Layout Options' items org.nextpad.adiflint.layouts.* (none stored).
-// See:         docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement" and 5 "Operating styles as profiles".
+// ADIF Lint's one window and its views (adif_layout.h): the Map, the Log and Activation, which keep their panels, and the Operating
+// Console, whose layout you choose and change. A panel's content is a view controller in its panel host (PanelHost.h): the window
+// adopts each panel its view holds, shows it in a frame, and gives it back to the panel's own window as it leaves.
+// Hosting:       console.window, filling its screen as it opens; its frame kept under ADIFLoggingLayout (never renamed).
+// Settings:      consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted; and an earlier version's, read once
+//                (Console.mm, loadSettings and takeStyleLayouts) (never renamed).
+// Identifiers:   console.window, console.status, console.clock; layouts.name, layouts.save, layouts.cancel (Save Layout As's sheet);
+//                org.nextpad.adiflint.layouts.* (none stored).
+// Notifications: ADIFViewChangedNotification. See: docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement".
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -22,20 +21,31 @@
 #include <vector>
 
 @class ADIFPanelHost;
+namespace adif::layout {
+enum class View;
+}
+
+/// The one window went to a view, or opened in one (console::view()): its view switchers follow. No object, no user info.
+extern NSString *const ADIFViewChangedNotification;
 
 namespace console {
 
-/// Whether the console's window is open.
+/// Whether the one window is open.
 bool active();
-/// Start Activation: the console in the POTA Activation layout (New QSO, QSO Details, the Static Map, the log and the spots), each
-/// panel it holds shown through Panels.h as the Panels menu would, so each goes into its frame. False when New QSO would not open
-/// (it says why); then neither the console nor its layout changes. New QSO's place may wait for an activation's log.
-bool openActivation();
-/// Start Logging: the console in the Logging layout (the Map over the log, New QSO beside them), as openActivation does; false when
-/// New QSO would not open.
+/// The view it is in, or was last in while it is closed.
+adif::layout::View view();
+/// The window in `view` and in front, opened when it is closed: each panel of the view shown through Panels.h as the Panels menu
+/// would, so each goes into its frame, from a window of its own too; the panels the view doesn't hold are put away, with what is typed
+/// in them (New QSO). New QSO's place waits when the document isn't a log (it says why), as an activation's may not be made yet.
+void showView(adif::layout::View view);
+/// Whether the open window is in a view that keeps `panel` (the Map, the Log, Activation): it can't be hidden there.
+bool keeps(const char *panel);
+/// The active document is another, or has another name: the window's title names it.
+void documentChanged();
+/// Start Logging: the Console view in the Logging layout (the Map over the log, New QSO beside them), as showView does; false when
+/// the window was closed and New QSO would not open (it says why): then neither the window nor its layout changes.
 bool openLogging();
-/// Start Contest: the console in the Contest layout (New QSO over the log, the Map beside them), as openActivation does; false when
-/// New QSO would not open.
+/// Start Contest: the Console view in the Contest layout (New QSO over the log, the Map beside them), as openLogging does.
 bool openContest();
 /// Console Layout Options, for the plugin's menu (the console's toolbar shows the same menu): the layouts, Save Layout As…, Delete
 /// Saved Layout…, Visible Panels, and the Resets. Made once.
@@ -51,9 +61,10 @@ void setPane(const char *panel, const char *pane, bool shown);
 NSRect panelFrame(const char *panel);
 /// Keeps where a panel's own window was left, in the layout in force: the window's keeper tells (WindowFrames.h).
 void keepPanelFrame(const char *panel, NSRect frame);
-/// The console's window, toolbar, frames and Console Layout Options in the language now chosen.
+/// The window's title, toolbars and frames, and Console Layout Options, in the language now chosen.
 void retitleMenu();
-/// The status bar's text (the log, what was last done); the UTC time sits beside it. Kept for a console not yet made.
+/// The status bar's text (the log, what was last done); the UTC time sits beside it (not in the Map view, whose footer the Map has).
+/// Kept for a window not yet made.
 void setStatus(const std::string &text);
 /// The Map's calls (the console names no panel), set by the shell (ADIFLint.mm) before the console arranges anything: its panes as
 /// the arrangement has them (map::applyPanes). Called where the console needs it, and not while unset.
@@ -62,16 +73,17 @@ void setApplyPanesHandler(void (^handler)(void));
 /// shell as setApplyPanesHandler is.
 void setListSuppressedHandler(void (^handler)(bool on));
 
-/// A panel's host shown (PanelHost.h): the console adopts its view controller into its frame, its tab in front. True when the
-/// console holds its place, or the one it was closed from; false when it isn't open, has no place for it, or the panel was opened in
-/// a window of its own (openInWindow).
+/// A panel's host shown (PanelHost.h): the window adopts its view controller into its frame, its tab in front. True when its view
+/// holds the panel's place, or the Console view the one it was closed from; false when it isn't open, has no place for it, or the
+/// panel was opened in a window of its own (openInWindow).
 bool adopt(ADIFPanelHost *host);
-/// A panel's host hidden: its frame closed, its place kept. True when the console holds it.
+/// A panel's host hidden: its frame closed, its place kept; a view that keeps it leaves it. True when the window holds it.
 bool hide(ADIFPanelHost *host);
 /// Whether the panel's frame shows in the open console (in front, or behind a tab).
 bool visible(ADIFPanelHost *host);
 /// Open in New Window: a panel showing in the console, in a window of its own instead. Its place in the layout stays its own: it goes
-/// back there once that window has closed and it is opened again, or as a layout that holds it is chosen or the console opens.
+/// back there once that window has closed and it is opened again, or as a view or a layout that holds it is chosen. From the Map view
+/// the one window goes to the Console view.
 void openInWindow(const char *panel);
 /// The frame showing the panel's host takes the host's title again.
 void retitle(ADIFPanelHost *host);

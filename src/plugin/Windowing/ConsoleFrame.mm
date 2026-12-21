@@ -51,6 +51,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 @interface ADIFConsoleHeader () <NSDraggingSource>
 @property(nonatomic) int index;
+@property(nonatomic) BOOL fixed;  // no handle, and no menu
 @end
 
 @implementation ADIFConsoleHeader {
@@ -61,6 +62,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 - (void)mouseDragged:(NSEvent *)event {
     NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+    if (self.fixed) return;
     if (std::hypot(at.x - _down.x, at.y - _down.y) < 4) return;
     NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
     [item setString:[NSString stringWithFormat:@"%d", self.index] forType:kFramePasteboardType];
@@ -76,11 +78,12 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     return context == NSDraggingContextWithinApplication ? NSDragOperationMove : NSDragOperationNone;
 }
 - (void)resetCursorRects {
-    [self addCursorRect:self.bounds cursor:NSCursor.openHandCursor];
+    if (!self.fixed) [self addCursorRect:self.bounds cursor:NSCursor.openHandCursor];
 }
 // Its context menu is its frame's actions, the ⋯ menu's items (HIG, Pull-down buttons: not every action in the pull-down alone). The
 // console's window brings a right-click or Control-click anywhere on the header here (ADIFConsoleWindow's sendEvent:).
 - (NSMenu *)menuForEvent:(NSEvent *)event {
+    if (self.fixed) return nil;
     return [self.superview respondsToSelector:@selector(actionsMenu)] ? [(ADIFConsoleFrame *)self.superview actionsMenu] : nil;
 }
 @end
@@ -109,6 +112,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 #pragma mark - The frame
 
 @implementation ADIFConsoleFrame {
+    BOOL _fixed;         // in a view that keeps its panels (fixWithHeader:)
+    NSTextField *_name;  // its panel's name, in place of the menu, in a fixed frame
+    NSLayoutConstraint *_headerHeight;
     NSTextField *_title;
     NSPopUpButton *_choice;
     NSSegmentedControl *_tabs;
@@ -119,7 +125,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     NSView *_body;  // the scroll view's document: as big as the frame, or the content's least size when that is more
     NSView *_content;
     NSArray<NSLayoutConstraint *> *_least;  // the content's least width and height while it is here (on the content view itself)
-    NSLayoutConstraint *_titleAfterChoice, *_titleAfterTabs;
+    NSLayoutConstraint *_titleAfterChoice, *_titleAfterTabs, *_titleAfterName;  // one at a time
     NSView *_dropMark;  // over the header while a frame dropped there would become a tab
     NSView *_edgeMark;  // over the half of the body a frame dropped near that edge would take
 }
@@ -145,6 +151,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _title.lineBreakMode = NSLineBreakByTruncatingTail;
     _title.translatesAutoresizingMaskIntoConstraints = NO;
     [_title setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _name = [NSTextField labelWithString:@""];
+    _name.font = theme::small();
+    _name.identifier = @"frame.name";
+    _name.translatesAutoresizingMaskIntoConstraints = NO;
+    _name.hidden = YES;
     _choice = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
     _choice.controlSize = NSControlSizeSmall;
     _choice.font = theme::small();
@@ -205,7 +216,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _edgeMark.layer.borderColor = NSColor.controlAccentColor.CGColor;
     _edgeMark.layer.borderWidth = 2;
     _edgeMark.hidden = YES;
-    for (NSView *v in @[ _dropMark, _title, _choice, _tabs, _more, _close, rule ]) [header addSubview:v];
+    for (NSView *v in @[ _dropMark, _title, _name, _choice, _tabs, _more, _close, rule ]) [header addSubview:v];
     _scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     _scroll.translatesAutoresizingMaskIntoConstraints = NO;
     _scroll.hasVerticalScroller = _scroll.hasHorizontalScroller = YES;
@@ -229,11 +240,15 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     [self addSubview:_scroll];
     _titleAfterChoice = [_title.leadingAnchor constraintEqualToAnchor:_choice.trailingAnchor constant:4];
     _titleAfterTabs = [_title.leadingAnchor constraintEqualToAnchor:_tabs.trailingAnchor constant:6];
+    _titleAfterName = [_title.leadingAnchor constraintEqualToAnchor:_name.trailingAnchor constant:6];
+    _headerHeight = [header.heightAnchor constraintEqualToConstant:kHeaderHeight];
     [NSLayoutConstraint activateConstraints:@[
         [header.topAnchor constraintEqualToAnchor:self.topAnchor],
         [header.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [header.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-        [header.heightAnchor constraintEqualToConstant:kHeaderHeight],
+        _headerHeight,
+        [_name.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:theme::kSpacing],
+        [_name.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
         // The menu names the frame (what it shows); the title beside it, only what the window adds ("test.adi").
         [_choice.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:4],
         [_choice.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
@@ -271,6 +286,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 // The header's texts in the language: set as it is made, and again in the language now chosen when the language changes (the console's
 // retitleMenu), with no restart. Its title beside them is its window's (showPanels:), retitled by its window (console::retitle).
 - (void)retitle {
+    _name.stringValue = nameOf(_front);
+    self.accessibilityLabel = nameOf(_front);
+    if (_fixed) return;  // the rest is of what it hasn't
     _header.toolTip = T(@"Drag a frame by its header onto another frame to swap them, onto its header to make it a tab there, or near one of its "
                         @"edges to put it beside that frame there");
     _choice.toolTip = T(@"What this frame shows: choosing one that is in another frame swaps them");
@@ -284,7 +302,18 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _more.toolTip = T(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
                       @"of the console, close");
     _more.accessibilityLabel = T(@"Frame actions");
-    self.accessibilityLabel = nameOf(_front);
+}
+
+- (void)fixWithHeader:(BOOL)header {
+    _fixed = _header.fixed = YES;
+    _header.hidden = !header;
+    _header.toolTip = nil;
+    _headerHeight.constant = header ? kHeaderHeight : 0;
+    _choice.hidden = _tabs.hidden = _more.hidden = _close.hidden = YES;
+    _name.hidden = NO;
+    _titleAfterChoice.active = _titleAfterTabs.active = NO;
+    _titleAfterName.active = YES;
+    [self unregisterDraggedTypes];
 }
 
 // The close button's tooltip: the tab in front's close when it has tabs, else the frame's.
@@ -304,7 +333,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         m.width = std::max(m.width, c.width), m.height = std::max(m.height, c.height);
     }
     if (!_panels.count) m = leastOf(_front);
-    return NSMakeSize(m.width, m.height + kHeaderHeight);
+    return NSMakeSize(m.width, m.height + _headerHeight.constant);
 }
 
 // The header menu's item for a panel's id (Empty for nil); -1 for none.
@@ -323,14 +352,17 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     if ([extra hasPrefix:name])
         extra = [[extra substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     _title.stringValue = extra;
+    _name.stringValue = name;
     self.accessibilityLabel = name;
     [_choice selectItemAtIndex:[self choiceOf:front]];
     // One panel: its menu; more: a tab each.
-    BOOL tabbed = _panels.count > 1;
-    _choice.hidden = tabbed;
-    _tabs.hidden = !tabbed;
-    _titleAfterChoice.active = !tabbed;
-    _titleAfterTabs.active = tabbed;
+    BOOL tabbed = _panels.count > 1 && !_fixed;
+    if (!_fixed) {
+        _choice.hidden = tabbed;
+        _tabs.hidden = !tabbed;
+        _titleAfterChoice.active = !tabbed;
+        _titleAfterTabs.active = tabbed;
+    }
     if (tabbed) {  // each tab its panel's, in order (tabChosen: reads it by its place)
         _tabs.segmentCount = (NSInteger)_panels.count;
         for (NSUInteger i = 0; i < _panels.count; ++i) {
@@ -377,6 +409,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // VoiceOver's Show Menu on the frame (a group named by its panel): its header's menu, under the header.
 - (BOOL)accessibilityPerformShowMenu {
+    if (_fixed) return NO;
     [[self actionsMenu] popUpMenuPositioningItem:nil atLocation:NSZeroPoint inView:_header];
     return YES;
 }

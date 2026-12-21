@@ -164,9 +164,9 @@ static BOOL isRowLabel(NSView *v) {
     _scroll = _table.view;
 
     _bottom = [ADIFWrapRow buttonRow];
-    NSButton *close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
-    close.keyEquivalent = @"\033";
-    [_bottom addTrailing:close];
+    _closeButton = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
+    _closeButton.keyEquivalent = @"\033";
+    [_bottom addTrailing:_closeButton];
 
     NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObjects:_target, _options, nil];
     if (_headline) [views addObject:_headline];

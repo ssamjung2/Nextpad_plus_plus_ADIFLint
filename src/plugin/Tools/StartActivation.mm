@@ -19,6 +19,7 @@
 #import "Services/Station.h"
 #import "Windowing/Console.h"
 #import "Foundation/Observe.h"
+#include "adif_layout.h"
 #include "adif_lint.h"
 #include "adif_programs.h"
 
@@ -145,7 +146,7 @@ void startActivation() {
     }
     stationChanged();
     starterShow();
-    console::openActivation();
+    console::showView(adif::layout::View::Activation);
 }
 
 void finishActivation() {
@@ -179,7 +180,7 @@ void finishActivation() {
 #pragma mark - The window
 
 void cmdStartActivation() {
-    console::openActivation();
+    console::showView(adif::layout::View::Activation);
     if (!st.w) {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Start Activation" identifier:@"startactivation.window"
                                                              size:NSMakeSize(760, 460) headline:NO];

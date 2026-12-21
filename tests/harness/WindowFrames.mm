@@ -280,7 +280,7 @@ void left() {
     // The same with the console open, which holds New QSO: its own window is put away, and back where it was when the console closes.
     run("Start Logging");
     NSWindow *console = nil;
-    waitUntil([&] { return (console = windowTitled(@"Operating Console")) && console.visible && consoleOf(qso) == console; });
+    waitUntil([&] { return (console = windowIdentified(@"console.window")) && console.visible && consoleOf(qso) == console; });
     bool taken = same(inLayout("logging", "newqso"), qsoAt);  // put away by the console: its place in the layout is where it was left
     choose(@"Logging");
     bool first = console.visible && consoleOf(qso) == console && same(clocks.frame, clocksAt());

@@ -310,6 +310,7 @@ void cmdSyncActivity() {
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(900, 560) headline:YES];
         m.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [m.host hide]; };  // in the console, its frame closes
+        m.host.closeButton = w.closeButton;
         m.w = w;
         // From now on the engine's changes show here, while it shows: hidden, the window is filled again when it shows (below).
         capture::onChange(^{

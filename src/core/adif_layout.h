@@ -257,12 +257,34 @@ const std::vector<Preset> &presets();
 const Preset *preset(std::string_view id);
 /// The built-in layouts Console Layout Options offers, one for each task, in its order: Logging, Chasing and Contest.
 const std::vector<const Preset *> &offered();
-/// The built-in layout a console left in `id` opens in: the same when it is offered (and "activation", Start Activation's own), else
-/// the one offered for its task; empty when `id` is no built-in layout's.
+/// The built-in layout a console left in `id` opens in: the same when it is offered, else the one offered for its task ("activation",
+/// now the Activation view's: "logging"); empty when `id` is no built-in layout's.
 std::string successor(std::string_view id);
 /// The layout an index of the layoutPreset setting names (earlier versions' choice of layout, one of nine), clamped to them: the
 /// layout migrate builds the console from.
 const Preset &standardPreset(int index);
+
+// MARK: - Views
+
+/// What ADIF Lint's one window shows: the Map; the Console, in the layout chosen; the Log; or Activation. In the switcher's order,
+/// which their shortcuts follow (Command-1 to Command-4).
+enum class View { Map, Console, Log, Activation };
+/// The views, in that order.
+inline constexpr std::array<View, 4> kViews = {View::Map, View::Console, View::Log, View::Activation};
+/// A view's id ("map", "console", "log", "activation"): its controls' identifiers end with it.
+const char *idOf(View v);
+/// A view's name: English, for tr().
+const char *nameOf(View v);
+/// What a view always shows: the Map view the Map, the Log view the Log Table, Activation its panels (the preset "activation");
+/// nullptr for the Console, whose layout is chosen and changed.
+const Arrangement *fixedIn(View v);
+/// The panel a view is for, which has the keyboard as it is chosen: the Map, the Log Table, New QSO in the other two.
+const char *mainPanel(View v);
+/// The two consoles hold the same panels in the same places: their splits and stacks, whatever their shares and tabs in front.
+bool sameShape(const Node &a, const Node &b);
+/// A fixed arrangement as it was left: its console, with `kept`'s shares when `kept` still has its shape (sameShape); nothing else of
+/// `kept`, as a fixed view keeps only its frames' sizes.
+Arrangement asLeft(const Arrangement &fixed, const Arrangement *kept);
 
 // MARK: - Saved layouts
 

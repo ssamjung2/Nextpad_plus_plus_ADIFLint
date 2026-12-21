@@ -549,9 +549,10 @@ static void followDocumentSoon() {
 }
 
 // What follows the active document, whatever its kind, as it is checked again and as another becomes active: those above, then
-// Uploads, Imports, Check Log and Awards.
+// the one window's title, Uploads, Imports, Check Log and Awards.
 static void followDocument() {
     followDocumentSoon();
+    console::documentChanged();
     uploads::documentChanged();
     imports::documentChanged();
     checklog::documentChanged();

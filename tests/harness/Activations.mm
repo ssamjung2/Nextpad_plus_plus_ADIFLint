@@ -330,7 +330,7 @@ void profiles() {
         [aw.contentView layoutSubtreeIfNeeded];
         snapshot(aw, "start-activation");
         CHECK(overlaps(aw.contentView) == 0, "Start Activation does not overlap");
-        if (NSWindow *console = windowTitled(@"Operating Console")) {  // the activation layout around it, as it opens and at its least
+        if (NSWindow *console = windowIdentified(@"console.window")) {  // the activation layout around it, as it opens and at its least
             NSRect was = console.frame;  // its own size again after: the tests after expect it
             [console setFrame:NSMakeRect(0, 0, 1440, 900) display:YES];
             pump(0.3);
@@ -357,7 +357,7 @@ void profiles() {
     qsoControl(qw5, @"MODE").stringValue = @"CW";
     [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qw5, @"CALL")];
     pump(0.4);
-    if (NSWindow *console = windowTitled(@"Operating Console")) {  // QSO Details: who it is, and why it's worth having
+    if (NSWindow *console = windowIdentified(@"console.window")) {  // QSO Details: who it is, and why it's worth having
         NSView *details = nil;
         for (NSWindow *w in NSApp.windows)
             if ([w.title isEqualToString:@"QSO Details"]) details = panelView(w);

@@ -379,6 +379,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Windowing/ConsoleToolbar.mm
         src/plugin/Windowing/PanelHost.mm
         src/plugin/Windowing/Panels.mm
+        src/plugin/Windowing/ViewSwitcher.mm
         src/plugin/Windowing/WindowFrames.mm
         src/plugin/Windowing/WindowHost.mm
     )
@@ -479,6 +480,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/OperatingConsole.mm
         tests/harness/PanelHosts.mm
         tests/harness/PanelTable.mm
+        tests/harness/WindowViews.mm
         tests/harness/Settings.mm
         tests/harness/Shell.mm
         tests/harness/SyncActivity.mm

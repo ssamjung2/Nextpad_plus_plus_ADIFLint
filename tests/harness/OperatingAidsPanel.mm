@@ -72,7 +72,7 @@ public:
     }
     /// New QSO and the panel in windows of their own again, after a command that opened the console with them.
     void outOfConsole() {
-        if (NSWindow *console = windowTitled(@"Operating Console"); console.visible) [console performClose:nil];
+        if (NSWindow *console = windowIdentified(@"console.window"); console.visible) [console performClose:nil];
         pump(0.2);
         run("New QSO...");
         pump(0.3);
@@ -822,7 +822,7 @@ void inConsole() {
     [b.panel orderOut:nil];
     run("Start Logging");
     pump(0.5);
-    NSWindow *console = windowTitled(@"Operating Console");
+    NSWindow *console = windowIdentified(@"console.window");
     const NSRect was = console.frame;
     [console setFrame:NSMakeRect(NSMinX(was), NSMinY(was), NSWidth(was), 900) display:YES];
     pump(0.2);

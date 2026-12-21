@@ -453,6 +453,13 @@ void titles();
 void checkEveryPanel(const std::string &when);
 }  // namespace paneltable
 
+#pragma mark - WindowViews
+
+namespace windowviews {
+/// The one window's views: what each shows, chosen by the switcher, the keyboard or a layout; what is kept from view to view.
+void views();
+}  // namespace windowviews
+
 #pragma mark - PanelHosts
 
 namespace panelhosts {

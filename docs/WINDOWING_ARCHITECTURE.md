@@ -231,14 +231,27 @@ Arrangement (version 1)
   nothing and the defaults show instead.
 - **Presets are named arrangements**: 13 built-in layouts (nine legacy, four once the styles') are C++
   tables in `adif_layout.cpp`, shaped as data (serializable and tested). Three are offered since 2026-12-20
-  (`offered()`: Logging, Chasing, Contest) and Start Activation's; the rest are read, so that a console left in one opens in
-  its `successor()`. People can **Save Layout
+  (`offered()`: Logging, Chasing, Contest), and `activation` is the Activation view's; the rest are read, so that a console
+  left in one opens in its `successor()`. People can **Save Layout
   As…**, update and delete their own, and **Restore Default Layout** for a built-in one (JetBrains
   Window | Layouts; Eclipse's reset perspective); the current one is ticked. Still open: the legacy
   presets name panels by position (`P(0)`…`P(4)` with an `items` array), so reordering can break one
   silently (G14).
 - Because the arrangement is a value, every change to it can be undone by keeping the value before it
   (G23).
+- **Views** (2026-12-20, after the hand trials; `layout::View`): the console's window is ADIF Lint's one window, in one of four
+  views chosen at the left of its toolbar or with ⌘1 to ⌘4 while it is in front: **Map** (the Map alone), **Console** (the
+  arrangement above, chosen and changed), **Log** (the Log Table alone) and **Activation** (New QSO, QSO Details, the Static
+  Map, the log and the spots). Only the Console's is an arrangement you change; the others are fixed (`fixedIn()`): no
+  frame is closed, moved or tabbed, a view of one panel has no frame header (`fixWithHeader:`), the panels' own Close buttons are
+  hidden (`ADIFPanelHost.closable`), and what would change the Console's is dimmed. `ADIFConsole` keeps the Console view's
+  `_layout` whichever view shows, so panes and the panels' own windows' places are one set for all, and Activation's dividers
+  are kept with the adjusted layouts, by its id.
+  - Going to a view adopts its panels, from windows of their own too, and puts the others away (`arrangeFrom:`). A panel put
+    away isn't one you closed (`putAway`): a half-typed QSO is still there on the way back, the keyboard in the same field
+    (`keepResponder`, `askAgain`). A panel a fixed view doesn't hold opens in its own window.
+  - The window's title names the view and the log ("Map — field.adi") for the Window menu and VoiceOver; the title bar shows
+    the switcher in its place.
 - Migration read the earlier settings (`layoutPreset`, the `adif.layout2`/`adif.layout3` split sizes,
   `mapSidebar`/`mapList`/`mapSelected`) into the first arrangement, once.
 
@@ -264,7 +277,9 @@ Every control is bound to it, not to the panels:
 - **Map toolbar** (K2, 2026-12-10, `Panels/Map/MapToolbar.mm`): its panel buttons went to the console's toolbar
   (D7); More's Panels submenu (`panels::menu`) calls `toggle(id)` and is titled Show or Hide from the controller
   as it opens.
-- **Console toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`): its layout menu is Console Layout
+- **The view switcher** (2026-12-20, `Windowing/ViewSwitcher`): first in each view's toolbar, an item of its own in each, every
+  one following `ADIFViewChangedNotification`.
+- **Console toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`; the Console view's since the views): its layout menu is Console Layout
   Options' own menu, named for the layout in force; its panel buttons call `toggle(id)` and are lit from the
   controller on its notification and as the toolbar validates, keeping no state of their own.
 - **Console**: Console Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
@@ -376,8 +391,8 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 - No switches or checkboxes in a toolbar (HIG Toggles: "Use switches, checkboxes, and radio buttons in
   the window body, not the window frame"). Holds: the Map's toolbar has none.
 - `toggleInspector:` needs macOS 14, so the plugin's own commands toggle panes on macOS 11 to 13.
-  `NSToolbar` is the console's since K1 (2026-12-01), in two groups (D7): the layout menu (an
-  `NSMenuToolbarItem` holding Console Layout Options' own menu, the last to overflow) and the panel buttons (an
+  `NSToolbar` is the console's since K1 (2026-12-01), in two groups (D7), after the view switcher (the last to overflow): the layout
+  menu (an `NSMenuToolbarItem` holding Console Layout Options' own menu) and the panel buttons (an
   `NSToolbarItemGroup`, selectAny, centred, the first); not customisable, nothing stored. Two AppKit facts
   found there (macOS 27.2): an `NSMenuToolbarItem` makes its menu its menu form's submenu, which a menu already
   in the menu bar can't be (the item gives a form of its own, `ADIFConsoleLayoutItem`); and
@@ -533,7 +548,7 @@ every layout, by its identifier (`windowFrames`). Restore Default Layout forgets
                another; PanelTable.mm: the panel table
   Content      Panels/, Settings/, Tools/, Editor/
   Windowing    the panel table's type and controller, the window host and panel host, the windows'
-               frames kept, the console, its frames and its toolbar
+               frames kept, the one window (the console), its frames, toolbars and view switcher
   UI kit       theme, Night Mode, controls, cards, the wrapping row, the records table and tool
                pane, pills, popover, sheet and file-panel helpers, charts, badge art
   Services     network clients, lookups, spots, sync, capture, the database, the radio,

@@ -32,6 +32,9 @@
 /// host (Windowing/PanelHost.h): in the Operating Console the pane is in the console's window, and its frame closes.
 @property(nonatomic, copy) void (^onClosePressed)(void);
 
+/// The bottom row's Close button.
+@property(nonatomic, readonly) NSButton *closeButton;
+
 /// A pane whose view is `size`, as the content of a window of that size; with `headline`, a line of large text above the status.
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline;
 

@@ -1,14 +1,16 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console's toolbar: see ConsoleToolbar.h. Its parts: the layout menu, the panel buttons, and the delegate that makes
-// them (AppKit's facts as read in Apple's documentation and the macOS 27.2 SDK's headers, 2026-12-01).
+// The one window's toolbars: see ConsoleToolbar.h. Its parts: the layout menu, the toolbars, the panel buttons, and the delegate that
+// makes them (AppKit's facts as read in Apple's documentation and the macOS 27.2 SDK's headers, 2026-12-01).
 #import "Windowing/ConsoleToolbar.h"
 
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Observe.h"
 #import "Windowing/Panels.h"
+#import "Windowing/ViewSwitcher.h"
+#include "adif_layout.h"
 
 #include <algorithm>
 #include <string>
@@ -61,7 +63,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 @end
 
 @implementation ADIFConsoleToolbar {
-    NSToolbar *_toolbar;
+    NSMutableDictionary<NSToolbarIdentifier, NSToolbar *> *_toolbars;
     NSMenu *_layouts;
     ADIFConsoleLayoutItem *_layoutItem;
     NSToolbarItemGroup *_panelButtons;
@@ -73,20 +75,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     _layouts = layouts;
     _layoutName = T(@"Console Layout Options");
     _layoutTip = _layoutName;
-    _toolbar = [[NSToolbar alloc] initWithIdentifier:kToolbar];
-    _toolbar.delegate = self;
-    // Not customisable, and nothing kept: no configuration autosaved (NSToolbar's default, said here), the display mode fixed.
-    _toolbar.allowsUserCustomization = NO;
-    _toolbar.autosavesConfiguration = NO;
-    if (@available(macOS 15.0, *)) _toolbar.allowsDisplayModeCustomization = NO;
-    _toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text; the names are the buttons' labels
-    // The panel buttons at the window's middle (13.0's set; 10.14's single identifier before, deprecated since). Without it the
-    // unified bar gives every point after the title to the title, flexible spaces or not, and both groups sit at the trailing edge
-    // (macOS 27.2). With it, where the room left of the buttons is short, AppKit shortens the window's title before it moves them
-    // into the overflow menu (Spanish's "Consola de operación" at the console's least width): the title's length is HIG's (under 15
-    // characters).
-    if (@available(macOS 13.0, *)) _toolbar.centeredItemIdentifiers = [NSSet setWithObject:kPanels];
-    else _toolbar.centeredItemIdentifier = kPanels;
+    _toolbars = [NSMutableDictionary dictionary];
     __weak ADIFConsoleToolbar *me = self;
     // After the change that posted it has taken (a window closes after its notification).
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
@@ -95,8 +84,22 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     return self;
 }
 
-- (NSToolbar *)toolbar {
-    return _toolbar;
+- (NSToolbar *)toolbarFor:(adif::layout::View)view {
+    const bool console = view == adif::layout::View::Console;
+    NSToolbarIdentifier identifier = console ? kToolbar : [NSString stringWithFormat:@"views.toolbar.%s", adif::layout::idOf(view)];
+    if (NSToolbar *made = _toolbars[identifier]) return made;
+    NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:identifier];
+    toolbar.delegate = self;
+    // Not customisable, and nothing kept: no configuration autosaved (NSToolbar's default, said here), the display mode fixed.
+    toolbar.allowsUserCustomization = NO;
+    toolbar.autosavesConfiguration = NO;
+    if (@available(macOS 15.0, *)) toolbar.allowsDisplayModeCustomization = NO;
+    toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text; the names are the buttons' labels
+    if (console) {  // the panel buttons at the window's middle (13.0's set; 10.14's single identifier before, deprecated since)
+        if (@available(macOS 13.0, *)) toolbar.centeredItemIdentifiers = [NSSet setWithObject:kPanels];
+        else toolbar.centeredItemIdentifier = kPanels;
+    }
+    return _toolbars[identifier] = toolbar;
 }
 
 #pragma mark - The panel buttons
@@ -123,8 +126,9 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    // Two groups: the layout menu leading, the panel buttons in the middle; nothing trailing.
-    return @[ kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
+    if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
+    // The Console view's: the switcher and the layout menu leading, the panel buttons in the middle; nothing trailing.
+    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
@@ -133,13 +137,14 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
     ADIF_ASSERT_MAIN("the console's toolbar made an item");
+    if ([identifier isEqualToString:ADIFViewSwitcherItem]) return [ADIFViewSwitcher newItem];
     if ([identifier isEqualToString:kLayout]) return [self layoutItem];
     if ([identifier isEqualToString:kPanels]) return [self panelButtons];
     return nil;
 }
 
-// The layout menu: the layout in force as its title, a pull-down of Console Layout Options. The last to go into the overflow menu
-// (HIG Toolbars: define which items move there first): its form shows the same menu.
+// The layout menu: the layout in force as its title, a pull-down of Console Layout Options. It goes into the overflow menu after the
+// panel buttons and before the switcher (HIG Toolbars: define which items move there first): its form shows the same menu.
 - (NSToolbarItem *)layoutItem {
     if (_layoutItem) return _layoutItem;
     _layoutItem = [[ADIFConsoleLayoutItem alloc] initWithItemIdentifier:kLayout];

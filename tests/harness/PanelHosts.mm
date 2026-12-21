@@ -208,7 +208,7 @@ void panelHosts() {
         // In the console: split in under a frame from that frame's actions menu.
         run("Start Logging");
         pump(0.5);
-        console = windowTitled(@"Operating Console");
+        console = windowIdentified(@"console.window");
         CHECK(console.visible && frames().count > 0, "Containment: Start Logging opens the console (%lu frames)",
               (unsigned long)frames().count);
         act(frames().firstObject, @"frame.actions.splitdown", @(p.name));
@@ -365,7 +365,7 @@ void panelHosts() {
         captureTimers(true);
         run("Start Logging");
         pump(0.5);
-        console = windowTitled(@"Operating Console");
+        console = windowIdentified(@"console.window");
         NSWindow *own = windowIdentified(@"map.window");
         NSView *root = panelView(own);
         NSView *sidebar = viewWithIdentifier(root, @"map.sidebar"), *selected = viewWithIdentifier(root, @"map.selected"),
@@ -1991,7 +1991,7 @@ void panelHosts() {
         NSString *ini = @(::ini().c_str());
         run("Start Logging");
         pump(0.5);
-        console = windowTitled(@"Operating Console");
+        console = windowIdentified(@"console.window");
         NSMenu *options = nil;  // Console Layout Options: the menu of the layouts
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
             for (NSMenuItem *mi in m.itemArray) {

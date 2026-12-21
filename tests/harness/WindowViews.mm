@@ -1,0 +1,340 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The one window's views (Map, Console, Log, Activation): what each shows, by the view switcher, Command-1 to Command-4 and a layout
+// chosen; a half-typed QSO, the Console view's layout and Activation's frame sizes kept from view to view; a panel in a window of its
+// own taken back, or left; what the Panels menu and Console Layout Options offer in each; the switcher in another language; and
+// Activation opened on a document that isn't a log.
+//
+// Needs:    nothing of an earlier part. Leaves the window closed, the console's Logging layout as it comes, and the document as it was.
+
+#import "Harness.h"
+#import "Parts.h"
+
+namespace windowviews {
+
+enum { kMap, kConsole, kLog, kActivation };  // the switcher's segments
+
+static NSWindow *window() { return windowIdentified(@"console.window"); }
+
+// The switcher in the window's toolbar now: each view's toolbar has its own.
+static NSSegmentedControl *switcher() {
+    for (NSToolbarItem *item in window().toolbar.items)
+        if ([item.itemIdentifier isEqualToString:@"views.switcher"]) return (NSSegmentedControl *)item.view;
+    return nil;
+}
+
+static void choose(int view) {
+    NSSegmentedControl *s = switcher();
+    s.selectedSegment = view;
+    [s sendAction:s.action to:s.target];
+    pump(0.4);
+}
+
+static bool press(NSString *key, NSEventModifierFlags held) {
+    NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:held timestamp:0
+                                  windowNumber:window().windowNumber context:nil characters:key charactersIgnoringModifiers:key
+                                     isARepeat:NO keyCode:0];
+    bool taken = [window() performKeyEquivalent:event];
+    pump(0.4);
+    return taken;
+}
+
+static NSArray<NSView *> *frames() {
+    NSMutableArray *out = [NSMutableArray array];
+    collect(window().contentView, NSClassFromString(@"ADIFConsoleFrame"), out);
+    return out;
+}
+
+static NSString *frontOf(NSView *frame) { return [frame valueForKey:@"front"]; }
+
+static NSView *frameOf(NSString *panel) {
+    for (NSView *f in frames())
+        if ([frontOf(f) isEqual:panel]) return f;
+    return nil;
+}
+
+// The panels the window's frames show, in order.
+static std::string panels() {
+    std::string out;
+    for (NSView *f in frames()) out += (out.empty() ? "" : " ") + str(frontOf(f));
+    return out;
+}
+
+static bool inSight(NSView *v) { return v && !v.hiddenOrHasHiddenAncestor; }
+
+// How a frame is headed: "menu" (it can be changed and closed), its panel's name (it can't), or "none"; "?" for anything between.
+static std::string headOf(NSView *f) {
+    NSTextField *name = (NSTextField *)viewWithIdentifier(f, @"frame.name");
+    NSButton *close = nil;
+    NSMutableArray *buttons = [NSMutableArray array];
+    collect(f, NSButton.class, buttons);
+    for (NSButton *b in buttons)
+        if ([b.accessibilityLabel isEqualToString:@"Close this frame"]) close = b;
+    const bool named = inSight(name), more = inSight(viewWithIdentifier(f, @"frame.actions")), closes = inSight(close);
+    if (!named && more && closes) return "menu";
+    if (named && !more && !closes) return str(name.stringValue);
+    return !named && !more && !closes ? "none" : "?";
+}
+
+// The window as it shows: its title, its panels, its toolbar's items, whether it has its status bar, its frames' heads (once when alike)
+// and the switcher's choice.
+static std::string shows() {
+    std::string items, heads;
+    for (NSToolbarItem *item in window().toolbar.items)
+        if (![item.itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier])
+            items += (items.empty() ? "" : " ") + str(item.itemIdentifier);
+    for (NSView *f in frames()) {
+        const std::string h = headOf(f);
+        if (heads != h) heads += (heads.empty() ? "" : ", ") + h;
+    }
+    return str(window().title) + " | " + panels() + " | " + items + " | " +
+           (inSight(viewWithIdentifier(window().contentView, @"console.status")) ? "status bar" : "no status bar") + " | " + heads + " | " +
+           std::to_string(switcher().selectedSegment);
+}
+
+static NSMenuItem *command(NSString *identifier, NSString *title = nil) {
+    std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
+        for (NSMenuItem *mi in m.itemArray) {
+            if (identifier ? [mi.identifier isEqualToString:identifier] : [mi.title isEqualToString:title]) return mi;
+            if (NSMenuItem *found = mi.submenu ? seek(mi.submenu) : nil) return found;
+        }
+        return nil;
+    };
+    NSMenuItem *mi = seek(NSApp.mainMenu);
+    if (mi.menu.delegate && [mi.menu.delegate respondsToSelector:@selector(menuNeedsUpdate:)]) [mi.menu.delegate menuNeedsUpdate:mi.menu];
+    [mi.menu update];  // as when it opens
+    return mi;
+}
+
+static bool choose(NSMenuItem *mi) {
+    if (!mi.enabled) return false;
+    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    pump(0.4);
+    return true;
+}
+
+static NSMenuItem *layoutCommand(NSString *id) { return command([@"org.nextpad.adiflint.layouts." stringByAppendingString:id]); }
+
+// A panel's own Close button is in sight: it has something to close.
+static bool closes(NSWindow *w) {
+    NSMutableArray *buttons = [NSMutableArray array];
+    collect(panelView(w), NSButton.class, buttons);
+    for (NSButton *b in buttons)
+        if ([b.title isEqualToString:@"Close"] && inSight(b)) return true;
+    return false;
+}
+
+// The field being edited in the window, and where its insertion point is.
+static NSTextField *editing(NSRange *selected = nullptr) {
+    NSText *editor = [window().firstResponder isKindOfClass:NSText.class] ? (NSText *)window().firstResponder : nil;
+    if (selected && editor) *selected = editor.selectedRange;
+    return (NSTextField *)editor.delegate;
+}
+
+// The first divider of the window's outer split moved by `dx`, as a drag moves it.
+static void dragDivider(CGFloat dx) {
+    NSMutableArray *splits = [NSMutableArray array];
+    collect(window().contentView, NSSplitView.class, splits);
+    NSSplitView *outer = splits.firstObject;
+    [NSApp postEvent:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:NSZeroPoint modifierFlags:0 timestamp:0
+                                    windowNumber:window().windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]
+             atStart:YES];
+    [NSApp nextEventMatchingMask:NSEventMaskLeftMouseDragged untilDate:NSDate.date inMode:NSDefaultRunLoopMode dequeue:YES];
+    [outer setPosition:NSWidth(outer.subviews.firstObject.frame) + dx ofDividerAtIndex:0];
+    pump(0.8);  // kept once it rests
+}
+
+void views() {
+    const std::string pathWas = H.path, docWas = H.doc;
+    H.path = "/tmp/views.adi";
+    H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n";
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.6);
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(layoutCommand(@"reset"));  // Logging as it comes, whatever a part before left of it
+
+    // What each view shows.
+    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
+    const struct {
+        int view;
+        std::string is;
+    } all[] = {
+        {kMap, "Map — views.adi | map | views.switcher | no status bar | none | 0"},
+        {kLog, "Log — views.adi | logtable | views.switcher | status bar | none | 2"},
+        {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher | status bar | "
+                      "QSO, QSO Details, Static Map, Log Table, Activations & Spots | 3"},
+        {kConsole, "Console — views.adi | map logtable newqso | " + consoleItems + " | status bar | menu | 1"}};
+    CHECK(window().visible && shows() == all[3].is, "Start Logging: the Console view, in its Logging layout (%s)", shows().c_str());
+    CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&
+              [[switcher() toolTipForSegment:2] isEqualToString:@"Log (⌘3)"],
+          "the view switcher: four views in place of the title, each tooltip its shortcut (%s)",
+          str([switcher() toolTipForSegment:2]).c_str());
+    const NSRect frame = window().frame;
+    for (const auto &v : all) {
+        choose(v.view);
+        CHECK(shows() == v.is && NSEqualRects(window().frame, frame), "the view switcher, segment %d: %s; the window where it was (%s)",
+              v.view, shows().c_str(), NSStringFromRect(window().frame).UTF8String);
+    }
+    // Command-1 to Command-4, the keypad's digits and a French keyboard's (Shift) among them; no other key of theirs.
+    std::string wrong;
+    const NSEventModifierFlags cmd = NSEventModifierFlagCommand;
+    for (auto [key, held, view] : {std::tuple{@"1", cmd, 0}, std::tuple{@"3", cmd | NSEventModifierFlagNumericPad, 1},
+                                   std::tuple{@"4", cmd | NSEventModifierFlagShift, 2},
+                                   std::tuple{@"2", cmd | NSEventModifierFlagCapsLock, 3}})
+        if (!press(key, held) || shows() != all[view].is) wrong += std::string(" ") + key.UTF8String + ": " + shows();
+    for (auto [key, held] : {std::pair{@"5", cmd}, std::pair{@"1", cmd | NSEventModifierFlagOption},
+                             std::pair{@"1", (NSEventModifierFlags)0}})
+        if (press(key, held) || shows() != all[3].is) wrong += std::string(" taken: ") + key.UTF8String;
+    CHECK(wrong.empty(), "Command-1 to Command-4 choose the views (%s)", wrong.c_str());
+
+    // A half-typed QSO: in another view and back, with what is typed, the keyboard where it was and its insertion point.
+    NSWindow *qso = qsoWindow();
+    for (int by : {kMap, kLog, kActivation}) {
+        qsoControl(qso, @"CALL").stringValue = @"K7ABC";
+        NSTextField *rst = qsoControl(qso, @"RST_RCVD");
+        [window() makeFirstResponder:rst];
+        rst.currentEditor.string = @"57";
+        rst.currentEditor.selectedRange = NSMakeRange(1, 0);
+        choose(by);
+        const bool held = by == kActivation ? consoleOf(qso) == window() : !panelShown(qso);
+        choose(kConsole);
+        NSRange at = NSMakeRange(NSNotFound, 0);
+        NSTextField *field = editing(&at);
+        CHECK(held && consoleOf(qso) == window() && [qsoControl(qso, @"CALL").stringValue isEqualToString:@"K7ABC"] &&
+                  [qsoControl(qso, @"RST_RCVD").stringValue isEqualToString:@"57"] && field == qsoControl(qso, @"RST_RCVD") &&
+                  at.location == 1 && at.length == 0,
+              "a half-typed QSO, the view %d and back: held as it was (%d; CALL %s, RST_RCVD %s), the keyboard in its field (%d) at %s",
+              by, held, str(qsoControl(qso, @"CALL").stringValue).c_str(), str(qsoControl(qso, @"RST_RCVD").stringValue).c_str(),
+              field == qsoControl(qso, @"RST_RCVD"), NSStringFromRange(at).UTF8String);
+    }
+    choose(kLog);
+    NSWindow *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window"), *spots = windowTitled(@"Activations & Spots");
+    const bool rows = window().firstResponder == findTable(panelView(log)), logStays = !closes(log);
+    choose(kActivation);
+    CHECK(rows && logStays && !closes(qso) && !closes(log) && !closes(spots),
+          "the Log view: the keyboard in the table's rows (%d); there and in Activation no panel's Close button (%d; %d, %d, %d)", rows,
+          logStays, !closes(qso), !closes(log), !closes(spots));
+    choose(kConsole);
+    CHECK(closes(qso) && closes(log), "the Console view: New QSO's and the Log Table's Close buttons again (%d, %d)", closes(qso),
+          closes(log));
+
+    // The Console view's layout, changed, is as it was after another view.
+    const bool closed = frameAction(log, @"frame.actions.close");
+    const std::string changed = panels();
+    choose(kLog);
+    const std::string between = panels();
+    choose(kConsole);
+    CHECK(closed && changed == "map newqso" && between == "logtable" && panels() == changed,
+          "the Log Table closed in the Console view, shown in the Log view (%s), closed in the Console view still (%s)", between.c_str(),
+          panels().c_str());
+    choose(layoutCommand(@"reset"));
+
+    // Activation's frames sized: kept in another view and in the ini; Reset Panel Sizes as they come.
+    choose(kActivation);
+    const CGFloat was = NSWidth(frameOf(@"newqso").frame);
+    dragDivider(90);
+    const CGFloat wider = NSWidth(frameOf(@"newqso").frame);
+    const bool written = iniValue("consoleLayoutsAdjusted").find("\"activation\"") != std::string::npos;
+    choose(kMap);
+    choose(kActivation);
+    const CGFloat after = NSWidth(frameOf(@"newqso").frame);
+    const bool reset = choose(command(nil, @"Reset Panel Sizes"));
+    CHECK(std::fabs(wider - was - 90) < 2 && written && std::fabs(after - wider) < 2 && reset &&
+              std::fabs(NSWidth(frameOf(@"newqso").frame) - was) < 2 &&
+              iniValue("consoleLayoutsAdjusted").find("\"activation\"") == std::string::npos,
+          "Activation's divider moved: New QSO %.0f wide, then %.0f, kept (%d; %.0f from another view), and as it came with Reset Panel "
+          "Sizes (%d, %.0f)",
+          was, wider, written, after, reset, NSWidth(frameOf(@"newqso").frame));
+
+    // The Panels menu and Console Layout Options: a view that keeps its panels offers none of what would change the Console view's.
+    auto offered = [&] {
+        std::string out;
+        for (auto [name, mi] : {std::pair{"Map", command(@"org.nextpad.adiflint.panels.map")}, std::pair{"save", layoutCommand(@"save")},
+                                std::pair{"sizes", command(nil, @"Reset Panel Sizes")},
+                                std::pair{"layouts", layoutCommand(@"preset.chasing")}})
+            if (mi.enabled) out += std::string(out.empty() ? "" : " ") + name;
+        return out;
+    };
+    std::string inEach;
+    for (int v : {kMap, kLog, kActivation, kConsole}) {
+        choose(v);
+        inEach += (inEach.empty() ? "" : "; ") + offered();
+    }
+    CHECK(inEach == "layouts; Map layouts; Map sizes layouts; Map save sizes layouts",
+          "Hide Interactive Map, Save Layout As, Reset Panel Sizes and the layouts, in the Map, Log, Activation and Console views (%s)",
+          inEach.c_str());
+    choose(kMap);
+    const bool chose = choose(layoutCommand(@"preset.chasing"));
+    CHECK(chose && panels() == "map spots newqso aids" && switcher().selectedSegment == kConsole,
+          "a layout chosen in the Map view: the Console view in it (%s)", shows().c_str());
+    choose(layoutCommand(@"preset.logging"));
+
+    // A panel in a window of its own: the Map, from the Map view, leaves it for the Console view, and the Map view takes it back; one
+    // the view doesn't hold opens in its own window, until a view that holds it is chosen.
+    choose(kMap);
+    const bool apart = choose(command(@"map.command.newwindow")) && map.visible && !consoleOf(map);
+    const std::string without = shows();
+    choose(kMap);
+    CHECK(apart && without == "Console — views.adi | logtable newqso | " + consoleItems + " | status bar | menu | 1" &&
+              shows() == all[0].is && !map.visible && consoleOf(map) == window(),
+          "the Map view, Open in New Window: the Map in its own window (%d), the one window in the Console view (%s); the Map view chosen: "
+          "the Map in it again (%s)",
+          apart, without.c_str(), shows().c_str());
+    NSWindow *contact = showPanel(@"contactmap", @"Static Map");
+    const bool beside = contact.visible && shows() == all[0].is;
+    choose(kActivation);
+    const bool taken = !contact.visible && consoleOf(contact) == window();
+    choose(kConsole);
+    CHECK(beside && taken && !panelShown(contact),
+          "the Static Map shown in the Map view: in its own window (%d), taken into Activation (%d), put away with it (%d)", beside, taken,
+          !panelShown(contact));
+
+    // The switcher and the title follow the language, and the title the document.
+    setenv("ADIFLINT_TEST_HOST_LANGUAGE", "de", 1);
+    [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+    pump(0.3);
+    std::string german = str(window().title);
+    for (NSInteger i = 0; i < switcher().segmentCount; ++i) german += " " + str([switcher() labelForSegment:i]);
+    unsetenv("ADIFLINT_TEST_HOST_LANGUAGE");
+    [NSNotificationCenter.defaultCenter postNotificationName:@"NPPLocalizationChanged" object:nil];
+    pump(0.3);
+    H.path = "/tmp/other.adi";
+    notify(NPPN_FILESAVED);
+    pump(0.3);
+    CHECK(german == "Konsole — views.adi Karte Konsole Log Aktivierung" && [window().title isEqualToString:@"Console — other.adi"],
+          "the title and the switcher in German (%s), and the title of the document saved under another name (%s)", german.c_str(),
+          str(window().title).c_str());
+
+    // A document that isn't a log: Activation opens, New QSO's place waiting; New QSO on a log takes it.
+    [window() performClose:nil];
+    pump(0.3);
+    H.doc = "Not a log\n";
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.6);
+    run("Start Activation...");
+    pump(0.4);
+    const std::string waiting = panels();
+    H.doc = docWas.empty() ? "log\n<EOH>\n" : docWas;
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.6);
+    run("New QSO...");
+    pump(0.4);
+    CHECK(waiting == "qsodetails contactmap logtable spots" && switcher().selectedSegment == kActivation &&
+              panels() == "newqso qsodetails contactmap logtable spots",
+          "Start Activation, the document no log: its view with New QSO's place waiting (%s), taken once it opens (%s)", waiting.c_str(),
+          panels().c_str());
+    [windowTitled(@"Start Activation") performClose:nil];
+    [window() performClose:nil];
+    H.path = pathWas;
+    H.doc = docWas;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.6);
+    CHECK(!window().visible && !panelShown(qso) && !panelShown(map), "the one window closed, its panels with it");
+}
+
+}  // namespace windowviews

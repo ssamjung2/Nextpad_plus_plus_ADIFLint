@@ -224,7 +224,7 @@ void docs() {
         // under New QSO and the Clocks under it, a call typed: the guide's and the README's picture.
         run("Start Logging");
         pump(0.5);
-        if (NSWindow *console = windowTitled(@"Operating Console")) {
+        if (NSWindow *console = windowIdentified(@"console.window")) {
             NSMenuItem *resetItem = nil;
             std::function<void(NSMenu *)> seekReset = [&](NSMenu *m) {
                 for (NSMenuItem *mi in m.itemArray) {

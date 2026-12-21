@@ -372,19 +372,19 @@ void stylesLeavePanels() {
         return "Save on " + std::to_string(saveOn) + ", restored " + std::to_string(restored) + ", its own defaults " +
                std::to_string(mine) + "; " + moved;
     };
-    if (NSWindow *open = windowTitled(@"Operating Console"); open.visible) [open performClose:nil];
+    if (NSWindow *open = windowIdentified(@"console.window"); open.visible) [open performClose:nil];
     pump(0.3);
     run("Map & Explorer...");
     pump(0.3);
     bool own = mapw.visible && !consoleOf(mapw);
     std::string moved = everyChange();
-    CHECK(own && moved.empty() && !windowTitled(@"Operating Console").visible,
+    CHECK(own && moved.empty() && !windowIdentified(@"console.window").visible,
           "a style in the Map's own window: every window and panel where it was, the console closed (%s)",
           moved.empty() ? "so" : moved.c_str());
 
     run("Start Logging");  // the Map in the console
     pump(0.5);
-    NSWindow *console = windowTitled(@"Operating Console"), *logW = windowTitled(@"Log Table");
+    NSWindow *console = windowIdentified(@"console.window"), *logW = windowTitled(@"Log Table");
     bool docked = console.visible && consoleOf(mapw) == console && consoleOf(logW) == console;
     moved = everyChange();
     CHECK(docked && moved.empty() && console.visible && iniValue("consoleStyleLayoutPortable").empty(),
@@ -709,7 +709,7 @@ void toolbarPanels() {
     // chevron in a circle, not the frame's ⋯ (AppKit names an image's symbol in its description, macOS 27.2).
     run("Start Logging");
     pump(0.6);
-    NSWindow *console = windowTitled(@"Operating Console");
+    NSWindow *console = windowIdentified(@"console.window");
     NSMutableArray<NSString *> *row = rowIds();
     NSView *frame = panelView(mapw);
     while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;

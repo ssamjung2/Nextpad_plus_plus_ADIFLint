@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console: see Console.h. Its parts: the panels by their ids, the console's window, its settings, opening and closing,
-// the panels' hosts adopted into frames and the frames' actions, the layouts and Console Layout Options, the
+// The one window: see Console.h. Its parts: the panels by their ids, the window, its settings, its views, opening and closing,
+// the panels' hosts adopted into frames and the frames' actions, the Console view's layouts and Console Layout Options, the
 // frames' tree (split views, their sizes, VoiceOver told of a change), and the calls Console.h declares.
 #import "Windowing/Console.h"
 
@@ -104,6 +104,8 @@ void (^gSetListSuppressed)(bool on);
 
 }  // namespace
 
+NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
+
 #pragma mark - The class of the window
 
 @interface ADIFConsoleWindow : NSWindow
@@ -137,8 +139,7 @@ void (^gSetListSuppressed)(bool on);
 @property(nonatomic, readonly) BOOL active;
 @property(nonatomic, readonly) NSWindow *host;
 + (instancetype)shared;
-- (BOOL)openActivation;
-- (BOOL)openLogging;
+- (void)showView:(layout::View)view;
 - (NSMenuItem *)optionsMenuItem;
 - (void)retitleMenu;
 - (void)closeLayout;
@@ -147,24 +148,27 @@ void (^gSetListSuppressed)(bool on);
 - (void)setStatus:(NSString *)text;
 @end
 
-// The console: its arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
-// as `consoleLayoutPreset`; a saved layout of another version, a newer build's, is read as nothing
-// and kept as it is), shown as a tree of split views whose leaves are frames, one per stack
-// of panels. Each panel's content is a view controller in its panel host (PanelHost.h): adopted, it is
-// a child of the console window's and its view sits in its frame (the front one of a stack shows; the
-// others wait behind their tabs), and the panel shows, hides and is asked through its host. Only what
-// has been adopted is shown; a panel in the arrangement that hasn't opened yet (New QSO before an
-// activation's log exists) takes its place when it opens. A panel not in the arrangement opens as a
-// window of its own, unless it was closed from the console: then it goes back to its place there
-// (kept in the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets
-// them), and the frames are kept at least as big as their panels need.
+// The window in one of its views. The Console view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
+// as `consoleLayoutPreset`; a saved layout of another version, a newer build's, is read as nothing and kept as it is) is chosen and
+// changed; the other views each have a fixed one (layout::fixedIn), whose frames can only be sized. What the window shows is a tree
+// of split views whose leaves are frames, one per stack of panels. Each panel's content is a view controller in its panel host
+// (PanelHost.h): adopted, it is a child of the window's and its view sits in its frame (the front one of a stack shows; the others
+// wait behind their tabs), and the panel shows, hides and is asked through its host. Only what has been adopted is shown; a panel in
+// the arrangement that hasn't opened yet (New QSO before an activation's log exists) takes its place when it opens. A panel not in the
+// arrangement opens as a window of its own, unless it was closed from the Console view: then it goes back to its place there (kept in
+// the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as
+// big as their panels need.
 @implementation ADIFConsole {
     ADIFConsoleWindow *_host;
-    NSView *_treeHolder;
+    NSView *_treeHolder, *_status;
+    NSLayoutConstraint *_treeOverStatus, *_treeToFoot;  // one at a time: the status bar shown, or not (enter:)
     NSTextField *_statusText, *_statusClock;
     id<ADIFTicking> _clock;  // the status bar's clock on the clocks' shared tick (ui::onTheSecond) while the console is open
-    layout::Arrangement _layout;
-    std::map<std::string, layout::Arrangement> _adjusted;  // each layout as you changed it, by its id (`consoleLayoutsAdjusted`)
+    layout::View _view;           // the view the window is in, or was last in
+    layout::Arrangement _layout;  // the Console view's, whichever view shows; its panes and its panels' own windows are every view's
+    layout::Arrangement _fixed;   // the arrangement of the view the window is in, when that is not the Console view
+    // Each layout as you changed it, by its id, and Activation's by its view's (`consoleLayoutsAdjusted`).
+    std::map<std::string, layout::Arrangement> _adjusted;
     std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Console Layout Options ticks it
     std::vector<layout::Named> _mine;  // your own layouts (Save Layout As...), kept as `consoleLayouts`
     BOOL _builtListShows;  // the frames were sized with the Map's list showing
@@ -193,6 +197,8 @@ void (^gSetListSuppressed)(bool on);
 }
 
 - (BOOL)active { return _active; }
+- (layout::View)view { return _view; }
+- (BOOL)keeps:(NSString *)panel { return [self fixedView] && layout::inConsole(_fixed, panel.UTF8String); }
 - (NSWindow *)host { return _host; }
 
 - (instancetype)init {
@@ -203,21 +209,40 @@ void (^gSetListSuppressed)(bool on);
     _told = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
     _apart = [NSMutableSet set];
+    _view = layout::View::Console;
     __weak ADIFConsole *me = self;
     ui::observe(ADIFPanelClosedNotification, nil, self, ^(NSNotification *note) { [me closedApart:note.object]; });
     return self;
 }
 
+// The window is open in a view that keeps its panels: the Map, the Log or Activation.
+- (BOOL)fixedView {
+    return _active && _view != layout::View::Console;
+}
+
+// The arrangement the window shows: its view's own, else the Console view's (a closed window's, whichever view it was in).
+- (layout::Arrangement *)arranged {
+    return [self fixedView] ? &_fixed : &_layout;
+}
+
 // In the arrangement, and adopted: showing (in front, or behind a tab).
 - (BOOL)shows:(NSString *)panel {
-    return panel && _content[panel] && layout::inConsole(_layout, panel.UTF8String);
+    return panel && _content[panel] && layout::inConsole(*[self arranged], panel.UTF8String);
+}
+
+// The panels showing.
+- (std::set<std::string>)panelsShown {
+    std::set<std::string> out;
+    for (const std::string &id : inOrder())
+        if ([self shows:ADIFString(id)]) out.insert(id);
+    return out;
 }
 
 // What has been adopted, of what the arrangement holds: the tree shown.
 - (layout::Arrangement)shownLayout {
     std::vector<std::string> adopted;
     for (NSString *panel in _content) adopted.push_back(panel.UTF8String);
-    return layout::tidy(_layout, adopted);
+    return layout::tidy(*[self arranged], adopted);
 }
 
 // The built-in layout of a Console Layout Options item, by its tag.
@@ -290,9 +315,17 @@ void (^gSetListSuppressed)(bool on);
 }
 
 // A console left in a built-in layout no longer offered (layout::successor): the one offered for its task in its place, the Map's
-// panes and the panels' own windows as they were. What was changed in the layouts no longer offered goes with them.
+// panes and the panels' own windows as they were. What was changed in the layouts no longer offered goes with them, but the sizes of
+// the Activation view's frames, kept by its id.
 - (BOOL)takeOffered {
+    const std::string activation = layout::idOf(layout::View::Activation);
+    const layout::Arrangement &fixed = *layout::fixedIn(layout::View::Activation);
     for (auto it = _adjusted.begin(); it != _adjusted.end();) {
+        if (it->first == activation && layout::sameShape(it->second.console, fixed.console)) {
+            it->second = layout::asLeft(fixed, &it->second);
+            ++it;
+            continue;
+        }
         const std::string now = layout::successor(it->first);
         it = now.empty() || now == it->first ? std::next(it) : _adjusted.erase(it);
     }
@@ -398,7 +431,16 @@ void (^gSetListSuppressed)(bool on);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         self->_saveQueued = NO;
         [self saveSettings];
+        keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(self->_adjusted));  // Activation's too (keepFixed)
     });
+}
+
+// The sizes of the frames of the view the window is in, a fixed one: kept by its id with the layouts you changed, or forgotten when
+// they are as they come.
+- (void)keepFixed {
+    const std::string id = layout::idOf(_view);
+    if (_fixed == *layout::fixedIn(_view)) _adjusted.erase(id);
+    else _adjusted[id] = _fixed;
 }
 
 #pragma mark - The window and its status bar
@@ -410,14 +452,14 @@ void (^gSetListSuppressed)(bool on);
                                                              NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                                      backing:NSBackingStoreBuffered
                                                        defer:NO];
-    _host.title = T(@"Operating Console");
     _host.identifier = @"console.window";
+    _host.titleVisibility = NSWindowTitleHidden;  // the view switcher says the view; the title is the Window menu's and VoiceOver's
     // Its toolbar, before its frame is set: a window takes a toolbar by growing round its content, and the frame kept is the whole
     // window's. Unified with the title bar (11.0).
     [self optionsMenuItem];
     _toolbar = [[ADIFConsoleToolbar alloc] initWithLayouts:_optionsMenu];
     _host.toolbarStyle = NSWindowToolbarStyleUnified;
-    _host.toolbar = _toolbar.toolbar;
+    _host.toolbar = [_toolbar toolbarFor:_view];
     [self showLayoutInForce];
     _host.releasedWhenClosed = NO;
     _host.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
@@ -433,7 +475,7 @@ void (^gSetListSuppressed)(bool on);
     _treeHolder = [[NSView alloc] initWithFrame:NSZeroRect];
     _treeHolder.translatesAutoresizingMaskIntoConstraints = NO;
     // The status bar: the log and what was last done on the left, the UTC time on the right.
-    NSView *status = [[NSView alloc] initWithFrame:NSZeroRect];
+    NSView *status = _status = [[NSView alloc] initWithFrame:NSZeroRect];
     status.translatesAutoresizingMaskIntoConstraints = NO;
     NSBox *statusRule = [[NSBox alloc] initWithFrame:NSZeroRect];
     statusRule.boxType = NSBoxSeparator;
@@ -455,11 +497,13 @@ void (^gSetListSuppressed)(bool on);
     for (NSView *v in @[ statusRule, _statusText, _statusClock ]) [status addSubview:v];
     [root addSubview:_treeHolder];
     [root addSubview:status];
+    _treeOverStatus = [_treeHolder.bottomAnchor constraintEqualToAnchor:status.topAnchor constant:-theme::kMargin];
+    _treeToFoot = [_treeHolder.bottomAnchor constraintEqualToAnchor:root.bottomAnchor];
     [NSLayoutConstraint activateConstraints:@[
         [_treeHolder.topAnchor constraintEqualToAnchor:root.topAnchor],
         [_treeHolder.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [_treeHolder.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
-        [_treeHolder.bottomAnchor constraintEqualToAnchor:status.topAnchor constant:-theme::kMargin],
+        _treeOverStatus,
         [status.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [status.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
         [status.bottomAnchor constraintEqualToAnchor:root.bottomAnchor],
@@ -482,7 +526,25 @@ void (^gSetListSuppressed)(bool on);
     if (NSScreen *screen = _host.screen ?: NSScreen.mainScreen) [_host setFrame:screen.visibleFrame display:NO];
 }
 
+// The room under the frames: the status bar's and its margin, or none in the view without it.
+- (CGFloat)footHeight {
+    return _status.hidden ? 0 : kStatusHeight + theme::kMargin;
+}
+
+// Command-1 to Command-4, the views' in the switcher's order while this window is in front. By the digit the key gives, so the
+// keypad's too, and with Shift where the digits need it (a French keyboard's).
+- (BOOL)viewKey:(NSEvent *)event {
+    const NSEventModifierFlags held = NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl;
+    NSString *key = event.charactersIgnoringModifiers;
+    if ((event.modifierFlags & held) != NSEventModifierFlagCommand || key.length != 1) return NO;
+    const int at = [key characterAtIndex:0] - '1';
+    if (at < 0 || at >= (int)layout::kViews.size()) return NO;
+    [self showView:layout::kViews[(size_t)at]];
+    return YES;
+}
+
 - (BOOL)keyEquivalent:(NSEvent *)event {
+    if ([self viewKey:event]) return YES;
     NSView *responder = [_host.firstResponder isKindOfClass:NSView.class] ? (NSView *)_host.firstResponder : nil;
     for (NSString *key in _content) {
         if (!responder || ![responder isDescendantOf:_content[key]]) continue;
@@ -495,28 +557,90 @@ void (^gSetListSuppressed)(bool on);
     return NO;
 }
 
+#pragma mark - The views
+
+// The window in `view`: the arrangement it shows, its toolbar, its status bar and its title. Its frames are the caller's to put right
+// (arrangeFrom:, or openView: as the window opens): they are made anew, as a view that keeps its panels has frames of another kind.
+- (void)enter:(layout::View)view {
+    _view = view;
+    if (const layout::Arrangement *fixed = layout::fixedIn(view)) {
+        auto kept = _adjusted.find(layout::idOf(view));
+        _fixed = layout::asLeft(*fixed, kept == _adjusted.end() ? nullptr : &kept->second);
+    }
+    _builtShape.clear();
+    if (NSToolbar *toolbar = [_toolbar toolbarFor:view]; _host.toolbar != toolbar) {
+        const NSRect was = _host.frame;
+        _host.toolbar = toolbar;
+        if (!NSEqualRects(_host.frame, was)) [_host setFrame:was display:NO];  // a toolbar may move a window's edge
+    }
+    const BOOL bar = view != layout::View::Map;  // the Map has a footer of its own
+    _status.hidden = !bar;
+    (bar ? _treeToFoot : _treeOverStatus).active = NO;  // before the other, never both
+    (bar ? _treeOverStatus : _treeToFoot).active = YES;
+    [self titleWindow];
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFViewChangedNotification object:nil];
+}
+
+// The window's title: its view and the log ("Map — field.adi"), in the language now chosen.
+- (void)titleWindow {
+    if (!_host) return;
+    NSString *title = TF(@"{view} — {log}", @{@"view" : T(@(layout::nameOf(_view))), @"log" : ADIFString(adifhost::documentName())});
+    if (![_host.title isEqualToString:title]) _host.title = title;
+}
+
+// What the window showed (`was`) and its arrangement no longer holds put away, what it now holds opened into its place, and the frames
+// built.
+- (void)arrangeFrom:(const std::set<std::string> &)was {
+    _batching = YES;
+    for (const std::string &id : inOrder()) {
+        NSString *panel = ADIFString(id);
+        bool in = layout::inConsole(*[self arranged], id);
+        if (was.count(id) && !in) {
+            [[_hosts objectForKey:panel] putAwayInConsole];
+            [self disown:panel];
+        } else if (!was.count(id) && in && ![_apart containsObject:panel]) {
+            openPanel(panel);
+        }
+    }
+    _batching = NO;
+    windowing::placePanelWindows();  // the panels in windows of their own, where the layout in force has them; task windows stay
+    [self rebuild];
+    ADIFPanelShownChanged();
+}
+
+// A view chosen: the window opened in it, or put in it and brought forward. A panel of the view's in a window of its own comes back
+// into it. New QSO may refuse a document that isn't a log (it says why): its place then waits for it.
+- (void)showView:(layout::View)view {
+    if (!_active) return (void)[self openView:view layout:"" allowEmptyQso:YES];
+    const std::set<std::string> was = [self panelsShown];
+    const bool another = view != _view;
+    windowing::settleFrames();  // a panel's window just moved was left there, before it is taken in
+    for (ADIFPanelHost *h in _hosts.objectEnumerator) [h keepResponder];  // where the keyboard is, for the view it comes back to
+    [_apart removeAllObjects];
+    if (another) [self enter:view];
+    [self arrangeFrom:was];
+    if (another || _host.firstResponder == _host) [self giveKeyboard];  // a frame built anew loses it to the window
+    [_host makeKeyAndOrderFront:nil];
+}
+
+// The keyboard to the panel the view is for, where it last was in it.
+- (void)giveKeyboard {
+    NSString *panel = @(layout::mainPanel(_view));
+    if ([self shows:panel]) [[_hosts objectForKey:panel] askAgain];
+}
+
 #pragma mark - Opening and closing
 
-// Start Logging, Start Activation and Start Contest: each its layout and its own set-up (the shell, Tools/StartActivation.mm and
-// Tools/Contest.mm do the set-up). The console opened in the layout, or put in it when it is open. An activation's log may be made
-// after it opens.
-- (BOOL)openProfile:(const std::string &)layoutId allowEmptyQso:(BOOL)allowEmptyQso {
-    if (!_active) return [self openPreset:layoutId allowEmptyQso:allowEmptyQso];
+// Start Logging and Start Contest: the Console view in its layout, and its own set-up (the shell and Tools/Contest.mm do the set-up).
+// The window opened in it, or put in it when it is open.
+- (BOOL)openProfile:(const std::string &)layoutId {
+    if (!_active) return [self openView:layout::View::Console layout:layoutId allowEmptyQso:NO];
     [self applyPreset:layoutId];
     // New QSO has the keyboard, as when the layout opens the console with it first: one already in the console isn't opened again,
     // and its frame's rebuild took the keyboard from it, so it is asked again for the field it last asked for (its call field as it
     // opens), after the panels opened beside it (the Map asks as it opens). No other rebuild asks again: a request isn't given back later.
-    NSString *qso = ADIFString(layout::kNewQso);
-    if ([self shows:qso]) [[_hosts objectForKey:qso] askAgain];
+    [self giveKeyboard];
     return YES;
-}
-
-- (BOOL)openActivation {
-    return [self openProfile:"activation" allowEmptyQso:YES];
-}
-
-- (BOOL)openLogging {
-    return [self openProfile:"logging" allowEmptyQso:NO];
 }
 
 // A layout's arrangement: a built-in one keeps the panes as they are; yours brings its own.
@@ -532,23 +656,25 @@ void (^gSetListSuppressed)(bool on);
     if (mine && gApplyPanes) gApplyPanes();
 }
 
-- (BOOL)openPreset:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
+// The window opened in `view`, the Console view in the layout `presetId` ("": as it was left).
+- (BOOL)openView:(layout::View)view layout:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
     _closing = NO;
     [self loadSettings];
     [_apart removeAllObjects];
     const layout::Arrangement was = _layout;  // put back if New QSO won't open
     const std::string wasId = _presetId;
+    const layout::View wasView = _view;
     if (!presetId.empty()) [self takePreset:presetId];
-    if (!layout::inConsole(_layout, layout::kNewQso) && layout::shown(_layout).empty())  // nothing left: its layout again
+    if (view == layout::View::Console && layout::shown(_layout).empty())  // nothing left: its layout again
         [self takePreset:[self arrangementFor:_presetId] ? _presetId : layout::offered()[0]->id];
     [self makeHost];
     _active = YES;
     _batching = YES;
-    _builtShape.clear();
+    [self enter:view];
     // New QSO first, before the console shows: it must open, unless an activation's log is still to be made (it takes its place when
     // it opens). When it won't (a document that isn't a log; it says why), nothing has been taken in, moved, shown or saved.
     NSString *qso = ADIFString(layout::kNewQso);
-    if (layout::inConsole(_layout, layout::kNewQso)) {
+    if (layout::inConsole(*[self arranged], layout::kNewQso)) {
         openPanel(qso);
         if (![_hosts objectForKey:qso] && !allowEmptyQso) {
             _batching = NO;
@@ -556,6 +682,7 @@ void (^gSetListSuppressed)(bool on);
             bool panes = _layout.panes != was.panes;
             _layout = was;
             _presetId = wasId;
+            _view = wasView;
             if (panes && gApplyPanes) gApplyPanes();  // a layout of yours brings its panes: the Map's as they were
             [self showLayoutInForce];
             return NO;
@@ -566,10 +693,11 @@ void (^gSetListSuppressed)(bool on);
     [self fillScreen];
     [_host makeKeyAndOrderFront:nil];
     for (const std::string &id : inOrder())
-        if (id != layout::kNewQso && layout::inConsole(_layout, id)) openPanel(ADIFString(id));
+        if (id != layout::kNewQso && layout::inConsole(*[self arranged], id)) openPanel(ADIFString(id));
     _batching = NO;
     windowing::placePanelWindows();  // once what the console holds has left its own window: the rest, where the layout has them
     [self rebuild];
+    [self giveKeyboard];
     return YES;
 }
 
@@ -637,9 +765,9 @@ void (^gSetListSuppressed)(bool on);
 // A panel's view controller a child of the console's, its view in its frame (PanelHost.h).
 
 // A panel out of the console: told it closed, its content back in its window. Where it was is
-// kept, for opening it there again.
+// kept, for opening it there again. Not from a view that keeps its panels.
 - (void)closePanel:(NSString *)panel {
-    if (!panel || !layout::inConsole(_layout, panel.UTF8String)) return;
+    if (!panel || [self fixedView] || !layout::inConsole(_layout, panel.UTF8String)) return;
     _layout = layout::closePanel(_layout, panel.UTF8String);
     [self saveSettings];
     [self closedHost:[_hosts objectForKey:panel]];
@@ -664,13 +792,13 @@ void (^gSetListSuppressed)(bool on);
     return _host.contentViewController;
 }
 
-// Its place in the arrangement, or the one it was closed from (back there); with neither it stays in its own window, rather than
-// put out what is in a frame (New QSO, in the middle of an activation).
+// Its place in the arrangement, or the one it was closed from in the Console view (back there); with neither it stays in its own
+// window, rather than put out what is in a frame (New QSO, in the middle of an activation).
 - (BOOL)adopt:(ADIFPanelHost *)h {
     NSString *panel = h.panelId;
     if (!_active || _closing || !panel || [_apart containsObject:panel]) return NO;
-    if (!layout::inConsole(_layout, panel.UTF8String)) {
-        if (!_layout.closed.count(panel.UTF8String)) return NO;
+    if (!layout::inConsole(*[self arranged], panel.UTF8String)) {
+        if ([self fixedView] || !_layout.closed.count(panel.UTF8String)) return NO;
         _layout = layout::reopenPanel(_layout, panel.UTF8String);
         [self saveSettings];
     }
@@ -680,7 +808,7 @@ void (^gSetListSuppressed)(bool on);
         _content[panel] = h.content.view;
         [_hosts setObject:h forKey:panel];
     }
-    if (!_batching) {  // shown: its tab to the front
+    if (!_batching && ![self fixedView]) {  // shown: its tab to the front
         _layout = layout::bringToFront(_layout, panel.UTF8String);
         [self saveSettings];
     }
@@ -704,12 +832,13 @@ void (^gSetListSuppressed)(bool on);
 }
 
 // A panel the console closes is told so by its host (ADIFPanelClosedNotification, PanelHost.h): its frame closed (closePanel:), the
-// console closed while it showed (disownAll), and out of a layout (applyArrangement:) or of its frame's menu (assign:to:).
+// console closed while it showed (disownAll), and out of its frame's menu (assign:to:); out of a view or a layout it is put away
+// (arrangeFrom:).
 - (void)closedHost:(ADIFPanelHost *)h {
     [h closedInConsole];
 }
 
-// Its frame closed, its place kept.
+// Its frame closed, its place kept; in a view that keeps its panels it stays.
 - (BOOL)hideHost:(ADIFPanelHost *)h {
     if ([_hosts objectForKey:h.panelId] != h || _closing) return [_hosts objectForKey:h.panelId] == h;
     [self closePanel:h.panelId];
@@ -717,12 +846,18 @@ void (^gSetListSuppressed)(bool on);
 }
 
 // Open in New Window: out of its frame into its own window, the layout as it was (shownLayout leaves out what isn't adopted). The last
-// one the console showed leaves it closed.
+// one the console showed leaves it closed. From a view that keeps its panels (the Map's), the window goes to the Console view.
 - (void)openInWindow:(NSString *)panel {
     if (!_active || ![self shows:panel]) return;
+    std::set<std::string> was = [self panelsShown];
+    was.erase(panel.UTF8String);
     [self closedHost:[_hosts objectForKey:panel]];
     [self disown:panel];
     [_apart addObject:panel];  // after its closing is told, which ends this (closedApart:)
+    if ([self fixedView]) {
+        [self enter:layout::View::Console];
+        [self arrangeFrom:was];
+    }
     if (layout::shown([self shownLayout]).empty()) [self closeLayout];
     else [self rebuild];
     openPanel(panel);
@@ -880,36 +1015,21 @@ void (^gSetListSuppressed)(bool on);
     [self applyArrangement:next id:id];
 }
 
-// An arrangement, as the console's now: what it no longer holds closed, what it holds opened into its place.
+// An arrangement, as the Console view's now, and the window in that view when it is open: what it no longer holds put away, what it
+// holds opened into its place.
 - (void)applyArrangement:(const layout::Arrangement &)next id:(const std::string &)id {
     [self loadSettings];
     windowing::settleFrames();  // a panel's window just moved was left there in the layout before
     [_apart removeAllObjects];  // each back in its place, where the layout has one
-    std::set<std::string> was;  // the panels the console showed
-    for (const std::string &id : inOrder())
-        if ([self shows:ADIFString(id)]) was.insert(id);
+    const std::set<std::string> was = [self panelsShown];
     bool panes = next.panes != _layout.panes;
     _layout = next;
     _presetId = id;
+    if (_active) [self enter:layout::View::Console];
     [self saveSettings];
     if (panes && gApplyPanes) gApplyPanes();
     if (!_active) return windowing::placePanelWindows();
-    _batching = YES;
-    for (const std::string &id : inOrder()) {
-        NSString *panel = ADIFString(id);
-        bool in = layout::inConsole(_layout, id);
-        if (was.count(id) && !in) {
-            [self closedHost:[_hosts objectForKey:panel]];
-            [self disown:panel];
-        } else if (!was.count(id) && in) {
-            openPanel(panel);
-        }
-    }
-    _batching = NO;
-    windowing::placePanelWindows();  // the panels in windows of their own, where this layout has them; task windows stay
-    _builtShape.clear();
-    [self rebuild];
-    ADIFPanelShownChanged();
+    [self arrangeFrom:was];
 }
 
 // A layout chosen, the one ticked too: its panels back where it puts them (after tabs, swaps or closes).
@@ -939,11 +1059,18 @@ void (^gSetListSuppressed)(bool on);
 }
 
 // The frames back to their first sizes: the built-in layout's shares when the console is still its
-// shape, else by what each needs.
+// shape (a view that keeps its panels always is), else by what each needs.
 - (void)resetSizes:(id)sender {
     [self loadSettings];
+    if ([self fixedView]) {
+        _fixed = *layout::fixedIn(_view);
+        [self keepFixed];
+        keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
+        _builtShape.clear();
+        return [self rebuild];
+    }
     const layout::Arrangement *p = [self arrangementFor:_presetId];
-    if (p && shapeOf(p->console) == shapeOf(_layout.console)) {
+    if (p && layout::sameShape(p->console, _layout.console)) {
         auto panes = _layout.panes;
         auto fronts = _layout;
         _layout = *p;
@@ -979,7 +1106,7 @@ void (^gSetListSuppressed)(bool on);
             mi.state = p && p->id == _presetId ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(frameToggled:)) {
             NSString *panel = mi.representedObject;
-            mi.state = panel && layout::inConsole(_layout, panel.UTF8String) ? NSControlStateValueOn : NSControlStateValueOff;
+            mi.state = panel && layout::inConsole(*[self arranged], panel.UTF8String) ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(mineChosen:)) {
             mi.state = _presetId == "mine:" + std::string([mi.representedObject UTF8String]) ? NSControlStateValueOn : NSControlStateValueOff;
         }
@@ -989,11 +1116,16 @@ void (^gSetListSuppressed)(bool on);
 
 // Console Layout Options' items enabled as the console is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's
 // validation of each item's target, as the menu shows and before a key equivalent (one set in App Shortcuts) runs an item: Save Layout
-// As... while the console is open, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout in
-// force was changed, Reset Tool Windows once one was left somewhere.
+// As... while the Console view shows, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout
+// in force was changed, Reset Tool Windows once one was left somewhere. In a view that keeps its panels, not what changes the Console
+// view's: its panels, Save Layout As... and Restore Default Layout; a layout chosen shows the Console view in it.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     [self loadSettings];
     SEL action = item.action;
+    if ([self fixedView]) {
+        if (action == @selector(frameToggled:) || action == @selector(saveLayoutAs:) || action == @selector(resetLayout:)) return NO;
+        if (action == @selector(resetSizes:)) return _fixed.console.kind != layout::Node::Kind::Stack;  // one frame has no size of its own
+    }
     if (action == @selector(saveLayoutAs:)) return _active;  // the console as it is
     if (action == @selector(deleteLayoutShown:)) return _presetId.rfind("mine:", 0) == 0 && layout::findNamed(_mine, _presetId.substr(5));
     if (action == @selector(resetLayout:)) return _adjusted.count(_presetId) > 0;  // the layout chosen, changed since
@@ -1221,7 +1353,7 @@ void (^gSetListSuppressed)(bool on);
 }
 
 - (void)retitleMenu {
-    if (_host) _host.title = T(@"Operating Console");
+    [self titleWindow];
     [_toolbar retitle];
     [self showLayoutInForce];
     // Each frame's header in the language now chosen; its ⋯ and context menus are made in the language as they open.
@@ -1283,6 +1415,10 @@ static double weightOf(NSView *v, bool width) {
     __weak ADIFConsole *me = self;
     ADIFConsoleFrame *f = [[ADIFConsoleFrame alloc] initWithFrame:NSMakeRect(0, 0, 300, 300)];
     f.index = index;
+    if ([self fixedView]) {  // it stays as it is: no headers for a view of one panel, only its name for the others
+        [f fixWithHeader:_fixed.console.kind != layout::Node::Kind::Stack];
+        return f;
+    }
     f.onChoose = ^(int at, NSString *panel) { [me assign:panel to:at]; };
     f.onClose = ^(int at) {
         ADIFConsole *ws = me;
@@ -1410,7 +1546,7 @@ static double weightOf(NSView *v, bool width) {
             ]];
             // The window at least as big as the new tree needs before its frames are sized, so none starts below its least.
             NSSize least = minimumOf(_root);
-            _host.contentMinSize = NSMakeSize(std::max<CGFloat>(least.width, 480), least.height + kStatusHeight + theme::kMargin);
+            _host.contentMinSize = NSMakeSize(std::max<CGFloat>(least.width, 480), least.height + [self footHeight]);
             NSSize now = _host.contentView.frame.size;
             if (now.width < _host.contentMinSize.width || now.height < _host.contentMinSize.height)
                 [_host setContentSize:NSMakeSize(std::max(now.width, _host.contentMinSize.width), std::max(now.height, _host.contentMinSize.height))];
@@ -1429,7 +1565,7 @@ static double weightOf(NSView *v, bool width) {
         _frames[i].split = in == layout::Node::Kind::Row ? 1 : in == layout::Node::Kind::Column ? 2 : 0;
     }
     NSSize m = _root ? minimumOf(_root) : NSZeroSize;
-    _host.contentMinSize = NSMakeSize(std::max<CGFloat>(m.width, 480), m.height + kStatusHeight + theme::kMargin);
+    _host.contentMinSize = NSMakeSize(std::max<CGFloat>(m.width, 480), m.height + [self footHeight]);
     // A panel in a frame smaller than it needs (chosen there, swapped or split in): the window at
     // least the frames' least size, then each frame at least its own, the room taken from the others.
     if (_root) {
@@ -1442,6 +1578,7 @@ static double weightOf(NSView *v, bool width) {
     }
     // The Map's own list hidden while a table of the same records is beside it, else as its pane says (the Static Map has no list).
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
+    for (ADIFPanelHost *h in _hosts.objectEnumerator) h.closable = ![self fixedView];
     [self tellLayoutChanged];
     _rebuilding = NO;
     [ADIFPanelHost contentsPlaced:_hosts.objectEnumerator.allObjects];  // the keyboard one asked for while it had no window
@@ -1485,14 +1622,16 @@ static double weightOf(NSView *v, bool width) {
     // Only a divider dragged (not the window resized, nor the frames' first sizes), and only while
     // the tree shown is the whole arrangement (its paths then name the same nodes).
     if (_sizing || _batching || !_active || _host.inLiveResize || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged) return;
-    if (layout::shown([self shownLayout]) != layout::shown(_layout)) return;
-    layout::Node *n = nodeAt(_layout.console, s.identifier ?: @"");
+    layout::Arrangement *now = [self arranged];
+    if (layout::shown([self shownLayout]) != layout::shown(*now)) return;
+    layout::Node *n = nodeAt(now->console, s.identifier ?: @"");
     if (!n || n->children.size() != s.subviews.count) return;
     double total = 0;
     for (NSView *k in s.subviews) total += s.isVertical ? NSWidth(k.frame) : NSHeight(k.frame);
     if (total <= 0) return;
     for (NSUInteger i = 0; i < s.subviews.count; ++i)
         n->children[i].share = (s.isVertical ? NSWidth(s.subviews[i].frame) : NSHeight(s.subviews[i].frame)) / total;
+    if ([self fixedView]) [self keepFixed];
     [self queueSave];
 }
 
@@ -1514,11 +1653,17 @@ namespace console {
 
 bool active() { return ADIFConsole.shared.active; }
 
-bool openActivation() { return [ADIFConsole.shared openActivation]; }
+layout::View view() { return [ADIFConsole.shared view]; }
 
-bool openContest() { return [ADIFConsole.shared openProfile:"contest" allowEmptyQso:NO]; }
+void showView(layout::View view) { [ADIFConsole.shared showView:view]; }
 
-bool openLogging() { return [ADIFConsole.shared openLogging]; }
+bool keeps(const char *panel) { return [ADIFConsole.shared keeps:@(panel)]; }
+
+void documentChanged() { [ADIFConsole.shared titleWindow]; }
+
+bool openContest() { return [ADIFConsole.shared openProfile:"contest"]; }
+
+bool openLogging() { return [ADIFConsole.shared openProfile:"logging"]; }
 
 NSMenuItem *optionsMenuItem() { return [ADIFConsole.shared optionsMenuItem]; }
 

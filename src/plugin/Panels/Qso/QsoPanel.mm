@@ -124,6 +124,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _log.keyEquivalent = @"\r";
     _close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
     _close.keyEquivalent = @"\033";
+    _host.closeButton = _close;
     _fields = [NSButton buttonWithTitle:T(@"Fields…") target:self action:@selector(fieldsPressed:)];
     _fields.toolTip = T(@"Choose and order the fields this window asks for");
     _spots = [NSButton buttonWithTitle:T(@"Spots…") target:self action:@selector(spotsPressed:)];
@@ -707,8 +708,16 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     return [_host makeFirstResponder:responder];
 }
 
+- (BOOL)focusAgain {
+    return [_host askAgain];
+}
+
 - (BOOL)shown {
     return _host.shown;
+}
+
+- (BOOL)putAway {
+    return _host.putAway;
 }
 
 - (void)show {

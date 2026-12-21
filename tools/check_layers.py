@@ -272,6 +272,7 @@ NOTIFICATIONS = {
     'ADIFSpecUpdateChangedNotification': "the ADIF version check's state and its result",
     'ADIFSpotsChangedNotification': 'the spots',
     'ADIFSyncChangedNotification': "the pipelines and their activity",
+    'ADIFViewChangedNotification': 'the one window in another of its views',
     'NSControlTextDidChangeNotification': "AppKit's, posted for a field filled in code",
 }
 # Retired: each told one setting's change, which is the registry's notification's to tell.

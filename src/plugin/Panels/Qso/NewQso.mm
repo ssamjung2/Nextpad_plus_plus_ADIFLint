@@ -756,8 +756,10 @@ void cmdNewQso() {
 }
 
 void openPanel() {
-    if (!gNewQso.qso || !qsoVisible()) return cmdNewQso();
-    // A layout or Start Logging moves it, and what is typed stays. On text that isn't a log it stays where it is, as New QSO... refuses.
+    const bool away = gNewQso.qso.putAway;  // by the one window, going to a view or a layout without it
+    if (!away && !qsoVisible()) return cmdNewQso();
+    // A view, a layout or Start Logging moves it or brings it back, and what is typed stays. On text that isn't a log it stays where
+    // it is, as New QSO... refuses.
     try {
         NppHandle h = adifhost::scintilla();
         if (!takesRecords(h, adifhost::lintNow(h))) return;
@@ -765,8 +767,13 @@ void openPanel() {
         return;
     }
     [gNewQso.qso show];
-    // The keyboard in its call field, as when it opens: in the console its host keeps the request until the panel has its frame.
-    [gNewQso.qso focusField:"CALL"];
+    if (away) {  // what it didn't follow meanwhile: the document
+        refreshQsoTarget();
+        scheduleQsoCheck();
+    }
+    // The keyboard in its call field, as when it opens, or where it was: in the console its host keeps the request until the panel has
+    // its frame.
+    if (!away || ![gNewQso.qso focusAgain]) [gNewQso.qso focusField:"CALL"];
     ADIFPanelShownChanged();
 }
 
@@ -777,7 +784,7 @@ void toggleNewQso() {
 }
 
 void stationChanged() {
-    if (!qsoVisible()) return;
+    if (!qsoVisible() && !gNewQso.qso.putAway) return;  // put away, it comes back with its rows
     try {
         NppHandle h = adifhost::scintilla();
         loadQsoRows(h, adifhost::lint(h), true, false);

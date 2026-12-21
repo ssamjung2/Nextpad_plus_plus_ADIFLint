@@ -97,6 +97,22 @@
     "ko": "Account:"
    }
   },
+  "Activation: QSO on the left, details, log and spots on the right": {
+   "translations": {
+    "de": "Aktivierung: QSO links, Details, Log und Spots rechts",
+    "es": "Activación: QSO a la izquierda; detalles, registro y spots a la derecha",
+    "fr": "Activation : QSO à gauche ; détails, journal et spots à droite",
+    "ja": "アクティベーション: 左に QSO、右に詳細・ログ・スポット",
+    "ko": "액티베이션: 왼쪽에 QSO, 오른쪽에 세부 정보·로그·스팟"
+   },
+   "after": {
+    "de": "QSO Details",
+    "es": "QSO Details",
+    "fr": "QSO Details",
+    "ja": "QSO Details",
+    "ko": "QSO Details"
+   }
+  },
   "Add Field...": {
    "translations": {
     "de": "Feld hinzufügen...",
@@ -2161,6 +2177,22 @@
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
    }
   },
+  "Operating Console": {
+   "translations": {
+    "de": "Funkkonsole",
+    "es": "Consola de operación",
+    "fr": "Console de trafic",
+    "ja": "運用コンソール",
+    "ko": "운용 콘솔"
+   },
+   "after": {
+    "de": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "es": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "fr": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ja": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ko": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's"
+   }
+  },
   "Operating Layouts": {
    "translations": {
     "de": "Betriebslayouts",
@@ -2239,6 +2271,22 @@
     "fr": "Other programs",
     "ja": "Other programs",
     "ko": "Other programs"
+   }
+  },
+  "POTA Activation": {
+   "translations": {
+    "de": "POTA-Aktivierung",
+    "es": "Activación POTA",
+    "fr": "Activation POTA",
+    "ja": "POTA アクティベーション",
+    "ko": "POTA 활성화"
+   },
+   "after": {
+    "de": "Logging",
+    "es": "Logging",
+    "fr": "Logging",
+    "ja": "Logging",
+    "ko": "Logging"
    }
   },
   "POTA Parks": {

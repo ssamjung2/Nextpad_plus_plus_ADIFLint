@@ -6,6 +6,7 @@
 
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
+#import "Windowing/Console.h"
 
 // The Panels menu's target: its titles set as it opens (Show or Hide), its items enabled by validation (AppKit asks the target of each,
 // as the menu opens and before a key equivalent runs one), a choice toggling that panel.
@@ -21,9 +22,12 @@
         item.title = TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : T(spec->title)});
     }
 }
-// Every panel of the table can be shown or hidden at any time; an item for none is unavailable.
+// Every panel of the table can be shown or hidden at any time, but one the one window's view keeps can't be hidden (the Map in the Map
+// view); an item for none is unavailable.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
-    return item.action != @selector(panelChosen:) || (item.representedObject && panels::find([item.representedObject UTF8String]));
+    if (item.action != @selector(panelChosen:)) return YES;
+    const panels::Spec *spec = item.representedObject ? panels::find([item.representedObject UTF8String]) : nullptr;
+    return spec && !console::keeps(spec->id);
 }
 - (void)panelChosen:(NSMenuItem *)item {
     if (item.representedObject) panels::toggle([item.representedObject UTF8String]);

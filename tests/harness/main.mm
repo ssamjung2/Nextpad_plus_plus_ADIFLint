@@ -149,6 +149,7 @@ const std::vector<Mode> &modes() {
         {"OfflineMode", "userAgent", offlinemode::userAgent, {}},
         {"PanelTable", "panels", paneltable::panels, {}},
         {"PanelTable", "commands", paneltable::commands, {}},
+        {"WindowViews", "views", windowviews::views, {}},
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
         {"LogTable", "rows", logtable::rows, {}},
         {"LogTools", "stale", logtools::stale, {}},

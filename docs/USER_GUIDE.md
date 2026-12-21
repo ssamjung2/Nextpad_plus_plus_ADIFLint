@@ -165,7 +165,7 @@ See [Spots](#spots) and [Activations: POTA, WWFF and SOTA](#activations-pota-wwf
    POTA, type part of a park's name and choose it; two parks make a two-fer), the **Station**
    (Your Station or a profile), and where to **Log to** (a new file named as the program asks, or the log that's open).
 2. Press **Start**: the activation's log opens with its fields ready (MY_SIG, MY_SIG_INFO and the
-   program's reference on every QSO), in the console's **POTA Activation** layout, the QSO panel the whole
+   program's reference on every QSO), in the window's **Activation** view, the QSO panel the whole
    height on the left.
 3. Log as usual. The QSO panel's top line counts toward the activation ("US-7929 today: 8 of 10").
 4. **Finish…** ends it, checks the log and exports it for the program; for POTA, **Open pota.app
@@ -839,7 +839,7 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
-- **Start Activation...** opens the POTA Activation layout and then the Start Activation window: the QSO panel the
+- **Start Activation...** opens the Activation view and then the Start Activation window: the QSO panel the
   whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
   Static Map, then the activation's log, then the spots. Press Start to open the activation log
   with its station profile and fields ready (see

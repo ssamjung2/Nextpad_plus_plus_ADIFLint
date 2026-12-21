@@ -1269,7 +1269,7 @@ void panels() {
     // The console's frame menu lists each panel in the Panels menu's order, then Empty; each item stands for that panel's id again.
     run("Start Logging");
     pump(0.5);
-    NSWindow *console = windowTitled(@"Operating Console");
+    NSWindow *console = windowIdentified(@"console.window");
     NSPopUpButton *contents = nil;
     std::function<void(NSView *)> seekChoice = [&](NSView *v) {
         if (!contents && [v isKindOfClass:NSPopUpButton.class] && [v.accessibilityLabel isEqualToString:@"Frame contents"])

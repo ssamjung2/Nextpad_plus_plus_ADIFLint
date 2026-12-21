@@ -22,12 +22,15 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     __weak NSResponder *_awaitingWindow;  // asked for the keyboard while its content had no window (makeFirstResponder:)
     NSUInteger _askedAt;                  // when, in gAsked's order
     __weak NSResponder *_asked;           // the responder last asked for, given or kept (askAgain)
+    NSRange _selected;                    // what was selected in it, a field, as it was kept (keepResponder); NSNotFound: none
 }
 
 - (instancetype)initWithContent:(NSViewController *)content window:(__kindof NSWindow<ADIFWindowHost> *)window {
     if (!(self = [super init])) return nil;
     _content = content;
     _window = window;
+    _closable = YES;
+    _selected = NSMakeRange(NSNotFound, 0);
     if (!_content.title) _content.title = _window.title;
     [self putInWindow];
     __weak ADIFPanelHost *me = self;
@@ -65,6 +68,7 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
 - (NSWindow *)contentWindow { return _content.viewLoaded ? _content.view.window : nil; }
 
 - (void)show {
+    _putAway = NO;
     if (console::adopt(self)) return;  // in its frame, its tab in front
     [_window makeKeyAndOrderFront:nil];
 }
@@ -76,6 +80,7 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
 
 - (BOOL)makeFirstResponder:(NSResponder *)responder {
     _asked = responder;
+    _selected = NSMakeRange(NSNotFound, 0);
     NSWindow *w = self.contentWindow;
     _awaitingWindow = !w && _contained ? responder : nil;  // in the console, between its own window and its frame: given in its frame
     _askedAt = _awaitingWindow ? ++gAsked : 0;
@@ -96,9 +101,39 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     if (![r isKindOfClass:NSView.class] || ((NSView *)r).window == w) [w makeFirstResponder:r];
 }
 
-- (void)askAgain {
+- (BOOL)askAgain {
     NSResponder *r = _asked;
-    if (r && (![r isKindOfClass:NSView.class] || [(NSView *)r isDescendantOf:_content.view])) [self makeFirstResponder:r];
+    if (!r || ([r isKindOfClass:NSView.class] && ![(NSView *)r isDescendantOf:_content.view])) r = _initialResponder;
+    if (!r) return NO;
+    const NSRange selected = r == _asked ? _selected : NSMakeRange(NSNotFound, 0);
+    if (![self makeFirstResponder:r]) {  // no window yet: asked once it has one, and the selection kept for the next time
+        _selected = selected;
+        return YES;
+    }
+    // A field takes the keyboard with all its text selected, which the next key would replace: selected as it was instead.
+    NSText *editor = [r isKindOfClass:NSControl.class] ? ((NSControl *)r).currentEditor : nil;
+    if (editor && selected.location != NSNotFound && NSMaxRange(selected) <= editor.string.length) editor.selectedRange = selected;
+    _selected = selected;
+    return YES;
+}
+
+- (void)keepResponder {
+    NSResponder *r = self.contentWindow.firstResponder;
+    NSText *editor = [r isKindOfClass:NSText.class] && ((NSText *)r).fieldEditor ? (NSText *)r : nil;
+    if (editor) r = (NSResponder *)editor.delegate;  // the field being edited
+    if (![r isKindOfClass:NSView.class] || ![(NSView *)r isDescendantOf:_content.view]) return;
+    _asked = r;
+    _selected = editor ? editor.selectedRange : NSMakeRange(NSNotFound, 0);
+}
+
+- (void)setClosable:(BOOL)closable {
+    _closable = closable;
+    _closeButton.hidden = !closable;
+}
+
+- (void)setCloseButton:(NSView *)button {
+    _closeButton = button;
+    button.hidden = !_closable;
 }
 
 - (BOOL)keyEquivalent:(NSEvent *)event { return _window.keyEquivalent && _window.keyEquivalent(event); }
@@ -124,14 +159,26 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
 - (void)movedToWindow {
     _contained = NO;
     _awaitingWindow = nil;
+    self.closable = YES;
     [self putInWindow];
     theme::retint(_window);  // its own look again
 }
 
 - (void)closedInConsole { [self closed]; }
 
-// Closed, by its own window or by the console: its module told, and what follows the panels shown.
+- (void)putAwayInConsole {
+    [self tellClosed];
+    _putAway = YES;
+}
+
+// Closed, by its own window or by the console.
 - (void)closed {
+    _putAway = NO;
+    [self tellClosed];
+}
+
+// Its module told, and what follows the panels shown.
+- (void)tellClosed {
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFPanelClosedNotification object:self];
     ADIFPanelShownChanged();
 }

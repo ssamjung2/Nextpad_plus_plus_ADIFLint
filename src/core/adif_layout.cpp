@@ -294,7 +294,7 @@ const std::vector<LegacyPreset> &legacyPresets() {
          row({P(0), column({P(1), row({P(2), P(3), P(4)})})}), {4, 3, 2, 5, 6}},
         {"qso-log", "", "", row({P(0), P(1), P(2), P(3), P(4)}), {3, 2, 0, 0, 0}},
         {"qso-spots-details", "", "", row({P(0), P(1), P(2), P(3), P(4)}), {3, 4, 6, 0, 0}},
-        {"activation", N_("POTA Activation"), N_("Activation: QSO on the left, details, log and spots on the right"),
+        {"activation", "", "",  // the Activation view's
          row({P(0, 0.34), column({row({P(1, 0.6), P(2, 0.4)}, 0.29), P(3, 0.27), P(4, 0.44)}, 0.66)}), {3, 6, 5, 2, 4}},
         {"logging", N_("Logging"), N_("Map over the log, QSO on the right"), row({column({P(0), P(1)}), P(2)}), {1, 2, 3, 0, 0}},
     };
@@ -989,8 +989,8 @@ const std::vector<const Preset *> &offered() {
 
 std::string successor(std::string_view id) {
     if (!preset(id)) return {};
-    for (std::string_view same : {"logging", "chasing", "contest", "activation"})
-        if (id == same) return std::string(id);
+    for (const Preset *p : offered())
+        if (id == p->id) return p->id;
     return id == "spots-left" || id == "qso-spots-details" ? "chasing" : "logging";  // the spots first, or beside New QSO: chasing
 }
 
@@ -999,6 +999,57 @@ size_t standardIndex(int index) { return (size_t)std::clamp(index, 0, (int)legac
 }  // namespace
 
 const Preset &standardPreset(int index) { return presets()[standardIndex(index)]; }
+
+// MARK: - Views
+
+const char *idOf(View v) {
+    switch (v) {
+        case View::Map: return "map";
+        case View::Console: return "console";
+        case View::Log: return "log";
+        case View::Activation: return "activation";
+    }
+    return "";
+}
+
+const char *nameOf(View v) {
+    switch (v) {
+        case View::Map: return N_("Map");
+        case View::Console: return N_("Console");
+        case View::Log: return N_("Log");
+        case View::Activation: return N_("Activation");
+    }
+    return "";
+}
+
+const Arrangement *fixedIn(View v) {
+    auto alone = [](const char *panel) {
+        Arrangement a;
+        a.console = stack({panel});
+        return a;
+    };
+    static const Arrangement map = alone(kMap), log = alone(kLogTable);
+    switch (v) {
+        case View::Map: return &map;
+        case View::Console: return nullptr;
+        case View::Log: return &log;
+        case View::Activation: return &preset("activation")->arrangement;
+    }
+    return nullptr;
+}
+
+const char *mainPanel(View v) { return v == View::Map ? kMap : v == View::Log ? kLogTable : kNewQso; }
+
+bool sameShape(const Node &a, const Node &b) {
+    return a.kind == b.kind && a.panels == b.panels && a.children.size() == b.children.size() &&
+           std::equal(a.children.begin(), a.children.end(), b.children.begin(), sameShape);
+}
+
+Arrangement asLeft(const Arrangement &fixed, const Arrangement *kept) {
+    Arrangement a;
+    a.console = kept && sameShape(fixed.console, kept->console) ? kept->console : fixed.console;
+    return a;
+}
 
 // MARK: - Settings of earlier versions
 

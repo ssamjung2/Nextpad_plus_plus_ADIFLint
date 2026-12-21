@@ -441,6 +441,7 @@ void open() {
         ADIFToolPane *w = [[ADIFToolPane alloc] initWithSize:NSMakeSize(1060, 520) headline:NO];
         spots.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
+        spots.host.closeButton = w.closeButton;
         spots.w = w;
         spots.program = ADIFPopup(@[ @"POTA", @"WWFF", @"More programs (Spothole)", @"ClubsOTA" ]);
         spots.program.toolTip = T(@"Parks on the Air spots from pota.app, World Wide Flora & Fauna spots from spots.wwff.co, "

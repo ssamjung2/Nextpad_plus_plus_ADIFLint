@@ -42,6 +42,13 @@ extern NSString *const ADIFPanelClosedNotification;
 @property(nonatomic, copy) NSString *title;
 /// The window its content is in now; nil while it has none (behind a tab, or between its window and its frame).
 @property(nonatomic, readonly) NSWindow *contentWindow;
+/// Its panel's own Close button, when it has one: hidden while its panel can't be closed where it is (`closable`).
+@property(nonatomic, weak) NSView *closeButton;
+/// What takes the keyboard when it is asked again (askAgain) and nothing in its content has asked yet.
+@property(nonatomic, weak) NSResponder *initialResponder;
+/// Put away by the one window, which went to a view or a layout without it: not closed by you, so what is typed in it is still
+/// wanted. Until it shows again, or is closed.
+@property(nonatomic, readonly) BOOL putAway;
 /// Shown in its frame when the console holds its place (or the one it was closed from), else in its own window; brought forward.
 - (void)show;
 /// Its frame closed, its place kept; or its own window closed.
@@ -49,9 +56,12 @@ extern NSString *const ADIFPanelClosedNotification;
 /// In the window its content is in now. While the content has no window (the console putting it in a frame, or behind a tab) the
 /// responder is kept, and given once the console has put the content in its frame (contentsPlaced:); NO is returned then.
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
-/// The responder last asked for (makeFirstResponder:) asked for again, as it was, while it is still in the content: for the console,
-/// whose rebuild moves a frame's content out of its window and back, which takes the window's first responder with it.
-- (void)askAgain;
+/// The responder last asked for (makeFirstResponder:) or kept (keepResponder) asked for again, as it was, while it is still in the
+/// content, else `initialResponder`: for the console, whose rebuild moves a frame's content out of its window and back, which takes the
+/// window's first responder with it. NO when there is neither.
+- (BOOL)askAgain;
+/// Where the keyboard is, if it is in the content (a field, and what is selected in it), kept for askAgain.
+- (void)keepResponder;
 /// Its panel's shortcuts (its window's keyEquivalent block), for the console while the content is in a frame; YES when one was used.
 - (BOOL)keyEquivalent:(NSEvent *)event;
 
@@ -61,6 +71,11 @@ extern NSString *const ADIFPanelClosedNotification;
 - (void)movedToWindow;
 /// Its frame closed by the console, which its own window doesn't post: told as its window's closing is (ADIFPanelClosedNotification).
 - (void)closedInConsole;
+/// Its frame gone with the view or the layout the window left: told as its closing is, and `putAway` until it shows again.
+- (void)putAwayInConsole;
+/// The console's: whether the panel can be closed where its content is; NO in a view that keeps its panels. YES at first, and again in
+/// its own window.
+@property(nonatomic) BOOL closable;
 /// The console has put these hosts' contents where they show (or behind tabs). Of the responders kept by makeFirstResponder: for
 /// those in a window, the one asked for first is given and the rest are forgotten (a window has one first responder); one behind a
 /// tab is kept until its tab comes to the front.

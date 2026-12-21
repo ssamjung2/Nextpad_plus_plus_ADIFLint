@@ -52,7 +52,7 @@ void startLogging() {
     qsoControl(own, @"RST_SENT").stringValue = @"579";
     run("Start Logging");
     pump(0.3);
-    host = windowTitled(@"Operating Console");
+    host = windowIdentified(@"console.window");
     mapw0 = mapw;
     qwL = qsoWindow(), tw = windowTitled(@"Log Table");
     tt = tw ? findTable(panelView(tw)) : nil;
@@ -996,7 +996,7 @@ void versions() {
     pump(0.3);
     run("Start Logging");
     NSWindow *console = nil;
-    waitUntil([&] { return (console = windowTitled(@"Operating Console")) && console.visible && panelShown(qsoWindow()); });
+    waitUntil([&] { return (console = windowIdentified(@"console.window")) && console.visible && panelShown(qsoWindow()); });
     NSWindow *qw = qsoWindow(), *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window");
     NSWindow *clocksWindow = windowIdentified(@"clocks.window");
     CHECK(console.visible && consoleOf(qw) == console && consoleOf(log) == console && consoleOf(map) == console && !panelShown(clocksWindow),
