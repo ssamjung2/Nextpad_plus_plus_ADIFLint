@@ -49,9 +49,9 @@ std::string lookupInfo(NSWindow *w, NSString *grid) {
     return out;
 }
 
-NSWindow *showPanel(NSString *panel, NSString *title) {
+void openPanel(NSString *panel) {
     for (NSWindow *w in NSApp.windows)  // shown already: the menu would hide it
-        if ([w.title isEqualToString:title] && panelShown(w)) return w;
+        if ([w respondsToSelector:NSSelectorFromString(@"panelId")] && [[w valueForKey:@"panelId"] isEqual:panel] && panelShown(w)) return;
     NSMenuItem *show = nil;
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
@@ -61,6 +61,12 @@ NSWindow *showPanel(NSString *panel, NSString *title) {
     };
     seek(NSApp.mainMenu);
     if (show) [show.menu performActionForItemAtIndex:[show.menu indexOfItem:show]];
+}
+
+NSWindow *showPanel(NSString *panel, NSString *title) {
+    for (NSWindow *w in NSApp.windows)
+        if ([w.title isEqualToString:title] && panelShown(w)) return w;
+    openPanel(panel);
     pump(0.3);
     for (NSWindow *w in NSApp.windows)
         if ([w.title isEqualToString:title] && panelShown(w)) return w;

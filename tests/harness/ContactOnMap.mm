@@ -219,7 +219,7 @@ void settle() {
 // The Map as a person opens it, in its own window; sets what the Map's helpers in Parts.h read (mapw, mapView, proj, contactsBox,
 // styleBar, wfBar). False when it has no map.
 bool openMap() {
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.3);
     mapw = windowIdentified(@"map.window");
     NSMutableArray *views = [NSMutableArray array];

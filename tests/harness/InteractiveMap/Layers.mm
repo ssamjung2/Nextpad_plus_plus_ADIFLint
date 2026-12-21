@@ -413,7 +413,7 @@ static void layerTableHits() {
 #pragma mark - Other programs and the Layers section
 
 void programs() {
-    run("Map & Explorer...");
+    openPanel(@"map");
     [findButton(mapw.contentView, @"World") performClick:nil];
     snapshot(mapw, "map-light-band");
     CHECK(!menuState(programsMenu, @"IOTA (islands): 1") && menuAction(programsMenu, @"IOTA (islands)") &&

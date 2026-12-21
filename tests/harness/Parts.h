@@ -458,6 +458,8 @@ void checkEveryPanel(const std::string &when);
 namespace windowviews {
 /// The one window's views: what each shows, chosen by the switcher, the keyboard or a layout; what is kept from view to view.
 void views();
+/// The menu's Views and their keys, and the commands that open a panel in the view that has it.
+void commands();
 /// The Map view's toolbar: the Map's controls after the view switcher, in the arrangement its own window's toolbar has.
 void mapToolbars();
 }  // namespace windowviews

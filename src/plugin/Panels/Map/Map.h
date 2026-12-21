@@ -23,10 +23,10 @@
 
 namespace map {
 
-/// Map & Explorer..., and the panel table's open: the Map made from its parts the first time, then shown, the log read again, the
+/// The panel table's open: the Map made from its parts the first time, then shown, the log read again, the
 /// spots fetched while it shows.
 void cmdMap();
-/// Live Map...: the Map showing who is on the air now (Live, unless DX Chase or POTA, which are Live already).
+/// The Map in Live (Live Map..., after the Map view is chosen): showing who is on the air now (Live, unless DX Chase or POTA, which are Live already).
 void cmdLiveMap();
 /// Whether the Map is open: its window, or its frame in the Operating Console (false until it is first made).
 bool mapShown();

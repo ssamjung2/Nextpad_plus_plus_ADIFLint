@@ -184,7 +184,7 @@ void opening() {
         [console performClose:nil];
         pump(0.2);
     }
-    run("Map & Explorer...");
+    openPanel(@"map");
     mapw = windowIdentified(@"map.window");
     {  // The window made from its parts (Panels/Map/MapWindow.mm), each in it; given to its host, which shows it and which the
        // Map asks whether it is made and shown (the Panels menu's title is the Map's answer).

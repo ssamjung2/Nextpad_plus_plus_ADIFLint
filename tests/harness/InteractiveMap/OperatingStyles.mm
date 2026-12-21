@@ -72,7 +72,7 @@ static std::string styleShown() {  // the chosen segment's label ("" none)
 #pragma mark - The styles
 
 void stylesFirst() {
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.2);
     styleBar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     if (!styleBar) {
@@ -374,7 +374,7 @@ void stylesLeavePanels() {
     };
     if (NSWindow *open = windowIdentified(@"console.window"); open.visible) [open performClose:nil];
     pump(0.3);
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.3);
     bool own = mapw.visible && !consoleOf(mapw);
     std::string moved = everyChange();
@@ -428,7 +428,7 @@ void stylesLeavePanels() {
 
     [console performClose:nil];
     pump(0.3);
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.3);
     CHECK(mapw.visible && !consoleOf(mapw) && styleShown().empty(), "the console closed, the Map on its own again, no style chosen");
     wfBar.selectedSegment = 1;  // Live, as the tests left it
@@ -531,7 +531,7 @@ void toolbarPanels() {
     // leading edge, then the workflows; the operating styles in the middle; space weather and the bell, Find, the list's and the
     // selected panel's buttons, More last at the trailing edge. No panel's button (the console's toolbar has them); More has their
     // Panels menu.
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.2);
     NSMutableArray<NSString *> *order = [NSMutableArray array];
     for (NSToolbarItem *i in mapw.toolbar.items)
@@ -694,7 +694,7 @@ void toolbarPanels() {
     pump(0.3);
     [mapw performClose:nil];
     pump(0.3);
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.5);
     NSMutableArray<NSString *> *less = [want mutableCopy];
     [less removeObject:@"map.bell"];
@@ -791,7 +791,7 @@ void toolbarPanels() {
     }
     [console performClose:nil];
     pump(0.3);
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.5);
     std::string blank;
     for (NSToolbarItem *item in mapw.toolbar.items)

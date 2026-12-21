@@ -27,7 +27,7 @@ void spots() {
     }
 
     // POTA spots (fixture): the malformed spot is dropped; one fills New QSO.
-    run("Spots & Hunting...");
+    openPanel(@"spots");
     NSWindow *spw = windowTitled(@"Activations & Spots");
     NSTableView *spt = spw ? findTable(spw.contentView) : nil;
     waitUntil([&] { return !spt || [spt.dataSource numberOfRowsInTableView:spt] != 0; });

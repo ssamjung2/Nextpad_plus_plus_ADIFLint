@@ -348,7 +348,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
 
 void features() {
     CHECK(ini().find("tableSort=TIME_ON:a") != std::string::npos, "the Log Table sort is saved:\n%s", ini().c_str());
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *tw = windowTitled(@"Log Table");
     NSTableView *t = tw ? findTable(tw.contentView) : nil;
     if (NEED(t, "the Log Table opens, with its table")) {
@@ -435,7 +435,7 @@ void spreadsheet() {
     H.pos = 0;
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.5);
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *gw = windowTitled(@"Log Table");
     NSTableView *gt = gw ? findTable(gw.contentView) : nil;
     id tw = gt.delegate;
@@ -597,7 +597,7 @@ void spreadsheet() {
 #pragma mark - An edit goes into the record edited
 
 void edits() {
-    run("Log Table...");
+    openPanel(@"logtable");
     pump(0.3);
     auto pane = []() -> NSView * {
         NSWindow *lw = windowTitled(@"Log Table");
@@ -624,7 +624,7 @@ void rows() {
                              rec("K7CCC", "1030", "four");
     const size_t top = head.size();
     const std::string rowsNotWritten = "Not written: the table changed as you chose these rows. Find their records and choose them again.";
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *lw = windowTitled(@"Log Table");
     NSView *pane = lw ? panelView(lw) : nil;
     NSTableView *gt = pane ? findTable(pane) : nil;

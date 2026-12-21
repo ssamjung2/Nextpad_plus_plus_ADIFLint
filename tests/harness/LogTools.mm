@@ -41,7 +41,7 @@ void tools() {
     auto status = [](NSWindow *w) { return std::string(labelWithLines(w.contentView, 4).UTF8String); };
 
     // Log Table: every record, filter, sort, click to show it in the editor.
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *tw = windowTitled(@"Log Table");
     NSTableView *t = tw ? findTable(tw.contentView) : nil;
     CHECK(t && tableRows(t) == 11, "Log Table lists 11 records (%ld)", (long)tableRows(t));
@@ -520,7 +520,7 @@ void sort() {
         [ow orderOut:nil];
     }
     // From the Log Table: its sort fills in the window.
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *tw2 = windowTitled(@"Log Table");
     NSTableView *tt = tw2 ? findTable(tw2.contentView) : nil;
     if (NEED(tt, "the Log Table opens, with its table")) {

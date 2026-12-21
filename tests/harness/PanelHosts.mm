@@ -838,7 +838,7 @@ void panelHosts() {
        // Then put away at the page Settings shows first, and the Map closed, as they were.
         bool unmade = !settingsWindow();
         bool mapWas = windowIdentified(@"map.window").visible;
-        run("Map & Explorer...");
+        openPanel(@"map");
         pump(0.3);
         NSWindow *mapW = windowIdentified(@"map.window");
         NSMenuItem *item = mapW ? moreItem(@"map.display.open") : nil;  // the Map's More: Map Display...
@@ -1661,7 +1661,7 @@ void panelHosts() {
         pump(0.3);
         NSResponder *opened = console.firstResponder;
         CHECK(map && map.window == console && opened == map,
-              "Containment: the Map opened while docked (Map & Explorer...): the map has the keyboard, in the console's window (%s)",
+              "Containment: Map & Explorer... from the Console view: the Map view, the map with the keyboard in the same window (%s)",
               opened ? NSStringFromClass(opened.class).UTF8String : "none");
         choose(layoutNamed(@"Chasing"));
         frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");  // no spots beside the Map: its list shows
@@ -1829,8 +1829,8 @@ void panelHosts() {
               responder ? NSStringFromClass([responder class]).UTF8String : "none");
         [console performClose:nil];
         pump(0.3);
-        run("Map & Explorer...");
-        run("Log Table...");
+        openPanel(@"map");
+        openPanel(@"logtable");
         toggle(qsoItem);
         NSWindow *mw = windowIdentified(@"map.window"), *tw = windowTitled(@"Log Table");
         NSTimer *t = qsoTimer();

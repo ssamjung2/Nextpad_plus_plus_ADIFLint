@@ -22,7 +22,7 @@ void docs() {
         notify(NPPN_BUFFERACTIVATED);
         notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
         pump(0.3);
-        run("Map & Explorer...");
+        openPanel(@"map");
         if (NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow")) {  // History: the log
             wf.selectedSegment = 0;
             [wf sendAction:wf.action to:wf.target];
@@ -203,7 +203,7 @@ void docs() {
         box(@"Contacts", false);
         for (NSString *t in @[ @"Worked squares", @"DXCC", @"Parks", @"Grid squares" ]) box(t, true);
         [mapw orderOut:nil];
-        run("Log Table...");
+        openPanel(@"logtable");
         if (NSWindow *ltw = windowTitled(@"Log Table")) {
             [ltw.contentView layoutSubtreeIfNeeded];
             snapshot(ltw, "docs-log-table");

@@ -1545,7 +1545,7 @@ void lotwUsers() {
             "<CALL:5>W9ZZZ <QSO_DATE:8>20261009 <TIME_ON:4>1210 <BAND:3>20m <MODE:2>CW <EOR>\n";
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
-    run("Log Table...");
+    openPanel(@"logtable");
     NSWindow *ltw = windowTitled(@"Log Table");
     NSTableView *ltt = ltw ? findTable(panelView(ltw)) : nil;  // in the console, in the activation layout above
     NSMenu *headings = ltt.headerView.menu;

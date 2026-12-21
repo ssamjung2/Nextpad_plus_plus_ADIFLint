@@ -1442,12 +1442,14 @@ void commands() {
         }
         menuHide(id);
     }
-    // The menu commands that open a panel (New QSO's, the Log Table's and Spots & Hunting's are Nextpad++'s toolbar buttons too).
+    // The menu commands that open a panel (New QSO's, the Log Table's and Spots & Hunting's are Nextpad++'s toolbar buttons too), in its
+    // own window or in the one window's view that has it.
     for (auto [command, id] : {std::pair{"Map & Explorer...", "map"}, std::pair{"Live Map...", "map"}, std::pair{"Log Table...", "logtable"},
                                std::pair{"Spots & Hunting...", "spots"}, std::pair{"Sync Activity...", "activity"},
                                std::pair{"New QSO...", "newqso"}}) {
         runItem(command);
         agreeAfter(std::string("the menu command ") + command);
+        closeConsole(std::string("the console's close button, after ") + command);
         menuHide(id);
     }
 

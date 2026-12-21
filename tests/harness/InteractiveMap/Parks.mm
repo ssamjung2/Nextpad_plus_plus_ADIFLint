@@ -90,7 +90,7 @@ void pota() {
     H.doc += "<CALL:5>W9ACT <QSO_DATE:8>20261010 <TIME_ON:4>1300 <BAND:3>40m <MODE:2>CW <MY_POTA_REF:7>US-2004 <EOR>\n";
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.3);
-    run("Map & Explorer...");
+    openPanel(@"map");
     [findButton(mapw.contentView, @"World") performClick:nil];
     snapshot(mapw, "map-pota-world");
     showBox(-75.6, 40.2, -73.8, 41.5);

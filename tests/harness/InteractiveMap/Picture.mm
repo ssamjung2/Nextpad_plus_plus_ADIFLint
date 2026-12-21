@@ -203,7 +203,7 @@ TitleBarSays titleBarShown(NSWindow *w) {
 
 void pictureLayers() {
     DisplayAwake awake;
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.2);
     if (!mapw || !layerView("map") || ![mapView respondsToSelector:NSSelectorFromString(@"layerDrawsForTests")]) {
         CHECK(false, "the Map's picture is drawn in layers (map.layer.map, layerDrawsForTests)");

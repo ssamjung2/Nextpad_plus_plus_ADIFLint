@@ -521,7 +521,7 @@ void layouts() {
         NSView *mapList = viewWithIdentifier(panelView(mapw0), @"map.list");  // in the console
         bool hiddenWithLog = mapList.hidden;
         bool closedBoth = closeFrameOf(tw) && closeFrameOf(mapw0);
-        run("Map & Explorer...");
+        openPanel(@"map");
         pump(0.5);
         bool mapBack = frameShowing(mapw0) != nil;
         const bool apart = openInNewWindow(mapw0);
@@ -541,20 +541,17 @@ void layouts() {
             const size_t frames = framesOf().size();
             NSString *was = place();
             const bool out = openInNewWindow(tw) && framesOf().size() == frames - 1 && shape() == arranged;
-            run("Log Table...");  // asked for again while its window is open: that window, not the frame
-            pump(0.3);
-            const bool stays = tw.visible && !consoleOf(tw) && framesOf().size() == frames - 1;
             [tw performClose:nil];
             pump(0.3);
             const bool gone = !tw.visible && !consoleOf(tw);
-            run("Log Table...");
+            openPanel(@"logtable");
             pump(0.4);
             [host.contentView layoutSubtreeIfNeeded];
             const bool back = consoleOf(tw) == host && !tw.visible && [place() isEqualToString:was];
-            CHECK(out && stays && gone && back && shape() == arranged,
-                  "Open in New Window: the Log Table in its own window, the layout as it was (%d), there while it is open (%d); closed "
-                  "(%d) and opened again, in its place in the console (%d: %s, was %s)",
-                  out, stays, gone, back, place().UTF8String, was.UTF8String);
+            CHECK(out && gone && back && shape() == arranged,
+                  "Open in New Window: the Log Table in its own window, the layout as it was (%d); closed (%d) and opened again, in its "
+                  "place in the console (%d: %s, was %s)",
+                  out, gone, back, place().UTF8String, was.UTF8String);
             const bool again = openInNewWindow(tw);
             chooseAsChanged(kContest);
             pump(0.4);
@@ -937,10 +934,10 @@ void layouts() {
               mapLeft, logLeft);
     }
     // The Map again, on its own (the tests after use it): as a user would, from the menu.
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.3);
     CHECK(mapw.visible && mapw.contentView.window == mapw && mapControl(@"map.workflow").window == mapw,
-          "Map & Explorer after the console closed: the Map in its own window again");
+          "the Map shown after the console closed: in its own window again");
     {  // Start Contest: the console in the Contest layout (New QSO over the log, the Map beside them), then the Contest window
         run("Start Contest...");
         pump(0.5);
@@ -960,7 +957,7 @@ void layouts() {
         [contestW performClose:nil];
         [host performClose:nil];
         pump(0.3);
-        run("Map & Explorer...");
+        openPanel(@"map");
         pump(0.3);
     }
 }

@@ -28,7 +28,7 @@ void offline() {
     };
     runItem("Offline Mode");
     CHECK(ticked() && ini(), "Offline Mode: ticked and saved");
-    run("Spots & Hunting...");
+    openPanel(@"spots");
     NSWindow *spw = windowTitled(@"Activations & Spots");
     [findButton(spw.contentView, @"Refresh") performClick:nil];
     waitUntil([&] { return labelContaining(spw.contentView, @"Offline mode is on") != nil; });

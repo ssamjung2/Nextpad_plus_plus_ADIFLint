@@ -75,7 +75,7 @@ const char *const kLog =
 #pragma mark - The kept drawing made stale
 
 void caches() {
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.2);
     if (!mapw || ![mapView respondsToSelector:NSSelectorFromString(@"dropCachesForTests")]) {
         CHECK(false, "the Map's view can drop what it keeps (dropCachesForTests)");

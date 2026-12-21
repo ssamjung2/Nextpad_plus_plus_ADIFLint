@@ -150,6 +150,7 @@ const std::vector<Mode> &modes() {
         {"PanelTable", "panels", paneltable::panels, {}},
         {"PanelTable", "commands", paneltable::commands, {}},
         {"WindowViews", "views", windowviews::views, {}},
+        {"WindowViews", "commands", windowviews::commands, {}},
         {"WindowViews", "maptoolbar", windowviews::mapToolbars, {}},
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
         {"LogTable", "rows", logtable::rows, {}},

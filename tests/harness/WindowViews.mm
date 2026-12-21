@@ -1,10 +1,10 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one window's views (Map, Console, Log, Activation): what each shows, by the view switcher, Command-1 to Command-4 and a layout
-// chosen; a half-typed QSO, the Console view's layout and Activation's frame sizes kept from view to view; a panel in a window of its
-// own taken back, or left; what the Panels menu and Console Layout Options offer in each; the switcher in another language; and
-// Activation opened on a document that isn't a log.
+// The one window's views (Map, Console, Log, Activation): the commands that open them, their keys; what each shows, by the switcher,
+// Command-1 to Command-4 and a layout chosen; the Map view's toolbar; a half-typed QSO, the Console view's layout and Activation's
+// frame sizes kept from view to view; a panel in a window of its own taken back, or left; what the Panels menu and Console Layout
+// Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
 //
 // Needs:    nothing of an earlier part. Leaves the window closed, the console's Logging layout as it comes, and the document as it was.
 
@@ -145,6 +145,27 @@ static void dragDivider(CGFloat dx) {
     pump(0.8);  // kept once it rests
 }
 
+// A log open as "views.adi", and the document as it was after.
+struct LogOpen {
+    const std::string path = H.path, doc = H.doc;
+    LogOpen() {
+        H.path = "/tmp/views.adi";
+        H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+                "<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n";
+        follow();
+    }
+    ~LogOpen() {
+        H.path = path;
+        H.doc = doc;
+        follow();
+    }
+    static void follow() {
+        notify(NPPN_BUFFERACTIVATED);
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        pump(0.6);
+    }
+};
+
 // The Map's own window's arrangement kept by AppKit, in the host's defaults (here host_harness's), has the item.
 static bool kept(NSString *item) {
     NSArray *ids = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NSToolbar Configuration map.window.toolbar"][@"TB Item Identifiers"];
@@ -156,6 +177,7 @@ static NSArray<NSString *> *identifiers(NSToolbar *t) { return [t.items valueFor
 // The Map view's toolbar: the Map's controls in the one window's, the view switcher first; the frame's row in the Console view; one
 // arrangement for both and the Map's own window; Find, Customize Toolbar and the Map's keys; and a narrow window.
 void mapToolbars() {
+    LogOpen log;
     if (window().visible) [window() performClose:nil];
     run("Start Logging");
     pump(0.4);
@@ -271,13 +293,108 @@ void mapToolbars() {
     pump(0.3);
 }
 
+// The commands: the plugin's menu's Views, ticked and with their keys as the window has them; and the commands that open a panel in the
+// view that has it.
+void commands() {
+    LogOpen log;
+    if (window().visible) [window() performClose:nil];
+    pump(0.2);
+    NSArray<NSString *> *const names = @[ @"Map", @"Console", @"Log", @"Activation" ];
+    auto item = [&](NSUInteger i) {
+        for (NSMenuItem *mi in pluginMenu.itemArray)
+            if ([mi.title isEqualToString:names[i]]) return mi;
+        return (NSMenuItem *)nil;
+    };
+    // The four items' ticks and keys: "- - - -" (none), "1 2 3 4" (Command and the digit), a tick before the one ticked.
+    auto items = [&] {
+        std::string out;
+        for (NSUInteger i = 0; i < names.count; ++i) {
+            NSMenuItem *mi = item(i);
+            const bool command = mi.keyEquivalentModifierMask == NSEventModifierFlagCommand;
+            out += std::string(i ? " " : "") + (mi.state == NSControlStateValueOn ? "✓" : "") +
+                   (!mi.keyEquivalent.length ? "-" : (command ? "" : "?") + str(mi.keyEquivalent));
+        }
+        return out;
+    };
+    auto front = [&](bool on) {  // the window in front, or behind another, as AppKit tells it
+        [NSNotificationCenter.defaultCenter postNotificationName:on ? NSWindowDidBecomeKeyNotification : NSWindowDidResignKeyNotification
+                                                          object:window()];
+    };
+    const std::string closed = items();
+    std::string wrong;
+    for (int v : {kLog, kActivation, kMap, kConsole}) {
+        runItem(names[(NSUInteger)v].UTF8String);
+        pump(0.4);
+        front(false);
+        std::string want;
+        for (int i = 0; i < 4; ++i) want += std::string(i ? " " : "") + (i == v ? "✓" : "") + "-";
+        if (!window().visible || switcher().selectedSegment != v || items() != want)
+            wrong += " " + str(names[(NSUInteger)v]) + ": " + std::to_string(switcher().selectedSegment) + ", " + items() + ";";
+    }
+    CHECK(closed == "- - - -" && wrong.empty(), "Views in the menu: the window closed, none ticked and no key (%s); each command opens its "
+                                                "view, ticked (%s)", closed.c_str(), wrong.empty() ? "each" : wrong.c_str());
+    front(true);
+    const std::string keyed = items();
+    front(false);
+    const std::string behind = items();
+    item(kLog).keyEquivalent = @"l";  // a shortcut of its own, as Keyboard Shortcuts gives it
+    item(kLog).keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+    front(true);
+    const std::string own = items();
+    front(false);
+    const std::string after = items();
+    item(kLog).keyEquivalent = @"";
+    front(true);
+    [window() performClose:nil];
+    pump(0.3);
+    const std::string gone = items();
+    CHECK(keyed == "1 ✓2 3 4" && behind == "- ✓- - -" && own == "1 ✓2 ?l 4" && after == "- ✓- ?l -" && gone == "- - - -",
+          "the views' keys in the menu while the window is in front (%s) and not behind another (%s); a shortcut of its own stays (%s; %s); "
+          "the window closed (%s)", keyed.c_str(), behind.c_str(), own.c_str(), after.c_str(), gone.c_str());
+
+    // The commands that open a panel, from the window closed and from another view.
+    auto live = [] { return ((NSSegmentedControl *)mapControl(@"map.workflow")).selectedSegment != 0; };
+    for (int open = 0; open < 2; ++open) {
+        std::string said;
+        auto expect = [&](const char *name, int view, const std::string &holds) {
+            if (!open && window().visible) [window() performClose:nil];
+            if (open) choose(view == kActivation ? kMap : kActivation);
+            pump(0.2);
+            runItem(name);
+            pump(0.5);
+            if (!window().visible || switcher().selectedSegment != view || panels() != holds)
+                said += std::string(" ") + name + ": " + std::to_string(switcher().selectedSegment) + ", " + panels() + ";";
+        };
+        expect("Map & Explorer...", kMap, "map");
+        if (NSSegmentedControl *flow = (NSSegmentedControl *)mapControl(@"map.workflow")) {  // History
+            flow.selectedSegment = 0;
+            [flow sendAction:flow.action to:flow.target];
+            pump(0.2);
+        }
+        if (live()) said += " still in Live;";
+        expect("Live Map...", kMap, "map");
+        if (!live()) said += " Live Map... not in Live;";
+        expect("Log Table...", kLog, "logtable");
+        expect("Spots & Hunting...", kConsole, "map spots newqso aids");
+        expect("Start Logging", kConsole, "map logtable newqso");
+        CHECK(said.empty(), "the commands that open a panel, %s: each in the view that has it (%s)",
+              open ? "from the Activation view" : "the window closed", said.empty() ? "each" : said.c_str());
+    }
+    // The Log Table in a window of its own: Log Table... takes it into the Log view.
+    NSWindow *table = windowTitled(@"Log Table");
+    const bool apart = openInNewWindow(table);
+    runItem("Log Table...");
+    pump(0.4);
+    CHECK(apart && !table.visible && consoleOf(table) == window() && panels() == "logtable",
+          "the Log Table in its own window (%d): Log Table... takes it into the Log view (%s)", apart, panels().c_str());
+    choose(kConsole);
+    choose(layoutCommand(@"preset.logging"));
+    [window() performClose:nil];
+    pump(0.3);
+}
+
 void views() {
-    const std::string pathWas = H.path, docWas = H.doc;
-    H.path = "/tmp/views.adi";
-    H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n";
-    notify(NPPN_BUFFERACTIVATED);
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
-    pump(0.6);
+    LogOpen open;
     if (window().visible) [window() performClose:nil];
     run("Start Logging");
     pump(0.4);
@@ -446,7 +563,7 @@ void views() {
     run("Start Activation...");
     pump(0.4);
     const std::string waiting = panels();
-    H.doc = docWas.empty() ? "log\n<EOH>\n" : docWas;
+    H.doc = "log\n<EOH>\n";
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     pump(0.6);
     run("New QSO...");
@@ -457,11 +574,7 @@ void views() {
           panels().c_str());
     [windowTitled(@"Start Activation") performClose:nil];
     [window() performClose:nil];
-    H.path = pathWas;
-    H.doc = docWas;
-    notify(NPPN_BUFFERACTIVATED);
-    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
-    pump(0.6);
+    pump(0.3);
     CHECK(!window().visible && !panelShown(qso) && !panelShown(map), "the one window closed, its panels with it");
 }
 

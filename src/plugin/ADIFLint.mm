@@ -153,6 +153,10 @@ enum {
     kCmdAwards,
     kCmdOpenLog,
     kCmdSaveLogAs,
+    kCmdMapView,  // the one window's views, in their order (adif_layout.h, kViews)
+    kCmdConsoleView,
+    kCmdLogView,
+    kCmdActivationView,
     kCmdCount
 };
 
@@ -212,6 +216,7 @@ static void cmdToggleAutoValidate() { setAutoValidate(!settings::autoValidate.ge
 #pragma mark - The menu of the plugin
 
 static std::string menuSectionName(NSString *identifier) {
+    if ([identifier isEqualToString:@"org.nextpad.adiflint.section.views"]) return menuNameText(tr("Views"));
     if ([identifier isEqualToString:@"org.nextpad.adiflint.section.operating"]) return menuNameText(tr("Logging & Operating"));
     if ([identifier isEqualToString:@"org.nextpad.adiflint.section.map"]) return menuNameText(tr("Map & Spots"));
     if ([identifier isEqualToString:@"org.nextpad.adiflint.section.validate"]) return menuNameText(tr("Validate & Repair"));
@@ -320,8 +325,16 @@ static void installPluginMenuStructure() {
         return section;
     };
 
+    // The one window's views, as its switcher has them, first (HIG Menus: what people use most).
+    addSection(@"org.nextpad.adiflint.section.views", true);
+    NSMutableArray<NSMenuItem *> *views = [NSMutableArray array];
+    for (int c : {kCmdMapView, kCmdConsoleView, kCmdLogView, kCmdActivationView}) {
+        add(c);
+        [views addObject:commands[c]];
+    }
+
     // Operating: a way of logging (the layout, an activation, a contest), and the layout's options.
-    addSection(@"org.nextpad.adiflint.section.operating", true);
+    addSection(@"org.nextpad.adiflint.section.operating");
     add(kCmdStartLogging);
     add(kCmdStartActivation);
     add(kCmdStartContest);
@@ -392,6 +405,7 @@ static void installPluginMenuStructure() {
     };
     walk(pluginMenu);
     shortcuts::setCommands(std::move(placed));
+    console::setViewItems(views);  // after the shortcuts kept for them
 }
 
 #pragma mark - Commands
@@ -446,6 +460,24 @@ static void cmdSaveLogAs() {
 
 // Offline Mode (the menu item and Settings): the tick and Settings' switch follow the setting.
 static void cmdToggleOffline() { ADIFSetOffline(!ADIFOffline()); }
+
+// The one window in a view: Map & Explorer... and Log Table... are the Map's and the Log's too.
+static void cmdMapView() { console::showView(adif::layout::View::Map); }
+static void cmdConsoleView() { console::showView(adif::layout::View::Console); }
+static void cmdLogView() { console::showView(adif::layout::View::Log); }
+static void cmdActivationView() { console::showView(adif::layout::View::Activation); }
+
+// Live Map...: the Map view, the Map in Live.
+static void cmdLiveMap() {
+    cmdMapView();
+    map::cmdLiveMap();
+}
+
+// Spots & Hunting...: the Console view in the Chasing layout, its spots in front.
+static void cmdSpots() {
+    console::openChasing();
+    activationsspots::open();
+}
 
 static void cmdStartLogging() {
     if (console::openLogging()) map::showForLogging();
@@ -726,7 +758,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     adifhost::loadSettings();
     ADIFLoadLanguage();
     setItem(kCmdNewQso, "New QSO...", newqso::cmdNewQso);
-    setItem(kCmdSpots, "Spots & Hunting...", activationsspots::open);
+    setItem(kCmdSpots, "Spots & Hunting...", cmdSpots);
     setItem(kCmdStartActivation, "Start Activation...", startactivation::cmdStartActivation);
     setItem(kCmdStartLogging, "Start Logging", cmdStartLogging, false);
     setItem(kSepValidate, "", nullptr);
@@ -745,10 +777,10 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdReformatRecords, "Reformat: One Record per Line", editor::cmdReformatRecords);
     setItem(kCmdReformatFields, "Reformat: One Field per Line", editor::cmdReformatFields);
     setItem(kSepExplore, "", nullptr);
-    setItem(kCmdLogTable, "Log Table...", logtable::open);
+    setItem(kCmdLogTable, "Log Table...", cmdLogView);
     setItem(kCmdSummary, "Log Summary...", logtools::cmdSummary);
     setItem(kCmdWorkedBefore, "Worked Before...", logtools::cmdWorkedBefore);
-    setItem(kCmdMap, "Map & Explorer...", map::cmdMap);
+    setItem(kCmdMap, "Map & Explorer...", cmdMapView);
     setItem(kCmdTracker, "Activation Tracker...", logtools::cmdActivationTracker);
     setItem(kSepIntegrations, "", nullptr);
     setItem(kCmdUpload, "Uploads & Confirmations...", uploads::cmdUploadsAndConfirmations);
@@ -762,11 +794,16 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdNight, "Night Mode", cmdToggleNight, ADIFNightMode());
     setItem(kSepHelp, "", nullptr);
     setItem(kCmdAbout, "About ADIF Lint...", cmdAbout);
-    setItem(kCmdLiveMap, "Live Map...", map::cmdLiveMap);
+    setItem(kCmdLiveMap, "Live Map...", cmdLiveMap);
     setItem(kCmdStartContest, "Start Contest...", cmdStartContest);
     setItem(kCmdAwards, "Awards...", awards::cmdAwards);
     setItem(kCmdOpenLog, "Open Log...", cmdOpenLog);
     setItem(kCmdSaveLogAs, "Save Log As...", cmdSaveLogAs);
+    static_assert(kCmdActivationView - kCmdMapView + 1 == (int)adif::layout::kViews.size());
+    setItem(kCmdMapView, "Map", cmdMapView);
+    setItem(kCmdConsoleView, "Console", cmdConsoleView);
+    setItem(kCmdLogView, "Log", cmdLogView);
+    setItem(kCmdActivationView, "Activation", cmdActivationView);
 }
 
 extern "C" NPP_EXPORT const char *getName() { return kPluginName; }

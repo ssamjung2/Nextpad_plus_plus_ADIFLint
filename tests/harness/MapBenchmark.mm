@@ -1471,7 +1471,7 @@ void benchmark() {
         double openMade = NAN;
         if (!interactivemap::mapw) {
             opened = mach_absolute_time();
-            run("Map & Explorer...");  // its window made and shown at once (map::cmdMap)
+            openPanel(@"map");  // its window made and shown at once (map::cmdMap)
             openMade = ms(mach_absolute_time() - opened);
             interactivemap::mapw = windowIdentified(@"map.window");
             NSMutableArray *views = [NSMutableArray array];

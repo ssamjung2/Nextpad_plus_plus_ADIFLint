@@ -4,7 +4,8 @@ ADIF Lint checks and repairs amateur-radio logs in ADIF 3.1.8 ADI format in Next
 macOS, and adds logging, activations, spots, a map, uploads and confirmations around them. This guide
 describes every window and option; the [README](../README.md) covers installing.
 
-Every command is on the **Plugins → ADIF Lint** menu, grouped under **Logging & Operating**
+Every command is on the **Plugins → ADIF Lint** menu, grouped under **Views** (Map, Console, Log and Activation:
+[the views](#the-views) of ADIF Lint's window), **Logging & Operating**
 (Start Logging, Start Activation..., Start Contest..., and the **Console Layout Options** and **Panels** submenus),
 **Map & Spots** (Map & Explorer..., Live Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
 commands), **Validate & Repair** (Check Log..., Next Problem, Previous Problem, Fix Field Lengths), the submenus
@@ -37,9 +38,9 @@ sheet, a panel that slides down from the window you asked in, so only that windo
    **Fix Field Lengths** corrects the ADIF data lengths in one go.
 3. **Settings...** → **Station & Profiles** → **Your Station**: your callsign and grid square. The lookup, the map, the
    distances and Only DX all start from them ([Settings](#settings)).
-4. **Start Logging** opens the Operating Console; log a contact in the QSO panel and press Return
+4. **Start Logging** opens ADIF Lint's window in its **Console** view; log a contact in the QSO panel and press Return
    ([Log a contact](#log-a-contact)).
-5. **Map & Explorer...** shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
+5. The **Map** view (⌘1) shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
 6. **Uploads & Confirmations...** uploads your QSOs and downloads confirmations
    ([Uploading and confirmations](#uploading-and-confirmations)).
 
@@ -57,6 +58,7 @@ describe every window and option.
   [what is checked](#what-is-checked), [bytes or characters?](#bytes-or-characters)
 - [Logging with the QSO panel](#logging-with-the-qso-panel): [choosing the fields](#choosing-the-fields),
   [looking up the call](#looking-up-the-call), [contests and Field Day](#contests-and-field-day)
+- [The views](#the-views)
 - [The Operating Console](#the-operating-console): [the panels](#the-panels), [layouts](#layouts),
   [frames, tabs and regions](#frames-tabs-and-regions), [QSO Details](#qso-details),
   [the Static Map](#the-static-map), [Clocks](#clocks)
@@ -817,13 +819,36 @@ PSKReporter: reception reports of the stations you log by hand (your station as 
 receiver, marked as taken from your log) would need PSKReporter's author to welcome them,
 since its developer page is unclear about them; ADIF Lint doesn't send any.
 
+## The views
+
+ADIF Lint has one window for operating, in one of four views. Choose one at the left of its toolbar, in the ADIF Lint
+menu under **Views**, or with **⌘1** to **⌘4** while the window is in front (in the editor those keys are Nextpad++'s):
+
+| View | Key | What it shows |
+|---|---|---|
+| **Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
+| **Console** | ⌘2 | The [Operating Console](#the-operating-console): the panels you choose, in the layout you choose. |
+| **Log** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
+| **Activation** | ⌘4 | What an activation needs: the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots. |
+
+Map, Log and Activation keep their panels: nothing in them is closed or moved by a slip, and only Activation's frames
+can be sized, by dragging the lines between them (**Reset Panel Sizes** in Console Layout Options puts them back). The
+Console is the one you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Console's layout,
+the Map's place. A panel in a window of its own goes into the view that has it when you choose that view.
+
+The window opens filling the screen, beside the menu bar and the Dock; you can make it smaller while it is open, or full
+screen with its green button. Closing it closes the panels in it.
+
+To have a panel in a window of its own, on another display say, choose **Open in New Window** in its frame's **⋯** menu,
+or in the Map's **More** menu.
+
 ## The Operating Console
 
-The **Operating Console** is one window that holds the panels you operate with, each in a frame,
+The **Operating Console** is the Console view of ADIF Lint's window: it holds the panels you operate with, each in a frame,
 so nothing hides behind anything else. You choose which panels it holds and where; ADIF Lint keeps
 the arrangement for next time.
 
-Its toolbar has two parts. At the left, after the window's title, is the **layout menu**, named for the
+Its toolbar has two parts. At the left, after the views, is the **layout menu**, named for the
 layout in use (Logging, Chasing, Contest, one of your own…): click it for Console Layout Options, the same menu
 as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
 Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
@@ -841,19 +866,20 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   that can't be told yet).
 - **Start Activation...** opens the Activation view and then the Start Activation window: the QSO panel the
   whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
-  Static Map, then the activation's log, then the spots. Press Start to open the activation log
+  Static Map, then the activation's log, then the spots (they stay there: see [The views](#the-views)). Press Start to open the activation log
   with its station profile and fields ready (see
   [Station profiles and activations](#station-profiles-and-activations)).
 - **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
   [Contests and Field Day](#contests-and-field-day)).
+- **Spots & Hunting...** opens the Chasing layout: the Map over the spots, the QSO panel and Operating Aids beside them.
+- **Console**, under Views in the ADIF Lint menu, opens it as you left it.
 - An operating style chosen on the Map (Social, Chasing, Contest, Portable) changes only the map, in the
   console as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
-panel, and gives its call field the keyboard. The console opens filling the screen, beside the menu bar and the Dock;
-you can make it smaller while it is open, or full screen with its green button. Closing the console's window closes the
-panels in it; the status bar along its bottom shows the log, the last action and the UTC date and time.
+panel, and gives its call field the keyboard. The status bar along the window's bottom shows the log, the last action and
+the UTC date and time.
 
 ### The panels
 
@@ -1355,8 +1381,8 @@ macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting...** (or **Spots…** in the QSO panel) opens **Activations & Spots**, which lists the activators spotted now,
-with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
+**Spots & Hunting...** opens the Console in its Chasing layout, with **Activations & Spots** (**Spots…** in the QSO panel
+opens the panel alone), which lists the activators spotted now, with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
 Operating Console, and in the Panels menu. (The Map can also show spots, from Spothole, a
 DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at
 the top chooses where from:
@@ -1402,8 +1428,8 @@ the top chooses where from:
 
 ## Log Table, Summary and Worked Before
 
-**Log Table...** shows every record in a table with a filter box and a count of the records shown, and
-edits like a spreadsheet. It is an operating panel: a window of its own, or a frame of the Operating Console.
+**Log Table...** opens the **Log** view (⌘3), which shows every record in a table with a filter box and a count of the records shown, and
+edits like a spreadsheet. It is an operating panel too: a frame of the Operating Console, or a window of its own.
 Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
@@ -1487,7 +1513,7 @@ The Interactive Map is called "the Map" in this guide.
 
 ![The Interactive Map as a globe centred on your station: a pin at each contact, with a line to it, coloured by band](images/map-globe.png)
 
-**Map & Explorer...** draws the open log on a world map, offline, over
+**Map & Explorer...** opens the **Map** view (⌘1), which draws the open log on a world map, offline, over
 [Natural Earth](https://www.naturalearthdata.com)'s maps (public domain; 1:110m for the whole
 world, 1:50m zoomed in, and 1:10m from 12× down to city level): land, lakes, rivers (the
 largest at first, smaller ones as you zoom in), country borders, state and province lines
@@ -1571,11 +1597,10 @@ arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
 
-The window, from the top (the Map is a window like any other: it minimises to the Dock and
-goes full screen with the green button):
+The Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
 
-- **The toolbar**, in the window's title bar (the title is **Interactive Map**, the log under it), in the order
-  Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
+- **The toolbar**, in the window's title bar, after the view switcher (in its own window, after the title, **Interactive
+  Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
   **History**, **Live**, **DX Chase** or **POTA**; in the middle the operating styles (see
   [Operating styles](#operating-styles)); at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see

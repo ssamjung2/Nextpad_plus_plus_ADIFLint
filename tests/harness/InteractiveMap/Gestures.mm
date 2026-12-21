@@ -179,7 +179,7 @@ void segment(NSString *ident, NSInteger i) {
 #pragma mark - Gestures
 
 void gestures() {
-    run("Map & Explorer...");
+    openPanel(@"map");
     pump(0.2);
     if (!mapw || ![mapView respondsToSelector:NSSelectorFromString(@"gesturing")] || !pictureFrame()) {
         CHECK(false, "the Map's view has gestures (gesturing, its picture's frame)");
@@ -496,7 +496,7 @@ void gestures() {
         bool away = !gesturing() && identity() && marksMove().alphaValue == 1;
         pump(0.3);
         int awayDraws = count("layer.map");
-        run("Map & Explorer...");
+        openPanel(@"map");
         waitUntil([] { return mapw.visible; }, 5);
         settle();
         bool stillAway = !gesturing();  // no timer or step left to end it again
@@ -838,7 +838,7 @@ void gestures() {
         std::string turnClosed = said(@"turnStoresForTests"), reliefClosed = said(@"reliefDrawsForTests"),
                     layersClosed = said(@"pictureStoresForTests");
         reset();
-        run("Map & Explorer...");
+        openPanel(@"map");
         waitUntil([] { return mapw.visible; }, 5);
         settle();
         int drawnAgain = count("layer.map");

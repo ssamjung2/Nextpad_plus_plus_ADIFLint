@@ -40,6 +40,9 @@ adif::layout::View view();
 void showView(adif::layout::View view);
 /// Whether the open window is in a view that keeps `panel` (the Map, the Log, Activation): it can't be hidden there.
 bool keeps(const char *panel);
+/// The plugin's menu's commands for the views, in their order: the console ticks the one its open window is in, and gives each its key
+/// (Command-1 to Command-4) while its window is in front, where the key works, unless it has a shortcut of its own. Kept.
+void setViewItems(NSArray<NSMenuItem *> *items);
 /// The active document is another, or has another name: the window's title names it.
 void documentChanged();
 /// Start Logging: the Console view in the Logging layout (the Map over the log, New QSO beside them), as showView does; false when
@@ -47,6 +50,9 @@ void documentChanged();
 bool openLogging();
 /// Start Contest: the Console view in the Contest layout (New QSO over the log, the Map beside them), as openLogging does.
 bool openContest();
+/// Spots & Hunting: the Console view in the Chasing layout (the Map over the spots, New QSO and Operating Aids beside them), as showView
+/// does: New QSO's place waits when the document isn't a log.
+void openChasing();
 /// Console Layout Options, for the plugin's menu (the console's toolbar shows the same menu): the layouts, Save Layout As…, Delete
 /// Saved Layout…, Visible Panels, and the Resets. Made once.
 NSMenuItem *optionsMenuItem();

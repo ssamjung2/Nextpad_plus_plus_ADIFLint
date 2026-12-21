@@ -313,13 +313,13 @@ void spots() {
     CHECK(requests().empty(), "nothing is fetched before the Spots layer shows");
 
     // Live: the spots layer shows (its first time, with the spots' list and the countries worked, no squares);
-    // the three feeds start. The menu's Live Map... is the way in.
+    // the three feeds start.
     feedsStart = (long long)time(nullptr);
     feedsClockAt(0);  // the feeds first asked now, by their clock
     [mapw makeKeyAndOrderFront:nil];
     NSSegmentedControl *liveSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
-    run("Live Map...");
-    CHECK(liveSwitch.selectedSegment == 1, "Live Map... opens the Map in Live (%ld)", (long)liveSwitch.selectedSegment);
+    liveSwitch.selectedSegment = 1;
+    [liveSwitch sendAction:liveSwitch.action to:liveSwitch.target];
     CHECK(mapBox(@"show", @"spots").state == NSControlStateValueOn && mapBox(@"show", @"grid").state == NSControlStateValueOff &&
               mapBox(@"show", @"countries").state == NSControlStateValueOn && shown(@"map.group.spots") &&
               ((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind")).selectedSegment == 3,

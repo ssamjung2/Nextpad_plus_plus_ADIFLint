@@ -175,6 +175,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     BOOL _rebuilding;
     BOOL _loaded;
     BOOL _active, _batching, _closing, _sizing, _saveQueued;
+    BOOL _front;  // the window has the keyboard (key)
     std::string _builtShape;  // the tree the frames were built for
     NSView *_root;            // the frames' tree
     NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
@@ -185,6 +186,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
     ADIFConsoleToolbar *_toolbar;  // its window's (ConsoleToolbar.h)
+    NSArray<NSMenuItem *> *_viewItems;    // the plugin's menu's commands for the views (setViewItems:)
+    NSMutableSet<NSMenuItem *> *_keyed;  // those with a view's key now
     NSMapTable<ADIFConsoleFrame *, NSString *> *_told;  // what VoiceOver was last told each frame holds, and where (tellLayoutChanged)
     NSInteger _rebuilds, _layoutPosts;                   // for the tests: rebuilds run, and layout changes told
     NSArray<ADIFConsoleFrame *> *_layoutElements;        // the frames the last layout change named
@@ -576,7 +579,42 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     (bar ? _treeToFoot : _treeOverStatus).active = NO;  // before the other, never both
     (bar ? _treeOverStatus : _treeToFoot).active = YES;
     [self titleWindow];
+    [self followViewItems];
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFViewChangedNotification object:nil];
+}
+
+// The plugin's menu's commands for the views: the one the open window is in ticked, and each its view's key while the window is in
+// front (its keyEquivalent: takes the key; elsewhere the digits are Nextpad++'s, its tabs'), but one with a shortcut of its own.
+- (void)setViewItems:(NSArray<NSMenuItem *> *)items {
+    _viewItems = items;
+    _keyed = [NSMutableSet set];
+    [self followViewItems];
+}
+
+- (void)followViewItems {
+    const BOOL front = _active && _front;
+    [_viewItems enumerateObjectsUsingBlock:^(NSMenuItem *mi, NSUInteger i, BOOL *) {
+        mi.state = _active && i == (NSUInteger)_view ? NSControlStateValueOn : NSControlStateValueOff;
+        NSString *key = [NSString stringWithFormat:@"%lu", (unsigned long)i + 1];
+        if (front && !mi.keyEquivalent.length) {
+            mi.keyEquivalent = key;
+            mi.keyEquivalentModifierMask = NSEventModifierFlagCommand;
+            [_keyed addObject:mi];
+        } else if (!front && [_keyed containsObject:mi]) {
+            if ([mi.keyEquivalent isEqualToString:key] && mi.keyEquivalentModifierMask == NSEventModifierFlagCommand) mi.keyEquivalent = @"";
+            [_keyed removeObject:mi];
+        }
+    }];
+}
+
+- (void)windowDidBecomeKey:(NSNotification *)notification {
+    _front = YES;
+    [self followViewItems];
+}
+
+- (void)windowDidResignKey:(NSNotification *)notification {
+    _front = NO;
+    [self followViewItems];
 }
 
 // The window's toolbar: the one its view's panel gives it (the Map's controls, the view switcher first), once the panel is in the
@@ -640,10 +678,10 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 
 #pragma mark - Opening and closing
 
-// Start Logging and Start Contest: the Console view in its layout, and its own set-up (the shell and Tools/Contest.mm do the set-up).
-// The window opened in it, or put in it when it is open.
-- (BOOL)openProfile:(const std::string &)layoutId {
-    if (!_active) return [self openView:layout::View::Console layout:layoutId allowEmptyQso:NO];
+// Start Logging, Start Contest and Spots & Hunting: the Console view in its layout, and its own set-up (the shell and
+// Tools/Contest.mm do the set-up). The window opened in it, or put in it when it is open.
+- (BOOL)openProfile:(const std::string &)layoutId allowEmptyQso:(BOOL)allowEmptyQso {
+    if (!_active) return [self openView:layout::View::Console layout:layoutId allowEmptyQso:allowEmptyQso];
     [self applyPreset:layoutId];
     // New QSO has the keyboard, as when the layout opens the console with it first: one already in the console isn't opened again,
     // and its frame's rebuild took the keyboard from it, so it is asked again for the field it last asked for (its call field as it
@@ -743,6 +781,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     [self stopClock];
     _active = NO;
     [_host orderOut:nil];
+    [self followViewItems];
 }
 
 // Each panel's content back in its own window, not shown; those that were showing are told they closed.
@@ -1671,9 +1710,13 @@ bool keeps(const char *panel) { return [ADIFConsole.shared keeps:@(panel)]; }
 
 void documentChanged() { [ADIFConsole.shared titleWindow]; }
 
-bool openContest() { return [ADIFConsole.shared openProfile:"contest"]; }
+void setViewItems(NSArray<NSMenuItem *> *items) { [ADIFConsole.shared setViewItems:items]; }
 
-bool openLogging() { return [ADIFConsole.shared openProfile:"logging"]; }
+bool openLogging() { return [ADIFConsole.shared openProfile:"logging" allowEmptyQso:NO]; }
+
+bool openContest() { return [ADIFConsole.shared openProfile:"contest" allowEmptyQso:NO]; }
+
+void openChasing() { [ADIFConsole.shared openProfile:"chasing" allowEmptyQso:YES]; }
 
 NSMenuItem *optionsMenuItem() { return [ADIFConsole.shared optionsMenuItem]; }
 

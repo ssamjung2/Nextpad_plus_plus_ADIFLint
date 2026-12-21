@@ -1452,6 +1452,7 @@
   "Use File, Save As in Nextpad++ instead.": "代わりに Nextpad++ の「ファイル」、「名前を付けて保存」を使ってください。",
   "Validation, syntax highlighting, autocomplete and the Record Panel.": "チェック、構文の色分け、自動補完、レコードパネル。",
   "View": "表示",
+  "Views": "ビュー",
   "Violet": "紫",
   "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens": "DX が交信を終えてから呼ぶ。DX の周波数や受信している所でチューニングしない",
   "Waiting for MacLoggerDX's Radio Report: turn on its UDP Broadcast, and press Start in Sync Activity.": "MacLoggerDX の Radio Report を待っています: UDP Broadcast をオンにして、同期アクティビティで「開始」を押してください。",

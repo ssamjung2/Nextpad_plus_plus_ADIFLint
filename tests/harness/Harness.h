@@ -334,6 +334,9 @@ bool frameAction(NSWindow *w, NSString *action);
 /// A panel moved from its console frame into a window of its own (its frame's ⋯ ▸ Open in New Window), the console's layout as it
 /// was: false when it isn't in one after.
 bool openInNewWindow(NSWindow *w);
+/// A panel shown from the Panels menu, by its id, as a person would, unless it shows already: in its place in the one window when that
+/// is open and has one, else in its own window.
+void openPanel(NSString *panel);
 /// A panel shown from the Panels menu ("clocks", "contactmap"…) as a person would, unless it shows already; then its window, nil if it
 /// doesn't show.
 NSWindow *showPanel(NSString *panel, NSString *title);

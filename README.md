@@ -29,11 +29,13 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
   (offline country data, QRZ.com or HamQTH), warns of duplicates by POTA's park-to-park
   rule, and handles contests and Field Day. **QSO Details** says who you are working and why
   the contact is worth having.
+- **One window, four views.** **Map**, **Console**, **Log** and **Activation**, chosen at the left of its toolbar or with
+  ⌘1 to ⌘4: the Map, the panels you operate with, the Log Table, and an activation's.
 - **An Operating Console you arrange.** QSO, the Interactive Map, the Log Table, Activations & Spots,
   QSO Details, the Static Map, “Elmer” Operating Aids, Sync Activity, Clocks and the rest in one
   window: split any frame in two, put panels side by side or one above the other, tab them, or
-  drag them beside each other, with a button for each panel in its toolbar. Thirteen built-in
-  layouts to start from, each keeping your changes until you restore it, and your own saved
+  drag them beside each other, with a button for each panel in its toolbar. Three
+  layouts to start from (Logging, Chasing, Contest), each keeping your changes until you restore it, and your own saved
   under a name.
 - **Makes activations easy.** **Start Activation...** for POTA, WWFF or SOTA names the log the
   way the program asks, writes the activation's fields into every QSO, counts toward the
@@ -123,7 +125,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   card), **“Elmer” Operating Aids**, **Sync Activity**, **Clocks** (UTC, local time and any city's),
   **Spot Configuration** and **Your Station**. Split a frame's region in two, arrange frames side by
   side or one above the other, move one to an edge, tab panels, or drag a frame beside another.
-  Its toolbar has the layout menu and a button for each panel. Thirteen built-in layouts keep
+  Its toolbar has the layout menu and a button for each panel. Its three layouts (Logging, Chasing, Contest) keep
   your changes until **Restore Default Layout**, and **Save Layout As…** keeps your own
   (Console Layout Options).
 - **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style, as much
@@ -300,9 +302,9 @@ To uninstall, quit Nextpad++ and delete the `ADIFLint` folder.
    to read it.
 2. **Plugins → ADIF Lint → Check Log...** lists every problem and repairs what it can;
    **Fix Field Lengths** repairs the data lengths.
-3. **Start Logging** opens the Operating Console with the QSO panel. (The first time Nextpad++
+3. **Start Logging** opens ADIF Lint's window in the **Console** view, with the QSO panel. (The first time Nextpad++
    starts with ADIF Lint, Settings opens and asks for your callsign and grid.)
-4. **Map & Explorer...** shows the log on a world map; choose **Globe** in the projection
+4. The **Map** view (⌘1) shows the log on a world map; choose **Globe** in the projection
    pop-up in its sidebar and drag to turn it.
 5. To use an online service, add your account in **Settings...** → Accounts first.
 
@@ -321,16 +323,18 @@ submenus.
 
 | Command | Does |
 |---|---|
+| **Views** | |
+| Map / Console / Log / Activation | ADIF Lint's window in that view: the Interactive Map; the Operating Console in the layout you left it in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
 | **Logging & Operating** | |
-| Start Logging | Open the Operating Console in the Logging layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) over the Log Table (with New File… and Open File…), and QSO on the right |
-| Start Activation... | Opens the activation layout, then its setup panel for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
-| Start Contest... | Opens the Contest layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
+| Start Logging | Opens the Console view in the Logging layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) over the Log Table (with New File… and Open File…), and QSO on the right |
+| Start Activation... | Opens the Activation view, then its setup window for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
+| Start Contest... | Opens the Console view in the Contest layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
 | Console Layout Options | Choose the Operating Console's layout (Logging, Chasing, Contest and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
 | Panels | Show or hide each panel |
 | **Map & Spots** | |
-| Map & Explorer... | The interactive world map, with history, live spots, awards, filters, projections, overlays and export |
-| Live Map... | The Map showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
-| Spots & Hunting... | Activations & Spots, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
+| Map & Explorer... | The Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
+| Live Map... | The Map view, showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
+| Spots & Hunting... | The Console view in the Chasing layout, with Activations & Spots, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
 | Interactive Map *(submenu)* | Everything the Map's toolbar, its More menu and its keys do, each key beside its command, while the Map shows |
 | **Validate & Repair** | |
 | Check Log... | Every problem in one list, with its repair; repair the ticked ones in one step |
@@ -349,7 +353,7 @@ submenus.
 | Import... | From LoTW, QRZ.com Logbook or eQSL (your QSOs and confirmations), eQSL.info or DxQSO (your QSOs), a CSV file, or WSJT-X's log |
 | Export... | Activation logs for POTA, WWFF or SOTA, CSV, a Cabrillo contest log, or QSL labels (PDF) |
 | **Explore & Analyze** *(submenu)* | |
-| Log Table... | The log as a spreadsheet: sort, filter, edit, copy and paste, add and delete rows and columns |
+| Log Table... | The Log view: the log as a spreadsheet: sort, filter, edit, copy and paste, add and delete rows and columns |
 | Log Summary... | Counts by band, mode, day, entity and park; confirmations and uploads |
 | Worked Before... | Search a folder of logs for a call |
 | Activation Tracker... | Activations counted by each program's rule |

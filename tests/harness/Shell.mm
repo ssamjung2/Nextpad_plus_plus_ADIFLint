@@ -26,7 +26,8 @@ static NSInteger menuIndexWithIdentifier(NSString *identifier) {
 #pragma mark - The sections of the menu
 
 void sections() {
-    CHECK(pluginMenu.numberOfItems > 0 && menuIndexWithIdentifier(@"org.nextpad.adiflint.section.operating") == 0 &&
+    CHECK(pluginMenu.numberOfItems > 0 && menuIndexWithIdentifier(@"org.nextpad.adiflint.section.views") == 0 &&
+              menuIndexWithIdentifier(@"org.nextpad.adiflint.section.operating") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.views") &&
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.map") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.operating") &&
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.validate") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.map") &&
               menuIndexWithIdentifier(@"org.nextpad.adiflint.section.edit") > menuIndexWithIdentifier(@"org.nextpad.adiflint.section.validate") &&
@@ -84,7 +85,8 @@ void sections() {
         bool fourteen = false;
         if (@available(macOS 14.0, *)) fourteen = true;
         std::string seen[2], bad;
-        const std::pair<NSString *, NSString *> kPlugin[] = {{@"org.nextpad.adiflint.section.operating", @"Logging & Operating"},
+        const std::pair<NSString *, NSString *> kPlugin[] = {{@"org.nextpad.adiflint.section.views", @"Views"},
+                                                             {@"org.nextpad.adiflint.section.operating", @"Logging & Operating"},
                                                              {@"org.nextpad.adiflint.section.map", @"Map & Spots"},
                                                              {@"org.nextpad.adiflint.section.validate", @"Validate & Repair"},
                                                              {@"org.nextpad.adiflint.section.help", @"Help & About"}};
@@ -119,13 +121,17 @@ void sections() {
 #pragma mark - The Panels menu
 
 void panelsMenu() {
-    // Logging & Operating: the ways of logging, then one QSO; Map & Spots: the Map, Live, the spots.
+    // Views: the one window's; Logging & Operating: the ways of logging, then one QSO; Map & Spots: the Map, Live, the spots.
     auto between = [&](NSString *title, NSString *section, NSString *next) {
         NSInteger at = [pluginMenu indexOfItemWithTitle:title];
         return at > menuIndexWithIdentifier(section) && at < menuIndexWithIdentifier(next);
     };
-    NSString *operating = @"org.nextpad.adiflint.section.operating", *map = @"org.nextpad.adiflint.section.map",
+    NSString *views = @"org.nextpad.adiflint.section.views", *operating = @"org.nextpad.adiflint.section.operating", *map = @"org.nextpad.adiflint.section.map",
              *validate = @"org.nextpad.adiflint.section.validate";
+    CHECK([pluginMenu indexOfItemWithTitle:@"Map"] == 1 && [pluginMenu indexOfItemWithTitle:@"Console"] == 2 &&
+              [pluginMenu indexOfItemWithTitle:@"Log"] == 3 && [pluginMenu indexOfItemWithTitle:@"Activation"] == 4 &&
+              between(@"Activation", views, operating),
+          "Views, first in the menu: Map, Console, Log and Activation, in the switcher's order");
     CHECK(between(@"Start Logging", operating, map) && between(@"Start Activation...", operating, map) &&
               between(@"Start Contest...", operating, map) && between(@"Map & Explorer...", map, validate) &&
               between(@"Live Map...", map, validate) && between(@"Spots & Hunting...", map, validate),
@@ -181,7 +187,7 @@ void panelsMenu() {
        // reserved, and no menu item anywhere carries it. Settings is a window of its own (the welcome's); neither it nor the Map's
        // look is a card in the Map, which is opened here as that panel's item opened it.
         bool mapWas = windowIdentified(@"map.window").visible;
-        run("Map & Explorer...");
+        openPanel(@"map");
         pump(0.3);
         pump(0.3);
         NSString *const retired = @"org.nextpad.adiflint.panels.mapstyle";
