@@ -4,8 +4,8 @@
 // The Operating Console's checks: Start Logging's layout (the Map in Live, the Log Table and New QSO), its Map put back; a long note
 // wrapping; the Log Table's New File and Open File; the layouts (Console Layout Options' items) and the console's toolbar, each
 // layout at the window's least size with nothing cut off; frames dragged into tabs, their actions and regions, all kept by the
-// layout; Night Mode; Save Layout As; each panel's own view keeping none of the console's least sizes; Start Contest's layout. And,
-// in a mode of their own, layouts saved by a newer build (another version).
+// layout; Night Mode; Save Layout As; each panel's own view keeping none of the console's least sizes; Start Contest's layout, and
+// the console filling its screen as it opens again. And, in a mode of their own, layouts saved by a newer build (another version).
 //
 // Needs:    the Map open (InteractiveMap's opening); HRDLog.net On Air said in New QSO, as the Map's spots leave it (onAirShown()
 //           posts it when they haven't run).
@@ -879,6 +879,18 @@ void layouts() {
             pump(0.3);
         }
     }
+    // A size set while it is open stays (a layout chosen keeps it), and is the one kept for the window; it is left at that size.
+    auto near = [](NSRect a, NSRect b) {
+        return std::fabs(NSMinX(a) - NSMinX(b)) < 1 && std::fabs(NSMinY(a) - NSMinY(b)) < 1 && std::fabs(NSWidth(a) - NSWidth(b)) < 1 &&
+               std::fabs(NSHeight(a) - NSHeight(b)) < 1;
+    };
+    const NSRect smaller = NSInsetRect(host.screen.visibleFrame, 120, 90);
+    [host setFrame:smaller display:YES];
+    pump(0.2);
+    chooseLayout(0);
+    pump(0.3);
+    const bool sizeKept = near(host.frame, smaller);
+    NSString *keptFrame = [NSUserDefaults.standardUserDefaults stringForKey:@"NSWindow Frame ADIFLoggingLayout"];
     [host performClose:nil];
     pump(0.2);
     CHECK(!host.visible && !qwL.visible && !panelShown(mapw0) && !tw.visible,
@@ -914,6 +926,12 @@ void layouts() {
         CHECK(host.visible && consoleOf(mapw) == host && consoleOf(tw) == host && consoleOf(qwC) == host &&
                   !panelShown(windowTitled(@"QSO Details")) && contestW,
               "Start Contest: the console in the Contest layout (New QSO, the log, the Map), and the Contest window");
+        // Opened again, it fills its screen (the visible part, beside the menu bar and the Dock), not the size it was left at.
+        CHECK(sizeKept && keptFrame && host.screen && near(host.frame, host.screen.visibleFrame),
+              "the Operating Console fills its screen as it opens again: a size set while open kept until then (%d; kept as %s), then "
+              "%s for the screen's visible %s",
+              sizeKept, keptFrame.UTF8String ?: "nothing", NSStringFromRect(host.frame).UTF8String,
+              NSStringFromRect(host.screen.visibleFrame).UTF8String);
         [contestW performClose:nil];
         [host performClose:nil];
         pump(0.3);

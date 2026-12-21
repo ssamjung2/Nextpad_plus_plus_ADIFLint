@@ -5,7 +5,7 @@
 // style's). Each panel's content is a view controller in its panel host (PanelHost.h); while the console is open it adopts the
 // content of each panel its layout holds, shows its view in a frame, and gives it back to the panel's own window as it leaves.
 //
-// Hosting:     its own window (console.window), its frame kept under the autosave name ADIFLoggingLayout (never renamed).
+// Hosting:     its own window (console.window), filling its screen as it opens; its frame kept under ADIFLoggingLayout (never renamed).
 // Settings:    consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted, consoleStyleLayout<Style>, stylesArrangePanels;
 //              an earlier version's layoutPreset, layoutItemsV3, mapSidebar, mapList and mapSelected read once (stored keys: never renamed).
 // Identifiers: console.window, console.status, console.clock; Save Layout As's layouts.name, layouts.save and layouts.cancel;

@@ -225,8 +225,9 @@ Arrangement (version 1)
   migrate, so it is unit-tested without AppKit, like `adif_styles`.
 - The plugin restores it itself, from one setting. `NSWindowRestoration` may not suit a plugin the
   host loads after launch, and frame autosaves write into the host's own defaults (the researcher's
-  inference, to test in Nextpad++). Only the console's own window has an autosave name; every other window's frame is in
-  `ADIFLint.ini` (S1). Like Qt's `restoreState`, a version it doesn't know restores
+  inference, to test in Nextpad++). Only the console's own window has an autosave name, which keeps the screen it was
+  on: it fills that screen's visible part each time it opens (`fillScreen`; decided 2026-12-20, after a hand trial
+  found it reopening short of the screen). Every other window's frame is in `ADIFLint.ini` (S1). Like Qt's `restoreState`, a version it doesn't know restores
   nothing and the defaults show instead.
 - **Presets are named arrangements**: 13 built-in layouts (nine legacy, four for the styles) are C++
   tables in `adif_layout.cpp`, shaped as data (serializable and tested). People can **Save Layout

@@ -393,7 +393,7 @@ void (^gSetListSuppressed)(bool on);
     theme::host(_host);  // the console themes its frames, once
     __weak ADIFConsole *me = self;
     _host.keyEquivalent = ^BOOL(NSEvent *e) { return [me keyEquivalent:e]; };
-    if (![_host setFrameUsingName:@"ADIFLoggingLayout"]) [_host setFrame:(_host.screen ?: NSScreen.mainScreen).visibleFrame display:NO];
+    [_host setFrameUsingName:@"ADIFLoggingLayout"];  // on the screen it was last on, which it fills as it opens (fillScreen)
     [_host setFrameAutosaveName:@"ADIFLoggingLayout"];
 
     NSView *root = _host.contentView;
@@ -440,6 +440,13 @@ void (^gSetListSuppressed)(bool on);
         [_statusClock.trailingAnchor constraintEqualToAnchor:status.trailingAnchor constant:-theme::kMargin],
         [_statusClock.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
     ]];
+}
+
+// As it opens, the window fills the screen it was last on (its visible part, beside the menu bar and the Dock), whatever size it was
+// left at; a size set while it is open stays until it closes, and full screen stays as it is.
+- (void)fillScreen {
+    if (_host.styleMask & NSWindowStyleMaskFullScreen) return;
+    if (NSScreen *screen = _host.screen ?: NSScreen.mainScreen) [_host setFrame:screen.visibleFrame display:NO];
 }
 
 - (BOOL)keyEquivalent:(NSEvent *)event {
@@ -522,6 +529,7 @@ void (^gSetListSuppressed)(bool on);
     }
     [self saveSettings];
     [self startClock];
+    [self fillScreen];
     [_host makeKeyAndOrderFront:nil];
     for (const std::string &id : inOrder())
         if (id != layout::kNewQso && layout::inConsole(_layout, id)) openPanel(ADIFString(id));

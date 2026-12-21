@@ -852,8 +852,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
-panel, and gives its call field the keyboard. Closing the console's window closes the panels in it; the status bar
-along its bottom shows the log, the last action and the UTC date and time.
+panel, and gives its call field the keyboard. The console opens filling the screen, beside the menu bar and the Dock;
+you can make it smaller while it is open, or full screen with its green button. Closing the console's window closes the
+panels in it; the status bar along its bottom shows the log, the last action and the UTC date and time.
 
 ### The panels
 
