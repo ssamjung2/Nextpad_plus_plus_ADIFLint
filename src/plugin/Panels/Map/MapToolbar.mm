@@ -528,6 +528,16 @@ void capRowSoon() {
     dispatch_async(dispatch_get_main_queue(), ^{ capRow(); });
 }
 
+// The row's views taken out, each shown: NSStackView hides a view the row let go of (fitRow), and out of the row it would stay
+// hidden, a blank item in the window's toolbar.
+void takeOutViews(NSStackView *bar) {
+    for (NSView *v in bar.views.copy) {
+        bool letGo = [bar visibilityPriorityForView:v] == NSStackViewVisibilityPriorityNotVisible;
+        [bar removeView:v];
+        if (letGo) v.hidden = NO;
+    }
+}
+
 // The frame's row: the toolbar's items in the toolbar's order (the person's arrangement, or the default). Up to the first flexible
 // space at the leading edge; the styles in the middle, with what sits between the flexible spaces either side of them; after that,
 // the trailing edge; a space a wider gap. Filters (n) after the styles (in the middle without them); the row's More where the
@@ -535,7 +545,7 @@ void capRowSoon() {
 void fillRow() {
     NSStackView *bar = toolbar.bar;
     if (!rowOwn) rowOwn = [NSMapTable weakToStrongObjectsMapTable];
-    for (NSView *v in bar.views.copy) [bar removeView:v];
+    takeOutViews(bar);
     [rowOwn removeAllObjects];
     NSView *last = nil;
     auto add = [&](NSView *v, NSStackViewGravity g, NSStackViewVisibilityPriority own) {
@@ -600,7 +610,7 @@ void showRow() {
 }
 
 void emptyRow() {
-    for (NSView *v in toolbar.bar.views.copy) [toolbar.bar removeView:v];
+    takeOutViews(toolbar.bar);
     [rowOwn removeAllObjects];
     for (id token in (NSArray *)clipWatch) [NSNotificationCenter.defaultCenter removeObserver:token];
     clipWatch = nil;

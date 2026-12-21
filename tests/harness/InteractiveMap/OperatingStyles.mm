@@ -826,10 +826,30 @@ void toolbarPanels() {
     pump(0.4);
     NSMutableArray<NSString *> *rowAfter = rowIds();
     doneWithSettings();
+    // The row narrowed until it lets the styles go, then the Map in its own window: every item of its toolbar in sight.
+    NSStackView *narrow = (NSStackView *)viewWithIdentifier(panelView(mapw), @"map.frame.bar");
+    auto stylesGone = [&] {
+        for (NSView *v in narrow.detachedViews)
+            if ([styleBar isDescendantOf:v]) return true;
+        return false;
+    };
+    bool gone = false;
+    for (int i = 0; i < 16 && console && !(gone = stylesGone()); ++i) {
+        NSRect f = console.frame;
+        [console setFrame:NSMakeRect(NSMinX(f), NSMinY(f), NSWidth(f) - 60, NSHeight(f)) display:YES];
+        [console.contentView layoutSubtreeIfNeeded];
+        pump(0.3);
+    }
     [console performClose:nil];
     pump(0.3);
     run("Map & Explorer...");
     pump(0.5);
+    std::string blank;
+    for (NSToolbarItem *item in mapw.toolbar.items)
+        if (item.view.hiddenOrHasHiddenAncestor) blank += std::string(" ") + item.itemIdentifier.UTF8String;
+    CHECK(gone && blank.empty() && styleBar.window == mapw && !styleBar.hiddenOrHasHiddenAncestor,
+          "the row in a frame too narrow for the styles (let go: %d), then the Map in its own window: its toolbar's items all in sight "
+          "(hidden:%s)", gone, blank.empty() ? " none" : blank.c_str());
     NSArray<NSString *> *back = toolbarIds(mapw.toolbar.items), *keptAfter = keptIds();
     CHECK(reset && [rowAfter isEqualToArray:asRow(want)] && [back isEqualToArray:want] && mapControl(@"map.bell").window == mapw &&
               (!keptAfter || [keptAfter isEqualToArray:want]),
