@@ -53,6 +53,8 @@
 @property(nonatomic, copy) void (^onMoveBeside)(int from, int to, int side);
 /// The split it is in: 0 none (the whole console), 1 side by side, 2 one above the other.
 @property(nonatomic) int split;
+/// Its actions menu: its front panel in a window of its own (Open in New Window).
+@property(nonatomic, copy) void (^onOpenWindow)(int index);
 /// Its front panel closed.
 @property(nonatomic, copy) void (^onClose)(int index);
 /// Shows `panels` (its menu for one, a tab each for more), `front` in front, beside it what its window's `title` adds to its name, and

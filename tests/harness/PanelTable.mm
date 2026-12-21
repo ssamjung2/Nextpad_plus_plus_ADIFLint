@@ -937,6 +937,7 @@ int frameTextsUnlike(NSDictionary *table, const std::map<std::string, std::strin
             {"frame.actions.splitdown", tr(@"Split Down")}, {"frame.actions.split", withPanel(@"Move {panel} to Its Own Frame", front)},
             {"frame.actions.sidebyside", tr(@"Side by Side")}, {"frame.actions.oneabove", tr(@"One Above the Other")},
             {"frame.actions.move", tr(@"Move Frame")}, {"frame.actions.settings", withPanel(@"{panel} Settings…", front)},
+            {"frame.actions.newwindow", tr(@"Open in New Window")},
             {"frame.actions.close", withPanel(@"Close {panel}", front)}};
         [h.actions.menu.delegate menuNeedsUpdate:h.actions.menu];
         for (NSMenu *menu : {h.actions.menu, headerMenu(headerGap(frame), false)})
@@ -2035,8 +2036,10 @@ void commands() {
         [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
         agreeAfter("Save Layout As...");
     }
-    option(@"All-in-One");
-    agreeAfter("Console Layout Options: the layout All-in-One");
+    option(@"Contest");
+    agreeAfter("Console Layout Options: the layout Contest");
+    openInNewWindow(windowTitled(@"Log Table"));
+    agreeAfter("the Log Table's frame's Open in New Window");
     option(@"org.nextpad.adiflint.layouts.mine.Panel Table");
     agreeAfter("Console Layout Options: a layout of yours");
     for (NSMenuItem *mi in optionsMenu().itemArray)
@@ -2197,7 +2200,7 @@ void commands() {
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
 // and fails on its FAIL line): every panel's window made (each shown from the Panels menu and hidden again, by its id), the console
-// opened by Start Logging and put in the Social layout (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames),
+// opened by Start Logging and put in the Chasing layout (the Map, the spots, New QSO and “Elmer” Operating Aids in frames),
 // then commands()' last check, once.
 void titles() {
     for (const auto &[id, mi] : entries())
@@ -2206,25 +2209,25 @@ void titles() {
     settle();
     runItemShown("Start Logging");
     settle();
-    NSMenuItem *social = nil;  // its item in Console Layout Options, by its place among the built-in layouts (its title is translated)
+    NSMenuItem *chasing = nil;  // its item in Console Layout Options, by its identifier (its title is translated)
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
-            if (mi.action == NSSelectorFromString(@"presetChosen:") && adif::layout::presets()[(size_t)mi.tag].id == "social") social = mi;
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.preset.chasing"]) chasing = mi;
             if (mi.submenu) seek(mi.submenu);
         }
     };
     seek(NSApp.mainMenu);
-    if (social) [social.menu performActionForItemAtIndex:[social.menu indexOfItem:social]];
+    if (chasing) [chasing.menu performActionForItemAtIndex:[chasing.menu indexOfItem:chasing]];
     settle();
     waitUntil([] { return !frames().empty(); }, 3);
     TitlesSeen seen;
-    noteTitles("in the Social layout", seen);
+    noteTitles("in the Chasing layout", seen);
     std::string buttons, consoleButtons, unnamed = unseenTitles(seen, buttons, consoleButtons);
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-    CHECK(social && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
+    CHECK(chasing && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
           "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
-          "%s, and their tooltips), in the Social layout (%zu entries, %zu frames; %d said another%s%s)",
+          "%s, and their tooltips), in the Chasing layout (%zu entries, %zu frames; %d said another%s%s)",
           language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(),
           unnamed.c_str());
 }

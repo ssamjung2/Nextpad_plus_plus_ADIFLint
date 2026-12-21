@@ -145,6 +145,22 @@
     "ko": "Age##person"
    }
   },
+  "All-in-One": {
+   "translations": {
+    "de": "Alles in einem",
+    "es": "Todo en uno",
+    "fr": "Tout-en-un",
+    "ja": "すべてを表示",
+    "ko": "모두 보기"
+   },
+   "after": {
+    "de": "QSO, log and spots with map and details below",
+    "es": "QSO, log and spots with map and details below",
+    "fr": "QSO, log and spots with map and details below",
+    "ja": "QSO, log and spots with map and details below",
+    "ko": "QSO, log and spots with map and details below"
+   }
+  },
   "Applications...": {
    "translations": {
     "de": "Anwendungen...",
@@ -447,6 +463,22 @@
     "fr": "Crosshairs",
     "ja": "Crosshairs",
     "ko": "Crosshairs"
+   }
+  },
+  "DX Chasing": {
+   "translations": {
+    "de": "DX-Jagd",
+    "es": "Caza DX",
+    "fr": "Chasse DX",
+    "ja": "DX ハンティング",
+    "ko": "DX 추적"
+   },
+   "after": {
+    "de": "Social: the Map, with New QSO, “Elmer” Operating Aids and QSO Details beside it",
+    "es": "Social: the Map, with New QSO, “Elmer” Operating Aids and QSO Details beside it",
+    "fr": "Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
+    "ja": "Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
+    "ko": "Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them"
    }
   },
   "DX cluster: connected to {node}, logging in...": {
@@ -1585,6 +1617,22 @@
     "ko": "LoTW (last upload)"
    }
   },
+  "Log and QSO across the top, operating panels below": {
+   "translations": {
+    "de": "Log und QSO oben, Betriebsbereiche darunter",
+    "es": "Registro y QSO arriba, paneles de operación debajo",
+    "fr": "Journal et QSO en haut, panneaux de trafic en dessous",
+    "ja": "上にログと QSO、下に運用パネル",
+    "ko": "위에 로그와 QSO, 아래에 운용 패널"
+   },
+   "after": {
+    "de": "Split Console",
+    "es": "Split Console",
+    "fr": "Split Console",
+    "ja": "Split Console",
+    "ko": "Split Console"
+   }
+  },
   "Looking up %zu calls, %zu at a time...": {
    "translations": {
     "de": "%zu Rufzeichen werden nachgeschlagen, %zu auf einmal...",
@@ -1615,6 +1663,22 @@
     "fr": "Lookups",
     "ja": "Lookups",
     "ko": "Lookups"
+   }
+  },
+  "Map + Log": {
+   "translations": {
+    "de": "Karte + Log",
+    "es": "Mapa + registro",
+    "fr": "Carte + journal",
+    "ja": "マップ + ログ",
+    "ko": "지도 + 로그"
+   },
+   "after": {
+    "de": "POTA Activation",
+    "es": "POTA Activation",
+    "fr": "POTA Activation",
+    "ja": "POTA Activation",
+    "ko": "POTA Activation"
    }
   },
   "Map Detail": {
@@ -1663,6 +1727,38 @@
     "fr": "Map Display",
     "ja": "Map Display",
     "ko": "Map Display"
+   }
+  },
+  "Map Focus": {
+   "translations": {
+    "de": "Karte im Fokus",
+    "es": "Mapa en primer plano",
+    "fr": "Carte en priorité",
+    "ja": "マップ中心",
+    "ko": "지도 중심"
+   },
+   "after": {
+    "de": "Map and details on the right",
+    "es": "Map and details on the right",
+    "fr": "Map and details on the right",
+    "ja": "Map and details on the right",
+    "ko": "Map and details on the right"
+   }
+  },
+  "Map and details on the right": {
+   "translations": {
+    "de": "Karte und Details rechts",
+    "es": "Mapa y detalles a la derecha",
+    "fr": "Carte et détails à droite",
+    "ja": "右にマップと詳細",
+    "ko": "오른쪽에 지도와 세부 정보"
+   },
+   "after": {
+    "de": "Stacked Console",
+    "es": "Stacked Console",
+    "fr": "Stacked Console",
+    "ja": "Stacked Console",
+    "ko": "Stacked Console"
    }
   },
   "Map detail puts streets, buildings and place names on the Map when you zoom in. Download the regions you log from or activate: each is kept on this Mac, so the Map draws it fast and without a network connection. Choose a level of detail; more detail means a bigger download.": {
@@ -2065,6 +2161,22 @@
     "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
    }
   },
+  "Operating Layouts": {
+   "translations": {
+    "de": "Betriebslayouts",
+    "es": "Diseños de operación",
+    "fr": "Dispositions d'exploitation",
+    "ja": "運用レイアウト",
+    "ko": "운용 레이아웃"
+   },
+   "after": {
+    "de": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots",
+    "es": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots",
+    "fr": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots",
+    "ja": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots",
+    "ko": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots"
+   }
+  },
   "Operating Map": {
    "translations": {
     "de": "Funkbetriebskarte",
@@ -2289,6 +2401,22 @@
     "ko": "POTA activators: a park you've hunted"
    }
   },
+  "Portable: New QSO over “Elmer” Operating Aids, with the Map over the log beside them": {
+   "translations": {
+    "de": "Portabel: Neues QSO über den „Elmer“-Betriebshilfen, daneben die Karte über dem Log",
+    "es": "Portátil: Nuevo QSO sobre las Ayudas de operación «Elmer», con el mapa sobre el registro al lado",
+    "fr": "Portable : Nouveau QSO au-dessus des Aides au trafic « Elmer », avec la carte au-dessus du journal à côté",
+    "ja": "移動運用: 「Elmer」運用サポートの上に新規 QSO、その横にログの上のマップ",
+    "ko": "이동 운용: “Elmer” 운용 도움 위에 새 QSO, 그 옆에 로그 위의 지도"
+   },
+   "after": {
+    "de": "POTA activators: a park you've hunted",
+    "es": "POTA activators: a park you've hunted",
+    "fr": "POTA activators: a park you've hunted",
+    "ja": "POTA activators: a park you've hunted",
+    "ko": "POTA activators: a park you've hunted"
+   }
+  },
   "Profiles...": {
    "translations": {
     "de": "Profile...",
@@ -2303,6 +2431,86 @@
     "fr": "Profile {n}",
     "ja": "Profile {n}",
     "ko": "Profile {n}"
+   }
+  },
+  "QSO + Spots": {
+   "translations": {
+    "de": "QSO + Spots",
+    "es": "QSO + spots",
+    "fr": "QSO + spots",
+    "ja": "QSO + スポット",
+    "ko": "QSO + 스팟"
+   },
+   "after": {
+    "de": "QSO, spots and details",
+    "es": "QSO, spots and details",
+    "fr": "QSO, spots and details",
+    "ja": "QSO, spots and details",
+    "ko": "QSO, spots and details"
+   }
+  },
+  "QSO and log only": {
+   "translations": {
+    "de": "Nur QSO und Log",
+    "es": "Solo QSO y registro",
+    "fr": "QSO et journal seulement",
+    "ja": "QSO とログのみ",
+    "ko": "QSO와 로그만"
+   },
+   "after": {
+    "de": "Spot Hunting",
+    "es": "Spot Hunting",
+    "fr": "Spot Hunting",
+    "ja": "Spot Hunting",
+    "ko": "Spot Hunting"
+   }
+  },
+  "QSO on the left, operating panels on the right": {
+   "translations": {
+    "de": "QSO links, Betriebsbereiche rechts",
+    "es": "QSO a la izquierda, paneles de operación a la derecha",
+    "fr": "QSO à gauche, panneaux de trafic à droite",
+    "ja": "左に QSO、右に運用パネル",
+    "ko": "왼쪽에 QSO, 오른쪽에 운용 패널"
+   },
+   "after": {
+    "de": "All-in-One",
+    "es": "All-in-One",
+    "fr": "All-in-One",
+    "ja": "All-in-One",
+    "ko": "All-in-One"
+   }
+  },
+  "QSO, log and spots with map and details below": {
+   "translations": {
+    "de": "QSO, Log und Spots, darunter Karte und Details",
+    "es": "QSO, registro y spots, con mapa y detalles debajo",
+    "fr": "QSO, journal et spots, avec carte et détails en dessous",
+    "ja": "QSO・ログ・スポット、その下にマップと詳細",
+    "ko": "QSO·로그·스팟, 아래에 지도와 세부 정보"
+   },
+   "after": {
+    "de": "Hide {panel}",
+    "es": "Hide {panel}",
+    "fr": "Hide {panel}",
+    "ja": "Hide {panel}",
+    "ko": "Hide {panel}"
+   }
+  },
+  "QSO, spots and details": {
+   "translations": {
+    "de": "QSO, Spots und Details",
+    "es": "QSO, spots y detalles",
+    "fr": "QSO, spots et détails",
+    "ja": "QSO・スポット・詳細",
+    "ko": "QSO·스팟·세부 정보"
+   },
+   "after": {
+    "de": "Logging",
+    "es": "Logging",
+    "fr": "Logging",
+    "ja": "Logging",
+    "ko": "Logging"
    }
   },
   "QTH:": {
@@ -2929,6 +3137,22 @@
     "ko": "Show who hears"
    }
   },
+  "Social: the Map, with New QSO, “Elmer” Operating Aids and QSO Details beside it": {
+   "translations": {
+    "de": "Gespräch: die Karte, daneben Neues QSO, „Elmer“-Betriebshilfen und QSO-Details",
+    "es": "Social: el mapa, con Nuevo QSO, Ayudas de operación «Elmer» y Detalles del QSO al lado",
+    "fr": "Convivial : la carte, avec Nouveau QSO, Aides au trafic « Elmer » et Détails du QSO à côté",
+    "ja": "交流: マップと、その横に新規 QSO、「Elmer」運用サポート、QSO の詳細",
+    "ko": "교류: 지도와 그 옆에 새 QSO, “Elmer” 운용 도움, QSO 세부 정보"
+   },
+   "after": {
+    "de": "Show who hears",
+    "es": "Show who hears",
+    "fr": "Show who hears",
+    "ja": "Show who hears",
+    "ko": "Show who hears"
+   }
+  },
   "Sources and Filters...": {
    "translations": {
     "de": "Quellen und Filter...",
@@ -2943,6 +3167,54 @@
     "fr": "Source",
     "ja": "Source",
     "ko": "Source"
+   }
+  },
+  "Split Console": {
+   "translations": {
+    "de": "Geteilte Konsole",
+    "es": "Consola dividida",
+    "fr": "Console partagée",
+    "ja": "左右分割コンソール",
+    "ko": "분할 콘솔"
+   },
+   "after": {
+    "de": "QSO on the left, operating panels on the right",
+    "es": "QSO on the left, operating panels on the right",
+    "fr": "QSO on the left, operating panels on the right",
+    "ja": "QSO on the left, operating panels on the right",
+    "ko": "QSO on the left, operating panels on the right"
+   }
+  },
+  "Spot Hunting": {
+   "translations": {
+    "de": "Spots suchen",
+    "es": "Búsqueda de spots",
+    "fr": "Chasse aux spots",
+    "ja": "スポット検索",
+    "ko": "스팟 탐색"
+   },
+   "after": {
+    "de": "Spots on the left, QSO and log on the right",
+    "es": "Spots on the left, QSO and log on the right",
+    "fr": "Spots on the left, QSO and log on the right",
+    "ja": "Spots on the left, QSO and log on the right",
+    "ko": "Spots on the left, QSO and log on the right"
+   }
+  },
+  "Spots on the left, QSO and log on the right": {
+   "translations": {
+    "de": "Spots links, QSO und Log rechts",
+    "es": "Spots a la izquierda, QSO y registro a la derecha",
+    "fr": "Spots à gauche, QSO et journal à droite",
+    "ja": "左にスポット、右に QSO とログ",
+    "ko": "왼쪽에 스팟, 오른쪽에 QSO와 로그"
+   },
+   "after": {
+    "de": "Map Focus",
+    "es": "Map Focus",
+    "fr": "Map Focus",
+    "ja": "Map Focus",
+    "ko": "Map Focus"
    }
   },
   "Spots...": {
@@ -2975,6 +3247,22 @@
     "fr": "Spotter",
     "ja": "Spotter",
     "ko": "Spotter"
+   }
+  },
+  "Stacked Console": {
+   "translations": {
+    "de": "Gestapelte Konsole",
+    "es": "Consola apilada",
+    "fr": "Console empilée",
+    "ja": "上下分割コンソール",
+    "ko": "상하 콘솔"
+   },
+   "after": {
+    "de": "Log and QSO across the top, operating panels below",
+    "es": "Log and QSO across the top, operating panels below",
+    "fr": "Log and QSO across the top, operating panels below",
+    "ja": "Log and QSO across the top, operating panels below",
+    "ko": "Log and QSO across the top, operating panels below"
    }
   },
   "Standard (two)": {

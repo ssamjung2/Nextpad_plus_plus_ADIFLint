@@ -267,9 +267,9 @@ bool readNode(const json::Value &v, Node *out, int depth, std::string *why) {
     return true;
 }
 
-// MARK: - The standard layouts
+// MARK: - The layouts of the layoutPreset setting
 
-// The standard layouts: trees of five places ("0" to "4"), and what each place shows to begin with (an item number, as
+// Its nine layouts, in the setting's order: trees of five places ("0" to "4"), and what each place shows to begin with (an item number, as
 // earlier versions' layoutItemsV3 keeps it: 0 none, 1 Map, 2 Log Table, 3 New QSO, 4 Spots, 5 Static Map, 6 QSO Details).
 struct LegacyPreset {
     const char *id, *name, *description;
@@ -280,23 +280,23 @@ Node P(int place, double share = 0) { return stack({std::to_string(place)}, shar
 
 const std::vector<LegacyPreset> &legacyPresets() {
     static const std::vector<LegacyPreset> all = {
-        {"qso-log-spots", N_("All-in-One"), N_("QSO, log and spots with map and details below"),
+        {"qso-log-spots", "", "",
          row({column({P(0), P(1)}), column({P(2), row({P(3), P(4)})})}),
          {3, 2, 4, 5, 6}},
-        {"qso-left", N_("Split Console"), N_("QSO on the left, operating panels on the right"),
+        {"qso-left", "", "",
          row({P(0), column({P(1), row({P(2), P(3), P(4)})})}), {3, 2, 4, 5, 6}},
-        {"log-qso-top", N_("Stacked Console"), N_("Log and QSO across the top, operating panels below"),
+        {"log-qso-top", "", "",
          column({row({P(0), P(1)}), row({P(2), P(3), P(4)})}),
          {2, 3, 4, 5, 6}},
-        {"map-details-right", N_("Map Focus"), N_("Map and details on the right"),
+        {"map-details-right", "", "",
          row({column({P(0), P(1)}), column({P(2), row({P(3), P(4)})})}), {3, 2, 4, 5, 6}},
-        {"spots-left", N_("Spot Hunting"), N_("Spots on the left, QSO and log on the right"),
+        {"spots-left", "", "",
          row({P(0), column({P(1), row({P(2), P(3), P(4)})})}), {4, 3, 2, 5, 6}},
-        {"qso-log", N_("Logging"), N_("QSO and log only"), row({P(0), P(1), P(2), P(3), P(4)}), {3, 2, 0, 0, 0}},
-        {"qso-spots-details", N_("QSO + Spots"), N_("QSO, spots and details"), row({P(0), P(1), P(2), P(3), P(4)}), {3, 4, 6, 0, 0}},
+        {"qso-log", "", "", row({P(0), P(1), P(2), P(3), P(4)}), {3, 2, 0, 0, 0}},
+        {"qso-spots-details", "", "", row({P(0), P(1), P(2), P(3), P(4)}), {3, 4, 6, 0, 0}},
         {"activation", N_("POTA Activation"), N_("Activation: QSO on the left, details, log and spots on the right"),
          row({P(0, 0.34), column({row({P(1, 0.6), P(2, 0.4)}, 0.29), P(3, 0.27), P(4, 0.44)}, 0.66)}), {3, 6, 5, 2, 4}},
-        {"logging", N_("Map + Log"), N_("Map over the log, QSO on the right"), row({column({P(0), P(1)}), P(2)}), {1, 2, 3, 0, 0}},
+        {"logging", N_("Logging"), N_("Map over the log, QSO on the right"), row({column({P(0), P(1)}), P(2)}), {1, 2, 3, 0, 0}},
     };
     return all;
 }
@@ -958,19 +958,18 @@ const std::vector<Preset> &presets() {
     static const std::vector<Preset> all = [] {
         std::vector<Preset> out;
         for (const LegacyPreset &l : legacyPresets()) out.push_back({l.id, l.name, l.description, fill(l.tree, l.items)});
-        // The operating styles' layouts (docs/OPERATING_STYLES_PLAN.md), by the styles' ids.
         auto add = [&](const char *id, const char *name, const char *description, Node console) {
             Arrangement a;
             a.console = std::move(console);
             out.push_back({id, name, description, tidy(a)});
         };
-        add("social", N_("Social"), N_("Social: the Map, with New QSO, “Elmer” Operating Aids and QSO Details beside it"),
+        add("social", "", "",
             row({stack({kMap}, 0.6), column({stack({kNewQso}, 0.5), stack({kAids}, 0.2), stack({kQsoDetails}, 0.3)}, 0.4)}));
-        add("chasing", N_("DX Chasing"), N_("Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them"),
+        add("chasing", N_("Chasing"), N_("Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them"),
             row({column({stack({kMap}, 0.62), stack({kSpots}, 0.38)}, 0.64), column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36)}));
         add("contest", N_("Contest"), N_("Contest: New QSO over the log, the Map beside them"),
             row({column({stack({kNewQso}, 0.55), stack({kLogTable}, 0.45)}, 0.4), stack({kMap}, 0.6)}));
-        add("portable", N_("Portable"), N_("Portable: New QSO over “Elmer” Operating Aids, with the Map over the log beside them"),
+        add("portable", "", "",
             row({column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36), column({stack({kMap}, 0.6), stack({kLogTable}, 0.4)}, 0.64)}));
         return out;
     }();
@@ -983,10 +982,20 @@ const Preset *preset(std::string_view id) {
     return nullptr;
 }
 
-size_t standardCount() { return legacyPresets().size(); }
+const std::vector<const Preset *> &offered() {
+    static const std::vector<const Preset *> all = {preset("logging"), preset("chasing"), preset("contest")};
+    return all;
+}
+
+std::string successor(std::string_view id) {
+    if (!preset(id)) return {};
+    for (std::string_view same : {"logging", "chasing", "contest", "activation"})
+        if (id == same) return std::string(id);
+    return id == "spots-left" || id == "qso-spots-details" ? "chasing" : "logging";  // the spots first, or beside New QSO: chasing
+}
 
 namespace {
-size_t standardIndex(int index) { return (size_t)std::clamp(index, 0, (int)standardCount() - 1); }
+size_t standardIndex(int index) { return (size_t)std::clamp(index, 0, (int)legacyPresets().size() - 1); }
 }  // namespace
 
 const Preset &standardPreset(int index) { return presets()[standardIndex(index)]; }

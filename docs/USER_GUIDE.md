@@ -92,7 +92,7 @@ Each walkthrough is a task from start to finish, with links to where its windows
 ### Log a contact
 
 1. Open your log (or a new, empty `.adi` file) and choose **Start Logging**. The Operating
-   Console opens in its **Map + Log** layout: the Map over the Log Table, the QSO panel beside them.
+   Console opens in its **Logging** layout: the Map over the Log Table, the QSO panel beside them.
 2. In the QSO panel, type the call. **Look up** (country data at first, or QRZ.com or HamQTH with an
    account that is switched on in Settings) fills what it can: the country, zones and continent, and from a callbook
    the name, QTH and grid.
@@ -109,7 +109,7 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 
 ### Arrange the Operating Console your way
 
-1. Choose a starting layout in **Console Layout Options**: say **Map + Log** (the Map over the log, the QSO panel on
+1. Choose a starting layout in **Console Layout Options**: say **Logging** (the Map over the log, the QSO panel on
    the right).
 2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
    Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
@@ -505,8 +505,8 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Social, DX Chasing and
-Portable layouts have it under the QSO panel) shows five blocks for the contact in the QSO panel, always in this order:
+“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Chasing layout has it
+under the QSO panel) shows five blocks for the contact in the QSO panel, always in this order:
 
 - **Now**: the style's facts, what matters most first.
 - **Send next**: the **scripts** for the mode, as the steps of the exchange.
@@ -824,7 +824,7 @@ so nothing hides behind anything else. You choose which panels it holds and wher
 the arrangement for next time.
 
 Its toolbar has two parts. At the left, after the window's title, is the **layout menu**, named for the
-layout in use (All-in-One, Logging, one of your own…): click it for Console Layout Options, the same menu
+layout in use (Logging, Chasing, Contest, one of your own…): click it for Console Layout Options, the same menu
 as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
 Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
 shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
@@ -834,7 +834,7 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 
 ### Opening it
 
-- **Start Logging** opens it for everyday logging (the Map + Log layout): the Map over the Log Table, the QSO panel beside
+- **Start Logging** opens it for everyday logging (the Logging layout): the Map over the Log Table, the QSO panel beside
   them. The Map is set for operating each time: **Live**, spots from the **last 5 minutes**,
   **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
@@ -885,29 +885,30 @@ How the Map looks is set in Settings, on the **Map Display** page (see
 A panel you close in the console (with Panels, a toolbar button or its frame's close button)
 opens there again in the same place.
 
+To give a panel more room, or put it on another display, choose **Open in New Window** in its frame's **⋯** menu (the
+Interactive Map's **More** menu and its submenu in the menu bar have it too): the panel leaves its frame for a window of its own, and the other
+frames take the room. The layout keeps its place: close the window, and the panel opens in the console again; choose a
+layout, and the panel goes back at once.
+
 ### Layouts
 
-**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) groups
-the standard and operating layouts.
-The short names are shown in the menu; each preset's description is available as a tooltip:
+**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) has three
+standard layouts, one for each way of operating, and your own. Each one's tooltip says what it shows:
 
-| Layout | Made for |
-|---|---|
-| All-in-One | QSO, log and spots with map and details below |
-| Split Console | QSO on the left, operating panels on the right |
-| Stacked Console | Log and QSO across the top, operating panels below |
-| Map Focus | Map and details on the right |
-| Spot Hunting | Spots on the left, QSO and log on the right |
-| Logging | QSO and log only |
-| QSO + Spots | QSO, spots and details |
-| POTA Activation | Activation: QSO on the left, details, log and spots on the right |
-| Map + Log | Map over the log, QSO on the right |
-| Social, DX Chasing, Contest, Portable | Operating-style arrangements |
+| Layout | Made for | What it shows |
+|---|---|---|
+| **Logging** | Everyday logging | The Map over the log, the QSO panel on the right |
+| **Chasing** | Finding and working what is on the air | The Map over the spots, the QSO panel and “Elmer” Operating Aids beside them |
+| **Contest** | Contests and Field Day | The QSO panel over the log, the Map beside them |
+
+**Start Activation...** has a layout of its own, made for a park or summit.
+
+Earlier versions had more layouts. If you left the console in one of them, it opens in the nearest of these: Chasing
+for Spot Hunting and QSO + Spots, Logging for the rest. Layouts you saved yourself are kept.
 
 **Each layout keeps your changes.** The panels you add or close (and where a closed one goes
 back), the tabs, splits and frame sizes, and where the panels' own windows are, are kept for the layout
-you changed, so choosing another and coming back finds it as you left it (a style chosen on the Map brings its
-layout as it comes: [Operating styles](#operating-styles)). **Restore Default Layout** (on
+you changed, so choosing another and coming back finds it as you left it. **Restore Default Layout** (on
 while the selected layout has changes) restores its original or saved arrangement and forgets where its
 panels' own windows were; **Reset Panel Sizes** keeps its panels and only evens out their sizes.
 

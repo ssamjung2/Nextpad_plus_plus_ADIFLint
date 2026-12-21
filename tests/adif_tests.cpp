@@ -6278,10 +6278,24 @@ static void testLayouts() {
     using namespace adif::layout;
     using Ids = std::vector<std::string>;
     // The built-in layouts: each sound, with its panels where its name says.
-    CHECK(presets().size() == 13, "thirteen built-in layouts, the styles' four last (%zu)", presets().size());
-    for (const char *style : {"social", "chasing", "contest", "portable"})
-        CHECK(preset(style) && inConsole(preset(style)->arrangement, kMap) && inConsole(preset(style)->arrangement, kNewQso),
-              "the %s style's layout: the Map and New QSO in the console", style);
+    CHECK(presets().size() == 13 && offered() == std::vector<const Preset *>({preset("logging"), preset("chasing"), preset("contest")}),
+          "thirteen built-in layouts, three of them offered: Logging, Chasing and Contest (%zu, %zu)", presets().size(), offered().size());
+    for (const Preset *p : offered())
+        CHECK(inConsole(p->arrangement, kMap) && inConsole(p->arrangement, kNewQso) && *p->name && *p->description,
+              "the %s layout: the Map and New QSO in the console, a name and a description", p->id.c_str());
+    // Each layout no longer offered, by its id, and the one its console opens in; one still there is its own.
+    const std::map<std::string, std::string> opensIn = {
+        {"qso-log-spots", "logging"}, {"qso-left", "logging"}, {"log-qso-top", "logging"}, {"map-details-right", "logging"},
+        {"spots-left", "chasing"}, {"qso-log", "logging"}, {"qso-spots-details", "chasing"}, {"activation", "activation"},
+        {"logging", "logging"}, {"social", "logging"}, {"chasing", "chasing"}, {"contest", "contest"}, {"portable", "logging"}};
+    std::string wrong;
+    for (const Preset &p : presets()) {
+        const bool own = opensIn.count(p.id) && opensIn.at(p.id) == p.id;
+        if (!opensIn.count(p.id) || successor(p.id) != opensIn.at(p.id) || own != (bool)*p.name)
+            wrong += " " + p.id + ": " + successor(p.id);
+    }
+    CHECK(wrong.empty() && successor("nope").empty() && successor("").empty() && successor("mine:Evening").empty(),
+          "each layout's successor, those no longer offered nameless; none for an id that is no built-in layout's (%s)", wrong.c_str());
     CHECK(shown(preset("chasing")->arrangement) == (Ids{kMap, kSpots, kNewQso, kAids}) &&
               shown(preset("social")->arrangement) == (Ids{kMap, kNewQso, kAids, kQsoDetails}) &&
               shown(preset("portable")->arrangement) == (Ids{kNewQso, kAids, kMap, kLogTable}) && !inConsole(preset("contest")->arrangement, kAids),
@@ -6514,12 +6528,13 @@ static void testLayouts() {
     CHECK(migrate(get) == presets()[0].arrangement, "nothing saved: the first layout");
     // layoutPreset, the index earlier versions kept before arrangements, names one of the nine standard layouts, the same one for
     // migrate and for the console.
-    CHECK(standardCount() == 9 && presets()[standardCount()].id == "social", "nine standard layouts, then the operating ones (%zu)",
-          standardCount());
+    const size_t indexed = 9;
+    CHECK(presets()[indexed - 1].id == "logging" && presets()[indexed].id == "social",
+          "the nine layouts an index names, then the rest (%s, %s)", presets()[indexed - 1].id.c_str(), presets()[indexed].id.c_str());
     for (int i : {-3, 0, 5, 8, 9, 10, 12, 99}) {
         ini["layoutPreset"] = std::to_string(i);
         const Preset &p = standardPreset(i);
-        CHECK(migrate(get) == p.arrangement && &p < &presets()[standardCount()] && (i < 0 || i > 8 || &p == &presets()[(size_t)i]),
+        CHECK(migrate(get) == p.arrangement && &p < &presets()[indexed] && (i < 0 || i > 8 || &p == &presets()[(size_t)i]),
               "layoutPreset %d: migrate builds the standard layout the console has in force (%s)", i, p.id.c_str());
     }
     ini["layoutPreset"] = "7";

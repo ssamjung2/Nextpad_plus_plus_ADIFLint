@@ -246,21 +246,22 @@ std::optional<Arrangement> read(std::string_view json, std::string *why = nullpt
 
 /// A built-in layout.
 struct Preset {
-    std::string id;           ///< Kept in settings.
-    const char *name;         ///< English, for tr(): as the console's Layouts menu shows it.
-    const char *description;  ///< English, for tr(): the menu item's tooltip.
+    std::string id;           ///< Kept in settings: never renamed, and never another layout's.
+    const char *name;         ///< English, for tr(): as Console Layout Options shows it; empty for one no longer offered.
+    const char *description;  ///< English, for tr(): the menu item's tooltip; empty as the name is.
     Arrangement arrangement;  ///< What it shows where.
 };
-/// The console's built-in layouts: the nine standard layouts, then the operating styles' (their ids the styles' own:
-/// "social", "chasing", "contest", "portable").
+/// Every built-in layout the console may have been left in, offered now or not.
 const std::vector<Preset> &presets();
 /// The built-in layout with this id; nullptr when none.
 const Preset *preset(std::string_view id);
-/// How many of presets() are the standard layouts, first in the list (Console Layout Options' Standard Layouts; the rest are
-/// its Operating Layouts).
-size_t standardCount();
-/// The standard layout an index of the layoutPreset setting names (earlier versions' choice of layout), clamped to the
-/// standard ones: the layout migrate builds the console from, and the one the console then has in force.
+/// The built-in layouts Console Layout Options offers, one for each task, in its order: Logging, Chasing and Contest.
+const std::vector<const Preset *> &offered();
+/// The built-in layout a console left in `id` opens in: the same when it is offered (and "activation", Start Activation's own), else
+/// the one offered for its task; empty when `id` is no built-in layout's.
+std::string successor(std::string_view id);
+/// The layout an index of the layoutPreset setting names (earlier versions' choice of layout, one of nine), clamped to them: the
+/// layout migrate builds the console from.
 const Preset &standardPreset(int index);
 
 // MARK: - Saved layouts

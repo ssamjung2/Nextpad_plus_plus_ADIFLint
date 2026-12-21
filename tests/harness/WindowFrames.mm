@@ -111,9 +111,9 @@ static NSRect uploadClubLogAt() { return at(260, 140, 620, 470); }
 static NSRect enrichAt() { return at(70, 30, 740, 580); }
 static NSRect fieldsAt() { return at(90, 50, 860, 520); }
 static NSRect clocksAt() { return at(30, 40, 420, 170); }       // in Logging
-static NSRect clocksToo() { return at(500, 300, 380, 190); }    // in QSO + Spots
+static NSRect clocksToo() { return at(500, 300, 380, 190); }    // in Contest
 static NSRect clocksQuit() { return at(510, 310, 380, 190); }   // moved there as the plugin quits
-static NSRect activityAt() { return at(150, 120, 720, 480); }   // in Logging; left there in QSO + Spots too, as the plugin quits
+static NSRect activityAt() { return at(150, 120, 720, 480); }   // in Logging; left there in Contest too, as the plugin quits
 static NSRect recordAt() { return at(380, 70, 380, 460); }      // the Record panel's own window, on a host that can't dock it
 
 // The Record panel's own window, shown or hidden with its command (the host docks no panel in these runs: Nextpad++ before 1.0.3).
@@ -184,7 +184,7 @@ void left() {
           "Window frames: opened for the first time, each window is centred (Check Log, an upload, New QSO Fields, Settings, three panels)%s",
           off.c_str());
     pump(kSettled);
-    CHECK(toolFrames().empty() && NSIsEmptyRect(inLayout("qso-log", "clocks")) &&
+    CHECK(toolFrames().empty() && NSIsEmptyRect(inLayout("logging", "clocks")) &&
               iniValue("consoleLayoutsAdjusted").find("frames") == std::string::npos,
           "Window frames: a window only opened, fitted to its content or brought in front is nowhere in the ini (%s)",
           iniValue("windowFrames").c_str());
@@ -261,17 +261,17 @@ void left() {
     moveTo(clocks, clocksAt());
     moveTo(activity, activityAt());
     std::string tools = iniValue("windowFrames");
-    CHECK(same(inLayout("qso-log", "clocks"), clocksAt()) && same(inLayout("qso-log", "activity"), activityAt()) && !tools.empty() &&
+    CHECK(same(inLayout("logging", "clocks"), clocksAt()) && same(inLayout("logging", "activity"), activityAt()) && !tools.empty() &&
               tools.find("clocks") == std::string::npos,
           "Window frames: Clocks' and Sync Activity's are kept in the layout in force, Logging (%s)", iniValue("consoleLayoutsAdjusted").c_str());
-    choose(@"QSO + Spots");
-    CHECK(same(clocks.frame, clocksAt()) && NSIsEmptyRect(inLayout("qso-spots-details", "clocks")),
+    choose(@"Contest");
+    CHECK(same(clocks.frame, clocksAt()) && NSIsEmptyRect(inLayout("contest", "clocks")),
           "Window frames: a layout that has Clocks' window nowhere leaves it where it is (%s)", said(clocks.frame).UTF8String);
     [clocks setFrame:clocksToo() display:YES];  // and the layout chosen before the move has settled: it was made in this one
     choose(@"Logging");
     bool back = same(clocks.frame, clocksAt()) && same(check.frame, checkLogAt()) && same(clubLog.frame, uploadClubLogAt()) &&
                 same(settings.frame, settingsAt);
-    choose(@"QSO + Spots");
+    choose(@"Contest");
     CHECK(back && same(clocks.frame, clocksToo()) && same(check.frame, checkLogAt()) && same(clubLog.frame, uploadClubLogAt()) &&
               same(settings.frame, settingsAt) && iniValue("windowFrames") == tools,
           "Window frames: each layout chosen puts Clocks where it was left in it; Check Log, an upload and Settings stay put (Clocks %s, Check Log %s)",
@@ -281,16 +281,16 @@ void left() {
     run("Start Logging");
     NSWindow *console = nil;
     waitUntil([&] { return (console = windowTitled(@"Operating Console")) && console.visible && consoleOf(qso) == console; });
-    bool taken = NSIsEmptyRect(inLayout("logging", "newqso"));  // put away by the console, New QSO's window wasn't left there in its layout
+    bool taken = same(inLayout("logging", "newqso"), qsoAt);  // put away by the console: its place in the layout is where it was left
     choose(@"Logging");
     bool first = console.visible && consoleOf(qso) == console && same(clocks.frame, clocksAt());
-    choose(@"QSO + Spots");
+    choose(@"Contest");
     CHECK(taken && first && consoleOf(qso) == console && same(clocks.frame, clocksToo()) && same(check.frame, checkLogAt()) &&
-              same(inLayout("qso-log", "newqso"), qsoAt),
+              same(inLayout("logging", "newqso"), qsoAt),
           "Window frames: the same while the console is open; New QSO in it keeps where its own window was (Clocks %s, New QSO %s)",
-          said(clocks.frame).UTF8String, said(inLayout("qso-log", "newqso")).UTF8String);
+          said(clocks.frame).UTF8String, said(inLayout("logging", "newqso")).UTF8String);
     std::optional<layout::Arrangement> now = layout::read(iniValue("consoleLayout"));
-    CHECK(now && now->windows.empty() && layout::shown(*now) == layout::shown(layout::preset("qso-spots-details")->arrangement),
+    CHECK(now && now->windows.empty() && layout::shown(*now) == layout::shown(layout::preset("contest")->arrangement),
           "Window frames: no panel is counted as shown for its window's frame (%s)", iniValue("consoleLayout").c_str());
     [console performClose:nil];
     pump(0.3);
@@ -338,13 +338,13 @@ void left() {
           untouched, kept);
 
     // Nextpad++ quits with windows on screen: a move just made is kept, and a window the layout in force had nowhere.
-    CHECK(activity.visible && same(activity.frame, activityAt()) && NSIsEmptyRect(inLayout("qso-spots-details", "activity")),
-          "Window frames: Sync Activity, left in Logging, is still where it was in QSO + Spots, which has it nowhere yet");
+    CHECK(activity.visible && same(activity.frame, activityAt()) && NSIsEmptyRect(inLayout("contest", "activity")),
+          "Window frames: Sync Activity, left in Logging, is still where it was in Contest, which has it nowhere yet");
     [clocks setFrame:clocksQuit() display:YES];
     notify(NPPN_SHUTDOWN);
-    CHECK(same(inLayout("qso-spots-details", "clocks"), clocksQuit()) && same(inLayout("qso-spots-details", "activity"), activityAt()),
+    CHECK(same(inLayout("contest", "clocks"), clocksQuit()) && same(inLayout("contest", "activity"), activityAt()),
           "Window frames: kept as the plugin quits, with no window closed (Clocks %s, Sync Activity %s)",
-          said(inLayout("qso-spots-details", "clocks")).UTF8String, said(inLayout("qso-spots-details", "activity")).UTF8String);
+          said(inLayout("contest", "clocks")).UTF8String, said(inLayout("contest", "activity")).UTF8String);
 
     // The next run's ini: this one's, with windows this run never opened left on a screen that is gone, under the Dock, under the menu
     // bar, and larger than the screen.
@@ -471,14 +471,14 @@ void again() {
     std::string tools = iniValue("windowFrames");
     choose(@"Restore Default Layout");
     pump(kSettled);
-    CHECK(first(clocks, 460, 150) && first(activity, 900, 560) && NSIsEmptyRect(inLayout("qso-log", "clocks")) &&
-              NSIsEmptyRect(inLayout("qso-log", "activity")) && !layoutItem(@"Restore Default Layout").enabled,
+    CHECK(first(clocks, 460, 150) && first(activity, 900, 560) && NSIsEmptyRect(inLayout("logging", "clocks")) &&
+              NSIsEmptyRect(inLayout("logging", "activity")) && !layoutItem(@"Restore Default Layout").enabled,
           "Window frames: Restore Default Layout forgets where the layout's own windows were left: Clocks and Sync Activity centred as at first (%s, %s)",
           said(clocks.frame).UTF8String, said(activity.frame).UTF8String);
     CHECK(same(check.frame, checkLogAt()) && !tools.empty() && iniValue("windowFrames") == tools &&
-              same(inLayout("qso-spots-details", "clocks"), clocksQuit()),
+              same(inLayout("contest", "clocks"), clocksQuit()),
           "Window frames: it leaves the tool windows, and another layout's panels, where they were");
-    choose(@"QSO + Spots");
+    choose(@"Contest");
     CHECK(same(clocks.frame, clocksQuit()), "Window frames: and that layout chosen puts Clocks where it was left in it (%s)",
           said(clocks.frame).UTF8String);
 
@@ -494,7 +494,7 @@ void again() {
               !layoutItem(@"Reset Tool Windows").enabled,
           "Window frames: Reset Tool Windows centres them at their first size, one closed as it next opens, and forgets them (Check Log %s, Upload to Club "
           "Log %s, Settings %s)", said(check.frame).UTF8String, said(clubLog.frame).UTF8String, said(settings.frame).UTF8String);
-    CHECK(same(clocks.frame, clocksQuit()) && same(inLayout("qso-spots-details", "clocks"), clocksQuit()),
+    CHECK(same(clocks.frame, clocksQuit()) && same(inLayout("contest", "clocks"), clocksQuit()),
           "Window frames: it leaves the panels' own windows where they were");
 }
 

@@ -31,7 +31,7 @@ bool active();
 /// panel it holds shown through Panels.h as the Panels menu would, so each goes into its frame. False when New QSO would not open
 /// (it says why); then neither the console nor its layout changes. New QSO's place may wait for an activation's log.
 bool openActivation();
-/// Start Logging: the console in the Map + Log layout (the Map over the log, New QSO beside them), as openActivation does; false when
+/// Start Logging: the console in the Logging layout (the Map over the log, New QSO beside them), as openActivation does; false when
 /// New QSO would not open.
 bool openLogging();
 /// Start Contest: the console in the Contest layout (New QSO over the log, the Map beside them), as openActivation does; false when
@@ -63,12 +63,16 @@ void setApplyPanesHandler(void (^handler)(void));
 void setListSuppressedHandler(void (^handler)(bool on));
 
 /// A panel's host shown (PanelHost.h): the console adopts its view controller into its frame, its tab in front. True when the
-/// console holds its place, or the one it was closed from; false when it isn't open or has no place for it.
+/// console holds its place, or the one it was closed from; false when it isn't open, has no place for it, or the panel was opened in
+/// a window of its own (openInWindow).
 bool adopt(ADIFPanelHost *host);
 /// A panel's host hidden: its frame closed, its place kept. True when the console holds it.
 bool hide(ADIFPanelHost *host);
 /// Whether the panel's frame shows in the open console (in front, or behind a tab).
 bool visible(ADIFPanelHost *host);
+/// Open in New Window: a panel showing in the console, in a window of its own instead. Its place in the layout stays its own: it goes
+/// back there once that window has closed and it is opened again, or as a layout that holds it is chosen or the console opens.
+void openInWindow(const char *panel);
 /// The frame showing the panel's host takes the host's title again.
 void retitle(ADIFPanelHost *host);
 

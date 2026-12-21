@@ -3,8 +3,8 @@
 
 // The fixture's windows and panels: New QSO's controls and lookup line, QSO Details' facts, a panel shown from the Panels menu, what
 // the plugin last said to VoiceOver; a window by its title or identifier, a panel asked of the panel (its view, whether it shows,
-// the console holding it); and the key window and the window asked in front, as the plugin sees them. The declarations are in
-// Harness.h.
+// the console holding it, its frame's actions); and the key window and the window asked in front, as the plugin sees them. The
+// declarations are in Harness.h.
 
 #import "Harness.h"
 
@@ -131,6 +131,23 @@ NSWindow *consoleOf(NSWindow *w) {
     NSViewController *vc = panelController(w);
     return vc ? vc.parentViewController.view.window : nil;
 }
+
+bool frameAction(NSWindow *w, NSString *action) {
+    if (!consoleOf(w)) return false;
+    NSView *frame = panelView(w);
+    while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
+    NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
+    [more.menu.delegate menuNeedsUpdate:more.menu];  // as when it opens
+    for (NSMenuItem *mi in more.menu.itemArray)
+        if ([mi.identifier isEqualToString:action] && mi.enabled) {
+            [more.menu performActionForItemAtIndex:[more.menu indexOfItem:mi]];
+            pump(0.4);
+            return true;
+        }
+    return false;
+}
+
+bool openInNewWindow(NSWindow *w) { return frameAction(w, @"frame.actions.newwindow") && w.visible && !consoleOf(w); }
 
 #pragma mark - The key window and the window asked in front
 

@@ -369,8 +369,8 @@ void stylesLeavePanels() {
         styleMenu(@"No Style");
         look("No Style");
         if (saveOn && restored && mine) return moved;
-        return "Save on " + std::to_string(saveOn) + ", restored " + std::to_string(restored) + ", its own defaults " + std::to_string(mine) +
-               "; " + moved;
+        return "Save on " + std::to_string(saveOn) + ", restored " + std::to_string(restored) + ", its own defaults " +
+               std::to_string(mine) + "; " + moved;
     };
     if (NSWindow *open = windowTitled(@"Operating Console"); open.visible) [open performClose:nil];
     pump(0.3);
@@ -382,7 +382,7 @@ void stylesLeavePanels() {
           "a style in the Map's own window: every window and panel where it was, the console closed (%s)",
           moved.empty() ? "so" : moved.c_str());
 
-    run("Start Logging");  // the Map in the console (Map + Log)
+    run("Start Logging");  // the Map in the console
     pump(0.5);
     NSWindow *console = windowTitled(@"Operating Console"), *logW = windowTitled(@"Log Table");
     bool docked = console.visible && consoleOf(mapw) == console && consoleOf(logW) == console;
@@ -411,7 +411,7 @@ void stylesLeavePanels() {
               "the Log Table button closes its frame (%d) and opens it in its place in the console again (%s, was %s)", closed,
               now.UTF8String, was.UTF8String);
     }
-    chooseConsoleLayout(@"DX Chasing");
+    chooseConsoleLayout(@"Chasing");
     NSWindow *spotsW = windowTitled(@"Activations & Spots"), *bulkLike = nil;
     for (NSWindow *w in NSApp.windows)
         if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"])
@@ -420,10 +420,7 @@ void stylesLeavePanels() {
               (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
           "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
 
-    chooseConsoleLayout(@"Logging");  // QSO and the log: the Map's frame closed
-    run("Map & Explorer...");
-    pump(0.5);
-    bool beside = console.visible && mapw.visible && !consoleOf(mapw);
+    bool beside = openInNewWindow(mapw) && console.visible && mapw.visible && !consoleOf(mapw);
     moved = everyChange();
     CHECK(beside && moved.empty() && console.visible && mapw.visible && !consoleOf(mapw),
           "a style in the Map's own window beside the console: every window and panel where it was (%s)",
@@ -570,6 +567,7 @@ void toolbarPanels() {
                               {@"map.toolbar.copy", @"map.command.copy", @"Copy Map"},
                               {@"map.toolbar.export", @"map.command.export", @"Export PNG…"},
                               {@"map.toolbar.focus", @"map.command.focus", @"Focus Map"},
+                              {@"map.toolbar.newwindow", @"map.command.newwindow", @"Open in New Window"},
                               {@"map.display.open", @"map.command.display", @"Map Display…"}};
         auto unlike = [&](bool german) {
             std::string out;

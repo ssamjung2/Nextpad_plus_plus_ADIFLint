@@ -322,10 +322,10 @@ submenus.
 | Command | Does |
 |---|---|
 | **Logging & Operating** | |
-| Start Logging | Open the Operating Console in the Map + Log layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) over the Log Table (with New File… and Open File…), and QSO on the right |
+| Start Logging | Open the Operating Console in the Logging layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) over the Log Table (with New File… and Open File…), and QSO on the right |
 | Start Activation... | Opens the activation layout, then its setup panel for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
-| Start Contest... | Opens the logging layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
-| Console Layout Options | Choose the Operating Console's layout (nine standard and four operating ones, and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
+| Start Contest... | Opens the Contest layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
+| Console Layout Options | Choose the Operating Console's layout (Logging, Chasing, Contest and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
 | Panels | Show or hide each panel |
 | **Map & Spots** | |
 | Map & Explorer... | The interactive world map, with history, live spots, awards, filters, projections, overlays and export |

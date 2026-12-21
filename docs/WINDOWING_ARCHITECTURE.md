@@ -229,8 +229,10 @@ Arrangement (version 1)
   on: it fills that screen's visible part each time it opens (`fillScreen`; decided 2026-12-20, after a hand trial
   found it reopening short of the screen). Every other window's frame is in `ADIFLint.ini` (S1). Like Qt's `restoreState`, a version it doesn't know restores
   nothing and the defaults show instead.
-- **Presets are named arrangements**: 13 built-in layouts (nine legacy, four for the styles) are C++
-  tables in `adif_layout.cpp`, shaped as data (serializable and tested). People can **Save Layout
+- **Presets are named arrangements**: 13 built-in layouts (nine legacy, four once the styles') are C++
+  tables in `adif_layout.cpp`, shaped as data (serializable and tested). Three are offered since 2026-12-20
+  (`offered()`: Logging, Chasing, Contest) and Start Activation's; the rest are read, so that a console left in one opens in
+  its `successor()`. People can **Save Layout
   As…**, update and delete their own, and **Restore Default Layout** for a built-in one (JetBrains
   Window | Layouts; Eclipse's reset perspective); the current one is ticked. Still open: the legacy
   presets name panels by position (`P(0)`…`P(4)` with an `items` array), so reordering can break one
@@ -253,7 +255,8 @@ saveLayout(name)  layouts()  applyLayout(name)  undo()
 
 Every control is bound to it, not to the panels:
 - **Menu** (Plugins → ADIF Lint): a **Panels** submenu with **Show/Hide <Panel>** for each, and
-  **Console Layout Options** (`Windowing/Console.mm`): the Standard Layouts, the Operating Layouts and yours, a
+  **Console Layout Options** (`Windowing/Console.mm`): the Standard Layouts (`layout::offered()`: Logging, Chasing and
+  Contest; a console left in another built-in one opens in its `layout::successor`) and yours, a
   tick on the current one, Save Layout As…, Delete Saved Layout…, Visible Panels, Restore Default Layout, Reset
   Panel Sizes and Reset Tool Windows. Titles and ticks are set in `menuNeedsUpdate:` when a menu opens; each item
   is enabled by `validateMenuItem:` on its target (J4a; 10.5). Nextpad++ owns the app's View, Window and Edit

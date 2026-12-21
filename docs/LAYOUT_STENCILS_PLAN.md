@@ -223,7 +223,7 @@ Slots a layout fills are solid; optional ones it leaves empty are outlined.
 | Start Logging | Everyday logging | The layout menu; your change is remembered |
 | Start Activation… | Activation, connected; off-grid when Offline Mode is on | A **Layout** row in its set-up panel, remembered for each program |
 | Start Contest | Contest | The layout menu |
-| An operating style | Social: Social. Chasing: DX chasing. Contest: Contest. Portable: Activation | As now: Arrange Panels turns it off; Save makes yours the style's own; Restore Previous Layout undoes it |
+| An operating style | None: a style changes only the map | The layout menu |
 
 A layout keeps your changes to it, as now; **Restore Default Layout** forgets them.
 

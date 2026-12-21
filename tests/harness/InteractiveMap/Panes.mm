@@ -658,10 +658,10 @@ void panes() {
 
 void panesInFrames() {
     // After Start Logging (the console open, the Map in its frame). The layouts that hold the Map, each as it comes (a layout keeps
-    // your changes: the tests' own reset): the panes in its frame never under their least (a frame narrower than they need scrolls),
-    // the sidebar and the selected panel at their widths, the list at its height where it shows and the map has room; out of the
-    // console again, in its own window, each pane at the size it had before and the ini's sizes unchanged. Then Start Logging's layout
-    // again, as the checks after expect.
+    // your changes: the tests' own reset), and Chasing with its spots closed, where the Map's list shows: the panes in its frame never
+    // under their least (a frame narrower than they need scrolls), the sidebar and the selected panel at their widths, the list at its
+    // height where it shows and the map has room; out of the console again, in its own window, each pane at the size it had before and
+    // the ini's sizes unchanged. Then Start Logging's layout again, as the checks after expect.
     NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
         [m.delegate menuNeedsUpdate:m];
@@ -687,28 +687,29 @@ void panesInFrames() {
             }
         pump(0.3);
     };
-    NSMenuItem *noMap = layoutNamed(@"All-in-One"), *startLogging = layoutNamed(@"Map + Log");
-    auto ownWindow = [&] {  // the Map out of the console, then in its own window again
-        choose(noMap);
-        run("Map & Explorer...");
-        pump(0.3);
+    NSMenuItem *startLogging = layoutNamed(@"Logging");
+    auto ownWindow = [&] {  // the Map from its frame into a window of its own
+        openInNewWindow(mapw);
         [mapw.contentView layoutSubtreeIfNeeded];
         pump(0.1);
         [mapw.contentView layoutSubtreeIfNeeded];
     };
-    if (!noMap || !startLogging) {
-        CHECK(false, "the layouts to choose: All-in-One and Map + Log among %lu", (unsigned long)layouts.count);
+    if (!startLogging) {
+        CHECK(false, "the layouts to choose: Logging among %lu", (unsigned long)layouts.count);
         return;
     }
+    choose(startLogging);
     ownWindow();
     CGFloat side = widthOf(@"map.sidebar"), sel = widthOf(@"map.selected"), list = listHeight();
     double keptSide = kept("mapSidebarWidth"), keptSel = kept("mapSelectedWidth"), keptList = kept("mapListHeight");
     std::string bad, sizes;
-    int held = 0;
-    for (NSString *title in @[ @"Map + Log", @"Social", @"DX Chasing", @"Contest", @"Portable" ]) {
-        NSMenuItem *mi = layoutNamed(title);
+    int held = 0, listed = 0;  // the frames the Map was in, and those with its list showing
+    NSString *const withoutSpots = @"Chasing without its spots";
+    for (NSString *title in @[ @"Logging", @"Chasing", @"Contest", withoutSpots ]) {
+        NSMenuItem *mi = layoutNamed(title == withoutSpots ? @"Chasing" : title);
         std::string name = title.UTF8String;
         if (mi) choose(mi);
+        if (title == withoutSpots) frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");
         NSWindow *console = mi ? consoleOf(mapw) : nil;
         if (!console) {
             bad += " " + name + ": not in a frame;";
@@ -720,6 +721,7 @@ void panesInFrames() {
         [console.contentView layoutSubtreeIfNeeded];
         CGFloat s = shown(@"map.sidebar") ? widthOf(@"map.sidebar") : -1, p = shown(@"map.selected") ? widthOf(@"map.selected") : -1;
         CGFloat l = shown(@"map.list") ? listHeight() : -1;  // hidden beside a table of the same records
+        listed += l >= 0;
         CGFloat mapWide = inWindow(@"map.middle.split").size.width, mapHigh = mapAt().size.height;
         char said[200];
         std::snprintf(said, sizeof said, " %s: the map %.0f x %.0f, the sidebar %.0f, the selected panel %.0f, the list %.0f;", name.c_str(),
@@ -739,10 +741,10 @@ void panesInFrames() {
             bad += said;
         }
     }
-    CHECK(held == 5 && bad.empty(),
-          "the Map's panes in each layout's frame (%d of 5) never under their least, at their sizes, and kept back in its own window "
-          "(%.0f, %.0f, %.0f):%s%s",
-          held, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
+    CHECK(held == 4 && listed == 1 && bad.empty(),
+          "the Map's panes in each layout's frame (%d of 4, its list showing in %d) never under their least, at their sizes, and kept "
+          "back in its own window (%.0f, %.0f, %.0f):%s%s",
+          held, listed, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
 
     // The frame's row after a layout of another shape, the Map in a frame throughout (the console makes new frames and moves the Map
     // into one): narrowed, the row ends at the new frame's edge, not at the width of the frame it was in. The frame narrower than the
@@ -778,7 +780,7 @@ void panesInFrames() {
               "%.0f and the selected panel %.0f), the frame scrolling",
               clip, rootWide, keptWide, ownLeast, side, sel);
         NSString *other = nil;
-        for (NSString *title in @[ @"Contest", @"Social", @"DX Chasing", @"Portable" ]) {
+        for (NSString *title in @[ @"Contest", @"Chasing" ]) {
             NSView *frameWas = viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView;
             if (NSMenuItem *mi = layoutNamed(title)) choose(mi);
             if (consoleOf(mapw) && viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView != frameWas) {

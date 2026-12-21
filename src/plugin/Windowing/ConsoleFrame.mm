@@ -419,7 +419,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // The actions menu, as the frame is now: Add Tab (each panel not here), Split Right and Split Down (any other panel), Move to Its
 // Own Frame (the tab in front), Side by Side and One Above the Other, Move Frame, the front panel's own commands and its settings
-// where the panel table has them, and Close for the one in front.
+// where the panel table has them, and Open in New Window and Close for the one in front.
 - (void)addActionsTo:(NSMenu *)menu {
     NSString *front = nameOf(_front);
     NSMenu *add = [[NSMenu alloc] initWithTitle:T(@"Add Tab")];
@@ -492,6 +492,9 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         settings.identifier = @"frame.actions.settings";
     }
     [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *window = [menu addItemWithTitle:T(@"Open in New Window") action:@selector(openWindowChosen:) keyEquivalent:@""];
+    window.target = self;
+    window.identifier = @"frame.actions.newwindow";
     NSMenuItem *close = [menu addItemWithTitle:TF(@"Close {panel}", @{@"panel" : front}) action:@selector(closePressed:) keyEquivalent:@""];
     close.target = self;
     close.identifier = @"frame.actions.close";
@@ -515,6 +518,10 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 - (void)moveFrameChosen:(NSMenuItem *)sender {
     if (self.onMoveFrame) self.onMoveFrame(self.index, (int)sender.tag);
+}
+
+- (void)openWindowChosen:(id)sender {
+    if (self.onOpenWindow) self.onOpenWindow(self.index);
 }
 
 - (void)settingsChosen:(id)sender {

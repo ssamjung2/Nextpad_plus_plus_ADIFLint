@@ -431,8 +431,8 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
     PROP_MODE, SAT_NAME, SAT_MODE and CONTEST_ID; `catalog.json`'s "QSL Sync's Upload to …" (the retired name).
   - **Build:** reword each with its translations. Offline Mode's wording waits for the owner's answer on rigctld.
 - [ ] One name for each window and its command. *(Added 2026-12-19, from the guide's check.)*
-  - **Today:** the layout DX Chasing and the style Chasing; the command **Sort & Organize...** and its window Sort and
-    Organize; **Shift QSO Times...** and Time Shift; the Map's toolbar item Search and its command Find on Map.
+  - **Today:** the command **Sort & Organize...** and its window Sort and Organize; **Shift QSO Times...** and Time
+    Shift; the Map's toolbar item Search and its command Find on Map.
   - **Decide:** which name each takes. Command titles stay as they are, so the windows and items follow them.
 - [ ] Every text in the five languages. *(Added 2026-12-19.)*
   - **Today:** each language table has 3,493 of the 4,265 texts in the sources (81%); the other 772 show in English. Most

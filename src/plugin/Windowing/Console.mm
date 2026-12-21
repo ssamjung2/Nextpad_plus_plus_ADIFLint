@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Operating Console: see Console.h. Its parts: the panels by their ids, the console's window, its settings, opening and closing,
-// the panels' hosts adopted into frames and the frames' actions, the layouts and Console Layout Options, operating styles, the
+// the panels' hosts adopted into frames and the frames' actions, the layouts and Console Layout Options, the
 // frames' tree (split views, their sizes, VoiceOver told of a change), and the calls Console.h declares.
 #import "Windowing/Console.h"
 
@@ -176,6 +176,7 @@ void (^gSetListSuppressed)(bool on);
     NSMutableArray<ADIFConsoleFrame *> *_frames;               // one per stack shown, in order
     NSMutableDictionary<NSString *, NSView *> *_content;   // the adopted panels' views, by id, while in the console
     NSMapTable<NSString *, ADIFPanelHost *> *_hosts;       // the adopted panels' hosts, by id, while in the console (PanelHost.h)
+    NSMutableSet<NSString *> *_apart;  // the panels opened in windows of their own from the console (openInWindow:), until those close
     NSMapTable<NSView *, NSNumber *> *_shares;             // each frame's or split's share of its split
     NSMenu *_optionsMenu;
     NSMenuItem *_optionsMenuItem;
@@ -201,6 +202,9 @@ void (^gSetListSuppressed)(bool on);
     _shares = [NSMapTable weakToStrongObjectsMapTable];
     _told = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
+    _apart = [NSMutableSet set];
+    __weak ADIFConsole *me = self;
+    ui::observe(ADIFPanelClosedNotification, nil, self, ^(NSNotification *note) { [me closedApart:note.object]; });
     return self;
 }
 
@@ -216,8 +220,9 @@ void (^gSetListSuppressed)(bool on);
     return layout::tidy(_layout, adopted);
 }
 
+// The built-in layout of a Console Layout Options item, by its tag.
 - (const layout::Preset *)presetOf:(NSInteger)index {
-    return index >= 0 && (size_t)index < layout::presets().size() ? &layout::presets()[(size_t)index] : nullptr;
+    return index >= 0 && (size_t)index < layout::offered().size() ? layout::offered()[(size_t)index] : nullptr;
 }
 
 #pragma mark - Settings
@@ -237,6 +242,7 @@ void (^gSetListSuppressed)(bool on);
     bool moved = [self takeStyleLayouts];
     if (!saved.empty() && ![self arrangementFor:_presetId]) _presetId.clear();  // yours, since deleted: none ticked
     if (saved.empty() && !layout::preset(_presetId)) _presetId = layout::standardPreset(settings::layoutPreset.get()).id;  // migrate's
+    if ([self takeOffered] && !saved.empty()) moved = true;  // with nothing saved it is found again each time, until there is
     // The Map's panes as an earlier version kept them, settings of their own (mapSidebar, mapList, mapSelected): moved into the
     // arrangement, once.
     static const std::pair<const settings::Flag *, const char *> kOldPanes[] = {
@@ -280,6 +286,23 @@ void (^gSetListSuppressed)(bool on);
     keepLayoutText(settings::consoleLayouts, layout::writeNamed(_mine));
     keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
     settings::consoleStyleLayoutsMoved.set(true);
+    return YES;
+}
+
+// A console left in a built-in layout no longer offered (layout::successor): the one offered for its task in its place, the Map's
+// panes and the panels' own windows as they were. What was changed in the layouts no longer offered goes with them.
+- (BOOL)takeOffered {
+    for (auto it = _adjusted.begin(); it != _adjusted.end();) {
+        const std::string now = layout::successor(it->first);
+        it = now.empty() || now == it->first ? std::next(it) : _adjusted.erase(it);
+    }
+    const std::string now = layout::successor(_presetId);
+    if (now.empty() || now == _presetId) return NO;
+    const layout::Arrangement was = _layout;
+    _layout = *[self adjustedFor:now];
+    _layout.panes = was.panes;
+    _layout.frames.insert(was.frames.begin(), was.frames.end());
+    _presetId = now;
     return YES;
 }
 
@@ -512,11 +535,12 @@ void (^gSetListSuppressed)(bool on);
 - (BOOL)openPreset:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
     _closing = NO;
     [self loadSettings];
+    [_apart removeAllObjects];
     const layout::Arrangement was = _layout;  // put back if New QSO won't open
     const std::string wasId = _presetId;
     if (!presetId.empty()) [self takePreset:presetId];
     if (!layout::inConsole(_layout, layout::kNewQso) && layout::shown(_layout).empty())  // nothing left: its layout again
-        [self takePreset:[self arrangementFor:_presetId] ? _presetId : layout::presets()[0].id];
+        [self takePreset:[self arrangementFor:_presetId] ? _presetId : layout::offered()[0]->id];
     [self makeHost];
     _active = YES;
     _batching = YES;
@@ -644,7 +668,7 @@ void (^gSetListSuppressed)(bool on);
 // put out what is in a frame (New QSO, in the middle of an activation).
 - (BOOL)adopt:(ADIFPanelHost *)h {
     NSString *panel = h.panelId;
-    if (!_active || _closing || !panel) return NO;
+    if (!_active || _closing || !panel || [_apart containsObject:panel]) return NO;
     if (!layout::inConsole(_layout, panel.UTF8String)) {
         if (!_layout.closed.count(panel.UTF8String)) return NO;
         _layout = layout::reopenPanel(_layout, panel.UTF8String);
@@ -690,6 +714,23 @@ void (^gSetListSuppressed)(bool on);
     if ([_hosts objectForKey:h.panelId] != h || _closing) return [_hosts objectForKey:h.panelId] == h;
     [self closePanel:h.panelId];
     return YES;
+}
+
+// Open in New Window: out of its frame into its own window, the layout as it was (shownLayout leaves out what isn't adopted). The last
+// one the console showed leaves it closed.
+- (void)openInWindow:(NSString *)panel {
+    if (!_active || ![self shows:panel]) return;
+    [self closedHost:[_hosts objectForKey:panel]];
+    [self disown:panel];
+    [_apart addObject:panel];  // after its closing is told, which ends this (closedApart:)
+    if (layout::shown([self shownLayout]).empty()) [self closeLayout];
+    else [self rebuild];
+    openPanel(panel);
+}
+
+// Its own window closed: opened again, it goes to its place.
+- (void)closedApart:(ADIFPanelHost *)h {
+    if (h.panelId) [_apart removeObject:h.panelId];
 }
 
 - (BOOL)hostShows:(ADIFPanelHost *)h {
@@ -843,6 +884,7 @@ void (^gSetListSuppressed)(bool on);
 - (void)applyArrangement:(const layout::Arrangement &)next id:(const std::string &)id {
     [self loadSettings];
     windowing::settleFrames();  // a panel's window just moved was left there in the layout before
+    [_apart removeAllObjects];  // each back in its place, where the layout has one
     std::set<std::string> was;  // the panels the console showed
     for (const std::string &id : inOrder())
         if ([self shows:ADIFString(id)]) was.insert(id);
@@ -1131,15 +1173,13 @@ void (^gSetListSuppressed)(bool on);
         [_optionsMenu addItem:item];
     };
     heading(N(@"Standard Layouts"), @"org.nextpad.adiflint.layouts.standard");
-    for (size_t i = 0; i < layout::presets().size(); ++i) {
-        if (i == layout::standardCount()) {
-            [_optionsMenu addItem:NSMenuItem.separatorItem];
-            heading(N(@"Operating Layouts"), @"org.nextpad.adiflint.layouts.operating");
-        }
-        NSMenuItem *mi = [_optionsMenu addItemWithTitle:T(@(layout::presets()[i].name)) action:@selector(presetChosen:) keyEquivalent:@""];
+    for (size_t i = 0; i < layout::offered().size(); ++i) {
+        const layout::Preset &p = *layout::offered()[i];
+        NSMenuItem *mi = [_optionsMenu addItemWithTitle:T(@(p.name)) action:@selector(presetChosen:) keyEquivalent:@""];
         mi.target = self;
         mi.tag = (NSInteger)i;
-        mi.toolTip = T(@(layout::presets()[i].description));
+        mi.identifier = [@"org.nextpad.adiflint.layouts.preset." stringByAppendingString:ADIFString(p.id)];
+        mi.toolTip = T(@(p.description));
     }
     [_optionsMenu addItem:NSMenuItem.separatorItem];
     NSMenuItem *saveAs = [_optionsMenu addItemWithTitle:T(@"Save Layout As…") action:@selector(saveLayoutAs:) keyEquivalent:@""];
@@ -1208,8 +1248,6 @@ void (^gSetListSuppressed)(bool on);
             mi.title = T(@"Delete Saved Layout…");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.standard"])
             mi.title = T(@"Standard Layouts");
-        else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.operating"])
-            mi.title = T(@"Operating Layouts");
         else if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.visible"])
             mi.title = T(@"Visible Panels");
     }
@@ -1249,6 +1287,10 @@ static double weightOf(NSView *v, bool width) {
     f.onClose = ^(int at) {
         ADIFConsole *ws = me;
         [ws closePanel:[ws frontOf:at]];
+    };
+    f.onOpenWindow = ^(int at) {
+        ADIFConsole *ws = me;
+        [ws openInWindow:[ws frontOf:at]];
     };
     f.onSwap = ^(int from, int to) { [me swap:from with:to]; };
     f.onStack = ^(int from, int to) { [me stack:from onto:to]; };
@@ -1504,6 +1546,8 @@ bool adopt(ADIFPanelHost *host) { return [ADIFConsole.shared adopt:host]; }
 bool hide(ADIFPanelHost *host) { return [ADIFConsole.shared hideHost:host]; }
 
 bool visible(ADIFPanelHost *host) { return [ADIFConsole.shared hostShows:host]; }
+
+void openInWindow(const char *panel) { [ADIFConsole.shared openInWindow:@(panel)]; }
 
 void retitle(ADIFPanelHost *host) { [ADIFConsole.shared retitleHost:host]; }
 

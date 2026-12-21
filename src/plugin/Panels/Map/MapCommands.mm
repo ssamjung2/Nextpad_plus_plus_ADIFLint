@@ -8,8 +8,8 @@
 //
 // Hosting:      the plugin's menu (ADIFLint.mm) and the Map's frame's ⋯ menu (Console.mm), through the panel table's `commands`.
 // Identifiers:  map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow, previousrow, center,
-//               watch, newqso, workflow, operatingstyle, spaceweather, alerts, toolbar, customizetoolbar, focus, sidebar, list,
-//               selected, saveview, copy, export, display; the submenus' items map.command.workflow.<n>, map.command.operatingstyle.<n>.
+//               watch, newqso, workflow, operatingstyle, spaceweather, alerts, newwindow, toolbar, customizetoolbar, focus, sidebar,
+//               list, selected, saveview, copy, export, display; submenus' items map.command.workflow.<n>, map.command.operatingstyle.<n>.
 // See:          HIG Menus, Toolbars, Keyboards (developer.apple.com, read 2026-12-11).
 
 #import "Panels/Map/MapInternal.h"
@@ -17,6 +17,8 @@
 #import "Foundation/MainThread.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
+#import "Windowing/Console.h"
+#include "adif_layout.h"
 
 #include <optional>
 
@@ -76,6 +78,8 @@ const Command kCommands[] = {
     {@"map.command.spaceweather", N(@"Space Weather…"), nil, kMenuBar, nullptr, nullptr, [] { forward(); showSolarPopover(); }},
     {@"map.command.alerts", N(@"Watch List Alerts"), nil, kMenuBar, nullptr, nullptr, nullptr, fillBellMenu},
     {},
+    {@"map.command.newwindow", N(@"Open in New Window"), nil, kMenuBar, [] { return mw.host.place == ADIFPanelPlaceConsole; }, nullptr,
+     [] { console::openInWindow(adif::layout::kMap); }},
     {@"map.command.toolbar", N(@"Show Toolbar"), N(@"Hide Toolbar"), kMenuBar, []() -> bool { return ownToolbar() != nil; },
      []() -> bool { return ownToolbar().visible; }, [] { [mw.host.window toggleToolbarShown:nil]; }},
     {@"map.command.customizetoolbar", N(@"Customize Toolbar…"), nil, kMenuBar,

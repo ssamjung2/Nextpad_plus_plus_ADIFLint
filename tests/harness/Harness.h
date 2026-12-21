@@ -326,6 +326,12 @@ NSView *panelView(NSWindow *w);
 bool panelShown(NSWindow *w);
 /// The console's window, while the console holds the panel of `w` (its view controller's parent's window); else nil.
 NSWindow *consoleOf(NSWindow *w);
+/// An action of the ⋯ menu ("frame.actions.close"…) of the console's frame in which the panel of `w` shows, as a person chooses it:
+/// false when it shows in no frame, or the action is off.
+bool frameAction(NSWindow *w, NSString *action);
+/// A panel moved from its console frame into a window of its own (its frame's ⋯ ▸ Open in New Window), the console's layout as it
+/// was: false when it isn't in one after.
+bool openInNewWindow(NSWindow *w);
 /// A panel shown from the Panels menu ("clocks", "contactmap"…) as a person would, unless it shows already; then its window, nil if it
 /// doesn't show.
 NSWindow *showPanel(NSString *panel, NSString *title);

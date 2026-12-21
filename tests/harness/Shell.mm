@@ -89,7 +89,6 @@ void sections() {
                                                              {@"org.nextpad.adiflint.section.validate", @"Validate & Repair"},
                                                              {@"org.nextpad.adiflint.section.help", @"Help & About"}};
         const std::pair<NSString *, NSString *> kOptions[] = {{@"org.nextpad.adiflint.layouts.standard", @"Standard Layouts"},
-                                                              {@"org.nextpad.adiflint.layouts.operating", @"Operating Layouts"},
                                                               {@"org.nextpad.adiflint.layouts.visible", @"Visible Panels"}};
         for (int k = 0; k < 2; ++k) {
             NSMenu *menu = k ? options : pluginMenu;

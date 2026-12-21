@@ -344,9 +344,10 @@ using namespace map;
 
 #pragma mark - More
 
-// More's menu: the map kept, copied, saved and alone; Map Display and the panels (in its own window: in a frame, the frame's menu
-// has Interactive Map Settings and the console's toolbar the panels); Help. One builder for the window's and the row's; its actions
-// the Map's commands (MapCommands.mm), as the menu bar and the frame's menu have them, each with its own identifier here.
+// More's menu: the map kept, copied, saved, alone and in a window of its own; Map Display and the panels (in its own window: in a
+// frame, the frame's menu has Interactive Map Settings and the console's toolbar the panels); Help. One builder for the window's
+// and the row's; its actions the Map's commands (MapCommands.mm), as the menu bar and the frame's menu have them, each with its own
+// identifier here.
 - (NSMenu *)moreMenu:(BOOL)inFrame {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"More")];
     menu.delegate = self;
@@ -365,6 +366,7 @@ using namespace map;
     command(@"map.command.export", @"map.toolbar.export");
     [menu addItem:NSMenuItem.separatorItem];
     command(@"map.command.focus", @"map.toolbar.focus");
+    command(@"map.command.newwindow", @"map.toolbar.newwindow");  // out of the console; dimmed in the Map's own window
     [menu addItem:NSMenuItem.separatorItem];
     if (!inFrame) {
         command(@"map.command.display", @"map.display.open");  // Settings at its Map Display page
