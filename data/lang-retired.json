@@ -161,6 +161,22 @@
     "ko": "Applications"
    }
   },
+  "Arrange Panels": {
+   "translations": {
+    "de": "Bereiche anordnen",
+    "es": "Organizar paneles",
+    "fr": "Disposer les panneaux",
+    "ja": "パネルを配置",
+    "ko": "패널 배치"
+   },
+   "after": {
+    "de": "Save Layout As…",
+    "es": "Save Layout As…",
+    "fr": "Save Layout As…",
+    "ja": "Save Layout As…",
+    "ko": "Save Layout As…"
+   }
+  },
   "Bulk Edit Selected...": {
    "translations": {
     "de": "Auswahl gemeinsam bearbeiten...",
@@ -1409,6 +1425,38 @@
     "ko": "It isn't an ADIF log."
    }
   },
+  "Its panels, with the Map in the Operating Console: {layout}": {
+   "translations": {
+    "de": "Seine Bereiche, mit der Karte in der Funkkonsole: {layout}",
+    "es": "Sus paneles, con el mapa en la consola de operación: {layout}",
+    "fr": "Ses panneaux, avec la carte dans la console de trafic : {layout}",
+    "ja": "パネル(マップが運用コンソールにあるとき): {layout}",
+    "ko": "패널(지도가 운용 콘솔에 있을 때): {layout}"
+   },
+   "after": {
+    "de": "Its panels: {layout}",
+    "es": "Its panels: {layout}",
+    "fr": "Its panels: {layout}",
+    "ja": "Its panels: {layout}",
+    "ko": "Its panels: {layout}"
+   }
+  },
+  "Its panels: {layout}": {
+   "translations": {
+    "de": "Seine Bereiche: {layout}",
+    "es": "Sus paneles: {layout}",
+    "fr": "Ses panneaux : {layout}",
+    "ja": "パネル: {layout}",
+    "ko": "패널: {layout}"
+   },
+   "after": {
+    "de": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map",
+    "es": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map",
+    "fr": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map",
+    "ja": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map",
+    "ko": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map"
+   }
+  },
   "Labels show:": {
    "translations": {
     "de": "Beschriftungen zeigen:",
@@ -1807,6 +1855,22 @@
     "fr": "No new spots for 15 minutes or more: the feeds may have stopped",
     "ja": "No new spots for 15 minutes or more: the feeds may have stopped",
     "ko": "No new spots for 15 minutes or more: the feeds may have stopped"
+   }
+  },
+  "Not arranged: Arrange Panels is off": {
+   "translations": {
+    "de": "Nicht angeordnet: Bereiche anordnen ist aus",
+    "es": "Sin organizar: Organizar paneles está desactivado",
+    "fr": "Non disposés : Disposer les panneaux est désactivé",
+    "ja": "配置しない: 「パネルを配置」がオフです",
+    "ko": "배치 안 함: 패널 배치가 꺼져 있음"
+   },
+   "after": {
+    "de": "Its panels, with the Map in the Operating Console: {layout}",
+    "es": "Its panels, with the Map in the Operating Console: {layout}",
+    "fr": "Its panels, with the Map in the Operating Console: {layout}",
+    "ja": "Its panels, with the Map in the Operating Console: {layout}",
+    "ko": "Its panels, with the Map in the Operating Console: {layout}"
    }
   },
   "Not set.": {
@@ -2383,6 +2447,22 @@
     "fr": "Reports",
     "ja": "Reports",
     "ko": "Reports"
+   }
+  },
+  "Restore Previous Layout": {
+   "translations": {
+    "de": "Vorheriges Layout wiederherstellen",
+    "es": "Restaurar diseño anterior",
+    "fr": "Rétablir la disposition précédente",
+    "ja": "前のレイアウトに戻す",
+    "ko": "이전 레이아웃 복원"
+   },
+   "after": {
+    "de": "Operating style",
+    "es": "Operating style",
+    "fr": "Operating style",
+    "ja": "Operating style",
+    "ko": "Operating style"
    }
   },
   "Return to your saved Home View, or center the map on your station.": {
@@ -3553,6 +3633,22 @@
     "ko": "Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"
    }
   },
+  "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Layout)": {
+   "translations": {
+    "de": "Wofür der Stil gedacht ist, wie die Karte von seinen Standardwerten abweicht, und der letzte Stilwechsel (mit Vorheriges Layout wiederherstellen)",
+    "es": "Para qué sirve el estilo, en qué difiere el mapa de sus valores predeterminados, y el último cambio de estilo (con Restaurar diseño anterior)",
+    "fr": "À quoi sert le style, en quoi la carte diffère de ses valeurs par défaut, et le dernier changement de style (avec Rétablir la disposition précédente)",
+    "ja": "スタイルの目的、地図が既定値とどう違うか、最後のスタイル変更 (前のレイアウトに戻す付き)",
+    "ko": "스타일의 목적, 지도가 기본값과 어떻게 다른지, 마지막 스타일 변경 (이전 레이아웃 복원 포함)"
+   },
+   "after": {
+    "de": "Use Recommended Defaults",
+    "es": "Use Recommended Defaults",
+    "fr": "Use Recommended Defaults",
+    "ja": "Use Recommended Defaults",
+    "ko": "Use Recommended Defaults"
+   }
+  },
   "What to say or send: {CALL} DE {MYCALL}...": {
    "translations": {
     "de": "Was Sie sagen oder senden: {CALL} DE {MYCALL}...",
@@ -3583,6 +3679,22 @@
     "fr": "Why it's interesting",
     "ja": "Why it's interesting",
     "ko": "Why it's interesting"
+   }
+  },
+  "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map": {
+   "translations": {
+    "de": "Mit der Karte in der Funkkonsole ordnet ein gewählter Stil die Bereiche nach seiner Anordnung an (Ihrer, nach Sichern); im eigenen Fenster der Karte oder aus: Ein Stil ändert nur die Karte",
+    "es": "Con el mapa en la consola de operación, al elegir un estilo los paneles se colocan en su disposición (la suya, tras Guardar); en la ventana propia del mapa, o desactivado, un estilo solo cambia el mapa",
+    "fr": "Avec la carte dans la console de trafic, choisir un style place les panneaux selon sa disposition (la vôtre, après Enregistrer) ; dans la fenêtre de la carte, ou désactivé, un style ne change que la carte",
+    "ja": "マップが運用コンソールにあるとき、スタイルを選ぶとパネルがそのレイアウトに並びます(保存後は自分のレイアウト)。マップ自身のウインドウでは、またはオフにすると、スタイルはマップだけを変えます",
+    "ko": "지도가 운용 콘솔에 있을 때 스타일을 고르면 패널이 그 레이아웃으로 배치됩니다(저장 후에는 내 레이아웃). 지도 자체 창에서나 끄면 스타일은 지도만 바꿉니다"
+   },
+   "after": {
+    "de": "Arrange Panels",
+    "es": "Arrange Panels",
+    "fr": "Arrange Panels",
+    "ja": "Arrange Panels",
+    "ko": "Arrange Panels"
    }
   },
   "World Radio League has queued the import...": {
@@ -3679,6 +3791,22 @@
     "fr": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
     "ja": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
     "ko": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then."
+   }
+  },
+  "Yours, kept with Save": {
+   "translations": {
+    "de": "Ihre, mit Sichern behalten",
+    "es": "La suya, guardada con Guardar",
+    "fr": "La vôtre, gardée avec Enregistrer",
+    "ja": "自分のレイアウト(保存済み)",
+    "ko": "내 레이아웃(저장됨)"
+   },
+   "after": {
+    "de": "Not arranged: Arrange Panels is off",
+    "es": "Not arranged: Arrange Panels is off",
+    "fr": "Not arranged: Arrange Panels is off",
+    "ja": "Not arranged: Arrange Panels is off",
+    "ko": "Not arranged: Arrange Panels is off"
    }
   },
   "asking {service} for {call}...": {

@@ -265,7 +265,7 @@ const Preset &standardPreset(int index);
 
 // MARK: - Saved layouts
 
-/// Each layout as you adjusted it, by the console's id for it ("logging", "mine:Evening", "style:chasing"), as one JSON value.
+/// Each layout as you adjusted it, by the console's id for it ("logging", "mine:Evening"), as one JSON value.
 std::string writeAdjusted(const std::map<std::string, Arrangement> &layouts);
 /// The adjusted layouts read: what can't be read is left out, not the rest; none when it isn't JSON of a version read.
 std::map<std::string, Arrangement> readAdjusted(std::string_view json, const Versions &v = versions());

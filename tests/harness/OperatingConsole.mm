@@ -943,23 +943,26 @@ void layouts() {
 #pragma mark - Layouts of another version
 
 // A newer build's layouts, of version 99, as it saved them: the console's arrangement and the layout it came from, the adjusted
-// layouts, and a style's own; beside them a layout of yours of version 1.
+// layouts, and a style's own; beside them a layout of yours of version 1, and Social's own as an earlier version's Save kept it.
 static const std::string kNewerLayout = R"({"v":99,"stencil":"rails","console":{"stack":["clocks"]}})";
 static const std::string kNewerPreset = "rails:activation";
 static const std::string kNewerAdjusted = R"({"v":99,"adjusted":{"rails:activation":{"v":99,"console":{"stack":["map"]}}}})";
 static const std::string kNewerStyle = R"({"v":99,"console":{"stack":["map","newqso"]}})";
+static const std::string kSocialOwn =
+    R"({"v":1,"console":{"row":[{"stack":["qsodetails"],"share":0.5},{"stack":["newqso"],"share":0.5}]}})";
 static const std::string kYours =
     R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,"console":{"row":[{"stack":["newqso"],"share":0.4},{"stack":["logtable"],"share":0.6}]}}}]})";
 
 void seedIni() {
     std::string ini = "consoleLayout=" + kNewerLayout + "\nconsoleLayoutPreset=" + kNewerPreset + "\nconsoleLayoutsAdjusted=" + kNewerAdjusted +
-                      "\nconsoleStyleLayoutContest=" + kNewerStyle + "\nconsoleLayouts=" + kYours + "\n";
+                      "\nconsoleStyleLayoutContest=" + kNewerStyle + "\nconsoleStyleLayoutSocial=" + kSocialOwn +
+                      "\nconsoleLayouts=" + kYours + "\n";
     [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 // Nothing of the newer layouts restored, and each kept as it is through a run that saves layouts every way the console does (its
-// arrangement as it changes, your layouts, the adjusted ones, a style's own kept and forgotten), while yours of version 1 is restored
-// and saved again beside them.
+// arrangement as it changes, your layouts, the adjusted ones), while yours of version 1 is restored and saved again beside them, with
+// Social's own made one of them.
 void versions() {
     H.doc = demoLog();
     H.path = std::string(tmp.UTF8String) + "/sample.adi";
@@ -998,8 +1001,18 @@ void versions() {
     CHECK(evening && consoleOf(qw) == console && panelShown(qw) && consoleOf(log) == console && panelShown(log) && !panelShown(map),
           "Layouts of another version: your layout of version 1 beside them restored, listed and chosen (New QSO and the Log Table)");
 
+    // A style's own layout, as an earlier version's Save kept it: one of yours, named for the style; a newer build's isn't.
+    NSMenuItem *social = item(@"org.nextpad.adiflint.layouts.mine.Social (yours)");
+    choose(social);
+    NSWindow *details = windowTitled(@"QSO Details");
+    CHECK(social && consoleOf(details) == console && panelShown(details) && consoleOf(qw) == console && !panelShown(log) &&
+              iniValue("consoleLayoutPreset") == kNewerPreset && iniValue("consoleStyleLayoutsMoved") == "1" &&
+              !item(@"org.nextpad.adiflint.layouts.mine.Contest (yours)"),
+          "a style's own layout, kept by an earlier version's Save: listed with yours as Social (yours) and chosen (QSO Details and New "
+          "QSO); Contest's, a newer build's, not");
+
     // Saved every way: your layouts (Save Layout As), the console's arrangement and its adjusted layouts as it changes (Start Logging
-    // again, Evening again), a style's own layout kept (its Save) and forgotten (Use Recommended Defaults).
+    // again, Evening again).
     choose(item(@"org.nextpad.adiflint.layouts.save"));
     NSWindow *sheet = console.attachedSheet;
     NSTextField *name = sheet ? (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name") : nil;
@@ -1010,22 +1023,18 @@ void versions() {
     run("Start Logging");
     pump(0.5);
     choose(item(@"org.nextpad.adiflint.layouts.mine.Evening"));
-    id consoleObject = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"shared"));
-    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"keepStyleLayout:"), std::string("contest"));
-    pump(0.3);
-    std::string styleKept = iniValue("consoleStyleLayoutContest");
-    ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"forgetStyleLayout:"), std::string("contest"));
-    pump(0.3);
     [console performClose:nil];
     pump(0.3);
     std::string text = ini(), yours = iniValue("consoleLayouts");
     auto line = [&](const std::string &key, const std::string &value) { return text.find("\n" + key + "=" + value + "\n") != std::string::npos; };
     CHECK(sheet && name && !console.visible && line("consoleLayout", kNewerLayout) && line("consoleLayoutPreset", kNewerPreset) &&
-              line("consoleLayoutsAdjusted", kNewerAdjusted) && line("consoleStyleLayoutContest", kNewerStyle) && styleKept == kNewerStyle,
+              line("consoleLayoutsAdjusted", kNewerAdjusted) && line("consoleStyleLayoutContest", kNewerStyle) &&
+              line("consoleStyleLayoutSocial", kSocialOwn),
           "Layouts of another version: each kept in the ini as the newer build wrote it, through a run that saved layouts every way");
     CHECK(yours.rfind(R"({"v":1,"layouts":[{"name":"Evening","layout":{"v":1,)", 0) == 0 &&
+              yours.find(R"x({"name":"Social (yours)","layout":{"v":1,)x") != std::string::npos &&
               yours.find(R"({"name":"Morning","layout":{"v":1,)") != std::string::npos,
-          "Layouts of another version: yours saved beside them, of version 1, Evening and Morning (%s)", yours.c_str());
+          "Layouts of another version: yours saved beside them, of version 1, Evening, Social (yours) and Morning (%s)", yours.c_str());
 }
 
 }  // namespace operatingconsole

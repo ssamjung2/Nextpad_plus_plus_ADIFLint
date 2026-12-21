@@ -456,7 +456,8 @@ const std::vector<const Spec *> &all() {
         &clockZones.spec, &clockLooks.spec,
         // Operating Console
         &consoleLayout.spec, &consoleLayoutPreset.spec, &consoleLayouts.spec, &consoleLayoutsAdjusted.spec, &consoleStyleLayout.of.spec,
-        &stylesArrangePanels.spec, &layoutPreset.spec, &layoutItemsV3.spec, &mapSidebar.spec, &mapList.spec, &mapSelected.spec,
+        &consoleStyleLayoutsMoved.spec, &stylesArrangePanels.spec, &layoutPreset.spec, &layoutItemsV3.spec, &mapSidebar.spec, &mapList.spec,
+        &mapSelected.spec,
         // Interactive Map: its workflows, views and lists
         &mapWorkflow.spec, &mapQuickView.spec, &mapUserViews.spec, &mapWf.of.spec, &mapWfSaved.of.spec, &mapOperatingStyle.spec, &mapStyle.spec,
         &mapContacts.spec, &mapPaths.spec, &mapMine.spec, &mapColorBy.spec, &mapListKind.spec, &mapListFrom.spec, &mapListGrid.spec,

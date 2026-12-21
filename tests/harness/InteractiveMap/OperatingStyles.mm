@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's operating styles' checks: the toolbar's styles set the Map for Social, Chasing, Contest or Portable; each
-// keeps its changes; Reset, Save, Restore Previous Layout, What Changed, Info; the map's place never moves; VoiceOver and the
-// keyboard; Arrange Panels putting the console in each style's layout. Then the Map's toolbar: its items, More's actions as the
+// keeps its changes; Reset, Save, Restore Previous Style, What Changed, Info; the map's place never moves; VoiceOver and the
+// keyboard; no style moving a panel or a window, wherever the Map is. Then the Map's toolbar: its items, More's actions as the
 // commands, how they go as it narrows, Find on Map in a popover, Export's sheet, arranged by the person (Customize Toolbar), the
 // frame's row following it and Map Display's Reset putting both back.
 //
 // Shares:   the style bar and styleMenu() (Operating Aids follow the style chosen).
-// Needs:    for Arrange Panels, the console and New QSO as Operating Aids' checks leave them (OperatingAids.aids).
+// Needs:    for the panels left alone, the console and New QSO as Operating Aids' checks leave them (OperatingAids.aids).
 // See:      docs/OPERATING_STYLES_PLAN.md, "Acceptance criteria".
 
 #import "Harness.h"
@@ -41,7 +41,7 @@ static void closePopovers() {
 }
 
 bool styleMenu(NSString *titleOrId) {
-    if ([titleOrId isEqualToString:@"Restore Previous Layout"]) {  // Info's button
+    if ([titleOrId isEqualToString:@"Restore Previous Style"]) {  // Info's button
         styleMenu(@"Info…");
         NSButton *b = (NSButton *)inPopover(@"map.operatingstyle.restore");
         bool ok = b.enabled;
@@ -108,20 +108,11 @@ void stylesFirst() {
     NSTableView *quick = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
     std::string start = values(), where = place();
     CHECK(styleShown().empty(), "the styles: none chosen at first (%s)", styleShown().c_str());
-    {  // Arrange Panels: on at first; off for the checks of the map's settings (its own checks come at the end)
-        NSInteger at = styleItem(@"Arrange Panels");
-        bool onAtFirst = at > 0 && [styleActions.menu itemAtIndex:at].state == NSControlStateValueOn;
-        styleMenu(@"Arrange Panels");
-        at = styleItem(@"Arrange Panels");
-        CHECK(onAtFirst && at > styleItem(@"Info…") && [styleActions.menu itemAtIndex:at].state == NSControlStateValueOff &&
-                  iniValue("stylesArrangePanels") == "0",
-              "the styles' menu: Arrange Panels, on at first, after Info; off when chosen");
-    }
     CHECK(styleBar.accessibilityLabel.length && styleBar.segmentCount == 4 && [[styleBar labelForSegment:0] isEqualToString:@"Social"] &&
               [[styleBar labelForSegment:3] isEqualToString:@"Portable"] && styleActions && styleItem(@"No Style") == 1 &&
               styleItem(@"Reset") > 1 && styleItem(@"Save") > styleItem(@"Reset") && styleItem(@"Info…") > styleItem(@"Save") &&
-              ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled,
-          "the styles: four segments, as the workflows', labelled for VoiceOver; their menu No Style, Reset, Save, Info");
+              styleItem(@"Info…") == styleActions.menu.numberOfItems - 1 && ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled,
+          "the styles: four segments, as the workflows', labelled for VoiceOver; their menu No Style, Reset, Save, Info and nothing else");
 
     styleMenu(@"chasing");
     CHECK(wfBar.selectedSegment == 2 && quick.selectedRow == 1 && iniValue("mapOperatingStyle") == "chasing" &&
@@ -142,9 +133,9 @@ void stylesFirst() {
     snapshot(mapw, "map-style-chasing");
     if (changes) snapshot(changes.window, "map-style-changes");
     closePopovers();
-    styleMenu(@"Restore Previous Layout");
+    styleMenu(@"Restore Previous Style");
     CHECK(values() == start && wfBar.selectedSegment == 1 && iniValue("mapOperatingStyle").empty(),
-          "Restore Previous Layout: exactly as before (%s; was %s)", values().c_str(), start.c_str());
+          "Restore Previous Style: exactly as before (%s; was %s)", values().c_str(), start.c_str());
 
     styleMenu(@"chasing");  // again: as it was left
     NSButton *greyLine = findButton(mapw.contentView, @"Grey line");
@@ -163,8 +154,8 @@ void stylesFirst() {
     styleMenu(@"Reset");
     CHECK(iniValue("mapGreyLine") == "1" && styleShown() == "Chasing" && iniValue("mapStyleChasingSaved").empty(),
           "Reset Chasing: its defaults again (%s)", values().c_str());
-    styleMenu(@"Restore Previous Layout");
-    CHECK(iniValue("mapGreyLine") == "0", "Restore Previous Layout undoes Reset (grey line %s)", iniValue("mapGreyLine").c_str());
+    styleMenu(@"Restore Previous Style");
+    CHECK(iniValue("mapGreyLine") == "0", "Restore Previous Style undoes Reset (grey line %s)", iniValue("mapGreyLine").c_str());
     std::string chasing = values();
     styleMenu(@"portable");
     CHECK(wfBar.selectedSegment == 0 && quick.selectedRow == 10 && iniValue("mapShowSpots") == "0" && iniValue("mapPalette") == "2" &&
@@ -172,8 +163,8 @@ void stylesFirst() {
               place() == where,
           "Portable: History, Contacts, no spots or grid, high contrast, large text, rings; the map where it was (%s)", values().c_str());
     snapshot(mapw, "map-style-portable");
-    styleMenu(@"Restore Previous Layout");
-    CHECK(values() == chasing && iniValue("mapOperatingStyle") == "chasing", "Restore Previous Layout: Chasing exactly as it was (%s)",
+    styleMenu(@"Restore Previous Style");
+    CHECK(values() == chasing && iniValue("mapOperatingStyle") == "chasing", "Restore Previous Style: Chasing exactly as it was (%s)",
           values().c_str());
     styleMenu(@"No Style");
     CHECK(values() == chasing && iniValue("mapOperatingStyle").empty() && styleShown().empty(),
@@ -273,9 +264,9 @@ void stylesFirst() {
     CHECK(cellsSpoken, "VoiceOver: What Changed reads as words, a label a cell (%ld rows;%s)", said ? (long)said.numberOfRows : -1L,
           unspoken.c_str());
     closePopovers();
-    styleMenu(@"Restore Previous Layout");
+    styleMenu(@"Restore Previous Style");
     CHECK(iniValue("mapBeacons") == "1" && beacons.state == NSControlStateValueOn,
-          "Restore Previous Layout: the beacons on again (%s, box %ld, style %s)", iniValue("mapBeacons").c_str(), (long)beacons.state,
+          "Restore Previous Style: the beacons on again (%s, box %ld, style %s)", iniValue("mapBeacons").c_str(), (long)beacons.state,
           iniValue("mapOperatingStyle").c_str());
     setBox(beacons, false);
     [bandMenu selectItemAtIndex:0];
@@ -312,177 +303,137 @@ void stylesFirst() {
     styleMenu(@"No Style");
 }
 
-#pragma mark - Arrange Panels
+#pragma mark - The panels left alone
 
-void arrangePanels() {
+void stylesLeavePanels() {
     if (!styleBar) return;
-    {  // a style's layout, Save, Restore Previous Layout, then Use Recommended Defaults
-        auto infoPanels = [&]() -> std::string {
-            styleMenu(@"Info…");
-            NSTextField *f = (NSTextField *)inPopover(@"map.operatingstyle.layout");
-            std::string t = f ? f.stringValue.UTF8String : "";
-            closePopovers();
-            return t;
-        };
-        auto chooseConsoleLayout = [&](NSString *name) {
-            std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
-                for (NSMenuItem *mi in m.itemArray) {
-                    if ([mi.title isEqualToString:name]) return mi;
-                    if (mi.submenu)
-                        if (NSMenuItem *f = seek(mi.submenu)) return f;
-                }
-                return nil;
-            };
-            if (NSMenuItem *mi = seek(NSApp.mainMenu)) {
-                [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
-                [mi.menu.delegate menuNeedsUpdate:mi.menu];  // as the layout comes (it keeps your changes)
-                for (NSMenuItem *r in mi.menu.itemArray)
-                    if ([r.identifier isEqualToString:@"org.nextpad.adiflint.layouts.reset"] && r.enabled)
-                        [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:r]];
+    auto chooseConsoleLayout = [&](NSString *name) {
+        std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {
+            for (NSMenuItem *mi in m.itemArray) {
+                if ([mi.title isEqualToString:name]) return mi;
+                if (mi.submenu)
+                    if (NSMenuItem *f = seek(mi.submenu)) return f;
             }
-            pump(0.5);
+            return nil;
         };
-        styleMenu(@"Arrange Panels");  // on again
-        {  // In the Map's own window a style changes only the map: the console not opened, the Map left in its window
-            if (NSWindow *open = windowTitled(@"Operating Console"); open.visible) [open performClose:nil];
-            pump(0.3);
-            run("Map & Explorer...");
-            pump(0.3);
-            if (styleShown() == "Social") styleMenu(@"No Style");
-            bool own = mapw.visible && !consoleOf(mapw);
-            styleMenu(@"social");
-            pump(0.5);
-            NSWindow *after = windowTitled(@"Operating Console");
-            std::string panels = infoPanels();
-            CHECK(own && !after.visible && mapw.visible && !consoleOf(mapw) && styleShown() == "Social" &&
-                      panels.rfind("Its panels, with the Map in the Operating Console: ", 0) == 0,
-                  "Arrange Panels: Social chosen in the Map's own window changes only the map (console open %d, the Map in its window "
-                  "%d; %s)", (bool)after.visible, mapw.visible && !consoleOf(mapw), panels.c_str());
+        if (NSMenuItem *mi = seek(NSApp.mainMenu)) {
+            [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+            [mi.menu.delegate menuNeedsUpdate:mi.menu];  // as the layout comes (it keeps your changes)
+            for (NSMenuItem *r in mi.menu.itemArray)
+                if ([r.identifier isEqualToString:@"org.nextpad.adiflint.layouts.reset"] && r.enabled)
+                    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:r]];
         }
-        run("Start Logging");  // the Map in the console (Map + Log), where a style lays out the panels
         pump(0.5);
-        styleMenu(@"chasing");
-        pump(0.5);
-        NSWindow *console = windowTitled(@"Operating Console");
-        NSWindow *spotsW = windowTitled(@"Activations & Spots"), *qsoW = qsoWindow();
-        std::string chasingPanels = infoPanels();
-        NSWindow *bulkLike = nil;
+    };
+    // Where every window is and what each panel is in, with the console's arrangement as the ini keeps it.
+    auto windows = [&] {
+        std::string said;
         for (NSWindow *w in NSApp.windows)
-            if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"])
-                bulkLike = w;
-        CHECK(spotsW && ![spotsW isKindOfClass:NSPanel.class] && (spotsW.styleMask & NSWindowStyleMaskMiniaturizable) &&
-                  (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
-              "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
-        CHECK(console.visible && consoleOf(mapw) == console && consoleOf(spotsW) == console && consoleOf(qsoW) == console &&
-                  chasingPanels == "Its panels: Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
-              "Arrange Panels: Chasing opens the console with the Map over the spots and New QSO beside them (%s)", chasingPanels.c_str());
-        chooseConsoleLayout(@"Map + Log");
-        NSWindow *logW = windowTitled(@"Log Table");
+            if (w.visible && w.identifier.length)
+                said += std::string(w.identifier.UTF8String) + " " + NSStringFromRect(w.frame).UTF8String +
+                        (consoleOf(w) ? " (in the console)" : "") + "; ";
+        for (NSString *title : @[ @"Log Table", @"Activations & Spots", @"QSO Details", @"Static Map" ])
+            if (NSWindow *w = windowTitled(title); w && panelShown(w))
+                said += std::string(title.UTF8String) + (consoleOf(w) ? " in the console; " : "; ");
+        return said + iniValue("consoleLayoutPreset") + " " + iniValue("consoleLayout") + " " + iniValue("consoleLayoutsAdjusted");
+    };
+    // Every way a style changes the map: each chosen, one changed and saved, Reset, Restore Previous Style, the recommended defaults
+    // again and No Style; the first after which a window or panel differs is named.
+    auto everyChange = [&] {
+        const std::string was = windows();
+        std::string moved;
+        auto look = [&](const char *after) {
+            pump(0.2);
+            if (std::string now = windows(); moved.empty() && now != was) moved = std::string(after) + ": " + now + " (was " + was + ")";
+        };
+        for (NSString *id in styleIds) {
+            styleMenu(id);
+            look(id.UTF8String);
+        }
+        wfBar.selectedSegment = wfBar.selectedSegment == 1 ? 0 : 1;  // a change to the style, so that Save is on
+        [wfBar sendAction:wfBar.action to:wfBar.target];
+        pump(0.2);
         bool saveOn = [styleActions.menu itemAtIndex:styleItem(@"Save")].enabled;
         styleMenu(@"Save");
-        std::string kept = iniValue("consoleStyleLayoutChasing"), ownPanels = infoPanels();
-        CHECK(saveOn && consoleOf(logW) == console && kept.find("\"logtable\"") != std::string::npos &&
-                  kept.find("\"spots\"") == std::string::npos && ownPanels == "Its panels: Yours, kept with Save",
-              "Save with the panels moved: the console's arrangement kept as Chasing's own (%s)", ownPanels.c_str());
-        {  // The console's Log Table button (the panels' buttons are the console's toolbar's, not the Map's) closes its frame, and
-           // opens it again in its place there, not as a window of its own
-            NSToolbarItemGroup *group = nil;
-            NSInteger at = -1;
-            bool button = toolbarItem(console, @"console.toolbar.logtable", &group, &at) && group;
-            auto on = [&]() { return button && [group isSelectedAtIndex:at]; };
-            auto where = [&]() {
-                NSView *v = panelView(logW);
-                return NSStringFromRect([v convertRect:v.bounds toView:nil]);
-            };
-            NSString *was = where();
-            clickToolbarItem(console, @"console.toolbar.logtable");
-            pump(0.4);
-            bool closed = consoleOf(logW) != console && !panelShown(logW) && !on();
-            clickToolbarItem(console, @"console.toolbar.logtable");
-            pump(0.4);
-            NSString *now = where();
-            CHECK(button && closed && consoleOf(logW) == console && on() && [now isEqualToString:was],
-                  "the Log Table button closes its frame (%d) and opens it in its place in the console again (%s, was %s)", closed,
-                  now.UTF8String, was.UTF8String);
-        }
-        styleMenu(@"social");
-        pump(0.5);
-        NSWindow *detailsW = windowTitled(@"QSO Details");
-        bool social = consoleOf(detailsW) == console && consoleOf(logW) != console && consoleOf(mapw) == console;
-        bool restored = styleMenu(@"Restore Previous Layout");
-        pump(0.5);
-        CHECK(social && restored && styleShown() == "Chasing" && consoleOf(logW) == console && consoleOf(detailsW) != console &&
-                  consoleOf(mapw) == console,
-              "Social arranges its panels (the Map, New QSO, QSO Details); Restore Previous Layout puts back Chasing and its own panels");
-        {  // A style chosen again brings its layout as Info names it, not the console as it was last changed while it was in force
-            styleMenu(@"social");
-            pump(0.5);
-            NSView *frame = panelView(mapw);  // the Map's frame closed from its actions menu (it has no toolbar button): Social's change
-            while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
-            NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
-            [more.menu.delegate menuNeedsUpdate:more.menu];
-            for (NSMenuItem *mi in more.menu.itemArray)
-                if ([mi.identifier isEqualToString:@"frame.actions.close"]) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
-            pump(0.4);
-            bool closed = consoleOf(mapw) != console, kept = iniValue("consoleLayoutsAdjusted").find("social\":") != std::string::npos;
-            styleMenu(@"chasing");
-            pump(0.5);
-            styleMenu(@"social");
-            pump(0.5);
-            CHECK(closed && kept && consoleOf(mapw) == console && panelShown(mapw) && consoleOf(detailsW) == console,
-                  "Social chosen again: the Map back in its place, though its frame was closed while Social was in force (closed %d, "
-                  "kept as a change %d)", closed, kept);
-            styleMenu(@"chasing");  // as the checks after expect
-            pump(0.5);
-        }
-        {  // The Map in its own window beside the open console: a style changes only the map, Save keeps no arrangement of the
-           // console's, and Restore Previous Layout puts back no panel (the last one a style arranged before is not brought back)
-            chooseConsoleLayout(@"Logging");  // QSO and the log: the Map's frame closed
-            run("Map & Explorer...");
-            pump(0.5);
-            bool beside = console.visible && mapw.visible && !consoleOf(mapw);
-            styleMenu(@"social");
-            pump(0.5);
-            // "Social •" once Start Logging has changed it
-            bool social = styleShown().rfind("Social", 0) == 0 && mapw.visible && !consoleOf(mapw);
-            wfBar.selectedSegment = 1;  // Live: a change to Social, so that Save is on
-            [wfBar sendAction:wfBar.action to:wfBar.target];
-            pump(0.2);
-            bool saveOn = [styleActions.menu itemAtIndex:styleItem(@"Save")].enabled;
-            styleMenu(@"Save");
-            bool kept = !iniValue("consoleStyleLayoutSocial").empty();
-            styleMenu(@"chasing");
-            pump(0.5);
-            styleMenu(@"Restore Previous Layout");
-            pump(0.5);
-            CHECK(beside && social && saveOn && !kept && styleShown().rfind("Social", 0) == 0 && mapw.visible && !consoleOf(mapw) &&
-                      console.visible,
-                  "the Map in its own window beside the console: a style, Save and Restore Previous Layout leave the panels where they "
-                  "are (beside %d, Social %d, Save on %d, the console's arrangement kept %d)", beside, social, saveOn, kept);
-            styleMenu(@"Info…");
-            if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
-            pump(0.5);
-            closePopovers();  // Social's own defaults forgotten again
-            chooseConsoleLayout(@"DX Chasing");  // the Map back in the console, in Chasing's layout
-            styleMenu(@"chasing");
-            pump(0.5);
-        }
+        look("Save");
+        styleMenu(@"Reset");
+        look("Reset");
+        bool restored = styleMenu(@"Restore Previous Style");
+        look("Restore Previous Style");
         styleMenu(@"Info…");
-        if (NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended")) [recommended performClick:nil];
-        pump(0.5);
+        NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended");
+        bool mine = recommended != nil;
+        [recommended performClick:nil];
         closePopovers();
-        CHECK(iniValue("consoleStyleLayoutChasing").empty() && consoleOf(spotsW) == console && consoleOf(logW) != console &&
-                  infoPanels() == "Its panels: Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them",
-              "Use Recommended Defaults: Chasing's own panels forgotten, its built-in layout again");
+        look("Use Recommended Defaults");
         styleMenu(@"No Style");
-        styleMenu(@"Arrange Panels");  // off, as the tests after expect
-        [console performClose:nil];
-        pump(0.3);
-        run("Map & Explorer...");
-        pump(0.3);
-        CHECK(iniValue("stylesArrangePanels") == "0" && mapw.visible && !consoleOf(mapw) && styleShown().empty(),
-              "No Style moves nothing; the console closed, the Map on its own again");
+        look("No Style");
+        if (saveOn && restored && mine) return moved;
+        return "Save on " + std::to_string(saveOn) + ", restored " + std::to_string(restored) + ", its own defaults " + std::to_string(mine) +
+               "; " + moved;
+    };
+    if (NSWindow *open = windowTitled(@"Operating Console"); open.visible) [open performClose:nil];
+    pump(0.3);
+    run("Map & Explorer...");
+    pump(0.3);
+    bool own = mapw.visible && !consoleOf(mapw);
+    std::string moved = everyChange();
+    CHECK(own && moved.empty() && !windowTitled(@"Operating Console").visible,
+          "a style in the Map's own window: every window and panel where it was, the console closed (%s)",
+          moved.empty() ? "so" : moved.c_str());
+
+    run("Start Logging");  // the Map in the console (Map + Log)
+    pump(0.5);
+    NSWindow *console = windowTitled(@"Operating Console"), *logW = windowTitled(@"Log Table");
+    bool docked = console.visible && consoleOf(mapw) == console && consoleOf(logW) == console;
+    moved = everyChange();
+    CHECK(docked && moved.empty() && console.visible && iniValue("consoleStyleLayoutPortable").empty(),
+          "a style with the Map in the console: every panel in its frame, and the console's layout, as they were (%s)",
+          moved.empty() ? "so" : moved.c_str());
+    {  // The console's Log Table button (the panels' buttons are the console's toolbar's, not the Map's) closes its frame, and
+       // opens it again in its place there, not as a window of its own
+        NSToolbarItemGroup *group = nil;
+        NSInteger at = -1;
+        bool button = toolbarItem(console, @"console.toolbar.logtable", &group, &at) && group;
+        auto on = [&]() { return button && [group isSelectedAtIndex:at]; };
+        auto where = [&]() {
+            NSView *v = panelView(logW);
+            return NSStringFromRect([v convertRect:v.bounds toView:nil]);
+        };
+        NSString *was = where();
+        clickToolbarItem(console, @"console.toolbar.logtable");
+        pump(0.4);
+        bool closed = consoleOf(logW) != console && !panelShown(logW) && !on();
+        clickToolbarItem(console, @"console.toolbar.logtable");
+        pump(0.4);
+        NSString *now = where();
+        CHECK(button && closed && consoleOf(logW) == console && on() && [now isEqualToString:was],
+              "the Log Table button closes its frame (%d) and opens it in its place in the console again (%s, was %s)", closed,
+              now.UTF8String, was.UTF8String);
     }
+    chooseConsoleLayout(@"DX Chasing");
+    NSWindow *spotsW = windowTitled(@"Activations & Spots"), *bulkLike = nil;
+    for (NSWindow *w in NSApp.windows)
+        if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"])
+            bulkLike = w;
+    CHECK(spotsW && ![spotsW isKindOfClass:NSPanel.class] && (spotsW.styleMask & NSWindowStyleMaskMiniaturizable) &&
+              (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
+          "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
+
+    chooseConsoleLayout(@"Logging");  // QSO and the log: the Map's frame closed
+    run("Map & Explorer...");
+    pump(0.5);
+    bool beside = console.visible && mapw.visible && !consoleOf(mapw);
+    moved = everyChange();
+    CHECK(beside && moved.empty() && console.visible && mapw.visible && !consoleOf(mapw),
+          "a style in the Map's own window beside the console: every window and panel where it was (%s)",
+          moved.empty() ? "so" : moved.c_str());
+
+    [console performClose:nil];
+    pump(0.3);
+    run("Map & Explorer...");
+    pump(0.3);
+    CHECK(mapw.visible && !consoleOf(mapw) && styleShown().empty(), "the console closed, the Map on its own again, no style chosen");
     wfBar.selectedSegment = 1;  // Live, as the tests left it
     [wfBar sendAction:wfBar.action to:wfBar.target];
     pump(0.2);

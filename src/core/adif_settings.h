@@ -580,17 +580,20 @@ inline constexpr Text clockLooks{"clockLooks", kText, "", "", kSetting, Owner::c
 
 /// The arrangement (adif_layout's JSON).
 inline constexpr Text consoleLayout{"consoleLayout", kJson, "", "", kView, Owner::console, page::none, panel::console};
-/// The layout chosen: a built-in's id, "mine:" and a name, or "style:" and a style's id.
+/// The layout chosen: a built-in's id, or "mine:" and a name (an earlier version's, "style:" and a style's id).
 inline constexpr Text consoleLayoutPreset{"consoleLayoutPreset", kText, "", "", kSetting, Owner::console, page::none, panel::console};
 /// Your layouts, named (JSON).
 inline constexpr Text consoleLayouts{"consoleLayouts", kJson, "", "", kView, Owner::console, page::none, panel::console};
 /// The built-in and your layouts as you adjusted them (JSON).
 inline constexpr Text consoleLayoutsAdjusted{"consoleLayoutsAdjusted", kJson, "", "", kView, Owner::console, page::none, panel::console};
-/// An operating style's own layout, its Save (JSON); the style's id capitalised.
+/// An operating style's own layout, as an earlier version's Save kept it (JSON), the style's id capitalised: read once, to be one of
+/// your layouts, and left as it is.
 inline constexpr Family<Text> consoleStyleLayout{Text{"consoleStyleLayout", kJson, "", "", kSetting, Owner::console, page::none, panel::map}, "",
                                                  "a style (Social)"};
-/// An operating style arranges the panels (the Map's style menu, Arrange Panels).
-inline constexpr Flag stylesArrangePanels{"stylesArrangePanels", kOnUnless0, kSetting, Owner::console, page::none, panel::map};
+/// The operating styles' own layouts were made layouts of yours (written once, when there was one).
+inline constexpr Flag consoleStyleLayoutsMoved{"consoleStyleLayoutsMoved", kOff, kInternal, Owner::console, page::none, panel::none};
+/// Kept by earlier versions: whether an operating style arranged the panels. A style changes only the map.
+inline constexpr Retired stylesArrangePanels{"stylesArrangePanels", State::stored, Owner::console, "whether a style arranged the panels"};
 /// Kept by 1.7 and earlier, before the console's arrangement: the built-in layout chosen, by its index; read until the
 /// console's arrangement is first kept.
 inline constexpr Number layoutPreset{"layoutPreset", 0, unbounded, kSetting, Owner::console, page::none, panel::none, kKeptByNone,

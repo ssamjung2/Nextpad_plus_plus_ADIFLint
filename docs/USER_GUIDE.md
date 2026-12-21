@@ -846,9 +846,8 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   [Station profiles and activations](#station-profiles-and-activations)).
 - **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
   [Contests and Field Day](#contests-and-field-day)).
-- An operating style chosen on the Map while it is in the console (Social, Chasing, Contest, Portable)
-  arranges the console in its own layout while **Arrange Panels** is on (see [Operating styles](#operating-styles)).
-  In the Map's own window a style changes only the map.
+- An operating style chosen on the Map (Social, Chasing, Contest, Portable) changes only the map, in the
+  console as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -1521,7 +1520,7 @@ The four segments in the middle of the toolbar, **Social**, **Chasing**, **Conte
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
 the chosen one again for no style. The chosen one takes its style's colour: Social purple,
 Chasing orange, Contest red, Portable green (the workflows stay blue). The menu beside them
-(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**, then **Arrange Panels**. A style chooses the workflow and its Quick View, the
+(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**. A style chooses the workflow and its Quick View, the
 layers, the sun's shading, the palette, the text size and the distance rings; nothing else.
 
 | Style | For | The first time |
@@ -1539,7 +1538,7 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   and what Reset gives back. The dot goes, and comes back when you change something.
 - **Info…** says what the style is for, whose defaults it uses (the recommended ones, or
   yours from Save) and which settings differ from them now, then the last change of style,
-  setting by setting, before and after. Its **Restore Previous Layout** undoes that change (or
+  setting by setting, before and after. Its **Restore Previous Style** undoes that change (or
   the last Reset): every setting it changed, and which style was chosen. After a Save, **Use
   Recommended Defaults** forgets yours and resets the style to the recommended ones.
 - **No Style** changes nothing: the Map stays as it is, and is yours to set as before.
@@ -1553,19 +1552,10 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
   (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
-- **Arrange Panels** (on at first): while the Operating Console is open, choosing a style, or its Reset,
-  also puts the console's panels in the style's layout, the Map among them. In the Map's own window a style
-  changes only the map: it never opens the console or moves the Map into it, and Info says the layout is for
-  when the Map is in the console. Social: the Map, with
-  the QSO panel, “Elmer” Operating Aids and QSO Details beside it. Chasing: the Map over the spots,
-  the QSO panel and “Elmer” Operating Aids beside them. Contest: the QSO panel over the log, the Map
-  beside them. Portable: the QSO panel over “Elmer” Operating Aids, with the Map over the log beside
-  them. The style's layout comes as Info names it: panels you moved or closed since are put
-  back, so a style always brings its Map. Move the panels and **Save** (with the Map in the console) keeps the
-  console's arrangement as the style's own too; Info says which ("Its panels"). Restore Previous Layout puts the panels
-  back as they were after a style arranged them (when the console was open before), and Use Recommended Defaults brings
-  back the style's own layout. A field you are typing in keeps the keyboard. Turn Arrange Panels off and a style
-  changes only the map. The styles' layouts are also in Console Layout Options.
+- **The panels stay as they are.** A style changes only the map, in its own window and in the Operating
+  Console alike: it opens, closes and moves no panel. To arrange the panels, choose a layout from **Console
+  Layout Options**. (Styles used to arrange the console too. A layout you kept with a style's **Save** is
+  now one of your own layouts there, named after the style: “Social (yours)”.)
 
 A style never moves the map or changes its zoom, the band and mode, or what is chosen (a
 square, a contact or a spotted station stays chosen while it is still on the map), and never

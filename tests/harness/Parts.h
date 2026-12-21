@@ -338,7 +338,7 @@ extern NSSegmentedControl *styleBar;
 /// The workflows (History, Live) in the Map's toolbar.
 extern NSSegmentedControl *wfBar;
 /// A style chosen (its id: social, chasing, contest, portable: its segment clicked), or the menu beside them by an item's title (No Style,
-/// Reset, Save, Info..., Arrange Panels; Restore Previous Layout through Info's button); whether it was there.
+/// Reset, Save, Info...; Restore Previous Style through Info's button); whether it was there.
 bool styleMenu(NSString *titleOrId);
 /// The styles: none at first, each chosen, kept, reset, saved, restored, explained; the map's place kept; VoiceOver and the keyboard.
 void stylesFirst();
@@ -351,8 +351,8 @@ void gestures();
 /// The Map's picture as layers (Panels/Map/MapPicture.mm): hover draws no map layer; a change draws the layers that show it only;
 /// the chrome stays put during a gesture; a pan within the margin uncovers the map drawn; no layer left stale after a change.
 void pictureLayers();
-/// Arrange Panels on: a style puts the console in its layout; Save keeps yours; Restore Previous Layout.
-void arrangePanels();
+/// No style moves a panel or a window: the Map in its own window, in the console, and in its own beside it.
+void stylesLeavePanels();
 /// The Map's own window's toolbar: its items in Apple's order in three groups, the styles centred; no panel's button (the console's
 /// toolbar has them), More's Panels menu instead; not customisable.
 void toolbarPanels();

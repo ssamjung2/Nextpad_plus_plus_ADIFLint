@@ -20,8 +20,8 @@
 namespace contactonmap {
 
 void seedIni() {
-    // A station in Illinois. No style arranges the panels (stylesArrangePanels=0): these parts look at the Map's own window.
-    [@"stationGrid=EN52wa\nstationCall=W9BEN\nqsoLookup=qrz\nstylesArrangePanels=0\n"
+    // A station in Illinois.
+    [@"stationGrid=EN52wa\nstationCall=W9BEN\nqsoLookup=qrz\n"
         writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     [NSFileManager.defaultManager copyItemAtPath:[@(argv[2]) stringByAppendingPathComponent:@"pota/all_parks_ext.csv"]
                                           toPath:[tmp stringByAppendingPathComponent:@"ADIFLint-pota-parks.csv"]

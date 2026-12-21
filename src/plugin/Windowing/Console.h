@@ -1,13 +1,13 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console: the operating panels as frames of one window, in the layout in force (built in, yours, or an operating
-// style's). Each panel's content is a view controller in its panel host (PanelHost.h); while the console is open it adopts the
-// content of each panel its layout holds, shows its view in a frame, and gives it back to the panel's own window as it leaves.
+// The Operating Console: the operating panels as frames of one window, in the layout in force (built in, or yours). Each panel's
+// content is a view controller in its panel host (PanelHost.h); while the console is open it adopts the content of each panel its
+// layout holds, shows its view in a frame, and gives it back to the panel's own window as it leaves.
 //
 // Hosting:     its own window (console.window), filling its screen as it opens; its frame kept under ADIFLoggingLayout (never renamed).
-// Settings:    consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted, consoleStyleLayout<Style>, stylesArrangePanels;
-//              an earlier version's layoutPreset, layoutItemsV3, mapSidebar, mapList and mapSelected read once (stored keys: never renamed).
+// Settings:    consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted; an earlier version's read once: layoutPreset,
+//              layoutItemsV3, mapSidebar, mapList, mapSelected, consoleStyleLayout<Style> (consoleStyleLayoutsMoved) (never renamed).
 // Identifiers: console.window, console.status, console.clock; Save Layout As's layouts.name, layouts.save and layouts.cancel;
 //              Console Layout Options' items org.nextpad.adiflint.layouts.* (none stored).
 // See:         docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement" and 5 "Operating styles as profiles".
@@ -51,26 +51,6 @@ void setPane(const char *panel, const char *pane, bool shown);
 NSRect panelFrame(const char *panel);
 /// Keeps where a panel's own window was left, in the layout in force: the window's keeper tells (WindowFrames.h).
 void keepPanelFrame(const char *panel, NSRect frame);
-/// Whether operating styles arrange the panels (the Map's Operating Style menu, Arrange Panels; on unless turned off): a style
-/// chosen, or reset, while the console is open puts it in the style's layout (its own from Save, else its built-in one); in the
-/// Map's own window a style is the map's alone, and a closed console is never opened (the Map decides, OperatingStyles.mm). A field
-/// being typed in keeps the keyboard (docs/WINDOWING_ARCHITECTURE.md, "Operating styles as profiles").
-bool stylesArrange();
-/// Arrange Panels turned on or off (the stylesArrangePanels setting).
-void setStylesArrange(bool on);
-/// A style chosen, by its id ("social"), the console open and the Map not in its own window: the console in its layout while Arrange
-/// Panels is on, as it comes (changes made to it since forgotten; Save keeps them); empty: none, nothing moves.
-void styleChosen(const std::string &style);
-/// The style's Save, the Map in the console: the console as it is, kept as the style's own layout, while Arrange Panels is on.
-void keepStyleLayout(const std::string &style);
-/// The style's Use Recommended Defaults: its own layout forgotten, and its built-in one as it comes.
-void forgetStyleLayout(const std::string &style);
-/// Whether the console is open in another shape than the style's layout (false while Arrange Panels is off).
-bool styleLayoutDiffers(const std::string &style);
-/// Restore Previous Layout after a style arranged the console: the console as it was before, when it was open then and is open now.
-void restoreBeforeStyle();
-/// The style's layout as its Info says it, translated: yours, its built-in layout's description, or not arranged.
-std::string styleLayoutName(const std::string &style);
 /// The console's window, toolbar, frames and Console Layout Options in the language now chosen.
 void retitleMenu();
 /// The status bar's text (the log, what was last done); the UTC time sits beside it. Kept for a console not yet made.

@@ -565,7 +565,8 @@ toolbar (Stage 2); they are still open to review.
 - **Stage 6, cross-window orchestration (2026-11-01, with the windowing plan's Phase D):** each
   style arranges the Operating Console (its built-in layout, or its own after Save), with the
   opt-out **Arrange Panels**; Restore Previous Layout and Use Recommended Defaults cover the
-  panels too; a field being typed in keeps the keyboard.
+  panels too; a field being typed in keeps the keyboard. Taken out on 2026-12-20: a style changes only
+  the map, and Restore Previous Layout is Restore Previous Style.
 - **Stage 4, Chasing (2026-11-01):** `src/core/adif_chase.{h,cpp}`: the opportunity model
   (reasons: watch list, new DXCC, band, mode, IOTA, POTA park, unconfirmed with LoTW), weights
   (`Weights`, for Stage 7's goal weights), a deterministic order (score, newest, call, frequency,

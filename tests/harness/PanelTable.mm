@@ -1198,7 +1198,7 @@ int mapState(NSString *identOrName) {
 }
 
 // The operating style chosen in the Map's toolbar: a style by its id (its segment), else the menu beside them by an item's title
-// (No Style, Reset, Save, Arrange Panels; Restore Previous Layout through Info's popover), when enabled; whether it was there.
+// (No Style, Reset, Save; Restore Previous Style through Info's popover), when enabled; whether it was there.
 bool style(NSString *idOrTitle) {
     NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     NSPopUpButton *menu = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
@@ -1214,7 +1214,7 @@ bool style(NSString *idOrTitle) {
             if ([[menu.menu itemAtIndex:k].title hasPrefix:title] && [menu.menu itemAtIndex:k].enabled) return k;
         return -1;
     };
-    if ([idOrTitle isEqualToString:@"Restore Previous Layout"]) {
+    if ([idOrTitle isEqualToString:@"Restore Previous Style"]) {
         NSInteger info = item(@"Info…");
         if (info < 0) return false;
         [menu.menu performActionForItemAtIndex:info];
@@ -1232,7 +1232,7 @@ bool style(NSString *idOrTitle) {
     return i > 0;
 }
 
-// The style chosen now (its id, "" none), and whether Arrange Panels is on.
+// The style chosen now (its id, "" none).
 std::string styleNow() {
     NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     NSArray<NSString *> *ids = @[ @"social", @"chasing", @"contest", @"portable" ];
@@ -1240,14 +1240,6 @@ std::string styleNow() {
         if ([bar isSelectedForSegment:k]) return ids[(NSUInteger)k].UTF8String;
     return "";
 }
-bool arrangeOn() {
-    NSPopUpButton *menu = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
-    [menu.menu.delegate menuNeedsUpdate:menu.menu];
-    for (NSMenuItem *mi in menu.menu.itemArray)
-        if ([mi.identifier isEqualToString:@"map.operatingstyle.arrange"]) return mi.state == NSControlStateValueOn;
-    return false;
-}
-
 }  // namespace
 
 void checkEveryPanel(const std::string &when) { agreeAfter(when); }
@@ -1380,7 +1372,7 @@ void panels() {
 #pragma mark - Every command
 
 // Every command that shows, hides, moves or arranges a panel, each followed by the invariant's check (agreeAfter, which names the
-// command); the commands that apply to a panel, for each panel. Each panel, the Map's panes, its operating style, Arrange Panels and its
+// command); the commands that apply to a panel, for each panel. Each panel, the Map's panes, its operating style and its
 // workflow left as they were found.
 void commands() {
     const std::map<std::string, bool> found = states();
@@ -1389,7 +1381,6 @@ void commands() {
     NSString *const toggles[3] = {@"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle"};
     const int panesWere[3] = {mapState(toggles[0]), mapState(toggles[1]), mapState(toggles[2])};
     const std::string styleWas = styleNow();
-    const bool arrangeWas = arrangeOn();
     NSSegmentedControl *workflow = (NSSegmentedControl *)mapControl(@"map.workflow");
     const NSInteger workflowWas = workflow ? workflow.selectedSegment : -1;
     std::map<std::string, std::string> names;  // each panel's name, by id
@@ -2095,15 +2086,14 @@ void commands() {
     CHECK(mapFrame, "the Map in a console frame, for its commands there");
     if (mapFrame) mapCommands(", in a console frame", mapFrame);
 
-    // The operating styles, Arrange Panels on: each style, Reset, Restore Previous Layout; one with the console closed; No Style.
-    if (!arrangeOn()) style(@"Arrange Panels");
+    // The operating styles, which move no panel: each style, Reset, Restore Previous Style; one with the console closed; No Style.
     for (NSString *id in @[ @"social", @"chasing", @"contest", @"portable" ])
         if (styleNow() != id.UTF8String) {
             style(id);
             agreeAfter(std::string("the operating style ") + id.UTF8String + ", the console open");
         }
     if (style(@"Reset")) agreeAfter("the operating style's Reset");
-    if (style(@"Restore Previous Layout")) agreeAfter("the operating style's Restore Previous Layout");
+    if (style(@"Restore Previous Style")) agreeAfter("the operating style's Restore Previous Style");
     closeConsole("the console's close button");
     for (NSString *id in @[ @"social", @"chasing" ])
         if (styleNow() != id.UTF8String && !consoleWindow().visible) {
@@ -2145,7 +2135,7 @@ void commands() {
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     documentFollowed(since);
 
-    // Each panel as it was found; the Map's panes, its operating style, Arrange Panels and its workflow too (Live Map and Start Logging
+    // Each panel as it was found; the Map's panes, its operating style and its workflow too (Live Map and Start Logging
     // switch it to Live).
     closeConsole("the console's close button");
     for (const auto &[id, was] : found)
@@ -2157,13 +2147,12 @@ void commands() {
         [workflow sendAction:workflow.action to:workflow.target];
     }
     if (styleNow() != styleWas) style(styleWas.empty() ? @"No Style" : @(styleWas.c_str()));
-    if (arrangeOn() != arrangeWas) style(@"Arrange Panels");
     settle();
     CHECK(states() == found && mapState(toggles[0]) == panesWere[0] && mapState(toggles[1]) == panesWere[1] &&
-              mapState(toggles[2]) == panesWere[2] && styleNow() == styleWas && arrangeOn() == arrangeWas &&
+              mapState(toggles[2]) == panesWere[2] && styleNow() == styleWas &&
               (!workflow || workflow.selectedSegment == workflowWas),
-          "the commands: each panel left as it was found, the Map's panes, its operating style (%s), Arrange Panels (%s) and its workflow too",
-          styleWas.empty() ? "none" : styleWas.c_str(), arrangeWas ? "on" : "off");
+          "the commands: each panel left as it was found, the Map's panes, its operating style (%s) and its workflow too",
+          styleWas.empty() ? "none" : styleWas.c_str());
     std::string unrun;
     for (const KnownException &k : kKnown)
         if (!gCommandsRun.count(k.command)) unrun += std::string("; ") + k.command;
@@ -2208,25 +2197,31 @@ void commands() {
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
 // and fails on its FAIL line): every panel's window made (each shown from the Panels menu and hidden again, by its id), the console
-// opened by Start Logging and put in the Social style's layout (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames),
+// opened by Start Logging and put in the Social layout (the Map, New QSO, “Elmer” Operating Aids and QSO Details in frames),
 // then commands()' last check, once.
 void titles() {
     for (const auto &[id, mi] : entries())
         if (!ownWindow(id)) choose(id), choose(id);
     if (NSWindow *console = consoleWindow()) [console performClose:nil];  // the report orders every window out, the console too
     settle();
-    runItemShown("Start Logging");  // the console again, the Map in it: there a style lays out the panels
+    runItemShown("Start Logging");
     settle();
-    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");  // the Map's operating styles, wherever they are
-    [bar setSelected:YES forSegment:0];  // Social: with Arrange Panels (on at first), the console in its layout
-    [bar sendAction:bar.action to:bar.target];
+    NSMenuItem *social = nil;  // its item in Console Layout Options, by its place among the built-in layouts (its title is translated)
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if (mi.action == NSSelectorFromString(@"presetChosen:") && adif::layout::presets()[(size_t)mi.tag].id == "social") social = mi;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    if (social) [social.menu performActionForItemAtIndex:[social.menu indexOfItem:social]];
     settle();
     waitUntil([] { return !frames().empty(); }, 3);
     TitlesSeen seen;
     noteTitles("in the Social layout", seen);
     std::string buttons, consoleButtons, unnamed = unseenTitles(seen, buttons, consoleButtons);
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-    CHECK(bar && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
+    CHECK(social && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
           "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
           "%s, and their tooltips), in the Social layout (%zu entries, %zu frames; %d said another%s%s)",

@@ -1922,37 +1922,6 @@ void panelHosts() {
         pump(0.3);
     }
 
-    // A style arranging the panels (the console's arrangeForStyle:, as the Map's style menu calls it, here Contest's layout) while
-    // New QSO's call is typed in: the field keeps the keyboard, in the console's window (Console.mm's typingField finds it in the key
-    // window, the console for this check). Its layout put back after (Restore Previous Layout).
-    {
-        run("Start Logging");
-        pump(0.5);
-        NSWindow *qw = qsoWindow();
-        NSTextField *call = qsoControl(qw, @"CALL");
-        NSView *frameWas = frameOf(panelView(qw));
-        [console makeFirstResponder:call];
-        keyIn(console, @"W", 13);
-        id consoleObject = ((id (*)(id, SEL))objc_msgSend)(NSClassFromString(@"ADIFConsole"), NSSelectorFromString(@"shared"));
-        keyWindowIs(console);
-        ((void (*)(id, SEL, const std::string &))objc_msgSend)(consoleObject, NSSelectorFromString(@"arrangeForStyle:"), std::string("contest"));
-        pump(0.5);
-        keyWindowIs(nil);
-        NSResponder *fr = console.firstResponder;
-        bool typing = [fr isKindOfClass:NSTextView.class] && ((NSTextView *)fr).delegate == (id)call &&
-                      [((NSTextView *)fr).string isEqualToString:@"W"];
-        NSView *frameNow = frameOf(panelView(qw));
-        CHECK(call && frameWas && frameNow && frameNow != frameWas && call.window == console && typing,
-              "Containment: a style arranging the panels while QSO's call is typed in (Contest's layout): its frame rebuilt (%s), the call "
-              "field keeps the keyboard, in the console's window (%s)",
-              frameNow != frameWas ? "another" : "the same", fieldOf(fr).c_str());
-        [console makeFirstResponder:nil];
-        call.stringValue = @"";
-        ((void (*)(id, SEL))objc_msgSend)(consoleObject, NSSelectorFromString(@"restoreBeforeStyle"));
-        pump(0.5);
-        [console performClose:nil];
-        pump(0.3);
-    }
     // Every panel in the registry has a host. Each of the 11 into the console (those not in Start Logging's layout as tabs of its
     // first frame), then each on its own: no panel's window holds its content while it is in the console, and the console holds each
     // through its host (its hosts' table full). And the ini seeded with windowContainment=0 (an earlier version's switch, which no

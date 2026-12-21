@@ -76,7 +76,8 @@ The columns:
 | `consoleLayouts` | view state | JSON |  |  | Operating Console |  | Operating Console |  |  |  |
 | `consoleLayoutsAdjusted` | view state | JSON |  |  | Operating Console |  | Operating Console |  |  |  |
 | `consoleStyleLayout…` (a style (Social)) | setting | JSON |  |  | Operating Console |  | map |  |  |  |
-| `stylesArrangePanels` | setting | flag | on unless 0 |  | Operating Console |  | map |  |  |  |
+| `consoleStyleLayoutsMoved` | internal | flag | off |  | Operating Console |  |  |  |  |  |
+| `stylesArrangePanels` | internal | text |  | whether a style arranged the panels | Operating Console |  |  |  |  | stored |
 | `layoutPreset` | setting | number | 0 |  | Operating Console |  |  |  |  | moved |
 | `layoutItemsV3` | internal | list |  | separator "," | Operating Console |  |  |  |  | moved |
 | `mapSidebar` | view state | flag | off |  | Operating Console |  |  |  |  | moved |

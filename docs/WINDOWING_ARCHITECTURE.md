@@ -293,22 +293,17 @@ Profile
   map        the owned map* keys (as now)
   aids       level, timing, topics
   accent     its colour
-  layout     a named arrangement, or none ("keep my layout")
 ```
 
-- **Choosing a style arranges the panels by default** (decided 2026-10-31), **while the console is open and
-  the Map is not in its own window** (decided 2026-12-20, after a hand trial: a style chosen in the Map's own
-  window opened the console and moved the Map into it, its toolbar the console's). In the Map's own window a
-  style is the map's alone, and a closed console stays closed. Save keeps the console's arrangement only with
-  the Map in it, and Restore Previous Layout puts panels back only after a change that arranged them
-  (`arrangesPanels`, `keepsPanels`, `Panels/Map/OperatingStyles.mm`). A
-  setting, **Arrange Panels** (`stylesArrangePanels`), on at first, turns it off; each style can also keep your
-  layout instead of its own.
+- **A style changes only the map** (decided 2026-12-20, after two hand trials), wherever the Map is: it opens,
+  closes and moves no panel. Styles arranged the console's panels from 2026-11-01, with a setting, Arrange
+  Panels, to turn it off; the styles' layouts repeated the console's own, and a click on a style could close the
+  Map or change its whole window. The console's layouts are chosen in the console alone.
 - Choosing a style applies its profile through the controller, as one change: Info shows it, Restore
-  Previous Layout undoes it, Save keeps it (including the arrangement), Reset restores it. Its
-  arrangement comes as Save kept it, else as built in: changes made to the console since, which a layout
-  chosen from Console Layout Options keeps, are forgotten (decided 2026-12-20, after a hand trial lost the
-  Map that way).
+  Previous Style undoes it, Save keeps it, Reset restores it.
+- An arrangement kept with a style's Save became one of your layouts, once: "Social (yours)" (`takeStyleLayouts`,
+  `Windowing/Console.mm`; `consoleStyleLayoutsMoved`). `consoleStyleLayout<Style>` and `stylesArrangePanels` stay
+  in the settings as they were, and no other code reads them.
 - **Start Logging**, **Start Activation** and **Start Contest** are a profile plus their own set-up
   (an activation's references; the contest's exchange), not code paths of their own.
 - A style never moves focus while you type, never starts a contest or an activation, and never changes
@@ -797,7 +792,7 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
 - **Every command** (`PanelTable.commands`, since 2026-11-21): after each route that shows, hides,
   moves or arranges a panel (the Panels menu, the close buttons, the menu commands, the Map's pane buttons,
   More's Panels submenu and Focus Map, the frame's ⋯ menu, close button, header menu, tabs and drags, Console
-  Layout Options and saved layouts, Start Logging, Activation and Contest, a style with Arrange Panels,
+  Layout Options and saved layouts, Start Logging, Activation and Contest, an operating style,
   the console closed), one check that each panel says the same in every place that shows it (G16). A
   disagreement not yet fixed is listed exactly in `kKnown` at the top of the file (none today); the check
   fails when a listed one stops happening. Moving a panel into the console leaves no least sizes on its view (checked in
@@ -839,7 +834,7 @@ The record of Phases A to G as built, in the code's names of the time: most were
   Layout Options after the built-in layouts. The Map's panes are kept in the arrangement
   (`workspace::paneShown`/`setPane`); `mapSidebar`, `mapList` and `mapSelected` are moved in once and
   cleared. A built-in layout keeps the panes as they are; yours brings its own.
-- **Phase D** (2026-11-01): styles arrange the panels. Each style has a built-in layout (presets
+- **Phase D** (2026-11-01; taken out 2026-12-20, section 5): styles arrange the panels. Each style has a built-in layout (presets
   `social`, `chasing`, `contest`, `portable`) and, after Save, its own (`consoleStyleLayout<Style>`).
   Choosing a style or Reset applies it through the console (opening it when closed), unless **Arrange
   Panels** (`stylesArrangePanels`) is off; Restore Previous Layout re-applies the console's
@@ -922,7 +917,7 @@ and one home for each kind of surface each later change is made in one place ins
 
 Made 2026-10-31:
 
-1. **Styles arrange the panels by default**, with a setting to turn it off and "keep my layout" per
+1. (Replaced 2026-12-20: a style changes only the map, section 5.) **Styles arrange the panels by default**, with a setting to turn it off and "keep my layout" per
    style.
 2. **The QSO panel is a normal window** when it isn't in the console.
 3. **Tabs (stacked panels) are in scope now**: a console frame can hold several panels as tabs, first

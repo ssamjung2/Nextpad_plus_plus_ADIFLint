@@ -22,6 +22,7 @@
 #import "UI/Presenting.h"
 #include "adif_layout.h"
 #include "adif_needs.h"
+#include "adif_styles.h"
 
 #include <algorithm>
 #include <cctype>
@@ -37,6 +38,7 @@ const CGFloat kStatusHeight = 22;
 std::string gStatus;
 
 namespace layout = adif::layout;
+namespace styles = adif::styles;
 
 #pragma mark - The panels
 
@@ -79,20 +81,9 @@ layout::Node *nodeAt(layout::Node &root, NSString *path) {
     return n;
 }
 
-// Where a style's own layout is kept (its Save): consoleStyleLayout and the style's id capitalised ("consoleStyleLayoutSocial").
-std::string styleLayoutOf(const std::string &style) {
-    std::string id = style;
-    if (!id.empty()) id[0] = (char)std::toupper((unsigned char)id[0]);
-    return id;
-}
-
-// Keeps `text`, what this build writes, under a layout's key (or a style's own layout's entry), unless the key keeps a layout of
-// another version, a newer build's: that stays as it is (adif_layout.h, keep), so it survives a run of this build.
+// Keeps `text`, what this build writes, under a layout's key, unless the key keeps a layout of another version, a newer build's:
+// that stays as it is (adif_layout.h, keep), so it survives a run of this build.
 void keepLayoutText(const settings::Text &key, const std::string &text) { key.set(layout::keep(key.get(), text)); }
-void keepStyleLayoutText(const std::string &style, const std::string &text) {
-    std::string id = styleLayoutOf(style);
-    settings::consoleStyleLayout.setText(id, layout::keep(settings::consoleStyleLayout.text(id), text));
-}
 
 // Shown, as the Panels menu shows it: opened (into its frame when the console holds its place), or brought forward.
 void openPanel(NSString *panel) {
@@ -176,10 +167,6 @@ void (^gSetListSuppressed)(bool on);
     std::map<std::string, layout::Arrangement> _adjusted;  // each layout as you changed it, by its id (`consoleLayoutsAdjusted`)
     std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Console Layout Options ticks it
     std::vector<layout::Named> _mine;  // your own layouts (Save Layout As...), kept as `consoleLayouts`
-    std::map<std::string, layout::Arrangement> _styleLayouts;  // a style's own (its Save), by the style's id
-    layout::Arrangement _beforeStyle;  // the console before a style last arranged it (Restore Previous Layout)
-    std::string _beforeStyleId;
-    BOOL _beforeStyleActive, _hasBeforeStyle;
     BOOL _builtListShows;  // the frames were sized with the Map's list showing
     BOOL _rebuilding;
     BOOL _loaded;
@@ -247,13 +234,13 @@ void (^gSetListSuppressed)(bool on);
     _mine = layout::readNamed(settings::consoleLayouts.get());
     _adjusted = layout::readAdjusted(settings::consoleLayoutsAdjusted.get());
     _presetId = settings::consoleLayoutPreset.get();
+    bool moved = [self takeStyleLayouts];
     if (!saved.empty() && ![self arrangementFor:_presetId]) _presetId.clear();  // yours, since deleted: none ticked
     if (saved.empty() && !layout::preset(_presetId)) _presetId = layout::standardPreset(settings::layoutPreset.get()).id;  // migrate's
     // The Map's panes as an earlier version kept them, settings of their own (mapSidebar, mapList, mapSelected): moved into the
     // arrangement, once.
     static const std::pair<const settings::Flag *, const char *> kOldPanes[] = {
         {&settings::mapSidebar, "sidebar"}, {&settings::mapList, "list"}, {&settings::mapSelected, "selected"}};
-    bool moved = false;
     for (const auto &[kept, pane] : kOldPanes) {
         std::string v = kept->text();
         if (v != "0" && v != "1") continue;
@@ -264,17 +251,41 @@ void (^gSetListSuppressed)(bool on);
     if (moved) [self saveSettings];
 }
 
-// A layout by its id: built in, yours ("mine:" and its name), or a style's own ("style:" and its id).
+// Once: each operating style's own layout, as an earlier version's Save kept it (consoleStyleLayout<Style>), a layout of yours named
+// for its style ("Social (yours)"), with what was changed in it since; the one in force stays in force. The entries stay in the file,
+// for that version. One that can't be read, a newer build's, is left; so are they all while your layouts are a newer build's.
+- (BOOL)takeStyleLayouts {
+    if (settings::consoleStyleLayoutsMoved.get()) return NO;
+    if (layout::savedAs(settings::consoleLayouts.get()) == layout::Saved::anotherVersion) return NO;
+    BOOL any = NO;
+    for (int k = 0; k < styles::kStyleCount; ++k) {
+        const auto s = (styles::OperatingStyle)k;
+        std::string id(styles::id(s)), key = id;
+        key[0] = (char)std::toupper((unsigned char)key[0]);
+        std::optional<layout::Arrangement> own = layout::read(settings::consoleStyleLayout.text(key));
+        if (!own) continue;
+        const std::string plain = TF(@"{style} (yours)", @{@"style" : T(ADIFString(styles::title(s)))}).UTF8String;
+        std::string name = plain;
+        for (int n = 2; layout::findNamed(_mine, name); ++n) name = plain + " " + std::to_string(n);  // never in place of one of yours
+        _mine = layout::saveNamed(_mine, name, *own);
+        const std::string was = "style:" + id, now = "mine:" + name;
+        if (auto it = _adjusted.find(was); it != _adjusted.end()) {
+            _adjusted[now] = it->second;
+            _adjusted.erase(was);
+        }
+        if (_presetId == was) _presetId = now;
+        any = YES;
+    }
+    if (!any) return NO;
+    keepLayoutText(settings::consoleLayouts, layout::writeNamed(_mine));
+    keepLayoutText(settings::consoleLayoutsAdjusted, layout::writeAdjusted(_adjusted));
+    settings::consoleStyleLayoutsMoved.set(true);
+    return YES;
+}
+
+// A layout by its id: built in, or yours ("mine:" and its name).
 - (const layout::Arrangement *)arrangementFor:(const std::string &)id {
     if (const layout::Preset *p = layout::preset(id)) return &p->arrangement;
-    if (id.rfind("style:", 0) == 0) {
-        std::string style = id.substr(6);
-        if (!_styleLayouts.count(style))
-            if (std::optional<layout::Arrangement> a = layout::read(settings::consoleStyleLayout.text(styleLayoutOf(style))))
-                _styleLayouts[style] = *a;
-        auto it = _styleLayouts.find(style);
-        return it == _styleLayouts.end() ? nullptr : &it->second;
-    }
     if (id.rfind("mine:", 0) != 0) return nullptr;
     const layout::Named *n = layout::findNamed(_mine, id.substr(5));
     return n ? &n->arrangement : nullptr;
@@ -290,15 +301,14 @@ void (^gSetListSuppressed)(bool on);
     [self showLayoutInForce];  // every change of the layout in force is saved here
 }
 
-// The toolbar's layout menu names the layout in force: a built-in one by its name (a style's own, kept by its Save, by its style's
-// layout's), yours by your name for it, none (yours deleted while in force) as Console Layout Options; its tooltip says what it is for.
+// The toolbar's layout menu names the layout in force: a built-in one by its name, yours by your name for it, none (yours deleted
+// while in force) as Console Layout Options; its tooltip says what it is for.
 - (void)showLayoutInForce {
     if (!_toolbar) return;
     NSString *name = T(@"Console Layout Options"), *tip = name;
-    bool own = _presetId.rfind("style:", 0) == 0;
-    if (const layout::Preset *p = layout::preset(own ? _presetId.substr(6) : _presetId)) {
+    if (const layout::Preset *p = layout::preset(_presetId)) {
         name = T(@(p->name));
-        tip = own ? T(@"Yours, kept with Save") : T(@(p->description));
+        tip = T(@(p->description));
     } else if (_presetId.rfind("mine:", 0) == 0) {
         name = ADIFString(_presetId.substr(5));
     }
@@ -1078,77 +1088,6 @@ void (^gSetListSuppressed)(bool on);
     [self saveSettings];
 }
 
-#pragma mark - Operating styles arrange the panels
-
-// A style chosen in the Map's Operating Style menu while Arrange Panels is on (Console.h, stylesArrange).
-
-- (std::string)styleLayoutId:(const std::string &)style {
-    std::string own = "style:" + style;
-    return [self arrangementFor:own] ? own : style;  // its own (Save), else its built-in layout
-}
-
-// The text field being typed in, if any: it keeps the keyboard when a style moves the panels.
-- (NSView *)typingField {
-    NSResponder *r = NSApp.keyWindow.firstResponder;
-    if (![r isKindOfClass:NSTextView.class] || !((NSTextView *)r).isFieldEditor) return nil;
-    id field = ((NSTextView *)r).delegate;
-    return [field isKindOfClass:NSView.class] ? field : nil;
-}
-
-// The style's layout as its Info names it (its own from Save, else its built-in one): the console as it was last changed while that
-// layout was in force is forgotten, as Restore Default Layout forgets it, so a panel closed then (the Map) is back in its place.
-- (void)arrangeForStyle:(const std::string &)style {
-    [self loadSettings];
-    std::string id = [self styleLayoutId:style];
-    if (![self arrangementFor:id]) return;
-    windowing::settleFrames();
-    _beforeStyle = _layout, _beforeStyleId = _presetId, _beforeStyleActive = _active, _hasBeforeStyle = YES;
-    [self forgetAdjusted:id];
-    NSView *typing = [self typingField];
-    if (_active) [self applyPreset:id];
-    else [self openPreset:id allowEmptyQso:YES];  // no log yet: New QSO's place waits for one
-    if (typing.window) [typing.window makeFirstResponder:typing];
-}
-
-- (void)keepStyleLayout:(const std::string &)style {
-    [self loadSettings];
-    if (!_active) return;
-    windowing::settleFrames();
-    if (_root && layout::shown([self shownLayout]) == layout::shown(_layout)) [self recordShares:_root];
-    keepStyleLayoutText(style, layout::write(_layout));
-    _styleLayouts[style] = _layout;
-    _presetId = "style:" + style;
-    [self saveSettings];
-}
-
-- (void)forgetStyleLayout:(const std::string &)style {
-    windowing::settleFrames();  // before, so that nothing kept later brings it back
-    keepStyleLayoutText(style, std::string());  // cleared, unless a newer build's
-    _styleLayouts.erase(style);
-    [self loadSettings];
-    [self forgetAdjusted:style];  // its built-in layout as it comes, too
-    [self forgetAdjusted:"style:" + style];
-}
-
-- (BOOL)styleLayoutDiffers:(const std::string &)style {
-    [self loadSettings];
-    const layout::Arrangement *a = [self arrangementFor:[self styleLayoutId:style]];
-    return _active && a && shapeOf(a->console) != shapeOf(_layout.console);
-}
-
-- (BOOL)styleLayoutIsOwn:(const std::string &)style {
-    [self loadSettings];
-    return [self arrangementFor:"style:" + style] != nullptr;
-}
-
-// Restore Previous Layout: the console as it was before the style arranged it (when it was open;
-// opened by the style, it stays open: closing it puts each panel back in its window).
-- (void)restoreBeforeStyle {
-    if (!_hasBeforeStyle) return;
-    _hasBeforeStyle = NO;
-    if (_beforeStyleActive && _active) [self applyArrangement:_beforeStyle id:_beforeStyleId];
-}
-
 #pragma mark - Panels in their own windows, and panes
 
 // Where a panel's own window was left while the layout in force was: kept with it, as its panes are.
@@ -1557,31 +1496,6 @@ bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared
 NSRect panelFrame(const char *panel) { return [ADIFConsole.shared frameOfPanel:panel]; }
 
 void keepPanelFrame(const char *panel, NSRect frame) { [ADIFConsole.shared keepFrame:frame ofPanel:panel]; }
-
-bool stylesArrange() { return settings::stylesArrangePanels.get(); }
-
-void setStylesArrange(bool on) { settings::stylesArrangePanels.set(on); }
-
-void styleChosen(const std::string &style) {
-    if (!style.empty() && stylesArrange()) [ADIFConsole.shared arrangeForStyle:style];
-}
-
-void keepStyleLayout(const std::string &style) {
-    if (stylesArrange()) [ADIFConsole.shared keepStyleLayout:style];
-}
-
-void forgetStyleLayout(const std::string &style) { [ADIFConsole.shared forgetStyleLayout:style]; }
-
-bool styleLayoutDiffers(const std::string &style) { return stylesArrange() && [ADIFConsole.shared styleLayoutDiffers:style]; }
-
-void restoreBeforeStyle() { [ADIFConsole.shared restoreBeforeStyle]; }
-
-std::string styleLayoutName(const std::string &style) {
-    if (!stylesArrange()) return tr("Not arranged: Arrange Panels is off");
-    if ([ADIFConsole.shared styleLayoutIsOwn:style]) return tr("Yours, kept with Save");
-    const adif::layout::Preset *p = adif::layout::preset(style);
-    return p ? tr(p->description) : std::string();
-}
 
 void setPane(const char *panel, const char *pane, bool shown) { [ADIFConsole.shared setPane:panel pane:pane shown:shown]; }
 
