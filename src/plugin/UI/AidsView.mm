@@ -323,7 +323,7 @@ struct AidLook {
     return t;
 }
 
-// A block's heading, or the open step's name: on one line, cut at its end when it needs more.
+// A block's heading: on one line, cut at its end when it needs more.
 - (NSTextField *)caption:(NSString *)words {
     NSTextField *t = [NSTextField labelWithString:words];
     t.font = _caption;
@@ -382,7 +382,11 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
     if (oneLine) {
         content = lineOf(@[ number, t, copy ], 1);
     } else {
-        NSTextField *title = [self caption:name];
+        // On as many lines as it needs beside Copy and Dismiss (a narrow panel, a large text size, a language of longer words).
+        NSTextField *title = [self words:[[NSAttributedString alloc] initWithString:name
+                                                                        attributes:@{NSFontAttributeName : _caption,
+                                                                                     NSForegroundColorAttributeName : _names}]
+                                    most:0];
         title.identifier = [self named:@"name" line:line];
         NSButton *dismiss = [self link:T(@"Dismiss")
                                  ident:[self named:@"dismiss" line:line]
