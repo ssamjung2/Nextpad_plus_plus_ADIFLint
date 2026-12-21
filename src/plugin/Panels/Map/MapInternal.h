@@ -533,12 +533,15 @@ void showFilterCount(size_t on, NSString *which);
 /// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
 /// `root` where a popover shows whose control is out of sight.
 NSView *makeFrameBar(NSView *root);
-/// The toolbar's controls where the Map is now: its own window's NSToolbar, or the frame's row. On each move, and once made.
+/// The toolbar's controls where the Map is now: its own window's NSToolbar, the one window's in the Map view, or the frame's row. On
+/// each move, and once made.
 void placeToolbar();
+/// The NSToolbar the controls are in: its own window's, or the one window's in the Map view; nil in a frame, whose row has them.
+NSToolbar *toolbarNow();
 /// The Map's title (Map.mm): "Interactive Map" with the log as its own window's subtitle; in a console frame, "Interactive Map —
 /// {log}". On each refresh and each move.
 void showTitle();
-/// Find (Command-F): the search item of the Map's own window's toolbar (it may show as a button); else the search field where it
+/// Find (Command-F): the search item of the toolbar the controls are in (it may show as a button); else the search field where it
 /// is in sight (the frame's row); else the field in a popover.
 void beginFind();
 /// Where a popover for `control` shows: the control, while it is in sight; else, in a frame, the row's More (its control let go

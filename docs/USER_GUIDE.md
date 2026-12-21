@@ -1593,8 +1593,9 @@ goes full screen with the green button):
   the toolbar's **»** menu first, and space weather and the bell last.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
-    back. It is kept; **Reset to Defaults** in Map Display puts it back as it came. **Hide Toolbar** (⌥⌘T), in the
-    same menu, hides it, and everything it does is still in that menu.
+    back. It is kept, one arrangement for the Map view, the Map's own window and its frame in the Operating Console;
+    **Reset to Defaults** in Map Display puts it back as it came. In the Map's own window **Hide Toolbar** (⌥⌘T), in
+    the ADIF Lint menu's **Interactive Map**, hides it, and everything it does is still in that menu.
   - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce
     motion** is on in System Settings, Accessibility), and the map then reaches the window's edges. Drag the line
     between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The

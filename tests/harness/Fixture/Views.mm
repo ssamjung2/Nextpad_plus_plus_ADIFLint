@@ -228,12 +228,18 @@ std::vector<std::string> toolbarOverflow(NSWindow *w) {
 
 #pragma mark - The controls and More menu of the Map
 
+NSToolbar *toolbarOfMap() {
+    NSWindow *w = windowIdentified(@"map.window");
+    if (!w || !panelController(w)) return w.toolbar;
+    NSToolbar *t = consoleOf(w).toolbar;
+    return [t.identifier isEqualToString:@"map.view.toolbar"] ? t : nil;
+}
+
 NSView *mapControl(NSString *ident) {
     NSWindow *w = windowIdentified(@"map.window");
     NSView *root = w ? panelView(w) : nil;  // the Map's content: its own window's, or its frame's in the console
     if (NSView *v = root ? viewWithIdentifier(root, ident) : nil) return v;
-    if (!w || panelController(w)) return nil;  // in a frame the row holds the toolbar's controls
-    for (NSToolbarItem *item in w.toolbar.items) {
+    for (NSToolbarItem *item in toolbarOfMap().items) {  // none in a frame, whose row holds the toolbar's controls
         if ([item isKindOfClass:NSSearchToolbarItem.class]) {
             NSSearchField *f = ((NSSearchToolbarItem *)item).searchField;
             if ([f.identifier isEqualToString:ident]) return f;
@@ -245,9 +251,13 @@ NSView *mapControl(NSString *ident) {
 NSMenuItem *moreItem(NSString *ident) {
     NSWindow *w = windowIdentified(@"map.window");
     NSMenu *menu = nil;
-    if (w && panelController(w)) menu = ((NSPopUpButton *)viewWithIdentifier(panelView(w), @"map.more")).menu;  // the frame's row's
-    else if (NSMenuToolbarItem *more = (NSMenuToolbarItem *)toolbarItem(w, @"map.more"); [more isKindOfClass:NSMenuToolbarItem.class])
-        menu = more.menu;
+    if (NSToolbar *t = toolbarOfMap()) {
+        for (NSToolbarItem *item in t.items)
+            if ([item.itemIdentifier isEqualToString:@"map.more"] && [item isKindOfClass:NSMenuToolbarItem.class])
+                menu = ((NSMenuToolbarItem *)item).menu;
+    } else if (w) {
+        menu = ((NSPopUpButton *)viewWithIdentifier(panelView(w), @"map.more")).menu;  // the frame's row's
+    }
     if (!menu) return nil;
     [menu.delegate menuNeedsUpdate:menu];  // as when it opens
     std::function<NSMenuItem *(NSMenu *)> seek = [&](NSMenu *m) -> NSMenuItem * {

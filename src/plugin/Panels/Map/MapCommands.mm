@@ -56,7 +56,7 @@ bool paneOn(int pane) { return mw.paneToggle[pane].state == NSControlStateValueO
 bool alone() { return !paneOn(0) && !paneOn(1) && !paneOn(2); }
 bool listShows() { return mw.listTable.numberOfRows > 0 && !mw.listPanel.hidden; }
 bool chosen() { return mw.view.selectedHit.kind != ADIFMapHit::None; }
-// Its own window's toolbar, while the Map is there (in a frame the console's window has its own); nil else.
+// Its own window's toolbar, while the Map is there: shown or hidden. The one window's stays, with the view switcher in it.
 NSToolbar *ownToolbar() { return mw.host.place == ADIFPanelPlaceWindow ? mw.host.window.toolbar : nil; }
 
 const Command kCommands[] = {
@@ -83,10 +83,10 @@ const Command kCommands[] = {
     {@"map.command.toolbar", N(@"Show Toolbar"), N(@"Hide Toolbar"), kMenuBar, []() -> bool { return ownToolbar() != nil; },
      []() -> bool { return ownToolbar().visible; }, [] { [mw.host.window toggleToolbarShown:nil]; }},
     {@"map.command.customizetoolbar", N(@"Customize Toolbar…"), nil, kMenuBar,
-     []() -> bool { return ownToolbar().allowsUserCustomization; }, nullptr,
+     []() -> bool { return toolbarNow().allowsUserCustomization; }, nullptr,
      [] {
          forward();
-         [mw.host.window runToolbarCustomizationPalette:nil];
+         [mw.host.contentWindow runToolbarCustomizationPalette:nil];
      }},
     {},
     {@"map.command.focus", N(@"Focus Map"), nil, kMenuBar | kFrame, nullptr, alone, focusMap},

@@ -145,6 +145,132 @@ static void dragDivider(CGFloat dx) {
     pump(0.8);  // kept once it rests
 }
 
+// The Map's own window's arrangement kept by AppKit, in the host's defaults (here host_harness's), has the item.
+static bool kept(NSString *item) {
+    NSArray *ids = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"NSToolbar Configuration map.window.toolbar"][@"TB Item Identifiers"];
+    return [ids containsObject:item];
+}
+
+static NSArray<NSString *> *identifiers(NSToolbar *t) { return [t.items valueForKey:@"itemIdentifier"]; }
+
+// The Map view's toolbar: the Map's controls in the one window's, the view switcher first; the frame's row in the Console view; one
+// arrangement for both and the Map's own window; Find, Customize Toolbar and the Map's keys; and a narrow window.
+void mapToolbars() {
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(layoutCommand(@"reset"));
+    NSWindow *map = windowIdentified(@"map.window");
+    NSArray<NSString *> *const controls = @[ @"map.sidebar.toggle", @"map.workflow", @"map.operatingstyle", @"map.solar", @"map.bell",
+                                             @"map.find", @"map.list.toggle", @"map.selected.toggle" ];
+    // Each control in the one window and to be seen; "" when all are.
+    auto unseen = [&](bool inToolbar) {
+        std::string out;
+        for (NSString *ident in controls) {
+            NSView *v = mapControl(ident);
+            const bool there = v.window == window() && !v.hiddenOrHasHiddenAncestor && [v isDescendantOf:panelView(map)] != inToolbar;
+            if (!there) out += " " + str(ident);
+        }
+        return out;
+    };
+    std::string wrong;
+    for (int i = 0; i < 2; ++i) {
+        choose(kMap);
+        NSView *filters = mapControl(@"map.toolbar");
+        if (!unseen(true).empty()) wrong += "; Map view:" + unseen(true);
+        if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; Map view: the frame's row";
+        if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; Map view: no filter bar";
+        choose(kConsole);
+        if (!unseen(false).empty()) wrong += "; Console view:" + unseen(false);
+        if (window().toolbar != nil && toolbarOfMap()) wrong += "; Console view: the Map's toolbar";
+    }
+    CHECK(wrong.empty(), "the Map's controls in the window's toolbar in the Map view, its filters under it, and in its frame's row in the "
+                         "Console view, twice (%s)", wrong.empty() ? "each" : wrong.c_str());
+
+    // The person's arrangement: one for the Map's own window, the Map view and the frame's row, the view switcher never in it.
+    choose(kMap);
+    NSToolbar *t = window().toolbar, *own = map.toolbar;
+    NSArray<NSString *> *const whole = identifiers(own);
+    const bool alike = [identifiers(t) isEqualToArray:[@[ @"views.switcher" ] arrayByAddingObjectsFromArray:whole]];
+    [t removeItemAtIndex:(NSInteger)[identifiers(t) indexOfObject:@"map.bell"]];
+    pump(0.3);
+    const bool out = ![identifiers(own) containsObject:@"map.bell"] && identifiers(own).count == whole.count - 1 && !kept(@"map.bell") &&
+                     kept(@"map.find") && !kept(@"views.switcher");
+    choose(kConsole);
+    NSStackView *row = (NSStackView *)viewWithIdentifier(panelView(map), @"map.frame.bar");
+    const bool rowToo = ![row.views containsObject:mapControl(@"map.bell")] && !mapControl(@"map.bell");
+    choose(kMap);
+    const bool still = t == window().toolbar && ![identifiers(t) containsObject:@"map.bell"];
+    [own insertItemWithItemIdentifier:@"map.bell" atIndex:(NSInteger)[whole indexOfObject:@"map.bell"]];  // as Reset to Defaults does
+    pump(0.3);
+    CHECK(alike && out && rowToo && still && [identifiers(own) isEqualToArray:whole] &&
+              [identifiers(t) isEqualToArray:[@[ @"views.switcher" ] arrayByAddingObjectsFromArray:whole]] && unseen(true).empty(),
+          "one arrangement of the Map's toolbar: the bell taken out in the Map view, out of its own window's and kept so (%d), and of the "
+          "frame's row (%d); put back in its own window's, back in the Map view (%s)",
+          out, rowToo, unseen(true).empty() ? "each control there" : unseen(true).c_str());
+    bool stays = [[t.delegate toolbarDefaultItemIdentifiers:t].firstObject isEqualToString:@"views.switcher"];
+    if (@available(macOS 13.0, *))
+        stays = stays && [[t.delegate toolbarImmovableItemIdentifiers:t] containsObject:@"views.switcher"] &&
+                ![t.delegate toolbar:t itemIdentifier:@"map.bell" canBeInsertedAtIndex:0] &&
+                [t.delegate toolbar:t itemIdentifier:@"map.bell" canBeInsertedAtIndex:1];
+    [t removeItemAtIndex:0];  // as a drag could before macOS 13
+    pump(0.3);
+    CHECK(stays && [identifiers(t).firstObject isEqualToString:@"views.switcher"] && identifiers(t).count == whole.count + 1 && switcher(),
+          "the view switcher stays the Map view's first item (%d), put back when it is taken out (%s)", stays,
+          str([identifiers(t) componentsJoinedByString:@" "]).c_str());
+
+    // Customize Toolbar opens on the one window; Hide Toolbar would take the view switcher away, so it isn't offered there.
+    const bool hides = command(@"map.command.toolbar").enabled;
+    const bool customize = choose(command(@"map.command.customizetoolbar"));
+    pump(0.4);
+    NSWindow *sheet = window().attachedSheet;
+    const bool open = t.customizationPaletteIsRunning && sheet, held = unseen(true).empty();
+    if (NSButton *done = sheet ? findButton(sheet.contentView, @"Done") : nil) [done performClick:nil];
+    else if (sheet) [window() endSheet:sheet];
+    pump(0.5);
+    CHECK(!hides && customize && open && held && !t.customizationPaletteIsRunning,
+          "the Map view: Customize Toolbar opens on the one window (%d), the controls staying in the toolbar (%d); Hide Toolbar not "
+          "offered (%d)", open, held, !hides);
+
+    // Find on Map: the keyboard in the toolbar's field, by its key; the Map's keys and the views' work from there too.
+    NSView *find = mapControl(@"map.find");
+    [window() makeFirstResponder:nil];
+    const bool taken = press(@"f", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    const bool finds = waitUntil([&] { return editing() == find; }, 2);
+    const bool sidebar = inSight(viewWithIdentifier(panelView(map), @"map.sidebar"));
+    const bool focus = press(@"k", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    const bool alone = !inSight(viewWithIdentifier(panelView(map), @"map.sidebar"));
+    press(@"k", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    const bool leaves = press(@"3", NSEventModifierFlagCommand) && panels() == "logtable";
+    choose(kMap);
+    CHECK(taken && finds && focus && sidebar && alone && leaves,
+          "the Map view: Find on Map's key puts the keyboard in the toolbar's field (%d, %d); from there Focus Map's key (%d, %d) and "
+          "Command-3 (%d)", taken, finds, focus, alone, leaves);
+
+    // The window at its narrowest: the view switcher, the sidebar's button and More still in the toolbar.
+    const NSRect was = window().frame;
+    [window() setFrame:NSMakeRect(NSMinX(was), NSMinY(was), window().minSize.width, NSHeight(was)) display:YES];
+    pump(0.4);
+    std::string gone;
+    for (NSString *ident in @[ @"views.switcher", @"map.sidebar.toggle", @"map.more" ])
+        if (![[t.visibleItems valueForKey:@"itemIdentifier"] containsObject:ident]) gone += " " + str(ident);
+    const CGFloat narrow = NSWidth(window().frame);
+    [window() setFrame:was display:YES];
+    pump(0.4);
+    CHECK(gone.empty() && unseen(true).empty(), "the Map view %.0f wide: the view switcher, the sidebar's button and More in sight (not:%s); "
+                                                "wide again, each control (not:%s)",
+          narrow, gone.empty() ? " none" : gone.c_str(), unseen(true).empty() ? " none" : unseen(true).c_str());
+
+    // The Map in its own window: the controls in its toolbar, and back.
+    choose(command(@"map.command.newwindow"));
+    const bool apart = map.visible && mapControl(@"map.workflow").window == map && mapControl(@"map.find").window == map;
+    choose(kMap);
+    CHECK(apart && unseen(true).empty(), "the Map in its own window from the Map view: its controls in its toolbar (%d); the Map view "
+                                         "again: in the window's (%s)", apart, unseen(true).empty() ? "each" : unseen(true).c_str());
+    [window() performClose:nil];
+    pump(0.3);
+}
+
 void views() {
     const std::string pathWas = H.path, docWas = H.doc;
     H.path = "/tmp/views.adi";
@@ -159,11 +285,13 @@ void views() {
 
     // What each view shows.
     const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
+    const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.operatingstyle map.solar map.bell map.find "
+                                 "map.list.toggle map.selected.toggle map.more";
     const struct {
         int view;
         std::string is;
     } all[] = {
-        {kMap, "Map — views.adi | map | views.switcher | no status bar | none | 0"},
+        {kMap, "Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Log — views.adi | logtable | views.switcher | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher | status bar | "
                       "QSO, QSO Details, Static Map, Log Table, Activations & Spots | 3"},

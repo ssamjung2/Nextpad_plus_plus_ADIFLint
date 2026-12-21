@@ -374,11 +374,13 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   its QSOs and QSL sync are in the status bar (D11); the window's title is "Interactive Map", the log its
   subtitle. The person arranges it (Customize Toolbar…, in its own menu; HIG: "consider letting people
   customize the toolbar"): AppKit keeps the arrangement in the host's defaults ("NSToolbar Configuration
-  map.window.toolbar"), not `ADIFLint.ini`, and Map Display's Reset to Defaults puts it back. One item table,
-  two renderers: the toolbar is made once and stays with the Map's own window, shown or not; in a console frame
-  (no toolbar there) one row at the top of the Map's content holds the same controls in the toolbar's order, with
+  map.window.toolbar"), not `ADIFLint.ini`, and Map Display's Reset to Defaults puts it back. One item table and one
+  arrangement, shown where the Map is (`placeNow()`): the toolbar made once with the Map's own window stays with it, shown or
+  not; in the Map view (2026-12-20) the one window's toolbar is the Map's second (`map.view.toolbar`, given through its host's
+  `viewToolbar`), the view switcher first and immovable, then the same items, either following a change in the other; in a
+  console frame (no toolbar there) one row at the top of the Map's content holds the same controls in the toolbar's order, with
   Filters (n) (the filter bar in a popover) and its own More (`chevron.down.circle`, beside the frame's ⋯),
-  letting go what the frame can't show; the toolbar holds likenesses meanwhile (a view has one superview).
+  letting go what the frame can't show; a toolbar without the controls holds likenesses meanwhile (a view has one superview).
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar
@@ -386,8 +388,8 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   people can customize the toolbar or hide it, it can't be the only place that presents a command"): one table,
   `Panels/Map/MapCommands.mm`, fills the plugin menu's Interactive Map submenu and the Map's part of its frame's ⋯
   menu (the panel table's `commands`), and holds the keys. Show/Hide Toolbar and Customize Toolbar… are there rather
-  than in View, which is Nextpad++'s and has neither; they are sent to the Map's own window, not nil-targeted, since
-  the key window may be a document's.
+  than in View, which is Nextpad++'s and has neither; they are sent to the window the Map is in, not nil-targeted, since
+  the key window may be a document's. Hide Toolbar is the Map's own window's alone: the one window's has the view switcher.
 - No switches or checkboxes in a toolbar (HIG Toggles: "Use switches, checkboxes, and radio buttons in
   the window body, not the window frame"). Holds: the Map's toolbar has none.
 - `toggleInspector:` needs macOS 14, so the plugin's own commands toggle panes on macOS 11 to 13.
@@ -667,7 +669,7 @@ rewriting it (H3 and H5, 2026-11-14).
   `cmdMap()` (`MapWindow.mm`) in its place in the making order: the list first (its menu delegate fills the other parts'
   menus, so a part sets `mw.listRows` as the delegate of a menu it makes), the map view before the header. A pane goes
   through `makePanes()`, a toolbar control through `makeHeader()` and an entry in `MapToolbar.mm`'s item table (its
-  menu form, its priority), which the window's `NSToolbar` and a console frame's row both read (since K2), a sidebar
+  menu form, its priority), which its two `NSToolbar`s and a console frame's row all read (since K2), a sidebar
   card through `makeSidebar()` and `sectionCard()` (the makers since h8m3a, 2026-12-06). What the Map does from a menu or
   a key is an entry in `MapCommands.mm`'s table, which fills the menu bar's Interactive Map submenu, the frame's ⋯ menu
   and More, and holds the keys (`kKeys`; since J7, More since 2026-12-17). A part's state that

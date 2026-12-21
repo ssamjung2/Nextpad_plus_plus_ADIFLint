@@ -263,11 +263,13 @@ bool clickToolbarItem(NSWindow *w, NSString *ident);
 /// and closed again at once: each of its items' titles, a submenu's items after its item's (" > ", each "|" apart, titled as they
 /// would be when it opens). Empty when the window has no such button now, or nothing opened.
 std::vector<std::string> toolbarOverflow(NSWindow *w);
+/// The toolbar the Map's controls are in: its own window's, or the one window's in the Map view; nil in a frame, whose row has them.
+NSToolbar *toolbarOfMap();
 /// The Interactive Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), or
-/// in its own window's toolbar (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none, or the Map
+/// in the toolbar its controls are in (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none, or the Map
 /// not made.
 NSView *mapControl(NSString *ident);
-/// The Map's More menu as it is when it opens (its delegate told): its own window's toolbar's More, or in a console frame the row's;
+/// The Map's More menu as it is when it opens (its delegate told): its toolbar's More (toolbarOfMap), or in a console frame the row's;
 /// its item with that identifier, in it or a submenu (a submenu's items as they are when it opens too). Nil: none.
 NSMenuItem *moreItem(NSString *ident);
 /// More's item with that identifier chosen, as a click does; whether it was there.

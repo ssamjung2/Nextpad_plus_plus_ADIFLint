@@ -1,14 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's toolbar: one table of its items, shown two ways: in the Map's own window, an NSToolbar unified with the title bar, in
-// three groups the person arranges; in a console frame, which has no toolbar, a row at the top of the Map's content, the toolbar's
-// items in its order. The controls are the header's (MapHeader.mm), moved as the Map moves. Its parts: the item table, likenesses,
-// ADIFMapToolbar (the delegate, menu forms, More), the root view, the frame's row, placing, Find (interface in MapInternal.h).
+// The Map's toolbar: one table of its items in one order, the person's, shown where the Map is: an NSToolbar in its own window; in the
+// one window's Map view that window's, after the view switcher; in a console frame, a row at the top of its content. The controls are
+// the header's (MapHeader.mm), moved as the Map moves. Its parts: the item table, likenesses, ADIFMapToolbar (the delegate, menu
+// forms, More), the root view, the frame's row, placing, Find (interface in MapInternal.h).
 //
-// Hosting:      the Map's root view (MapWindow.mm), which says when it moves (ADIFMapRootView); its host says where (mw.host.place).
-// Identifiers:  map.window.toolbar; the items their controls' (map.sidebar.toggle, map.workflow, map.operatingstyle, map.solar, ...)
-//               and map.more, its items map.toolbar.*, map.display.open, map.more.panels(.<panel id>), map.help; map.frame.bar.
+// Hosting:      the Map's root view (MapWindow.mm), which says when it moves (ADIFMapRootView); placeNow says where it then is.
+// Identifiers:  map.window.toolbar, map.view.toolbar; the items their controls' (map.sidebar.toggle, map.workflow, map.solar, ...) and
+//               map.more, its items map.toolbar.*, map.display.open, map.more.panels(.<panel id>), map.help; map.frame.bar.
 // Stored:       the arrangement, by AppKit, in the host's defaults ("NSToolbar Configuration map.window.toolbar"), not ADIFLint.ini.
 // See:          HIG Toolbars; AppKit's NSToolbar headers (macOS 27.2 SDK, read 2026-12-08); docs/WINDOWING_ARCHITECTURE.md 10.1, 10.2.
 
@@ -21,10 +21,14 @@
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
+#import "Windowing/Console.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
+#import "Windowing/ViewSwitcher.h"
+#include "adif_layout.h"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 using namespace adifhost;
@@ -95,7 +99,7 @@ NSView *controlOf(NSString *ident) {
 #pragma mark - Likenesses
 
 // A control's likeness: how it looks, doing nothing, with no identifier (the harness and VoiceOver find the control alone). The
-// Customize palette shows these, and the toolbar holds them while the frame's row has the controls (a view has one superview).
+// Customize palette shows these, and a toolbar holds them while the controls are elsewhere (a view has one superview).
 NSView *likeness(NSView *v) {
     if ([v isKindOfClass:NSStackView.class]) {
         NSMutableArray<NSView *> *parts = [NSMutableArray array];
@@ -167,34 +171,43 @@ using namespace map;
 
 #pragma mark - The delegate
 
-/// The Map's toolbar and its menus' delegate and target, made once with the window. Main thread only.
+/// The Map's toolbars' and their menus' delegate and target, made once with the window. Main thread only.
 @interface ADIFMapToolbar : NSObject <NSToolbarDelegate, NSMenuDelegate, NSMenuItemValidation>
-@property(nonatomic, readonly) NSSearchToolbarItem *searchItem;  // the toolbar's Find, while it has one
+@property(nonatomic, readonly) NSSearchToolbarItem *searchItem;  // Find in the toolbar with the controls, while it has one
 @property(nonatomic, strong) NSStackView *bar;                     // the frame's row
 @property(nonatomic, strong) NSLayoutConstraint *barClosed;        // its height nothing, in the window
 @property(nonatomic, strong) NSLayoutConstraint *barCap;           // its width what the frame shows of the Map (capRow)
 @property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root as wide as its panes are kept, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
-@property(nonatomic) BOOL live;  // the toolbar's items show the controls (the Map in its own window), else their likenesses
-@property(nonatomic, copy) void (^changed)(void);  // the toolbar's items added or removed (the row follows, in a frame)
-- (NSToolbar *)makeToolbar;
-- (void)liven:(BOOL)live toolbar:(NSToolbar *)t;
+@property(nonatomic, readonly) NSToolbar *own;   // its own window's, whose arrangement AppKit keeps
+@property(nonatomic, readonly) NSToolbar *view;  // the one window's in the Map view: the view switcher, then its own's items
+@property(nonatomic, readonly) NSToolbar *live;  // the one whose items show the controls, the other's their likenesses; nil in a frame
+@property(nonatomic, copy) void (^changed)(void);  // the arrangement changed, both toolbars in it (the row follows, in a frame)
+- (void)giveControlsTo:(NSToolbar *)live;
 - (NSMenu *)moreMenu:(BOOL)inFrame;
 @end
 
 @implementation ADIFMapToolbar {
-    NSSearchToolbarItem *_searchItem;
-    BOOL _changePending;  // changedSoon queued
+    NSToolbar *_arranged;  // the one whose items changed last, while alikeSoon is queued
+    BOOL _matching;        // match:to: at work: its changes are not the person's
 }
 
-- (NSToolbar *)makeToolbar {
-    NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:@"map.window.toolbar"];
+- (instancetype)init {
+    if (!(self = [super init])) return nil;
+    // One arrangement, the person's (HIG Toolbars: "consider letting people customize the toolbar"), with Customize Toolbar... in
+    // either toolbar's own menu; kept by AppKit in the host's defaults, not ADIFLint.ini; set before its own window has it, which then
+    // loads what was kept. Map Display's Reset to Defaults (MapDisplayPage.mm) puts the items back, and AppKit drops them from its
+    // defaults. The Map view's keeps nothing: it is made in that arrangement, and each follows the other's changes (alikeSoon).
+    _own = [self toolbarNamed:@"map.window.toolbar" kept:YES];
+    _view = [self toolbarNamed:@"map.view.toolbar" kept:NO];
+    return self;
+}
+
+- (NSToolbar *)toolbarNamed:(NSToolbarIdentifier)identifier kept:(BOOL)kept {
+    NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:identifier];
     t.delegate = self;
-    // The person's to arrange (HIG Toolbars: "consider letting people customize the toolbar"), with Customize Toolbar... in the
-    // toolbar's own menu; kept by AppKit in the host's defaults, not ADIFLint.ini; set before the window has it, which then loads what
-    // was kept. Map Display's Reset to Defaults (MapDisplayPage.mm) puts the items back, and AppKit drops them from its defaults.
     t.allowsUserCustomization = YES;
-    t.autosavesConfiguration = YES;
+    t.autosavesConfiguration = kept;
     if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
     t.displayMode = NSToolbarDisplayModeIconOnly;
     // The styles at the window's middle (13.0's set; before it, 10.14's single identifier): without it the unified bar gives the
@@ -206,8 +219,13 @@ using namespace map;
 
 // Three groups, a flexible space between: leading, the sidebar and the workflows; centre, the operating styles and their menu;
 // trailing, space weather and the watch list's bell, Find, the list and the selected panel, then More.
+// The Map view's have the view switcher before them; as it first loads, before it has any item, they are its own window's now.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
+    if (toolbar == _view) {
+        [ids addObject:ADIFViewSwitcherItem];
+        if (!toolbar.items.count) return [ids arrayByAddingObjectsFromArray:[self arrangementOf:_own]];
+    }
     for (Group g : {Group::leading, Group::centre, Group::trailing}) {
         if (g != Group::leading) [ids addObject:NSToolbarFlexibleSpaceItemIdentifier];
         for (const Item &i : kItems)
@@ -221,32 +239,81 @@ using namespace map;
 // do not follow.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
+    if (toolbar == _view) [ids addObject:ADIFViewSwitcherItem];
     for (const Item &i : kItems) [ids addObject:i.ident];
     [ids addObjectsFromArray:@[ NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier ]];
     return ids;
 }
 
-// An item added or removed: `changed` once on the next turn of the run loop, after AppKit has the items (a Reset's dozen at once).
+// The view switcher stays first, where every view has it: not dragged or taken out, and nothing put before it (13.0; before it, put
+// back once the palette's drag is done: match:to:).
+- (NSSet<NSToolbarItemIdentifier> *)toolbarImmovableItemIdentifiers:(NSToolbar *)toolbar {
+    return toolbar == _view ? [NSSet setWithObject:ADIFViewSwitcherItem] : [NSSet set];
+}
+
+- (BOOL)toolbar:(NSToolbar *)toolbar itemIdentifier:(NSToolbarItemIdentifier)ident canBeInsertedAtIndex:(NSInteger)index {
+    return toolbar != _view || index != 0;
+}
+
+#pragma mark - One arrangement
+
+// A toolbar's items in its order, the view switcher left out: the arrangement.
+- (NSArray<NSToolbarItemIdentifier> *)arrangementOf:(NSToolbar *)t {
+    NSMutableArray *ids = [[t.items valueForKey:@"itemIdentifier"] mutableCopy];
+    [ids removeObject:ADIFViewSwitcherItem];
+    return ids;
+}
+
+// `to` in the arrangement of `from`, the view switcher first in the Map view's. Removed and inserted one by one, as every macOS this
+// runs on has (NSToolbar's itemIdentifiers setter is 15.0's).
+- (void)match:(NSToolbar *)from to:(NSToolbar *)to {
+    NSMutableArray *want = [[self arrangementOf:from] mutableCopy];
+    if (to == _view) [want insertObject:ADIFViewSwitcherItem atIndex:0];
+    if ([[to.items valueForKey:@"itemIdentifier"] isEqualToArray:want]) return;
+    _matching = YES;
+    while (to.items.count) [to removeItemAtIndex:(NSInteger)to.items.count - 1];
+    for (NSToolbarItemIdentifier ident in want) [to insertItemWithItemIdentifier:ident atIndex:(NSInteger)to.items.count];
+    _matching = NO;
+}
+
+// An item added or removed, by the palette, a drag or Reset to Defaults: the other toolbar in the same arrangement and `changed`,
+// once on the next turn of the run loop, after AppKit has the items (a Reset's dozen at once).
 - (void)toolbarWillAddItem:(NSNotification *)note {
-    [self changedSoon];
+    [self alikeSoon:note.object];
 }
 
 - (void)toolbarDidRemoveItem:(NSNotification *)note {
-    [self changedSoon];
+    [self alikeSoon:note.object];
 }
 
-- (void)changedSoon {
-    if (!self.changed || _changePending) return;
-    _changePending = YES;
+- (void)alikeSoon:(NSToolbar *)arranged {
+    if (_matching) return;
+    const bool queued = _arranged != nil;
+    _arranged = arranged;
+    if (queued) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        self->_changePending = NO;
+        NSToolbar *from = self->_arranged;
+        self->_arranged = nil;
+        if (self->_view.items.count) {  // else not yet shown: it loads in its own window's arrangement
+            if (from == self->_view) [self match:from to:self->_own];
+            [self match:self->_own to:self->_view];
+        }
         if (self.changed) self.changed();
     });
 }
 
-// The items' views: the controls, or their likenesses while the frame's row has the controls; Find's field likewise.
+#pragma mark - The items
+
+// The controls to one toolbar's items, or to neither (the frame's row has them), after the other's have their likenesses.
+- (void)giveControlsTo:(NSToolbar *)live {
+    _live = live;
+    for (NSToolbar *t in @[ _own, _view ])
+        if (t != live) [self liven:NO toolbar:t];
+    if (live) [self liven:YES toolbar:live];
+}
+
+// The items' views: the controls, or their likenesses; Find's field likewise.
 - (void)liven:(BOOL)live toolbar:(NSToolbar *)t {
-    self.live = live;
     for (NSToolbarItem *item in t.items) {
         NSString *ident = item.itemIdentifier;
         if ([ident isEqualToString:kFind] && [item isKindOfClass:NSSearchToolbarItem.class]) {
@@ -261,17 +328,21 @@ using namespace map;
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)ident willBeInsertedIntoToolbar:(BOOL)flag {
     ADIF_ASSERT_MAIN("the Map's toolbar made an item");
+    if ([ident isEqualToString:ADIFViewSwitcherItem]) {
+        NSToolbarItem *switcher = [ADIFViewSwitcher newItem];
+        if (!flag) switcher.view = likeness(switcher.view);
+        return switcher;
+    }
     const Item *spec = tableEntry(ident);
     if (!spec) return nil;
-    // The control itself only for the toolbar of the Map's own window as it shows; the palette's copies (flag NO) and a toolbar out
-    // of sight while the frame's row has the controls, a likeness.
-    bool live = flag && self.live;
+    // The control itself only for the toolbar that has the controls; the palette's copies (flag NO) and a toolbar out of sight, a
+    // likeness.
+    bool live = flag && toolbar == _live;
     NSToolbarItem *item = nil;
     if ([ident isEqualToString:kFind]) {  // AppKit's search item, with the Map's own field (11.0); it shrinks to a button when short
         NSSearchToolbarItem *search = [[NSSearchToolbarItem alloc] initWithItemIdentifier:ident];
         if (live) search.searchField = mw.findField;
         search.preferredWidthForSearchField = 230;
-        if (flag) _searchItem = search;
         item = search;
     } else if ([ident isEqualToString:kMore]) {  // More (HIG Toolbars: the rest, in a menu): a pull-down of its own (10.15)
         NSMenuToolbarItem *more = [[NSMenuToolbarItem alloc] initWithItemIdentifier:ident];
@@ -294,7 +365,9 @@ using namespace map;
 }
 
 - (NSSearchToolbarItem *)searchItem {
-    return [_searchItem.toolbar.items containsObject:_searchItem] ? _searchItem : nil;  // an item taken out keeps its toolbar
+    for (NSToolbarItem *item in _live.items)
+        if ([item isKindOfClass:NSSearchToolbarItem.class]) return (NSSearchToolbarItem *)item;
+    return nil;
 }
 
 #pragma mark - The menu forms
@@ -417,7 +490,7 @@ using namespace map;
 
 #pragma mark - The root view
 
-/// The Map's root view: tells the toolbar when it has moved, into its own window or a console frame.
+/// The Map's root view: tells the toolbar when it has moved, into its own window or a frame of the one window.
 @interface ADIFMapRootView : NSView
 @end
 
@@ -432,13 +505,23 @@ namespace map {
 namespace {
 
 ADIFMapToolbar *toolbar = nil;
-bool placed = false, wasInFrame = false;
+
+// Where the Map's controls belong: its own window's toolbar, the one window's in the Map view, or the row of its frame in the
+// Console view.
+enum class Place { window, view, frame };
+std::optional<Place> placedAt;  // none until first placed
+
+Place placeNow() {
+    if (mw.host.place != ADIFPanelPlaceConsole) return Place::window;
+    return console::view() == adif::layout::View::Map ? Place::view : Place::frame;
+}
 
 #pragma mark - The filter bar and the frame row
 
-// The filter bar: its home is a slot under the toolbar. In the Map's own window the slot shows it; in a frame the slot is hidden and
-// closed, and the bar goes to a popover from the row's Filters (n) only while that is open, so the row stays one row. At home it
-// stays in the Map's view tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a frame too.
+// The filter bar: its home is a slot under the toolbar. In the Map's own window and the Map view the slot shows it; in a frame the
+// slot is hidden and closed, and the bar goes to a popover from the row's Filters (n) only while that is open, so the row stays one
+// row. At home it stays in the Map's view tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a
+// frame too.
 NSView *filterBar = nil, *slot = nil;
 NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
 NSPopover *filtersPopover = nil;
@@ -557,8 +640,7 @@ void fillRow() {
         [rowOwn setObject:@(own) forKey:v];
         last = v;
     };
-    NSToolbar *t = mw.host.window.toolbar;
-    NSArray<NSString *> *ids = t ? [t.items valueForKey:@"itemIdentifier"] : [toolbar toolbarDefaultItemIdentifiers:t];
+    NSArray<NSString *> *ids = [toolbar.own.items valueForKey:@"itemIdentifier"];
     NSUInteger styles = [ids indexOfObject:kStyle];
     NSStackViewGravity g = NSStackViewGravityLeading;
     for (NSUInteger k = 0; k < ids.count; ++k) {
@@ -583,6 +665,25 @@ void fillRow() {
     if (![ids containsObject:kMore]) add(toolbar.barMore, NSStackViewGravityTrailing, rowPriority(NSToolbarItemVisibilityPriorityUser));
 }
 
+// The row capped again as its frame, or what the frame shows of the Map, changes: the frame it is in now.
+void watchClip() {
+    NSStackView *bar = toolbar.bar;
+    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+    for (id token in (NSArray *)clipWatch) [nc removeObserver:token];
+    clipWatch = nil;
+    if (NSClipView *clip = bar.enclosingScrollView.contentView) {
+        NSView *root = bar.superview;
+        clip.postsFrameChangedNotifications = clip.postsBoundsChangedNotifications = root.postsFrameChangedNotifications = YES;
+        void (^again)(NSNotification *) = ^(NSNotification *) { capRowSoon(); };
+        clipWatch = @[
+            [nc addObserverForName:NSViewFrameDidChangeNotification object:clip queue:nil usingBlock:again],
+            [nc addObserverForName:NSViewBoundsDidChangeNotification object:clip queue:nil usingBlock:again],
+            [nc addObserverForName:NSViewFrameDidChangeNotification object:root queue:nil usingBlock:again]
+        ];
+    }
+    capRowSoon();
+}
+
 // The row shown in a frame, the filter bar's slot closed.
 void showRow() {
     NSStackView *bar = toolbar.bar;
@@ -597,18 +698,7 @@ void showRow() {
     // pane the person sized; the row fits the part that shows (capRow).
     toolbar.rootLeast.active = YES;
     fitFrameLeast();
-    if (NSClipView *clip = bar.enclosingScrollView.contentView) {
-        NSView *root = bar.superview;
-        clip.postsFrameChangedNotifications = clip.postsBoundsChangedNotifications = root.postsFrameChangedNotifications = YES;
-        void (^again)(NSNotification *) = ^(NSNotification *) { capRowSoon(); };
-        NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
-        clipWatch = @[
-            [nc addObserverForName:NSViewFrameDidChangeNotification object:clip queue:nil usingBlock:again],
-            [nc addObserverForName:NSViewBoundsDidChangeNotification object:clip queue:nil usingBlock:again],
-            [nc addObserverForName:NSViewFrameDidChangeNotification object:root queue:nil usingBlock:again]
-        ];
-    }
-    capRowSoon();
+    watchClip();
 }
 
 void emptyRow() {
@@ -745,46 +835,51 @@ void showFilterCount(size_t on, NSString *which) {
 void placeToolbar() {
     ADIF_ASSERT_MAIN("the Map's toolbar placed");
     if (!mw.host || !toolbar) return;  // not made yet
-    bool inFrame = mw.host.place == ADIFPanelPlaceConsole;
-    if (placed && inFrame == wasInFrame) return;
-    placed = true;
-    wasInFrame = inFrame;
+    const Place now = placeNow();
+    if (placedAt == now) {
+        if (now == Place::frame) watchClip();  // in another frame, it may be
+        return;
+    }
     NSWindow *own = mw.host.window;
     if (!own.toolbar) {  // once: the toolbar stays with the Map's own window, shown or not, the window its size
         NSRect was = own.frame;
-        toolbar.live = !inFrame;
         own.toolbarStyle = NSWindowToolbarStyleUnified;
-        own.toolbar = [toolbar makeToolbar];
+        own.toolbar = toolbar.own;
         [own setFrame:was display:NO];
         toolbar.changed = ^{  // arranged, or put back by Reset to Defaults, while the Map is in a frame: the row follows
-            if (wasInFrame) fillRow();
+            if (placedAt == Place::frame) fillRow();
         };
+        mw.host.viewToolbar = ^NSToolbar * {
+            placeToolbar();
+            return toolbar.view;
+        };
+        // Still in the one window, in another view: its frame there is another, but the root's window may be the same.
+        ui::observe(ADIFViewChangedNotification, nil, nil, ^(NSNotification *) { placeToolbar(); });
     }
-    if (inFrame) {  // the controls out of the window's toolbar (likenesses there meanwhile), into the row
-        [toolbar liven:NO toolbar:own.toolbar];
-        showRow();
-    } else {  // out of the row, into the toolbar
-        emptyRow();
-        [toolbar liven:YES toolbar:own.toolbar];
-    }
+    if (placedAt == Place::frame) emptyRow();
+    placedAt = now;
+    [toolbar giveControlsTo:now == Place::window ? toolbar.own : now == Place::view ? toolbar.view : nil];
+    if (now == Place::frame) showRow();
     showTitle();
 }
+
+NSToolbar *toolbarNow() { return toolbar.live; }
 
 #pragma mark - Find
 
 namespace {
 
 // The find field back where it lives once Find's popover has closed: the frame's row, or nowhere until Search is put back in the
-// window's toolbar (whose new item takes it).
+// toolbar (whose new item takes it).
 void homeFindField() {
     if (!findAway) return;
     findAway = false;
     if (mw.findField.superview == findPopover.contentViewController.view) [mw.findField removeFromSuperview];
-    if (wasInFrame) fillRow();
+    if (placedAt == Place::frame) fillRow();
 }
 
 // The find field in a popover from the row's More (or the Map's corner) with the keyboard in it, while it has no place in sight: the
-// frame's row too narrow for it (Find let go to More), or Search taken out of the window's toolbar. HIG Keyboards: Command-F
+// frame's row too narrow for it (Find let go to More), or Search taken out of the toolbar. HIG Keyboards: Command-F
 // "jump[s] to the search field control"; a field in no window can't take the keyboard.
 void showFindPopover() {
     if (!findPopover) {
@@ -814,7 +909,7 @@ void showFindPopover() {
 }  // namespace
 
 void beginFind() {
-    if (NSSearchToolbarItem *search = toolbar.live ? toolbar.searchItem : nil) return [search beginSearchInteraction];
+    if (NSSearchToolbarItem *search = toolbar.searchItem) return [search beginSearchInteraction];
     if (inSight(mw.findField)) return (void)makeFirstResponder(mw.findField);
     showFindPopover();
 }

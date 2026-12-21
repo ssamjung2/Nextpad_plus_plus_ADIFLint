@@ -554,7 +554,9 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
         NSString *k = event.charactersIgnoringModifiers;
         return k.length == 1 && ([k characterAtIndex:0] == '\r' || [k characterAtIndex:0] == 27);
     }
-    return NO;
+    // In a view of one panel its shortcuts work wherever the keyboard is in the window (the Map's Find, in the toolbar), as in the
+    // panel's own window.
+    return [self fixedView] && _hosts.count == 1 && [_hosts.objectEnumerator.nextObject keyEquivalent:event];
 }
 
 #pragma mark - The views
@@ -568,17 +570,24 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
         _fixed = layout::asLeft(*fixed, kept == _adjusted.end() ? nullptr : &kept->second);
     }
     _builtShape.clear();
-    if (NSToolbar *toolbar = [_toolbar toolbarFor:view]; _host.toolbar != toolbar) {
-        const NSRect was = _host.frame;
-        _host.toolbar = toolbar;
-        if (!NSEqualRects(_host.frame, was)) [_host setFrame:was display:NO];  // a toolbar may move a window's edge
-    }
+    [self placeToolbar];
     const BOOL bar = view != layout::View::Map;  // the Map has a footer of its own
     _status.hidden = !bar;
     (bar ? _treeToFoot : _treeOverStatus).active = NO;  // before the other, never both
     (bar ? _treeOverStatus : _treeToFoot).active = YES;
     [self titleWindow];
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFViewChangedNotification object:nil];
+}
+
+// The window's toolbar: the one its view's panel gives it (the Map's controls, the view switcher first), once the panel is in the
+// window; else the view's own.
+- (void)placeToolbar {
+    ADIFPanelHost *panel = [self fixedView] ? [_hosts objectForKey:@(layout::mainPanel(_view))] : nil;
+    NSToolbar *toolbar = (panel.viewToolbar ? panel.viewToolbar() : nil) ?: [_toolbar toolbarFor:_view];
+    if (_host.toolbar == toolbar) return;
+    const NSRect was = _host.frame;
+    _host.toolbar = toolbar;
+    if (!NSEqualRects(_host.frame, was)) [_host setFrame:was display:NO];  // a toolbar may move a window's edge
 }
 
 // The window's title: its view and the log ("Map — field.adi"), in the language now chosen.
@@ -1579,6 +1588,7 @@ static double weightOf(NSView *v, bool width) {
     // The Map's own list hidden while a table of the same records is beside it, else as its pane says (the Static Map has no list).
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
     for (ADIFPanelHost *h in _hosts.objectEnumerator) h.closable = ![self fixedView];
+    [self placeToolbar];  // its panel taken in since the view was entered
     [self tellLayoutChanged];
     _rebuilding = NO;
     [ADIFPanelHost contentsPlaced:_hosts.objectEnumerator.allObjects];  // the keyboard one asked for while it had no window

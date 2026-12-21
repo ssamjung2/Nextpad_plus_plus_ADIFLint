@@ -44,6 +44,9 @@ extern NSString *const ADIFPanelClosedNotification;
 @property(nonatomic, readonly) NSWindow *contentWindow;
 /// Its panel's own Close button, when it has one: hidden while its panel can't be closed where it is (`closable`).
 @property(nonatomic, weak) NSView *closeButton;
+/// The toolbar its panel gives the one window in the view that is this panel alone (the Map's), asked for as the window goes to that
+/// view, its content in its frame or on its way there; nil when it gives none: the window's own for the view (ConsoleToolbar.h).
+@property(nonatomic, copy) NSToolbar * (^viewToolbar)(void);
 /// What takes the keyboard when it is asked again (askAgain) and nothing in its content has asked yet.
 @property(nonatomic, weak) NSResponder *initialResponder;
 /// Put away by the one window, which went to a view or a layout without it: not closed by you, so what is typed in it is still
