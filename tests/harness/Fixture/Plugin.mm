@@ -190,7 +190,7 @@ bool setUp(void (*seedIni)()) {
     CHECK(std::strcmp(getName(), "ADIF Lint") == 0, "plugin name: %s", getName());
     n = 0;
     items = getFuncsArray(&n);
-    CHECK(n == 42, "42 menu entries (36 commands, 6 separators), got %d", n);
+    CHECK(n == 46, "46 menu entries (40 commands, 6 separators), got %d", n);
     int nextId = 22000;
     for (int i = 0; i < n; ++i) {
         if (items[i]._pFunc) items[i]._cmdID = nextId++;  // as the host does

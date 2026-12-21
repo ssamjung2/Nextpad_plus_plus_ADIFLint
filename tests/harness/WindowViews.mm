@@ -203,7 +203,9 @@ void mapToolbars() {
         if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; Map view: the frame's row";
         if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; Map view: no filter bar";
         choose(kConsole);
-        if (!unseen(false).empty()) wrong += "; Console view:" + unseen(false);
+        std::string away = unseen(false);
+        if (away == " map.operatingstyle" && moreItem(@"map.operatingstyle.form")) away.clear();  // the first to go into the row's More
+        if (!away.empty()) wrong += "; Console view:" + away;
         if (window().toolbar != nil && toolbarOfMap()) wrong += "; Console view: the Map's toolbar";
     }
     CHECK(wrong.empty(), "the Map's controls in the window's toolbar in the Map view, its filters under it, and in its frame's row in the "

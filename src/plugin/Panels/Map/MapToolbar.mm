@@ -89,7 +89,7 @@ NSView *controlOf(NSString *ident) {
     if ([ident isEqualToString:kStyle]) {
         if (!styleGroup) {
             styleGroup = [NSStackView stackViewWithViews:@[ mw.operatingStyleBar, mw.operatingStyleMenu ]];
-            styleGroup.spacing = 2;
+            styleGroup.spacing = 5;  // the menu's own empty margin (its alignment inset): it covers none of the last style
         }
         return styleGroup;
     }

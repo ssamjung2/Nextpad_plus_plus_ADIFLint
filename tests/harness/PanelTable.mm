@@ -98,6 +98,13 @@ bool windowShows(const std::string &id) {
 
 NSWindow *consoleWindow() { return windowIdentified(@"console.window"); }
 
+// The console's window is in a view that keeps its panels: the Map, the Log or Activation (its switcher's Console is the second).
+bool fixedView() {
+    for (NSToolbarItem *item in consoleWindow().toolbar.items)
+        if ([item.itemIdentifier isEqualToString:@"views.switcher"]) return ((NSSegmentedControl *)item.view).selectedSegment != 1;
+    return false;
+}
+
 // Console Layout Options (its items org.nextpad.adiflint.layouts.*), as it opens.
 NSMenu *optionsMenu() {
     NSMenu *found = nil;
@@ -134,12 +141,15 @@ std::vector<NSView *> frames() {
     return out;
 }
 
-// A frame's header: its menu of what it shows, its tabs, its actions menu (⋯) and its close button.
+// A frame's header: its menu of what it shows, its tabs, its actions menu (⋯) and its close button, and the title beside them; in a view
+// that keeps its panels (Console.h), the panel's name in place of them all.
 struct Header {
     NSPopUpButton *contents = nil, *actions = nil;
     NSSegmentedControl *tabs = nil;
     NSButton *close = nil;
+    NSTextField *title = nil, *name = nil;
     NSView *view = nil;
+    bool fixed() const { return name && !name.hidden; }
 };
 Header headerOf(NSView *frame) {
     Header h;
@@ -150,20 +160,21 @@ Header headerOf(NSView *frame) {
         else if ([v isKindOfClass:NSPopUpButton.class]) h.contents = (NSPopUpButton *)v;
         else if ([v.identifier isEqualToString:@"frame.tabs"]) h.tabs = (NSSegmentedControl *)v;
         else if ([v isKindOfClass:NSButton.class] && ((NSButton *)v).action == NSSelectorFromString(@"closePressed:")) h.close = (NSButton *)v;
+        else if ([v isKindOfClass:NSTextField.class]) ([v.identifier isEqualToString:@"frame.name"] ? h.name : h.title) = (NSTextField *)v;
     }
     return h;
 }
 
 // What a frame says of the panels it holds, from each of its parts: its record (the panels it holds, as tabs, and the one in front),
-// its header (its menu's choice, or its tabs and the one chosen), its actions menu (Close and Move {panel} to Its Own Frame, and the
-// panels Add Tab offers), and its close button's tooltip.
+// its header (its menu's choice, or its tabs and the one chosen; in a view that keeps its panels, the name alone, and whether any of the
+// rest shows), its actions menu (Close and Move {panel} to Its Own Frame, and the panels Add Tab offers), and its close button's tooltip.
 struct FrameSays {
     NSView *view = nil;
     int number = 0;  // its place in the console, from 1
     std::vector<std::string> holds, header;
     std::string front, headerFront, menuClose, menuMove, closeTip;
     std::string frontId;  // its record's panel in front, by id (the panel table's ids' check)
-    bool tabbed = false;
+    bool tabbed = false, fixed = false, offers = false;
     std::set<std::string> addable;
 };
 FrameSays frameSays(NSView *frame) {
@@ -177,7 +188,12 @@ FrameSays frameSays(NSView *frame) {
     f.frontId = [[frame valueForKey:@"front"] UTF8String] ?: "";
     f.front = named[f.frontId];
     f.tabbed = h.tabs && !h.tabs.hidden;
-    if (f.tabbed) {
+    f.fixed = h.fixed();
+    f.offers = f.tabbed || !h.contents.hidden || !h.actions.hidden || !h.close.hidden;
+    if (f.fixed) {
+        f.headerFront = h.name.stringValue.UTF8String;
+        f.header.push_back(f.headerFront);
+    } else if (f.tabbed) {
         for (NSInteger i = 0; i < h.tabs.segmentCount; ++i) f.header.push_back([h.tabs labelForSegment:i].UTF8String ?: "");
         if (h.tabs.selectedSegment >= 0) f.headerFront = [h.tabs labelForSegment:h.tabs.selectedSegment].UTF8String ?: "";
     } else if (h.contents && !h.contents.hidden) {
@@ -381,8 +397,8 @@ struct Disagreement {
 // own window); "the console's button" (its toolbar's, lit, whether the console shows or not); "Layout Options" (Console Layout
 // Options' tick, the console open); "the details link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings'
 // section" (a section panel's controls in it, and Settings' note saying so, while it shows). Each frame's "frame header", "frame
-// menu" and "close button" with the panels it holds. The Map's "pane buttons" with its panes, and "Focus Map" (More's) on when all
-// three are off.
+// menu" and "close button" with the panels it holds; in a view that keeps its panels, its name alone, no control shown. The Map's "pane
+// buttons" with its panes, and "Focus Map" (More's) on when all three are off.
 std::vector<Disagreement> disagreements(const Said &s) {
     std::vector<Disagreement> out;
     NSWindow *console = consoleWindow();
@@ -430,7 +446,13 @@ std::vector<Disagreement> disagreements(const Said &s) {
             "frame " + std::to_string(f.number) + " holds " + (f.holds.empty() ? "none" : joined(f.holds) + ", " + f.front + " in front");
         if (f.holds.empty() || f.header != f.holds || f.headerFront != f.front || f.tabbed != (f.holds.size() > 1))
             add(who, "frame header",
-                frame + "; its header names " + joined(f.header) + ", " + f.headerFront + (f.tabbed ? " (tabs)" : " (its menu)"));
+                frame + "; its header names " + joined(f.header) + ", " + f.headerFront +
+                    (f.fixed ? " (its name)" : f.tabbed ? " (tabs)" : " (its menu)"));
+        if (f.fixed != fixedView()) add(who, "frame header", frame + (f.fixed ? "; fixed in the Console view" : "; not fixed in a view that keeps it"));
+        if (f.fixed) {  // nothing to choose, move or close there
+            if (f.offers) add(who, "frame header", frame + "; fixed, a control of its header shown");
+            continue;
+        }
         std::set<std::string> addable = all;
         for (const std::string &h : f.holds) addable.erase(h);
         if (f.menuClose != f.front || (f.tabbed && f.menuMove != f.front) || f.addable != addable)
@@ -610,8 +632,8 @@ NSString *nameShown(NSMenuItem *mi) {
 }
 
 // Each place that names a panel, as it is when called, against the Panels menu's name for it. The places: its own window's title (once
-// made; the Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, Console
-// Layout Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with
+// made; the Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, or its
+// name in a view that keeps its panels, Console Layout Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with
 // the name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or Hide and the name, by its panel's id). Each
 // text read with its no-break spaces plain (folded()). `when` names the moment in a message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
@@ -640,10 +662,12 @@ void noteTitles(const std::string &when, TitlesSeen &seen) {
     }
     for (NSView *frame : frames()) {
         Header h = headerOf(frame);
-        for (NSView *v in h.view.subviews)  // its menu of what it shows, by its kind (the pop-up that isn't ⋯), whatever the language
-            if ([v isKindOfClass:NSPopUpButton.class] && ![v.identifier isEqualToString:@"frame.actions"])
-                for (NSMenuItem *mi in ((NSPopUpButton *)v).itemArray)
-                    if (mi.representedObject) check([mi.representedObject UTF8String], "a frame's menu", mi.title);
+        if (h.fixed()) {
+            check([[frame valueForKey:@"front"] UTF8String] ?: "", "a frame's name", h.name.stringValue);
+            continue;
+        }
+        for (NSMenuItem *mi in h.contents.itemArray)  // its menu of what it shows
+            if (mi.representedObject) check([mi.representedObject UTF8String], "a frame's menu", mi.title);
         NSArray<NSString *> *held = [frame valueForKey:@"panels"];
         if (h.tabs && !h.tabs.hidden)
             for (NSInteger i = 0; i < h.tabs.segmentCount && (NSUInteger)i < held.count; ++i)
@@ -995,9 +1019,7 @@ int windowTitlesUnlike(NSDictionary *table, const std::map<std::string, std::str
         ++framesSeen;
         Header h = headerOf(frame);
         const std::string front = [[frame valueForKey:@"front"] UTF8String] ?: "";
-        NSTextField *title = nil;
-        for (NSView *v in h.view.subviews)
-            if ([v isKindOfClass:NSTextField.class]) title = (NSTextField *)v;
+        NSTextField *title = h.title;
         NSString *own = ownWindow(front).title ?: @"", *name = names.count(front) ? tr(@(names.at(front).c_str())) : @"?";
         NSString *adds = [own hasPrefix:name]
                              ? [[own substringFromIndex:name.length] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]

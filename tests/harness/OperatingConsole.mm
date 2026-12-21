@@ -332,9 +332,9 @@ void layouts() {
             CHECK(o.empty(), "Operating Console %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
                   NSStringFromSize(host.contentMinSize).UTF8String, o.c_str());
         }
-        {   // At its narrowest, 480 points (rebuild's floor: a console of one narrow panel at its least), the panel buttons are in the
-            // overflow menu, which lists every one as the Panels menu does (Show or Hide each, as each is lit), and the layout menu stays
-            // in view. The window narrowed alone, the arrangement left as it is (nothing saved).
+        {   // At its narrowest, 480 points (rebuild's floor: a console of one narrow panel at its least), the view switcher stays in
+            // view; the layout menu and the panel buttons are in the overflow menu, which lists the layout by its name and every panel as
+            // the Panels menu does (Show or Hide each, as each is lit). The window narrowed alone, the arrangement left as it is.
             [host setContentSize:NSMakeSize(480, host.contentMinSize.height)];
             pump(0.5);
             NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
@@ -345,7 +345,10 @@ void layouts() {
                             (buttons.subitems[k].label.UTF8String ?: "");
             std::vector<std::string> said = toolbarOverflow(host);
             for (const std::string &line : said) overflowSaid += " [" + line + "]";
-            if (![inView containsObject:toolbarItem(host, @"console.toolbar.layout")]) overflowBad += " at 480: the layout menu not in view;";
+            NSToolbarItem *layoutShown = toolbarItem(host, @"console.toolbar.layout");
+            if (![inView containsObject:toolbarItem(host, @"views.switcher")]) overflowBad += " at 480: the view switcher not in view;";
+            if (![inView containsObject:layoutShown] && std::find(said.begin(), said.end(), layoutItem.title.UTF8String) == said.end())
+                overflowBad += " at 480: the layout menu neither in view nor listed;";
             if (!buttons || [inView containsObject:buttons]) overflowBad += " at 480: the panel buttons in view;";
             if (std::find(said.begin(), said.end(), expected) == said.end()) overflowBad += " at 480: not listed: " + expected + ";";
             [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
@@ -353,7 +356,7 @@ void layouts() {
         }
         CHECK(count && overflowBad.empty() && overflowed.empty(),
               "the console's toolbar: at each layout's least size its layout menu and panel buttons in view (%ld layouts); at 480 points "
-              "wide, the panel buttons in the overflow menu, listed there as the Panels menu lists them (%s;%s%s)",
+              "wide, the view switcher in view, the layout menu and the panel buttons listed in the overflow menu (%s;%s%s)",
               (long)count, overflowSaid.c_str(), overflowBad.c_str(),
               overflowed.empty() ? "" : (" overflowed at the least size of" + overflowed).c_str());
         // And the room it keeps is whole: each layout chosen with the window at its least size (the console sizes its frames as it
@@ -552,6 +555,20 @@ void layouts() {
                   "Open in New Window: the Log Table in its own window, the layout as it was (%d); closed (%d) and opened again, in its "
                   "place in the console (%d: %s, was %s)",
                   out, gone, back, place().UTF8String, was.UTF8String);
+            NSMenuItem *listed = nil;  // Visible Panels' Log Table
+            for (NSMenuItem *mi in layoutMenu.itemArray)
+                if ([mi.representedObject isEqual:@"logtable"]) listed = mi;
+            auto ticked = [&] {
+                [layoutMenu.delegate menuNeedsUpdate:layoutMenu];
+                return listed.state == NSControlStateValueOn;
+            };
+            const bool there = ticked() && openInNewWindow(tw) && !ticked();
+            [layoutMenu performActionForItemAtIndex:[layoutMenu indexOfItem:listed]];
+            pump(0.4);
+            [host.contentView layoutSubtreeIfNeeded];
+            CHECK(there && ticked() && consoleOf(tw) == host && !tw.visible && [place() isEqualToString:was] && shape() == arranged,
+                  "Open in New Window: Visible Panels ticks the Log Table while the console shows it, not in its own window (%d); chosen "
+                  "there, it is back in its place (%s, was %s)", there, place().UTF8String, was.UTF8String);
             const bool again = openInNewWindow(tw);
             chooseAsChanged(kContest);
             pump(0.4);
@@ -906,7 +923,8 @@ void layouts() {
         return std::fabs(NSMinX(a) - NSMinX(b)) < 1 && std::fabs(NSMinY(a) - NSMinY(b)) < 1 && std::fabs(NSWidth(a) - NSWidth(b)) < 1 &&
                std::fabs(NSHeight(a) - NSHeight(b)) < 1;
     };
-    const NSRect smaller = NSInsetRect(host.screen.visibleFrame, 120, 90);
+    NSRect smaller = NSInsetRect(host.screen.visibleFrame, 120, 90);
+    smaller.size.height = std::max(NSHeight(smaller), host.minSize.height);  // no less than the layout needs
     [host setFrame:smaller display:YES];
     pump(0.2);
     chooseLayout(kLogging);

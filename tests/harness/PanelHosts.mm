@@ -132,7 +132,7 @@ void panelHosts() {
                         h.tabs += std::string(i ? "|" : "") + ([t labelForSegment:i].UTF8String ?: "");
                 } else if ([v isKindOfClass:NSButton.class]) {
                     if (((NSButton *)v).action == NSSelectorFromString(@"closePressed:")) h.close = v.toolTip.UTF8String ?: "";
-                } else if ([v isKindOfClass:NSTextField.class])
+                } else if ([v isKindOfClass:NSTextField.class] && !v.hidden)
                     h.title = ((NSTextField *)v).stringValue.UTF8String ?: "";
             }
         }
@@ -1018,11 +1018,11 @@ void panelHosts() {
               "Containment: %s moved to a frame of its own: its section's controls stay in it (%s)", s.name, said(s, panel).c_str());
 
         // Another layout, without it: closed. Start Logging's layout again: in its frame, its controls taken there.
-        NSMenuItem *allInOne = layouts.firstObject;
-        if (allInOne) [allInOne.menu performActionForItemAtIndex:[allInOne.menu indexOfItem:allInOne]];
+        NSMenuItem *another = layouts.lastObject;
+        if (another) [another.menu performActionForItemAtIndex:[another.menu indexOfItem:another]];
         pump(0.5);
-        CHECK(allInOne && console.visible && !frameOf(panel) && !cw.visible && backIn(s, panel) && title() == show,
-              "Containment: another layout without %s (%s): its section's controls back in Settings (%s)", s.name, allInOne.title.UTF8String,
+        CHECK(another && console.visible && !frameOf(panel) && !cw.visible && backIn(s, panel) && title() == show,
+              "Containment: another layout without %s (%s): its section's controls back in Settings (%s)", s.name, another.title.UTF8String,
               said(s, panel).c_str());
         run("Start Logging");
         pump(0.5);
@@ -1321,6 +1321,8 @@ void panelHosts() {
         [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:name];
         [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
         pump(0.3);
+        choose(contest);
+        choose(optionsItem(@"org.nextpad.adiflint.layouts.reset"));  // as it comes, with QSO, for what is tried in it later
         choose(logging);
         t = qsoTimer();
         bool reopened = qsoView().window == console && frameOf(qsoView()) && kept(t);

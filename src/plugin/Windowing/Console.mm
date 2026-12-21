@@ -1085,12 +1085,18 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (const layout::Preset *p = [self presetOf:sender.tag]) [self applyPreset:p->id];
 }
 
-// Console Layout Options' frames: in the console (at the end of its top row), or out of it.
+// Console Layout Options' frames: in the console (at the end of its top row), or out of it. One the arrangement holds that isn't
+// showing there (in a window of its own, or New QSO not yet open) goes to its place.
 - (void)frameToggled:(NSMenuItem *)sender {
     NSString *panel = sender.representedObject;
     if (!panel) return;
     [self loadSettings];
     if (layout::inConsole(_layout, panel.UTF8String)) {
+        if (_active && ![self shows:panel]) {
+            windowing::settleFrames();  // its window just moved was left there, before it is taken in
+            [_apart removeObject:panel];
+            return openPanel(panel);
+        }
         if (_active) return [self closePanel:panel];
         _layout = layout::closePanel(_layout, panel.UTF8String);
         [self saveSettings];
@@ -1154,7 +1160,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
             mi.state = p && p->id == _presetId ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(frameToggled:)) {
             NSString *panel = mi.representedObject;
-            mi.state = panel && layout::inConsole(*[self arranged], panel.UTF8String) ? NSControlStateValueOn : NSControlStateValueOff;
+            const BOOL there = _active ? [self shows:panel] : panel && layout::inConsole(_layout, panel.UTF8String);  // closed: as it will open
+            mi.state = there ? NSControlStateValueOn : NSControlStateValueOff;
         } else if (mi.action == @selector(mineChosen:)) {
             mi.state = _presetId == "mine:" + std::string([mi.representedObject UTF8String]) ? NSControlStateValueOn : NSControlStateValueOff;
         }
