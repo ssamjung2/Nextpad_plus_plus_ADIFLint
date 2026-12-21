@@ -508,8 +508,9 @@ void gestures() {
     {
         east();
         std::string docWas = H.doc;
-        NSButton *spotsBox = mapBox(@"show", @"spots");
-        NSControlStateValue spotsWas = spotsBox.state;
+        NSButton *spotsBox = mapBox(@"show", @"spots"), *spotLabels = mapBox(@"labels", @"spots");
+        NSControlStateValue spotsWas = spotsBox.state, labelsWas = spotLabels.state;
+        setBox(spotLabels, false);  // their ages follow the clock: a minute could turn between the two pictures compared
         setBox(spotsBox, true);  // the spots shown, as Live has them: their tick marks the map
         settle();
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
@@ -545,6 +546,7 @@ void gestures() {
         // The Map back on the log as it was before the next check: the editor's validation, scheduled a moment later, reloads the
         // Map (a frame of its own), which would otherwise land in the next check's counts.
         waitUntil([&] { return [mapSummary() isEqualToString:before]; }, 5);
+        setBox(spotLabels, labelsWas == NSControlStateValueOn);
         setBox(spotsBox, spotsWas == NSControlStateValueOn);
         pump(0.3);
     }

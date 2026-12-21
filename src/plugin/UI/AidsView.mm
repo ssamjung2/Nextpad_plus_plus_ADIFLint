@@ -383,10 +383,10 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
         content = lineOf(@[ number, t, copy ], 1);
     } else {
         // On as many lines as it needs beside Copy and Dismiss (a narrow panel, a large text size, a language of longer words).
-        NSTextField *title = [self words:[[NSAttributedString alloc] initWithString:name
-                                                                        attributes:@{NSFontAttributeName : _caption,
-                                                                                     NSForegroundColorAttributeName : _names}]
-                                    most:0];
+        NSTextField *title = ADIFWrappingLabel();
+        title.stringValue = name;
+        title.font = _caption;
+        title.textColor = _names;
         title.identifier = [self named:@"name" line:line];
         NSButton *dismiss = [self link:T(@"Dismiss")
                                  ident:[self named:@"dismiss" line:line]
