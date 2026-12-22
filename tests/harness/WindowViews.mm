@@ -6,7 +6,7 @@
 // frame sizes kept from view to view; a panel in a window of its own taken back, or left; what the Panels menu and Console Layout
 // Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
 //
-// Needs:    nothing of an earlier part. Leaves the window closed, the console's Logging layout as it comes, and the document as it was.
+// Needs:    nothing of an earlier part. Leaves the window closed, the console's Map Focus layout as it comes, and the document as it was.
 
 #import "Harness.h"
 #import "Parts.h"
@@ -377,12 +377,13 @@ void commands() {
         expect("Live Map...", kMap, "map");
         if (!live()) said += " Live Map... not in Live;";
         expect("Log Table...", kLog, "logtable");
-        expect("Spots & Hunting...", kConsole, "map spots newqso aids");
-        expect("Start Logging", kConsole, "map logtable newqso");
+        expect("Spots & Hunting...", kConsole, "map spots aids newqso");
+        expect("Start Logging", kConsole, "map newqso");
         CHECK(said.empty(), "the commands that open a panel, %s: each in the view that has it (%s)",
               open ? "from the Activation view" : "the window closed", said.empty() ? "each" : said.c_str());
     }
     // The Log Table in a window of its own: Log Table... takes it into the Log view.
+    choose(layoutCommand(@"preset.all-in-one"));  // the Log Table in a frame of its own
     NSWindow *table = windowTitled(@"Log Table");
     const bool apart = openInNewWindow(table);
     runItem("Log Table...");
@@ -390,7 +391,7 @@ void commands() {
     CHECK(apart && !table.visible && consoleOf(table) == window() && panels() == "logtable",
           "the Log Table in its own window (%d): Log Table... takes it into the Log view (%s)", apart, panels().c_str());
     choose(kConsole);
-    choose(layoutCommand(@"preset.logging"));
+    choose(layoutCommand(@"preset.map-focus"));
     [window() performClose:nil];
     pump(0.3);
 }
@@ -400,7 +401,7 @@ void views() {
     if (window().visible) [window() performClose:nil];
     run("Start Logging");
     pump(0.4);
-    choose(layoutCommand(@"reset"));  // Logging as it comes, whatever a part before left of it
+    choose(layoutCommand(@"reset"));  // Map Focus as it comes, whatever a part before left of it
 
     // What each view shows.
     const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
@@ -414,8 +415,8 @@ void views() {
         {kLog, "Log — views.adi | logtable | views.switcher | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher | status bar | "
                       "QSO, QSO Details, Static Map, Log Table, Activations & Spots | 3"},
-        {kConsole, "Console — views.adi | map logtable newqso | " + consoleItems + " | status bar | menu | 1"}};
-    CHECK(window().visible && shows() == all[3].is, "Start Logging: the Console view, in its Logging layout (%s)", shows().c_str());
+        {kConsole, "Console — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
+    CHECK(window().visible && shows() == all[3].is, "Start Logging: the Console view, in its Map Focus layout (%s)", shows().c_str());
     CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&
               [[switcher() toolTipForSegment:2] isEqualToString:@"Log (⌘3)"],
           "the view switcher: four views in place of the title, each tooltip its shortcut (%s)",
@@ -458,6 +459,7 @@ void views() {
               by, held, str(qsoControl(qso, @"CALL").stringValue).c_str(), str(qsoControl(qso, @"RST_RCVD").stringValue).c_str(),
               field == qsoControl(qso, @"RST_RCVD"), NSStringFromRange(at).UTF8String);
     }
+    choose(layoutCommand(@"preset.all-in-one"));  // the Console view with the Log Table in a frame of it
     choose(kLog);
     NSWindow *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window"), *spots = windowTitled(@"Activations & Spots");
     const bool rows = window().firstResponder == findTable(panelView(log)), logStays = !closes(log);
@@ -475,10 +477,11 @@ void views() {
     choose(kLog);
     const std::string between = panels();
     choose(kConsole);
-    CHECK(closed && changed == "map newqso" && between == "logtable" && panels() == changed,
+    CHECK(closed && changed == "map spots newqso" && between == "logtable" && panels() == changed,
           "the Log Table closed in the Console view, shown in the Log view (%s), closed in the Console view still (%s)", between.c_str(),
           panels().c_str());
     choose(layoutCommand(@"reset"));
+    choose(layoutCommand(@"preset.map-focus"));  // Start Logging's again
 
     // Activation's frames sized: kept in another view and in the ini; Reset Panel Sizes as they come.
     choose(kActivation);
@@ -502,7 +505,7 @@ void views() {
         std::string out;
         for (auto [name, mi] : {std::pair{"Map", command(@"org.nextpad.adiflint.panels.map")}, std::pair{"save", layoutCommand(@"save")},
                                 std::pair{"sizes", command(nil, @"Reset Panel Sizes")},
-                                std::pair{"layouts", layoutCommand(@"preset.chasing")}})
+                                std::pair{"layouts", layoutCommand(@"preset.spots-focus")}})
             if (mi.enabled) out += std::string(out.empty() ? "" : " ") + name;
         return out;
     };
@@ -515,10 +518,10 @@ void views() {
           "Hide Interactive Map, Save Layout As, Reset Panel Sizes and the layouts, in the Map, Log, Activation and Console views (%s)",
           inEach.c_str());
     choose(kMap);
-    const bool chose = choose(layoutCommand(@"preset.chasing"));
-    CHECK(chose && panels() == "map spots newqso aids" && switcher().selectedSegment == kConsole,
+    const bool chose = choose(layoutCommand(@"preset.spots-focus"));
+    CHECK(chose && panels() == "map spots aids newqso" && switcher().selectedSegment == kConsole,
           "a layout chosen in the Map view: the Console view in it (%s)", shows().c_str());
-    choose(layoutCommand(@"preset.logging"));
+    choose(layoutCommand(@"preset.map-focus"));
 
     // A panel in a window of its own: the Map, from the Map view, leaves it for the Console view, and the Map view takes it back; one
     // the view doesn't hold opens in its own window, until a view that holds it is chosen.
@@ -526,7 +529,7 @@ void views() {
     const bool apart = choose(command(@"map.command.newwindow")) && map.visible && !consoleOf(map);
     const std::string without = shows();
     choose(kMap);
-    CHECK(apart && without == "Console — views.adi | logtable newqso | " + consoleItems + " | status bar | menu | 1" &&
+    CHECK(apart && without == "Console — views.adi | newqso | " + consoleItems + " | status bar | menu | 1" &&
               shows() == all[0].is && !map.visible && consoleOf(map) == window(),
           "the Map view, Open in New Window: the Map in its own window (%d), the one window in the Console view (%s); the Map view chosen: "
           "the Map in it again (%s)",

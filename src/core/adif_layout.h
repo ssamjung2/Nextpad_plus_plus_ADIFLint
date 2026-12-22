@@ -255,10 +255,11 @@ struct Preset {
 const std::vector<Preset> &presets();
 /// The built-in layout with this id; nullptr when none.
 const Preset *preset(std::string_view id);
-/// The built-in layouts Console Layout Options offers, one for each task, in its order: Logging, Chasing and Contest.
+/// The built-in layouts Console Layout Options offers, each named by the panel with the most room, in its order: Map Focus, Log Focus,
+/// Spots Focus and All-in-One.
 const std::vector<const Preset *> &offered();
-/// The built-in layout a console left in `id` opens in: the same when it is offered, else the one offered for its task ("activation",
-/// now the Activation view's: "logging"); empty when `id` is no built-in layout's.
+/// The built-in layout a console left in `id` opens in: the same when it is offered, else the offered one with the nearest panels
+/// ("activation", now the Activation view's: "map-focus"); empty when `id` is no built-in layout's.
 std::string successor(std::string_view id);
 /// The layout an index of the layoutPreset setting names (earlier versions' choice of layout, one of nine), clamped to them: the
 /// layout migrate builds the console from.

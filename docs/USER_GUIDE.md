@@ -94,7 +94,7 @@ Each walkthrough is a task from start to finish, with links to where its windows
 ### Log a contact
 
 1. Open your log (or a new, empty `.adi` file) and choose **Start Logging**. The Operating
-   Console opens in its **Logging** layout: the Map over the Log Table, the QSO panel beside them.
+   Console opens in its **Map Focus** layout: the Map, the QSO panel beside it.
 2. In the QSO panel, type the call. **Look up** (country data at first, or QRZ.com or HamQTH with an
    account that is switched on in Settings) fills what it can: the country, zones and continent, and from a callbook
    the name, QTH and grid.
@@ -104,15 +104,16 @@ Each walkthrough is a task from start to finish, with links to where its windows
 4. Fill in the band (or frequency), mode and reports. QSO_DATE and TIME_ON are the current UTC
    time when you log, unless you untick **Use the current UTC date and time when logging** (for a
    paper log).
-5. Press **Log QSO** (Return). The record is added to the log in its own layout, the Log Table
-   shows it, and the QSO panel is ready for the next call. Save the file when you're done (⌘S).
+5. Press **Log QSO** (Return). The record is added to the log in its own layout, the Map selects it
+   (as the Log Table does, wherever it is open), and the QSO panel is ready for the next call. Save the file when you're
+   done (⌘S).
 
 See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating Console](#the-operating-console).
 
 ### Arrange the Operating Console your way
 
-1. Choose a starting layout in **Console Layout Options**: say **Logging** (the Map over the log, the QSO panel on
-   the right).
+1. Choose a starting layout in **Console Layout Options**: say **All-in-One** (the Map over the log and the spots, the
+   QSO panel on the right).
 2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
    Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
 3. Move frames by dragging their headers: onto another frame's **edge** to go beside it on that
@@ -507,8 +508,8 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Chasing layout has it
-under the QSO panel) shows five blocks for the contact in the QSO panel, always in this order:
+“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Spots Focus layout
+has it beside the spots) shows five blocks for the contact in the QSO panel, always in this order:
 
 - **Now**: the style's facts, what matters most first.
 - **Send next**: the **scripts** for the mode, as the steps of the exchange.
@@ -724,7 +725,7 @@ Answer a CQ").
 ### Contests and Field Day
 
 **Contest…** in the QSO panel, or **Start Contest...** on the menu (which first opens the Operating
-Console in its Contest layout: the QSO panel over the log, the Map beside them), chooses a contest and
+Console in its Log Focus layout: the log over QSO Details, the QSO panel beside them), chooses a contest and
 starts it:
 
 - **ARRL Field Day:** type your exchange, class and section, such as `1D IL`. The QSO panel then
@@ -849,7 +850,7 @@ so nothing hides behind anything else. You choose which panels it holds and wher
 the arrangement for next time.
 
 Its toolbar has two parts. At the left, after the views, is the **layout menu**, named for the
-layout in use (Logging, Chasing, Contest, one of your own…): click it for Console Layout Options, the same menu
+layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…): click it for Console Layout Options, the same menu
 as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
 Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
 shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
@@ -859,8 +860,8 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 
 ### Opening it
 
-- **Start Logging** opens it for everyday logging (the Logging layout): the Map over the Log Table, the QSO panel beside
-  them. The Map is set for operating each time: **Live**, spots from the **last 5 minutes**,
+- **Start Logging** opens it for everyday logging (the Map Focus layout): the Map, the QSO panel beside it. The Map is
+  set for operating each time: **Live**, spots from the **last 5 minutes**,
   **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
@@ -869,9 +870,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   Static Map, then the activation's log, then the spots (they stay there: see [The views](#the-views)). Press Start to open the activation log
   with its station profile and fields ready (see
   [Station profiles and activations](#station-profiles-and-activations)).
-- **Start Contest...** opens the Contest layout: the QSO panel over the log, the Map beside them (see
+- **Start Contest...** opens the Log Focus layout: the log over QSO Details, the QSO panel beside them (see
   [Contests and Field Day](#contests-and-field-day)).
-- **Spots & Hunting...** opens the Chasing layout: the Map over the spots, the QSO panel and Operating Aids beside them.
+- **Spots & Hunting...** opens the Spots Focus layout: the Map over the spots and Operating Aids, the QSO panel beside them.
 - **Console**, under Views in the ADIF Lint menu, opens it as you left it.
 - An operating style chosen on the Map (Social, Chasing, Contest, Portable) changes only the map, in the
   console as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
@@ -918,19 +919,24 @@ layout, and the panel goes back at once.
 
 ### Layouts
 
-**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) has three
-standard layouts, one for each way of operating, and your own. Each one's tooltip says what it shows:
+**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) has four
+standard layouts, each named for the panel with the most room, and your own. Each one's tooltip says what it shows. In
+all four the QSO panel takes the right-hand third at its full height, so **Log QSO** is always in sight, and it stays
+where it is when you change layouts:
 
 | Layout | Made for | What it shows |
 |---|---|---|
-| **Logging** | Everyday logging | The Map over the log, the QSO panel on the right |
-| **Chasing** | Finding and working what is on the air | The Map over the spots, the QSO panel and “Elmer” Operating Aids beside them |
-| **Contest** | Contests and Field Day | The QSO panel over the log, the Map beside them |
+| **Map Focus** | Everyday logging (Start Logging) | The Map, the QSO panel beside it |
+| **Log Focus** | Contests and Field Day (Start Contest) | The log over QSO Details, the QSO panel beside them |
+| **Spots Focus** | Finding and working what is on the air (Spots & Hunting) | The Map over the spots and “Elmer” Operating Aids, the QSO panel beside them |
+| **All-in-One** | The Map, the log and the spots together, on a large screen | The Map over the log and the spots, the QSO panel beside them |
 
 **Start Activation...** has a layout of its own, made for a park or summit.
 
-Earlier versions had more layouts. If you left the console in one of them, it opens in the nearest of these: Chasing
-for Spot Hunting and QSO + Spots, Logging for the rest. Layouts you saved yourself are kept.
+Earlier versions had other layouts. If you left the console in one of them, it opens in the one with the nearest
+panels: Spots Focus for Chasing, DX Chasing, Spot Hunting and QSO + Spots; Log Focus for Contest and the QSO-and-log
+Logging; All-in-One for the earlier All-in-One, Split Console, Stacked Console and Map Focus; Map Focus for the rest.
+Layouts you saved yourself are kept.
 
 **Each layout keeps your changes.** The panels you add or close (and where a closed one goes
 back), the tabs, splits and frame sizes, and where the panels' own windows are, are kept for the layout
@@ -1381,7 +1387,7 @@ macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting...** opens the Console in its Chasing layout, with **Activations & Spots** (**Spots…** in the QSO panel
+**Spots & Hunting...** opens the Console in its Spots Focus layout, with **Activations & Spots** (**Spots…** in the QSO panel
 opens the panel alone), which lists the activators spotted now, with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
 Operating Console, and in the Panels menu. (The Map can also show spots, from Spothole, a
 DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at

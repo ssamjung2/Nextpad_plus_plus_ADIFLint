@@ -20,7 +20,7 @@
 
 namespace contest {
 
-/// Shows the Contest window, made the first time: Start Contest... (after the console's contest layout) and New QSO's
+/// Shows the Contest window, made the first time: Start Contest... (after the console's Log Focus layout) and New QSO's
 /// Contest... button.
 void cmdContest();
 /// The active document, an ADI log, was checked again: while the window shows, its counts per band and mode and the next

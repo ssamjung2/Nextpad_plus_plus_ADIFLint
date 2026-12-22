@@ -34,8 +34,8 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
 - **An Operating Console you arrange.** QSO, the Interactive Map, the Log Table, Activations & Spots,
   QSO Details, the Static Map, “Elmer” Operating Aids, Sync Activity, Clocks and the rest in one
   window: split any frame in two, put panels side by side or one above the other, tab them, or
-  drag them beside each other, with a button for each panel in its toolbar. Three
-  layouts to start from (Logging, Chasing, Contest), each keeping your changes until you restore it, and your own saved
+  drag them beside each other, with a button for each panel in its toolbar. Four
+  layouts to start from (Map Focus, Log Focus, Spots Focus, All-in-One), each keeping your changes until you restore it, and your own saved
   under a name.
 - **Makes activations easy.** **Start Activation...** for POTA, WWFF or SOTA names the log the
   way the program asks, writes the activation's fields into every QSO, counts toward the
@@ -125,7 +125,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   card), **“Elmer” Operating Aids**, **Sync Activity**, **Clocks** (UTC, local time and any city's),
   **Spot Configuration** and **Your Station**. Split a frame's region in two, arrange frames side by
   side or one above the other, move one to an edge, tab panels, or drag a frame beside another.
-  Its toolbar has the layout menu and a button for each panel. Its three layouts (Logging, Chasing, Contest) keep
+  Its toolbar has the layout menu and a button for each panel. Its four layouts (Map Focus, Log Focus, Spots Focus, All-in-One) keep
   your changes until **Restore Default Layout**, and **Save Layout As…** keeps your own
   (Console Layout Options).
 - **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style, as much
@@ -326,15 +326,15 @@ submenus.
 | **Views** | |
 | Map / Console / Log / Activation | ADIF Lint's window in that view: the Interactive Map; the Operating Console in the layout you left it in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
 | **Logging & Operating** | |
-| Start Logging | Opens the Console view in the Logging layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×) over the Log Table (with New File… and Open File…), and QSO on the right |
+| Start Logging | Opens the Console view in the Map Focus layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
 | Start Activation... | Opens the Activation view, then its setup window for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
-| Start Contest... | Opens the Console view in the Contest layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
-| Console Layout Options | Choose the Operating Console's layout (Logging, Chasing, Contest and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
+| Start Contest... | Opens the Console view in the Log Focus layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
+| Console Layout Options | Choose the Operating Console's layout (Map Focus, Log Focus, Spots Focus, All-in-One and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
 | Panels | Show or hide each panel |
 | **Map & Spots** | |
 | Map & Explorer... | The Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
 | Live Map... | The Map view, showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
-| Spots & Hunting... | The Console view in the Chasing layout, with Activations & Spots, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
+| Spots & Hunting... | The Console view in the Spots Focus layout, with Activations & Spots, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
 | Interactive Map *(submenu)* | Everything the Map's toolbar, its More menu and its keys do, each key beside its command, while the Map shows |
 | **Validate & Repair** | |
 | Check Log... | Every problem in one list, with its repair; repair the ticked ones in one step |

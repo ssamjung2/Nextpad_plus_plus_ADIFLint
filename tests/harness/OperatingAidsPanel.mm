@@ -828,10 +828,10 @@ void inConsole() {
     pump(0.2);
     NSMutableArray<NSView *> *frames = [NSMutableArray array];
     collect(console.contentView, NSClassFromString(@"ADIFConsoleFrame"), frames);
-    NSView *tallest = frames.firstObject;
+    NSView *qsoFrame = nil;  // New QSO's, its whole height (its least 300): there is room for a high frame under it
     for (NSView *f in frames)
-        if (NSHeight(f.frame) > NSHeight(tallest.frame)) tallest = f;
-    act(tallest, @"frame.actions.splitdown", @"“Elmer” Operating Aids");  // the Map's: there is room for a high frame under it
+        if ([panelView(qsoWindow()) isDescendantOf:f]) qsoFrame = f;
+    act(qsoFrame, @"frame.actions.splitdown", @"“Elmer” Operating Aids");
     b.enterCall(@"K1ABC");
     NSView *panel = panelView(b.panel);
     NSSplitView *split = nil;  // the column the panel's frame is in, and where

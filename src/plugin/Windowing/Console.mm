@@ -171,7 +171,6 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     std::map<std::string, layout::Arrangement> _adjusted;
     std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Console Layout Options ticks it
     std::vector<layout::Named> _mine;  // your own layouts (Save Layout As...), kept as `consoleLayouts`
-    BOOL _builtListShows;  // the frames were sized with the Map's list showing
     BOOL _rebuilding;
     BOOL _loaded;
     BOOL _active, _batching, _closing, _sizing, _saveQueued;
@@ -269,7 +268,12 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     _presetId = settings::consoleLayoutPreset.get();
     bool moved = [self takeStyleLayouts];
     if (!saved.empty() && ![self arrangementFor:_presetId]) _presetId.clear();  // yours, since deleted: none ticked
-    if (saved.empty() && !layout::preset(_presetId)) _presetId = layout::standardPreset(settings::layoutPreset.get()).id;  // migrate's
+    if (saved.empty() && !layout::preset(_presetId) && settings::layoutPreset.text().empty() && settings::layoutItemsV3.text().empty()) {
+        _presetId = layout::offered()[0]->id;  // nothing kept by any version: the first offered
+        _layout = *[self adjustedFor:_presetId];
+    } else if (saved.empty() && !layout::preset(_presetId)) {
+        _presetId = layout::standardPreset(settings::layoutPreset.get()).id;  // migrate's
+    }
     if ([self takeOffered] && !saved.empty()) moved = true;  // with nothing saved it is found again each time, until there is
     // The Map's panes as an earlier version kept them, settings of their own (mapSidebar, mapList, mapSelected): moved into the
     // arrangement, once.
@@ -615,6 +619,14 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (void)windowDidResignKey:(NSNotification *)notification {
     _front = NO;
     [self followViewItems];
+}
+
+// The window resized, by a drag or by code: no frame left below its least size (fitFrames). The split views share a resize out in
+// proportion, which at the window's least size would leave a narrow frame (New QSO's third) short of its least, its content scrolled.
+- (void)windowDidResize:(NSNotification *)notification {
+    if (notification.object != _host || !_active || !_root || _batching || _closing || _rebuilding || _sizing) return;
+    [_host.contentView layoutSubtreeIfNeeded];
+    [self fitFrames:_root];
 }
 
 // The window's toolbar: the one its view's panel gives it (the Map's controls, the view switcher first), once the panel is in the
@@ -1576,9 +1588,7 @@ static double weightOf(NSView *v, bool width) {
     bool listBeside = layout::inConsole(shown, layout::kMap) &&
                       (layout::inConsole(shown, layout::kLogTable) || layout::inConsole(shown, layout::kSpots));
     const bool listShows = layout::inConsole(shown, layout::kMap) && !listBeside && layout::paneShown(_layout, layout::kMap, "list");
-    ADIFConsoleFrame.mapListShows = listShows;
-    if (listShows != _builtListShows) _builtShape.clear();  // the Map's least size changed: sized afresh
-    _builtListShows = listShows;
+    ADIFConsoleFrame.mapListShows = listShows;  // the Map's least size: its frame kept, grown to it below (fitFrames)
     std::vector<const layout::Node *> stacks;
     stacksOf(shown.console, stacks);
     std::string shape = shapeOf(shown.console);
@@ -1719,11 +1729,11 @@ void documentChanged() { [ADIFConsole.shared titleWindow]; }
 
 void setViewItems(NSArray<NSMenuItem *> *items) { [ADIFConsole.shared setViewItems:items]; }
 
-bool openLogging() { return [ADIFConsole.shared openProfile:"logging" allowEmptyQso:NO]; }
+bool openLogging() { return [ADIFConsole.shared openProfile:"map-focus" allowEmptyQso:NO]; }
 
-bool openContest() { return [ADIFConsole.shared openProfile:"contest" allowEmptyQso:NO]; }
+bool openContest() { return [ADIFConsole.shared openProfile:"log-focus" allowEmptyQso:NO]; }
 
-void openChasing() { [ADIFConsole.shared openProfile:"chasing" allowEmptyQso:YES]; }
+void openSpots() { [ADIFConsole.shared openProfile:"spots-focus" allowEmptyQso:YES]; }
 
 NSMenuItem *optionsMenuItem() { return [ADIFConsole.shared optionsMenuItem]; }
 

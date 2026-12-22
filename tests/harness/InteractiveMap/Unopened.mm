@@ -47,7 +47,8 @@ void unopened() {
     CHECK(!mapMade(), "Unopened Map: the Interactive Map not made at the start");
 
     // The console's layout as 1.7 and earlier kept it, an index past the standard layouts (layoutPreset=10): Console Layout Options
-    // ticks the layout whose panels it ticks, the last one an index named (Logging), not the built-in one at that place (Chasing).
+    // ticks the layout whose panels it ticks: the one the last layout an index named (Map + Log) opens in, Map Focus, not one for the
+    // built-in layout at that place.
     {
         NSMenu *options = nil;
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -67,7 +68,7 @@ void unopened() {
         }
         std::string shown;
         for (const std::string &p : panels) shown += " " + p;
-        CHECK(ticked == "Logging" && panels == std::set<std::string>({"logtable", "map", "newqso"}),
+        CHECK(ticked == "Map Focus" && panels == std::set<std::string>({"map", "newqso"}),
               "Unopened Map: an old layoutPreset past the layouts it named: Console Layout Options ticks the layout whose panels it ticks "
               "(ticked '%s'; panels%s)", ticked.c_str(), shown.c_str());
     }

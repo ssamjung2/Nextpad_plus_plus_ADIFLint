@@ -229,10 +229,11 @@ Arrangement (version 1)
   on: it fills that screen's visible part each time it opens (`fillScreen`; decided 2026-12-20, after a hand trial
   found it reopening short of the screen). Every other window's frame is in `ADIFLint.ini` (S1). Like Qt's `restoreState`, a version it doesn't know restores
   nothing and the defaults show instead.
-- **Presets are named arrangements**: 13 built-in layouts (nine legacy, four once the styles') are C++
-  tables in `adif_layout.cpp`, shaped as data (serializable and tested). Three are offered since 2026-12-20
-  (`offered()`: Logging, Chasing, Contest), and `activation` is the Activation view's; the rest are read, so that a console
-  left in one opens in its `successor()`. People can **Save Layout
+- **Presets are named arrangements**: 17 built-in layouts (nine legacy, four once the styles', four offered) are C++
+  tables in `adif_layout.cpp`, shaped as data (serializable and tested). Four are offered (`offered()`: Map Focus, Log
+  Focus, Spots Focus, All-in-One, each named for the panel with the most room, New QSO alone in the right-hand third at
+  its full height in each), and `activation` is the Activation view's; the rest are read, so that a console left in one
+  opens in its `successor()`, the offered one with the nearest panels. People can **Save Layout
   As…**, update and delete their own, and **Restore Default Layout** for a built-in one (JetBrains
   Window | Layouts; Eclipse's reset perspective); the current one is ticked. Still open: the legacy
   presets name panels by position (`P(0)`…`P(4)` with an `items` array), so reordering can break one
@@ -268,8 +269,8 @@ saveLayout(name)  layouts()  applyLayout(name)  undo()
 
 Every control is bound to it, not to the panels:
 - **Menu** (Plugins → ADIF Lint): a **Panels** submenu with **Show/Hide <Panel>** for each, and
-  **Console Layout Options** (`Windowing/Console.mm`): the Standard Layouts (`layout::offered()`: Logging, Chasing and
-  Contest; a console left in another built-in one opens in its `layout::successor`) and yours, a
+  **Console Layout Options** (`Windowing/Console.mm`): the Standard Layouts (`layout::offered()`: Map Focus, Log Focus,
+  Spots Focus and All-in-One; a console left in another built-in one opens in its `layout::successor`) and yours, a
   tick on the current one, Save Layout As…, Delete Saved Layout…, Visible Panels, Restore Default Layout, Reset
   Panel Sizes and Reset Tool Windows. Titles and ticks are set in `menuNeedsUpdate:` when a menu opens; each item
   is enabled by `validateMenuItem:` on its target (J4a; 10.5). Nextpad++ owns the app's View, Window and Edit
@@ -899,13 +900,15 @@ The record of Phases A to G as built, in the code's names of the time: most were
 - **Phase G** (2026-11-01): **layouts you adjust, and regions**. A panel closed from the console keeps
   its place in the arrangement (`Arrangement::closed`, a `layout::Place`), and `reopenPanel` puts it
   back there; `dock:` docks a closed panel there rather than leaving it a window. Each layout keeps
-  your changes (`consoleLayoutsAdjusted`, by the console's id for it: `logging`, `mine:<name>`,
+  your changes (`consoleLayoutsAdjusted`, by the console's id for it: `map-focus`, `mine:<name>`,
   `style:<style>`), recorded with every save and forgotten when the console is as the layout comes;
   **Restore Default Layout** forgets them. Regions: `splitBeside` (Split Right, Split Down),
   `moveFrame` (beside another frame's edge, or along the console's), `alignSplit` (Side by Side, One
   Above the Other) and `splitOf`; a frame dropped near another's edge goes beside it there. Frames are
   fitted to their panels' least sizes after every rebuild (`fitFrames`), not only when the tree's
-  shape changes; the fitted sizes aren't saved as shares.
+  shape changes, and as the window is resized (`windowDidResize:`: the split views share a resize out in
+  proportion); the fitted sizes aren't saved as shares. The Map's list shown or hidden changes its frame's
+  least size in place (`showPanels:` again), the frames kept.
 - **After Phase G** (2026-11-01): the QSO panel keeps to logging. Its clocks are the **Clocks** panel
   (`Clocks.{h,mm}`, registry id `clocks`, dock item `kDockClocks`), Operating Aids are only ever their
   panel, and the lookup's facts are QSO Details'. The Aids and Clocks panels have buttons in the Map's

@@ -384,6 +384,7 @@ void stylesLeavePanels() {
 
     run("Start Logging");  // the Map in the console
     pump(0.5);
+    chooseConsoleLayout(@"All-in-One");  // the Log Table beside it
     NSWindow *console = windowIdentified(@"console.window"), *logW = windowTitled(@"Log Table");
     bool docked = console.visible && consoleOf(mapw) == console && consoleOf(logW) == console;
     moved = everyChange();
@@ -411,7 +412,7 @@ void stylesLeavePanels() {
               "the Log Table button closes its frame (%d) and opens it in its place in the console again (%s, was %s)", closed,
               now.UTF8String, was.UTF8String);
     }
-    chooseConsoleLayout(@"Chasing");
+    chooseConsoleLayout(@"Spots Focus");
     NSWindow *spotsW = windowTitled(@"Activations & Spots"), *bulkLike = nil;
     for (NSWindow *w in NSApp.windows)
         if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"])

@@ -687,7 +687,7 @@ void panesInFrames() {
             }
         pump(0.3);
     };
-    NSMenuItem *startLogging = layoutNamed(@"Logging");
+    NSMenuItem *startLogging = layoutNamed(@"Map Focus");
     auto ownWindow = [&] {  // the Map from its frame into a window of its own
         openInNewWindow(mapw);
         [mapw.contentView layoutSubtreeIfNeeded];
@@ -695,7 +695,7 @@ void panesInFrames() {
         [mapw.contentView layoutSubtreeIfNeeded];
     };
     if (!startLogging) {
-        CHECK(false, "the layouts to choose: Logging among %lu", (unsigned long)layouts.count);
+        CHECK(false, "the layouts to choose: Map Focus among %lu", (unsigned long)layouts.count);
         return;
     }
     choose(startLogging);
@@ -704,9 +704,9 @@ void panesInFrames() {
     double keptSide = kept("mapSidebarWidth"), keptSel = kept("mapSelectedWidth"), keptList = kept("mapListHeight");
     std::string bad, sizes;
     int held = 0, listed = 0;  // the frames the Map was in, and those with its list showing
-    NSString *const withoutSpots = @"Chasing without its spots";
-    for (NSString *title in @[ @"Logging", @"Chasing", @"Contest", withoutSpots ]) {
-        NSMenuItem *mi = layoutNamed(title == withoutSpots ? @"Chasing" : title);
+    NSString *const withoutSpots = @"Spots Focus without its spots";
+    for (NSString *title in @[ @"Map Focus", @"Spots Focus", @"All-in-One", withoutSpots ]) {  // Log Focus has no Map
+        NSMenuItem *mi = layoutNamed(title == withoutSpots ? @"Spots Focus" : title);
         std::string name = title.UTF8String;
         if (mi) choose(mi);
         if (title == withoutSpots) frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");
@@ -741,7 +741,7 @@ void panesInFrames() {
             bad += said;
         }
     }
-    CHECK(held == 4 && listed == 1 && bad.empty(),
+    CHECK(held == 4 && listed == 2 && bad.empty(),
           "the Map's panes in each layout's frame (%d of 4, its list showing in %d) never under their least, at their sizes, and kept "
           "back in its own window (%.0f, %.0f, %.0f):%s%s",
           held, listed, side, sel, list, bad.empty() ? " all so" : bad.c_str(), gVerbose ? sizes.c_str() : "");
@@ -780,7 +780,7 @@ void panesInFrames() {
               "%.0f and the selected panel %.0f), the frame scrolling",
               clip, rootWide, keptWide, ownLeast, side, sel);
         NSString *other = nil;
-        for (NSString *title in @[ @"Contest", @"Chasing" ]) {
+        for (NSString *title in @[ @"All-in-One", @"Spots Focus" ]) {
             NSView *frameWas = viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView;
             if (NSMenuItem *mi = layoutNamed(title)) choose(mi);
             if (consoleOf(mapw) && viewWithIdentifier(panelView(mapw), @"map.frame.bar").enclosingScrollView != frameWas) {

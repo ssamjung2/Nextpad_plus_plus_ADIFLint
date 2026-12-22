@@ -2060,8 +2060,8 @@ void commands() {
         [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
         agreeAfter("Save Layout As...");
     }
-    option(@"Contest");
-    agreeAfter("Console Layout Options: the layout Contest");
+    option(@"Log Focus");
+    agreeAfter("Console Layout Options: the layout Log Focus");
     openInNewWindow(windowTitled(@"Log Table"));
     agreeAfter("the Log Table's frame's Open in New Window");
     option(@"org.nextpad.adiflint.layouts.mine.Panel Table");
@@ -2224,7 +2224,7 @@ void commands() {
 
 // The panel table's titles in the language the run is in (the language report's mode: lang_layout runs it in each table's language,
 // and fails on its FAIL line): every panel's window made (each shown from the Panels menu and hidden again, by its id), the console
-// opened by Start Logging and put in the Chasing layout (the Map, the spots, New QSO and “Elmer” Operating Aids in frames),
+// opened by Start Logging and put in the Spots Focus layout (the Map, the spots, “Elmer” Operating Aids and New QSO in frames),
 // then commands()' last check, once.
 void titles() {
     for (const auto &[id, mi] : entries())
@@ -2233,25 +2233,25 @@ void titles() {
     settle();
     runItemShown("Start Logging");
     settle();
-    NSMenuItem *chasing = nil;  // its item in Console Layout Options, by its identifier (its title is translated)
+    NSMenuItem *spotsFocus = nil;  // its item in Console Layout Options, by its identifier (its title is translated)
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
-            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.preset.chasing"]) chasing = mi;
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.preset.spots-focus"]) spotsFocus = mi;
             if (mi.submenu) seek(mi.submenu);
         }
     };
     seek(NSApp.mainMenu);
-    if (chasing) [chasing.menu performActionForItemAtIndex:[chasing.menu indexOfItem:chasing]];
+    if (spotsFocus) [spotsFocus.menu performActionForItemAtIndex:[spotsFocus.menu indexOfItem:spotsFocus]];
     settle();
     waitUntil([] { return !frames().empty(); }, 3);
     TitlesSeen seen;
-    noteTitles("in the Chasing layout", seen);
+    noteTitles("in the Spots Focus layout", seen);
     std::string buttons, consoleButtons, unnamed = unseenTitles(seen, buttons, consoleButtons);
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-    CHECK(chasing && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
+    CHECK(spotsFocus && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
           "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
-          "%s, and their tooltips), in the Chasing layout (%zu entries, %zu frames; %d said another%s%s)",
+          "%s, and their tooltips), in the Spots Focus layout (%zu entries, %zu frames; %d said another%s%s)",
           language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(),
           unnamed.c_str());
 }

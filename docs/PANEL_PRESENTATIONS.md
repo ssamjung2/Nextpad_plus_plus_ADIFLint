@@ -561,7 +561,7 @@ strip; then columns by width.
 | Hide the filter, dropdowns, heading and buttons | Rows only | "Description heading" taken as the status line. The source stays reachable from the header's summary; Use in New QSO by double-click and Return |
 | A frequency and band display with markers | The band display | The band of the radio, else the filter's; the marks by Worked; a click chooses the row |
 | A marker for the tuned frequency | The band display | Hidden when no radio is connected or the reading is stale; shown in the band display only |
-| *New:* DX spots as a source, ranked as the Map's list | Sources | **Decided 2026-11-18:** kept. Chasing and Contest layouts use the Map's own list until it exists |
+| *New:* DX spots as a source, ranked as the Map's list | Sources | **Decided 2026-11-18:** kept. A layout with the Map uses the Map's own list until it exists |
 
 ## Sync Activity
 

@@ -371,7 +371,11 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
         }
     }
     _close.toolTip = [self closeTip];
-    if (content && content == _content && content.superview == _body) return;
+    if (content && content == _content && content.superview == _body) {  // here already: its least size as it is now (the Map's list)
+        NSSize least = leastOf(_front);
+        if (_least.count == 2) _least[0].constant = least.width, _least[1].constant = least.height;
+        return;
+    }
     if (_content.superview == _body) [_content removeFromSuperview];  // not when another frame has taken it
     // Its least size leaves with it, here or under another frame: the two constraints are on the content view itself, so removing
     // the view from the frame keeps them, and the panel's own window, given the content back, would keep the console's least size.

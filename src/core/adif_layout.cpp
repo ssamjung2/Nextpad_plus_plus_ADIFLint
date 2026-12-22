@@ -296,7 +296,7 @@ const std::vector<LegacyPreset> &legacyPresets() {
         {"qso-spots-details", "", "", row({P(0), P(1), P(2), P(3), P(4)}), {3, 4, 6, 0, 0}},
         {"activation", "", "",  // the Activation view's
          row({P(0, 0.34), column({row({P(1, 0.6), P(2, 0.4)}, 0.29), P(3, 0.27), P(4, 0.44)}, 0.66)}), {3, 6, 5, 2, 4}},
-        {"logging", N_("Logging"), N_("Map over the log, QSO on the right"), row({column({P(0), P(1)}), P(2)}), {1, 2, 3, 0, 0}},
+        {"logging", "", "", row({column({P(0), P(1)}), P(2)}), {1, 2, 3, 0, 0}},
     };
     return all;
 }
@@ -965,12 +965,20 @@ const std::vector<Preset> &presets() {
         };
         add("social", "", "",
             row({stack({kMap}, 0.6), column({stack({kNewQso}, 0.5), stack({kAids}, 0.2), stack({kQsoDetails}, 0.3)}, 0.4)}));
-        add("chasing", N_("Chasing"), N_("Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them"),
+        add("chasing", "", "",
             row({column({stack({kMap}, 0.62), stack({kSpots}, 0.38)}, 0.64), column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36)}));
-        add("contest", N_("Contest"), N_("Contest: New QSO over the log, the Map beside them"),
+        add("contest", "", "",
             row({column({stack({kNewQso}, 0.55), stack({kLogTable}, 0.45)}, 0.4), stack({kMap}, 0.6)}));
         add("portable", "", "",
             row({column({stack({kNewQso}, 0.7), stack({kAids}, 0.3)}, 0.36), column({stack({kMap}, 0.6), stack({kLogTable}, 0.4)}, 0.64)}));
+        // Offered: New QSO alone in the right-hand third, at its full height (its buttons in view), the same in each.
+        add("map-focus", N_("Map Focus"), N_("The Map, with New QSO beside it"), row({stack({kMap}, 0.66), stack({kNewQso}, 0.34)}));
+        add("log-focus", N_("Log Focus"), N_("The log over QSO Details, with New QSO beside them"),
+            row({column({stack({kLogTable}, 0.7), stack({kQsoDetails}, 0.3)}, 0.66), stack({kNewQso}, 0.34)}));
+        add("spots-focus", N_("Spots Focus"), N_("The Map over the spots and “Elmer” Operating Aids, with New QSO beside them"),
+            row({column({stack({kMap}, 0.52), row({stack({kSpots}, 0.65), stack({kAids}, 0.35)}, 0.48)}, 0.66), stack({kNewQso}, 0.34)}));
+        add("all-in-one", N_("All-in-One"), N_("The Map over the log and the spots, with New QSO beside them"),
+            row({column({stack({kMap}, 0.6), row({stack({kLogTable}, 0.55), stack({kSpots}, 0.45)}, 0.4)}, 0.66), stack({kNewQso}, 0.34)}));
         return out;
     }();
     return all;
@@ -983,7 +991,7 @@ const Preset *preset(std::string_view id) {
 }
 
 const std::vector<const Preset *> &offered() {
-    static const std::vector<const Preset *> all = {preset("logging"), preset("chasing"), preset("contest")};
+    static const std::vector<const Preset *> all = {preset("map-focus"), preset("log-focus"), preset("spots-focus"), preset("all-in-one")};
     return all;
 }
 
@@ -991,7 +999,11 @@ std::string successor(std::string_view id) {
     if (!preset(id)) return {};
     for (const Preset *p : offered())
         if (id == p->id) return p->id;
-    return id == "spots-left" || id == "qso-spots-details" ? "chasing" : "logging";  // the spots first, or beside New QSO: chasing
+    // The one with the nearest panels: the spots first or beside New QSO; New QSO with the log; the five with the log and the spots.
+    if (id == "chasing" || id == "spots-left" || id == "qso-spots-details") return "spots-focus";
+    if (id == "contest" || id == "qso-log") return "log-focus";
+    if (id == "qso-log-spots" || id == "qso-left" || id == "log-qso-top" || id == "map-details-right") return "all-in-one";
+    return "map-focus";  // the Map first (and "activation", now the Activation view's)
 }
 
 namespace {

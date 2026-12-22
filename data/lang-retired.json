@@ -161,22 +161,6 @@
     "ko": "Age##person"
    }
   },
-  "All-in-One": {
-   "translations": {
-    "de": "Alles in einem",
-    "es": "Todo en uno",
-    "fr": "Tout-en-un",
-    "ja": "すべてを表示",
-    "ko": "모두 보기"
-   },
-   "after": {
-    "de": "QSO, log and spots with map and details below",
-    "es": "QSO, log and spots with map and details below",
-    "fr": "QSO, log and spots with map and details below",
-    "ja": "QSO, log and spots with map and details below",
-    "ko": "QSO, log and spots with map and details below"
-   }
-  },
   "Applications...": {
    "translations": {
     "de": "Anwendungen...",
@@ -264,6 +248,22 @@
     "fr": "Chasse : la carte au-dessus des spots, Nouveau QSO et Aides au trafic à côté",
     "ja": "チェイス: スポットの上にマップ、その横に新規 QSO と運用サポート",
     "ko": "체이싱: 스팟 위에 지도, 그 옆에 새 QSO와 운용 도움"
+   },
+   "after": {
+    "de": "Add Clock",
+    "es": "Add Clock",
+    "fr": "Add Clock",
+    "ja": "Add Clock",
+    "ko": "Add Clock"
+   }
+  },
+  "Chasing: the Map over the spots, New QSO and “Elmer” Operating Aids beside them": {
+   "translations": {
+    "de": "Jagd: die Karte über den Spots, daneben Neues QSO und „Elmer“-Betriebshilfen",
+    "es": "Caza: el mapa sobre los spots, Nuevo QSO y Ayudas de operación «Elmer» al lado",
+    "fr": "Chasse : la carte au-dessus des spots, Nouveau QSO et Aides au trafic « Elmer » à côté",
+    "ja": "チェイス: スポットの上にマップ、その横に新規 QSO と「Elmer」運用サポート",
+    "ko": "체이싱: 스팟 위에 지도, 그 옆에 새 QSO와 “Elmer” 운용 도움"
    },
    "after": {
     "de": "Add Clock",
@@ -431,6 +431,22 @@
     "fr": "Contest",
     "ja": "Contest",
     "ko": "Contest"
+   }
+  },
+  "Contest: New QSO over the log, the Map beside them": {
+   "translations": {
+    "de": "Contest: Neues QSO über dem Log, daneben die Karte",
+    "es": "Concurso: Nuevo QSO sobre el registro, el mapa al lado",
+    "fr": "Concours : Nouveau QSO au-dessus du journal, la carte à côté",
+    "ja": "コンテスト: ログの上に新規 QSO、その横にマップ",
+    "ko": "콘테스트: 로그 위에 새 QSO, 그 옆에 지도"
+   },
+   "after": {
+    "de": "{style} (yours)",
+    "es": "{style} (yours)",
+    "fr": "{style} (yours)",
+    "ja": "{style} (yours)",
+    "ko": "{style} (yours)"
    }
   },
   "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
@@ -1745,22 +1761,6 @@
     "ko": "Map Display"
    }
   },
-  "Map Focus": {
-   "translations": {
-    "de": "Karte im Fokus",
-    "es": "Mapa en primer plano",
-    "fr": "Carte en priorité",
-    "ja": "マップ中心",
-    "ko": "지도 중심"
-   },
-   "after": {
-    "de": "Map and details on the right",
-    "es": "Map and details on the right",
-    "fr": "Map and details on the right",
-    "ja": "Map and details on the right",
-    "ko": "Map and details on the right"
-   }
-  },
   "Map and details on the right": {
    "translations": {
     "de": "Karte und Details rechts",
@@ -1791,6 +1791,22 @@
     "fr": "Check the log when a file opens",
     "ja": "Check the log when a file opens",
     "ko": "Check the log when a file opens"
+   }
+  },
+  "Map over the log, QSO on the right": {
+   "translations": {
+    "de": "Karte über dem Log, QSO rechts",
+    "es": "Mapa sobre el registro, QSO a la derecha",
+    "fr": "Carte au-dessus du journal, QSO à droite",
+    "ja": "ログの上にマップ、右に QSO",
+    "ko": "로그 위에 지도, 오른쪽에 QSO"
+   },
+   "after": {
+    "de": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "es": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "fr": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ja": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ko": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's"
    }
   },
   "Map text:": {

@@ -45,14 +45,14 @@ bool keeps(const char *panel);
 void setViewItems(NSArray<NSMenuItem *> *items);
 /// The active document is another, or has another name: the window's title names it.
 void documentChanged();
-/// Start Logging: the Console view in the Logging layout (the Map over the log, New QSO beside them), as showView does; false when
+/// Start Logging: the Console view in the Map Focus layout (the Map, New QSO beside it), as showView does; false when
 /// the window was closed and New QSO would not open (it says why): then neither the window nor its layout changes.
 bool openLogging();
-/// Start Contest: the Console view in the Contest layout (New QSO over the log, the Map beside them), as openLogging does.
+/// Start Contest: the Console view in the Log Focus layout (the log over QSO Details, New QSO beside them), as openLogging does.
 bool openContest();
-/// Spots & Hunting: the Console view in the Chasing layout (the Map over the spots, New QSO and Operating Aids beside them), as showView
-/// does: New QSO's place waits when the document isn't a log.
-void openChasing();
+/// Spots & Hunting: the Console view in the Spots Focus layout (the Map over the spots and Operating Aids, New QSO beside them), as
+/// showView does: New QSO's place waits when the document isn't a log.
+void openSpots();
 /// Console Layout Options, for the plugin's menu (the console's toolbar shows the same menu): the layouts, Save Layout As…, Delete
 /// Saved Layout…, Visible Panels, and the Resets. Made once.
 NSMenuItem *optionsMenuItem();

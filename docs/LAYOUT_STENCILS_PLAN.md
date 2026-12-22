@@ -168,7 +168,9 @@ One column for a window that shares the screen. Two frames; everything else is a
 
 ## The eight layouts
 
-**Decided 2026-11-18.** "Laptop" is about 1470 × 900; "large" is from about 1,760 wide.
+**Decided 2026-11-18.** "Laptop" is about 1470 × 900; "large" is from about 1,760 wide. Offered now, after the base
+views: four layouts named for the panel with the most room, Map Focus, Log Focus, Spots Focus and All-in-One
+(`layout::offered()`), each with New QSO alone in the right-hand third; the rows below are the plan they came from.
 
 | Layout | Stencil | Flexible | Strip | Context | Entry; under it |
 |---|---|---|---|---|---|

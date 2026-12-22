@@ -473,9 +473,9 @@ static void cmdLiveMap() {
     map::cmdLiveMap();
 }
 
-// Spots & Hunting...: the Console view in the Chasing layout, its spots in front.
+// Spots & Hunting...: the Console view in the Spots Focus layout, its spots in front.
 static void cmdSpots() {
-    console::openChasing();
+    console::openSpots();
     activationsspots::open();
 }
 
@@ -483,7 +483,7 @@ static void cmdStartLogging() {
     if (console::openLogging()) map::showForLogging();
 }
 
-// Start Contest...: as Start Activation, the console in the Contest layout first, then the contest's setup; neither when New QSO
+// Start Contest...: as Start Activation, the console in the Log Focus layout first, then the contest's setup; neither when New QSO
 // won't open on the document (it says why).
 static void cmdStartContest() {
     if (console::openContest()) contest::cmdContest();

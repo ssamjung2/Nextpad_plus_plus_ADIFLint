@@ -358,8 +358,8 @@ void panelHosts() {
     // The Interactive Map's first open, into the console by Start Logging, before the panels' checks below open it: its dividers
     // where they were left (seedIni: the sidebar 340 wide, the selected panel 250, the list 150 high) restored to its frame
     // (MapWindow.mm, once, as it first opens: while it is in the console its own window's layoutIfNeeded lays none of it out, the
-    // console does); its list hidden while the Log Table is beside it, and at its height again when that frame closes. Its timers
-    // captured as they are made: its sun's minute, fired by its checks below.
+    // console does); its list shown in Map Focus, hidden while the Log Table is beside it, and at its height again when that frame
+    // closes. Its timers captured as they are made: its sun's minute, fired by its checks below.
     NSTimer *mapSunTimer = nil;
     {
         captureTimers(true);
@@ -420,18 +420,35 @@ void panelHosts() {
               "View%s; %s)",
               zoom, lat, lon, atPole ? ", as far north as the map goes, its top at the pole" : "", known ? "known" : "not known");
         const std::string first = sizes();
-        bool restored = root.window == console && !sidebar.hidden && !selected.hidden && list.hidden && NSWidth(sidebar.frame) == 340 &&
-                        NSWidth(selected.frame) == 250;
-        NSMenuItem *logItem = panelsMenuItem(@"org.nextpad.adiflint.panels.logtable");
-        toggle(logItem);  // the Log Table's frame closed: the Map's list shows again
-        pump(0.3);
+        auto placed = [&](bool listed) {
+            return root.window == console && !sidebar.hidden && !selected.hidden && list.hidden == !listed &&
+                   (!listed || NSHeight(list.frame) == 150) && NSWidth(sidebar.frame) == 340 && NSWidth(selected.frame) == 250;
+        };
+        bool restored = placed(true);  // Map Focus: no Log Table beside it, its list shown
+        NSMenuItem *logOption = nil;  // Console Layout Options' Log Table: ticked, it joins the Map's layout
+        std::function<void(NSMenu *)> seekOption = [&](NSMenu *m) {
+            [m.delegate menuNeedsUpdate:m];
+            for (NSMenuItem *mi in m.itemArray) {
+                if (mi.action == NSSelectorFromString(@"frameToggled:") && [mi.title isEqualToString:@"Log Table"]) logOption = mi;
+                if (mi.submenu && !logOption) seekOption(mi.submenu);
+            }
+        };
+        auto tickLog = [&] {
+            logOption = nil;
+            seekOption(NSApp.mainMenu);
+            if (logOption) [logOption.menu performActionForItemAtIndex:[logOption.menu indexOfItem:logOption]];
+            pump(0.3);
+        };
+        tickLog();
+        const std::string beside = sizes();
+        bool hidden = logOption && placed(false);  // the Log Table beside it: its list hidden
+        tickLog();  // its frame closed: the Map's list shows again
         const std::string without = sizes();
-        bool listBack = !list.hidden && NSHeight(list.frame) == 150 && NSWidth(sidebar.frame) == 340 && NSWidth(selected.frame) == 250;
-        toggle(logItem);  // in its place again
-        CHECK(restored && listBack,
-              "Containment: the Interactive Map's first open, docked (Start Logging): its dividers where they were left (%s); the Log Table's "
-              "frame closed: its list again at its height (%s)",
-              first.c_str(), without.c_str());
+        bool listBack = placed(true);
+        CHECK(restored && hidden && listBack,
+              "Containment: the Interactive Map's first open, docked (Start Logging, Map Focus): its dividers where they were left (%s); "
+              "the Log Table ticked into the layout, beside it: its list hidden (%s); its frame closed: its list again at its height (%s)",
+              first.c_str(), beside.c_str(), without.c_str());
         [console performClose:nil];
         pump(0.3);
         for (NSTimer *t in gScheduledMade)
@@ -1302,16 +1319,16 @@ void panelHosts() {
         CHECK(inPlace && frameOf(qsoView()) && !tabs(frameOf(qsoView())) && qsoView().window == console && kept(t),
               "Containment: Start Logging: QSO in its place behind a tab, its clock ticking; to a frame of its own: kept, ticking");
 
-        // Another layout with it (Contest): kept. Its frame's Close there; the console saved without it as a layout of your own
-        // ("No QSO"); Logging (it opens in its place), then your layout: it closes.
-        NSMenuItem *contest = nil, *logging = nil;
+        // Another layout with it (Log Focus): kept. Its frame's Close there; the console saved without it as a layout of your own
+        // ("No QSO"); Map Focus (it opens in its place), then your layout: it closes.
+        NSMenuItem *logFocus = nil, *mapFocus = nil;
         for (NSMenuItem *mi in layouts) {
-            if ([mi.title isEqualToString:@"Contest"]) contest = mi;
-            if ([mi.title isEqualToString:@"Logging"]) logging = mi;
+            if ([mi.title isEqualToString:@"Log Focus"]) logFocus = mi;
+            if ([mi.title isEqualToString:@"Map Focus"]) mapFocus = mi;
         }
-        choose(contest);
-        CHECK(contest && qsoView().window == console && frameOf(qsoView()) && kept(t),
-              "Containment: another layout with QSO in it (Contest): its clock kept, ticking");
+        choose(logFocus);
+        CHECK(logFocus && qsoView().window == console && frameOf(qsoView()) && kept(t),
+              "Containment: another layout with QSO in it (Log Focus): its clock kept, ticking");
         act(frameOf(qsoView()), @"frame.actions.close", nil);
         CHECK(console.visible && !frameOf(qsoView()) && title() == "Show QSO" && stopped(t), "Containment: QSO's frame's Close: its clock stopped");
         choose(optionsItem(@"org.nextpad.adiflint.layouts.save"));
@@ -1321,9 +1338,9 @@ void panelHosts() {
         [NSNotificationCenter.defaultCenter postNotificationName:NSControlTextDidChangeNotification object:name];
         [(NSButton *)viewWithIdentifier(sheet.contentView, @"layouts.save") performClick:nil];
         pump(0.3);
-        choose(contest);
+        choose(logFocus);
         choose(optionsItem(@"org.nextpad.adiflint.layouts.reset"));  // as it comes, with QSO, for what is tried in it later
-        choose(logging);
+        choose(mapFocus);
         t = qsoTimer();
         bool reopened = qsoView().window == console && frameOf(qsoView()) && kept(t);
         NSMenuItem *mine = optionsItem(@"org.nextpad.adiflint.layouts.mine.No QSO");
@@ -1334,8 +1351,8 @@ void panelHosts() {
         if (gone >= 0) [remove.submenu performActionForItemAtIndex:gone];
         pump(0.2);
         bool deleted = gone >= 0 && !optionsItem(@"org.nextpad.adiflint.layouts.mine.No QSO");
-        CHECK(sheet && name && logging && reopened && mine && closedByLayout && deleted,
-              "Containment: another layout without QSO (yours, saved with its frame closed): its clock stopped (Logging first: %s; your "
+        CHECK(sheet && name && mapFocus && reopened && mine && closedByLayout && deleted,
+              "Containment: another layout without QSO (yours, saved with its frame closed): its clock stopped (Map Focus first: %s; your "
               "layout %s after)",
               reopened ? "in its frame, ticking" : "not reopened", deleted ? "deleted" : "not deleted");
 
@@ -1582,12 +1599,12 @@ void panelHosts() {
         act(mapFrame(), @"frame.actions.split", nil);
         CHECK(inPlace && mapFrame() && !tabs(mapFrame()) && mapRoot().window == console && kept(b),
               "Containment: Start Logging: the Map in its place behind a tab, started again; to a frame of its own: kept (%s)", mapSaid().c_str());
-        NSMenuItem *chasing = layoutNamed(@"Chasing"), *old = nil;
-        choose(chasing);
-        CHECK(chasing && mapRoot().window == console && mapFrame() && kept(b),
-              "Containment: another layout with the Map in it (Chasing): kept (%s)", mapSaid().c_str());
-        [chasing.menu.delegate menuNeedsUpdate:chasing.menu];  // as when it opens: your layouts listed
-        for (NSMenuItem *mi in chasing.menu.itemArray)
+        NSMenuItem *spotsFocus = layoutNamed(@"Spots Focus"), *old = nil;
+        choose(spotsFocus);
+        CHECK(spotsFocus && mapRoot().window == console && mapFrame() && kept(b),
+              "Containment: another layout with the Map in it (Spots Focus): kept (%s)", mapSaid().c_str());
+        [spotsFocus.menu.delegate menuNeedsUpdate:spotsFocus.menu];  // as when it opens: your layouts listed
+        for (NSMenuItem *mi in spotsFocus.menu.itemArray)
             if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.mine.Old"]) old = mi;
         choose(old);
         CHECK(old && console.visible && !mapFrame() && title() == "Show Interactive Map" && mapStopped(),
@@ -1649,7 +1666,7 @@ void panelHosts() {
     }
 
     // The Map in the console (Start Logging): as it opens there the map has the keyboard, in the console's window; with its list
-    // showing (Chasing without its spots: a Log Table or spots beside the Map hide it) and its DXCC entities listed, its shortcuts
+    // showing (Spots Focus without its spots: a Log Table or spots beside the Map hide it) and its DXCC entities listed, its shortcuts
     // (MapShortcuts.mm, through the console's key routing and its host) from the map, the list and the Find field: ⌥⌘] and ⌥⌘[ the
     // list's next and previous row, chosen on the map; ⌘L centred on it; ⌘D watched and again not; ⌘F the Find field in charge. The
     // list's grid field takes the keyboard when the distances are to be from a grid not yet typed. (⌥⌘G and ⌘↩ need spots, which this
@@ -1665,7 +1682,7 @@ void panelHosts() {
         CHECK(map && map.window == console && opened == map,
               "Containment: Map & Explorer... from the Console view: the Map view, the map with the keyboard in the same window (%s)",
               opened ? NSStringFromClass(opened.class).UTF8String : "none");
-        choose(layoutNamed(@"Chasing"));
+        choose(layoutNamed(@"Spots Focus"));
         frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");  // no spots beside the Map: its list shows
         NSView *listPanel = viewWithIdentifier(root, @"map.list");
         NSTableView *list = (NSTableView *)viewWithIdentifier(root, @"map.list.table");
@@ -1778,7 +1795,7 @@ void panelHosts() {
               "the log's own check of the write ends (as the plugin's observer leaves it: %s; a moment after: %s; later: %s)",
               atOnce.c_str(), soon.c_str(), later.c_str());
 
-        choose(layoutNamed(@"Chasing"));
+        choose(layoutNamed(@"Spots Focus"));
         if (map) {  // zoomed in, about the middle
             SEL zoomBy = NSSelectorFromString(@"zoomBy:");
             NSInvocation *zoom = [NSInvocation invocationWithMethodSignature:[map methodSignatureForSelector:zoomBy]];

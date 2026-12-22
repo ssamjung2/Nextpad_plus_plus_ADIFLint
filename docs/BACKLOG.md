@@ -199,7 +199,7 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - **Build:** a DX spots choice that reads the spots the Map already holds, with the list's columns (call, country, kHz, band, mode, spotter, age, Why it matters) and its order.
   - **Decide:** whether to build it. Without it, a layout that wants a ranked list of DX spots in a slot of its own (Chasing, Contest) has to use the Map's list.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Sources.
-  - **Decided 2026-11-18:** to be built. Until it is, the Chasing and Contest layouts use the Map's own list.
+  - **Decided 2026-11-18:** to be built. Until it is, a layout with the Map uses the Map's own list for DX spots.
 
 ### QSO Details Panel
 

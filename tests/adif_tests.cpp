@@ -6278,16 +6278,28 @@ static void testLayouts() {
     using namespace adif::layout;
     using Ids = std::vector<std::string>;
     // The built-in layouts: each sound, with its panels where its name says.
-    CHECK(presets().size() == 13 && offered() == std::vector<const Preset *>({preset("logging"), preset("chasing"), preset("contest")}),
-          "thirteen built-in layouts, three of them offered: Logging, Chasing and Contest (%zu, %zu)", presets().size(), offered().size());
-    for (const Preset *p : offered())
-        CHECK(inConsole(p->arrangement, kMap) && inConsole(p->arrangement, kNewQso) && *p->name && *p->description,
-              "the %s layout: the Map and New QSO in the console, a name and a description", p->id.c_str());
-    // Each layout no longer offered, by its id, and the one its console opens in; one still there is its own.
+    const std::vector<const Preset *> four = {preset("map-focus"), preset("log-focus"), preset("spots-focus"), preset("all-in-one")};
+    CHECK(presets().size() == 17 && offered() == four,
+          "seventeen built-in layouts, four of them offered: Map Focus, Log Focus, Spots Focus and All-in-One (%zu, %zu)", presets().size(),
+          offered().size());
+    // Each offered one: its panels, and New QSO alone in the right-hand third at its full height, the same in each.
+    const std::map<std::string, Ids> offeredShows = {{"map-focus", {kMap, kNewQso}},
+                                                     {"log-focus", {kLogTable, kQsoDetails, kNewQso}},
+                                                     {"spots-focus", {kMap, kSpots, kAids, kNewQso}},
+                                                     {"all-in-one", {kMap, kLogTable, kSpots, kNewQso}}};
+    for (const Preset *p : offered()) {
+        const Node &c = p->arrangement.console;
+        const bool qsoRight = c.kind == Node::Kind::Row && c.children.size() == 2 && c.children[1].kind == Node::Kind::Stack &&
+                              c.children[1].panels == Ids{kNewQso} && std::fabs(c.children[1].share - 0.34) < 1e-9;
+        CHECK(offeredShows.count(p->id) && shown(p->arrangement) == offeredShows.at(p->id) && qsoRight && *p->name && *p->description,
+              "the %s layout: its panels, New QSO alone on the right at its full height, a name and a description", p->id.c_str());
+    }
+    // Each layout no longer offered, by its id, and the one its console opens in (the nearest panels); one still there is its own.
     const std::map<std::string, std::string> opensIn = {
-        {"qso-log-spots", "logging"}, {"qso-left", "logging"}, {"log-qso-top", "logging"}, {"map-details-right", "logging"},
-        {"spots-left", "chasing"}, {"qso-log", "logging"}, {"qso-spots-details", "chasing"}, {"activation", "logging"},
-        {"logging", "logging"}, {"social", "logging"}, {"chasing", "chasing"}, {"contest", "contest"}, {"portable", "logging"}};
+        {"qso-log-spots", "all-in-one"}, {"qso-left", "all-in-one"}, {"log-qso-top", "all-in-one"}, {"map-details-right", "all-in-one"},
+        {"spots-left", "spots-focus"}, {"qso-log", "log-focus"}, {"qso-spots-details", "spots-focus"}, {"activation", "map-focus"},
+        {"logging", "map-focus"}, {"social", "map-focus"}, {"chasing", "spots-focus"}, {"contest", "log-focus"}, {"portable", "map-focus"},
+        {"map-focus", "map-focus"}, {"log-focus", "log-focus"}, {"spots-focus", "spots-focus"}, {"all-in-one", "all-in-one"}};
     std::string wrong;
     for (const Preset &p : presets()) {
         const bool own = opensIn.count(p.id) && opensIn.at(p.id) == p.id;
