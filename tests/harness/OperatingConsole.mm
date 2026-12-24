@@ -942,11 +942,51 @@ void layouts() {
             pump(0.3);
         }
     }
-    // A size set while it is open stays (a layout chosen keeps it), and is the one kept for the window; it is left at that size.
     auto near = [](NSRect a, NSRect b) {
         return std::fabs(NSMinX(a) - NSMinX(b)) < 1 && std::fabs(NSMinY(a) - NSMinY(b)) < 1 && std::fabs(NSWidth(a) - NSWidth(b)) < 1 &&
                std::fabs(NSHeight(a) - NSHeight(b)) < 1;
     };
+    {  // Each layout with New QSO's frame closed: the window keeps its size and can still be sized to its screen (its visible part).
+        // Map Focus left the Map alone in it, which held the window at the width the Map's frame had shown beside New QSO.
+        NSMutableArray<NSString *> *held = [NSMutableArray array];
+        for (NSInteger i = 0; i < count; ++i) {
+            chooseLayout(i);
+            pump(0.3);
+            const NSRect screen = host.screen.visibleFrame;
+            [host setFrame:screen display:YES];
+            pump(0.2);
+            NSView *f = panelView(qsoWindow());
+            while (f && ![NSStringFromClass(f.class) isEqualToString:@"ADIFConsoleFrame"]) f = f.superview;
+            NSButton *close = nil;
+            std::function<void(NSView *)> seek = [&](NSView *v) {
+                if ([v isKindOfClass:NSButton.class] && [v.toolTip isEqualToString:@"Close this frame"]) close = (NSButton *)v;
+                for (NSView *k in v.subviews) seek(k);
+            };
+            if (f) seek(f);
+            [close performClick:nil];
+            pump(0.4);
+            const NSRect kept = host.frame;
+            [host setFrame:NSInsetRect(screen, 200, 150) display:YES];
+            pump(0.3);
+            [host setFrame:screen display:YES];
+            pump(0.4);
+            NSView *row = viewWithIdentifier(host.contentView, @"map.frame.bar");  // the Map's row out to what its frame shows
+            const CGFloat rowShort = row && !row.hidden ? NSMaxX([row.superview convertRect:row.superview.visibleRect toView:nil]) -
+                                                              NSMaxX([row convertRect:row.bounds toView:nil])
+                                                        : 0;
+            if (!close || !near(kept, screen) || !near(host.frame, screen) || std::fabs(rowShort) >= 2)
+                [held addObject:[NSString stringWithFormat:@"%@ (closed %d): %@, then %@, the Map's row %.0f short",
+                                                           layouts[(NSUInteger)i].title, close != nil, NSStringFromRect(kept),
+                                                           NSStringFromRect(host.frame), rowShort]];
+            chooseLayout(i);  // as it comes again, New QSO back, for the checks after
+            pump(0.3);
+        }
+        CHECK(!held.count, "Each layout, New QSO's frame closed: the window keeps its size and sizes to its screen (%s)",
+              [held componentsJoinedByString:@"; "].UTF8String);
+    }
+    chooseLayout(kAllInOne);
+    pump(0.3);
+    // A size set while it is open stays (a layout chosen keeps it), and is the one kept for the window; it is left at that size.
     NSRect smaller = NSInsetRect(host.screen.visibleFrame, 120, 90);
     smaller.size.height = std::max(NSHeight(smaller), host.minSize.height);  // no less than the layout needs
     [host setFrame:smaller display:YES];

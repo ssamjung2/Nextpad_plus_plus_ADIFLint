@@ -206,13 +206,15 @@ void mapToolbars() {
         choose(kConsole);
         std::string away = unseen(false);
         if (!away.empty()) wrong += "; Operating view:" + away;
+        if (consoleControl(@"map.operatingstyle") || mapControl(@"map.operatingstyle")) wrong += "; Operating view: the operating styles";
+        if (window().toolbar != nil && toolbarOfMap()) wrong += "; Operating view: the Map's toolbar";
+        choose(kActivation);
         NSView *styles = consoleControl(@"map.operatingstyle");
         if (!styles || styles.window != window() || [styles isDescendantOf:panelView(map)])
-            wrong += "; Operating view: the operating styles not in its toolbar";
-        if (window().toolbar != nil && toolbarOfMap()) wrong += "; Operating view: the Map's toolbar";
+            wrong += "; Activation view: the operating styles not in its toolbar";
     }
     CHECK(wrong.empty(), "the Map's controls in the window's toolbar in World Map, its filters under it, and in its frame's row in the "
-                         "Operating view, the operating styles in the Operating view's toolbar only, twice (%s)",
+                         "Operating view, the operating styles in the Activation view's toolbar only, twice (%s)",
           wrong.empty() ? "each" : wrong.c_str());
 
     // The person's arrangement: one for the Map's own window, the World Map view and the frame's row, the view switcher never in it.
@@ -408,7 +410,7 @@ void views() {
     choose(layoutCommand(@"reset"));  // Map Focus as it comes, whatever a part before left of it
 
     // What each view shows.
-    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.styles console.toolbar.panels";
+    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
     const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.solar map.bell map.find "
                                  "map.list.toggle map.selected.toggle map.more";
     const struct {
@@ -417,8 +419,8 @@ void views() {
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Logbook — views.adi | logtable | views.switcher | status bar | none | 2"},
-        {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher | status bar | "
-                      "QSO, QSO Details, Static Map, Log Table, Spots | 3"},
+        {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher console.toolbar.styles | "
+                      "status bar | QSO, QSO Details, Static Map, Log Table, Spots | 3"},
         {kConsole, "Operating — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
     CHECK(window().visible && shows() == all[3].is, "Start Logging: the Operating view, in its Map Focus layout (%s)", shows().c_str());
     CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&
@@ -430,6 +432,29 @@ void views() {
         choose(v.view);
         CHECK(shows() == v.is && NSEqualRects(window().frame, frame), "the view switcher, segment %d: %s; the window where it was (%s)",
               v.view, shows().c_str(), NSStringFromRect(window().frame).UTF8String);
+    }
+    {  // The Operating view's panel buttons at its toolbar's trailing edge, after a flexible space; nothing centred.
+        NSToolbar *t = window().toolbar;
+        NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
+        NSView *control = buttons.view;
+        std::function<void(NSView *)> seek = [&](NSView *v) {  // AppKit gives the group no view: its segmented control, in the toolbar
+            if (v == window().contentView) return;
+            if (!control && [v isKindOfClass:NSSegmentedControl.class] && v != switcher() &&
+                ((NSSegmentedControl *)v).segmentCount == (NSInteger)buttons.subitems.count)
+                control = v;
+            for (NSView *k in v.subviews) seek(k);
+        };
+        if (!control) seek(window().contentView.superview);
+        const NSRect at = control.window == window() ? [control convertRect:control.bounds toView:nil] : NSZeroRect;
+        const CGFloat gap = NSWidth(window().frame) - NSMaxX(at);
+        bool centred = false;
+        if (@available(macOS 13.0, *)) centred = t.centeredItemIdentifiers.count > 0;
+        NSArray<NSString *> *ids = [t.items valueForKey:@"itemIdentifier"];
+        CHECK(control && !centred && ids.count >= 2 && [ids.lastObject isEqualToString:@"console.toolbar.panels"] &&
+                  [ids[ids.count - 2] isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] && gap >= 0 && gap < 40,
+              "the Operating view's toolbar: its panel buttons at its trailing edge (%.0f points from it), after a flexible space, nothing "
+              "centred (%d)",
+              gap, centred);
     }
     // Command-1 to Command-4, the keypad's digits and a French keyboard's (Shift) among them; no other key of theirs.
     std::string wrong;

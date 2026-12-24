@@ -831,15 +831,15 @@ menu under **Views**, or with **⌘1** to **⌘4** while the window is in front 
 | **World Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
 | **Operating** | ⌘2 | [The panels you operate with](#the-operating-view), in the layout you choose. |
 | **Logbook** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
-| **Activation** | ⌘4 | What an activation needs: the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots. |
+| **Activation** | ⌘4 | What an activation needs: the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots. The [operating styles](#operating-styles) are in its toolbar. |
 
 World Map, Logbook and Activation keep their panels: nothing in them is closed or moved by a slip, and only Activation's
 frames can be sized, by dragging the lines between them (**Reset Panel Sizes** in Layout Options puts them back).
 The Operating view is the one you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Operating
 view's layout, the Map's place. A panel in a window of its own goes into the view that has it when you choose that view.
 
-The window opens filling the screen, beside the menu bar and the Dock; you can make it smaller while it is open, or full
-screen with its green button. Closing it closes the panels in it.
+The window opens filling the screen, beside the menu bar and the Dock; you can make it smaller while it is open, and as
+large as the screen again whichever frames it holds, or full screen with its green button. Closing it closes the panels in it.
 
 To have a panel in a window of its own, on another display say, choose **Open in New Window** in its frame's **⋯** menu,
 or in the Map's **More** menu.
@@ -852,7 +852,7 @@ the arrangement for next time.
 
 Its toolbar has two parts. At the left, after the views, is the **layout menu**, named for the
 layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…): click it for Layout Options, the same menu
-as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Spots,
+as in the ADIF Lint menu. At the right is a **button for each panel** (QSO, Log Table, Spots,
 Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
 shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
 them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items.
@@ -875,9 +875,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   [Contests and Field Day](#contests-and-field-day)).
 - **Spots & Hunting...** opens the Spots Focus layout: the Map over the spots and Operating Aids, the QSO panel beside them.
 - **Operating**, under Views in the ADIF Lint menu, opens it as you left it.
-- The operating styles (Social, Chasing, Contest, Portable) are in the Operating view's toolbar, in every layout. A
-  style changes only the Map's set-up in the Operating view, never the World Map view's: the panels stay where they are
-  (see [Operating styles](#operating-styles)).
+- The operating styles (Social, Chasing, Contest, Portable) are in the Activation view's toolbar, and in the ADIF Lint
+  menu's Interactive Map. A style sets up the Map in the Operating view, never the World Map view's: the panels stay
+  where they are (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -1548,23 +1548,23 @@ Quick View: what you had set up in either is kept as a Quick View of your own, n
 or “POTA”, under On the Air's.)
 
 **Two set-ups.** The Map keeps one set-up in the **World Map** view, for exploring, and another
-in the **Operating** view, where the operating styles set it. Each has its own workflow, Quick
+in the **Operating** view, which the operating styles set. Each has its own workflow, Quick
 View, layers and colours: changing one leaves the other alone. The Map in its own window (its
 frame's **Open in New Window**) keeps the set-up of the view it came from. The Logbook and
 Activation views don't hold the Map.
 
 ### Operating styles
 
-The four segments in the **Operating** view's toolbar, **Social**, **Chasing**, **Contest** and
+The four segments in the **Activation** view's toolbar, after the views, **Social**, **Chasing**, **Contest** and
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
-the chosen one again for no style. They show in every layout, and the Map's own toolbar has
-none. The chosen one takes its style's colour: Social purple, Chasing orange, Contest red,
+the chosen one again for no style. You see what a style sets up in the Operating view's Map (or the Map in its own
+window, opened from there); the Operating view's toolbar and the Map's own have no styles. The chosen one takes its style's colour: Social purple, Chasing orange, Contest red,
 Portable green. The menu beside them (**⋯**) has **No Style**, then **Reset**, **Save** and
 **Info…**; so does **Operating Style** in the ADIF Lint menu's **Interactive Map**, after the styles. A style chooses the workflow and its Quick View, the layers, the sun's shading, the
 palette, the text size and the distance rings, in the Operating view's set-up; nothing else.
-The World Map view's set-up is never touched by a style. Choose a style while the Map shows
-the World Map's set-up (in its own window, from the World Map view) and the Map takes it the
-next time it shows the Operating view's; until then Reset, Save and Restore Previous Style are
+The World Map view's set-up is never touched by a style. Choose a style while the Map has
+the World Map's set-up (the World Map view was the last to show it, or it is in its own window from there) and the Map
+takes it the next time it shows the Operating view's; until then Reset, Save and Restore Previous Style are
 dimmed.
 
 | Style | For | The first time |
@@ -1609,7 +1609,7 @@ logging](#the-contact-you-are-logging)). That is the QSO panel's doing, not a st
 moves nothing.
 Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
 
-From the keyboard, Tab to the styles in the Operating view's toolbar (with Keyboard navigation on), then use the
+From the keyboard, Tab to the styles in the Activation view's toolbar (with Keyboard navigation on), then use the
 arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.

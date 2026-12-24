@@ -472,6 +472,9 @@ toolbar (Stage 2); they are still open to review.
   style touches. The Map in its own window keeps the set-up of the view it left; a style chosen while it shows the
   World Map's waits for the Operating view's. The workflows are two, History and On the Air: an earlier version's
   DX Chase and POTA are read once into Quick Views of your own (`Workflows.mm`, `mergeOldWorkflows`).
+- **The styles are chosen in the Activation view** (2026-12-24, the owner): its toolbar has them after the view switcher,
+  and the Operating view's no longer does; the menu bar's Interactive Map ▸ Operating Style keeps them in every view.
+  What a style sets is unchanged: the Operating view's set-up of the Map, and Elmer and the spots at once.
 - **No style is the default.** Until the operator picks one, nothing changes; choosing
   **None** again leaves the Map as it was when the last style was left.
 - **A style owns only Map presentation settings** (`map*` keys): the workflow, the workflow's

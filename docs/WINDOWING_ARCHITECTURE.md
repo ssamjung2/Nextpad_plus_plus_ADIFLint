@@ -287,10 +287,11 @@ Every control is bound to it, not to the panels:
   view that has the panel: Map & Explorer... and On the Air Map... World Map, Log Table... Logbook, Spots & Hunting... Operating in
   Spots Focus.
 - **Operating view's toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`; the Operating view's since the views): its layout menu is
-  Layout Options' own menu, named for the layout in force; its panel buttons call `toggle(id)` and are lit from the
-  controller on its notification and as the toolbar validates, keeping no state of their own. Since 2026-12-23 it holds the
-  operating styles (`console.toolbar.styles`, in every layout): the console names no panel, so the shell gives it the
-  Map's item (`console::setStylesItemHandler`, `map::stylesItem`), and the Map's own toolbar has none. The Map keeps a
+  Layout Options' own menu, named for the layout in force; its panel buttons, at its trailing edge since 2026-12-24, call
+  `toggle(id)` and are lit from the controller on its notification and as the toolbar validates, keeping no state of their own.
+  The operating styles (`console.toolbar.styles`) are the Activation view's toolbar's since 2026-12-24 (the Operating view's
+  from 2026-12-23): the console names no panel, so the shell gives it the Map's item (`console::setStylesItemHandler`,
+  `map::stylesItem`), and the Map's own toolbar has none. The Map keeps a
   set-up for the World Map view and one for the Operating view (`Panels/Map/Setups.mm`), following
   `ADIFViewChangedNotification`; in its own window (`console::apart`) it keeps the one in force.
 - **The one window**: Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
@@ -406,7 +407,7 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 - `toggleInspector:` needs macOS 14, so the plugin's own commands toggle panes on macOS 11 to 13.
   `NSToolbar` is the console's since K1 (2026-12-01), in two groups (D7), after the view switcher (the last to overflow): the layout
   menu (an `NSMenuToolbarItem` holding Layout Options' own menu) and the panel buttons (an
-  `NSToolbarItemGroup`, selectAny, centred, the first); not customisable, nothing stored. Two AppKit facts
+  `NSToolbarItemGroup`, selectAny, at the trailing edge, the first); not customisable, nothing stored. Two AppKit facts
   found there (macOS 27.2): an `NSMenuToolbarItem` makes its menu its menu form's submenu, which a menu already
   in the menu bar can't be (the item gives a form of its own, `ADIFConsoleLayoutItem`); and
   `NSToolbarItemGroup`'s constructor returns the plain class, so its buttons validate through the target's

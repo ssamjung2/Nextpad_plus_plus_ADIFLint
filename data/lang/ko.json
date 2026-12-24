@@ -3695,7 +3695,7 @@
   "Spots are off: On the Air shows them": "스팟이 꺼져 있습니다: 온에어에서 표시됩니다",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "스팟: 온에어에서 지금 스팟된 국과 그중 필요한 국을 보여 줍니다.",
   "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "필터: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도; 태그와 지우기",
-  "While the Map shows the Operating view's set-up: in its own window it shows the World Map's": "지도가 운용 보기의 설정을 보이는 동안: 별도 창에서는 세계 지도의 설정을 보입니다",
+  "Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World Map's now": "지도가 운용 보기의 설정을 가진 동안에만 (운용 보기에서 적용됩니다): 지금은 세계 지도의 설정입니다",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "로그의 QSO로 확대 (온에어에서는 표시된 스팟으로)",
   "{style} style: the Map is set up for it in the Operating view": "{style} 스타일: 지도가 운용 보기에서 이 스타일에 맞게 설정되어 있습니다"
  }

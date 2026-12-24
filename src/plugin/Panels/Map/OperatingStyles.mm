@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The operating styles: Social, Chasing, Contest and Portable, each the Map's own settings for a way of operating (adif_styles.h),
-// chosen from the Operating view's toolbar. A style sets up the Map's Operating set-up (Setups.mm), never the World Map's: chosen
-// while that isn't in force, it is set up when it next is. The style left keeps what it was; its last change can be shown (Info) and
-// undone (Restore Previous Style). It never moves the map, changes the band and mode or what is chosen, arranges a panel or opens a
-// window. Its parts: the style in force, choosing, Reset, Save, Info, the control and its menu (MapInternal.h; the control, Map.h).
+// chosen in the Activation view's toolbar or the menu bar. A style sets up the Map's Operating set-up (Setups.mm), never the World
+// Map's (chosen while that isn't in force, it is set up when it next is), and Elmer and the spots at once. The style left keeps what it
+// was; its last change can be shown (Info) and undone (Restore Previous Style). It never moves the map, changes the band and mode or
+// what is chosen, arranges a panel or opens a window. Parts: the style in force, choosing, Reset, Save, Info, the control and its menu.
 // Settings:     mapOperatingStyle; mapStyle<Style><key>, each style's saved state and your own defaults (adif_styles.h)
 //               (stored keys: never renamed).
 // Identifiers:  map.operatingstyle, its menu map.operatingstyle.menu, its overflow form map.operatingstyle.form; Info's
@@ -447,7 +447,7 @@ static void showStyleInfo() {
         if (![v isKindOfClass:NSTextField.class]) wide = std::max(wide, v.fittingSize.width);
     pop.contentSize = NSMakeSize(wide + body.edgeInsets.left + body.edgeInsets.right, body.fittingSize.height);
     NSView *menu = mw.operatingStyleMenu;
-    if (menu.window.visible && !menu.hiddenOrHasHiddenAncestor) {  // in sight (the Operating view's toolbar)
+    if (menu.window.visible && !menu.hiddenOrHasHiddenAncestor) {  // in sight (the Activation view's toolbar)
         [pop showRelativeToRect:menu.bounds ofView:menu preferredEdge:NSRectEdgeMaxY];
     } else if (NSWindow *front = NSApp.keyWindow ?: NSApp.mainWindow ?: (mw.view.window.visible ? mw.view.window : nil)) {
         // In the toolbar's overflow, or the styles out of sight (the menu bar's Info…): the front window's top, else the Map's.
@@ -490,7 +490,8 @@ void addStyleActions(NSMenu *menu) {
     menu.autoenablesItems = NO;
     [menu addItem:NSMenuItem.separatorItem];
     NSString *styleName = now ? T(ADIFString(styles::title(*now))) : nil;
-    NSString *elsewhere = T(@"While the Map shows the Operating view's set-up: in its own window it shows the World Map's");
+    NSString *elsewhere = T(@"Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World "
+                            @"Map's now");
     NSMenuItem *reset = [menu addItemWithTitle:T(@"Reset") action:nil keyEquivalent:@""];
     reset.enabled = setUpHere() && (changed || (now && styles::hasSaved(*now, styleGet)));
     reset.toolTip = !now ? T(@"Choose a style first")
@@ -604,7 +605,7 @@ NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident) {
     item.view = group;
     item.label = T(@"Operating Style");
     item.paletteLabel = item.label;
-    item.visibilityPriority = NSToolbarItemVisibilityPriorityLow - 1;  // first into the overflow: the layout menu and panel buttons stay
+    item.visibilityPriority = NSToolbarItemVisibilityPriorityLow - 1;  // into the overflow before the view switcher
     NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:item.label action:nil keyEquivalent:@""];
     form.identifier = @"map.operatingstyle.form";
     form.submenu = [[NSMenu alloc] initWithTitle:item.label];

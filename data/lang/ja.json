@@ -3695,7 +3695,7 @@
   "Spots are off: On the Air shows them": "スポットはオフです: オンエアで表示されます",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "スポット: オンエアでは今スポットされている局と、そのうち必要な局を表示します。",
   "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "フィルタ: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも。タグと「消去」",
-  "While the Map shows the Operating view's set-up: in its own window it shows the World Map's": "マップが運用ビューの設定を表示している間: 別ウインドウでは世界地図の設定を表示します",
+  "Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World Map's now": "マップが運用ビューの設定を持つ間のみ（運用ビューで設定されます）: 現在は世界地図の設定です",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "ログのQSOにズーム (オンエアでは表示中のスポットに)",
   "{style} style: the Map is set up for it in the Operating view": "{style} スタイル: マップは運用ビューでこのスタイル用に設定されています"
  }

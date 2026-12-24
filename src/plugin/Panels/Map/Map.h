@@ -41,7 +41,7 @@ void closeMap();
 /// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows (the
 /// operating styles always).
 void addCommands(NSMenu *menu, bool inFrame);
-/// The operating styles' toolbar item, made once (OperatingStyles.mm), for the Operating view's toolbar: a segment each, the one
+/// The operating styles' toolbar item, made once (OperatingStyles.mm), for the Activation view's toolbar: a segment each, the one
 /// chosen in its colour, and their menu beside (No Style, Reset, Save, Info…); in the overflow menu, a menu of them.
 NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);
 /// The styles' control in the language now chosen.

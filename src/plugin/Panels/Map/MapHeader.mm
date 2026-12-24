@@ -321,10 +321,12 @@ MapHeader makeHeader() {
 
 #pragma mark - Placing the header
 
-// `v`'s trailing edge at `root`'s, giving way (below required) to the frame's row's cap (capRow, MapToolbar.mm).
+// `v`'s trailing edge at `root`'s, giving way to the frame's row's cap (capRow, MapToolbar.mm) and to the window's size: below the
+// priority at which a window keeps its size (AppKit: lower priorities "must be fulfilled using the current window size"). Above it, the
+// cap held the Map, alone in a window (no split view to take the rest), and so the window, at the width the frame last showed.
 static NSLayoutConstraint *trailingUnlessCapped(NSView *v, NSView *root) {
     NSLayoutConstraint *c = [v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor];
-    c.priority = NSLayoutPriorityRequired - 1;
+    c.priority = NSLayoutPriorityWindowSizeStayPut - 1;
     return c;
 }
 

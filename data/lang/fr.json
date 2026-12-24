@@ -3802,7 +3802,7 @@
   "Spots are off: On the Air shows them": "Spots désactivés : À l'antenne les affiche",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "Spots : À l'antenne montre les stations signalées maintenant, et celles qu'il vous faut.",
   "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "Les filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots ; leurs étiquettes et Effacer",
-  "While the Map shows the Operating view's set-up: in its own window it shows the World Map's": "Tant que la carte montre la configuration de la vue Trafic : dans sa propre fenêtre, elle montre celle de la Carte du monde",
+  "Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World Map's now": "Seulement tant que la carte a la configuration de la vue Trafic, qu'elle prend dans la vue Trafic : elle a maintenant celle de la Carte du monde",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "Zoomer sur les QSO du journal (À l'antenne, sur les spots affichés)",
   "{style} style: the Map is set up for it in the Operating view": "Style {style} : la carte est configurée pour lui dans la vue Trafic"
  }

@@ -237,7 +237,7 @@ NSToolbar *toolbarOfMap() {
 
 NSView *consoleControl(NSString *ident) {
     NSToolbar *t = windowIdentified(@"console.window").toolbar;
-    if (![t.identifier isEqualToString:@"console.toolbar"]) return nil;
+    if (!t || [t.identifier isEqualToString:@"map.view.toolbar"]) return nil;  // the World Map view's: the Map's own (mapControl)
     for (NSToolbarItem *item in t.items)
         if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
     return nil;
@@ -253,7 +253,7 @@ NSView *mapControl(NSString *ident) {
             if ([f.identifier isEqualToString:ident]) return f;
         } else if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
     }
-    return consoleControl(ident);  // the operating styles, the Map's, in the Operating view's toolbar
+    return consoleControl(ident);  // the operating styles, the Map's, in the Activation view's toolbar
 }
 
 NSMenuItem *moreItem(NSString *ident) {

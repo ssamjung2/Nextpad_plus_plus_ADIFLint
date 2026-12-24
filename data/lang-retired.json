@@ -4433,6 +4433,22 @@
     "ko": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."
    }
   },
+  "While the Map shows the Operating view's set-up: in its own window it shows the World Map's": {
+   "translations": {
+    "de": "Solange die Karte die Einrichtung der Ansicht Betrieb zeigt: in ihrem eigenen Fenster zeigt sie die der Weltkarte",
+    "es": "Mientras el mapa muestra la configuración de la vista Operación: en su propia ventana muestra la del Mapa mundial",
+    "fr": "Tant que la carte montre la configuration de la vue Trafic : dans sa propre fenêtre, elle montre celle de la Carte du monde",
+    "ja": "マップが運用ビューの設定を表示している間: 別ウインドウでは世界地図の設定を表示します",
+    "ko": "지도가 운용 보기의 설정을 보이는 동안: 별도 창에서는 세계 지도의 설정을 보입니다"
+   },
+   "after": {
+    "de": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "es": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "fr": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "ja": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "ko": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear"
+   }
+  },
   "Width:": {
    "translations": {
     "de": "Breite:",

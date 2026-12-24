@@ -101,15 +101,21 @@ void stylesFirst() {
     // Where the Map is, put back at the end (the checks after measure it in its own window).
     const bool consoleWas = windowIdentified(@"console.window").visible, ownWas = mapw.visible && !consoleOf(mapw);
     const NSRect ownFrame = mapw.frame;
-    run("Start Logging");  // the Operating view, the Map in its frame: the styles are its toolbar's
+    run("Start Logging");  // the Operating view, the Map in its frame with that view's set-up
     pump(0.5);
+    // The Map in a window of its own, keeping that set-up (the view it left), and the one window in the Activation view, whose toolbar
+    // has the styles: what they set up in sight beside them.
+    const bool apart = openInNewWindow(mapw);
+    run("Activation");
+    pump(0.4);
+    NSWindow *styled = windowIdentified(@"console.window");
     styleBar = (NSSegmentedControl *)consoleControl(@"map.operatingstyle");
-    if (!styleBar) {
-        CHECK(false, "the Operating view's toolbar has the style menu");
+    if (!styleBar || !apart) {
+        CHECK(false, "the Activation view's toolbar has the style menu, the Map in its own window (%d)", apart);
         return;
     }
     styleActions = (NSPopUpButton *)consoleControl(@"map.operatingstyle.menu");
-    NSWindow *shownIn = consoleOf(mapw) ?: mapw;  // for the pictures
+    NSWindow *shownIn = mapw;  // for the pictures: the Map they set up
     const std::vector<std::string> watched = {"mapWorkflow", "mapQuickView", "mapPalette", "mapTextSize", "mapRings", "mapShowSpots",
                                               "mapGreyLine", "mapDayNight", "mapDxcc", "mapSpotLabels", "mapShowCq", "mapCqZones",
                                               "mapShowPota", "mapSpotsProgram", "mapSpotsDxOnly", "mapContacts", "mapPaths"};
@@ -145,7 +151,7 @@ void stylesFirst() {
               [[styleBar labelForSegment:3] isEqualToString:@"Portable"] && styleActions && styleItem(@"No Style") == 1 &&
               styleItem(@"Reset") > 1 && styleItem(@"Save") > styleItem(@"Reset") && styleItem(@"Info…") > styleItem(@"Save") &&
               styleItem(@"Info…") == styleActions.menu.numberOfItems - 1 && ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled,
-          "the styles in the Operating view's toolbar: four segments, labelled for VoiceOver; their menu No Style, Reset, Save, Info and "
+          "the styles in the Activation view's toolbar: four segments, labelled for VoiceOver; their menu No Style, Reset, Save, Info and "
           "nothing else");
 
     styleMenu(@"chasing");
@@ -306,10 +312,10 @@ void stylesFirst() {
     [bandMenu selectItemAtIndex:0];
     [bandMenu sendAction:bandMenu.action to:bandMenu.target];
 
-    // The keyboard and VoiceOver: the styles in the Operating view's toolbar's Tab order, after the view switcher, as they show;
+    // The keyboard and VoiceOver: the styles in the Activation view's toolbar's Tab order, after the view switcher, as they show;
     // labelled, their value the style; each segment and menu item named.
-    [shownIn recalculateKeyViewLoop];
-    NSView *switcherView = toolbarItem(shownIn, @"views.switcher").view;
+    [styled recalculateKeyViewLoop];
+    NSView *switcherView = toolbarItem(styled, @"views.switcher").view;
     NSInteger styleAt = -1, switcherAt = -1, step = 0;
     NSView *loopStart = switcherView, *k = loopStart;
     do {
@@ -319,7 +325,7 @@ void stylesFirst() {
         ++step;
     } while (k && k != loopStart && step < 5000);
     CHECK(switcherView && switcherAt == 0 && styleAt > switcherAt && !styleBar.refusesFirstResponder,
-          "the keyboard: the style menu in the Operating view's toolbar's Tab order, after the view switcher (%ld, %ld)", (long)styleAt,
+          "the keyboard: the style menu in the Activation view's toolbar's Tab order, after the view switcher (%ld, %ld)", (long)styleAt,
           (long)switcherAt);
     [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
     bool named = styleActions.accessibilityLabel.length > 0;
@@ -338,8 +344,9 @@ void stylesFirst() {
           styleBar.accessibilityLabel.UTF8String, spokenValue.UTF8String, shown.c_str());
     styleMenu(@"No Style");
 
-    // The two set-ups: the World Map view's is never a style's. A style chosen while it shows waits, Reset and Save dimmed, and the
-    // Operating view's takes it when it shows; the World Map's is as it was each time.
+    // The two set-ups: the World Map view's is never a style's. A style chosen while it is in force (in the Activation view after the
+    // World Map view) waits, Reset and Save dimmed, and the Operating view's takes it when it shows; the World Map's is as it was each
+    // time.
     auto setup = [&](const char *name) {
         std::string v;
         for (const std::string &key : watched) v += key + "=" + iniValue(std::string("mapSetup") + name + key) + " ";
@@ -348,11 +355,13 @@ void stylesFirst() {
     run("World Map");
     pump(0.4);
     std::string worldMap = values(), operating = setup("Operating");
+    run("Activation");
+    pump(0.4);
     styleMenu(@"contest");
     bool waited = values() == worldMap && iniValue("mapOperatingStyle") == "contest" && iniValue("mapSetupInForce") != "1" &&
                   styleItem(@"Save") > 0 && ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled &&
                   ![styleActions.menu itemAtIndex:styleItem(@"Reset")].enabled && setup("Operating") == operating;
-    CHECK(waited, "Contest chosen in the World Map view: its set-up as it was (%s), Reset and Save dimmed, the Operating view's "
+    CHECK(waited, "Contest chosen after the World Map view: its set-up as it was (%s), Reset and Save dimmed, the Operating view's "
                   "waiting (%s)", values().c_str(), setup("Operating").c_str());
     run("Operating");
     pump(0.4);
@@ -602,7 +611,7 @@ static void closeFindPopover(NSSearchField *field) {
 void toolbarPanels() {
     // The Map's own window's toolbar: two groups, its items in Apple's order (HIG, Toolbars): the sidebar's button first, at the
     // leading edge, then the workflows; space weather and the bell, Find, the list's and the selected panel's buttons, More last at
-    // the trailing edge. No operating style (the Operating view's toolbar has them) and no panel's button (the console's toolbar has
+    // the trailing edge. No operating style (the Activation view's toolbar has them) and no panel's button (the console's toolbar has
     // them); More has their Panels menu.
     openPanel(@"map");
     pump(0.2);

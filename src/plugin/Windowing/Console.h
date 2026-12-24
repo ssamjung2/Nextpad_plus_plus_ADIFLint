@@ -78,8 +78,8 @@ void setApplyPanesHandler(void (^handler)(void));
 /// The Map's own list hidden while the Log Table or the spots show the same records beside it (map::setListSuppressed), set by the
 /// shell as setApplyPanesHandler is.
 void setListSuppressedHandler(void (^handler)(bool on));
-/// The operating styles' toolbar item (map::stylesItem), set by the shell as setApplyPanesHandler is: the Operating view's toolbar
-/// shows it after the layout menu, in every layout.
+/// The operating styles' toolbar item (map::stylesItem), set by the shell as setApplyPanesHandler is: the Activation view's toolbar
+/// shows it after the view switcher.
 void setStylesItemHandler(NSToolbarItem *(^handler)(NSToolbarItemIdentifier ident));
 /// The styles' item, made by that handler; nil while it is unset.
 NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);

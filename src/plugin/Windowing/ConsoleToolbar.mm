@@ -23,6 +23,7 @@ NSToolbarIdentifier const kToolbar = @"console.toolbar";
 NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
 NSToolbarItemIdentifier const kPanels = @"console.toolbar.panels";
 NSToolbarItemIdentifier const kStyles = @"console.toolbar.styles";
+NSToolbarIdentifier const kActivationToolbar = @"views.toolbar.activation";
 
 // The panels with a button (the panel table's toolbar flag), in the table's order, the Panels menu's.
 std::vector<const panels::Spec *> buttoned() {
@@ -97,10 +98,6 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     toolbar.autosavesConfiguration = NO;
     if (@available(macOS 15.0, *)) toolbar.allowsDisplayModeCustomization = NO;
     toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text; the names are the buttons' labels
-    if (console) {  // the panel buttons at the window's middle (13.0's set; 10.14's single identifier before, deprecated since)
-        if (@available(macOS 13.0, *)) toolbar.centeredItemIdentifiers = [NSSet setWithObject:kPanels];
-        else toolbar.centeredItemIdentifier = kPanels;
-    }
     return _toolbars[identifier] = toolbar;
 }
 
@@ -128,10 +125,11 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
+    // The Activation view's: the switcher, then the operating styles. The other views' (the Logbook's): the switcher alone.
+    if ([toolbar.identifier isEqualToString:kActivationToolbar]) return @[ ADIFViewSwitcherItem, kStyles ];
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
-    // The Operating view's: the switcher, the layout menu and the operating styles leading, the panel buttons in the middle; nothing
-    // trailing. Four groups, each one kind of choice.
-    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kStyles, NSToolbarFlexibleSpaceItemIdentifier, kPanels ];
+    // The Operating view's: the switcher and the layout menu leading, the panel buttons at the trailing edge.
+    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels ];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
