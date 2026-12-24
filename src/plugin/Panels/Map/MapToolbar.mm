@@ -38,7 +38,7 @@ namespace {
 
 #pragma mark - The item table
 
-enum class Group { leading, centre, trailing };
+enum class Group { leading, trailing };
 
 // An item of the Map's toolbar: its identifier (its control's, which the harness and VoiceOver know), its name (English, translated
 // where it shows: the overflow menu, More, VoiceOver), its group, and how long it stays as the window narrows (AppKit: the lowest
@@ -50,17 +50,16 @@ struct Item {
     NSToolbarItemVisibilityPriority priority;
 };
 
-NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workflow", *const kStyle = @"map.operatingstyle",
-                *const kSolar = @"map.solar", *const kBell = @"map.bell", *const kFind = @"map.find", *const kList = @"map.list.toggle",
+NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workflow", *const kSolar = @"map.solar",
+                *const kBell = @"map.bell", *const kFind = @"map.find", *const kList = @"map.list.toggle",
                 *const kSelected = @"map.selected.toggle", *const kMore = @"map.more";
 
-// In the order they show. Narrowed, the styles go first, then the selected panel's and the list's buttons, Find and the workflows;
+// In the order they show. Narrowed, the selected panel's and the list's buttons go first, then Find and the workflows;
 // space weather and the bell last (they need to stay in sight), in the window's toolbar and the frame's row alike; the sidebar's
 // button and More stay.
 const Item kItems[] = {
     {kSidebar, N(@"Sidebar"), Group::leading, NSToolbarItemVisibilityPriorityUser},
     {kWorkflow, N(@"Workflow"), Group::leading, NSToolbarItemVisibilityPriorityHigh + 40},
-    {kStyle, N(@"Operating style"), Group::centre, NSToolbarItemVisibilityPriorityLow},
     {kSolar, N(@"Space weather"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 50},
     {kBell, N(@"Watch list alerts"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 60},
     {kFind, N(@"Search"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 30},
@@ -75,8 +74,6 @@ const Item *tableEntry(NSString *ident) {
     return nullptr;
 }
 
-NSStackView *styleGroup = nil;  // the styles and their menu, one item
-
 // The control an item shows (the header's), made before the toolbar.
 NSView *controlOf(NSString *ident) {
     if ([ident isEqualToString:kSidebar]) return mw.paneToggle[0];
@@ -86,13 +83,6 @@ NSView *controlOf(NSString *ident) {
     if ([ident isEqualToString:kSolar]) return mw.solarTile;
     if ([ident isEqualToString:kBell]) return mw.bell;
     if ([ident isEqualToString:kFind]) return mw.findField;
-    if ([ident isEqualToString:kStyle]) {
-        if (!styleGroup) {
-            styleGroup = [NSStackView stackViewWithViews:@[ mw.operatingStyleBar, mw.operatingStyleMenu ]];
-            styleGroup.spacing = 5;  // the menu's own empty margin (its alignment inset): it covers none of the last style
-        }
-        return styleGroup;
-    }
     return nil;
 }
 
@@ -146,7 +136,7 @@ int paneOf(NSString *ident) {
     return [ident isEqualToString:kSidebar] ? 0 : [ident isEqualToString:kList] ? 1 : [ident isEqualToString:kSelected] ? 2 : -1;
 }
 
-// A menu popped up where the pointer is: the bell's and the styles' menus, from an item in the overflow menu or More, whose control
+// A menu popped up where the pointer is: the bell's menu, from an item in the overflow menu or More, whose control
 // isn't in a window then.
 void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSEvent.mouseLocation inView:nil]; }
 
@@ -210,15 +200,11 @@ using namespace map;
     t.autosavesConfiguration = kept;
     if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
     t.displayMode = NSToolbarDisplayModeIconOnly;
-    // The styles at the window's middle (13.0's set; before it, 10.14's single identifier): without it the unified bar gives the
-    // title every point after it, and every item sits at the trailing edge (macOS 27.2).
-    if (@available(macOS 13.0, *)) t.centeredItemIdentifiers = [NSSet setWithObject:kStyle];
-    else t.centeredItemIdentifier = kStyle;
     return t;
 }
 
-// Three groups, a flexible space between: leading, the sidebar and the workflows; centre, the operating styles and their menu;
-// trailing, space weather and the watch list's bell, Find, the list and the selected panel, then More.
+// Two groups, a flexible space between: leading, the sidebar and the workflows; trailing, space weather and the watch list's bell,
+// Find, the list and the selected panel, then More. Nothing in it is about operating: the styles are the Operating view's.
 // The World Map view's have the view switcher before them; as it first loads, before it has any item, they are its own window's now.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
@@ -226,7 +212,7 @@ using namespace map;
         [ids addObject:ADIFViewSwitcherItem];
         if (!toolbar.items.count) return [ids arrayByAddingObjectsFromArray:[self arrangementOf:_own]];
     }
-    for (Group g : {Group::leading, Group::centre, Group::trailing}) {
+    for (Group g : {Group::leading, Group::trailing}) {
         if (g != Group::leading) [ids addObject:NSToolbarFlexibleSpaceItemIdentifier];
         for (const Item &i : kItems)
             if (i.group == g) [ids addObject:i.ident];
@@ -372,9 +358,8 @@ using namespace map;
 
 #pragma mark - The menu forms
 
-// An item's form, in the overflow menu and in the row's More: a pane's button its Show or Hide; the workflows and the styles a
-// submenu each, the Map's commands' (MapCommands.mm), the one in force ticked; space weather and the bell, what a click on them
-// shows.
+// An item's form, in the overflow menu and in the row's More: a pane's button its Show or Hide; the workflows a submenu, the Map's
+// commands' (MapCommands.mm), the one in force ticked; space weather and the bell, what a click on them shows.
 - (NSMenuItem *)formOf:(NSString *)ident {
     const Item *spec = tableEntry(ident);
     NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(spec->label) action:@selector(formChosen:) keyEquivalent:@""];
@@ -385,14 +370,6 @@ using namespace map;
         form.action = nil;
         form.submenu = [[NSMenu alloc] initWithTitle:form.title];
         fillWorkflows(form.submenu);
-    } else if ([ident isEqualToString:kStyle]) {
-        form.action = nil;
-        form.submenu = [[NSMenu alloc] initWithTitle:form.title];
-        fillStyles(form.submenu);
-        [form.submenu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *options = [form.submenu addItemWithTitle:T(@"Operating style options") action:@selector(formChosen:) keyEquivalent:@""];
-        options.target = self;
-        options.representedObject = @"map.operatingstyle.menu";
     }
     return form;
 }
@@ -403,7 +380,6 @@ using namespace map;
     if (pane >= 0) return showPane(pane, mw.paneToggle[pane].state != NSControlStateValueOn);
     if ([ident isEqualToString:kSolar]) return showSolarPopover();
     if ([ident isEqualToString:kBell]) return popUpHere(mw.bellMenu);
-    if ([ident isEqualToString:@"map.operatingstyle.menu"]) return popUpHere(mw.operatingStyleMenu.menu);
     if ([ident isEqualToString:kFind]) return beginFind();
 }
 
@@ -476,7 +452,7 @@ using namespace map;
             form.tag = 7;
             [menu addItem:form];
         }
-        if ([i.ident isEqualToString:kStyle] && [out containsObject:filtersButton]) {  // Filters (n), after the styles as in the row
+        if ([i.ident isEqualToString:kWorkflow] && [out containsObject:filtersButton]) {  // Filters (n), after the workflows as in the row
             NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:filtersButton.title action:nil keyEquivalent:@""];
             form.identifier = @"map.frame.filters.form";
             ADIFBlockMenuItem(form, ^{ showFilters(); });
@@ -490,14 +466,16 @@ using namespace map;
 
 #pragma mark - The root view
 
-/// The Map's root view: tells the toolbar when it has moved, into its own window or a frame of the one window.
+/// The Map's root view: tells the toolbar and the set-up when it has moved, into its own window or a frame of the one window.
 @interface ADIFMapRootView : NSView
 @end
 
 @implementation ADIFMapRootView
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
-    if (self.window) map::placeToolbar();
+    if (!self.window) return;
+    map::placeToolbar();
+    map::followView();  // the World Map view's set-up, or the Operating view's (Setups.mm)
 }
 @end
 
@@ -613,19 +591,19 @@ void capRowSoon() {
     dispatch_async(dispatch_get_main_queue(), ^{ capRow(); });
 }
 
-// The row's views taken out, each shown: NSStackView hides a view the row let go of (fitRow), and out of the row it would stay
-// hidden, a blank item in the window's toolbar.
+// The row's views taken out, each shown: NSStackView hides a view the row let go of (fitRow), or that it detached itself for want of
+// room, and out of the row it would stay hidden, a blank item in the window's toolbar. No control of the row is hidden otherwise.
 void takeOutViews(NSStackView *bar) {
+    NSArray<NSView *> *detached = bar.detachedViews;
     for (NSView *v in bar.views.copy) {
-        bool letGo = [bar visibilityPriorityForView:v] == NSStackViewVisibilityPriorityNotVisible;
+        bool letGo = [bar visibilityPriorityForView:v] == NSStackViewVisibilityPriorityNotVisible || [detached containsObject:v];
         [bar removeView:v];
         if (letGo) v.hidden = NO;
     }
 }
 
 // The frame's row: the toolbar's items in the toolbar's order (the person's arrangement, or the default). Up to the first flexible
-// space at the leading edge; the styles in the middle, with what sits between the flexible spaces either side of them; after that,
-// the trailing edge; a space a wider gap. Filters (n) after the styles (in the middle without them); the row's More where the
+// space at the leading edge, after it the trailing edge; Filters (n) in the middle; a space a wider gap. The row's More where the
 // toolbar has More, else last (it holds what the row has no room for, so it is always there).
 void fillRow() {
     NSStackView *bar = toolbar.bar;
@@ -641,12 +619,10 @@ void fillRow() {
         last = v;
     };
     NSArray<NSString *> *ids = [toolbar.own.items valueForKey:@"itemIdentifier"];
-    NSUInteger styles = [ids indexOfObject:kStyle];
     NSStackViewGravity g = NSStackViewGravityLeading;
-    for (NSUInteger k = 0; k < ids.count; ++k) {
-        NSString *ident = ids[k];
+    for (NSString *ident in ids) {
         if ([ident isEqualToString:NSToolbarFlexibleSpaceItemIdentifier]) {
-            g = styles != NSNotFound && k < styles ? NSStackViewGravityCenter : NSStackViewGravityTrailing;
+            g = NSStackViewGravityTrailing;
             continue;
         }
         if ([ident isEqualToString:NSToolbarSpaceItemIdentifier]) {
@@ -655,13 +631,10 @@ void fillRow() {
         }
         const Item *spec = tableEntry(ident);
         if (!spec) continue;
-        if (k == styles) g = NSStackViewGravityCenter;  // centred, as the toolbar holds them
         if ([ident isEqualToString:kFind] && findAway) continue;  // in Find's popover: back when it closes
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
-        if (k == styles)  // then Filters (n): the filter bar in a popover, the row one row
-            add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
     }
-    if (styles == NSNotFound) add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));
+    add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));  // the filter bar in a popover
     if (![ids containsObject:kMore]) add(toolbar.barMore, NSStackViewGravityTrailing, rowPriority(NSToolbarItemVisibilityPriorityUser));
 }
 
@@ -801,7 +774,7 @@ NSView *makeFrameBar(NSView *root) {
     filtersButton.imagePosition = NSImageLeading;
     filtersButton.bezelStyle = NSBezelStyleToolbar;
     filtersButton.identifier = @"map.frame.filters";
-    filtersButton.toolTip = T(@"The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear");
+    filtersButton.toolTip = T(@"The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear");
     ADIFOnAction(filtersButton, ^{ showFilters(); });
     // Where a popover shows when its control is in the overflow menu or More: the top trailing corner of the Map's content.
     anchorView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
@@ -829,7 +802,8 @@ NSView *filterSlot(NSView *filters) {
 void showFilterCount(size_t on, NSString *which) {
     if (!filtersButton) return;
     filtersButton.title = on ? TF(@"Filters ({n})", @{@"n" : @(on)}) : T(@"Filters");
-    filtersButton.toolTip = on ? which : T(@"The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear");
+    filtersButton.toolTip =
+        on ? which : T(@"The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear");
 }
 
 void placeToolbar() {

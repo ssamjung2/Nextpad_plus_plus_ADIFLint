@@ -1012,7 +1012,7 @@ void selected(const ADIFMapHit &h) {
 static void fillAwards() {
     if (!mw.awardsHost) return;
     for (NSView *v in [mw.awardsHost.subviews copy]) [v removeFromSuperview];
-    mw.awardsSection.hidden = live() || mw.data.qsos.empty();
+    mw.awardsSection.hidden = onAir() || mw.data.qsos.empty();
     if (mw.awardsSection.hidden) return;
     const int kCardLotw = 1 | 2, kAny = 1 | 2 | 4;
     auto byAccepted = [](const adif::MapQso &q, int accept) {
@@ -1163,7 +1163,7 @@ void showSituation() {
         b.identifier = [NSString stringWithFormat:@"map.stat.%ld", (long)stats.numberOfRows - 1];
         b.toolTip = view >= 0 ? T(@"Show this layer in History") : mw.situation.stringValue;
         if (view >= 0) ADIFOnAction(b, ^{
-            if (live()) switchWorkflow(0);
+            if (onAir()) switchWorkflow(0);
             chooseQuickView(view);
         });
         else b.enabled = NO;
@@ -1220,7 +1220,7 @@ void showSituation() {
         if (spots[k].rank > 0) wanted.push_back(k);
     std::stable_sort(wanted.begin(), wanted.end(), [&](size_t a, size_t b) { return spots[a].rank < spots[b].rank; });
     if (!mw.view.look[kLayerSpots].show)
-        mw.wantedLabel.stringValue = !live() ? T(@"Spots: Live shows who is on the air now, and which of them you need.")
+        mw.wantedLabel.stringValue = !onAir() ? T(@"Spots: On the Air shows the stations spotted now, and which of them you need.")
                                                      : T(@"Spots: tick the Spots layer's Show for who is on the air, and which you need.");
     else if (wanted.empty())
         mw.wantedLabel.stringValue = TP(@"Wanted now: none of the {n} station spotted.",
@@ -1270,7 +1270,7 @@ void showSituation() {
     }
     // The busiest bands (stations spotted on each), and the sun where you are.
     std::string air;
-    if (mw.view.look[kLayerSpots].show && !spots.empty() && !live()) {  // Live has Band conditions
+    if (mw.view.look[kLayerSpots].show && !spots.empty() && !onAir()) {  // On the Air has Band conditions
         std::map<std::string, std::set<std::string>> byBand;
         for (const ADIFMapSpot &ms : spots)
             if (!ms.spot.band.empty()) byBand[ms.spot.band].insert(ms.spot.activator);
@@ -1449,7 +1449,7 @@ NSView *makeSelectedPanel() {
     closeChosen.bordered = NO;
     closeChosen.accessibilityLabel = T(@"Hide the selected panel");
     closeChosen.identifier = @"map.selected.close";
-    // Live's newest spots, and View all spots.
+    // On the Air's newest spots, and View all spots.
     NSButton *allSpots = smallButton(@"View all spots →", @"The list's Spots: every station spotted in view", ^{
         mw.listKind.selectedSegment = kListSpots;
         settings::mapListKind.set(kListSpots);
@@ -1472,7 +1472,7 @@ NSView *makeSelectedPanel() {
     recentSection.open = !settings::mapRecentClosed.get();
     recentSection.onToggle = ^(BOOL open) { settings::mapRecentClosed.set(!open); };
     mw.recentSection = recentSection;
-    // Live's Band conditions, a group in Situation (remembered).
+    // On the Air's Band conditions, a group in Situation (remembered).
     mw.bandLine = [NSTextField wrappingLabelWithString:@""];
     mw.bandLine.font = theme::small();
     mw.bandLine.identifier = @"map.bands.line";

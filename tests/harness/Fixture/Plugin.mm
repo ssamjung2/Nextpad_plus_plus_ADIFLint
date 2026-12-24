@@ -204,7 +204,7 @@ bool setUp(void (*seedIni)()) {
                                  "Compare and Merge Logs...", "Log Summary...", "Activation Tracker...", "Worked Before...", "Map & Explorer...",
                                  "Import...", "Export...", "Uploads & Confirmations...", "Enrich Log...", "Sync Activity...",
                                  "Record Panel", "Reformat: One Record per Line",
-                                 "Live Map...", "Start Contest...", "Awards...", "Open Log...", "Save Log As...",
+                                 "On the Air Map...", "Start Contest...", "Awards...", "Open Log...", "Save Log As...",
                                  "World Map", "Operating", "Logbook", "Activation",
                                  "Reformat: One Field per Line", "Check ADI Files While Typing", "Offline Mode", "Settings...", "About ADIF Lint..."})
             CHECK(byName.count(name), "menu item %s", name);

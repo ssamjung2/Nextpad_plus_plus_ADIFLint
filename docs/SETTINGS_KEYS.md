@@ -83,11 +83,15 @@ The columns:
 | `mapSidebar` | view state | flag | off |  | Operating view |  |  |  |  | moved |
 | `mapList` | view state | flag | off |  | Operating view |  |  |  |  | moved |
 | `mapSelected` | view state | flag | off |  | Operating view |  |  |  |  | moved |
-| `mapWorkflow` | view state | number | 0 | 0...3 | Interactive Map |  | map | style |  |  |
+| `mapWorkflow` | view state | number | 0 | 0...1 | Interactive Map |  | map | style |  |  |
 | `mapQuickView` | view state | number | 0 | -1...99 | Interactive Map |  | map | workflow, style |  |  |
 | `mapUserViews` | view state | JSON |  |  | Interactive Map |  | map |  |  |  |
 | `mapWf…` (a workflow's number and a key) | view state | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapWf…Saved` (a workflow's number) | internal | flag | off |  | Interactive Map |  | map |  |  |  |
+| `mapSetup…` (a set-up and a key, or OperatingWf, a workflow's number and a key) | view state | text |  |  | Interactive Map |  | map |  |  |  |
+| `mapSetup…Saved` (a set-up, or OperatingWf and a workflow's number) | internal | flag | off |  | Interactive Map |  | map |  |  |  |
+| `mapSetupInForce` | internal | number | 0 | 0...1 | Interactive Map |  | map |  |  |  |
+| `mapSetupStyle` | internal | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapOperatingStyle` | setting | choice |  | \|social\|chasing\|contest\|portable | Interactive Map |  | map |  |  |  |
 | `mapStyle…` (a style (Social), then a key, Saved, Mine, or Mine and a key) | setting | record |  |  | Interactive Map |  | map |  |  |  |
 | `mapContacts` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
@@ -141,7 +145,7 @@ The columns:
 | `mapShowItu` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapItuZones` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapItuLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapShowPota` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
+| `mapShowPota` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
 | `mapPota` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapPotaLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapParks` | view state | flag | on |  | Interactive Map |  |  |  |  | moved |
@@ -177,8 +181,8 @@ The columns:
 | `mapSpotsHidden` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnly` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnlyCall` | view state | text |  |  | Interactive Map |  | map |  |  |  |
-| `mapSpotsProgram` | view state | choice |  | \|-\|POTA\|a program | Interactive Map |  | map | workflow |  |  |
-| `mapSpotsDxOnly` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
+| `mapSpotsProgram` | view state | choice |  | \|-\|POTA\|a program | Interactive Map |  | map | workflow, style |  |  |
+| `mapSpotsDxOnly` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
 | `mapSpotsStations` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |
 | `mapSpotsSpotters` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |
 | `mapParkPlaces` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating view's checks: Start Logging's layout (Map Focus, the Map in Live), then All-in-One, its Map put back; a long note
+// The Operating view's checks: Start Logging's layout (Map Focus, the Map On the Air), then All-in-One, its Map put back; a long note
 // wrapping; the Log Table's New File and Open File; the layouts (Layout Options' items) and the console's toolbar, each
 // layout at the window's least size with nothing cut off; frames dragged into tabs, their actions and regions, all kept by the
 // layout; Night Mode; Save Layout As; each panel's own view keeping none of the console's least sizes; Start Contest's layout, and
@@ -106,7 +106,7 @@ void startLogging() {
               own, frameWidth, after);
         [qwL setContentSize:was];
     }
-    // Its Map: Live, the last five minutes' spots, plain DX (no POTA), at 2.5×.
+    // Its Map: On the Air, the last five minutes' spots, plain DX (no POTA), at 2.5×.
     pump(0.2);
     if (mapw0) {
         NSView *mc = panelView(mapw0);  // in the console its window has no content
@@ -120,7 +120,7 @@ void startLogging() {
                   ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age")).indexOfSelectedItem == 1 &&
                   ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.pota")).indexOfSelectedItem == 3 &&
                   [zoomText.stringValue isEqualToString:@"2.5×"],
-              "Start Logging's Map: Live, the last 5 minutes, plain DX, at 2.5× (%s)", zoomText.stringValue.UTF8String);
+              "Start Logging's Map: On the Air, the last 5 minutes, plain DX, at 2.5× (%s)", zoomText.stringValue.UTF8String);
         // Back as the tests after expect: the whole world in view (the list shows the stations in view), the
         // last 30 minutes' spots, every program.
         NSButton *world = nil;

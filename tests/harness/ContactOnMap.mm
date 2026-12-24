@@ -474,7 +474,7 @@ void marker() {
                     changed += std::string(" ") + what + " changed it;";
                 if (mapPlace() != before) changed += std::string(" ") + what + " moved the map (" + mapPlace() + ", was " + before + ");";
             };
-            for (NSInteger w : {1, 2, 0}) {
+            for (NSInteger w : {1, 0}) {
                 interactivemap::wfBar.selectedSegment = w;
                 [interactivemap::wfBar sendAction:interactivemap::wfBar.action to:interactivemap::wfBar.target];
                 pump(0.2);
@@ -491,7 +491,7 @@ void marker() {
                 interactivemap::styleMenu(style);
                 check("a style");
             }
-            interactivemap::menuAction((NSPopUpButton *)mapControl(@"map.operatingstyle.menu"), @"No Style");
+            interactivemap::styleMenu(@"No Style");
             pump(0.3);
         }
         CHECK(changed.empty(), "a workflow, a Quick View and a style each leave its layer as it is and the map where it was (%s)",
@@ -699,7 +699,7 @@ void moves() {
             interactivemap::styleMenu(style);
             if (mapPlace() != before) moved += std::string(" ") + style.UTF8String + " (" + mapPlace() + ");";
         }
-        interactivemap::menuAction((NSPopUpButton *)mapControl(@"map.operatingstyle.menu"), @"No Style");
+        interactivemap::styleMenu(@"No Style");
         pump(0.3);
         NSButton *box = interactivemap::mapBox(@"show", @"newqso");
         interactivemap::setBox(box, false);

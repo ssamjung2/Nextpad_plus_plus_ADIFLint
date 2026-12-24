@@ -29,11 +29,12 @@
 
 namespace map {
 
-// Chasing's order (adif_chase.h: every need a spot meets, weighed); in POTA your watch list, the parks you haven't hunted, then the
-// other activators, then the rest. Your own signal (heardMe) last.
+// Chasing's order (adif_chase.h: every need a spot meets, weighed); in the parks' Quick Views (New POTA parks, POTA activators) your
+// watch list, the parks you haven't hunted, then the other activators, then the rest. Your own signal (heardMe) last.
 int opportunity(const ADIFMapSpot &ms) {
     if (ms.spot.heardMe) return 99;
-    if (workflow() == 3) return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapview::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
+    if (onAir() && (mw.spotLens == 5 || mw.spotLens == 6))
+        return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapview::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
     return ms.rank ? (int)ms.rank - 100000 : 0;
 }
 
@@ -152,9 +153,9 @@ std::vector<opportunities::ChaseLine> chaseLinesFor(const std::string &call, con
                            0, "arrow.forward.circle", true});
     }
     if (ranked.empty())
-        out.push_back({mw.view && live() && mw.view.look[kLayerSpots].show
+        out.push_back({mw.view && onAir() && mw.view.look[kLayerSpots].show
                            ? tr("No opportunities among the spots now: none brings anything new to your log")
-                           : tr("No opportunities: Live shows the spots, with the Spots layer on"),
+                           : tr("No opportunities: On the Air shows the spots, with the Spots layer on"),
                        0, "binoculars", false});
     return out;
 }

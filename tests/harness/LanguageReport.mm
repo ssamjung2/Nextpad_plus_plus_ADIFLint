@@ -232,7 +232,7 @@ void report() {
                 if (w.visible && dir) snapshot(w, ("lang-" + std::to_string(i)).c_str());
     }
     // Operating Aids with lines to show, in each text size and layout, in a window of its own at the size it first opens at: Social
-    // chosen on the Map in the console (Start Logging puts it there), a call typed in New QSO, each choice of the aids' menu found by
+    // chosen in the Operating view's toolbar (Start Logging shows it), a call typed in New QSO, each choice of the aids' menu found by
     // its words in the language's table (as the plugin reads it; English with none), and the aids visited at each, as a window is;
     // then no style again, as the panel table's titles find it.
     {

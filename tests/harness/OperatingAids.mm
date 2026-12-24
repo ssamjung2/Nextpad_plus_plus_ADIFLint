@@ -544,7 +544,7 @@ void aids() {
     H.modified = false;
     styleMenu(@"chasing");
     {  // Chasing: the spots ranked as opportunities, each explained; Next in the aids, the Map's button and keys; on after a QSO
-        wfBar.selectedSegment = 1;  // Live, all spots: several opportunities to step through (DX Chase keeps one here)
+        wfBar.selectedSegment = 1;  // On the Air, all spots: several opportunities to step through
         [wfBar sendAction:wfBar.action to:wfBar.target];
         pump(0.3);
         NSButton *liveSpots = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.spots");
@@ -554,8 +554,13 @@ void aids() {
             [liveSpots sendAction:liveSpots.action to:liveSpots.target];
             pump(0.6);
         }
-        if (NSTableView *quickViews = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views"))
-            [quickViews selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        // Every spot (Clear) of the last 30 minutes: Chasing keeps the plain DX spots outside your entity that are needed on their
+        // band, here 1A0KM alone, and Start Logging left the last 5 minutes.
+        [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
+        if (NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age")) {
+            [age selectItemWithTitle:@"Last 30 minutes"];
+            [age sendAction:age.action to:age.target];
+        }
         pump(0.5);
         auto chosenCall = [&]() -> std::string {  // the spot chosen on the map, as the selected panel names it
             NSTextField *t = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title");

@@ -121,7 +121,7 @@ void sections() {
 #pragma mark - The Panels menu
 
 void panelsMenu() {
-    // Views: the one window's; Logging & Operating: the ways of logging, then one QSO; Map & Spots: the Map, Live, the spots.
+    // Views: the one window's; Logging & Operating: the ways of logging, then one QSO; Map & Spots: the Map, On the Air, the spots.
     auto between = [&](NSString *title, NSString *section, NSString *next) {
         NSInteger at = [pluginMenu indexOfItemWithTitle:title];
         return at > menuIndexWithIdentifier(section) && at < menuIndexWithIdentifier(next);
@@ -134,8 +134,8 @@ void panelsMenu() {
           "Views, first in the menu: World Map, Operating, Logbook and Activation, in the switcher's order");
     CHECK(between(@"Start Logging", operating, map) && between(@"Start Activation...", operating, map) &&
               between(@"Start Contest...", operating, map) && between(@"Map & Explorer...", map, validate) &&
-              between(@"Live Map...", map, validate) && between(@"Spots & Hunting...", map, validate),
-          "Logging & Operating starts each way of logging; Map & Spots opens the Map, Live and the spots");
+              between(@"On the Air Map...", map, validate) && between(@"Spots & Hunting...", map, validate),
+          "Logging & Operating starts each way of logging; Map & Spots opens the Map, On the Air and the spots");
     // New QSO isn't listed (Start Logging and the toolbar open it): hidden, kept for the toolbar and shortcuts.
     NSMenuItem *newQsoItem = [pluginMenu itemWithTitle:@"New QSO..."];
     CHECK(newQsoItem && newQsoItem.hidden, "New QSO is not in the menu (hidden: %d)", newQsoItem ? (int)newQsoItem.hidden : -1);

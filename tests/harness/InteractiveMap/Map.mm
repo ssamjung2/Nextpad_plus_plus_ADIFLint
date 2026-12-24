@@ -239,7 +239,7 @@ void opening() {
     if (mapw) {
         [mapw.contentView layoutSubtreeIfNeeded];
         NSSegmentedControl *workflowSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
-        CHECK(!shown(@"map.filter.age") && !shown(@"map.filter.dxccneed"), "History at first: no Live menus in the toolbar");
+        CHECK(!shown(@"map.filter.age") && !shown(@"map.filter.dxccneed"), "History at first: no On the Air menus in the toolbar");
         CHECK(workflowSwitch.selectedSegment == 0 && shown(@"map.sidebar") && shown(@"map.list") && shown(@"map.selected") &&
                   !shown(@"map.group.spots") && overlaps(mapw.contentView) == 0,
               "Map does not overlap (%d); History at first (%ld), with the sidebar (%d; no Spots section: %d), the list (%d) and the selected panel (%d)",
@@ -326,7 +326,7 @@ void opening() {
                 if (NSView *found = gripIn(sub)) return found;
             return nil;
         };
-        NSString *awards = card(@"awards").hidden ? @"(awards)" : @"awards";  // not showing without a log, or in Live
+        NSString *awards = card(@"awards").hidden ? @"(awards)" : @"awards";  // not showing without a log, or On the Air
         NSString *sideFirst = @"views,(spots),layers,map", *panelFirst = [NSString stringWithFormat:@"selected,situation,%@", awards];
 
         CHECK(side && panel && [NSStringFromClass(side.class) isEqualToString:@"ADIFCardColumn"] &&
@@ -369,7 +369,7 @@ void opening() {
         {  // A card that isn't showing (Spots, in History) goes with the one above it, and is in its place when it shows.
             bool down = choose(@"views", @"Move Down");
             NSString *now = order(side), *keep = saved(@"mapSidebarOrder");
-            card(@"spots").hidden = NO;  // as Live shows it
+            card(@"spots").hidden = NO;  // as On the Air shows it
             bool under = stacked(side) && fabs(NSMinY(inWindow(@"map.group.views")) - NSMaxY(inWindow(@"map.group.spots")) - 8) < 1.5;
             NSString *showing = order(side);
             card(@"spots").hidden = YES;

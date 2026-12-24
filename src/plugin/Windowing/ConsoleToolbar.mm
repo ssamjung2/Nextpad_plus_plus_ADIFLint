@@ -8,6 +8,7 @@
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Observe.h"
+#import "Windowing/Console.h"
 #import "Windowing/Panels.h"
 #import "Windowing/ViewSwitcher.h"
 #include "adif_layout.h"
@@ -21,6 +22,7 @@ namespace {
 NSToolbarIdentifier const kToolbar = @"console.toolbar";
 NSToolbarItemIdentifier const kLayout = @"console.toolbar.layout";
 NSToolbarItemIdentifier const kPanels = @"console.toolbar.panels";
+NSToolbarItemIdentifier const kStyles = @"console.toolbar.styles";
 
 // The panels with a button (the panel table's toolbar flag), in the table's order, the Panels menu's.
 std::vector<const panels::Spec *> buttoned() {
@@ -127,8 +129,9 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
-    // The Operating view's: the switcher and the layout menu leading, the panel buttons in the middle; nothing trailing.
-    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
+    // The Operating view's: the switcher, the layout menu and the operating styles leading, the panel buttons in the middle; nothing
+    // trailing. Four groups, each one kind of choice.
+    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kStyles, NSToolbarFlexibleSpaceItemIdentifier, kPanels ];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
@@ -140,6 +143,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:ADIFViewSwitcherItem]) return [ADIFViewSwitcher newItem];
     if ([identifier isEqualToString:kLayout]) return [self layoutItem];
     if ([identifier isEqualToString:kPanels]) return [self panelButtons];
+    if ([identifier isEqualToString:kStyles]) return console::stylesItem(identifier);  // the Map's (the shell gives it)
     return nil;
 }
 
@@ -232,6 +236,11 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
         button.image = symbolOf(list[i]);
     }
     [self showLayout:_layoutName tip:_layoutTip];
+    if (NSToolbarItem *styles = console::stylesItem(kStyles)) {
+        styles.label = T(@"Operating Style");
+        styles.paletteLabel = styles.label;
+        styles.menuFormRepresentation.title = styles.label;
+    }
 }
 
 @end

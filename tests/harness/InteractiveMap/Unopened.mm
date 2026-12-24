@@ -17,8 +17,10 @@ void seedIni() {  // its checks: the Chasing style saved before the plugin reads
     // it, as Map Display's groups are always open); Operating Aids' layout from before the list, cards and status display (minimal:
     // read as the list, the line kept until another is chosen); the spotters hidden, as mapSpotters (the key versions before 1.4.0
     // stored) said (0): Spotters' choice never made, read from it; and the console's layout as 1.7 and earlier kept it (layoutPreset),
-    // an index past the nine standard layouts they had (a hand-edited file)
-    NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\nlayoutPreset=10\n";
+    // an index past the nine standard layouts they had (a hand-edited file); and the Map's four workflows as 1.10 kept them: POTA in
+    // force (mapWorkflow=3, its values the keys'), DX Chase kept apart (mapWf2…), each to be read once into On the Air
+    NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\nlayoutPreset=10\n"
+                    @"mapWorkflow=3\nmapQuickView=6\nmapShowPota=1\nmapWf2Saved=1\nmapWf2mapQuickView=1\nmapWf2mapGreyLine=1\n";
     [ini writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
@@ -45,6 +47,16 @@ void unopened() {
         return show != nil;
     };
     CHECK(!mapMade(), "Unopened Map: the Interactive Map not made at the start");
+    {  // The four workflows read once into two: POTA in force On the Air on its Quick View (POTA activators); DX Chase and POTA each a
+       // Quick View of your own under On the Air, named for it; nothing of the old workflows left to read again.
+        const std::string views = iniValue("mapUserViews");
+        CHECK(iniValue("mapWorkflow") == "1" && iniValue("mapQuickView") == "6" && iniValue("mapWf2Saved").empty() &&
+                  views.find("\"DX Chase\"") != std::string::npos && views.find("\"POTA\"") != std::string::npos &&
+                  views.find("\"wf\":2") == std::string::npos && views.find("\"wf\":3") == std::string::npos,
+              "Unopened Map: an earlier version's POTA in force and DX Chase kept: On the Air on POTA activators (workflow %s, Quick View "
+              "%s), each a Quick View of your own (%s)",
+              iniValue("mapWorkflow").c_str(), iniValue("mapQuickView").c_str(), views.c_str());
+    }
 
     // The console's layout as 1.7 and earlier kept it, an index past the standard layouts (layoutPreset=10): Layout Options
     // ticks the layout whose panels it ticks: the one the last layout an index named (Map + Log) opens in, Map Focus, not one for the
@@ -111,7 +123,7 @@ void unopened() {
         waitUntil([&] { return rowsSaid().find(std::string("with ") + call.UTF8String) != std::string::npos; });
         pump(0.2);
     };
-    const std::string none = "No opportunities: Live shows the spots, with the Spots layer on";
+    const std::string none = "No opportunities: On the Air shows the spots, with the Spots layer on";
     std::string empty = rowsSaid();
     CHECK(aidsItem && pw && pw.visible && text(@"aids.title") == "Operating Aids" && empty.find(none) != std::string::npos &&
               nextLinks() == 0,

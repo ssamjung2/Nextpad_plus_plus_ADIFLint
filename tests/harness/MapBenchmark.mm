@@ -925,7 +925,7 @@ Result runScenario(const Scenario &s, size_t qsos, int stepsWanted) {
         if (s.gesture == "wheel") return [=] { [(id)mapView scrollWheel:wheelEvent((i / 3) % 2 == 0 ? 1 : -1, mid)]; };
         if (s.gesture == "keys") return [=] { [mapView keyDown:keyEvent(sign > 0 ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey, true)]; };
         // The frames that aren't a gesture's: a key pressed once (a single step, drawn at once: the frame a gesture's end draws, here
-        // for a pan), the spots' tick (their ages and the feeds' changes, as Live's minute does), a setting changed (POTA's labels on
+        // for a pan), the spots' tick (their ages and the feeds' changes, as On the Air's minute does), a setting changed (POTA's labels on
         // and off, as its box in the sidebar does).
         if (s.gesture == "press")
             return [=] {

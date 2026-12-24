@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's Home and Find: the Home view and its menu; a call, grid square, DXCC entity or POTA park found on the map from the
-// toolbar's search field; and the status bar's last confirmations download and the filter bar's DXCC and POTA menus (Live's). Its
-// parts: Home, Find, the last download, Live's menus (interface in MapInternal.h).
+// toolbar's search field; and the status bar's last confirmations download and the filter bar's DXCC and POTA menus (On the Air's). Its
+// parts: Home, Find, the last download, On the Air's menus (interface in MapInternal.h).
 //
 // Settings:  mapHomeView (stored key: never renamed).
-// Network:   in Live, a call typed is looked up in the callbook New QSO uses (QRZ.com or HamQTH, signed in, not in Offline Mode),
+// Network:   On the Air, a call typed is looked up in the callbook New QSO uses (QRZ.com or HamQTH, signed in, not in Offline Mode),
 //            through Services/Lookup.h's ADIFCallbookClient.
 // See:       docs/USER_GUIDE.md, "Moving around".
 #import "Panels/Map/MapInternal.h"
@@ -204,7 +204,7 @@ static std::vector<ADIFFound> findOnMap(const std::string &typed) {
                            [mw.view selectHit:h];
                        }});
     }
-    if (live() && callLike(q)) {
+    if (onAir() && callLike(q)) {
         std::string call = q;
         out.push_back({trf("Locate {call} on the map", {{"call", call}}), @"mappin.and.ellipse", ^{ locateCall(call); }});
     }
@@ -290,7 +290,7 @@ void fillFindMenu(NSMenu *menu) {
 void findTyped() {
     [mw.view clearFound];
     std::string q = findQuery(ADIFStd(mw.findField.stringValue));
-    if (live() && callLike(q)) return locateCall(q);  // Live: a call goes to its place, not a menu
+    if (onAir() && callLike(q)) return locateCall(q);  // On the Air: a call goes to its place, not a menu
     std::vector<ADIFFound> found = findOnMap(ADIFStd(mw.findField.stringValue));
     if (found.empty()) {
         if (mw.findField.stringValue.length) setStatus(trf("Nothing on the map matches “{text}”.", {{"text", ADIFStd(mw.findField.stringValue)}}));
@@ -323,15 +323,7 @@ void fillDxccPotaBars() {
         if (kDxccLens[i] == mw.spotLens) at = i;
     [mw.dxccBar selectItemAtIndex:at];
     std::string program = settings::mapSpotsProgram.get();
-    bool pota = workflow() == 3;  // POTA: its activators, all of them or the parks not worked; never the others' spots
-    if (pota) program = "POTA";
     [mw.potaBar selectItemAtIndex:program == "-" ? 3 : program == "POTA" ? (mw.spotLens == 5 ? 2 : 1) : 0];
-    mw.potaBar.menu.autoenablesItems = NO;
-    for (NSInteger i : {0, 3})
-        if (NSMenuItem *item = [mw.potaBar itemAtIndex:i]) {
-            item.enabled = !pota;
-            item.toolTip = pota ? T(@"POTA shows POTA's activators only: Live has every program's spots") : nil;
-        }
     for (NSPopUpButton *p in @[ mw.dxccBar, mw.potaBar ]) [p invalidateIntrinsicContentSize];  // "DXCC: New band" is wider than "New band"
     for (NSView *v = mw.dxccBar.superview; v; v = v.superview)
         if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;

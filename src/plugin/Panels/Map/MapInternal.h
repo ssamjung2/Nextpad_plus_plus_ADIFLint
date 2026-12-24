@@ -132,9 +132,9 @@ struct MapWindowState {
     ADIFMapHit chosenHit;          ///< what was clicked last (the Selected card shows it when the pointer is on nothing)
     NSSplitView *bodySplit = nil, *middleSplit = nil;  ///< sidebar | map and list | selected; the map over the list (their controllers')
     bool splitsRestored = false;  ///< the dividers put where they were left (once, at the first show): their moves are kept from then on
-    // The workflows (History: the log; Live: the spots), the sidebar with its Quick Views and
+    // The workflows (History: the log; On the Air: the spots), the sidebar with its Quick Views and
     // sections, the selected panel, the zoom buttons on the map, and the footer.
-    NSSegmentedControl *workflow = nil;  ///< the toolbar's workflows: History, Live, DX Chase, POTA
+    NSSegmentedControl *workflow = nil;  ///< the toolbar's workflows: History, On the Air
     NSSegmentedControl *operatingStyleBar = nil;  ///< the toolbar's styles: Social, Chasing, Contest, Portable (operatingStyle)
     NSPopUpButton *operatingStyleMenu = nil;      ///< beside them: No Style, Reset, Save, Info..., Arrange Panels
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;  ///< the panes; the floating controls; Spots' card
@@ -153,10 +153,10 @@ struct MapWindowState {
     NSPopover *saveViewPopover = nil;  ///< Save View...: its name
     NSTextField *saveViewName = nil;   ///< the name typed there
     NSTextField *hover = nil, *summaryLabel = nil;  ///< the status bar's: what is under the pointer; the log and its QSOs
-    NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; in Live a dot of the feeds' health, clicked their state
+    NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; On the Air a dot of the feeds' health, clicked their state
     NSPopUpButton *continentPopup = nil;  ///< the toolbar's continent (one of More Filters' continents)
-    NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< Live's: how new the spots, from which source (as Sources and Filters)
-    NSPopUpButton *dxccBar = nil, *potaBar = nil;          ///< Live's: which DXCC needs (the Quick View), which program
+    NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< On the Air's: how new the spots, from which source (as Sources and Filters)
+    NSPopUpButton *dxccBar = nil, *potaBar = nil;          ///< On the Air's: which DXCC needs (the Quick View), which program
     NSButton *synced = nil;  ///< the status bar's last confirmations download; a click opens Uploads & Confirmations
     NSStackView *chips = nil;             ///< the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;         ///< the selected panel's Center
@@ -173,9 +173,9 @@ struct MapWindowState {
     NSGridView *chosenFacts = nil;   ///< its facts, a label and a value a row
     NSButton *viewQso = nil;         ///< the one QSO chosen, in the log
     NSView *actions = nil;           ///< Center, View QSO, Watch: laid out again as they show and hide
-    NSView *recentHost = nil;        ///< Live's newest spots, a row each (made afresh)
+    NSView *recentHost = nil;        ///< On the Air's newest spots, a row each (made afresh)
     NSView *recentSection = nil;     ///< their caption and View all spots
-    NSView *bandHost = nil, *bandSection = nil;  ///< Band conditions (Live): a table a band (made afresh), its line, its caption
+    NSView *bandHost = nil, *bandSection = nil;  ///< Band conditions (On the Air): a table a band (made afresh), its line, its caption
     NSTextField *bandCaption = nil;               ///< its heading, which says it shows every band while the band filter is on
     NSView *awardsHost = nil, *awardsSection = nil;  ///< Awards (History): a row an award, made afresh
     NSTextField *bandLine = nil;    ///< Band conditions' line for the band in focus
@@ -186,8 +186,8 @@ struct MapWindowState {
     NSView *bandBody = nil;  ///< Band conditions' body, opened by a reason's arrow
     int markedDxcc = 0;      ///< the entity a reason's arrow marked in the list's DXCC (what is chosen on the map stays)
     ADIFMapHit markedFor;    ///< while this stays chosen
-    int spotLens = 0;          ///< Live's Quick View: which of the spots show
-    size_t lensCounts[9] = {};  ///< how many stations each of Live's views has (kLiveViews)
+    int spotLens = 0;          ///< On the Air's Quick View: which of the spots show
+    size_t lensCounts[9] = {};  ///< how many stations each of On the Air's views has (kOnAirViews)
     bool applyingView = false;  ///< a Quick View is setting the layers: not a change of the user's own
     bool viewSetConfirmed = false;  ///< Needs confirmation set the Confirmed menu to Not confirmed (undone to All QSOs)
     // The watch list: the selected panel's Watch, its editor (the Spots section), and the header's
@@ -272,32 +272,35 @@ bool makeFirstResponder(NSResponder *responder);
 /// Said by VoiceOver at high priority, posted with the window its content is in (its own window, or the console's).
 void announce(NSString *said);
 
-/// A sidebar card's control asked for (its popover): the sidebar shown and the card open; Spots' card is Live's.
+/// A sidebar card's control asked for (its popover): the sidebar shown and the card open; Spots' card is On the Air's.
 void revealSection(NSString *name);
 /// The operating styles' segments (the one chosen selected, a dot after its name once its settings were changed) and their menu:
-/// No Style, Reset, Save, Info..., Arrange Panels.
+/// No Style, Reset, Save, Info....
 void fillOperatingStyleBar();
-/// Live's Band conditions, from the spots on every band (as the Spots filters keep them): a row a band, and a line for the band in
+/// Reset, Save and Info... after a separator, as the style in force has them: the styles' menu's, and the menu bar's Operating
+/// Style's after its styles. Reset and Save act on the Operating view's set-up in force only (dimmed, said why, otherwise).
+void addStyleActions(NSMenu *menu);
+/// On the Air's Band conditions, from the spots on every band (as the Spots filters keep them): a row a band, and a line for the band in
 /// focus (the band filter's, else the chosen spot's, else the one most heard near you).
 void fillBandConditions();
-/// To the other workflow (0 History, 1 Live, 2 DX Chase, 3 POTA): this one's settings kept, the other's back.
+/// To the other workflow (0 History, 1 On the Air): this one's settings kept for the set-up in force, the other's back.
 void switchWorkflow(int to);
-/// The workflow in force: 0 History, 1 Live, 2 DX Chase, 3 POTA (`mapWorkflow`).
+/// The workflow in force: 0 History, 1 On the Air (`mapWorkflow`).
 int workflow();
-/// Whether the Map shows the spots: Live, DX Chase or POTA.
-bool live();
+/// Whether the Map shows the spots: On the Air.
+bool onAir();
 /// The Quick View chosen; -1 when the layers were changed since (History).
 int quickView();
 /// The workflow's Quick Views, with their counts, the chosen one selected.
 void fillQuickViews();
 /// `text` in the status bar's middle: what is under the pointer (it is its tooltip too).
 void showHover(const std::string &text);
-/// The footer (`map.footer`), made once with the window: what the map shows (`mw.scopeLabel`; in Live the feeds' health, a click
+/// The footer (`map.footer`), made once with the window: what the map shows (`mw.scopeLabel`; On the Air the feeds' health, a click
 /// for Sources and Filters) and what is under the pointer (`mw.hover`, how to use the map at first).
 NSView *makeFooter();
-/// Whether a spotted station belongs in one of Live's views (`lens`, kLiveViews; `watched`: on your watch list).
+/// Whether a spotted station belongs in one of On the Air's views (`lens`, kOnAirViews; `watched`: on your watch list).
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
-/// History's Needs confirmation sets the Confirmed menu to Not confirmed; another view, or Live, sets it to All QSOs, but only
+/// History's Needs confirmation sets the Confirmed menu to Not confirmed; another view, or On the Air, sets it to All QSOs, but only
 /// where Needs confirmation set it (`viewSetConfirmed`).
 void applyViewFilters();
 /// History's Quick View for a layer (its row), -1 when none.
@@ -318,7 +321,7 @@ void showWatchList(NSView *anchor);
 /// The header's bell: how many stations on your watch list are spotted; orange when one came since it was last opened, or when
 /// the feeds have sent nothing for 15 minutes.
 void fillBell();
-/// The bell's menu: the watched stations spotted (each chooses its spot, in Live), whether the feeds have gone quiet, and the watch
+/// The bell's menu: the watched stations spotted (each chooses its spot, On the Air), whether the feeds have gone quiet, and the watch
 /// list's editor.
 void fillBellMenu(NSMenu *menu);
 /// Home's menu: Set Home View to This (`mapHomeView`), and Forget Home View.
@@ -327,7 +330,7 @@ void fillHomeMenu(NSMenu *menu);
 void fillViewsMenu(NSMenu *menu);
 /// The status bar's last download: when confirmations were last downloaded (the latest of the services).
 void fillSynced();
-/// Live's DXCC and POTA menus in the filter bar, as the Quick View and the spots' program are.
+/// On the Air's DXCC and POTA menus in the filter bar, as the Quick View and the spots' program are.
 void fillDxccPotaBars();
 /// A layer's own menu (right-click its name; the menu titled "layer:<ident>"): its boxes; Only This Layer; how strongly worked areas
 /// are shaded.
@@ -344,7 +347,7 @@ NSMenuItem *commandItem(NSString *command, NSString *ident);
 void refreshCommandItems(NSMenu *menu);
 /// The workflows, as the toolbar's control names them; the one in force is ticked when the menu opens.
 void fillWorkflows(NSMenu *menu);
-/// The operating styles, then No style; the one in force is ticked when the menu opens.
+/// The operating styles, then No style, Reset, Save and Info...; the one in force is ticked when the menu opens.
 void fillStyles(NSMenu *menu);
 /// The list's next (`by` 1) or previous (-1) row, the first when none is, chosen on the map as a click on it would; false when the
 /// list is hidden or empty.
@@ -357,22 +360,36 @@ void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now);
 void centerChosen();
 /// The operating style chosen (`mapOperatingStyle`); none when no style is.
 std::optional<adif::styles::OperatingStyle> operatingStyle();
+/// What is chosen on the map, kept across a change that makes its data afresh (a style, a set-up): the thing itself, found again.
+struct ChosenThing {
+    ADIFMapHit hit;
+    std::string key;
+    double lat = 0, lon = 0;
+};
+/// What is chosen on the map now.
+ChosenThing chosenThing();
+/// The same thing chosen again, when the new data still has it.
+void chooseAgain(const ChosenThing &c);
+/// The controls, the look and the menus as the settings say, after a style or a set-up set them; nothing before the Map is made.
+void controlsFollow();
+/// The Operating set-up just came into force: a style chosen while it wasn't is set up now, as choosing it would have.
+void catchUpStyle();
 /// A layer's box changed (`which`: 0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where
 /// Show is Worked.
 void layerChanged(MapLayerId id, int which);
-/// Which spots a Quick View shows (Live): its own, or the one your view was saved with.
+/// Which spots a Quick View shows (On the Air): its own, or the one your view was saved with.
 int lensOfView(int view);
 /// The QSOs of what was chosen, for the list's Selected; shown there when a click on the map chose them (`kind`), unless the list
 /// shows that kind of thing already.
 void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHit::None);
 /// The list switched to `kind` (ListKind), kept (`mapListKind`) and filled.
 void showListKind(int kind);
-/// A Quick View chosen. Live: only those spots. History: the layer's worked areas among all of it, named, the other layers' worked
+/// A Quick View chosen. On the Air: only those spots. History: the layer's worked areas among all of it, named, the other layers' worked
 /// shading off; All QSOs: squares, countries and parks as at first.
 void chooseQuickView(NSInteger row);
 /// The list's DXCC with an entity's row in sight and marked (what is chosen on the map stays); the list shown if hidden.
 void showDxccRow(int dxcc);
-/// Band conditions open and in sight, while Live shows them.
+/// Band conditions open and in sight, while On the Air shows them.
 void revealBands();
 /// A pane (0 the sidebar, 1 the list, 2 the selected panel) shown or hidden by the person or by what the Map follows; it slides
 /// while the Map is on screen and Reduce Motion is off.
@@ -432,7 +449,7 @@ void fillPrograms();
 void otherProgramsChanged();
 /// Your DXCC entity, whose stations Only DX leaves out: the one whose land holds home, else your callsign's; 0 when neither says.
 int homeEntity();
-/// Only DX: your own country's stations left out of the spots (`mapSpotsDxOnly`; on at first in DX Chase).
+/// Only DX: your own country's stations left out of the spots (`mapSpotsDxOnly`; on at first in Chasing).
 bool dxOnly();
 /// The entity Only DX leaves out: yours, while it is on and you haven't named the stations (Show who hears, or Stations spotted:
 /// those show whatever their country); 0 none.
@@ -686,10 +703,36 @@ NSView *makeList();
 /// What each workflow keeps for itself, the keys in the order declared (adif_settings.h, kKeptByWorkflow): a saved view writes its
 /// values in this order.
 std::vector<std::string> workflowKeys();
-/// The filter bar's menus for a workflow (`wf`): History's dates and confirmation, Live's spot age, sources, DXCC and program.
+/// The filter bar's menus for a workflow (`wf`): History's dates and confirmation, On the Air's spot age, sources, DXCC and program.
 void workflowBars(int wf);
-/// The controls as the settings say (after a workflow or a Quick View set them), then the map and the spots again.
+/// The controls as the settings say (after a workflow or a Quick View set them), then the map and the spots again. Nothing before
+/// the Map is made.
 void syncControls();
+/// An earlier version's DX Chase and POTA read into On the Air: the one in force On the Air on its Quick View, and the values of each
+/// a Quick View of yours named for it; your Quick Views saved in them, and a style's values that chose them, On the Air's. Safe at
+/// each start: it leaves nothing to do again.
+void mergeOldWorkflows();
+
+// Setups.mm
+/// The Map's set-ups: the World Map view's, and the Operating view's (the styles').
+enum class Setup { WorldMap, Operating };
+/// The set-up the Map's keys hold now (`mapSetupInForce`).
+Setup setupInForce();
+/// The Operating set-up's value of a key a workflow or a style keeps, in force or kept apart.
+std::string operatingValue(const std::string &key);
+/// A workflow's own value of a key, as the set-up in force keeps it ("" none).
+std::string keptForWorkflow(int wf, const std::string &key);
+/// A workflow's own value of a key kept for the set-up in force.
+void keepForWorkflow(int wf, const std::string &key, const std::string &value);
+/// Whether the set-up in force has kept a workflow's own values.
+bool workflowKept(int wf);
+/// The set-up in force has kept a workflow's own values.
+void markWorkflowKept(int wf);
+/// The Map in a set-up: the one in force kept apart, the other's values back, the controls and the map following.
+void useSetup(Setup to);
+/// The set-up for where the Map is: the World Map view's there, the Operating view's there; in a window of its own, the one in force
+/// (the view's it left).
+void followView();
 
 // QuickViews.mm
 /// One of History's Quick Views: the whole log, or one layer (what you worked on it, among all of it).
@@ -701,20 +744,24 @@ struct HistoryView {
 };
 /// History's Quick Views, in their order.
 extern const HistoryView kHistoryViews[11];
-/// One of Live's Quick Views: which of the spots show, by what they mean for the log.
-struct LiveView {
+/// One of On the Air's Quick Views: which of the spots show, by what they mean for the log.
+struct OnAirView {
     const char *title;  ///< its name (English, for tr)
     NSString *symbol;   ///< its SF Symbol
     const char *tip;    ///< its tooltip (English, for tr)
 };
-/// Live's Quick Views, in their order (a lens each: mw.spotLens).
-extern const LiveView kLiveViews[9];
+/// On the Air's Quick Views, in their order (a lens each: mw.spotLens).
+extern const OnAirView kOnAirViews[9];
 /// How many there are.
-extern const size_t kLiveViewCount;
-/// Live's My watch list view.
+extern const size_t kOnAirViewCount;
+/// On the Air's My watch list view.
 extern const int kWatchView;
 /// Save View...: a popover for a name for the view as it is, beside `anchor`.
 void showSaveView(NSView *anchor);
+/// Your Quick Views as kept (`mapUserViews`): each its name, workflow (wf), lens, values and the filter bar's choices.
+NSArray<NSDictionary *> *userViews();
+/// Your Quick Views kept.
+void saveUserViews(NSArray *views);
 
 // OperatingStyles.mm
 namespace styles = adif::styles;
@@ -723,7 +770,7 @@ namespace styles = adif::styles;
 void chooseOperatingStyle(std::optional<adif::styles::OperatingStyle> to);
 
 // WatchList.mm
-/// A spotted station chosen on the map, in Live (My watch list, when the Quick View hides it).
+/// A spotted station chosen on the map, On the Air (My watch list, when the Quick View hides it).
 void chooseSpot(const std::string &call, const std::string &band);
 
 // Search.mm

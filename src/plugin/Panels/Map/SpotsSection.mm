@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's spots: the stations the feeds spotted, through the Spots layer's filter (the Map's band, mode and places; Sources and
-// Filters' age, sources and program), with Live's counts and status line, its newest spots and Band conditions; Sources and Filters
+// Filters' age, sources and program), with On the Air's counts and status line, its newest spots and Band conditions; Sources and Filters
 // itself (a popover), Use in New QSO, and the layers' boxes. Its parts: the ages and sources, the filter, the spots marked, Band
 // conditions, Use in New QSO, Sources and Filters, the layer boxes (interface in MapInternal.h).
 //
@@ -69,7 +69,6 @@ static adif::SpotFilter spotFilter() {
     std::string program = settings::mapSpotsProgram.get();
     if (program == "-") f.programs = {""};
     else if (!program.empty()) f.programs = {program};
-    if (workflow() == 3) f.programs = {"POTA"};  // POTA is Live for the parks: their activators only, whatever else was chosen
     if (settings::mapSpotsOnly.get()) {  // one station's spots: who heard it
         std::string call = settings::mapSpotsOnlyCall.get();
         f.onlyCall = call.empty() ? settings::stationCall.get() : call;
@@ -97,24 +96,19 @@ void fillSpotsPopover() {
         if (!sp.program.empty()) programs.insert(sp.program);
     std::string chosen = settings::mapSpotsProgram.get();
     if (!chosen.empty() && chosen != "-") programs.insert(chosen);
-    if (workflow() == 3) programs.insert("POTA");
     [mw.spotProgram removeAllItems];
     [mw.spotProgram addItemWithTitle:T(@"All programs")];
     [mw.spotProgram addItemWithTitle:T(@"Plain DX spots")];
     for (const std::string &p : programs) [mw.spotProgram addItemWithTitle:ADIFString(p)];
     if (chosen == "-") [mw.spotProgram selectItemAtIndex:1];
     else if (!chosen.empty()) [mw.spotProgram selectItemWithTitle:ADIFString(chosen)];
-    bool pota = workflow() == 3;
-    if (pota) [mw.spotProgram selectItemWithTitle:@"POTA"];
-    mw.spotProgram.enabled = !pota;  // POTA's own: Live has the others
-    mw.spotProgram.toolTip = pota ? T(@"POTA shows POTA's activators only: Live has every program's spots") : nil;
     int home = homeEntity();
     mw.spotDxOnly.state = dxOnly() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.spotDxOnly.enabled = home != 0;
     mw.spotDxOnly.title = home ? TF(@"Only DX: not {country}", @{@"country" : ADIFString(entityName(home, ""))}) : T(@"Only DX");
     mw.spotDxOnly.toolTip =
         home ? T(@"Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your "
-                 @"callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots")
+                 @"callsign's. Chasing starts with it on; Only spots of shows all of one station's spots")
              : T(@"Your grid or callsign first (Settings, Your Station): Only DX leaves out the stations in your own DXCC entity");
     std::string st = spotfeeds::status();
     if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) st = tr("No spot source is turned on: choose them in Settings (Spot Sources).");
@@ -126,13 +120,13 @@ void fillSpotsPopover() {
     mw.spotStatus.stringValue = ADIFString(st);
 }
 
-// Live's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its spot; View all spots shows the list's
+// On the Air's newest spots, a row each (fainter after 15 minutes), each call a link that chooses its spot; View all spots shows the list's
 // Spots.
 static void fillRecentSpots() {
     if (!mw.recentHost) return;
     for (NSView *v in [mw.recentHost.subviews copy]) [v removeFromSuperview];
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;
-    bool show = live() && mw.view.look[kLayerSpots].show && !spots.empty();
+    bool show = onAir() && mw.view.look[kLayerSpots].show && !spots.empty();
     mw.recentSection.hidden = !show;
     if (!show) return;
     std::vector<size_t> order(spots.size());
@@ -253,7 +247,7 @@ void refreshSpots() {
             marks.push_back(std::move(m));
         }
     }
-    // Live's Quick Views: how many stations each has, and only the chosen one's kept.
+    // On the Air's Quick Views: how many stations each has, and only the chosen one's kept.
     for (size_t &n : mw.lensCounts) n = 0;
     std::vector<std::string> spotBands;  // before the legend hides any: its entries
     mw.watchedSpots.clear();
@@ -298,7 +292,7 @@ void refreshSpots() {
     fillBell();
     long long newest = 0;
     for (const ADIFMapSpot &m : marks) newest = std::max(newest, m.spot.epoch);
-    if (live()) {
+    if (onAir()) {
         // How many stations the feeds have (one a band) when the filters keep fewer.
         size_t spotted = show ? adif::latestPerStation(spotfeeds::spots().spots()).size() : 0;
         std::string live = !show                     ? tr("Spots off")
@@ -369,7 +363,7 @@ void refreshSpots() {
 void fillBandConditions() {
     if (!mw.bandHost) return;
     for (NSView *v in [mw.bandHost.subviews copy]) [v removeFromSuperview];
-    bool show = live() && mw.view.look[kLayerSpots].show;
+    bool show = onAir() && mw.view.look[kLayerSpots].show;
     std::vector<adif::BandActivity> act;
     double hlat = 0, hlon = 0;
     bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &hlat, &hlon);
@@ -605,7 +599,7 @@ void layerChanged(MapLayerId id, int which) {
         setStatus("POTA: download POTA's park list first, in Settings (Reference Data, POTA parks). Until then, the parks you hunted show at the "
                   "QSO's grid.");
     const bool viewed = mapLayer(id).boxes != LayerBoxes::All;  // a Quick View sets it
-    if (viewed && !mw.applyingView && !live() && quickView() != -1) {  // History's layers as you set them: no Quick View
+    if (viewed && !mw.applyingView && !onAir() && quickView() != -1) {  // History's layers as you set them: no Quick View
         settings::mapQuickView.set(-1);
         fillQuickViews();
     }

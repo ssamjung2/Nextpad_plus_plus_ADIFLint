@@ -78,6 +78,11 @@ void setApplyPanesHandler(void (^handler)(void));
 /// The Map's own list hidden while the Log Table or the spots show the same records beside it (map::setListSuppressed), set by the
 /// shell as setApplyPanesHandler is.
 void setListSuppressedHandler(void (^handler)(bool on));
+/// The operating styles' toolbar item (map::stylesItem), set by the shell as setApplyPanesHandler is: the Operating view's toolbar
+/// shows it after the layout menu, in every layout.
+void setStylesItemHandler(NSToolbarItem *(^handler)(NSToolbarItemIdentifier ident));
+/// The styles' item, made by that handler; nil while it is unset.
+NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);
 
 /// A panel's host shown (PanelHost.h): the window adopts its view controller into its frame, its tab in front. True when its view
 /// holds the panel's place, or the Operating view the one it was closed from; false when it isn't open, has no place for it, or the
@@ -93,5 +98,8 @@ bool visible(ADIFPanelHost *host);
 void openInWindow(const char *panel);
 /// The frame showing the panel's host takes the host's title again.
 void retitle(ADIFPanelHost *host);
+/// Whether a panel was opened in a window of its own from the one window (Open in New Window), until that window closes or a view
+/// that holds it brings it back.
+bool apart(const char *panel);
 
 }  // namespace console

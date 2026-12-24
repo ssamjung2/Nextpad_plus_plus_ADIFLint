@@ -1201,7 +1201,6 @@ NSView *makeList() {
             else if (menu == mw.homeMenu) fillHomeMenu(menu);
             else if (menu == mw.findMenu) fillFindMenu(menu);
             else if (menu == mw.viewsMenu) fillViewsMenu(menu);
-            else if (menu == mw.operatingStyleMenu.menu) fillOperatingStyleBar();
             else if ([menu.title hasPrefix:@"layer:"]) fillLayerMenu(menu);
             else fillColumnsMenu(menu, menu == columnsMenu);
         };

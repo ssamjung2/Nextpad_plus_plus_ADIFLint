@@ -1,9 +1,10 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map: the log on a world map, offline (Natural Earth's land, adif_world.h), with Live's spots on it. What the rest
-// of the plugin asks of it: open and close it, its commands, the log changed or logged to, reference data downloaded, and what New
-// QSO and Operating Aids read of its spots and opportunities. Its parts are in Panels/Map (MapInternal.h).
+// The Interactive Map: the log on a world map, offline (Natural Earth's land, adif_world.h), with the spots on it On the Air. What the
+// rest of the plugin asks of it: open and close it, its commands, the operating styles' control, the log changed or logged to,
+// reference data downloaded, and what New QSO and Operating Aids read of its spots and opportunities. Its parts are in Panels/Map
+// (MapInternal.h).
 //
 // Hosting:    its own window, or a frame in the one window, through its host (windowing::makeHost).
 // Threading:  the main thread; the calls that read its spots check it in Debug builds (ADIF_ASSERT_MAIN).
@@ -26,17 +27,25 @@ namespace map {
 /// The panel table's open: the Map made from its parts the first time, then shown, the log read again, the
 /// spots fetched while it shows.
 void cmdMap();
-/// The Map in Live (Live Map..., after the World Map view is chosen): showing who is on the air now (Live, unless DX Chase or POTA,
-/// which are Live already).
-void cmdLiveMap();
+/// The Map On the Air (On the Air Map..., after the World Map view is chosen): showing who is on the air now.
+void cmdOnAirMap();
+/// At the plugin's start, before anything shows: an earlier version's DX Chase and POTA read once into On the Air, and the Map's
+/// set-up following the one window's view from then on (the World Map view's, or the Operating view's: Setups.mm).
+void prepare();
 /// Whether the Map is open: its window, or its frame in the one window (false until it is first made).
 bool mapShown();
 /// The Map closed, while it shows: its window, or its frame in the console.
 void closeMap();
 #ifdef __OBJC__
 /// Its commands added to a menu (MapCommands.mm; the panel table's `commands`): the plugin's menu's (`inFrame` false: what its keys
-/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows.
+/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows (the
+/// operating styles always).
 void addCommands(NSMenu *menu, bool inFrame);
+/// The operating styles' toolbar item, made once (OperatingStyles.mm), for the Operating view's toolbar: a segment each, the one
+/// chosen in its colour, and their menu beside (No Style, Reset, Save, Info…); in the overflow menu, a menu of them.
+NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);
+/// The styles' control in the language now chosen.
+void retitleStyles();
 #endif
 // Chasing (docs/OPERATING_STYLES_PLAN.md): the spots ranked as opportunities (adif_chase.h).
 /// Next Opportunity: the one after the spot chosen (the best when none is; `step` -1 the one before), chosen on the map; false
@@ -55,9 +64,9 @@ std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &
 bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string *grid);
 /// Your station's grid as the Map has it: Your Station's, else the log's most used MY_GRIDSQUARE ("" none).
 std::string stationHome();
-/// Start Logging: the Map, once it is open, as an operating map: Live, all spots of the last five minutes, plain DX (no POTA parks
-/// or activators at them: the toolbar's program menu brings them back), at 2.5× about the Home View you set, else about where the
-/// map is (your station when that can't be told yet).
+/// Start Logging: the Map, once it is open, as an operating map (in the Operating set-up): On the Air, all spots of the last five
+/// minutes, plain DX (no POTA parks or activators at them: the toolbar's program menu brings them back), at 2.5× about the Home View
+/// you set, else about where the map is (your station when that can't be told yet).
 void showForLogging();
 /// The log changed or another became active: read again, while the Map shows.
 void documentChanged();

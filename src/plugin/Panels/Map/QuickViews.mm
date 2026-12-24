@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's Quick Views, the sidebar's first card: a row each, one chosen at a time. History's (the whole log, or one layer: what
-// you worked on it, among all of it), Live's (which of the spots show, by what they mean for the log), then your own (Save
+// you worked on it, among all of it), On the Air's (which of the spots show, by what they mean for the log), then your own (Save
 // View...). Its parts: the rows' table (ADIFQuickViews), the built-in views, your own views, the rows filled, a view chosen
 // (interface in MapInternal.h).
 //
@@ -107,7 +107,7 @@ const HistoryView kHistoryViews[] = {
     {N_("Contacts"), @"mappin.and.ellipse", -2, N_("Each contact at its own place, with a line to it")},
 };
 
-const LiveView kLiveViews[] = {
+const OnAirView kOnAirViews[] = {
     {N_("All spots"), @"antenna.radiowaves.left.and.right", N_("Every station spotted now, as the spots' own filters allow")},
     {N_("Needed on its band"), @"sparkles", N_("Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band")},
     {N_("New DXCC"), @"star.circle", N_("Stations in a DXCC entity you haven't worked")},
@@ -118,9 +118,9 @@ const LiveView kLiveViews[] = {
     {N_("My watch list"), @"star", N_("The calls, references and DXCC entities you watch, when spotted (Watch List… in Spots)")},
     {N_("Worked before"), @"checkmark.circle", N_("Stations whose entity you worked on this band and mode already")},
 };
-const size_t kLiveViewCount = sizeof kLiveViews / sizeof kLiveViews[0];
-static_assert(kLiveViewCount == sizeof mw.lensCounts / sizeof mw.lensCounts[0], "a count for each of Live's views");
-const int kWatchView = 7;  // My watch list's place in kLiveViews
+const size_t kOnAirViewCount = sizeof kOnAirViews / sizeof kOnAirViews[0];
+static_assert(kOnAirViewCount == sizeof mw.lensCounts / sizeof mw.lensCounts[0], "a count for each of On the Air's views");
+const int kWatchView = 7;  // My watch list's place in kOnAirViews
 
 bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched) {
     switch (lens) {
@@ -146,7 +146,7 @@ int historyViewOf(int layer) {
 // QSOs, not to what was chosen before.
 void applyViewFilters() {
     int v = quickView();
-    bool needs = !live() && v >= 0 && (size_t)v < std::size(kHistoryViews) && kHistoryViews[v].layer == -3;
+    bool needs = !onAir() && v >= 0 && (size_t)v < std::size(kHistoryViews) && kHistoryViews[v].layer == -3;
     if (needs && !mw.viewSetConfirmed) {
         [mw.confirmed selectItemAtIndex:2];
         mw.viewSetConfirmed = true;
@@ -158,10 +158,10 @@ void applyViewFilters() {
 
 #pragma mark - Your own views
 
-// Save View... keeps a workflow's layers, colours and filters as they are, and in Live which spots, in mapUserViews (JSON: name, wf,
+// Save View... keeps a workflow's layers, colours and filters as they are, and On the Air which spots, in mapUserViews (JSON: name, wf,
 // lens, values by setting, and the filter bar's band, mode, dates and confirmation).
 
-static NSArray<NSDictionary *> *userViews() {
+NSArray<NSDictionary *> *userViews() {
     NSData *d = [ADIFString(settings::mapUserViews.get()) dataUsingEncoding:NSUTF8StringEncoding];
     id v = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray *out = [NSMutableArray array];
@@ -172,12 +172,12 @@ static NSArray<NSDictionary *> *userViews() {
     return out;
 }
 
-static void saveUserViews(NSArray *views) {
+void saveUserViews(NSArray *views) {
     NSData *d = [NSJSONSerialization dataWithJSONObject:views options:0 error:nil];
     settings::mapUserViews.set(d ? ADIFStd([[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]) : "");
 }
 
-static size_t builtinViews() { return live() ? kLiveViewCount : std::size(kHistoryViews); }
+static size_t builtinViews() { return onAir() ? kOnAirViewCount : std::size(kHistoryViews); }
 
 // This workflow's own views, each with its place in mapUserViews.
 static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
@@ -189,11 +189,11 @@ static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
 }
 
 int lensOfView(int view) {
-    int most = (int)kLiveViewCount - 1;
+    int most = (int)kOnAirViewCount - 1;
     if (view < 0) return 0;
     if (view <= most) return view;
     std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
-    size_t at = (size_t)view - kLiveViewCount;
+    size_t at = (size_t)view - kOnAirViewCount;
     if (at >= mine.size()) return 0;
     id lens = mine[at].second[@"lens"];
     return [lens respondsToSelector:@selector(intValue)] ? std::clamp([lens intValue], 0, most) : 0;
@@ -260,7 +260,7 @@ void showSaveView(NSView *anchor) {
             [mw.saveViewPopover close];
         });
         NSTextField *help = [NSTextField wrappingLabelWithString:T(@"A Quick View of your own, in this workflow: the layers, colours and filters as "
-                                                                   @"they are now, and in Live which spots show.")];
+                                                                   @"they are now, and On the Air which spots show.")];
         help.font = theme::small();
         help.textColor = theme::faint();
         NSStackView *line = [NSStackView stackViewWithViews:@[ mw.saveViewName, save ]];
@@ -295,11 +295,11 @@ void fillViewsMenu(NSMenu *menu) {
         if (at < all.count) [all removeObjectAtIndex:at];
         saveUserViews(all);
         int chosen = quickView();
-        if (chosen == removed) settings::mapQuickView.set(live() ? 0 : -1);
+        if (chosen == removed) settings::mapQuickView.set(onAir() ? 0 : -1);
         else if (chosen > removed) settings::mapQuickView.set(chosen - 1);
-        mw.spotLens = live() ? lensOfView(quickView()) : 0;
+        mw.spotLens = onAir() ? lensOfView(quickView()) : 0;
         fillQuickViews();
-        if (live()) refreshSpots();
+        if (onAir()) refreshSpots();
     });
 }
 
@@ -309,7 +309,7 @@ void fillQuickViews() {
     if (!mw.quickTable) return;
     std::vector<ADIFQuickRow> rows;
     const MapPalette &pal = paletteAt(mw.view.look.palette);
-    if (!live()) {
+    if (!onAir()) {
         for (const HistoryView &v : kHistoryViews) {
             ADIFQuickRow r;
             r.title = tr(v.title), r.symbol = v.symbol;
@@ -338,9 +338,9 @@ void fillQuickViews() {
             rows.push_back(r);
         }
     } else {
-        for (size_t i = 0; i < kLiveViewCount; ++i) {
+        for (size_t i = 0; i < kOnAirViewCount; ++i) {
             ADIFQuickRow r;
-            r.title = tr(kLiveViews[i].title), r.symbol = kLiveViews[i].symbol, r.tip = tr(kLiveViews[i].tip);
+            r.title = tr(kOnAirViews[i].title), r.symbol = kOnAirViews[i].symbol, r.tip = tr(kOnAirViews[i].tip);
             r.count = mw.view.look[kLayerSpots].show ? ADIFCount(mw.lensCounts[i]) : "";
             r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park
                        : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
@@ -351,8 +351,9 @@ void fillQuickViews() {
         ADIFQuickRow r;
         r.title = ADIFStd(v[@"name"]), r.symbol = @"bookmark";
         r.tip = tr("Your own view: the layers, colours and filters as you saved them (right-click to remove it)");
-        if (live() && mw.view.look[kLayerSpots].show) {
-            int lens = [v[@"lens"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"lens"] intValue], 0, (int)kLiveViewCount - 1) : 0;
+        if (onAir() && mw.view.look[kLayerSpots].show) {
+            int lens =
+                [v[@"lens"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"lens"] intValue], 0, (int)kOnAirViewCount - 1) : 0;
             r.count = ADIFCount(mw.lensCounts[lens]);
         }
         rows.push_back(r);
@@ -377,8 +378,8 @@ void chooseQuickView(NSInteger row) {
         if ((size_t)(row - (NSInteger)builtinViews()) < mine.size()) applyUserView(mine[(size_t)(row - (NSInteger)builtinViews())].second);
         return;
     }
-    if (live()) {
-        mw.spotLens = (int)std::min<NSInteger>(row, (NSInteger)kLiveViewCount - 1);
+    if (onAir()) {
+        mw.spotLens = (int)std::min<NSInteger>(row, (NSInteger)kOnAirViewCount - 1);
         refreshSpots();
         return;
     }

@@ -1468,30 +1468,33 @@ void commands() {
     }
     // The menu commands that open a panel (New QSO's, the Log Table's and Spots & Hunting's are Nextpad++'s toolbar buttons too), in its
     // own window or in the one window's view that has it.
-    for (auto [command, id] : {std::pair{"Map & Explorer...", "map"}, std::pair{"Live Map...", "map"}, std::pair{"Log Table...", "logtable"},
-                               std::pair{"Spots & Hunting...", "spots"}, std::pair{"Sync Activity...", "activity"},
-                               std::pair{"New QSO...", "newqso"}}) {
+    for (auto [command, id] : {std::pair{"Map & Explorer...", "map"}, std::pair{"On the Air Map...", "map"},
+                               std::pair{"Log Table...", "logtable"}, std::pair{"Spots & Hunting...", "spots"},
+                               std::pair{"Sync Activity...", "activity"}, std::pair{"New QSO...", "newqso"}}) {
         runItem(command);
         agreeAfter(std::string("the menu command ") + command);
         closeConsole(std::string("the console's close button, after ") + command);
         menuHide(id);
     }
 
-    // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map): each dimmed while the Map doesn't show (HIG Menus).
+    // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map): each dimmed while the Map doesn't show (HIG Menus), but
+    // Operating Style, whose styles set up the Operating view's Map wherever it is.
     {
         NSMenu *menu = mapCommandsMenu();
         [menu.delegate menuNeedsUpdate:menu];
         [menu update];
         std::string on;
         int commands = 0;
+        bool styles = false;
         for (NSMenuItem *mi in menu.itemArray)
             if (mi.identifier) {
                 ++commands;
-                if (mi.enabled) on += std::string(" ") + mi.identifier.UTF8String;
+                if ([mi.identifier isEqualToString:@"map.command.operatingstyle"]) styles = mi.enabled;
+                else if (mi.enabled) on += std::string(" ") + mi.identifier.UTF8String;
             }
-        CHECK(menu && commands >= 20 && on.empty() && !shows("map"),
-              "the menu bar's Interactive Map: each of its %d commands dimmed while the Map doesn't show (%s)", commands,
-              on.empty() ? "none enabled" : on.c_str());
+        CHECK(menu && commands >= 20 && on.empty() && styles && !shows("map"),
+              "the menu bar's Interactive Map: each of its %d commands dimmed while the Map doesn't show (%s), Operating Style not (%d)",
+              commands, on.empty() ? "none enabled" : on.c_str(), styles);
     }
 
     // The Map's More ▸ Panels: each panel's item, Show and Hide (the console closed, each opens in its window; open, in its frame or
@@ -2164,8 +2167,8 @@ void commands() {
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     documentFollowed(since);
 
-    // Each panel as it was found; the Map's panes, its operating style and its workflow too (Live Map and Start Logging
-    // switch it to Live).
+    // Each panel as it was found; the Map's panes, its operating style and its workflow too (On the Air Map... and Start Logging
+    // switch it to On the Air).
     closeConsole("the console's close button");
     for (const auto &[id, was] : found)
         if (shows(id) != was) choose(id, 0);

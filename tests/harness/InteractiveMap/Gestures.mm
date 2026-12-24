@@ -511,7 +511,7 @@ void gestures() {
         NSButton *spotsBox = mapBox(@"show", @"spots"), *spotLabels = mapBox(@"labels", @"spots");
         NSControlStateValue spotsWas = spotsBox.state, labelsWas = spotLabels.state;
         setBox(spotLabels, false);  // their ages follow the clock: a minute could turn between the two pictures compared
-        setBox(spotsBox, true);  // the spots shown, as Live has them: their tick marks the map
+        setBox(spotsBox, true);  // the spots shown, as On the Air has them: their tick marks the map
         settle();
         [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, inside, 1)];
         settle();  // the click made the map first responder (its focus marks it), drawn before the drag, as between a person's events

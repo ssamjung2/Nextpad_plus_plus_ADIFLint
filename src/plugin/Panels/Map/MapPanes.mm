@@ -314,9 +314,9 @@ void setLayerGroupOpen(NSString *name, bool open) {
 
 void switchWorkflow(int to);
 
-// The Spots card is Live's: asking for it switches to Live first.
+// The Spots card is On the Air's: asking for it switches to On the Air first.
 void revealSection(NSString *name) {
-    if ([name isEqualToString:@"spots"] && !live()) switchWorkflow(1);
+    if ([name isEqualToString:@"spots"] && !onAir()) switchWorkflow(1);
     if (sidebarItem.collapsed) setShown(0, true, false);  // at once: its button is wanted where it ends
     ADIFCard *card = mw.sectionCards[name];
     if (!card.open) setSectionOpen(name, true);

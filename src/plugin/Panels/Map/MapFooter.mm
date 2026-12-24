@@ -22,7 +22,7 @@ void showHover(const std::string &text) {
 }
 
 NSView *makeFooter() {
-    // The status bar: what the map shows (History's QSOs and their dates; Live's stations, a dot of the feeds' health, and a
+    // The status bar: what the map shows (History's QSOs and their dates; On the Air's stations, a dot of the feeds' health, and a
     // click for Sources and Filters), then what is under the pointer; at its trailing end the log (the station, the log's name,
     // its QSOs) and when confirmations were last downloaded (a click opens Uploads & Confirmations).
     mw.scopeLabel = [NSTextField labelWithString:@""];
@@ -30,7 +30,7 @@ NSView *makeFooter() {
     mw.scopeLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     mw.scopeLabel.identifier = @"map.scope";
     ADIFOnClick(mw.scopeLabel, ^{
-        if (live()) showSpotsPopover();
+        if (onAir()) showSpotsPopover();
     });
     mw.hover = [NSTextField labelWithString:@""];
     mw.hover.font = theme::small();

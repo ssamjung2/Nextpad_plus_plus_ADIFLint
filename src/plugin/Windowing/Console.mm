@@ -98,9 +98,10 @@ NSString *toolsResetTip() {
     return T(@"Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout.");
 }
 
-// The Map's calls (setApplyPanesHandler, setListSuppressedHandler): the shell's, which may name the Map.
+// The Map's calls (setApplyPanesHandler, setListSuppressedHandler, setStylesItemHandler): the shell's, which may name the Map.
 void (^gApplyPanes)(void);
 void (^gSetListSuppressed)(bool on);
+NSToolbarItem *(^gStylesItem)(NSToolbarItemIdentifier ident);
 
 }  // namespace
 
@@ -146,6 +147,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (void)presetChosen:(NSMenuItem *)sender;
 - (BOOL)shows:(NSString *)panel;
 - (void)setStatus:(NSString *)text;
+- (BOOL)apart:(NSString *)panel;
 @end
 
 // The window in one of its views. The Operating view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
@@ -921,6 +923,10 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (layout::shown([self shownLayout]).empty()) [self closeLayout];
     else [self rebuild];
     openPanel(panel);
+}
+
+- (BOOL)apart:(NSString *)panel {
+    return [_apart containsObject:panel];
 }
 
 // Its own window closed: opened again, it goes to its place.
@@ -1747,6 +1753,12 @@ void setStatus(const std::string &text) {
 void setApplyPanesHandler(void (^handler)(void)) { gApplyPanes = handler; }
 
 void setListSuppressedHandler(void (^handler)(bool on)) { gSetListSuppressed = handler; }
+
+void setStylesItemHandler(NSToolbarItem *(^handler)(NSToolbarItemIdentifier ident)) { gStylesItem = handler; }
+
+NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident) { return gStylesItem ? gStylesItem(ident) : nil; }
+
+bool apart(const char *panel) { return [ADIFConsole.shared apart:@(panel)]; }
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 

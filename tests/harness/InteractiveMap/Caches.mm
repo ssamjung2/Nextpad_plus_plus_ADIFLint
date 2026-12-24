@@ -7,7 +7,8 @@
 // a resize, the backing scale, the projection, the language, Map Detail there and gone), the Map's picture is, byte for byte, the
 // one it draws with nothing kept, as a newly opened Map draws it. Each change shows in the picture, so a cache that missed it would not.
 //
-// Needs:    the styles' checks (stylesFirst: no style chosen); POTA's park list (pota).
+// Needs:    the styles' checks (stylesFirst: no style chosen, the Map in its own window with the Operating view's set-up, which a
+//           style sets up); POTA's park list (pota).
 // Leaves:   the document, the layers, the view, the workflow and the language as they were.
 
 #import "Harness.h"
@@ -124,9 +125,9 @@ void caches() {
     east();
     CHECK([mapSummary() hasPrefix:@"10 grid squares"] && [mapSummary() containsString:@"3 DXCC"],
           "the kept drawing's checks: the Map on their own log (%s)", mapSummary().UTF8String);
-    {  // Live, its own layers (the clock's off: the sun's shading moves between two pictures; put back before History again)
+    {  // On the Air, its own layers (the clock's off: the sun's shading moves between two pictures; put back before History again)
         std::vector<std::pair<NSButton *, NSControlStateValue>> liveWas;
-        follows("the workflow (Live)", [&] {
+        follows("the workflow (On the Air)", [&] {
             segment(@"map.workflow", 1);
             for (NSString *ident in @[ @"map.greyline", @"map.daynight", @"map.labels.spots" ])
                 if (NSButton *b = (NSButton *)viewWithIdentifier(mapw.contentView, ident)) liveWas.emplace_back(b, b.state), setBox(b, false);

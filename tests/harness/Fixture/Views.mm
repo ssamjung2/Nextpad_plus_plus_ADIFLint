@@ -235,6 +235,14 @@ NSToolbar *toolbarOfMap() {
     return [t.identifier isEqualToString:@"map.view.toolbar"] ? t : nil;
 }
 
+NSView *consoleControl(NSString *ident) {
+    NSToolbar *t = windowIdentified(@"console.window").toolbar;
+    if (![t.identifier isEqualToString:@"console.toolbar"]) return nil;
+    for (NSToolbarItem *item in t.items)
+        if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
+    return nil;
+}
+
 NSView *mapControl(NSString *ident) {
     NSWindow *w = windowIdentified(@"map.window");
     NSView *root = w ? panelView(w) : nil;  // the Map's content: its own window's, or its frame's in the console
@@ -245,7 +253,7 @@ NSView *mapControl(NSString *ident) {
             if ([f.identifier isEqualToString:ident]) return f;
         } else if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
     }
-    return nil;
+    return consoleControl(ident);  // the operating styles, the Map's, in the Operating view's toolbar
 }
 
 NSMenuItem *moreItem(NSString *ident) {

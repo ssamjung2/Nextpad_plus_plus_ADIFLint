@@ -57,7 +57,7 @@ enum class State {
 enum Groups : unsigned {
     /// Kept by nothing but itself.
     kKeptByNone = 0,
-    /// Each workflow of the Interactive Map (History, Live, DX Chase, POTA) keeps its own value (mapWf).
+    /// Each workflow of the Interactive Map (History, On the Air) keeps its own value (mapWf), in each of the Map's set-ups (mapSetup).
     kKeptByWorkflow = 1u << 0,
     /// Each operating style (Social, Chasing, Contest, Portable) keeps its own value (mapStyle).
     kKeptByStyle = 1u << 1,
@@ -612,8 +612,9 @@ inline constexpr Flag mapSelected{"mapSelected", kOff, kView, Owner::console, pa
 
 // MARK: - Interactive Map: its workflows, views and lists
 
-/// The workflow: 0 History, 1 Live, 2 DX Chase, 3 POTA.
-inline constexpr Number mapWorkflow{"mapWorkflow", 0, {0, 3}, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+/// The workflow: 0 History, 1 On the Air (an earlier version's 2 DX Chase and 3 POTA read once into On the Air: Workflows.mm,
+/// mergeOldWorkflows).
+inline constexpr Number mapWorkflow{"mapWorkflow", 0, {0, 1}, kView, Owner::map, page::none, panel::map, kKeptByStyle};
 /// The Quick View chosen (its index in the workflow's); -1 when the layers changed after it was chosen.
 inline constexpr Number mapQuickView{"mapQuickView", 0, {-1, 99}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 /// Your Quick Views (JSON: each its name, workflow, lens and the settings it keeps).
@@ -622,6 +623,19 @@ inline constexpr Text mapUserViews{"mapUserViews", kJson, "", "", kView, Owner::
 inline constexpr Family<Text> mapWf{Text{"mapWf", kText, "", "", kView, Owner::map, page::none, panel::map}, "", "a workflow's number and a key"};
 /// A workflow's own values were kept: "mapWf1Saved".
 inline constexpr Family<Flag> mapWfSaved{Flag{"mapWf", kOff, kInternal, Owner::map, page::none, panel::map}, "Saved", "a workflow's number"};
+/// The Map's two set-ups (Setups.mm), the World Map view's and the Operating view's, each its own values of the keys a workflow or a
+/// style keeps: "mapSetup", the set-up ("WorldMap", "Operating"), then a key, kept while the other is in force; the Operating set-up's
+/// workflows keep theirs after "OperatingWf" and the workflow's number (the World Map's in mapWf).
+inline constexpr Family<Text> mapSetup{Text{"mapSetup", kText, "", "", kView, Owner::map, page::none, panel::map}, "",
+                                       "a set-up and a key, or OperatingWf, a workflow's number and a key"};
+/// A set-up's own values were kept: "mapSetupOperatingSaved", "mapSetupOperatingWf1Saved".
+inline constexpr Family<Flag> mapSetupSaved{Flag{"mapSetup", kOff, kInternal, Owner::map, page::none, panel::map}, "Saved",
+                                            "a set-up, or OperatingWf and a workflow's number"};
+/// The set-up the Map's keys hold now: 0 the World Map view's, 1 the Operating view's.
+inline constexpr Number mapSetupInForce{"mapSetupInForce", 0, {0, 1}, kInternal, Owner::map, page::none, panel::map};
+/// The operating style the Operating set-up was last set up for (its id; empty none): a style chosen while the other set-up is in
+/// force is set up when the Operating set-up is next.
+inline constexpr Text mapSetupStyle{"mapSetupStyle", kText, "", "", kInternal, Owner::map, page::none, panel::map};
 /// The operating style chosen: social, chasing, contest, portable; empty none.
 inline constexpr Text mapOperatingStyle{"mapOperatingStyle", kChoice, "", "|social|chasing|contest|portable", kSetting, Owner::map, page::none,
                                         panel::map};
@@ -740,7 +754,7 @@ inline constexpr Flag mapItuZones{"mapItuZones", kOff, kView, Owner::map, page::
 /// ITU zones' Labels.
 inline constexpr Flag mapItuLabels{"mapItuLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// POTA's Show: the parks worked (never set: mapParks).
-inline constexpr Flag mapShowPota{"mapShowPota", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+inline constexpr Flag mapShowPota{"mapShowPota", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 /// POTA's Overlay: every park.
 inline constexpr Flag mapPota{"mapPota", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// POTA's Labels: the parks' references.
@@ -829,9 +843,9 @@ inline constexpr Flag mapSpotsOnly{"mapSpotsOnly", kOff, kView, Owner::map, page
 inline constexpr Text mapSpotsOnlyCall{"mapSpotsOnlyCall", kText, "", "", kView, Owner::map, page::none, panel::map};
 /// The spots' program: "" any, "-" plain DX, "POTA" or another program.
 inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kView, Owner::map, page::none, panel::map,
-                                      kKeptByWorkflow};
-/// Only DX spots (DX Chase's at first).
-inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+                                      kKeptByWorkflow | kKeptByStyle};
+/// Only DX spots (Chasing's at first).
+inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
 /// Only spots of the stations named here (More Filters' Spotted).
 inline constexpr Text mapSpotsStations{"mapSpotsStations", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                        kResetByMoreFilters};
@@ -1290,30 +1304,26 @@ struct Preset {
     const Spec *setting;  ///< the declaration
     const char *value;    ///< its text to start from
 };
-/// Live's first time, the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of spots
-/// (Workflows.mm's liveDefault: a key kept by a workflow that isn't here starts empty).
-inline constexpr Preset kLiveFirst[] = {
+/// On the Air's first time, the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of spots
+/// (Workflows.mm's onAirDefault: a key kept by a workflow that isn't here starts empty).
+inline constexpr Preset kOnAirFirst[] = {
     {&mapShowSpots.spec, "1"}, {&mapSpotLines.spec, "0"}, {&mapSpotLabels.spec, "1"}, {&mapSquares.spec, "0"}, {&mapGrid.spec, "0"},
     {&mapLabels.spec, "0"}, {&mapDxcc.spec, "1"}, {&mapCountries.spec, "0"}, {&mapShowPota.spec, "1"}, {&mapPota.spec, "0"},
     {&mapShowStates.spec, "0"}, {&mapUsStates.spec, "0"}, {&mapShowCounties.spec, "0"}, {&mapCounties.spec, "0"}, {&mapShowCq.spec, "0"},
     {&mapCqZones.spec, "0"}, {&mapShowItu.spec, "0"}, {&mapItuZones.spec, "0"}, {&mapShowIota.spec, "0"}, {&mapIota.spec, "0"},
     {&mapCities.spec, "0"}, {&mapContacts.spec, "0"}, {&mapPaths.spec, "0"}, {&mapMine.spec, "1"}, {&mapColorBy.spec, "0"},
     {&mapListKind.spec, "3"}, {&mapQuickView.spec, "0"}, {&mapGreyLine.spec, "1"}, {&mapDayNight.spec, "0"}};
-/// DX Chase's, over Live's: Needed on its band, plain DX spots, none of your own country's stations, no parks.
-inline constexpr Preset kDxChaseFirst[] = {{&mapQuickView.spec, "1"}, {&mapShowPota.spec, "0"}, {&mapSpotsProgram.spec, "-"},
-                                           {&mapSpotsDxOnly.spec, "1"}};
-/// POTA's, over Live's: POTA activators, every park, no DXCC shading.
-inline constexpr Preset kPotaFirst[] = {{&mapQuickView.spec, "6"}, {&mapShowPota.spec, "1"}, {&mapPota.spec, "1"}, {&mapPotaLabels.spec, "1"},
-                                        {&mapDxcc.spec, "0"},      {&mapGreyLine.spec, "0"},  {&mapSpotsProgram.spec, "POTA"}};
 // Each operating style's own defaults (adif_styles' defaults; docs/OPERATING_STYLES_PLAN.md, "Stage 0 definition"): History's Quick
-// View 10 is Contacts; Live's 0 All spots, 1 Needed on its band; palette 0 Standard, 2 High contrast.
+// View 10 is Contacts; On the Air's 0 All spots, 1 Needed on its band; palette 0 Standard, 2 High contrast.
 /// Social: History's Contacts, no spots, the Standard palette.
 inline constexpr Preset kSocialDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"},
                                              {&mapPalette.spec, "0"}};
-/// Chasing: DX Chase's Needed on its band, the grey line, the Standard palette.
-inline constexpr Preset kChasingDefaults[] = {{&mapWorkflow.spec, "2"}, {&mapQuickView.spec, "1"}, {&mapGreyLine.spec, "1"},
+/// Chasing: On the Air's Needed on its band, plain DX spots, none of your own country's stations, no parks, the grey line, the
+/// Standard palette.
+inline constexpr Preset kChasingDefaults[] = {{&mapWorkflow.spec, "1"},      {&mapQuickView.spec, "1"},    {&mapShowPota.spec, "0"},
+                                              {&mapSpotsProgram.spec, "-"}, {&mapSpotsDxOnly.spec, "1"}, {&mapGreyLine.spec, "1"},
                                               {&mapPalette.spec, "0"}};
-/// Contest: Live's All spots with their calls, CQ zones, High contrast; nothing moves by itself (the beacons, which take turns
+/// Contest: On the Air's All spots with their calls, CQ zones, High contrast; nothing moves by itself (the beacons, which take turns
 /// every 10 seconds, off).
 inline constexpr Preset kContestDefaults[] = {{&mapWorkflow.spec, "1"}, {&mapQuickView.spec, "0"}, {&mapShowSpots.spec, "1"},
                                               {&mapSpotLabels.spec, "1"}, {&mapShowCq.spec, "1"},  {&mapCqZones.spec, "1"},

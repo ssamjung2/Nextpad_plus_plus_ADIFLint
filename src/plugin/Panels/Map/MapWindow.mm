@@ -240,7 +240,7 @@ void cmdMap() {
         placeToolbar();  // its own window's toolbar, or the frame's row
         fitLeastSize(root);  // every pane shown, as made
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));  // at once: the panes aren't restored yet
-        mw.spotLens = live() ? lensOfView(quickView()) : 0;
+        mw.spotLens = onAir() ? lensOfView(quickView()) : 0;
         observeWindow();
     }
     if (!sunTimer)

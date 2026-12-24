@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's More Filters: the places, the distance and the kinds of record the Map shows, and in Live the stations spotted and who
+// The Map's More Filters: the places, the distance and the kinds of record the Map shows, and On the Air the stations spotted and who
 // heard them, in a popover; the filter bar's continent menu, its tags for the filters on, and More Filters' and Clear's counts; the
 // dates menu's Custom Range. Its parts: the places kept, the filters on (tags and counts), the popover, Custom Range (interface in
 // MapInternal.h).
@@ -114,7 +114,7 @@ void fillSpotsPopover();
 void chooseQuickView(NSInteger row);
 std::string entityName(int dxcc, const std::string &call);
 
-// The filters on that the filter bar doesn't show (More Filters' places; in Live, the dates and confirmation, which the spots don't
+// The filters on that the filter bar doesn't show (More Filters' places; On the Air, the dates and confirmation, which the spots don't
 // follow, and the Quick View), each a tag: click it to remove it.
 static void fillFilterChips() {
     if (!mw.chips) return;
@@ -171,7 +171,7 @@ static void fillFilterChips() {
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
-    if (live()) {
+    if (onAir()) {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) {
                 NSPopUpButton *popup = p;
@@ -216,14 +216,14 @@ void updateFilterButton() {
     std::vector<std::string> active;
     for (NSPopUpButton *p : {mw.band, mw.mode})
         if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
-    if (!live()) {
+    if (!onAir()) {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
     } else {
         if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size())
             active.push_back(mw.quickRows.rows[(size_t)mw.spotLens].title);
         std::string program = settings::mapSpotsProgram.get();
-        if (!program.empty() && workflow() != 3) active.push_back(program == "-" ? tr("Plain DX only") : program);
+        if (!program.empty()) active.push_back(program == "-" ? tr("Plain DX only") : program);
         if (!settings::mapSpotsHidden.get().empty() && mw.spotSourceBar.indexOfSelectedItem > 0)
             active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
         if (int home = dxOnlyEntity()) active.push_back(trf("Only DX: not {country}", {{"country", entityName(home, "")}}));
@@ -247,7 +247,7 @@ void updateFilterButton() {
     for (const std::string &a : active) list += (list.empty() ? "" : "  \u00B7  ") + a;
     mw.clearFilters.enabled = !active.empty();
     mw.clearFilters.title = active.empty() ? T(@"Clear") : TF(@"Clear ({n})", @{@"n" : @(active.size())});
-    mw.clearFilters.toolTip = active.empty() ? T(@"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)")
+    mw.clearFilters.toolTip = active.empty() ? T(@"Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)")
                                              : ADIFString(trf("Clear: {filters}", {{"filters", list}}));
     showFilterCount(active.size(), ADIFString(list));  // the frame's row: Filters (n)
     fillContinentPopup();
@@ -402,7 +402,7 @@ void showMoreFilters() {
         mw.stateTokens = tokenField(@"map.filter.states", N(@"US states, e.g. WI, IL"), states, @", ");
         mw.countyTokens = tokenField(@"map.filter.counties", N(@"US counties, e.g. WI,Dane; WI,Milwaukee"), counties, @";");
         mw.potaTokens = tokenField(@"map.filter.pota", N(@"POTA locations, e.g. US-WI, CA-ON"), locations, @", ");
-        // Spots (Live): the stations on the air and those that heard them, from the calls in the spots now.
+        // Spots (On the Air): the stations on the air and those that heard them, from the calls in the spots now.
         NSMutableOrderedSet<NSString *> *onAir = [NSMutableOrderedSet orderedSet], *listening = [NSMutableOrderedSet orderedSet];
         for (const adif::Spot &sp : spotfeeds::spots().spots()) {
             if (!sp.activator.empty()) [onAir addObject:ADIFString(sp.activator)];
@@ -508,7 +508,8 @@ void showMoreFilters() {
         NSTextField *help = [NSTextField wrappingLabelWithString:T(@"Keep only the QSOs in these places, this close to your station, and of "
                                                                  @"this kind: within a line any of its values, and every line that has "
                                                                  @"values. Changes apply as you make them. Band, mode, dates and "
-                                                                 @"confirmation are in the toolbar (in Live, the spots' age and source too).")];
+                                                                 @"confirmation are in the toolbar (On the Air, the spots' age and "
+                                                                 @"source too).")];
         help.font = theme::small();
         help.textColor = theme::faint();
         help.translatesAutoresizingMaskIntoConstraints = NO;

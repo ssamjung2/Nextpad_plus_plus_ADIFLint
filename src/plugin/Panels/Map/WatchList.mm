@@ -132,9 +132,9 @@ void showWatchList(NSView *anchor) {
             saveWatchList(adif::watchList(ADIFStd([parts componentsJoinedByString:@","])));
         });
         NSTextField *help = [NSTextField
-            wrappingLabelWithString:T(@"Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it "
-                                      @"shows in My watch list (Live's Quick Views), first among the spots with a star, and under the bell at "
-                                      @"the top. Watch in the selected panel adds what you chose.")];
+            wrappingLabelWithString:T(@"Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is "
+                                      @"spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, "
+                                      @"and under the bell at the top. Watch in the selected panel adds what you chose.")];
         help.font = theme::small();
         help.textColor = theme::faint();
         help.translatesAutoresizingMaskIntoConstraints = NO;
@@ -158,9 +158,9 @@ void showWatchList(NSView *anchor) {
     [watchEditor.popover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxY];
 }
 
-// Live first; when the Quick View in force hides the spot, My watch list (kWatchView), then a second look.
+// On the Air first; when the Quick View in force hides the spot, My watch list (kWatchView), then a second look.
 void chooseSpot(const std::string &call, const std::string &band) {
-    if (!live()) switchWorkflow(1);
+    if (!onAir()) switchWorkflow(1);
     for (int pass = 0; pass < 2; ++pass) {
         const std::vector<ADIFMapSpot> &spots = mw.view.spots;
         for (size_t k = 0; k < spots.size(); ++k)
@@ -202,7 +202,7 @@ void fillBellMenu(NSMenu *menu) {
     long long now = (long long)time(nullptr);
     bool show = mw.view.look[kLayerSpots].show;
     if (watchList().empty()) heading(tr("Your watch list is empty"));
-    else if (!show) heading(tr("Spots are off: Live shows them"));
+    else if (!show) heading(tr("Spots are off: On the Air shows them"));
     else if (mw.watchedSpots.empty()) heading(tr("None of your watch list is spotted now"));
     else heading(trp("{n} watched station spotted", "{n} watched stations spotted", (long long)mw.watchedSpots.size()));
     for (const ADIFWatchedSpot &w : mw.watchedSpots) {

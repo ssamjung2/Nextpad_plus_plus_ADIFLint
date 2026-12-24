@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and in Live which spots show.": {
+   "translations": {
+    "de": "Eine eigene Schnellansicht in diesem Arbeitsbereich: die Ebenen, Farben und Filter, wie sie jetzt sind, und in Live, welche Spots erscheinen.",
+    "es": "Una vista rápida tuya, en este modo de trabajo: las capas, colores y filtros como están ahora, y en En vivo qué spots se muestran.",
+    "fr": "Une vue rapide à vous, dans ce mode de travail : les couches, couleurs et filtres tels qu'ils sont, et en direct quels spots s'affichent.",
+    "ja": "このワークフローの自分のクイックビュー: 今のレイヤー、色、フィルター、そしてライブではどのスポットを表示するか。",
+    "ko": "이 워크플로의 내 빠른 보기: 지금의 레이어, 색, 필터, 그리고 라이브에서는 어떤 스팟을 보일지."
+   },
+   "after": {
+    "de": "A Field Day class is the number of transmitters and a letter A to F, such as 3A.",
+    "es": "A Field Day class is the number of transmitters and a letter A to F, such as 3A.",
+    "fr": "A Field Day class is the number of transmitters and a letter A to F, such as 3A.",
+    "ja": "A Field Day class is the number of transmitters and a letter A to F, such as 3A.",
+    "ko": "A Field Day class is the number of transmitters and a letter A to F, such as 3A."
+   }
+  },
   "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.": {
    "translations": {
     "de": "Eine eigene Anordnung: die Bereiche, Tabs und Rahmengrößen der Konsole, wie sie jetzt sind, und die Seitenbereiche der Karte. Die Optionen der Konsolenanordnung führen sie mit den anderen auf.",
@@ -289,6 +305,22 @@
     "ko": "Callbook data from HamQTH.com"
    }
   },
+  "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (Live's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.": {
+   "translations": {
+    "de": "Rufzeichen, Referenzen (ein POTA-Park, eine IOTA-Gruppe…) und DXCC-Gebiete, auf die geachtet wird. Wird eines gespottet, erscheint es in Meine Beobachtungsliste (Schnellansichten von Live), mit einem Stern zuerst unter den Spots und unter der Glocke oben. Beobachten im Auswahlbereich fügt das Gewählte hinzu.",
+    "es": "Indicativos, referencias (un parque POTA, un grupo IOTA…) y entidades DXCC que vigilar. Cuando se spotea uno, aparece en Mi lista de vigilancia (las vistas rápidas de En vivo), primero entre los spots con una estrella, y bajo la campana de arriba. Vigilar, en el panel de selección, añade lo que elegiste.",
+    "fr": "Les indicatifs, les références (un parc POTA, un groupe IOTA…) et les entités DXCC à surveiller. Quand l'un d'eux est spotté, il apparaît dans Ma liste de surveillance (les vues rapides d'En direct), en tête des spots avec une étoile, et sous la cloche en haut. Surveiller, dans le panneau de sélection, ajoute ce que vous avez choisi.",
+    "ja": "注目するコールサイン、リファレンス(POTA公園、IOTAグループ…)、DXCCエンティティです。いずれかがスポットされると、マイ注目リスト(ライブのクイックビュー)に、スポットの先頭に星付きで、上部のベルの下に表示されます。選択パネルの「注目」で選んだものを追加できます。",
+    "ko": "지켜볼 호출부호, 참조 번호(POTA 공원, IOTA 그룹…)와 DXCC 엔티티입니다. 하나가 스팟되면 내 관심 목록(라이브의 빠른 보기)에, 스팟 중 맨 앞에 별과 함께, 그리고 위쪽의 종 아래에 나타납니다. 선택 패널의 관심 등록은 고른 것을 추가합니다."
+   },
+   "after": {
+    "de": "Callbook data from HamQTH.com",
+    "es": "Callbook data from HamQTH.com",
+    "fr": "Callbook data from HamQTH.com",
+    "ja": "Callbook data from HamQTH.com",
+    "ko": "Callbook data from HamQTH.com"
+   }
+  },
   "Chasing: the Map over the spots, New QSO and Operating Aids beside them": {
    "translations": {
     "de": "Jagd: die Karte über den Spots, daneben Neues QSO und Betriebshilfen",
@@ -319,6 +351,22 @@
     "fr": "Add Clock",
     "ja": "Add Clock",
     "ko": "Add Clock"
+   }
+  },
+  "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line": {
+   "translations": {
+    "de": "Jagd: der nächste gesuchte Kontakt. DX-Jagd, die auf ihrem Band gesuchten Stationen zuerst, mit DXCC-Schattierung und der Grey Line",
+    "es": "Caza: el próximo contacto necesario. Caza de DX, primero las estaciones necesarias en su banda, con sombreado DXCC y la línea gris",
+    "fr": "Chasse : le prochain contact utile. Chasse au DX, d'abord les stations utiles sur leur bande, avec l'ombrage DXCC et la ligne grise",
+    "ja": "チェイス: 次に必要な交信を。DXハントで、そのバンドで必要な局を先に、DXCC の塗り分けとグレイラインを表示",
+    "ko": "체이싱: 다음에 필요한 교신. DX 추적, 그 밴드에서 필요한 국을 먼저, DXCC 음영과 그레이 라인"
+   },
+   "after": {
+    "de": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "es": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "fr": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "ja": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "ko": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet"
    }
   },
   "Checking...": {
@@ -529,6 +577,22 @@
     "ko": "{style} (yours)"
    }
   },
+  "Contest: valid contacts quickly. Live, every spot with its call, CQ zones, high contrast; nothing else moves": {
+   "translations": {
+    "de": "Contest: schnell gültige Kontakte. Live, jeder Spot mit seinem Rufzeichen, CQ-Zonen, hoher Kontrast; sonst bewegt sich nichts",
+    "es": "Concurso: contactos válidos, rápido. En vivo, cada spot con su indicativo, zonas CQ, alto contraste; nada más se mueve",
+    "fr": "Concours : des contacts valides, vite. En direct, chaque spot avec son indicatif, zones CQ, contraste élevé ; rien d'autre ne bouge",
+    "ja": "コンテスト: 有効な交信を素早く。ライブで全スポットをコールサイン付きで、CQ ゾーン、高コントラスト。ほかは動きません",
+    "ko": "콘테스트: 유효한 교신을 빠르게. 라이브, 모든 스팟을 호출 부호와 함께, CQ 존, 고대비; 그 밖에는 움직이지 않음"
+   },
+   "after": {
+    "de": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
+    "es": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
+    "fr": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
+    "ja": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
+    "ko": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line"
+   }
+  },
   "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
    "translations": {
     "de": "Die Karte so kopieren, wie sie jetzt zu sehen ist, mit Legende, zum Einfügen in eine Nachricht oder ein Dokument (PNG exportieren... speichert sie)",
@@ -575,6 +639,38 @@
     "fr": "Crosshairs",
     "ja": "Crosshairs",
     "ko": "Crosshairs"
+   }
+  },
+  "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings": {
+   "translations": {
+    "de": "DX-Jagd: Live für die DXCC-Gebiete und Bänder, die Ihnen fehlen: deren Spots zuerst (Auf seinem Band gesucht), reine DX-Spots, keine aus Ihrem eigenen Land, die Graulinie. Sie behält ihre eigenen Einstellungen",
+    "es": "Caza de DX: En vivo para las entidades DXCC y bandas que te faltan: sus spots primero (Necesario en su banda), spots DX normales, ninguno de tu propio país, la línea gris. Guarda sus propios ajustes",
+    "fr": "Chasse au DX : En direct pour les entités DXCC et les bandes qu'il vous faut : leurs spots d'abord (Utile sur sa bande), les spots DX ordinaires, aucun de votre propre pays, la ligne grise. Elle garde ses propres réglages",
+    "ja": "DXハント: 必要なDXCCエンティティとバンドのためのライブ: そのスポットを先に(そのバンドで必要)、通常のDXスポット、自国の局は除外、グレーライン。独自の設定を保持します",
+    "ko": "DX 추적: 필요한 DXCC 엔티티와 밴드를 위한 라이브: 그 스팟을 먼저(그 밴드에서 필요), 일반 DX 스팟, 내 나라의 국은 제외, 그레이라인. 자체 설정을 따로 기억합니다"
+   },
+   "after": {
+    "de": "DX Chase",
+    "es": "DX Chase",
+    "fr": "DX Chase",
+    "ja": "DX Chase",
+    "ko": "DX Chase"
+   }
+  },
+  "DX Chase: the DXCC entities and bands you need come first. Click a spot for why, then New QSO (⌘↩); the grey line shows where openings are likely. Scroll or pinch to zoom, drag to move.": {
+   "translations": {
+    "de": "DX-Jagd: die DXCC-Gebiete und Bänder, die Ihnen fehlen, zuerst. Klicken Sie auf einen Spot für das Warum, dann Neues QSO (⌘↩); die Graulinie zeigt, wo Öffnungen wahrscheinlich sind. Scrollen oder mit zwei Fingern zoomen, ziehen zum Verschieben.",
+    "es": "Caza DX: primero las entidades DXCC y las bandas que necesitas. Haz clic en un spot para ver por qué y luego Nuevo QSO (⌘↩); la línea gris muestra dónde son probables las aperturas. Desplázate o pellizca para hacer zoom y arrastra para moverte.",
+    "fr": "Chasse DX : les entités DXCC et les bandes qu'il vous faut viennent en premier. Cliquez sur un spot pour savoir pourquoi, puis Nouveau QSO (⌘↩) ; la ligne grise montre où les ouvertures sont probables. Faites défiler ou pincez pour zoomer, faites glisser pour vous déplacer.",
+    "ja": "DX チェイス: 必要なDXCCエンティティとバンドが先に並びます。スポットをクリックして理由を見て、新規QSO(⌘↩)へ。グレーラインは開けそうな場所を示します。スクロールかピンチでズーム、ドラッグで移動。",
+    "ko": "DX 체이스: 필요한 DXCC 엔티티와 밴드가 먼저 나옵니다. 스팟을 클릭해 이유를 보고 새 QSO(⌘↩)를 엽니다. 그레이 라인은 열림이 일어나기 쉬운 곳을 보여 줍니다. 스크롤하거나 핀치하여 확대/축소하고 드래그하여 이동합니다."
+   },
+   "after": {
+    "de": "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings",
+    "es": "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings",
+    "fr": "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings",
+    "ja": "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings",
+    "ko": "DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX spots, none from your own country, the grey line. It keeps its own settings"
    }
   },
   "DX Chasing": {
@@ -1617,6 +1713,22 @@
     "ko": "With the Map in the Operating Console, choosing a style puts the panels in its layout (yours, after Save); in the Map's own window, or off, a style changes only the map"
    }
   },
+  "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (in Live, the spots' age and source too).": {
+   "translations": {
+    "de": "Nur die QSOs an diesen Orten, so nah an Ihrer Station und dieser Art behalten: in einer Zeile einer ihrer Werte, und jede Zeile mit Werten. Änderungen gelten sofort. Band, Betriebsart, Daten und Bestätigung sind in der Werkzeugleiste (in Live auch Alter und Quelle der Spots).",
+    "es": "Conservar solo los QSO de estos lugares, a esta distancia de tu estación y de este tipo: dentro de una línea, cualquiera de sus valores, y cada línea que tenga valores. Los cambios se aplican al hacerlos. Banda, modo, fechas y confirmación están en la barra de herramientas (en En vivo, también la antigüedad y la fuente de los spots).",
+    "fr": "Ne garder que les QSO de ces lieux, à cette distance de votre station et de ce type : dans une ligne, l'une de ses valeurs, et chaque ligne qui a des valeurs. Les changements s'appliquent dès que vous les faites. Bande, mode, dates et confirmation sont dans la barre d'outils (en direct, l'âge et la source des spots aussi).",
+    "ja": "これらの場所、自局からこの距離以内、この種類の QSO だけを残します。1 行の中ではどれかの値に合えばよく、値のあるすべての行を満たす必要があります。変更はすぐに反映されます。バンド、モード、日付、確認はツールバーにあります(ライブではスポットの新しさとソースも)。",
+    "ko": "이 장소, 내 국에서 이 거리 안, 이 종류의 QSO만 남깁니다. 한 줄 안에서는 값 중 하나라도 맞으면 되고, 값이 있는 모든 줄을 만족해야 합니다. 바꾸는 즉시 적용됩니다. 밴드, 모드, 날짜, 확인은 도구 막대에 있습니다(라이브에서는 스팟의 나이와 소스도)."
+   },
+   "after": {
+    "de": "Keep",
+    "es": "Keep",
+    "fr": "Keep",
+    "ja": "Keep",
+    "ko": "Keep"
+   }
+  },
   "Labels show:": {
    "translations": {
     "de": "Beschriftungen zeigen:",
@@ -1647,6 +1759,22 @@
     "fr": "Language",
     "ja": "Language",
     "ko": "Language"
+   }
+  },
+  "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots": {
+   "translations": {
+    "de": "Die Stationen in Ihrem eigenen DXCC-Gebiet weglassen: dem, in dem Ihr Locator liegt (Einstellungen, Ihre Station), sonst dem Ihres Rufzeichens. DX-Jagd beginnt damit eingeschaltet; Nur Spots von zeigt alle Spots einer Station",
+    "es": "Omitir las estaciones de tu propia entidad DXCC: aquella en la que está tu cuadrícula (Ajustes, Tu estación), si no, la de tu indicativo. Caza de DX empieza con esto activado; Solo spots de muestra todos los spots de una estación",
+    "fr": "Laisser de côté les stations de votre propre entité DXCC : celle où se trouve votre locator (Réglages, Votre station), sinon celle de votre indicatif. La chasse au DX commence avec cette option cochée ; Seulement les spots de montre tous les spots d'une station",
+    "ja": "自分のDXCCエンティティの局を除外します: グリッドのあるエンティティ (設定、自局)、なければコールサインのエンティティです。DXハントではオンで始まります。「次の局のスポットのみ」ではその局のスポットをすべて表示します",
+    "ko": "내 DXCC 엔티티의 국을 뺍니다: 내 그리드가 있는 엔티티(설정, 내 국), 없으면 내 호출부호의 엔티티입니다. DX 추적은 이 옵션을 켠 채로 시작합니다. '이 국의 스팟만'은 한 국의 스팟을 모두 보여 줍니다"
+   },
+   "after": {
+    "de": "Only DX: not {country}",
+    "es": "Only DX: not {country}",
+    "fr": "Only DX: not {country}",
+    "ja": "Only DX: not {country}",
+    "ko": "Only DX: not {country}"
    }
   },
   "Legend layout:": {
@@ -1727,6 +1855,54 @@
     "fr": "Lines to contacts",
     "ja": "Lines to contacts",
     "ko": "Lines to contacts"
+   }
+  },
+  "Live": {
+   "translations": {
+    "de": "Live",
+    "es": "En vivo",
+    "fr": "En direct",
+    "ja": "ライブ",
+    "ko": "라이브"
+   },
+   "after": {
+    "de": "Listens to:",
+    "es": "Listens to:",
+    "fr": "Listens to:",
+    "ja": "Listens to:",
+    "ko": "Listens to:"
+   }
+  },
+  "Live Map...": {
+   "translations": {
+    "de": "Live-Karte...",
+    "es": "Mapa en vivo...",
+    "fr": "Carte en direct...",
+    "ja": "ライブマップ...",
+    "ko": "실시간 지도..."
+   },
+   "after": {
+    "de": "Help & About",
+    "es": "Help & About",
+    "fr": "Help & About",
+    "ja": "Help & About",
+    "ko": "Help & About"
+   }
+  },
+  "Live: the stations spotted now, and which of them your log needs (a new DXCC, band, mode or park)": {
+   "translations": {
+    "de": "Live: die jetzt gespotteten Stationen und welche davon Ihr Log braucht (ein neues DXCC, Band, Modus oder Park)",
+    "es": "En vivo: las estaciones anunciadas ahora, y cuáles necesita tu log (un DXCC, banda, modo o parque nuevo)",
+    "fr": "En direct : les stations signalées maintenant, et celles dont votre journal a besoin (un nouveau DXCC, une nouvelle bande, un nouveau mode ou un nouveau parc)",
+    "ja": "ライブ: 今スポットされている局と、そのうちログに必要な局 (新しいDXCC、バンド、モード、公園)",
+    "ko": "라이브: 지금 스팟된 국과, 그중 로그에 필요한 국(새 DXCC, 밴드, 모드, 공원)"
+   },
+   "after": {
+    "de": "Live spot",
+    "es": "Live spot",
+    "fr": "Live spot",
+    "ja": "Live spot",
+    "ko": "Live spot"
    }
   },
   "LoTW Users": {
@@ -2081,6 +2257,22 @@
     "ko": "No new spots for 15 minutes or more: the feeds may have stopped"
    }
   },
+  "No opportunities: Live shows the spots, with the Spots layer on": {
+   "translations": {
+    "de": "Keine Gelegenheiten: Live zeigt die Spots, mit eingeschalteter Spots-Ebene",
+    "es": "No hay oportunidades: En vivo muestra los spots, con la capa Spots activada",
+    "fr": "Aucune occasion : En direct montre les spots, avec la couche Spots activée",
+    "ja": "チャンスはありません: スポットはライブで、スポットのレイヤーをオンにすると表示されます",
+    "ko": "기회 없음: 스팟은 라이브에서 스팟 레이어를 켜면 표시됨"
+   },
+   "after": {
+    "de": "No opportunities among the spots now: none brings anything new to your log",
+    "es": "No opportunities among the spots now: none brings anything new to your log",
+    "fr": "No opportunities among the spots now: none brings anything new to your log",
+    "ja": "No opportunities among the spots now: none brings anything new to your log",
+    "ko": "No opportunities among the spots now: none brings anything new to your log"
+   }
+  },
   "Not arranged: Arrange Panels is off": {
    "translations": {
     "de": "Nicht angeordnet: Bereiche anordnen ist aus",
@@ -2433,6 +2625,38 @@
     "ko": "Installed"
    }
   },
+  "POTA shows POTA's activators only: Live has every program's spots": {
+   "translations": {
+    "de": "POTA zeigt nur POTA-Aktivierer: Live hat die Spots aller Programme",
+    "es": "POTA muestra solo activadores de POTA: En vivo tiene los spots de todos los programas",
+    "fr": "POTA n'affiche que les activateurs POTA : En direct a les spots de tous les programmes",
+    "ja": "POTA は POTA のアクティベーターだけを表示します。すべてのプログラムのスポットはライブで",
+    "ko": "POTA는 POTA 액티베이터만 보여 줍니다. 모든 프로그램의 스팟은 라이브에서"
+   },
+   "after": {
+    "de": "Operating style options",
+    "es": "Operating style options",
+    "fr": "Operating style options",
+    "ja": "Operating style options",
+    "ko": "Operating style options"
+   }
+  },
+  "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings": {
+   "translations": {
+    "de": "POTA: Live für die Parks: die gespotteten POTA-Aktivierer, alle Parks samt den gearbeiteten, ohne DXCC-Schattierung. Sie behält ihre eigenen Einstellungen",
+    "es": "POTA: En vivo para los parques: los activadores POTA spoteados, todos los parques con los que trabajaste, sin sombreado DXCC. Guarda sus propios ajustes",
+    "fr": "POTA : En direct pour les parcs : les activateurs POTA spottés, tous les parcs avec ceux que vous avez contactés, sans ombrage DXCC. Elle garde ses propres réglages",
+    "ja": "POTA: 公園のためのライブ: スポットされたPOTAアクティベーター、交信済みを含むすべての公園、DXCCの塗りなし。独自の設定を保持します",
+    "ko": "POTA: 공원을 위한 라이브: 스팟된 POTA 액티베이터, 교신한 공원과 모든 공원, DXCC 음영 없음. 자체 설정을 따로 기억합니다"
+   },
+   "after": {
+    "de": "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program",
+    "es": "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program",
+    "fr": "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program",
+    "ja": "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program",
+    "ko": "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program"
+   }
+  },
   "POTA: download POTA's park list first, in Settings (POTA Parks). Until then, the parks you hunted show at the QSO's grid.": {
    "translations": {
     "de": "POTA: Laden Sie zuerst die POTA-Parkliste in den Einstellungen (POTA-Parks). Bis dahin erscheinen gejagte Parks am Locator des QSOs.",
@@ -2440,6 +2664,22 @@
     "fr": "POTA : téléchargez d'abord la liste des parcs POTA, dans les Réglages (Parcs POTA). D'ici là, les parcs chassés apparaissent au locator du QSO.",
     "ja": "POTA: 先に設定 (POTA の公園) で POTA の公園一覧をダウンロードしてください。それまでは、ハントした公園は QSO のグリッドの位置に表示されます。",
     "ko": "POTA: 먼저 설정(POTA 공원)에서 POTA 공원 목록을 내려받으세요. 그 전까지는 헌트한 공원이 QSO의 그리드 위치에 표시됩니다."
+   },
+   "after": {
+    "de": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "es": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "fr": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "ja": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
+    "ko": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings"
+   }
+  },
+  "POTA: the activators of parks you haven't hunted come first. Click an activator's badge for its park, then New QSO (⌘↩). Scroll or pinch to zoom, drag to move.": {
+   "translations": {
+    "de": "POTA: die Aktivierer der Parks, die Sie noch nicht gejagt haben, zuerst. Klicken Sie auf das Abzeichen eines Aktivierers für seinen Park, dann Neues QSO (⌘↩). Scrollen oder mit zwei Fingern zoomen, ziehen zum Verschieben.",
+    "es": "POTA: primero los activadores de parques que aún no has cazado. Haz clic en la insignia de un activador para ver su parque y luego Nuevo QSO (⌘↩). Desplázate o pellizca para hacer zoom y arrastra para moverte.",
+    "fr": "POTA : les activateurs des parcs que vous n'avez pas encore chassés viennent en premier. Cliquez sur le badge d'un activateur pour son parc, puis Nouveau QSO (⌘↩). Faites défiler ou pincez pour zoomer, faites glisser pour vous déplacer.",
+    "ja": "POTA: まだハントしていない公園のアクティベーターが先に並びます。アクティベーターのバッジをクリックして公園を見て、新規QSO(⌘↩)へ。スクロールかピンチでズーム、ドラッグで移動。",
+    "ko": "POTA: 아직 헌팅하지 않은 공원의 액티베이터가 먼저 나옵니다. 액티베이터의 배지를 클릭해 공원을 보고 새 QSO(⌘↩)를 엽니다. 스크롤하거나 핀치하여 확대/축소하고 드래그하여 이동합니다."
    },
    "after": {
     "de": "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings",
@@ -3233,6 +3473,22 @@
     "ko": "Show All"
    }
   },
+  "Show every QSO again: all bands, modes, dates and places (and in Live, every spot)": {
+   "translations": {
+    "de": "Wieder jedes QSO zeigen: alle Bänder, Modi, Daten und Orte (in Live jeden Spot)",
+    "es": "Mostrar de nuevo todos los QSO: todas las bandas, modos, fechas y lugares (y en vivo, todos los spots)",
+    "fr": "Afficher de nouveau tous les QSO : toutes les bandes, modes, dates et lieux (et en direct, tous les spots)",
+    "ja": "すべてのQSOを再表示: 全バンド、モード、日付、場所 (ライブではすべてのスポット)",
+    "ko": "모든 QSO를 다시 표시: 모든 밴드, 모드, 날짜, 장소 (라이브에서는 모든 스팟)"
+   },
+   "after": {
+    "de": "Show All",
+    "es": "Show All",
+    "fr": "Show All",
+    "ja": "Show All",
+    "ko": "Show All"
+   }
+  },
   "Show the Earth as a globe, centered on your station when available.": {
    "translations": {
     "de": "Die Erde als Globus zeigen, wenn möglich auf Ihre Station zentriert.",
@@ -3377,6 +3633,22 @@
     "ko": "Spots on the left, QSO and log on the right"
    }
   },
+  "Spots are off: Live shows them": {
+   "translations": {
+    "de": "Spots aus: Live zeigt sie",
+    "es": "Spots desactivados: En vivo los muestra",
+    "fr": "Spots désactivés : En direct les affiche",
+    "ja": "スポットはオフです: ライブで表示されます",
+    "ko": "스팟이 꺼져 있습니다: 라이브에서 표시됩니다"
+   },
+   "after": {
+    "de": "Spots ({n})",
+    "es": "Spots ({n})",
+    "fr": "Spots ({n})",
+    "ja": "Spots ({n})",
+    "ko": "Spots ({n})"
+   }
+  },
   "Spots on the left, QSO and log on the right": {
    "translations": {
     "de": "Spots links, QSO und Log rechts",
@@ -3407,6 +3679,22 @@
     "fr": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
     "ja": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
     "ko": "Spots older than 10 minutes fainter, down to half at the Spots filter's age"
+   }
+  },
+  "Spots: Live shows who is on the air now, and which of them you need.": {
+   "translations": {
+    "de": "Spots: Live zeigt, wer jetzt QRV ist und wen Sie davon brauchen.",
+    "es": "Spots: En vivo muestra quién está en el aire ahora y a cuáles necesitas.",
+    "fr": "Spots : En direct montre qui est en l'air maintenant, et lesquels vous intéressent.",
+    "ja": "スポット: ライブでは今運用中の局と、そのうち必要な局を表示します。",
+    "ko": "스팟: 라이브에서 지금 운용 중인 국과 그중 필요한 국을 보여 줍니다."
+   },
+   "after": {
+    "de": "Spots:",
+    "es": "Spots:",
+    "fr": "Spots:",
+    "ja": "Spots:",
+    "ko": "Spots:"
    }
   },
   "Spotters:": {
@@ -3679,6 +3967,22 @@
     "fr": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
     "ja": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it.",
     "ko": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it."
+   }
+  },
+  "The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear": {
+   "translations": {
+    "de": "Die Filter: Band, Betriebsart, Daten, Bestätigung und Orte, in Live auch die der Spots; ihre Marken und Löschen",
+    "es": "Los filtros: banda, modo, fechas, confirmación y lugares, y en En vivo los de los spots; sus etiquetas y Borrar",
+    "fr": "Les filtres : bande, mode, dates, confirmation et lieux, et en direct ceux des spots ; leurs étiquettes et Effacer",
+    "ja": "フィルタ: バンド、モード、日付、確認、場所、ライブではスポットのフィルタも。タグと「消去」",
+    "ko": "필터: 밴드, 모드, 날짜, 확인, 장소, 라이브에서는 스폿 필터도; 태그와 지우기"
+   },
+   "after": {
+    "de": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "es": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "fr": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "ja": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "ko": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"
    }
   },
   "The layout chosen as it comes: your changes to it (its panels, tabs, splits and frame sizes) forgotten": {
@@ -4287,6 +4591,22 @@
     "fr": "Not arranged: Arrange Panels is off",
     "ja": "Not arranged: Arrange Panels is off",
     "ko": "Not arranged: Arrange Panels is off"
+   }
+  },
+  "Zoom to the log's QSOs (in Live, to the spots shown)": {
+   "translations": {
+    "de": "Auf die QSOs des Logs zoomen (in Live auf die gezeigten Spots)",
+    "es": "Acercar a los QSO del log (en vivo, a los spots mostrados)",
+    "fr": "Zoomer sur les QSO du journal (en direct, sur les spots affichés)",
+    "ja": "ログのQSOにズーム (ライブでは表示中のスポットに)",
+    "ko": "로그의 QSO로 확대 (라이브에서는 표시된 스팟으로)"
+   },
+   "after": {
+    "de": "Zoom to a continent (on the globe, turn to face it)",
+    "es": "Zoom to a continent (on the globe, turn to face it)",
+    "fr": "Zoom to a continent (on the globe, turn to face it)",
+    "ja": "Zoom to a continent (on the globe, turn to face it)",
+    "ko": "Zoom to a continent (on the globe, turn to face it)"
    }
   },
   "asking {service} for {call}...": {

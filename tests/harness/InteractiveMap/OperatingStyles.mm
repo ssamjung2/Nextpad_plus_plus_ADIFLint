@@ -40,7 +40,33 @@ static void closePopovers() {
         if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
 }
 
+// The menu bar's Interactive Map ▸ Operating Style, as it is when it opens: the styles, No Style, Reset, Save, Info….
+static NSMenu *menuBarStyles() {
+    NSMenu *found = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"map.command.operatingstyle"]) found = mi.submenu;
+            if (mi.submenu && !found) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    [found.delegate menuNeedsUpdate:found];
+    return found;
+}
+
 bool styleMenu(NSString *titleOrId) {
+    if (!styleBar && ![titleOrId isEqualToString:@"Restore Previous Style"]) {
+        // The styles never shown (no Operating view yet): the menu bar's Operating Style, a style by its title.
+        NSMenu *m = menuBarStyles();
+        NSUInteger seg = [styleIds indexOfObject:titleOrId];
+        NSString *title = seg == NSNotFound ? titleOrId : titleOrId.capitalizedString;
+        NSInteger i = -1;
+        for (NSInteger k = 0; k < m.numberOfItems && i < 0; ++k)
+            if ([[m itemAtIndex:k].title isEqualToString:title]) i = k;
+        if (i >= 0 && [m itemAtIndex:i].enabled) [m performActionForItemAtIndex:i];
+        pump(0.3);
+        return i >= 0;
+    }
     if ([titleOrId isEqualToString:@"Restore Previous Style"]) {  // Info's button
         styleMenu(@"Info…");
         NSButton *b = (NSButton *)inPopover(@"map.operatingstyle.restore");
@@ -72,17 +98,21 @@ static std::string styleShown() {  // the chosen segment's label ("" none)
 #pragma mark - The styles
 
 void stylesFirst() {
-    openPanel(@"map");
-    pump(0.2);
-    styleBar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
+    // Where the Map is, put back at the end (the checks after measure it in its own window).
+    const bool consoleWas = windowIdentified(@"console.window").visible, ownWas = mapw.visible && !consoleOf(mapw);
+    const NSRect ownFrame = mapw.frame;
+    run("Start Logging");  // the Operating view, the Map in its frame: the styles are its toolbar's
+    pump(0.5);
+    styleBar = (NSSegmentedControl *)consoleControl(@"map.operatingstyle");
     if (!styleBar) {
-        CHECK(false, "the Map's toolbar has the style menu");
+        CHECK(false, "the Operating view's toolbar has the style menu");
         return;
     }
-    styleActions = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
+    styleActions = (NSPopUpButton *)consoleControl(@"map.operatingstyle.menu");
+    NSWindow *shownIn = consoleOf(mapw) ?: mapw;  // for the pictures
     const std::vector<std::string> watched = {"mapWorkflow", "mapQuickView", "mapPalette", "mapTextSize", "mapRings", "mapShowSpots",
                                               "mapGreyLine", "mapDayNight", "mapDxcc", "mapSpotLabels", "mapShowCq", "mapCqZones",
-                                              "mapShowPota", "mapSpotsProgram", "mapContacts", "mapPaths"};
+                                              "mapShowPota", "mapSpotsProgram", "mapSpotsDxOnly", "mapContacts", "mapPaths"};
     auto values = [&]() {
         std::string v;
         for (const std::string &k : watched) v += k + "=" + iniValue(k) + " ";
@@ -105,19 +135,23 @@ void stylesFirst() {
         return std::string(b);
     };
     wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
-    NSTableView *quick = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
+    wfBar.selectedSegment = 0;  // History, so that Chasing changes the workflow
+    [wfBar sendAction:wfBar.action to:wfBar.target];
+    pump(0.2);
+    NSTableView *quick = (NSTableView *)viewWithIdentifier(panelView(mapw), @"map.views");
     std::string start = values(), where = place();
     CHECK(styleShown().empty(), "the styles: none chosen at first (%s)", styleShown().c_str());
     CHECK(styleBar.accessibilityLabel.length && styleBar.segmentCount == 4 && [[styleBar labelForSegment:0] isEqualToString:@"Social"] &&
               [[styleBar labelForSegment:3] isEqualToString:@"Portable"] && styleActions && styleItem(@"No Style") == 1 &&
               styleItem(@"Reset") > 1 && styleItem(@"Save") > styleItem(@"Reset") && styleItem(@"Info…") > styleItem(@"Save") &&
               styleItem(@"Info…") == styleActions.menu.numberOfItems - 1 && ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled,
-          "the styles: four segments, as the workflows', labelled for VoiceOver; their menu No Style, Reset, Save, Info and nothing else");
+          "the styles in the Operating view's toolbar: four segments, labelled for VoiceOver; their menu No Style, Reset, Save, Info and "
+          "nothing else");
 
     styleMenu(@"chasing");
-    CHECK(wfBar.selectedSegment == 2 && quick.selectedRow == 1 && iniValue("mapOperatingStyle") == "chasing" &&
-              iniValue("mapGreyLine") == "1" && styleShown() == "Chasing",
-          "Chasing: DX Chase, Needed on its band, the grey line (%s)", values().c_str());
+    CHECK(wfBar.selectedSegment == 1 && quick.selectedRow == 1 && iniValue("mapOperatingStyle") == "chasing" &&
+              iniValue("mapGreyLine") == "1" && iniValue("mapSpotsDxOnly") == "1" && styleShown() == "Chasing",
+          "Chasing: On the Air, Needed on its band, Only DX, the grey line (%s)", values().c_str());
     CHECK(place() == where, "a style leaves the map where it was (%s, was %s)", place().c_str(), where.c_str());
     styleMenu(@"Info…");
     NSGridView *changes = nil;
@@ -126,19 +160,19 @@ void stylesFirst() {
     bool workflowRow = false;
     for (NSInteger r = 1; changes && r < changes.numberOfRows; ++r)
         if ([((NSTextField *)[changes cellAtColumnIndex:0 rowIndex:r].contentView).stringValue isEqualToString:@"Workflow"] &&
-            [((NSTextField *)[changes cellAtColumnIndex:2 rowIndex:r].contentView).stringValue isEqualToString:@"DX Chase"])
+            [((NSTextField *)[changes cellAtColumnIndex:2 rowIndex:r].contentView).stringValue isEqualToString:@"On the Air"])
             workflowRow = true;
-    CHECK(changes && changes.numberOfRows > 2 && workflowRow, "What Changed lists each setting, Workflow to DX Chase among them (%ld rows)",
-          changes ? (long)changes.numberOfRows : -1L);
-    snapshot(mapw, "map-style-chasing");
+    CHECK(changes && changes.numberOfRows > 2 && workflowRow,
+          "What Changed lists each setting, Workflow to On the Air among them (%ld rows)", changes ? (long)changes.numberOfRows : -1L);
+    snapshot(shownIn, "map-style-chasing");
     if (changes) snapshot(changes.window, "map-style-changes");
     closePopovers();
     styleMenu(@"Restore Previous Style");
-    CHECK(values() == start && wfBar.selectedSegment == 1 && iniValue("mapOperatingStyle").empty(),
+    CHECK(values() == start && wfBar.selectedSegment == 0 && iniValue("mapOperatingStyle").empty(),
           "Restore Previous Style: exactly as before (%s; was %s)", values().c_str(), start.c_str());
 
     styleMenu(@"chasing");  // again: as it was left
-    NSButton *greyLine = findButton(mapw.contentView, @"Grey line");
+    NSButton *greyLine = findButton(panelView(mapw), @"Grey line");
     setBox(greyLine, false);
     pump(0.2);
     CHECK(iniValue("mapGreyLine") == "0" && styleShown() == "Chasing \u2022",
@@ -146,9 +180,9 @@ void stylesFirst() {
     styleMenu(@"contest");
     CHECK(wfBar.selectedSegment == 1 && quick.selectedRow == 0 && iniValue("mapPalette") == "2" && iniValue("mapSpotLabels") == "1" &&
               iniValue("mapShowCq") == "1" && iniValue("mapDxcc") == "0" && iniValue("mapStyleChasingSaved") == "1",
-          "Contest: Live, All spots, high contrast, spot labels and CQ zones; Chasing kept (%s)", values().c_str());
+          "Contest: On the Air, All spots, high contrast, spot labels and CQ zones; Chasing kept (%s)", values().c_str());
     styleMenu(@"chasing");
-    CHECK(wfBar.selectedSegment == 2 && iniValue("mapGreyLine") == "0" && iniValue("mapPalette") == "0" &&
+    CHECK(wfBar.selectedSegment == 1 && iniValue("mapGreyLine") == "0" && iniValue("mapPalette") == "0" &&
               styleShown() == "Chasing \u2022",
           "Chasing again as it was left: the grey line off (%s)", values().c_str());
     styleMenu(@"Reset");
@@ -162,7 +196,7 @@ void stylesFirst() {
               iniValue("mapTextSize") == "1" && iniValue("mapRings") == "1" && iniValue("mapContacts") == "1" && iniValue("mapGrid") == "0" &&
               place() == where,
           "Portable: History, Contacts, no spots or grid, high contrast, large text, rings; the map where it was (%s)", values().c_str());
-    snapshot(mapw, "map-style-portable");
+    snapshot(shownIn, "map-style-portable");
     styleMenu(@"Restore Previous Style");
     CHECK(values() == chasing && iniValue("mapOperatingStyle") == "chasing", "Restore Previous Style: Chasing exactly as it was (%s)",
           values().c_str());
@@ -197,7 +231,7 @@ void stylesFirst() {
     NSButton *recommended = (NSButton *)inPopover(@"map.operatingstyle.recommended");
     setBox(greyLine, true);  // something that differs, for the picture
     if (NSView *info = inPopover(@"map.operatingstyle.info")) snapshot(info.window, "map-style-info");
-    snapshot(mapw, "map-style-colour");
+    snapshot(shownIn, "map-style-colour");
     setBox(greyLine, false);
     CHECK([infoTitle.stringValue isEqualToString:@"Chasing"] && yours && recommended, "Info: Chasing, its defaults yours, the recommended on offer");
     [recommended performClick:nil];
@@ -209,17 +243,17 @@ void stylesFirst() {
 
     // What a style keeps: the band chosen and what is chosen on the map. Contest stops what moves by itself: the beacons, which take
     // turns every 10 seconds.
-    NSPopUpButton *bandMenu = findPopupWith(mapw.contentView, @"All bands");
+    NSPopUpButton *bandMenu = findPopupWith(panelView(mapw), @"All bands");
     NSInteger band20 = bandMenu ? [bandMenu indexOfItemWithTitle:@"20m"] : -1;
     if (band20 > 0) {
         [bandMenu selectItemAtIndex:band20];
         [bandMenu sendAction:bandMenu.action to:bandMenu.target];
     }
-    NSButton *beacons = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.beacons");
+    NSButton *beacons = (NSButton *)viewWithIdentifier(panelView(mapw), @"map.beacons");
     styleMenu(@"social");
     {  // a contact chosen, from the list's Contacts (its first row), as a click on it would
-        NSSegmentedControl *kinds = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
-        NSTableView *listed = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+        NSSegmentedControl *kinds = (NSSegmentedControl *)viewWithIdentifier(panelView(mapw), @"map.list.kind");
+        NSTableView *listed = (NSTableView *)viewWithIdentifier(panelView(mapw), @"map.list.table");
         kinds.selectedSegment = 1;
         [kinds sendAction:kinds.action to:kinds.target];
         pump(0.2);
@@ -230,7 +264,7 @@ void stylesFirst() {
         }
         pump(0.3);
     }
-    NSTextField *chosenTitle = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title");
+    NSTextField *chosenTitle = (NSTextField *)viewWithIdentifier(panelView(mapw), @"map.contact.title");
     NSString *chosenSocial = [chosenTitle.stringValue copy] ?: @"";
     styleMenu(@"portable");
     CHECK(band20 > 0 && bandMenu.indexOfSelectedItem == band20 && chosenSocial.length &&
@@ -272,19 +306,21 @@ void stylesFirst() {
     [bandMenu selectItemAtIndex:0];
     [bandMenu sendAction:bandMenu.action to:bandMenu.target];
 
-    // The keyboard and VoiceOver: the styles in the toolbar's Tab order, after the workflows, as they show (the workflows lead, the
-    // styles centred); labelled, their value the style; each segment and menu item named.
-    [mapw recalculateKeyViewLoop];
-    NSInteger styleAt = -1, workflowAt = -1, step = 0;
-    NSView *loopStart = wfBar, *k = loopStart;
+    // The keyboard and VoiceOver: the styles in the Operating view's toolbar's Tab order, after the view switcher, as they show;
+    // labelled, their value the style; each segment and menu item named.
+    [shownIn recalculateKeyViewLoop];
+    NSView *switcherView = toolbarItem(shownIn, @"views.switcher").view;
+    NSInteger styleAt = -1, switcherAt = -1, step = 0;
+    NSView *loopStart = switcherView, *k = loopStart;
     do {
         if (k == styleBar || [k isDescendantOf:styleBar]) styleAt = styleAt < 0 ? step : styleAt;
-        if (k == wfBar) workflowAt = step;
+        if (k == switcherView || [k isDescendantOf:switcherView]) switcherAt = switcherAt < 0 ? step : switcherAt;
         k = k.nextKeyView;
         ++step;
     } while (k && k != loopStart && step < 5000);
-    CHECK(workflowAt == 0 && styleAt > workflowAt && !styleBar.refusesFirstResponder,
-          "the keyboard: the style menu in the toolbar's Tab order, after the workflow (%ld, %ld)", (long)styleAt, (long)workflowAt);
+    CHECK(switcherView && switcherAt == 0 && styleAt > switcherAt && !styleBar.refusesFirstResponder,
+          "the keyboard: the style menu in the Operating view's toolbar's Tab order, after the view switcher (%ld, %ld)", (long)styleAt,
+          (long)switcherAt);
     [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
     bool named = styleActions.accessibilityLabel.length > 0;
     for (NSInteger i = 1; i < styleActions.menu.numberOfItems; ++i) {
@@ -301,6 +337,41 @@ void stylesFirst() {
           "VoiceOver: the styles labelled (%s), their value the style (%s, shown %s), every segment and menu item named and explained",
           styleBar.accessibilityLabel.UTF8String, spokenValue.UTF8String, shown.c_str());
     styleMenu(@"No Style");
+
+    // The two set-ups: the World Map view's is never a style's. A style chosen while it shows waits, Reset and Save dimmed, and the
+    // Operating view's takes it when it shows; the World Map's is as it was each time.
+    auto setup = [&](const char *name) {
+        std::string v;
+        for (const std::string &key : watched) v += key + "=" + iniValue(std::string("mapSetup") + name + key) + " ";
+        return v;
+    };
+    run("World Map");
+    pump(0.4);
+    std::string worldMap = values(), operating = setup("Operating");
+    styleMenu(@"contest");
+    bool waited = values() == worldMap && iniValue("mapOperatingStyle") == "contest" && iniValue("mapSetupInForce") != "1" &&
+                  styleItem(@"Save") > 0 && ![styleActions.menu itemAtIndex:styleItem(@"Save")].enabled &&
+                  ![styleActions.menu itemAtIndex:styleItem(@"Reset")].enabled && setup("Operating") == operating;
+    CHECK(waited, "Contest chosen in the World Map view: its set-up as it was (%s), Reset and Save dimmed, the Operating view's "
+                  "waiting (%s)", values().c_str(), setup("Operating").c_str());
+    run("Operating");
+    pump(0.4);
+    CHECK(iniValue("mapSetupInForce") == "1" && wfBar.selectedSegment == 1 && iniValue("mapPalette") == "2" &&
+              iniValue("mapShowCq") == "1" && styleShown() == "Contest" && setup("WorldMap") == worldMap,
+          "the Operating view again: Contest set up there (%s); the World Map's kept apart as it was", values().c_str());
+    styleMenu(@"Restore Previous Style");
+    styleMenu(@"No Style");
+    run("World Map");
+    pump(0.4);
+    CHECK(values() == worldMap && iniValue("mapSetupInForce") != "1",
+          "the World Map view again: its set-up exactly as it was (%s; was %s)", values().c_str(), worldMap.c_str());
+    // The Map as the checks after want it: in its own window again, as large as it was, with the Operating view's set-up (the view it
+    // left: the styles set it up, and it has the styles' values as these checks left them), and the console closed when it was.
+    run("Operating");
+    pump(0.4);
+    if (ownWas && openInNewWindow(mapw)) [mapw setFrame:ownFrame display:YES];
+    if (NSWindow *console = windowIdentified(@"console.window"); !consoleWas && console.visible) [console performClose:nil];
+    pump(0.3);
 }
 
 #pragma mark - The panels left alone
@@ -432,7 +503,7 @@ void stylesLeavePanels() {
     openPanel(@"map");
     pump(0.3);
     CHECK(mapw.visible && !consoleOf(mapw) && styleShown().empty(), "the console closed, the Map on its own again, no style chosen");
-    wfBar.selectedSegment = 1;  // Live, as the tests left it
+    wfBar.selectedSegment = 1;  // On the Air, as the tests left it
     [wfBar sendAction:wfBar.action to:wfBar.target];
     pump(0.2);
 }
@@ -470,10 +541,11 @@ static NSMutableArray<NSString *> *rowIds() {
     return out;
 }
 
-// The toolbar's items with the frame row's Filters (n) after the styles, as the row has them.
+// The toolbar's items with the frame row's Filters (n) in the middle, after the leading group (the sidebar's button and the
+// workflows), as the row has them.
 static NSMutableArray<NSString *> *asRow(NSArray<NSString *> *ids) {
     NSMutableArray<NSString *> *out = [ids mutableCopy];
-    NSUInteger at = [out indexOfObject:@"map.operatingstyle"];
+    NSUInteger at = [out indexOfObject:@"map.workflow"];
     if (at != NSNotFound) [out insertObject:@"map.frame.filters" atIndex:at + 1];
     return out;
 }
@@ -528,31 +600,31 @@ static void closeFindPopover(NSSearchField *field) {
 }
 
 void toolbarPanels() {
-    // The Map's own window's toolbar: three groups, its items in Apple's order (HIG, Toolbars): the sidebar's button first, at the
-    // leading edge, then the workflows; the operating styles in the middle; space weather and the bell, Find, the list's and the
-    // selected panel's buttons, More last at the trailing edge. No panel's button (the console's toolbar has them); More has their
-    // Panels menu.
+    // The Map's own window's toolbar: two groups, its items in Apple's order (HIG, Toolbars): the sidebar's button first, at the
+    // leading edge, then the workflows; space weather and the bell, Find, the list's and the selected panel's buttons, More last at
+    // the trailing edge. No operating style (the Operating view's toolbar has them) and no panel's button (the console's toolbar has
+    // them); More has their Panels menu.
     openPanel(@"map");
     pump(0.2);
     NSMutableArray<NSString *> *order = [NSMutableArray array];
     for (NSToolbarItem *i in mapw.toolbar.items)
         if (![i.itemIdentifier hasPrefix:@"NSToolbar"]) [order addObject:i.itemIdentifier];
-    NSArray *want = @[ @"map.sidebar.toggle", @"map.workflow", @"map.operatingstyle", @"map.solar", @"map.bell", @"map.find",
-                       @"map.list.toggle", @"map.selected.toggle", @"map.more" ];
-    bool centred = false;
-    if (@available(macOS 13.0, *)) centred = [mapw.toolbar.centeredItemIdentifiers isEqualToSet:[NSSet setWithObject:@"map.operatingstyle"]];
+    NSArray *want = @[ @"map.sidebar.toggle", @"map.workflow", @"map.solar", @"map.bell", @"map.find", @"map.list.toggle",
+                       @"map.selected.toggle", @"map.more" ];
+    bool centred = false;  // nothing centred: the styles were
+    if (@available(macOS 13.0, *)) centred = mapw.toolbar.centeredItemIdentifiers.count > 0;
     std::string found;
     for (NSString *ident in @[ @"map.newqso", @"map.logtable", @"map.spotstable", @"map.contactmap", @"map.qsodetails" ])
         if (mapControl(ident)) found += std::string(" ") + ident.UTF8String;
     NSMenuItem *panels = moreItem(@"map.more.panels");
-    CHECK([order isEqualToArray:want] && centred && found.empty() && panels.submenu.numberOfItems > 0,
-          "the Map's toolbar: %s (the styles centred: %d); no panel's button in it:%s; More's Panels menu (%ld items)",
+    CHECK([order isEqualToArray:want] && !centred && found.empty() && panels.submenu.numberOfItems > 0,
+          "the Map's toolbar: %s (an item centred: %d); no panel's button in it:%s; More's Panels menu (%ld items)",
           [order componentsJoinedByString:@" "].UTF8String, centred, found.empty() ? " none" : found.c_str(),
           (long)panels.submenu.numberOfItems);
 
     // More's actions are the Map's commands (MapCommands.mm's table, as the frame's ⋯ menu's are): each item has the menu bar's
     // command's target and action and, as its menu opens, the command's title in the language chosen (German, then English again)
-    // and its tick; the workflows' and the styles' forms in the overflow menu choose through the commands' target too.
+    // and its tick; the workflows' form in the overflow menu chooses through the commands' target too.
     NSSearchField *field = (NSSearchField *)mapControl(@"map.find");
     {
         auto language = [](const char *code) {
@@ -590,22 +662,21 @@ void toolbarPanels() {
         auto firstOfForm = [](NSString *ident) {
             return toolbarItem(mapw, ident).menuFormRepresentation.submenu.itemArray.firstObject;
         };
-        NSMenuItem *wfForm = firstOfForm(@"map.workflow"), *styleForm = firstOfForm(@"map.operatingstyle");
-        NSMenuItem *wfCommand = menuBarCommand(@"map.command.workflow").submenu.itemArray.firstObject,
-                   *styleCommand = menuBarCommand(@"map.command.operatingstyle").submenu.itemArray.firstObject;
-        bool forms = wfForm && styleForm && wfForm.target == wfCommand.target && wfForm.action == wfCommand.action &&
-                     styleForm.target == styleCommand.target && styleForm.action == styleCommand.action;
+        NSMenuItem *wfForm = firstOfForm(@"map.workflow");
+        NSMenuItem *wfCommand = menuBarCommand(@"map.command.workflow").submenu.itemArray.firstObject;
+        bool forms = wfForm && wfForm.target == wfCommand.target && wfForm.action == wfCommand.action &&
+                     menuBarCommand(@"map.command.workflow").submenu.numberOfItems == 2;
         CHECK(inGerman.empty() && inEnglish.empty() && forms,
               "More's actions are the Map's commands: their target, action, tick and title, in German (%s) and in English again (%s); "
-              "the workflows' and the styles' forms choose through the commands' target (%d)",
+              "the workflows' form (two) chooses through the commands' target (%d)",
               inGerman.empty() ? "as the menu bar's" : inGerman.c_str() + 2,
               inEnglish.empty() ? "as the menu bar's" : inEnglish.c_str() + 2, forms);
     }
 
-    // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the styles first, then the
-    // selected panel's and the list's buttons, Find and the workflows; space weather and the bell last. What has gone at each width is
-    // the start of that order.
-    NSArray<NSString *> *goes = @[ @"Operating style", @"Selected", @"List", @"Search", @"Workflow", @"Space weather", @"Watch list alerts" ];
+    // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the selected panel's and
+    // the list's buttons first, Find and the workflows; space weather and the bell last. What has gone at each width is the start of
+    // that order.
+    NSArray<NSString *> *goes = @[ @"Selected", @"List", @"Search", @"Workflow", @"Space weather", @"Watch list alerts" ];
     NSRect was = mapw.frame;
     for (CGFloat width : {1100.0, 900.0, 700.0}) {
         [mapw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), width, NSHeight(was)) display:YES];
@@ -733,7 +804,7 @@ void toolbarPanels() {
         NSStackView *bar = (NSStackView *)viewWithIdentifier(panelView(mapw), @"map.frame.bar");
         NSRect consoleWas = console.frame;
         bool detached = false;
-        for (int i = 0; i < 16 && console && !(detached = [bar.detachedViews containsObject:field]); ++i) {
+        for (int i = 0; i < 26 && console && !(detached = [bar.detachedViews containsObject:field]); ++i) {
             NSRect f = console.frame;
             [console setFrame:NSMakeRect(NSMinX(f), NSMinY(f), NSWidth(f) - 60, NSHeight(f)) display:YES];
             [console.contentView layoutSubtreeIfNeeded];
@@ -776,15 +847,17 @@ void toolbarPanels() {
     pump(0.4);
     NSMutableArray<NSString *> *rowAfter = rowIds();
     doneWithSettings();
-    // The row narrowed until it lets the styles go, then the Map in its own window: every item of its toolbar in sight.
+    // The row narrowed until it lets the selected panel's button go (the first to go), then the Map in its own window: every item of
+    // its toolbar in sight.
     NSStackView *narrow = (NSStackView *)viewWithIdentifier(panelView(mapw), @"map.frame.bar");
-    auto stylesGone = [&] {
+    NSView *firstToGo = mapControl(@"map.selected.toggle");
+    auto letGo = [&] {
         for (NSView *v in narrow.detachedViews)
-            if ([styleBar isDescendantOf:v]) return true;
+            if (firstToGo && [firstToGo isDescendantOf:v]) return true;
         return false;
     };
     bool gone = false;
-    for (int i = 0; i < 16 && console && !(gone = stylesGone()); ++i) {
+    for (int i = 0; i < 16 && console && !(gone = letGo()); ++i) {
         NSRect f = console.frame;
         [console setFrame:NSMakeRect(NSMinX(f), NSMinY(f), NSWidth(f) - 60, NSHeight(f)) display:YES];
         [console.contentView layoutSubtreeIfNeeded];
@@ -797,9 +870,9 @@ void toolbarPanels() {
     std::string blank;
     for (NSToolbarItem *item in mapw.toolbar.items)
         if (item.view.hiddenOrHasHiddenAncestor) blank += std::string(" ") + item.itemIdentifier.UTF8String;
-    CHECK(gone && blank.empty() && styleBar.window == mapw && !styleBar.hiddenOrHasHiddenAncestor,
-          "the row in a frame too narrow for the styles (let go: %d), then the Map in its own window: its toolbar's items all in sight "
-          "(hidden:%s)", gone, blank.empty() ? " none" : blank.c_str());
+    CHECK(gone && blank.empty() && firstToGo.window == mapw && !firstToGo.hiddenOrHasHiddenAncestor,
+          "the row in a frame too narrow for the selected panel's button (let go: %d), then the Map in its own window: its toolbar's "
+          "items all in sight (hidden:%s)", gone, blank.empty() ? " none" : blank.c_str());
     NSArray<NSString *> *back = toolbarIds(mapw.toolbar.items), *keptAfter = keptIds();
     CHECK(reset && [rowAfter isEqualToArray:asRow(want)] && [back isEqualToArray:want] && mapControl(@"map.bell").window == mapw &&
               (!keptAfter || [keptAfter isEqualToArray:want]),

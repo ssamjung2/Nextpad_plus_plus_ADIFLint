@@ -7,7 +7,7 @@
 // a click does and on again; the selection, and what is at a point, named by their layer; the spots' rotor, through every spot in
 // view and found by its call, a press choosing one as a click does; the floating controls and the toolbar's items named.
 //
-// Reached:  from spots() (Spots.mm), the Map in its own window in Live with the spots' fixtures, 1A0KM's spot chosen, the legend
+// Reached:  from spots() (Spots.mm), the Map in its own window On the Air with the spots' fixtures, 1A0KM's spot chosen, the legend
 //           showing the spots.
 // Leaves:   the legend as it was, 1A0KM's spot chosen again.
 

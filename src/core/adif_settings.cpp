@@ -459,7 +459,8 @@ const std::vector<const Spec *> &all() {
         &consoleStyleLayoutsMoved.spec, &stylesArrangePanels.spec, &layoutPreset.spec, &layoutItemsV3.spec, &mapSidebar.spec, &mapList.spec,
         &mapSelected.spec,
         // Interactive Map: its workflows, views and lists
-        &mapWorkflow.spec, &mapQuickView.spec, &mapUserViews.spec, &mapWf.of.spec, &mapWfSaved.of.spec, &mapOperatingStyle.spec, &mapStyle.spec,
+        &mapWorkflow.spec, &mapQuickView.spec, &mapUserViews.spec, &mapWf.of.spec, &mapWfSaved.of.spec, &mapSetup.of.spec,
+        &mapSetupSaved.of.spec, &mapSetupInForce.spec, &mapSetupStyle.spec, &mapOperatingStyle.spec, &mapStyle.spec,
         &mapContacts.spec, &mapPaths.spec, &mapMine.spec, &mapColorBy.spec, &mapListKind.spec, &mapListFrom.spec, &mapListGrid.spec,
         &mapListUnits.spec, &mapListPageSize.spec, &mapListWithin.spec, &mapListColumns.of.spec, &mapListSort.of.spec, &mapListHeight.spec,
         &mapSidebarWidth.spec, &mapSelectedWidth.spec, &mapSectionsClosed.spec, &mapSectionsOpen.spec, &mapSidebarOrder.spec, &mapPanelOrder.spec,

@@ -183,8 +183,8 @@ void mapToolbars() {
     pump(0.4);
     choose(layoutCommand(@"reset"));
     NSWindow *map = windowIdentified(@"map.window");
-    NSArray<NSString *> *const controls = @[ @"map.sidebar.toggle", @"map.workflow", @"map.operatingstyle", @"map.solar", @"map.bell",
-                                             @"map.find", @"map.list.toggle", @"map.selected.toggle" ];
+    NSArray<NSString *> *const controls = @[ @"map.sidebar.toggle", @"map.workflow", @"map.solar", @"map.bell", @"map.find",
+                                             @"map.list.toggle", @"map.selected.toggle" ];
     // Each control in the one window and to be seen; "" when all are.
     auto unseen = [&](bool inToolbar) {
         std::string out;
@@ -201,15 +201,19 @@ void mapToolbars() {
         NSView *filters = mapControl(@"map.toolbar");
         if (!unseen(true).empty()) wrong += "; World Map view:" + unseen(true);
         if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; World Map view: the frame's row";
+        if (mapControl(@"map.operatingstyle")) wrong += "; World Map view: the operating styles";
         if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; World Map view: no filter bar";
         choose(kConsole);
         std::string away = unseen(false);
-        if (away == " map.operatingstyle" && moreItem(@"map.operatingstyle.form")) away.clear();  // the first to go into the row's More
         if (!away.empty()) wrong += "; Operating view:" + away;
+        NSView *styles = consoleControl(@"map.operatingstyle");
+        if (!styles || styles.window != window() || [styles isDescendantOf:panelView(map)])
+            wrong += "; Operating view: the operating styles not in its toolbar";
         if (window().toolbar != nil && toolbarOfMap()) wrong += "; Operating view: the Map's toolbar";
     }
     CHECK(wrong.empty(), "the Map's controls in the window's toolbar in World Map, its filters under it, and in its frame's row in the "
-                         "Operating view, twice (%s)", wrong.empty() ? "each" : wrong.c_str());
+                         "Operating view, the operating styles in the Operating view's toolbar only, twice (%s)",
+          wrong.empty() ? "each" : wrong.c_str());
 
     // The person's arrangement: one for the Map's own window, the World Map view and the frame's row, the view switcher never in it.
     choose(kMap);
@@ -355,7 +359,7 @@ void commands() {
           "the window closed (%s)", keyed.c_str(), behind.c_str(), own.c_str(), after.c_str(), gone.c_str());
 
     // The commands that open a panel, from the window closed and from another view.
-    auto live = [] { return ((NSSegmentedControl *)mapControl(@"map.workflow")).selectedSegment != 0; };
+    auto onAir = [] { return ((NSSegmentedControl *)mapControl(@"map.workflow")).selectedSegment != 0; };
     for (int open = 0; open < 2; ++open) {
         std::string said;
         auto expect = [&](const char *name, int view, const std::string &holds) {
@@ -373,9 +377,9 @@ void commands() {
             [flow sendAction:flow.action to:flow.target];
             pump(0.2);
         }
-        if (live()) said += " still in Live;";
-        expect("Live Map...", kMap, "map");
-        if (!live()) said += " Live Map... not in Live;";
+        if (onAir()) said += " still On the Air;";
+        expect("On the Air Map...", kMap, "map");
+        if (!onAir()) said += " On the Air Map... not On the Air;";
         expect("Log Table...", kLog, "logtable");
         expect("Spots & Hunting...", kConsole, "map spots aids newqso");
         expect("Start Logging", kConsole, "map newqso");
@@ -404,8 +408,8 @@ void views() {
     choose(layoutCommand(@"reset"));  // Map Focus as it comes, whatever a part before left of it
 
     // What each view shows.
-    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
-    const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.operatingstyle map.solar map.bell map.find "
+    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.styles console.toolbar.panels";
+    const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.solar map.bell map.find "
                                  "map.list.toggle map.selected.toggle map.more";
     const struct {
         int view;

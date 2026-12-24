@@ -51,9 +51,9 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
   what arrived and where it went.
 - **An operating map.** **History** maps what your log reached: the squares, countries, US
   states and counties, CQ and ITU zones, POTA parks and IOTA groups you worked, with your
-  progress toward DXCC, WAS, WAZ and VUCC. **Live**, **DX Chase** and **POTA** show the
-  stations spotted now and which your log needs (DX Chase only DX, outside your own country;
-  POTA parks light blue until you've hunted them), each spot in the order you work it, with
+  progress toward DXCC, WAS, WAZ and VUCC. **On the Air** shows the
+  stations spotted now and which your log needs (Needed on its band first, or the POTA
+  activators, parks light blue until you've hunted them), each spot in the order you work it, with
   Next Opportunity (⌥⌘G), a watch list, filters for the stations spotted and who heard them
   (PSKReporter's "who hears me" too), Band conditions, space
   weather from NOAA, the aurora and the NCDXF beacons. A globe or a flat map, offline, with
@@ -161,9 +161,9 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   CSV**, **Export Cabrillo**, and **QSL labels** on Avery sheets.
 
 **The Interactive Map** (called "the Map" in this README)
-- Four ways of working, each keeping its own layers, colours, list and Quick View:
-  **History** (the log), **Live** (the stations spotted now and which your log needs),
-  **DX Chase** (the DXCC entities and bands you need) and **POTA** (parks to hunt).
+- Two ways of working, each keeping its own layers, colours, list and Quick View:
+  **History** (the log) and **On the Air** (the stations spotted now and which your log needs).
+  The World Map view and the Operating view keep a set-up each; the operating styles set the Operating view's.
   **Quick Views** show one layer or kind of spot at a time, and **Save View** keeps your own.
 - A **globe** you turn by dragging, or Equirectangular, Mercator or Equal Earth; zoom in
   for detail, or jump to a continent with **Region**; **Find** a call, grid, DXCC entity or
@@ -179,7 +179,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   placeholders), other programs' references, **lines to contacts** in their contacts'
   colours, and **distance rings**.
 - **Filters** by band, mode, date, confirmation (by any service or one), DXCC need, spot age,
-  source and program, **Only DX** (DX Chase's: not your own country's stations), and **More
+  source and program, **Only DX** (not your own country's stations; Chasing starts with it on), and **More
   Filters** by place, distance, kind of record, the **stations spotted** and **who heard
   them**, or **who hears** a call (yours: PSKReporter's view); each a tag while it is on, and
   **Clear** says how many are on.
@@ -326,14 +326,14 @@ submenus.
 | **Views** | |
 | World Map / Operating / Logbook / Activation | ADIF Lint's window in that view: the Interactive Map; the panels you operate with, in the layout you left them in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
 | **Logging & Operating** | |
-| Start Logging | Opens the Operating view in the Map Focus layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
+| Start Logging | Opens the Operating view in the Map Focus layout: the Interactive Map On the Air (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
 | Start Activation... | Opens the Activation view, then its setup window for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
 | Start Contest... | Opens the Operating view in the Log Focus layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
 | Layout Options | Choose the Operating view's layout (Map Focus, Log Focus, Spots Focus, All-in-One and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
 | Panels | Show or hide each panel |
 | **Map & Spots** | |
 | Map & Explorer... | The World Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
-| Live Map... | The World Map view, showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
+| On the Air Map... | The World Map view, showing who is on the air now (On the Air) |
 | Spots & Hunting... | The Operating view in the Spots Focus layout, with the Spots panel, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
 | Interactive Map *(submenu)* | Everything the Map's toolbar, its More menu and its keys do, each key beside its command, while the Map shows |
 | **Validate & Repair** | |

@@ -62,8 +62,8 @@ NSView *makeFloatingControls() {
     [mw.zoomLabel.widthAnchor constraintEqualToConstant:42].active = YES;  // up to "16384×" (Map Detail)
     NSButton *out = smallButton(@"−", @"Zoom out (−)", ^{ [mw.view zoomBy:1 / 1.5]; });
     NSButton *in = smallButton(@"+", @"Zoom in (+, or double-click the map)", ^{ [mw.view zoomBy:1.5]; });
-    NSButton *fit = smallButton(@"Fit Log", @"Zoom to the log's QSOs (in Live, to the spots shown)", ^{
-        if (live()) [mw.view fitSpots];
+    NSButton *fit = smallButton(@"Fit Log", @"Zoom to the log's QSOs (On the Air, to the spots shown)", ^{
+        if (onAir()) [mw.view fitSpots];
         else [mw.view fitLog];
     });
     NSButton *home = smallButton(@"Home", @"Your station in the middle of the map, at the zoom it has (Settings, Your Station's grid); or "

@@ -7,7 +7,7 @@ describes every window and option; the [README](../README.md) covers installing.
 Every command is on the **Plugins → ADIF Lint** menu, grouped under **Views** (World Map, Operating, Logbook and
 Activation: [the views](#the-views) of ADIF Lint's window), **Logging & Operating**
 (Start Logging, Start Activation..., Start Contest..., and the **Layout Options** and **Panels** submenus),
-**Map & Spots** (Map & Explorer..., Live Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
+**Map & Spots** (Map & Explorer..., On the Air Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
 commands), **Validate & Repair** (Check Log..., Next Problem, Previous Problem, Fix Field Lengths), the submenus
 **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze** and **QSL & Integrations**, and **Help & About**
 (Settings..., then About ADIF Lint...). Four switches are in Settings, not in the menu: **Check .adi files while typing
@@ -40,7 +40,7 @@ sheet, a panel that slides down from the window you asked in, so only that windo
    distances and Only DX all start from them ([Settings](#settings)).
 4. **Start Logging** opens ADIF Lint's window in its **Operating** view; log a contact in the QSO panel and press Return
    ([Log a contact](#log-a-contact)).
-5. The **World Map** view (⌘1) shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
+5. The **World Map** view (⌘1) shows where you've worked, and in **On the Air** who is on the air now ([Interactive Map](#interactive-map)).
 6. **Uploads & Confirmations...** uploads your QSOs and downloads confirmations
    ([Uploading and confirmations](#uploading-and-confirmations)).
 
@@ -130,10 +130,10 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
 
 ### Chase DX
 
-1. On the Map, choose the **Chasing** style (or the **DX Chase** workflow). The spots show the
-   DXCC entities and bands you need first (**Needed on its band**), plain DX spots only, and the
-   grey line.
-2. DX Chase shows **only DX**: stations in your own country are left out (the tag **Only DX**
+1. In the Operating view, choose the **Chasing** style (or, on the Map, **On the Air** and its Quick View
+   **Needed on its band**). The spots show the DXCC entities and bands you need first, plain DX spots only,
+   and the grey line.
+2. Chasing shows **only DX**: stations in your own country are left out (the tag **Only DX**
    under the toolbar says so; click it to see them all again). Your country is the DXCC entity your grid
    is in, or your callsign's when Your Station has no grid.
 3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
@@ -143,13 +143,14 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
 5. The **Static Map** shows the station and you, and its spot's card. Log it: in the Chasing
    style the Map moves on to the next opportunity.
 
-![DX Chase in the Chasing style: 1A0KM, needed on its band, the grey line, and the tags Needed on its band and Only DX](images/map-chasing.png)
+![On the Air in the Chasing style: 1A0KM, needed on its band, the grey line, and the tags Needed on its band and Only DX](images/map-chasing.png)
 
 See [Operating styles](#operating-styles) and [Spots on the map](#spots-on-the-map).
 
 ### Hunt parks (POTA)
 
-1. On the Map, choose the **POTA** workflow: the POTA activators spotted now, at their parks.
+1. On the Map, choose **On the Air** and its Quick View **POTA activators**: the POTA activators spotted now, at
+   their parks, those at parks you haven't hunted first (**New POTA parks** shows only those).
 2. Their badges say what each park is for you: **light blue** a park you haven't hunted,
    **green** one you have. The rings say what the station is for your DXCC (two rings a new DXCC,
    dashed a new band or mode).
@@ -178,7 +179,7 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### See who hears you
 
-1. On the Map, in **Live**, open **More Filters…** and find the **Spots** group.
+1. On the Map, in **On the Air**, open **More Filters…** and find the **Spots** group.
 2. Tick **Show who hears** (leave the callsign empty for yours). The map turns the spots around:
    every station that heard you, where it is, with a line to you, as on PSKReporter's map. The
    markers are the stations that heard you, and say so: hover over one and the status bar reads
@@ -861,7 +862,7 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 ### Opening it
 
 - **Start Logging** opens it for everyday logging (the Map Focus layout): the Map, the QSO panel beside it. The Map is
-  set for operating each time: **Live**, spots from the **last 5 minutes**,
+  set for operating each time: **On the Air**, spots from the **last 5 minutes**,
   **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
   and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
@@ -874,8 +875,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   [Contests and Field Day](#contests-and-field-day)).
 - **Spots & Hunting...** opens the Spots Focus layout: the Map over the spots and Operating Aids, the QSO panel beside them.
 - **Operating**, under Views in the ADIF Lint menu, opens it as you left it.
-- An operating style chosen on the Map (Social, Chasing, Contest, Portable) changes only the map, in the
-  Operating view as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
+- The operating styles (Social, Chasing, Contest, Portable) are in the Operating view's toolbar, in every layout. A
+  style changes only the Map's set-up in the Operating view, never the World Map view's: the panels stay where they are
+  (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -1532,35 +1534,44 @@ The Map has two ways of working, chosen at the left of its toolbar:
 - **History** reads the log: what you worked on each layer (grid squares, countries, US
   states and counties, zones, POTA parks, IOTA groups), confirmed or not, for looking back
   and planning.
-- **Live** shows the stations spotted now, and which of them your log needs: a new DXCC, a
-  new band or mode for an entity, a new park.
-- **DX Chase** is Live for the DXCC entities and bands you need: it opens on **Needed on its
-  band**, with plain DX spots (no programs), no parks, and the grey line. It shows only DX:
-  stations in your own DXCC entity are left out (see **Only DX** under Sources and Filters).
-- **POTA** is Live for the parks: it opens on **POTA activators**, with every park (those you
-  worked badged) and no DXCC shading. It only ever shows POTA's activators: **Clear** keeps
-  that, and the program menu offers POTA only or New POTA parks (Live has every program's
-  spots). Its **Best opportunity** puts the parks you haven't hunted first, then the other
-  activators (elsewhere a new DXCC comes first).
+- **On the Air** shows the stations spotted now, and which of them your log needs: a new DXCC,
+  a new band or mode for an entity, a new park. Its Quick Views choose which spots show:
+  **Needed on its band** puts the DXCC entities and bands you need first, and **POTA
+  activators** and **New POTA parks** put the parks you haven't hunted first.
 
 Each keeps its own layers, colours, list, Quick View and spot program: switch and come back,
-and each is as you left it. The first time, Live shows the spots and their list, with the
+and each is as you left it. The first time, On the Air shows the spots and their list, with the
 countries and parks you worked shaded and the grey line on.
+
+(An earlier version had **DX Chase** and **POTA** workflows too. Each is now On the Air with a
+Quick View: what you had set up in either is kept as a Quick View of your own, named “DX Chase”
+or “POTA”, under On the Air's.)
+
+**Two set-ups.** The Map keeps one set-up in the **World Map** view, for exploring, and another
+in the **Operating** view, where the operating styles set it. Each has its own workflow, Quick
+View, layers and colours: changing one leaves the other alone. The Map in its own window (its
+frame's **Open in New Window**) keeps the set-up of the view it came from. The Logbook and
+Activation views don't hold the Map.
 
 ### Operating styles
 
-The four segments in the middle of the toolbar, **Social**, **Chasing**, **Contest** and
+The four segments in the **Operating** view's toolbar, **Social**, **Chasing**, **Contest** and
 **Portable**, set the Map up for the way you are operating: click one to choose it, and click
-the chosen one again for no style. The chosen one takes its style's colour: Social purple,
-Chasing orange, Contest red, Portable green (the workflows stay blue). The menu beside them
-(**⋯**) has **No Style**, then **Reset**, **Save** and **Info…**. A style chooses the workflow and its Quick View, the
-layers, the sun's shading, the palette, the text size and the distance rings; nothing else.
+the chosen one again for no style. They show in every layout, and the Map's own toolbar has
+none. The chosen one takes its style's colour: Social purple, Chasing orange, Contest red,
+Portable green. The menu beside them (**⋯**) has **No Style**, then **Reset**, **Save** and
+**Info…**; so does **Operating Style** in the ADIF Lint menu's **Interactive Map**, after the styles. A style chooses the workflow and its Quick View, the layers, the sun's shading, the
+palette, the text size and the distance rings, in the Operating view's set-up; nothing else.
+The World Map view's set-up is never touched by a style. Choose a style while the Map shows
+the World Map's set-up (in its own window, from the World Map view) and the Map takes it the
+next time it shows the Operating view's; until then Reset, Save and Restore Previous Style are
+dimmed.
 
 | Style | For | The first time |
 |---|---|---|
 | **Social** | A comfortable QSO with context | History, Contacts: your contacts with lines to them, distance and bearing; no spots |
-| **Chasing** | The next needed contact | DX Chase, Needed on its band, DXCC shading, the grey line |
-| **Contest** | Valid contacts quickly | Live, All spots with their calls, CQ zones, high contrast; no award shading, and no beacons, so nothing on the map moves by itself |
+| **Chasing** | The next needed contact | On the Air, Needed on its band, plain DX spots only (Only DX), DXCC shading, the grey line |
+| **Contest** | Valid contacts quickly | On the Air, All spots with their calls, CQ zones, high contrast; no award shading, and no beacons, so nothing on the map moves by itself |
 | **Portable** | Operating in the field | History, Contacts, distance rings, large high-contrast text; no spots, space weather, aurora or grid, so no feed starts by itself |
 
 - **Your changes stay with the style.** Change a layer or the palette while a style is
@@ -1585,8 +1596,8 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
   (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
-- **The panels stay as they are.** A style changes only the map, in its own window and in ADIF Lint's
-  window alike: it opens, closes and moves no panel. To arrange the panels, choose a layout from **Layout
+- **The panels stay as they are.** A style changes only the Map's set-up in the Operating view: it
+  opens, closes and moves no panel. To arrange the panels, choose a layout from **Layout
   Options**. (Styles used to arrange the panels too. A layout you kept with a style's **Save** is
   now one of your own layouts there, named after the style: “Social (yours)”.)
 
@@ -1598,7 +1609,7 @@ logging](#the-contact-you-are-logging)). That is the QSO panel's doing, not a st
 moves nothing.
 Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
 
-From the keyboard, Tab to the styles in the toolbar (with Keyboard navigation on), then use the
+From the keyboard, Tab to the styles in the Operating view's toolbar (with Keyboard navigation on), then use the
 arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
@@ -1607,11 +1618,10 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
 
 - **The toolbar**, in the window's title bar, after the view switcher (in its own window, after the title, **Interactive
   Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
-  **History**, **Live**, **DX Chase** or **POTA**; in the middle the operating styles (see
-  [Operating styles](#operating-styles)); at the right **Space weather** (see
+  **History** or **On the Air**; at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
   [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
-  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and in Live
+  chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and On the Air
   goes to the station's place (from the callbook, else from what is known); **⌥⌘F**, or **⌘F** in the Map; when the field
   is out of sight, it opens in a popover),
   the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
@@ -1620,8 +1630,7 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (**Show** or
   **Hide** each of QSO, Log Table, Spots, Static Map, QSO Details, “Elmer” Operating Aids and
   Clocks; the Operating view's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
-  browser). In a narrow window the styles go into
-  the toolbar's **»** menu first, and space weather and the bell last.
+  browser). In a narrow window space weather and the bell go into the toolbar's **»** menu last.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
     back. It is kept, one arrangement for the World Map view, the Map's own window and its frame in the Operating view;
@@ -1637,13 +1646,13 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     frame's own **⋯**), which also lists what the frame is too narrow to show.
 - **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
-  dates and confirmation; in Live **DXCC** (which spots by what they mean for your DXCC, as
+  dates and confirmation; On the Air **DXCC** (which spots by what they mean for your DXCC, as
   the Quick Views), **Spots** (any program, POTA only, new POTA parks, or plain DX only), how
   new the spots are and from which source, as in Sources and Filters; and the continent),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
   tooltip. A filter the
   filter bar can't show (a line of More Filters in use, such as its places, the distance or
-  the records, but not the continents; in Live, the dates and confirmation, which spots don't
+  the records, but not the continents; On the Air, the dates and confirmation, which spots don't
   follow, and the Quick View) is a tag beside it: click the tag to remove that filter.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
   close or open it; its chevron points right when it is closed and down when it is open.
@@ -1654,14 +1663,14 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     among all of it; **All QSOs** goes back to squares, countries and parks. **Needs
     confirmation** keeps the QSOs not yet confirmed by card, LoTW or eQSL (it sets the
     toolbar's confirmation menu to **Not confirmed**, and another Quick View sets it back).
-    In Live, the spots by what they mean: **All spots**, **Needed on its band** (a new DXCC
+    On the Air, the spots by what they mean: **All spots**, **Needed on its band** (a new DXCC
     or a new band: an entity you haven't worked on the spot's band), **New DXCC**, **New
     band**, **New mode**, **New POTA parks**, **POTA activators**, **My watch list**,
     **Worked before**, each with its count; choosing one shows only those, on the map and in
     the list. **Save View…** under them keeps the layers, colours and filters as they are
-    (and in Live which spots show) as a Quick View of your own in that workflow, after the
+    (and On the Air which spots show) as a Quick View of your own in that workflow, after the
     others; right-click one of yours to remove it.
-  - **Spots** (Live): **Heat map** (see [Space weather and
+  - **Spots** (On the Air): **Heat map** (see [Space weather and
     propagation](#space-weather-and-propagation)), **Lines from the spotters** (see
     [Spots on the map](#spots-on-the-map)), **Sources and Filters…**, refresh, and
     **Watch List…** (see
@@ -1691,9 +1700,9 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   window, on its Map Display page (see [Map Display and export](#map-display-and-export) and
   [Settings](#settings)).
 - **The status bar**, under the map: what the map shows, then what is under the pointer (or a
-  hint for the workflow you're in). In History, the QSOs and the dates they span; in Live, the
+  hint for the workflow you're in). In History, the QSOs and the dates they span; On the Air, the
   stations spotted and when a feed last brought spots. While the filters keep fewer, it says
-  how many of how many, such as "40 of 257 QSOs on the map". In Live a symbol before it says how
+  how many of how many, such as "40 of 257 QSOs on the map". On the Air a symbol before it says how
   fresh the spots are: a green tick when the newest is less than 15 minutes old and every source
   you turned on is answering; an orange triangle when the spots are older or a source's last
   request failed (then named, such as "DX cluster not answering", or "Offline Mode: nothing is
@@ -1714,7 +1723,7 @@ the heading for **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom
 **⌥↑** or **⌥↓** with the heading focused (Tab reaches it with macOS's keyboard navigation
 on); VoiceOver offers the same moves as actions on the heading and says the card's new place.
 **Reset Card Order**, in the same menu, puts the column back as it was. Each column's order
-is remembered. A card that isn't showing (Spots outside Live, Awards outside History) goes
+is remembered. A card that isn't showing (Spots outside On the Air, Awards outside History) goes
 with the card above it, and is where it was when it shows again.
 
 ### Layers: Worked, All and Labels
@@ -1837,7 +1846,7 @@ shows every QSO again.
 
 The **Spots** layer marks the stations spotted now, live, beside your log:
 
-![Live: DL1ABC chosen, its line from your station, K9ABC calling from a POTA park, the legend with each kind of spot, and the selected panel with the spot's facts](images/map-spots.png)
+![On the Air: DL1ABC chosen, its line from your station, K9ABC calling from a POTA park, the legend with each kind of spot, and the selected panel with the spot's facts](images/map-spots.png)
 
 - **All** fetches the spots and marks each station: a dot in a ring in its colour (see
   [Colours](#colours): by confirmation, what the spot means for your log), solid for 10
@@ -1876,7 +1885,7 @@ it is at its country's centre.
 
 The layer's boxes are the **Spots** row under **Places** in the sidebar's **Layers** card:
 **All** shows the stations spotted, **Labels** their calls. Spots are never "worked", so the
-row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Heat map**,
+row has nothing under Worked. The sidebar's **Spots** card (On the Air) holds **Heat map**,
 **Lines from the spotters**, **Sources and Filters…**, the refresh arrow and **Watch List…**.
 
 **Sources and Filters…** chooses which spots show:
@@ -1889,8 +1898,8 @@ row has nothing under Worked. The sidebar's **Spots** card (in Live) holds **Hea
 - **Only DX: not** *your country* leaves out the stations in your own DXCC entity, from their
   callsigns. Yours is the entity whose land holds your grid (Settings → Your Station, else
   the log's most used MY_GRIDSQUARE), else your callsign's; the box names it. Alaska, Hawaii
-  and Puerto Rico are DXCC entities of their own, so from the lower 48 they still show. DX
-  Chase starts with it on, Live and POTA with it off, and each keeps its own; while it is on,
+  and Puerto Rico are DXCC entities of their own, so from the lower 48 they still show. The
+  Chasing style starts with it on, On the Air with it off, and each set-up keeps its own; while it is on,
   a tag under the toolbar says so (click it to turn it off), and **Clear** turns it off. With
   **Who hears** on, or **Stations spotted** named (More Filters), those stations show whatever
   their country.
@@ -1901,7 +1910,7 @@ is doing ("Spothole: 42 new spots at 14:02 UTC (every 2 minutes)", "DX cluster: 
 to dxc.hamserve.uk:7300 as N0CALL."). The Map's band and mode filters and **More Filters**'
 places apply to spots too; the dates and confirmation don't.
 
-**More Filters…** has a **Spots** group for which stations' spots show (in Live), each kept
+**More Filters…** has a **Spots** group for which stations' spots show (On the Air), each kept
 until you clear it, each a tag under the toolbar while it is on:
 
 - **Stations spotted**: only the spots of these stations, the ones on the air (a portable
@@ -2154,7 +2163,7 @@ On the globe:
   kilometre is some 30 points across, and on the globe out to 0.25×, the whole Earth small in
   the window (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
-  View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and in Live to
+  View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and On the Air to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
   **Region**, in the sidebar's Map card, zooms to a continent (Africa, Antarctica, Asia,
   Europe, North America, Oceania, South America; the globe turns to face it). Fit Log,
@@ -2302,7 +2311,7 @@ and page size are remembered.
 
 ### The selected panel and the situation
 
-![A spot chosen in Live: the selected panel with its facts, why it is worth working and New QSO; the situation under it](images/map-status.png)
+![A spot chosen On the Air: the selected panel with its facts, why it is worth working and New QSO; the situation under it](images/map-status.png)
 
 The panel on the right shows what you clicked (pointing only describes it, in the footer):
 
@@ -2384,7 +2393,7 @@ the log, as the filters keep it, is toward awards whose rules were read from the
 A name shows its layer in History. The sponsors' rules have more (dates, bands, where you
 operated from): check them before you apply.
 
-**Band conditions** (in Live, closed and opened with its chevron) tells how the bands are doing, from
+**Band conditions** (On the Air, closed and opened with its chevron) tells how the bands are doing, from
 the spots the Spots filters keep. It compares every band, so it ignores the band filter, and
 says so while that is on ("Band conditions: every band, 20m in focus"). A line for the band in focus (the band filter's, else the
 chosen spot's, else the one most heard near you), such as "20m: 23 stations spotted (EU 12, NA
@@ -2394,7 +2403,7 @@ the best report they gave. Click a band's name to show only that band (the band 
 again for every band. With space weather on, the line ends with the solar flux and the K and A
 indices.
 
-**Recent spots** (in Live) are the five newest, with their frequency, band, mode and age
+**Recent spots** (On the Air) are the five newest, with their frequency, band, mode and age
 (fainter after 15 minutes); click a call to choose its spot. **View all spots →** shows the
 list's Spots.
 
@@ -2428,7 +2437,7 @@ In the sidebar's **Sun and propagation**:
   some beacons can be off the air: see [ncdxf.org/beacon](https://www.ncdxf.org/beacon/) for
   their status.
 
-**Heat map**, in the sidebar's Spots card (Live), shows the spots the filters keep as warmth: where many
+**Heat map**, in the sidebar's Spots card (On the Air), shows the spots the filters keep as warmth: where many
 stations are spotted now, the map is warmer, so a band's openings show at a glance.
 
 ### The watch list
@@ -2440,13 +2449,13 @@ selected panel or **Watch** in a row's right-click menu, or edit the whole list 
 List…** in the sidebar's Spots card (the entities' names are completed as you type). When one is
 spotted:
 
-- it shows in Live's **My watch list** Quick View, with the others;
+- it shows in On the Air's **My watch list** Quick View, with the others;
 - its call has a star on the map, its row a star in the list (the **★** column), and it comes
   first under **Sort: Best opportunity**; **Why it matters** begins with **Watched**, and the
   selected panel says **On your watch list**;
 - the **bell** in the toolbar counts it. The bell is orange when one was spotted since you
   last opened it, or when the feeds have sent nothing for 15 minutes; click it for the
-  stations (choose one to show its spot, in Live), the feeds' state when they went quiet, and
+  stations (choose one to show its spot, On the Air), the feeds' state when they went quiet, and
   **Edit Watch List…**.
 
 The bell works while the spots are on, and only inside the Map: ADIF Lint sends no

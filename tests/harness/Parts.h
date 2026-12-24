@@ -327,15 +327,15 @@ void panesInFrames();
 void zoomMap(double factor);
 /// Map Detail: a region cut out of the build in Settings, drawn by the Map, removed.
 void mapDetail();
-/// Spothole, PSKReporter and a DX cluster: Live's spots, described, listed, used and posted.
+/// Spothole, PSKReporter and a DX cluster: On the Air's spots, described, listed, used and posted.
 void spots();
-/// Off and on again within the feeds' limits; Live's Quick Views; offline; Only DX.
+/// Off and on again within the feeds' limits; On the Air's Quick Views; offline; Only DX.
 void spotsAgain();
 /// VoiceOver on the map (spots() at 1A0KM's spot): its legend, selection, points and spots' rotor read and pressed; its controls named.
 void voiceOver();
 /// The toolbar's operating styles (map.operatingStyle), as stylesFirst() found it; nil if the Map has none.
 extern NSSegmentedControl *styleBar;
-/// The workflows (History, Live) in the Map's toolbar.
+/// The workflows (History, On the Air) in the Map's toolbar.
 extern NSSegmentedControl *wfBar;
 /// A style chosen (its id: social, chasing, contest, portable: its segment clicked), or the menu beside them by an item's title (No Style,
 /// Reset, Save, Info...; Restore Previous Style through Info's button); whether it was there.

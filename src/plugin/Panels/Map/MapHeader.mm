@@ -7,8 +7,8 @@
 //
 // Hosting:      the Map's root view, at its top (MapWindow.mm): the frame's row, then the filter bar; the toolbar's controls in the
 //               window's toolbar or that row (MapToolbar.mm).
-// Identifiers:  map.toolbar (the filter bar), map.filter.*, map.chips, map.workflow, map.operatingstyle(.menu), the panes'
-//               map.*.toggle, map.solar, map.find, map.bell; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
+// Identifiers:  map.toolbar (the filter bar), map.filter.*, map.chips, map.workflow, the panes' map.*.toggle,
+//               map.solar, map.find, map.bell; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
 // See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
@@ -89,7 +89,7 @@ MapHeader makeHeader() {
         c.prefix = p == mw.band ? T(@"Band:") : T(@"Mode:");
         [c selectItemAtIndex:0];
     }
-    // Live's spot filters, in the toolbar too: how new, from which source.
+    // On the Air's spot filters, in the toolbar too: how new, from which source.
     NSMutableArray *ageBarTitles = [NSMutableArray array];
     for (const char *t : kSpotAgeBarTitles) [ageBarTitles addObject:@(t)];
     mw.spotAgeBar = ADIFPopup(ageBarTitles);
@@ -182,11 +182,11 @@ MapHeader makeHeader() {
     mw.moreFilters = smallButton(@"More Filters…", @"Keep the QSOs in chosen places: continents, countries, zones, US states, counties and "
                                                       @"regions, POTA locations; choose where unworked POTA parks show", ^{ showMoreFilters(); });
     mw.moreFilters.identifier = @"map.filter.more";
-    mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and in Live, every spot)", ^{
+    mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)", ^{
         settings::Batch cleared;  // told once
         for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
-        if (live()) {  // every spot again: any program (POTA's own in POTA), source and country too
-            settings::mapSpotsProgram.set(workflow() == 3 ? "POTA" : "");
+        if (onAir()) {  // every spot again: any program, source and country too
+            settings::mapSpotsProgram.set("");
             settings::mapSpotsHidden.clear();
             settings::mapSpotsDxOnly.set(false);
             settings::mapSpotsStations.clear();
@@ -211,57 +211,19 @@ MapHeader makeHeader() {
         b.controlSize = NSControlSizeRegular;
         b.bezelStyle = NSBezelStyleToolbar;
     };
-    // The workflows: History, the log; Live, the spots. Their names alone (HIG Segmented controls: text or images, not both); the
-    // operating styles beside them are symbols, the one chosen in its own colour, as it shows a state.
-    mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"History"), T(@"Live"), T(@"DX Chase"), T(@"POTA") ]
+    // The workflows: History, the log; On the Air, the spots. Their names alone (HIG Segmented controls: text or images, not both).
+    mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"History"), T(@"On the Air") ]
                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
                                                            target:nil
                                                            action:nil];
     [mw.workflow setToolTip:T(@"History: your log on the map, and what it reached on each layer (squares, countries, states, zones, parks), "
                               @"to look back and plan")
                  forSegment:0];
-    [mw.workflow setToolTip:T(@"Live: the stations spotted now, and which of them your log needs (a new DXCC, band, mode or park)")
+    [mw.workflow setToolTip:T(@"On the Air: the stations spotted now, and which of them your log needs (a new DXCC, band, mode or park)")
                  forSegment:1];
-    [mw.workflow setToolTip:T(@"DX Chase: Live for the DXCC entities and bands you need: their spots first (Needed on its band), plain DX "
-                              @"spots, none from your own country, the grey line. It keeps its own settings")
-                 forSegment:2];
-    [mw.workflow setToolTip:T(@"POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. "
-                              @"It keeps its own settings")
-                 forSegment:3];
     mw.workflow.selectedSegment = workflow();
     mw.workflow.identifier = @"map.workflow";
     ADIFOnAction(mw.workflow, ^{ switchWorkflow((int)mw.workflow.selectedSegment); });
-    // The operating style: what the Map shows for a way of operating, a segment each, like the
-    // workflows'; the chosen one clicked again is no style. Its menu beside: No Style, Reset, Save, Info..., Arrange Panels.
-    mw.operatingStyleBar = [NSSegmentedControl segmentedControlWithLabels:@[ @"", @"", @"", @"" ]
-                                                             trackingMode:NSSegmentSwitchTrackingSelectAny
-                                                                   target:nil
-                                                                   action:nil];
-    {
-        static NSString *const kStyleSymbols[styles::kStyleCount] = {@"person.2", @"binoculars", @"trophy", @"backpack"};
-        for (int i = 0; i < styles::kStyleCount; ++i)
-            [mw.operatingStyleBar setImage:[NSImage imageWithSystemSymbolName:kStyleSymbols[i] accessibilityDescription:nil] forSegment:i];
-    }
-    mw.operatingStyleBar.identifier = @"map.operatingstyle";
-    mw.operatingStyleBar.accessibilityLabel = T(@"Operating style");
-    ADIFOnAction(mw.operatingStyleBar, ^{
-        // The segment whose state now differs from the style chosen is the one clicked: on, that style; off, none.
-        std::optional<styles::OperatingStyle> now = operatingStyle();
-        for (int i = 0; i < styles::kStyleCount; ++i) {
-            bool on = [mw.operatingStyleBar isSelectedForSegment:i], was = now == (styles::OperatingStyle)i;
-            if (on == was) continue;
-            chooseOperatingStyle(on ? std::optional<styles::OperatingStyle>((styles::OperatingStyle)i) : std::nullopt);
-            break;
-        }
-        fillOperatingStyleBar();
-    });
-    mw.operatingStyleMenu = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
-    mw.operatingStyleMenu.bordered = NO;
-    mw.operatingStyleMenu.identifier = @"map.operatingstyle.menu";
-    mw.operatingStyleMenu.accessibilityLabel = T(@"Operating style options");
-    mw.operatingStyleMenu.toolTip = T(@"No Style; Reset, Save and Info for the style chosen");
-    mw.operatingStyleMenu.menu.delegate = mw.listRows;
-    fillOperatingStyleBar();
     // The panes' buttons: the sidebar, the list, the selected panel.
     NSString *const paneTitles[3] = {N(@"Sidebar"), N(@"List"), N(@"Selected")};
     NSString *const paneSymbols[3] = {@"sidebar.left", @"rectangle.bottomthird.inset.fill", @"sidebar.right"};

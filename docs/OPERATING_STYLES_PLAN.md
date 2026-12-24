@@ -18,8 +18,8 @@ The initial styles are:
 4. **Portable** — POTA, IOTA, WWFF, SOTA, and other temporary operations with
    limited power, connectivity, screen space, or time.
 
-Operating Styles are a workflow layer above existing History, Live, DX Chase,
-POTA, activation, and contest capabilities. They should compose existing
+Operating Styles are a workflow layer above existing History, On the Air,
+activation, and contest capabilities. They should compose existing
 features rather than replace them.
 
 ## Human guidance and operating aids
@@ -364,7 +364,7 @@ primary goal.
 - Add profile serialization, validation, and migration.
 - Capture and restore per-style map state.
 - Add an application coordinator and change report.
-- Preserve existing History, Live, DX Chase, and POTA behavior.
+- Preserve existing History and On the Air behavior.
 
 Primary integration points:
 
@@ -465,8 +465,13 @@ toolbar (Stage 2); they are still open to review.
 ### Decisions
 
 - **The first release changes the Map only.** The QSO panel, the Log Table and window arrangement
-  stay as they are until Stage 6. The Map's own workflows (History, Live, DX Chase, POTA),
+  stay as they are until Stage 6. The Map's own workflows (History, On the Air),
   Quick Views and saved views keep working as before; a style sits on top of them.
+- **The styles live in the Operating view** (2026-12-23): in its toolbar, in every layout, and they set only the
+  Operating view's set-up of the Map (`mapSetup` "Operating"…). The World Map view keeps its own set-up, which no
+  style touches. The Map in its own window keeps the set-up of the view it left; a style chosen while it shows the
+  World Map's waits for the Operating view's. The workflows are two, History and On the Air: an earlier version's
+  DX Chase and POTA are read once into Quick Views of your own (`Workflows.mm`, `mergeOldWorkflows`).
 - **No style is the default.** Until the operator picks one, nothing changes; choosing
   **None** again leaves the Map as it was when the last style was left.
 - **A style owns only Map presentation settings** (`map*` keys): the workflow, the workflow's
@@ -489,7 +494,7 @@ toolbar (Stage 2); they are still open to review.
 | Top tasks | See who they are and where; past QSOs with them | Find needed stations; know why each matters | Spot activity; see worked and multiplier status | Log; see activation progress; keep working offline |
 | Must show | Contacts and lines, distance and bearing | Needed spots, DXCC shading, grey line | Spots with labels, CQ zones | This log's contacts, range rings |
 | Quiet or hidden | Spots, award shading | Parks (unless chased), extra layers | Award shading, decoration | Spot feeds, sun shading, extra layers |
-| Map workflow | History, Contacts view | DX Chase, Needed on its band | Live, All spots | History, Contacts view |
+| Map workflow | History, Contacts view | On the Air, Needed on its band, Only DX | On the Air, All spots | History, Contacts view |
 | Presentation | Standard palette | Standard palette | High contrast | High contrast, larger text |
 | Failure behaviour | Works with an empty log or no home grid | Says when feeds fail; never hides that a spot is stale | Map stays compact and still; nothing steals focus | Fully useful offline; no feed starts by itself |
 

@@ -36,8 +36,9 @@ namespace {
 enum Where : unsigned { kMenuBar = 1, kFrame = 2 };
 
 // A command: its identifier; its title (English, for T()), and while `on` says so its other title, else a tick; where it is offered;
-// whether it can run now, the Map shown (nullptr: whenever it shows); and what it does, or the submenu it fills as that opens. An
-// entry with no identifier is a separator.
+// whether it can run now, the Map shown (nullptr: whenever it shows); what it does, or the submenu it fills as that opens; and whether
+// it runs while the Map doesn't show (the operating styles, which set up the Operating view's Map and Elmer). An entry with no
+// identifier is a separator.
 struct Command {
     NSString *ident = nil;
     NSString *title = nil;
@@ -47,6 +48,7 @@ struct Command {
     bool (*on)() = nullptr;
     void (*run)() = nullptr;
     void (*fill)(NSMenu *menu) = nullptr;
+    bool anywhere = false;
 };
 
 // The Map brought forward, in its window or its frame, for a command that shows something on it.
@@ -74,7 +76,7 @@ const Command kCommands[] = {
      useSelectedSpot},
     {},
     {@"map.command.workflow", N(@"Workflow"), nil, kMenuBar, nullptr, nullptr, nullptr, fillWorkflows},
-    {@"map.command.operatingstyle", N(@"Operating Style"), nil, kMenuBar, nullptr, nullptr, nullptr, fillStyles},
+    {@"map.command.operatingstyle", N(@"Operating Style"), nil, kMenuBar, nullptr, nullptr, nullptr, fillStyles, true},
     {@"map.command.spaceweather", N(@"Space Weather…"), nil, kMenuBar, nullptr, nullptr, [] { forward(); showSolarPopover(); }},
     {@"map.command.alerts", N(@"Watch List Alerts"), nil, kMenuBar, nullptr, nullptr, nullptr, fillBellMenu},
     {},
@@ -113,8 +115,8 @@ const Command *commandOf(NSMenuItem *item) {
     return commandOf([item.representedObject isKindOfClass:NSString.class] ? (NSString *)item.representedObject : item.identifier);
 }
 
-// Whether a command can run now: the Map shown, and what the command needs of it.
-bool runnable(const Command &c) { return mapShown() && (!c.can || c.can()); }
+// Whether a command can run now: the Map shown (unless it runs anywhere), and what the command needs of it.
+bool runnable(const Command &c) { return (c.anywhere || mapShown()) && (!c.can || c.can()); }
 
 #pragma mark - The keys
 
@@ -195,7 +197,7 @@ using namespace map;
     if (item.action == @selector(styleChosen:)) {
         std::optional<adif::styles::OperatingStyle> now = operatingStyle();
         item.state = (item.tag < 0 ? !now : now == (adif::styles::OperatingStyle)item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
-        return mapShown();
+        return true;  // the Operating view's Map and Elmer, whether or not the Map shows
     }
     const Command *c = commandOf(item);
     if (!c) return NO;
@@ -208,7 +210,7 @@ using namespace map;
 // A command's submenu as it opens: filled as the Map is now (none while it isn't shown).
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     if (const Command *c = menu.identifier ? commandOf(menu.identifier) : nullptr; c && c->fill) {
-        if (mapShown()) c->fill(menu);
+        if (mapShown() || c->anywhere) c->fill(menu);
         else [menu removeAllItems];
     }
 }
@@ -247,6 +249,7 @@ void fillStyles(NSMenu *menu) {
     };
     for (int s = 0; s < adif::styles::kStyleCount; ++s) add(T(ADIFString(adif::styles::title((adif::styles::OperatingStyle)s))), s);
     add(T(@"No Style"), -1);
+    addStyleActions(menu);  // Reset, Save and Info…, as the styles' ⋯ menu has them
 }
 
 #pragma mark - The menus

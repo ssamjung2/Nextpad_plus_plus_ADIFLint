@@ -265,10 +265,13 @@ bool clickToolbarItem(NSWindow *w, NSString *ident);
 std::vector<std::string> toolbarOverflow(NSWindow *w);
 /// The toolbar the Map's controls are in: its own window's, or the one window's in the World Map view; nil in a frame, whose row has them.
 NSToolbar *toolbarOfMap();
-/// The Interactive Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), or
-/// in the toolbar its controls are in (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none, or the Map
-/// not made.
+/// The Interactive Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), in
+/// the toolbar its controls are in (an item's view, or the search item's field), in sight or in the overflow menu, or in the Operating
+/// view's toolbar (its operating styles, consoleControl). Nil: none, or the Map not made.
 NSView *mapControl(NSString *ident);
+/// A control in the Operating view's toolbar (the operating styles: map.operatingstyle, map.operatingstyle.menu…), its item's view or a
+/// view in it: nil while the one window doesn't show the Operating view, or has no such item.
+NSView *consoleControl(NSString *ident);
 /// The Map's More menu as it is when it opens (its delegate told): its toolbar's More (toolbarOfMap), or in a console frame the row's;
 /// its item with that identifier, in it or a submenu (a submenu's items as they are when it opens too). Nil: none.
 NSMenuItem *moreItem(NSString *ident);

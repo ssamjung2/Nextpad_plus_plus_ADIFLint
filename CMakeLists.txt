@@ -272,6 +272,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/QuickViews.mm
         src/plugin/Panels/Map/Search.mm
         src/plugin/Panels/Map/SelectedPanel.mm
+        src/plugin/Panels/Map/Setups.mm
         src/plugin/Panels/Map/SpotsSection.mm
         src/plugin/Panels/Map/WatchList.mm
         src/plugin/Panels/Map/Workflows.mm

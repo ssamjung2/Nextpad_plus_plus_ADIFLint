@@ -1,19 +1,22 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's workflows: History (the log, what it reached on each layer) and Live (the spots, and which of them to work), with
-// Live's two presets, DX Chase and POTA. Each workflow keeps its own values of the keys it keeps, put back when it is chosen
-// again. Its parts: the workflow in force, the keys each keeps and its first values, switchWorkflow, and the controls set from
-// the settings (interface in MapInternal.h).
+// The Map's workflows: History (the log, what it reached on each layer) and On the Air (the stations spotted now, and which of them
+// to work). Each keeps its own values of the keys it keeps, in each of the Map's set-ups (Setups.mm), put back when it is chosen
+// again. Its parts: the workflow in force, the keys each keeps and its first values, switchWorkflow, the controls set from the
+// settings, and an earlier version's DX Chase and POTA read once into On the Air (interface in MapInternal.h).
 //
-// Settings:  mapWorkflow, mapQuickView; each workflow's own values as mapWf<n><key>, and mapWf<n>Saved once it has some
-//            (stored keys: never renamed).
+// Settings:  mapWorkflow, mapQuickView; each workflow's own values as mapWf<n><key> (the Operating set-up's as
+//            mapSetupOperatingWf<n><key>), and their Saved once kept; mapUserViews (stored keys: never renamed).
 // See:       docs/USER_GUIDE.md, "Interactive Map".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/MapView.h"
 #import "Foundation/PluginHost.h"
+#import "Foundation/Strings.h"
+#include "adif_styles.h"
 
 #include <algorithm>
+#include <cstring>
 #include <map>
 
 using namespace adifhost;
@@ -23,7 +26,7 @@ namespace map {
 #pragma mark - The workflows
 
 int workflow() { return settings::mapWorkflow.get(); }
-bool live() { return workflow() >= 1; }  // Live, DX Chase or POTA: the spots
+bool onAir() { return workflow() == 1; }  // the spots
 
 int quickView() {
     return settings::mapQuickView.get();
@@ -45,42 +48,27 @@ std::vector<std::string> workflowKeys() {
     return keys;
 }
 
-// What a workflow starts from the first time (the registry's kLiveFirst, kDxChaseFirst, kPotaFirst): a key's value, nullptr none.
-template <size_t N>
-const char *presetOf(const settings::Preset (&presets)[N], const std::string &key) {
-    for (const settings::Preset &p : presets)
-        if (key == p.setting->key) return p.value;
-    return nullptr;
-}
-
-// Live, the first time: the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of spots.
-static std::string liveDefault(const std::string &key) {
-    const char *v = presetOf(settings::kLiveFirst, key);
-    return v ? v : "";
-}
-
-// A workflow's first time: History as the settings were; Live as above; DX Chase, Live for the DXCC entities and bands you need
-// (Needed on its band, plain DX spots, none of your own country's stations, no parks, the grey line); POTA, Live for the parks (POTA
-// activators, every park, no DXCC shading).
+// On the Air, the first time: the spots, with their calls; the countries and parks you worked shaded; the grey line; the list of
+// spots (the registry's kOnAirFirst: a key kept by a workflow that isn't there starts empty). History starts as the settings were.
 static std::string workflowDefault(const std::string &key, int wf) {
     if (wf <= 0) return "";
-    if (wf >= 2)
-        if (const char *v = wf == 2 ? presetOf(settings::kDxChaseFirst, key) : presetOf(settings::kPotaFirst, key)) return v;
-    return liveDefault(key);
+    for (const settings::Preset &p : settings::kOnAirFirst)
+        if (key == p.setting->key) return p.value;
+    return "";
 }
 
 void syncControls();
 
-// This workflow's values are kept under mapWf<n><key>; the other's come back, or its first time's (workflowDefault).
+// This workflow's values are kept for the set-up in force (workflowKept); the other's come back, or its first time's
+// (workflowDefault).
 void switchWorkflow(int to) {
     int from = workflow();
+    to = std::clamp(to, 0, 1);
     if (to == from) return;
-    std::string fromWf = std::to_string(from), toWf = std::to_string(to);
-    for (const std::string &k : workflowKeys()) settings::mapWf.setText(fromWf + k, settings::textNamed(k));
-    settings::mapWfSaved.set(fromWf, true);
-    bool saved = settings::mapWfSaved.get(toWf);
-    for (const std::string &k : workflowKeys()) settings::setTextNamed(k, saved ? settings::mapWf.text(toWf + k) : workflowDefault(k, to));
-    if (to == 3) settings::mapSpotsProgram.set("POTA");  // POTA's own, whatever Clear or a program menu left in its keeping
+    for (const std::string &k : workflowKeys()) keepForWorkflow(from, k, settings::textNamed(k));
+    markWorkflowKept(from);
+    bool saved = workflowKept(to);
+    for (const std::string &k : workflowKeys()) settings::setTextNamed(k, saved ? keptForWorkflow(to, k) : workflowDefault(k, to));
     settings::mapWorkflow.set(to);
     syncControls();
 }
@@ -91,6 +79,7 @@ void workflowBars(int wf) {
 }
 
 void syncControls() {
+    if (!mw.host) return;  // not made yet: it reads the settings as it is
     ADIFMapLook saved = savedLook();
     auto state = [](bool on) { return on ? NSControlStateValueOn : NSControlStateValueOff; };
     for (const MapLayerSpec &l : mapLayers()) {
@@ -113,6 +102,89 @@ void syncControls() {
     applyViewFilters();
     refresh();       // the data and the look, the Quick Views' counts
     refreshSpots();  // the feeds start or stop with the Spots layer
+}
+
+#pragma mark - DX Chase and POTA, read once
+
+namespace {
+
+// An earlier version's workflows 2 and 3, each On the Air with values of its own: their names, the Quick View each opened on (Needed
+// on its band, POTA activators), and what each kept to itself (plain DX spots and only DX; POTA's spots only).
+constexpr int kDxChase = 2, kPota = 3;
+const char *const kOldNames[] = {"", "", N_("DX Chase"), N_("POTA")};
+const int kOldFirstView[] = {0, 0, 1, 6};
+
+// One of yours, named for the workflow, from its values (`value` reads a key it kept): the keys a workflow keeps and which spots
+// show, as Save View… keeps them; what the workflow kept to itself said outright, as it no longer is.
+NSDictionary *viewOf(int wf, const std::function<std::string(const std::string &key)> &value) {
+    NSMutableDictionary *values = [NSMutableDictionary dictionary];
+    for (const std::string &k : workflowKeys())
+        if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(value(k));
+    if (wf == kDxChase && value(settings::mapSpotsDxOnly.key()).empty()) values[ADIFString(settings::mapSpotsDxOnly.key())] = @"1";
+    if (wf == kPota) values[ADIFString(settings::mapSpotsProgram.key())] = @"POTA";
+    int lens = std::atoi(value(settings::mapQuickView.key()).c_str());
+    if (value(settings::mapQuickView.key()).empty() || lens < 0 || (size_t)lens >= kOnAirViewCount) lens = kOldFirstView[wf];
+    return @{
+        @"name" : T(ADIFString(kOldNames[wf])), @"wf" : @1, @"lens" : @(lens), @"values" : values, @"band" : @"", @"mode" : @"",
+        @"dates" : @0, @"year" : @"", @"confirmed" : @0
+    };
+}
+
+}  // namespace
+
+// The World Map's keys hold an earlier version's set-up (no other set-up was kept then): DX Chase or POTA in force becomes On the
+// Air on its Quick View, and the values of each, in force or kept, a Quick View of yours named for it; your Quick Views saved in
+// either are listed with On the Air's, after those it had; a style's saved values that chose either choose On the Air. Each step
+// leaves nothing to do again, so it is safe at each start.
+void mergeOldWorkflows() {
+    std::vector<NSDictionary *> views;
+    const int inForce = std::atoi(settings::textOf(settings::mapWorkflow.spec).c_str());
+    if (inForce == kDxChase || inForce == kPota) {
+        views.push_back(viewOf(inForce, [](const std::string &k) { return settings::textNamed(k); }));
+        settings::mapWfSaved.clear(std::to_string(inForce));  // its values in force are newer than those it kept
+    }
+    for (int wf : {kDxChase, kPota}) {
+        std::string n = std::to_string(wf);
+        if (!settings::mapWfSaved.get(n)) continue;
+        views.push_back(viewOf(wf, [&](const std::string &k) { return settings::mapWf.text(n + k); }));
+        settings::mapWfSaved.clear(n);
+    }
+    NSMutableArray *kept = [NSMutableArray array], *moved = [NSMutableArray array];
+    for (NSDictionary *v in userViews()) {
+        int wf = [v[@"wf"] respondsToSelector:@selector(intValue)] ? [v[@"wf"] intValue] : 0;
+        if (wf != kDxChase && wf != kPota) {
+            [kept addObject:v];
+            continue;
+        }
+        NSMutableDictionary *m = [v mutableCopy];
+        m[@"wf"] = @1;
+        [moved addObject:m];
+    }
+    if (moved.count || !views.empty()) {
+        [kept addObjectsFromArray:moved];
+        for (NSDictionary *v : views) [kept addObject:v];
+        saveUserViews(kept);
+    }
+    if (inForce == kDxChase || inForce == kPota) {  // On the Air, as it was kept, on the Quick View the workflow opened on
+        bool saved = settings::mapWfSaved.get("1");
+        for (const std::string &k : workflowKeys())
+            settings::setTextNamed(k, saved ? settings::mapWf.text("1" + k) : workflowDefault(k, 1));
+        settings::mapQuickView.set(kOldFirstView[inForce]);
+        settings::mapWorkflow.set(1);
+    }
+    // A style's saved values and your own defaults for it, where they chose DX Chase or POTA.
+    for (int i = 0; i < styles::kStyleCount; ++i) {
+        auto s = (styles::OperatingStyle)i;
+        for (const std::string &key : {styles::savedKey(s, settings::mapWorkflow.key()), styles::mineKey(s, settings::mapWorkflow.key())}) {
+            int wf = std::atoi(settings::textNamed(key).c_str());
+            if (wf != kDxChase && wf != kPota) continue;
+            settings::setTextNamed(key, "1");
+            std::string base = key.substr(0, key.size() - std::strlen(settings::mapWorkflow.key()));
+            if (wf == kDxChase && settings::textNamed(base + settings::mapSpotsDxOnly.key()).empty())
+                settings::setTextNamed(base + settings::mapSpotsDxOnly.key(), "1");
+            if (wf == kPota) settings::setTextNamed(base + settings::mapSpotsProgram.key(), "POTA");
+        }
+    }
 }
 
 }  // namespace map

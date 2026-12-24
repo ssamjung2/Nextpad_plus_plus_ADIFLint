@@ -376,7 +376,7 @@ void panelHosts() {
                                                           selected.hidden ? @" (hidden)" : @"", NSHeight(list.frame),
                                                           list.hidden ? @" (hidden)" : @""].UTF8String);
         };
-        // Start Logging's Map: Live, the last five minutes' spots, plain DX, at 2.5× about the Home View you set (seeded at 43.07 N,
+        // Start Logging's Map: On the Air, the last five minutes' spots, plain DX, at 2.5× about the Home View you set (seeded at 43.07 N,
         // 89.4 W), once its frame is laid out (map::showForLogging, after the console opens). Where its middle then is (measured): the
         // Home View's latitude, and 28.15 W, its frame laid out again after it was centred (the map keeps its west edge as its frame
         // widens); or about the Home View itself, 89.4 W, when its frame was laid out before (as a probe that lays the Map out at each
@@ -416,8 +416,8 @@ void panelHosts() {
         CHECK(map.window == console && known && (std::fabs(lon + 28.15) < 0.5 || std::fabs(lon + 89.4) < 1) &&
                   (std::fabs(lat - 43.07) < 0.5 || atPole) && std::fabs(zoom - 2.5) < 0.01 &&
                   workflow.selectedSegment == 1 && age.indexOfSelectedItem == 1 && pota.indexOfSelectedItem == 3,
-              "Containment: Start Logging: the Interactive Map docked, Live, the last 5 minutes, plain DX, at %.2f× about %.2f, %.2f (the Home "
-              "View%s; %s)",
+              "Containment: Start Logging: the Interactive Map docked, On the Air, the last 5 minutes, plain DX, at %.2f× about %.2f, "
+              "%.2f (the Home View%s; %s)",
               zoom, lat, lon, atPole ? ", as far north as the map goes, its top at the pole" : "", known ? "known" : "not known");
         const std::string first = sizes();
         auto placed = [&](bool listed) {

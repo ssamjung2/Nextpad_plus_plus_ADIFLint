@@ -178,15 +178,15 @@ std::string utcAt(long long epoch, const char *format) {
 
 std::string idleStatus() {
     switch (workflow()) {
-        case 1:
+        case 1:  // On the Air: Needed on its band and the parks' Quick Views say what they show first
+            if (mw.spotLens == 1)
+                return tr("Needed on its band: the DXCC entities and bands you need. Click a spot for why, then New QSO "
+                          "(\u2318\u21A9); the grey line shows where openings are likely. Scroll or pinch to zoom, drag to move.");
+            if (mw.spotLens == 5 || mw.spotLens == 6)
+                return tr("POTA activators: those at parks you haven't hunted come first. Click an activator's badge for its park, "
+                          "then New QSO (\u2318\u21A9). Scroll or pinch to zoom, drag to move.");
             return tr("Click a spot for what it means for your log, then New QSO (\u2318\u21A9); the list's Spots ranks them, the best first. "
                       "Scroll or pinch to zoom, drag to move; the legend shows the colours.");
-        case 2:
-            return tr("DX Chase: the DXCC entities and bands you need come first. Click a spot for why, then New QSO (\u2318\u21A9); the grey line "
-                      "shows where openings are likely. Scroll or pinch to zoom, drag to move.");
-        case 3:
-            return tr("POTA: the activators of parks you haven't hunted come first. Click an activator's badge for its park, then New QSO "
-                      "(\u2318\u21A9). Scroll or pinch to zoom, drag to move.");
         default:
             return tr("Point at the map for what is there; click a square, dot, pin, park or spot for its QSOs and what it means for your log. Scroll or "
                       "pinch to zoom, drag to move (on the globe, to turn it); the legend shows the colours.");
@@ -406,7 +406,7 @@ int homeEntity() {
 }
 
 bool dxOnly() {
-    return settings::mapSpotsDxOnly.get(workflow() == 2);
+    return settings::mapSpotsDxOnly.get();
 }
 
 int dxOnlyEntity() { return dxOnly() && !settings::mapSpotsOnly.get() && settings::mapSpotsStations.get().empty() ? homeEntity() : 0; }
@@ -616,7 +616,7 @@ void refresh() {
             mw.summaryLabel.toolTip = line;
         }
         fillSynced();
-        if (!live()) {
+        if (!onAir()) {
             // History: the QSOs the map shows, and the dates they span.
             std::string first, last;
             for (const adif::MapQso &q : mw.data.qsos)
@@ -699,13 +699,13 @@ void announce(NSString *said) {
 
 #pragma mark - The calls Map.h declares
 
-void cmdLiveMap() {
+void cmdOnAirMap() {
     cmdMap();
-    if (!live()) switchWorkflow(1);
+    if (!onAir()) switchWorkflow(1);
 }
 
 void showForLogging() {
-    if (!mw.host) return;
+    if (!mw.host || setupInForce() != Setup::Operating) return;  // the World Map's set-up in its own window: left as it is
     if (workflow() != 1) switchWorkflow(1);
     settings::mapQuickView.set(0);
     settings::mapSpotsProgram.set("-");

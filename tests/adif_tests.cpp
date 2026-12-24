@@ -4668,7 +4668,7 @@ static void testWorld() {
         CHECK(holds(281, 40.4, -3.7) && !holds(281, 28.1, -15.4) && holds(29, 28.0, -15.6) && holds(339, 43.2, 142.8) && holds(462, -26.2, 28.0) &&
                   !holds(462, -29.5, 28.2) && holds(432, -29.5, 28.2),
               "Spain without the Canaries; Japan has Hokkaido; Lesotho is a hole in South Africa");
-        // The entity at a place, as DX Chase finds yours: EN52's middle, Fairbanks, Maui, Edinburgh,
+        // The entity at a place, as Only DX finds yours: EN52's middle, Fairbanks, Maui, Edinburgh,
         // Lesotho's middle (inside South Africa), Johannesburg; none in the mid-Atlantic.
         double glat = 0, glon = 0;
         CHECK(gridToLatLon("EN52", &glat, &glon) && dxccAt(land, glat, glon) == 291 && dxccAt(land, 64.84, -147.72) == 6 &&
@@ -5526,7 +5526,7 @@ static void testSpotsCore() {
     f.programs = {""};
     CHECK(spotMatches(f, berlin, now, &ct, nullptr) && !spotMatches(f, madison, now, &ct, nullptr), "plain DX spots only");
     f = SpotFilter();
-    f.notDxcc = {291};  // DX Chase from the United States
+    f.notDxcc = {291};  // Only DX from the United States
     CHECK(spotMatches(f, berlin, now, &ct, nullptr) && spotMatches(f, tokyo, now, &ct, nullptr) && !spotMatches(f, madison, now, &ct, nullptr) &&
               spotMatches(f, madison, now, nullptr, nullptr),
           "your own country's stations left out (by the country data: without it, none)");
@@ -7364,8 +7364,10 @@ static void testOperatingStyles() {
     CHECK(defaults(OperatingStyle::Portable).at("mapShowSpots") == "0" && defaults(OperatingStyle::Portable).at("mapSolar") == "0" &&
               defaults(OperatingStyle::Portable).at("mapAurora") == "0",
           "Portable starts no feed");
-    CHECK(defaults(OperatingStyle::Chasing).at("mapWorkflow") == "2" && defaults(OperatingStyle::Chasing).at("mapQuickView") == "1",
-          "Chasing: DX Chase, Needed on its band");
+    CHECK(defaults(OperatingStyle::Chasing).at("mapWorkflow") == "1" && defaults(OperatingStyle::Chasing).at("mapQuickView") == "1" &&
+              defaults(OperatingStyle::Chasing).at("mapSpotsProgram") == "-" &&
+              defaults(OperatingStyle::Chasing).at("mapSpotsDxOnly") == "1",
+          "Chasing: On the Air, Needed on its band, plain DX spots, only DX");
     CHECK(defaults(OperatingStyle::Contest).at("mapBeacons") == "0", "Contest: nothing on the map moves by itself (the beacons off)");
 
     std::vector<std::string> owned = ownedKeys();
@@ -7776,21 +7778,20 @@ static void testSettingsFollow() {
         return s;
     };
     CHECK(preset(st::kSocialDefaults, std::size(st::kSocialDefaults)) == "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapPalette=0;" &&
-              preset(st::kChasingDefaults, std::size(st::kChasingDefaults)) == "mapWorkflow=2;mapQuickView=1;mapGreyLine=1;mapPalette=0;" &&
+              preset(st::kChasingDefaults, std::size(st::kChasingDefaults)) ==
+                  "mapWorkflow=1;mapQuickView=1;mapShowPota=0;mapSpotsProgram=-;mapSpotsDxOnly=1;mapGreyLine=1;mapPalette=0;" &&
               preset(st::kContestDefaults, std::size(st::kContestDefaults)) ==
                   "mapWorkflow=1;mapQuickView=0;mapShowSpots=1;mapSpotLabels=1;mapShowCq=1;mapCqZones=1;mapDxcc=0;mapBeacons=0;mapPalette=2;" &&
               preset(st::kPortableDefaults, std::size(st::kPortableDefaults)) ==
                   "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapGreyLine=0;mapDayNight=0;mapSolar=0;mapAurora=0;mapGrid=0;mapPalette=2;"
-                  "mapTextSize=1;mapRings=1;" &&
-              preset(st::kDxChaseFirst, std::size(st::kDxChaseFirst)) == "mapQuickView=1;mapShowPota=0;mapSpotsProgram=-;mapSpotsDxOnly=1;" &&
-              preset(st::kPotaFirst, std::size(st::kPotaFirst)) ==
-                  "mapQuickView=6;mapShowPota=1;mapPota=1;mapPotaLabels=1;mapDxcc=0;mapGreyLine=0;mapSpotsProgram=POTA;",
-          "settings: the styles' defaults and DX Chase's and POTA's first values are base40's, in order");
-    CHECK(preset(st::kLiveFirst, std::size(st::kLiveFirst)) ==
+                  "mapTextSize=1;mapRings=1;",
+          "settings: the styles' defaults are base40's, in order, Chasing's On the Air with what DX Chase set (plain DX, only DX, no "
+          "parks)");
+    CHECK(preset(st::kOnAirFirst, std::size(st::kOnAirFirst)) ==
               "mapShowSpots=1;mapSpotLines=0;mapSpotLabels=1;mapSquares=0;mapGrid=0;mapLabels=0;mapDxcc=1;mapCountries=0;mapShowPota=1;mapPota=0;"
               "mapShowStates=0;mapUsStates=0;mapShowCounties=0;mapCounties=0;mapShowCq=0;mapCqZones=0;mapShowItu=0;mapItuZones=0;mapShowIota=0;"
               "mapIota=0;mapCities=0;mapContacts=0;mapPaths=0;mapMine=1;mapColorBy=0;mapListKind=3;mapQuickView=0;mapGreyLine=1;mapDayNight=0;",
-          "settings: Live's first values are base40's, in order");
+          "settings: On the Air's first values are base40's, in order");
     std::vector<std::string> monitor;
     for (const st::Spec *s : st::kMonitorSetUp) monitor.push_back(s->key);
     CHECK(monitor == std::vector<std::string>({"monitorTarget", "monitorWsjtx", "monitorAdif", "monitorN1mm", "monitorTcp", "monitorMaclogger",
@@ -7989,11 +7990,15 @@ static void testSettingsPinned() {
         {"mapSidebar", "", "off", ""},
         {"mapList", "", "off", ""},
         {"mapSelected", "", "off", ""},
-        {"mapWorkflow", "", "0", "0...3"},
+        {"mapWorkflow", "", "0", "0...1"},
         {"mapQuickView", "", "0", "-1...99"},
         {"mapUserViews", "", "", ""},
         {"mapWf", "", "", ""},
         {"mapWf", "Saved", "off", ""},
+        {"mapSetup", "", "", ""},
+        {"mapSetup", "Saved", "off", ""},
+        {"mapSetupInForce", "", "0", "0...1"},
+        {"mapSetupStyle", "", "", ""},
         {"mapOperatingStyle", "", "", "|social|chasing|contest|portable"},
         {"mapStyle", "", "", ""},
         {"mapColorBy", "", "0", "0...4"},

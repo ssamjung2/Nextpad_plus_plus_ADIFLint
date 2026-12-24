@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's checks on spots: Settings' Spot Sources and a node added; Live, its find, the spots' popover and filters, a
+// The Interactive Map's checks on spots: Settings' Spot Sources and a node added; On the Air, its find, the spots' popover and filters, a
 // spot described, read by VoiceOver (VoiceOver.mm) and used in New QSO; the list of spots, spotters, the feeds' limits, Night Mode,
-// Who hears, Spot when logging and HRDLog.net On Air; then off and on again, Live's Quick Views and presets, the watch list, offline,
+// Who hears, Spot when logging and HRDLog.net On Air; then off and on again, On the Air's Quick Views and presets, the watch list, offline,
 // Only DX.
 //
 // Needs:    Activations' station profiles (New QSO's first row says the station's), and the console as Field Day's checks leave it.
@@ -312,7 +312,7 @@ void spots() {
     doneWithSettings();
     CHECK(requests().empty(), "nothing is fetched before the Spots layer shows");
 
-    // Live: the spots layer shows (its first time, with the spots' list and the countries worked, no squares);
+    // On the Air: the spots layer shows (its first time, with the spots' list and the countries worked, no squares);
     // the three feeds start.
     feedsStart = (long long)time(nullptr);
     feedsClockAt(0);  // the feeds first asked now, by their clock
@@ -323,8 +323,8 @@ void spots() {
     CHECK(mapBox(@"show", @"spots").state == NSControlStateValueOn && mapBox(@"show", @"grid").state == NSControlStateValueOff &&
               mapBox(@"show", @"countries").state == NSControlStateValueOn && shown(@"map.group.spots") &&
               ((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind")).selectedSegment == 3,
-          "Live, the first time: the spots and their list, the countries worked, no squares");
-    {  // Live's find: a grid is zoomed to and outlined; a call is placed (no callbook here: by its spot or country) and marked
+          "On the Air, the first time: the spots and their list, the countries worked, no squares");
+    {  // On the Air's find: a grid is zoomed to and outlined; a call is placed (no callbook here: by its spot or country) and marked
         NSView *foundMap = nil;
         std::function<void(NSView *)> seek = [&](NSView *v) {
             if ([NSStringFromClass(v.class) isEqualToString:@"ADIFMapView"]) foundMap = v;
@@ -351,8 +351,8 @@ void spots() {
             ((void (*)(id, SEL))[foundMap methodForSelector:clear])(foundMap, clear);
         find.stringValue = @"";
         CHECK(foundMap && gridMarked && grid8 && callMarked,
-              "Live's find: FN31 zoomed to and outlined (%d), FN31PR61 closer (%d); 1A0KM placed and marked (%d) (%s)", gridMarked, grid8,
-              callMarked, hover.stringValue.UTF8String);
+              "On the Air's find: FN31 zoomed to and outlined (%d), FN31PR61 closer (%d); 1A0KM placed and marked (%d) (%s)", gridMarked,
+              grid8, callMarked, hover.stringValue.UTF8String);
     }
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
     pump(0.2);
@@ -716,11 +716,19 @@ void spots() {
     pump(0.2);
     NSView *spotsContent = popoverView(@"map.spots");
     CHECK(spotsContent && spotsContent.contentFilters.count == 1, "Night Mode: the Spots popover too");
-    {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own
-        NSPopUpButton *styleActions = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
-        [styleActions.menu.delegate menuNeedsUpdate:styleActions.menu];
-        NSInteger at = [styleActions.menu indexOfItemWithTitle:@"Info…"];
-        if (at > 0) [styleActions.menu performActionForItemAtIndex:at];
+    {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own. From the menu bar's Interactive
+       // Map, Operating Style ▸ Info… (the styles are the Operating view's toolbar's, and the Map here is in its own window).
+        NSMenu *styles = nil;
+        std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+            for (NSMenuItem *mi in m.itemArray) {
+                if ([mi.identifier isEqualToString:@"map.command.operatingstyle"]) styles = mi.submenu;
+                if (mi.submenu && !styles) seek(mi.submenu);
+            }
+        };
+        seek(NSApp.mainMenu);
+        [styles.delegate menuNeedsUpdate:styles];
+        NSInteger at = [styles indexOfItemWithTitle:@"Info…"];
+        if (at > 0) [styles performActionForItemAtIndex:at];
         pump(0.2);
         NSView *infoContent = popoverView(@"map.operatingstyle.info");
         CHECK(infoContent && infoContent.contentFilters.count == 1, "Night Mode: the styles' Info popover too");
@@ -922,7 +930,7 @@ void spotsAgain() {
     CHECK(count(req, "PSKREPORTER ") == 1 && count(req, "SPOTHOLE ") == 1,
           "shown again: PSKReporter not asked again within five minutes, nor Spothole within two");
 
-    // Live's Quick Views: the spots by what they mean for the log. Each workflow is as it was left when
+    // On the Air's Quick Views: the spots by what they mean for the log. Each workflow is as it was left when
     // you come back to it.
     {
         NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
@@ -943,7 +951,7 @@ void spotsAgain() {
         };
         listKind.selectedSegment = 3;  // the spots' list
         [listKind sendAction:listKind.action to:listKind.target];
-        {  // Live's filter bar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
+        {  // On the Air's filter bar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
             NSPopUpButton *dxccMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.dxccneed");
             NSPopUpButton *potaMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
             [dxccMenu selectItemWithTitle:@"New band"];
@@ -968,10 +976,10 @@ void spotsAgain() {
             queuedAfter(0.25);
             CHECK(!dxccMenu.hidden && newBand && potaOnly && [clearTitle isEqualToString:@"Clear (1)"] && views.selectedRow == 0 &&
                       [rowsTable.dataSource numberOfRowsInTableView:rowsTable] > 1,
-                  "Live's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly,
+                  "On the Air's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly,
                   clearTitle.UTF8String);
         }
-        {  // Live's filters: how new and from which source; the status bar says when the feeds last brought spots.
+        {  // On the Air's filters: how new and from which source; the status bar says when the feeds last brought spots.
             NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age");
             NSPopUpButton *source = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.source");
             NSString *scopeNow = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue;
@@ -986,7 +994,8 @@ void spotsAgain() {
             NSInteger all = [rowsTable.dataSource numberOfRowsInTableView:rowsTable];
             CHECK(shownInLive && [scopeNow containsString:@"updated"] && onlySpothole <= all && source.indexOfSelectedItem == 0 &&
                       [age.titleOfSelectedItem isEqualToString:@"Last 30 minutes"],
-                  "Live's toolbar: %s; age and source menus (%ld of %ld rows from Spothole)", scopeNow.UTF8String, (long)onlySpothole, (long)all);
+                  "On the Air's toolbar: %s; age and source menus (%ld of %ld rows from Spothole)", scopeNow.UTF8String,
+                  (long)onlySpothole, (long)all);
             // The feeds' state before the line: a symbol for it (an attachment), named for VoiceOver, not a dot told by its colour alone.
             NSTextField *scopeField = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope");
             NSAttributedString *line = scopeField.attributedStringValue;
@@ -994,11 +1003,11 @@ void spotsAgain() {
             NSString *said = mark.image.accessibilityDescription ?: @"";
             CHECK(mark.image && [scopeField.accessibilityLabel isEqualToString:said] && ![line.string containsString:@"\u25CF"] &&
                       ([said isEqualToString:@"Spot sources: up to date"] || [said isEqualToString:@"Spot sources: late or not answering"]),
-                  "Live's line: the feeds' state a symbol before it, named for VoiceOver (%s)", said.UTF8String);
+                  "On the Air's line: the feeds' state a symbol before it, named for VoiceOver (%s)", said.UTF8String);
         }
         CHECK(wf.selectedSegment == 1 && [views.dataSource numberOfRowsInTableView:views] == 9 && [viewCount(3) isEqualToString:@"1"] &&
                   viewCount(1).integerValue == viewCount(2).integerValue + 1 && [viewCount(7) isEqualToString:@"0"],
-              "Live's Quick Views: Needed on its band %s (New DXCC %s), New band %s, My watch list %s", viewCount(1).UTF8String,
+              "On the Air's Quick Views: Needed on its band %s (New DXCC %s), New band %s, My watch list %s", viewCount(1).UTF8String,
               viewCount(2).UTF8String, viewCount(3).UTF8String, viewCount(7).UTF8String);
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];  // New band: 1A0KM (40m, new for the SMOM)
         pump(0.2);
@@ -1276,9 +1285,9 @@ void spotsAgain() {
               "History: its own Quick Views, no Spots section");
         toWorkflow(1);
         CHECK(!isOn(@"labels", @"spots") && views.selectedRow == 0 && listKind.selectedSegment == 3 && shown(@"map.group.spots"),
-              "Live again as it was left: spot labels off, All spots chosen, the spots' list");
-        {  // Live's presets: DX Chase (the entities and bands you need, plain DX spots) and POTA (the activators), each its
-           // own; Live as it was after them.
+              "On the Air again as it was left: spot labels off, All spots chosen, the spots' list");
+        {  // On the Air's Quick Views for what DX Chase and POTA were: Needed on its band (the entities and bands you need) and
+           // POTA activators (those at parks you haven't hunted first); two workflows, and On the Air as it was after them.
             auto listedCalls = [&]() {
                 pump(0.3);
                 std::string calls;
@@ -1286,24 +1295,17 @@ void spotsAgain() {
                     calls += std::string(calls.empty() ? "" : " ") + cell(rowsTable, k, @"call").UTF8String;
                 return calls;
             };
-            toWorkflow(2);
-            std::string dxChase = listedCalls();
-            bool dxView = views.selectedRow == 1 && !isOn(@"show", @"pota") && shown(@"map.group.spots");
-            toWorkflow(3);
-            std::string pota = listedCalls();
-            bool potaView = views.selectedRow == 6 && isOn(@"show", @"pota") && isOn(@"overlay", @"pota") && !isOn(@"show", @"countries");
-            {  // POTA is its activators only: Clear keeps that, and the program menu offers no other spots
-                NSPopUpButton *programs = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
-                [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
-                std::string cleared = listedCalls();
-                CHECK(cleared == "K9ABC" && ![programs itemAtIndex:0].enabled && ![programs itemAtIndex:3].enabled &&
-                          [programs itemAtIndex:1].enabled,
-                      "POTA: Clear keeps its activators only (%s); Any program and Plain DX only not offered", cleared.c_str());
-            }
-            toWorkflow(1);
-            CHECK(wf.segmentCount == 4 && dxView && dxChase == "1A0KM" && potaView && pota == "K9ABC" && views.selectedRow == 0 &&
+            auto quickView = [&](NSInteger row) {
+                [views selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+                return listedCalls();
+            };
+            std::string needed = quickView(1), pota = quickView(6);
+            quickView(0);
+            CHECK(wf.segmentCount == 2 && [[wf labelForSegment:1] isEqualToString:@"On the Air"] &&
+                      needed.find("1A0KM") != std::string::npos && pota == "K9ABC" && views.selectedRow == 0 &&
                       isOn(@"show", @"countries"),
-                  "DX Chase lists %s (Needed on its band, plain DX), POTA lists %s (the activators), Live as it was", dxChase.c_str(), pota.c_str());
+                  "two workflows, History and On the Air; Needed on its band lists %s, POTA activators %s; All spots again",
+                  needed.c_str(), pota.c_str());
         }
         setBox(mapBox(@"labels", @"spots"), true);
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
@@ -1324,11 +1326,11 @@ void spotsAgain() {
     CHECK([offScope containsString:@"Offline Mode: nothing is fetched"], "offline: the toolbar says so (%s)", offScope.UTF8String);
     for (NSWindow *w in [NSApp.windows copy])
         if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
-    {  // Only DX: DX Chase leaves out the stations in your own DXCC entity, the one your grid is in, with a tag
-       // saying so; unticked in Sources and Filters they are back; Live leaves nobody out. The country file
-       // here is the first 60 lines of AD1C's, without the United States, so home goes to Rome (JN61) for
-       // this: the Order of Malta is the only entity there, its land is Italy's, and 1A0KM is yours. Still
-       // offline: the spots stay as they were, and no feed runs while Settings is open.
+    {  // Only DX leaves out the stations in your own DXCC entity, the one your grid is in, with a tag saying so; off On the Air at
+       // first (Chasing's set-up has it on), and unticked in Sources and Filters they are back. The country file here is the first
+       // 60 lines of AD1C's, without the United States, so home goes to Rome (JN61) for this: the Order of Malta is the only entity
+       // there, its land is Italy's, and 1A0KM is yours. Still offline: the spots stay as they were, and no feed runs while
+       // Settings is open.
         NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
         NSTableView *views = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
         NSTableView *rowsTable = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
@@ -1361,35 +1363,30 @@ void spotsAgain() {
             return was;
         };
         NSString *home = setHome(@"JN61");  // "" here: home is the log's MY_GRIDSQUARE
-        toWorkflow(1);
-        toWorkflow(2);  // the Map again, from Rome
+        toWorkflow(0);
+        toWorkflow(1);  // the Map again, from Rome
         [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        std::string dxOnly = listedCalls();
-        bool tagged = dxTag() != nil;
+        std::string before = listedCalls();
+        bool tagless = dxTag() == nil;
         [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
         pump(0.2);
         NSButton *dxBox = (NSButton *)popoverView(@"map.spots.dxonly");
         std::string boxTitle = dxBox.title.UTF8String ?: "";
-        bool ticked = dxBox.state == NSControlStateValueOn && dxBox.enabled;
+        bool offAtFirst = dxBox.state == NSControlStateValueOff && dxBox.enabled;
         [dxBox performClick:nil];
+        std::string dxOnly = listedCalls();
+        bool tagged = dxTag() != nil;
+        [dxBox performClick:nil];  // off again: On the Air as it was
         std::string everyone = listedCalls();
         bool untagged = dxTag() == nil;
-        [dxBox performClick:nil];  // on again: DX Chase as it was
         for (NSWindow *w in [NSApp.windows copy])
             if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
-        toWorkflow(1);
-        std::string live = listedCalls();
-        bool liveTagless = dxTag() == nil;
         setHome(home);
-        toWorkflow(2);
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];  // Needed on its band, as DX Chase was
-        std::string back = listedCalls();
-        toWorkflow(1);  // Live, as the Map was
-        CHECK(tagged && ticked && boxTitle == "Only DX: not Sov Mil Order of Malta" && untagged && liveTagless &&
-                  dxOnly.find("1A0KM") == std::string::npos && dxOnly.find("JA1XYZ") != std::string::npos &&
-                  everyone.find("1A0KM") != std::string::npos && live.find("1A0KM") != std::string::npos && back == "1A0KM",
-              "DX Chase from Rome, Only DX: %s (%s; unticked: %s; Live: %s; home '%s' again: %s), its tag (%d %d %d)", boxTitle.c_str(),
-              dxOnly.c_str(), everyone.c_str(), live.c_str(), home.UTF8String, back.c_str(), tagged, untagged, liveTagless);
+        CHECK(offAtFirst && tagless && tagged && boxTitle == "Only DX: not Sov Mil Order of Malta" && untagged &&
+                  before.find("1A0KM") != std::string::npos && dxOnly.find("1A0KM") == std::string::npos &&
+                  dxOnly.find("JA1XYZ") != std::string::npos && everyone == before,
+              "On the Air from Rome, Only DX: %s, off at first (%s); ticked: %s; unticked: %s; its tag (%d %d %d)", boxTitle.c_str(),
+              before.c_str(), dxOnly.c_str(), everyone.c_str(), tagless, tagged, untagged);
     }
     run("Offline Mode");
     setBox(mapBox(@"show", @"spots"), false);

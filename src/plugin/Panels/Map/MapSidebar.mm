@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's sidebar: its cards and their wiring. Quick Views; Spots (Live's: its sources and filters, Refresh, the heat
+// The Interactive Map's sidebar: its cards and their wiring. Quick Views; Spots (On the Air's: its sources and filters, Refresh, the heat
 // map, the lines from the spotters, the watch list); Layers (each layer's boxes, in sub-cards); Map (presets, palette, Colour by,
 // projection, region). Its parts: a function a card, makeSidebar (interface in MapInternal.h); what a card shows, in its own file.
 //
@@ -73,7 +73,7 @@ NSButton *layerBox(NSString *title, const settings::Flag *setting, NSString *tip
 #pragma mark - The Quick Views card
 
 NSView *quickViewsCardBody() {
-    // Quick Views: History's layers, Live's kinds of spots, with their counts.
+    // Quick Views: History's layers, On the Air's kinds of spots, with their counts.
     mw.quickRows = [[ADIFQuickViews alloc] init];
     mw.quickRows.onChoose = ^(NSInteger row) { chooseQuickView(row); };
     mw.quickTable = [[NSTableView alloc] initWithFrame:NSZeroRect];
@@ -119,7 +119,7 @@ NSView *quickViewsCardBody() {
 #pragma mark - The Spots card
 
 NSView *spotsCardBody() {
-    // Spots (Live's): the layer's boxes, their sources and filters, one station's spots.
+    // Spots (On the Air's): the layer's boxes, their sources and filters, one station's spots.
     mw.spotsButton = smallButton(@"Sources and Filters…",
                                  @"The spots the Spots layer shows: how new, from which sources, which program; and what the "
                                  @"sources are doing", ^{ showSpotsPopover(); });
@@ -506,7 +506,7 @@ NSView *makeSidebar(CGFloat *leastWidth) {
         mw.spotsSection = sectionCard(@"spots", N(@"Spots"), @"antenna.radiowaves.left.and.right", spotsBody),
         sectionCard(@"layers", N(@"Layers"), @"square.3.stack.3d", layerSection), sectionCard(@"map", N(@"Map"), @"map", mapRows)
     ];
-    mw.spotsSection.hidden = !live();
+    mw.spotsSection.hidden = !onAir();
     mw.sectionCards[@"layers"].bodyInset = 10;  // its cards have the padding of their own: 10 between their edges and its
     NSStackView *sideColumn = cardColumn(sectionViews, &settings::mapSidebarOrder);
     mw.sidebar = scrollingPane(sideColumn, @"map.sidebar", YES);

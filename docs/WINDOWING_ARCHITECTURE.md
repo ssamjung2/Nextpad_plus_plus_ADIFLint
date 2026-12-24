@@ -284,11 +284,15 @@ Every control is bound to it, not to the panels:
   one following `ADIFViewChangedNotification`. The same four are commands, first in the plugin's menu (Views;
   `ADIFLint.mm`), which the console ticks and gives ⌘1 to ⌘4 only while its window is in front (`setViewItems`): Nextpad++ has
   those keys for its tabs, and the window takes them itself (`keyEquivalent:`). A command that opened a panel's window opens the
-  view that has the panel: Map & Explorer... and Live Map... World Map, Log Table... Logbook, Spots & Hunting... Operating in
+  view that has the panel: Map & Explorer... and On the Air Map... World Map, Log Table... Logbook, Spots & Hunting... Operating in
   Spots Focus.
 - **Operating view's toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`; the Operating view's since the views): its layout menu is
   Layout Options' own menu, named for the layout in force; its panel buttons call `toggle(id)` and are lit from the
-  controller on its notification and as the toolbar validates, keeping no state of their own.
+  controller on its notification and as the toolbar validates, keeping no state of their own. Since 2026-12-23 it holds the
+  operating styles (`console.toolbar.styles`, in every layout): the console names no panel, so the shell gives it the
+  Map's item (`console::setStylesItemHandler`, `map::stylesItem`), and the Map's own toolbar has none. The Map keeps a
+  set-up for the World Map view and one for the Operating view (`Panels/Map/Setups.mm`), following
+  `ADIFViewChangedNotification`; in its own window (`console::apart`) it keeps the one in force.
 - **The one window**: Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
   controller.
 - **Frames** (J4a, 2026-12-02): a frame is an accessibility group named by its panel in front. Its header's

@@ -467,10 +467,10 @@ static void cmdConsoleView() { console::showView(adif::layout::View::Operating);
 static void cmdLogView() { console::showView(adif::layout::View::Logbook); }
 static void cmdActivationView() { console::showView(adif::layout::View::Activation); }
 
-// Live Map...: the World Map view, the Map in Live.
-static void cmdLiveMap() {
+// On the Air Map...: the World Map view, the Map On the Air.
+static void cmdOnAirMap() {
     cmdMapView();
-    map::cmdLiveMap();
+    map::cmdOnAirMap();
 }
 
 // Spots & Hunting...: the Operating view in the Spots Focus layout, its spots in front.
@@ -601,6 +601,7 @@ static void routeContentEvents() {
     // The Map's calls the console makes (it names no panel).
     console::setApplyPanesHandler(^{ map::applyPanes(); });
     console::setListSuppressedHandler(^(bool on) { map::setListSuppressed(on); });
+    console::setStylesItemHandler(^NSToolbarItem *(NSToolbarItemIdentifier ident) { return map::stylesItem(ident); });
     // Bulk Edit's "Records selected in the Log Table".
     logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.
@@ -757,6 +758,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     std::memset(funcItem, 0, sizeof funcItem);
     adifhost::loadSettings();
     ADIFLoadLanguage();
+    map::prepare();  // an earlier version's map workflows read once; its set-up following the one window's view
     setItem(kCmdNewQso, "New QSO...", newqso::cmdNewQso);
     setItem(kCmdSpots, "Spots & Hunting...", cmdSpots);
     setItem(kCmdStartActivation, "Start Activation...", startactivation::cmdStartActivation);
@@ -794,7 +796,7 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdNight, "Night Mode", cmdToggleNight, ADIFNightMode());
     setItem(kSepHelp, "", nullptr);
     setItem(kCmdAbout, "About ADIF Lint...", cmdAbout);
-    setItem(kCmdLiveMap, "Live Map...", cmdLiveMap);
+    setItem(kCmdLiveMap, "On the Air Map...", cmdOnAirMap);
     setItem(kCmdStartContest, "Start Contest...", cmdStartContest);
     setItem(kCmdAwards, "Awards...", awards::cmdAwards);
     setItem(kCmdOpenLog, "Open Log...", cmdOpenLog);
@@ -835,6 +837,7 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     });
                     languageObservers[1] = ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) {
                         retitleMenus();
+                        map::retitleStyles();
                         // The problems are worded in the language
                         // they were found in: find them again.
                         editor::invalidate();
