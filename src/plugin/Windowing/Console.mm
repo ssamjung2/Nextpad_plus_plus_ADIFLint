@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The one window: see Console.h. Its parts: the panels by their ids, the window, its settings, its views, opening and closing,
-// the panels' hosts adopted into frames and the frames' actions, the Console view's layouts and Console Layout Options, the
+// the panels' hosts adopted into frames and the frames' actions, the Operating view's layouts and Layout Options, the
 // frames' tree (split views, their sizes, VoiceOver told of a change), and the calls Console.h declares.
 #import "Windowing/Console.h"
 
@@ -90,7 +90,7 @@ void openPanel(NSString *panel) {
     if (panel) panels::setShown(panel.UTF8String, true);
 }
 
-// What each of Console Layout Options' Resets puts back, said as its item's tooltip.
+// What each of Layout Options' Resets puts back, said as its item's tooltip.
 NSString *layoutResetTip() {
     return T(@"The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten");
 }
@@ -148,14 +148,14 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (void)setStatus:(NSString *)text;
 @end
 
-// The window in one of its views. The Console view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
+// The window in one of its views. The Operating view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from
 // as `consoleLayoutPreset`; a saved layout of another version, a newer build's, is read as nothing and kept as it is) is chosen and
 // changed; the other views each have a fixed one (layout::fixedIn), whose frames can only be sized. What the window shows is a tree
 // of split views whose leaves are frames, one per stack of panels. Each panel's content is a view controller in its panel host
 // (PanelHost.h): adopted, it is a child of the window's and its view sits in its frame (the front one of a stack shows; the others
 // wait behind their tabs), and the panel shows, hides and is asked through its host. Only what has been adopted is shown; a panel in
 // the arrangement that hasn't opened yet (New QSO before an activation's log exists) takes its place when it opens. A panel not in the
-// arrangement opens as a window of its own, unless it was closed from the Console view: then it goes back to its place there (kept in
+// arrangement opens as a window of its own, unless it was closed from the Operating view: then it goes back to its place there (kept in
 // the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as
 // big as their panels need.
 @implementation ADIFConsole {
@@ -165,11 +165,11 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     NSTextField *_statusText, *_statusClock;
     id<ADIFTicking> _clock;  // the status bar's clock on the clocks' shared tick (ui::onTheSecond) while the console is open
     layout::View _view;           // the view the window is in, or was last in
-    layout::Arrangement _layout;  // the Console view's, whichever view shows; its panes and its panels' own windows are every view's
-    layout::Arrangement _fixed;   // the arrangement of the view the window is in, when that is not the Console view
+    layout::Arrangement _layout;  // the Operating view's, whichever view shows; its panes and its panels' own windows are every view's
+    layout::Arrangement _fixed;   // the arrangement of the view the window is in, when that is not the Operating view
     // Each layout as you changed it, by its id, and Activation's by its view's (`consoleLayoutsAdjusted`).
     std::map<std::string, layout::Arrangement> _adjusted;
-    std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Console Layout Options ticks it
+    std::string _presetId;  // the layout it started from, built in or yours ("mine:" and its name); Layout Options ticks it
     std::vector<layout::Named> _mine;  // your own layouts (Save Layout As...), kept as `consoleLayouts`
     BOOL _rebuilding;
     BOOL _loaded;
@@ -211,7 +211,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     _told = [NSMapTable weakToStrongObjectsMapTable];
     _frames = [NSMutableArray array];
     _apart = [NSMutableSet set];
-    _view = layout::View::Console;
+    _view = layout::View::Operating;
     __weak ADIFConsole *me = self;
     ui::observe(ADIFPanelClosedNotification, nil, self, ^(NSNotification *note) { [me closedApart:note.object]; });
     return self;
@@ -219,10 +219,10 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 
 // The window is open in a view that keeps its panels: the Map, the Log or Activation.
 - (BOOL)fixedView {
-    return _active && _view != layout::View::Console;
+    return _active && _view != layout::View::Operating;
 }
 
-// The arrangement the window shows: its view's own, else the Console view's (a closed window's, whichever view it was in).
+// The arrangement the window shows: its view's own, else the Operating view's (a closed window's, whichever view it was in).
 - (layout::Arrangement *)arranged {
     return [self fixedView] ? &_fixed : &_layout;
 }
@@ -247,7 +247,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     return layout::tidy(*[self arranged], adopted);
 }
 
-// The built-in layout of a Console Layout Options item, by its tag.
+// The built-in layout of a Layout Options item, by its tag.
 - (const layout::Preset *)presetOf:(NSInteger)index {
     return index >= 0 && (size_t)index < layout::offered().size() ? layout::offered()[(size_t)index] : nullptr;
 }
@@ -365,10 +365,10 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 }
 
 // The toolbar's layout menu names the layout in force: a built-in one by its name, yours by your name for it, none (yours deleted
-// while in force) as Console Layout Options; its tooltip says what it is for.
+// while in force) as Layout Options; its tooltip says what it is for.
 - (void)showLayoutInForce {
     if (!_toolbar) return;
-    NSString *name = T(@"Console Layout Options"), *tip = name;
+    NSString *name = T(@"Layout Options"), *tip = name;
     if (const layout::Preset *p = layout::preset(_presetId)) {
         name = T(@(p->name));
         tip = T(@(p->description));
@@ -578,7 +578,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     }
     _builtShape.clear();
     [self placeToolbar];
-    const BOOL bar = view != layout::View::Map;  // the Map has a footer of its own
+    const BOOL bar = view != layout::View::WorldMap;  // the Map has a footer of its own
     _status.hidden = !bar;
     (bar ? _treeToFoot : _treeOverStatus).active = NO;  // before the other, never both
     (bar ? _treeOverStatus : _treeToFoot).active = YES;
@@ -640,7 +640,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (!NSEqualRects(_host.frame, was)) [_host setFrame:was display:NO];  // a toolbar may move a window's edge
 }
 
-// The window's title: its view and the log ("Map — field.adi"), in the language now chosen.
+// The window's title: its view and the log ("World Map — field.adi"), in the language now chosen.
 - (void)titleWindow {
     if (!_host) return;
     NSString *title = TF(@"{view} — {log}", @{@"view" : T(@(layout::nameOf(_view))), @"log" : ADIFString(adifhost::documentName())});
@@ -690,10 +690,10 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 
 #pragma mark - Opening and closing
 
-// Start Logging, Start Contest and Spots & Hunting: the Console view in its layout, and its own set-up (the shell and
+// Start Logging, Start Contest and Spots & Hunting: the Operating view in its layout, and its own set-up (the shell and
 // Tools/Contest.mm do the set-up). The window opened in it, or put in it when it is open.
 - (BOOL)openProfile:(const std::string &)layoutId allowEmptyQso:(BOOL)allowEmptyQso {
-    if (!_active) return [self openView:layout::View::Console layout:layoutId allowEmptyQso:allowEmptyQso];
+    if (!_active) return [self openView:layout::View::Operating layout:layoutId allowEmptyQso:allowEmptyQso];
     [self applyPreset:layoutId];
     // New QSO has the keyboard, as when the layout opens the console with it first: one already in the console isn't opened again,
     // and its frame's rebuild took the keyboard from it, so it is asked again for the field it last asked for (its call field as it
@@ -715,7 +715,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (mine && gApplyPanes) gApplyPanes();
 }
 
-// The window opened in `view`, the Console view in the layout `presetId` ("": as it was left).
+// The window opened in `view`, the Operating view in the layout `presetId` ("": as it was left).
 - (BOOL)openView:(layout::View)view layout:(const std::string &)presetId allowEmptyQso:(BOOL)allowEmptyQso {
     _closing = NO;
     [self loadSettings];
@@ -724,7 +724,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     const std::string wasId = _presetId;
     const layout::View wasView = _view;
     if (!presetId.empty()) [self takePreset:presetId];
-    if (view == layout::View::Console && layout::shown(_layout).empty())  // nothing left: its layout again
+    if (view == layout::View::Operating && layout::shown(_layout).empty())  // nothing left: its layout again
         [self takePreset:[self arrangementFor:_presetId] ? _presetId : layout::offered()[0]->id];
     [self makeHost];
     _active = YES;
@@ -852,7 +852,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     return _host.contentViewController;
 }
 
-// Its place in the arrangement, or the one it was closed from in the Console view (back there); with neither it stays in its own
+// Its place in the arrangement, or the one it was closed from in the Operating view (back there); with neither it stays in its own
 // window, rather than put out what is in a frame (New QSO, in the middle of an activation).
 - (BOOL)adopt:(ADIFPanelHost *)h {
     NSString *panel = h.panelId;
@@ -906,7 +906,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 }
 
 // Open in New Window: out of its frame into its own window, the layout as it was (shownLayout leaves out what isn't adopted). The last
-// one the console showed leaves it closed. From a view that keeps its panels (the Map's), the window goes to the Console view.
+// one the console showed leaves it closed. From a view that keeps its panels (the Map's), the window goes to the Operating view.
 - (void)openInWindow:(NSString *)panel {
     if (!_active || ![self shows:panel]) return;
     std::set<std::string> was = [self panelsShown];
@@ -915,7 +915,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     [self disown:panel];
     [_apart addObject:panel];  // after its closing is told, which ends this (closedApart:)
     if ([self fixedView]) {
-        [self enter:layout::View::Console];
+        [self enter:layout::View::Operating];
         [self arrangeFrom:was];
     }
     if (layout::shown([self shownLayout]).empty()) [self closeLayout];
@@ -1062,7 +1062,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     ADIFPanelShownChanged();
 }
 
-#pragma mark - Layouts and Console Layout Options
+#pragma mark - Layouts and Layout Options
 
 // A built-in layout: the panels it doesn't hold closed, those it does opened into their places.
 - (void)applyPreset:(const std::string &)id {
@@ -1075,7 +1075,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     [self applyArrangement:next id:id];
 }
 
-// An arrangement, as the Console view's now, and the window in that view when it is open: what it no longer holds put away, what it
+// An arrangement, as the Operating view's now, and the window in that view when it is open: what it no longer holds put away, what it
 // holds opened into its place.
 - (void)applyArrangement:(const layout::Arrangement &)next id:(const std::string &)id {
     [self loadSettings];
@@ -1085,7 +1085,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     bool panes = next.panes != _layout.panes;
     _layout = next;
     _presetId = id;
-    if (_active) [self enter:layout::View::Console];
+    if (_active) [self enter:layout::View::Operating];
     [self saveSettings];
     if (panes && gApplyPanes) gApplyPanes();
     if (!_active) return windowing::placePanelWindows();
@@ -1097,7 +1097,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (const layout::Preset *p = [self presetOf:sender.tag]) [self applyPreset:p->id];
 }
 
-// Console Layout Options' frames: in the console (at the end of its top row), or out of it. One the arrangement holds that isn't
+// Layout Options' frames: in the console (at the end of its top row), or out of it. One the arrangement holds that isn't
 // showing there (in a window of its own, or New QSO not yet open) goes to its place.
 - (void)frameToggled:(NSMenuItem *)sender {
     NSString *panel = sender.representedObject;
@@ -1161,7 +1161,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     [self rebuild];
 }
 
-// Console Layout Options as it opens: your layouts listed, the layout in force and the panels in the console ticked; then validated
+// Layout Options as it opens: your layouts listed, the layout in force and the panels in the console ticked; then validated
 // (validateMenuItem:), so its items say at once what they will when it shows.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     [self loadSettings];
@@ -1181,11 +1181,11 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     [menu update];
 }
 
-// Console Layout Options' items enabled as the console is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's
+// Layout Options' items enabled as the console is now (HIG, Menus: "Show people when a menu item is unavailable"), by AppKit's
 // validation of each item's target, as the menu shows and before a key equivalent (one set in App Shortcuts) runs an item: Save Layout
-// As... while the Console view shows, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout
-// in force was changed, Reset Tool Windows once one was left somewhere. In a view that keeps its panels, not what changes the Console
-// view's: its panels, Save Layout As... and Restore Default Layout; a layout chosen shows the Console view in it.
+// As... while the Operating view shows, Delete Saved Layout... while a layout of yours is in force, Restore Default Layout once the layout
+// in force was changed, Reset Tool Windows once one was left somewhere. In a view that keeps its panels, not what changes the Operating
+// view's: its panels, Save Layout As... and Restore Default Layout; a layout chosen shows the Operating view in it.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     [self loadSettings];
     SEL action = item.action;
@@ -1268,8 +1268,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
                                                     backing:NSBackingStoreBuffered defer:NO];
     NSTextField *title = [NSTextField labelWithString:T(@"Save Layout As")];
     title.font = [NSFont boldSystemFontOfSize:NSFont.systemFontSize];
-    NSTextField *help = [NSTextField wrappingLabelWithString:T(@"A layout of your own: the console's panels, tabs and frame sizes as they are "
-                                                               @"now, and the Map's panes. Console Layout Options lists it with the others.")];
+    NSTextField *help = [NSTextField wrappingLabelWithString:T(@"A layout of your own: the panels, tabs and frame sizes as they are now, "
+                                                               @"and the Map's panes. Layout Options lists it with the others.")];
     help.font = theme::small();
     help.textColor = theme::faint();
     NSTextField *name = ADIFTextField(@"Name, e.g. Evening on 40m", 300);
@@ -1358,12 +1358,12 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (!strcmp(panel, layout::kMap) && !strcmp(pane, "list")) [self rebuild];  // the Map's least size follows its list
 }
 
-#pragma mark - Making Console Layout Options
+#pragma mark - Making Layout Options
 
 - (NSMenuItem *)optionsMenuItem {
     if (_optionsMenuItem) return _optionsMenuItem;
     [self loadSettings];
-    _optionsMenu = [[NSMenu alloc] initWithTitle:T(@"Console Layout Options")];
+    _optionsMenu = [[NSMenu alloc] initWithTitle:T(@"Layout Options")];
     _optionsMenu.delegate = self;
     // Its groups' headings (ui::menuHeading: section headers, in title case), each by its identifier.
     auto heading = [&](NSString *title, NSString *identifier) {
@@ -1414,7 +1414,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     resetTools.target = self;
     resetTools.identifier = @"org.nextpad.adiflint.layouts.resettools";
     resetTools.toolTip = toolsResetTip();
-    _optionsMenuItem = [[NSMenuItem alloc] initWithTitle:T(@"Console Layout Options") action:nil keyEquivalent:@""];
+    _optionsMenuItem = [[NSMenuItem alloc] initWithTitle:T(@"Layout Options") action:nil keyEquivalent:@""];
     _optionsMenuItem.submenu = _optionsMenu;
     return _optionsMenuItem;
 }
@@ -1426,7 +1426,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     // Each frame's header in the language now chosen; its ⋯ and context menus are made in the language as they open.
     for (ADIFConsoleFrame *f in _frames) [f retitle];
     if (!_optionsMenuItem) return;
-    _optionsMenuItem.title = T(@"Console Layout Options");
+    _optionsMenuItem.title = T(@"Layout Options");
     _optionsMenu.title = _optionsMenuItem.title;
     for (NSMenuItem *mi in _optionsMenu.itemArray) {
         if (mi.action == @selector(presetChosen:) && [self presetOf:mi.tag]) {

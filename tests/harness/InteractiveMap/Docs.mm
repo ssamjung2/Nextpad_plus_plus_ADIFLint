@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's part that takes the documentation's screenshots (ADIFLINT_DOCS=1 with ADIFLINT_SNAPSHOT_DIR): the Map in each
-// look the guide shows, the Log Table, Log Summary's charts and the Operating Console, on the sample log. Two checks only (a click
+// look the guide shows, the Log Table, Log Summary's charts and the Operating view, on the sample log. Two checks only (a click
 // selects a square, terrain shows).
 //
 // Modes:    the full run, only with ADIFLINT_DOCS (nothing otherwise); ADIFLINT_DOCS_MAPDETAIL, a downloaded region for Map Detail's.
@@ -220,7 +220,7 @@ void docs() {
             [viewSwitch sendAction:viewSwitch.action to:viewSwitch.target];
             [sumw orderOut:nil];
         }
-        // The Operating Console on the sample log: Start Logging's layout (the Map over the log, New QSO beside), QSO Details split in
+        // The Operating view on the sample log: Start Logging's layout (the Map over the log, New QSO beside), QSO Details split in
         // under New QSO and the Clocks under it, a call typed: the guide's and the README's picture.
         run("Start Logging");
         pump(0.5);

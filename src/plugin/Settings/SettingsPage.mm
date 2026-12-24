@@ -566,7 +566,7 @@ static void enable(NSView *v, BOOL on) {
 
 // A sheet on the window the asking control is in: only that window waits for the answer, and the question stays with what it is about
 // (HIG, Sheets: "A sheet helps people perform a scoped task that's closely related to their current context"). For a section lent to
-// a panel, whose controls aren't in Settings then, that is the panel's window, or the Operating Console's while the panel is in a
+// a panel, whose controls aren't in Settings then, that is the panel's window, or the one window's while the panel is in a
 // console frame. The action is marked destructive (HIG, Alerts: "Use the destructive style to identify a button that performs a
 // destructive action"; NSButton's hasDestructiveAction, macOS 11, which also keeps it from being pressed by accident: on this Mac it
 // takes Return away from it); Cancel answers Escape and is never the default (HIG, Alerts: "you don't want to make a Cancel button the

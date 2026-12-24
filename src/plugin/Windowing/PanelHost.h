@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The panel host: a panel's content as a view controller, shown in the panel's own window or in a frame of the Operating Console.
+// The panel host: a panel's content as a view controller, shown in the panel's own window or in a frame of the one window.
 // The console adopts the content as a child view controller of its window's and puts its view in the frame; the panel's own window
 // then has no content and is not shown. A panel's module shows, hides and asks through its host, never its window.
 //
@@ -14,7 +14,7 @@
 
 #import "Windowing/WindowHost.h"
 
-/// Where a panel's content shows: nowhere, in its own window, or in a frame of the Operating Console.
+/// Where a panel's content shows: nowhere, in its own window, or in a frame of the one window.
 typedef NS_ENUM(NSInteger, ADIFPanelPlace) { ADIFPanelPlaceNowhere, ADIFPanelPlaceWindow, ADIFPanelPlaceConsole };
 
 /// A panel closed, its host the object: its own window closed, or its frame closed by the console (its frame's close button, the

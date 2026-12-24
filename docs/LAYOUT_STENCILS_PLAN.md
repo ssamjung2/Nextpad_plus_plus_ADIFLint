@@ -9,7 +9,7 @@ Three documents share this work:
 
 | Document | Holds |
 |---|---|
-| [BACKLOG.md](BACKLOG.md) | The list of work. Every item here has an entry there (Operating Console Layouts) |
+| [BACKLOG.md](BACKLOG.md) | The list of work. Every item here has an entry there (Operating View Layouts) |
 | This document | Where panels sit and how large: the stencils, the layouts, how you choose and change them |
 | [PANEL_PRESENTATIONS.md](PANEL_PRESENTATIONS.md) | What each panel shows in its slot |
 
@@ -295,12 +295,12 @@ All are items in BACKLOG.md.
 
 | Need | Backlog section |
 |---|---|
-| Tables that show rows only, with views | Log Panel; Activations & Spots Panel |
+| Tables that show rows only, with views | Log Panel; Spots Panel |
 | Each panel's ideal size, and the form's height as its fields change | Across Panels |
 | The grouped QSO form | QSO Panel |
 | One contact in hand | Across Panels |
 | One row of bars on the Map in a console frame; overlays | Interactive Map Panel |
-| DX spots as a source | Activations & Spots Panel |
+| DX spots as a source | Spots Panel |
 | Sync Activity's set-up folded | Sync Activity Panel |
 
 ## In the code

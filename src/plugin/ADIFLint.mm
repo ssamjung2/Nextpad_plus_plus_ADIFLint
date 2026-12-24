@@ -462,18 +462,18 @@ static void cmdSaveLogAs() {
 static void cmdToggleOffline() { ADIFSetOffline(!ADIFOffline()); }
 
 // The one window in a view: Map & Explorer... and Log Table... are the Map's and the Log's too.
-static void cmdMapView() { console::showView(adif::layout::View::Map); }
-static void cmdConsoleView() { console::showView(adif::layout::View::Console); }
-static void cmdLogView() { console::showView(adif::layout::View::Log); }
+static void cmdMapView() { console::showView(adif::layout::View::WorldMap); }
+static void cmdConsoleView() { console::showView(adif::layout::View::Operating); }
+static void cmdLogView() { console::showView(adif::layout::View::Logbook); }
 static void cmdActivationView() { console::showView(adif::layout::View::Activation); }
 
-// Live Map...: the Map view, the Map in Live.
+// Live Map...: the World Map view, the Map in Live.
 static void cmdLiveMap() {
     cmdMapView();
     map::cmdLiveMap();
 }
 
-// Spots & Hunting...: the Console view in the Spots Focus layout, its spots in front.
+// Spots & Hunting...: the Operating view in the Spots Focus layout, its spots in front.
 static void cmdSpots() {
     console::openSpots();
     activationsspots::open();
@@ -567,7 +567,7 @@ static void cmdAbout() {
 
 #pragma mark - Content reaching other content
 
-// The Log Table, the log tools' windows and Activations & Spots follow the active document a quarter of a second after it last
+// The Log Table, the log tools' windows and the Spots panel follow the active document a quarter of a second after it last
 // changed or another became active, in one pass.
 static void followDocumentSoon() {
     static int64_t token = 0;
@@ -800,9 +800,9 @@ extern "C" NPP_EXPORT void setInfo(NppData data) {
     setItem(kCmdOpenLog, "Open Log...", cmdOpenLog);
     setItem(kCmdSaveLogAs, "Save Log As...", cmdSaveLogAs);
     static_assert(kCmdActivationView - kCmdMapView + 1 == (int)adif::layout::kViews.size());
-    setItem(kCmdMapView, "Map", cmdMapView);
-    setItem(kCmdConsoleView, "Console", cmdConsoleView);
-    setItem(kCmdLogView, "Log", cmdLogView);
+    setItem(kCmdMapView, "World Map", cmdMapView);
+    setItem(kCmdConsoleView, "Operating", cmdConsoleView);
+    setItem(kCmdLogView, "Logbook", cmdLogView);
     setItem(kCmdActivationView, "Activation", cmdActivationView);
 }
 

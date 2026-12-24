@@ -67,22 +67,22 @@ The columns:
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |
-| `spotsProgram` | view state | choice |  | POTA\|WWFF\|SPOTHOLE\|CLUBSOTA | Activations & Spots |  | spots |  |  |  |
-| `spotsSpotholeProgram` | view state | text |  |  | Activations & Spots |  | spots |  |  |  |
+| `spotsProgram` | view state | choice |  | POTA\|WWFF\|SPOTHOLE\|CLUBSOTA | Spots |  | spots |  |  |  |
+| `spotsSpotholeProgram` | view state | text |  |  | Spots |  | spots |  |  |  |
 | `clockZones` | setting | list | UTC,local | separator "," | Clocks |  | clocks |  |  |  |
 | `clockLooks` | setting | text |  |  | Clocks |  | clocks |  |  |  |
-| `consoleLayout` | view state | JSON |  |  | Operating Console |  | Operating Console |  |  |  |
-| `consoleLayoutPreset` | setting | text |  |  | Operating Console |  | Operating Console |  |  |  |
-| `consoleLayouts` | view state | JSON |  |  | Operating Console |  | Operating Console |  |  |  |
-| `consoleLayoutsAdjusted` | view state | JSON |  |  | Operating Console |  | Operating Console |  |  |  |
-| `consoleStyleLayout…` (a style (Social)) | setting | JSON |  |  | Operating Console |  | map |  |  |  |
-| `consoleStyleLayoutsMoved` | internal | flag | off |  | Operating Console |  |  |  |  |  |
-| `stylesArrangePanels` | internal | text |  | whether a style arranged the panels | Operating Console |  |  |  |  | stored |
-| `layoutPreset` | setting | number | 0 |  | Operating Console |  |  |  |  | moved |
-| `layoutItemsV3` | internal | list |  | separator "," | Operating Console |  |  |  |  | moved |
-| `mapSidebar` | view state | flag | off |  | Operating Console |  |  |  |  | moved |
-| `mapList` | view state | flag | off |  | Operating Console |  |  |  |  | moved |
-| `mapSelected` | view state | flag | off |  | Operating Console |  |  |  |  | moved |
+| `consoleLayout` | view state | JSON |  |  | Operating view |  | Operating view |  |  |  |
+| `consoleLayoutPreset` | setting | text |  |  | Operating view |  | Operating view |  |  |  |
+| `consoleLayouts` | view state | JSON |  |  | Operating view |  | Operating view |  |  |  |
+| `consoleLayoutsAdjusted` | view state | JSON |  |  | Operating view |  | Operating view |  |  |  |
+| `consoleStyleLayout…` (a style (Social)) | setting | JSON |  |  | Operating view |  | map |  |  |  |
+| `consoleStyleLayoutsMoved` | internal | flag | off |  | Operating view |  |  |  |  |  |
+| `stylesArrangePanels` | internal | text |  | whether a style arranged the panels | Operating view |  |  |  |  | stored |
+| `layoutPreset` | setting | number | 0 |  | Operating view |  |  |  |  | moved |
+| `layoutItemsV3` | internal | list |  | separator "," | Operating view |  |  |  |  | moved |
+| `mapSidebar` | view state | flag | off |  | Operating view |  |  |  |  | moved |
+| `mapList` | view state | flag | off |  | Operating view |  |  |  |  | moved |
+| `mapSelected` | view state | flag | off |  | Operating view |  |  |  |  | moved |
 | `mapWorkflow` | view state | number | 0 | 0...3 | Interactive Map |  | map | style |  |  |
 | `mapQuickView` | view state | number | 0 | -1...99 | Interactive Map |  | map | workflow, style |  |  |
 | `mapUserViews` | view state | JSON |  |  | Interactive Map |  | map |  |  |  |
@@ -323,7 +323,7 @@ The columns:
 | `slowNetwork` | setting | flag | off |  | Preferences | general |  |  |  |  |
 | `shortcut.…` (a menu command's id) | setting | text |  |  | Keyboard shortcuts | general |  |  |  |  |
 | `firstRunDone` | internal | flag | off |  | Preferences |  |  |  |  | stored |
-| `windowContainment` | internal | text |  | panels' content in their hosts, now always | Operating Console |  |  |  |  | stored |
+| `windowContainment` | internal | text |  | panels' content in their hosts, now always | Operating view |  |  |  |  | stored |
 | `settingsPage` | view state | text | station |  | Settings |  | Settings |  |  |  |
 | `windowFrames` | view state | JSON |  |  | Log tools |  |  |  | Reset Tool Windows |  |
 | `checkLogGroup` | view state | flag | on unless 0 |  | Check Log |  | Check Log |  |  |  |

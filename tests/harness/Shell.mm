@@ -55,7 +55,7 @@ void sections() {
                   ![organizeMenu.submenu itemWithTitle:@"Reformat Log"] && [organizeMenu.submenu itemWithTitle:@"Sort & Organize..."],
               "Edit & Transform holds Bulk Edit, Shift QSO Times and Reformat Log; Organize & Manage Logs no longer does");
 
-    // The menus' headings (HIG, Menus: "use title-style capitalization"): the ADIF Lint menu's sections and Console Layout Options'
+    // The menus' headings (HIG, Menus: "use title-style capitalization"): the ADIF Lint menu's sections and Layout Options'
     // groups, each a section header (macOS 14 and later; before, a disabled item), titled in the language shown as its table has the
     // title-case English, with no action and no command's title (Nextpad++ and App Shortcuts bind a shortcut to a command's title).
     {
@@ -111,7 +111,7 @@ void sections() {
             }
         }
         CHECK(options && bad.empty(),
-              "the menus' headings: the ADIF Lint menu's (%s) and Console Layout Options' (%s), each a %s, titled in %s as its table has it, "
+              "the menus' headings: the ADIF Lint menu's (%s) and Layout Options' (%s), each a %s, titled in %s as its table has it, "
               "in title case, with no action and no command's title%s",
               seen[0].c_str(), seen[1].c_str(), fourteen ? "section header (macOS 14 and later)" : "disabled item (before macOS 14)",
               getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en", bad.c_str());
@@ -128,10 +128,10 @@ void panelsMenu() {
     };
     NSString *views = @"org.nextpad.adiflint.section.views", *operating = @"org.nextpad.adiflint.section.operating", *map = @"org.nextpad.adiflint.section.map",
              *validate = @"org.nextpad.adiflint.section.validate";
-    CHECK([pluginMenu indexOfItemWithTitle:@"Map"] == 1 && [pluginMenu indexOfItemWithTitle:@"Console"] == 2 &&
-              [pluginMenu indexOfItemWithTitle:@"Log"] == 3 && [pluginMenu indexOfItemWithTitle:@"Activation"] == 4 &&
+    CHECK([pluginMenu indexOfItemWithTitle:@"World Map"] == 1 && [pluginMenu indexOfItemWithTitle:@"Operating"] == 2 &&
+              [pluginMenu indexOfItemWithTitle:@"Logbook"] == 3 && [pluginMenu indexOfItemWithTitle:@"Activation"] == 4 &&
               between(@"Activation", views, operating),
-          "Views, first in the menu: Map, Console, Log and Activation, in the switcher's order");
+          "Views, first in the menu: World Map, Operating, Logbook and Activation, in the switcher's order");
     CHECK(between(@"Start Logging", operating, map) && between(@"Start Activation...", operating, map) &&
               between(@"Start Contest...", operating, map) && between(@"Map & Explorer...", map, validate) &&
               between(@"Live Map...", map, validate) && between(@"Spots & Hunting...", map, validate),

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's toolbar: one table of its items in one order, the person's, shown where the Map is: an NSToolbar in its own window; in the
-// one window's Map view that window's, after the view switcher; in a console frame, a row at the top of its content. The controls are
+// one window's World Map view that window's, after the view switcher; in a console frame, a row at the top of its content. The controls are
 // the header's (MapHeader.mm), moved as the Map moves. Its parts: the item table, likenesses, ADIFMapToolbar (the delegate, menu
 // forms, More), the root view, the frame's row, placing, Find (interface in MapInternal.h).
 //
@@ -180,7 +180,7 @@ using namespace map;
 @property(nonatomic, strong) NSLayoutConstraint *rootLeast;        // the Map's root as wide as its panes are kept, in a frame
 @property(nonatomic, strong) NSPopUpButton *barMore;               // the row's More
 @property(nonatomic, readonly) NSToolbar *own;   // its own window's, whose arrangement AppKit keeps
-@property(nonatomic, readonly) NSToolbar *view;  // the one window's in the Map view: the view switcher, then its own's items
+@property(nonatomic, readonly) NSToolbar *view;  // the one window's in the World Map view: the view switcher, then its own's items
 @property(nonatomic, readonly) NSToolbar *live;  // the one whose items show the controls, the other's their likenesses; nil in a frame
 @property(nonatomic, copy) void (^changed)(void);  // the arrangement changed, both toolbars in it (the row follows, in a frame)
 - (void)giveControlsTo:(NSToolbar *)live;
@@ -197,7 +197,7 @@ using namespace map;
     // One arrangement, the person's (HIG Toolbars: "consider letting people customize the toolbar"), with Customize Toolbar... in
     // either toolbar's own menu; kept by AppKit in the host's defaults, not ADIFLint.ini; set before its own window has it, which then
     // loads what was kept. Map Display's Reset to Defaults (MapDisplayPage.mm) puts the items back, and AppKit drops them from its
-    // defaults. The Map view's keeps nothing: it is made in that arrangement, and each follows the other's changes (alikeSoon).
+    // defaults. The World Map view's keeps nothing: it is made in that arrangement, and each follows the other's changes (alikeSoon).
     _own = [self toolbarNamed:@"map.window.toolbar" kept:YES];
     _view = [self toolbarNamed:@"map.view.toolbar" kept:NO];
     return self;
@@ -219,7 +219,7 @@ using namespace map;
 
 // Three groups, a flexible space between: leading, the sidebar and the workflows; centre, the operating styles and their menu;
 // trailing, space weather and the watch list's bell, Find, the list and the selected panel, then More.
-// The Map view's have the view switcher before them; as it first loads, before it has any item, they are its own window's now.
+// The World Map view's have the view switcher before them; as it first loads, before it has any item, they are its own window's now.
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     NSMutableArray *ids = [NSMutableArray array];
     if (toolbar == _view) {
@@ -264,7 +264,7 @@ using namespace map;
     return ids;
 }
 
-// `to` in the arrangement of `from`, the view switcher first in the Map view's. Removed and inserted one by one, as every macOS this
+// `to` in the arrangement of `from`, the view switcher first in the World Map view's. Removed and inserted one by one, as every macOS this
 // runs on has (NSToolbar's itemIdentifiers setter is 15.0's).
 - (void)match:(NSToolbar *)from to:(NSToolbar *)to {
     NSMutableArray *want = [[self arrangementOf:from] mutableCopy];
@@ -506,19 +506,19 @@ namespace {
 
 ADIFMapToolbar *toolbar = nil;
 
-// Where the Map's controls belong: its own window's toolbar, the one window's in the Map view, or the row of its frame in the
-// Console view.
+// Where the Map's controls belong: its own window's toolbar, the one window's in the World Map view, or the row of its frame in the
+// Operating view.
 enum class Place { window, view, frame };
 std::optional<Place> placedAt;  // none until first placed
 
 Place placeNow() {
     if (mw.host.place != ADIFPanelPlaceConsole) return Place::window;
-    return console::view() == adif::layout::View::Map ? Place::view : Place::frame;
+    return console::view() == adif::layout::View::WorldMap ? Place::view : Place::frame;
 }
 
 #pragma mark - The filter bar and the frame row
 
-// The filter bar: its home is a slot under the toolbar. In the Map's own window and the Map view the slot shows it; in a frame the
+// The filter bar: its home is a slot under the toolbar. In the Map's own window and the World Map view the slot shows it; in a frame the
 // slot is hidden and closed, and the bar goes to a popover from the row's Filters (n) only while that is open, so the row stays one
 // row. At home it stays in the Map's view tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a
 // frame too.

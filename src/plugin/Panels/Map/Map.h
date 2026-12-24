@@ -5,7 +5,7 @@
 // of the plugin asks of it: open and close it, its commands, the log changed or logged to, reference data downloaded, and what New
 // QSO and Operating Aids read of its spots and opportunities. Its parts are in Panels/Map (MapInternal.h).
 //
-// Hosting:    its own window, or a frame in the Operating Console, through its host (windowing::makeHost).
+// Hosting:    its own window, or a frame in the one window, through its host (windowing::makeHost).
 // Threading:  the main thread; the calls that read its spots check it in Debug builds (ADIF_ASSERT_MAIN).
 // See:        docs/USER_GUIDE.md, "Interactive Map".
 #pragma once
@@ -26,9 +26,10 @@ namespace map {
 /// The panel table's open: the Map made from its parts the first time, then shown, the log read again, the
 /// spots fetched while it shows.
 void cmdMap();
-/// The Map in Live (Live Map..., after the Map view is chosen): showing who is on the air now (Live, unless DX Chase or POTA, which are Live already).
+/// The Map in Live (Live Map..., after the World Map view is chosen): showing who is on the air now (Live, unless DX Chase or POTA,
+/// which are Live already).
 void cmdLiveMap();
-/// Whether the Map is open: its window, or its frame in the Operating Console (false until it is first made).
+/// Whether the Map is open: its window, or its frame in the one window (false until it is first made).
 bool mapShown();
 /// The Map closed, while it shows: its window, or its frame in the console.
 void closeMap();

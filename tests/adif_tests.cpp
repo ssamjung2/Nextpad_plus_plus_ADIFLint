@@ -5342,7 +5342,7 @@ static void testSpotsCore() {
             sp.activator = call, sp.band = band, sp.mode = mode;
             return sp;
         };
-        {  // Why a contact is worth having (the Operating Console's QSO details)
+        {  // Why a contact is worth having (the Operating view's QSO details)
             auto kinds = [](const std::vector<Interest> &v) {
                 std::string k;
                 for (const Interest &i : v) k += std::to_string((int)i.kind) + " ";
@@ -6272,7 +6272,7 @@ static void testOutlines() {
 
 // MARK: - The console's layouts
 
-// The Operating Console's layouts (adif_layout.h): the built-in ones, reading and writing, tidying, tabs, frames and regions,
+// The Operating view's layouts (adif_layout.h): the built-in ones, reading and writing, tidying, tabs, frames and regions,
 // panels closed and reopened, migration from earlier versions' settings, your layouts, the windows' frames, and the versions.
 static void testLayouts() {
     using namespace adif::layout;
@@ -6308,11 +6308,11 @@ static void testLayouts() {
     }
     CHECK(wrong.empty() && successor("nope").empty() && successor("").empty() && successor("mine:Evening").empty(),
           "each layout's successor, those no longer offered nameless; none for an id that is no built-in layout's (%s)", wrong.c_str());
-    // The one window's views: the Console's layout is chosen, the others' never change; a kept copy of one gives its frames' sizes alone.
-    CHECK(kViews.size() == 4 && !fixedIn(View::Console) && shown(*fixedIn(View::Map)) == Ids{kMap} &&
-              shown(*fixedIn(View::Log)) == Ids{kLogTable} &&
+    // The one window's views: Operating's layout is chosen, the others' never change; a kept copy of one gives its frames' sizes alone.
+    CHECK(kViews.size() == 4 && !fixedIn(View::Operating) && shown(*fixedIn(View::WorldMap)) == Ids{kMap} &&
+              shown(*fixedIn(View::Logbook)) == Ids{kLogTable} &&
               *fixedIn(View::Activation) == preset("activation")->arrangement && std::string(idOf(View::Activation)) == "activation",
-          "the views: the Map alone, the Log Table alone, Activation its layout, the Console any");
+          "the views: the Map alone, the Log Table alone, Activation its layout, the Operating view any");
     std::string unsound;
     for (View v : kViews) {
         if (!*nameOf(v) || !*idOf(v)) unsound += " nameless";

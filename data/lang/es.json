@@ -504,7 +504,9 @@
   "Confirmed in {site}": "Confirmado en {site}",
   "Confirmed on LoTW": "Confirmado en LoTW",
   "Connections": "Conexiones",
-  "Console": "Consola",
+  "World Map": "Mapa mundial",
+  "Operating": "Operación",
+  "Logbook": "Libro de guardia",
   "Contact paths": "Trayectos de los contactos",
   "Contacts": "Contactos",
   "Contacts ({n})": "Contactos ({n})",
@@ -1164,7 +1166,7 @@
   "Spot yourself, or ask your first contact to spot you": "Hágase un spot usted mismo, o pida al primer contacto que lo haga",
   "Spotters": "Spotters",
   "Start Logging": "Iniciar registro",
-  "Console Layout Options": "Opciones de disposición de la consola",
+  "Layout Options": "Opciones de disposición",
   "Station & Profiles": "Estación y perfiles",
   "Streets and place names when zoomed in, without a connection.": "Calles y nombres de lugares al acercar, sin conexión.",
   "Strength": "Intensidad",
@@ -1184,7 +1186,6 @@
   "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.": "La canalización deja de tomar los QSO que se le añadan. El archivo queda como está, y los QSO ya tomados siguen en el log.",
   "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.": "Los QSO de la canalización entran entonces en el log sin él; los que ya cambió quedan como están.",
   "The rules ADIF Lint checks": "Las reglas que comprueba ADIF Lint",
-  "Activations & Spots": "Activaciones y spots",
   "A grid square (or LAT and LON) places the contact": "Una cuadrícula (o LAT y LON) sitúa el contacto",
   "Approximate home location: %@": "Ubicación aproximada del domicilio: %@",
   "Logging to: ": "Registrando en: ",
@@ -3476,7 +3477,7 @@
    "other": "{n} ajustes difieren de sus valores predeterminados (Guardar los conserva, Restablecer los deshace):"
   },
   "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)": "El log como tabla: ordenar, buscar y editar sus QSO (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
-  "Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "Activaciones y spots: los activadores y estaciones anunciados ahora, en una tabla (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
+  "Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "Spots: los activadores y estaciones anunciados ahora, en una tabla (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
   "Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)": "Mapa estático: dónde está el contacto del panel QSO, desde su estación (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
   "QSO: log a contact (on while it shows; click again to close it)": "QSO: registrar un contacto (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
   "QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)": "Detalles del QSO: quién es el contacto del panel QSO, por qué vale la pena y sus QSO con el indicativo (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
@@ -3532,10 +3533,10 @@
   "spotters' calls, e.g. W3LPL, KM4IYW": "indicativos de spotters, p. ej. W3LPL, KM4IYW",
   "{call} spotted": "{call} con spot",
   "Frame actions": "Acciones del marco",
-  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the console, close": "Acciones del marco: añadir aquí un panel como pestaña o a su lado, los marcos uno junto a otro o uno sobre otro, el marco a un borde de la consola, cerrar",
+  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the window, close": "Acciones del marco: añadir aquí un panel como pestaña o a su lado, los marcos uno junto a otro o uno sobre otro, el marco a un borde de la ventana, cerrar",
   "Move {panel} to Its Own Frame": "Mover {panel} a un marco propio",
   "Open in New Window": "Abrir en una ventana nueva",
-  "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.": "Una disposición propia: los paneles, pestañas y tamaños de marcos de la consola tal como están ahora, y los paneles laterales del mapa. Opciones de disposición de la consola la muestra con las demás.",
+  "A layout of your own: the panels, tabs and frame sizes as they are now, and the Map's panes. Layout Options lists it with the others.": "Una disposición propia: los paneles, pestañas y tamaños de marcos tal como están ahora, y los paneles laterales del mapa. Opciones de disposición la muestra con las demás.",
   "Delete Saved Layout…": "Eliminar diseño guardado…",
   "Replace": "Reemplazar",
   "Save Layout As": "Guardar disposición como",
@@ -3614,7 +3615,7 @@
   "Shown at {where}": "Mostrado en {where}",
   "Shown in a panel of its own.": "Se muestra en un panel propio.",
   "Spot Configuration": "Configuración de spots",
-  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console": "Configuración de spots en un panel propio, junto a los spots o como pestaña en la consola de operación",
+  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating view": "Configuración de spots en un panel propio, junto a los spots o como pestaña en la vista Operación",
   "Spotted {age} ago.": "Con spot hace {age}.",
   "Standard palette: familiar map colours, with worked and confirmed places easy to distinguish.": "Paleta estándar: colores de mapa conocidos, con los lugares trabajados y confirmados fáciles de distinguir.",
   "State or section": "Estado o sección",
@@ -3628,7 +3629,7 @@
    "other": "WSJT-X: {n} estaciones oídas en este Mac."
   },
   "World overview": "Vista del mundo",
-  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console": "Tu estación en un panel propio, junto a Nuevo QSO o como pestaña en la consola de operación",
+  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating view": "Tu estación en un panel propio, junto a Nuevo QSO o como pestaña en la vista Operación",
   "asking {service} for {call}…": "preguntando a {service} por {call}…",
   "couldn't connect": "no se pudo conectar",
   "couldn't connect (error {n})": "no se pudo conectar (error {n})",
@@ -3803,6 +3804,7 @@
    "one": "{n} sugerencia espera",
    "other": "{n} sugerencias esperan"
   },
-  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} en espera, guardados solo hasta que se cierre Nextpad++: no se puede escribir el archivo de la cola ({why})."
+  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} en espera, guardados solo hasta que se cierre Nextpad++: no se puede escribir el archivo de la cola ({why}).",
+  "Its spots, on the Map and in the Spots panel.": "Sus spots, en el mapa y en el panel Spots."
  }
 }

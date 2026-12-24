@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The view switcher: Map, Console, Log and Activation as a segmented control, the first item of each toolbar the one window shows
-// (ConsoleToolbar.mm). Each toolbar has a switcher of its own, and every one shows the view the window is in.
+// The view switcher: World Map, Operating, Logbook and Activation as a segmented control, the first item of each toolbar the one
+// window shows (ConsoleToolbar.mm). Each toolbar has a switcher of its own, and every one shows the view the window is in.
 //
 // Identifiers:   views.switcher, the item's and the control's; views.switcher.<view id>, its items in the overflow menu (none stored).
 // Notifications: follows ADIFViewChangedNotification (Windowing/Console.h) and ADIFLanguageChangedNotification.

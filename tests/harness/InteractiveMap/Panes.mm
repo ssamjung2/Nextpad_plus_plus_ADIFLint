@@ -709,7 +709,7 @@ void panesInFrames() {
         NSMenuItem *mi = layoutNamed(title == withoutSpots ? @"Spots Focus" : title);
         std::string name = title.UTF8String;
         if (mi) choose(mi);
-        if (title == withoutSpots) frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");
+        if (title == withoutSpots) frameAction(windowTitled(@"Spots"), @"frame.actions.close");
         NSWindow *console = mi ? consoleOf(mapw) : nil;
         if (!console) {
             bad += " " + name + ": not in a frame;";

@@ -6,7 +6,7 @@
 // service, with a Keychain that refuses; Awards; the marks for replies that come after the log changed, in their own records or
 // named; and the account each upload goes as, never one switched off.
 //
-// Needs:    the log the log tools and Activations & Spots leave (it adds two QSOs to it).
+// Needs:    the log the log tools and Spots leave (it adds two QSOs to it).
 // Never:    the network (the lookup fixtures answer every service, each upload noted in their uploads.log), the real TQSL (a
 //           script of the run's own, its data in ADIFLINT_TEST_TQSL_DIR), the Keychain (test mode's accounts, in memory).
 

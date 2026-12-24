@@ -21,7 +21,7 @@ bool qsoVisible();
 void scheduleQsoCheck();
 /// The radio's frequency and mode (Services/Radio.h), in the rows it shows, while it follows the radio.
 void followRadio();
-/// A spot picked (in Activations & Spots or on the Map): opens New QSO when it is closed, fills it from the spot, and puts the
+/// A spot picked (in the Spots panel or on the Map): opens New QSO when it is closed, fills it from the spot, and puts the
 /// keyboard in RST_RCVD.
 void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);
 /// What it is logging to (the document, then the activation's or contest's state), in its window and the console's status line.

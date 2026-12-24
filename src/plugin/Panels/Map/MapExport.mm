@@ -27,7 +27,7 @@ static void savePng(NSBitmapImageRep *picture, const std::string &path) {
     setStatus("Saved " + ADIFStd(ADIFString(path).lastPathComponent) + ".");
 }
 
-// The save panel a sheet on the window the Map is in: its own, or the Operating Console's when the Map is in a frame there
+// The save panel a sheet on the window the Map is in: its own, or the one window's when the Map is in a frame there
 // (ui::chooseSave, as every plugin window's: HIG Sheets, a sheet for a task in one window, which stays usable elsewhere); app-modal
 // only when the Map is in no window that shows. The harness's ADIFLINT_TEST_SAVE_DIR answers at once.
 void exportPng() {

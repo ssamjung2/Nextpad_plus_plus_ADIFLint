@@ -1,11 +1,11 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one window's toolbars, one for each view, the view switcher first in each. The Console view's has the layout menu after it
-// (Console Layout Options' own menu, titled by the layout in force), then a button for each panel the panel table gives one (its
+// The one window's toolbars, one for each view, the view switcher first in each. The Operating view's has the layout menu after it
+// (Layout Options' own menu, titled by the layout in force), then a button for each panel the panel table gives one (its
 // toolbar flag), lit while that panel shows; the others have the switcher alone.
 // Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of them is stored.
-// Identifiers:   views.toolbar.<view id>; the Console view's console.toolbar, its items console.toolbar.layout and .panels, the panels'
+// Identifiers:   views.toolbar.<view id>; the Operating view's console.toolbar, its items console.toolbar.layout and .panels, the panels'
 //                buttons console.toolbar.<panel id>, their items in the overflow menu console.toolbar.panels.<panel id> (none stored).
 // Notifications: follows ADIFPanelShownNotification (Windowing/Panels.h).
 // See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
@@ -21,7 +21,7 @@ enum class View;
 /// only.
 @interface ADIFConsoleToolbar : NSObject
 
-/// The toolbars, each made as its view first shows. `layouts` is Console Layout Options' own menu, which the plugin's menu also shows:
+/// The toolbars, each made as its view first shows. `layouts` is Layout Options' own menu, which the plugin's menu also shows:
 /// the layout menu shows that menu itself, never a copy.
 - (instancetype)initWithLayouts:(NSMenu *)layouts;
 

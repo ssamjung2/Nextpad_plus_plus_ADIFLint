@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The panels: each operating panel once, by the stable id the layouts use (adif_layout.h), with how to open it, close it and ask
-// whether it shows, as a window of its own or a frame of the Operating Console. Every control that shows or hides a panel goes
+// whether it shows, as a window of its own or a frame of the one window. Every control that shows or hides a panel goes
 // through here, so none keeps a state of its own: the console's toolbar buttons and frames, the Map's More ▸ Panels, the Panels menu.
-// Its table is the one list of panels: the least sizes (a frame's and its own window's), Console Layout Options' Visible Panels and
+// Its table is the one list of panels: the least sizes (a frame's and its own window's), Layout Options' Visible Panels and
 // Settings' section panels come from it.
 //
 // Identifiers:   the Panels menu org.nextpad.adiflint.menu.panels, its items org.nextpad.adiflint.panels.<panel id> (none stored).
@@ -33,7 +33,7 @@ struct Spec {
     NSString *title;       ///< English, for T()
     NSString *symbol;      ///< its SF Symbol, in the menus and the console's toolbar
     NSString *tip;         ///< English, for T(): its toolbar button's tooltip; nil for a panel with no button
-    /// Its group in Console Layout Options' Visible Panels: the groups in order, a separator between, each group's panels in the
+    /// Its group in Layout Options' Visible Panels: the groups in order, a separator between, each group's panels in the
     /// table's order.
     int group;
     /// A button in the console's toolbar (ConsoleToolbar.mm), and its Show and Hide item under More ▸ Panels in the Map's own window

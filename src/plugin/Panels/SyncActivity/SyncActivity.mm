@@ -73,7 +73,7 @@ struct State {
 
 #pragma mark - The actions of the window
 
-// A log chosen in an open panel, a sheet on the window the panel is in (its own, or the Operating Console's in a frame); the tests name
+// A log chosen in an open panel, a sheet on the window the panel is in (its own, or the one window's in a frame); the tests name
 // it in `testVariable`. `chosen` gets "" when cancelled.
 void chooseFile(const char *testVariable, NSString *message, void (^chosen)(const std::string &path)) {
     if (const char *test = getenv(testVariable)) return chosen(test);
@@ -301,7 +301,7 @@ void refresh() {
 
 void cmdSyncActivity() {
     if (!m.w) {
-        // A normal window, not a floating panel, as the Log Table's and Activations & Spots' are.
+        // A normal window, not a floating panel, as the Log Table's and the Spots panel's are.
         NSWindow<ADIFWindowHost> *window = windowing::makeHost(adif::layout::kActivity, windowing::HostKind::Window, NSMakeRect(0, 0, 900, 560),
                                                                  NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
                                                                      NSWindowStyleMaskMiniaturizable,

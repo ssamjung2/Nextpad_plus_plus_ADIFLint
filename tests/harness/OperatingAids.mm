@@ -6,7 +6,7 @@
 // Station Facts, the menu's options, Prompt Style's layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver.
 // The panel is high enough for every block: how much it shows at each height is OperatingAidsPanel.mm's.
 //
-// Needs:    every part before it of the Interactive Map, Map Display, the Operating Console and Clocks: the Map's spots and operating
+// Needs:    every part before it of the Interactive Map, Map Display, the Operating view and Clocks: the Map's spots and operating
 //           styles, which the aids follow; New QSO as the console leaves it; through them, Activations' station profiles (the
 //           scripts' facts).
 // Never:    the general pasteboard (Copy goes to the run's own, gClipboard); the network (Portable's spots ask an empty folder of the

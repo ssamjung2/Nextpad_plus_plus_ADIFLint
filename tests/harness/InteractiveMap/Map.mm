@@ -6,7 +6,7 @@
 // zoom, a click on a square, a hover, the list to the record, Contacts' pins; the Map closed at the end of the full run's Map checks.
 //
 // Shares:   the Map's window, view and controls, and its helpers (Parts.h), with the rest of InteractiveMap/ and the parts of other
-//           surfaces the Map's checks hold (Map Display, the Operating Console, Operating Aids).
+//           surfaces the Map's checks hold (Map Display, the Operating view, Operating Aids).
 // Needs:    Settings' country file (the fixture's partial table, which the map log's calls are placed by).
 
 #import "Harness.h"

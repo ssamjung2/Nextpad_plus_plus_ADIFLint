@@ -98,14 +98,14 @@ bool windowShows(const std::string &id) {
 
 NSWindow *consoleWindow() { return windowIdentified(@"console.window"); }
 
-// The console's window is in a view that keeps its panels: the Map, the Log or Activation (its switcher's Console is the second).
+// The console's window is in a view that keeps its panels: World Map, Logbook or Activation (its switcher's Operating is the second).
 bool fixedView() {
     for (NSToolbarItem *item in consoleWindow().toolbar.items)
         if ([item.itemIdentifier isEqualToString:@"views.switcher"]) return ((NSSegmentedControl *)item.view).selectedSegment != 1;
     return false;
 }
 
-// Console Layout Options (its items org.nextpad.adiflint.layouts.*), as it opens.
+// Layout Options (its items org.nextpad.adiflint.layouts.*), as it opens.
 NSMenu *optionsMenu() {
     NSMenu *found = nil;
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -119,7 +119,7 @@ NSMenu *optionsMenu() {
     return found;
 }
 
-// Console Layout Options' Visible Panels items, by panel: each one's item, ticked while its panel is in the console.
+// Layout Options' Visible Panels items, by panel: each one's item, ticked while its panel is in the console.
 std::map<std::string, NSMenuItem *> visiblePanels() {
     std::map<std::string, NSMenuItem *> out;
     for (NSMenuItem *mi in optionsMenu().itemArray)
@@ -234,7 +234,7 @@ struct PanelSays {
     int viewFrame = 0;            // the frame whose body holds its view (0 none)
     int button = -1;              // the Map's More ▸ Panels item for it: -1 none, else Hide (1) or Show (0)
     int consoleButton = -1;       // the console's toolbar button for it (once the console was made): -1 none, else lit (1) or not (0)
-    int tick = -1;                // Console Layout Options' tick, while the console shows
+    int tick = -1;                // Layout Options' tick, while the console shows
     int link = -1;                // New QSO's View Contact Details (QSO Details' only): shown (1) or hidden (0)
     int section = -1, note = -1;  // a Settings section's: its controls in the panel (1); Settings' note that it is in a panel (1)
     // For the ids' check: the window host its module made, found by its title (the entry's name), not by its id; the id it says; and
@@ -394,7 +394,7 @@ struct Disagreement {
 // in front or behind a tab), each place by the name a known exception gives it: the "Panels menu"; "its window, the console" (both at
 // once) and "the console" (two frames); "its controller" (hosted by its window, or a child of the console's, as it shows) and "its
 // view" (in that window or that frame's body, in no window behind a tab or hidden); "the Map's More" (its Panels' Show or Hide, in its
-// own window); "the console's button" (its toolbar's, lit, whether the console shows or not); "Layout Options" (Console Layout
+// own window); "the console's button" (its toolbar's, lit, whether the console shows or not); "Layout Options" (Layout
 // Options' tick, the console open); "the details link" (New QSO's View Contact Details hidden while QSO Details shows); "Settings'
 // section" (a section panel's controls in it, and Settings' note saying so, while it shows). Each frame's "frame header", "frame
 // menu" and "close button" with the panels it holds; in a view that keeps its panels, its name alone, no control shown. The Map's "pane
@@ -448,7 +448,8 @@ std::vector<Disagreement> disagreements(const Said &s) {
             add(who, "frame header",
                 frame + "; its header names " + joined(f.header) + ", " + f.headerFront +
                     (f.fixed ? " (its name)" : f.tabbed ? " (tabs)" : " (its menu)"));
-        if (f.fixed != fixedView()) add(who, "frame header", frame + (f.fixed ? "; fixed in the Console view" : "; not fixed in a view that keeps it"));
+        if (f.fixed != fixedView())
+            add(who, "frame header", frame + (f.fixed ? "; fixed in the Operating view" : "; not fixed in a view that keeps it"));
         if (f.fixed) {  // nothing to choose, move or close there
             if (f.offers) add(who, "frame header", frame + "; fixed, a control of its header shown");
             continue;
@@ -633,9 +634,10 @@ NSString *nameShown(NSMenuItem *mi) {
 
 // Each place that names a panel, as it is when called, against the Panels menu's name for it. The places: its own window's title (once
 // made; the Map's names its log after " — "), each console frame's menu of what it shows (every panel, by its id) and its tabs, or its
-// name in a view that keeps its panels, Console Layout Options' Visible Panels item, the console's toolbar (once made: each button, by its panel's id, and its tooltip, starting with
-// the name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or Hide and the name, by its panel's id). Each
-// text read with its no-break spaces plain (folded()). `when` names the moment in a message.
+// name in a view that keeps its panels, Layout Options' Visible Panels item, the console's toolbar (once made: each button, by its
+// panel's id, and its tooltip, starting with the name but kTips's) and the Map's More ▸ Panels in its own window (each item's Show or
+// Hide and the name, by its panel's id). Each text read with its no-break spaces plain (folded()). `when` names the moment in a
+// message.
 void noteTitles(const std::string &when, TitlesSeen &seen) {
     ++seen.times;
     std::map<std::string, std::string> names;
@@ -983,7 +985,7 @@ int frameTextsUnlike(NSDictionary *table, const std::map<std::string, std::strin
         expect(who + "'s tabs' name", h.tabs.accessibilityLabel, tr(@"Tabs"));
         expect(who + "'s ⋯ tooltip", h.actions.toolTip,
                tr(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
-                  @"of the console, close"));
+                  @"of the window, close"));
         expect(who + "'s ⋯ name", h.actions.accessibilityLabel, tr(@"Frame actions"));
         expect(who + "'s close button's tooltip", h.close.toolTip, held.count > 1 ? withPanel(@"Close {panel}", front) : tr(@"Close this frame"));
         expect(who + "'s close button's name", h.close.accessibilityLabel, tr(@"Close this frame"));
@@ -1057,7 +1059,7 @@ int saveLayoutKeyRuns() {
     return runs;
 }
 
-// Console Layout Options' item: by identifier, a layout by its title, or a panel's Visible Panels tick by its name.
+// Layout Options' item: by identifier, a layout by its title, or a panel's Visible Panels tick by its name.
 bool option(NSString *identOrTitle) {
     NSMenu *options = optionsMenu();
     for (NSMenuItem *mi in options.itemArray)
@@ -1377,7 +1379,7 @@ void panels() {
             bad += " " + id + ": " + (own ? NSStringFromSize(own.contentMinSize).UTF8String : "no window") + ";";
     CHECK(bad.empty(), "each panel's own window keeps its least content size (%zu panels;%s)", least.size(), bad.c_str());
 
-    // Console Layout Options' Visible Panels: each panel once, in its groups (not the Panels menu's order), a separator between them.
+    // Layout Options' Visible Panels: each panel once, in its groups (not the Panels menu's order), a separator between them.
     std::string groups;
     bool under = false;
     for (NSMenuItem *mi in optionsMenu().itemArray) {
@@ -1389,7 +1391,7 @@ void panels() {
     }
     CHECK(groups == std::string("newqso | logtable | spots,activity | ") + adif::layout::kStaticMap +
                         ",qsodetails | map | aids | clocks,spotsources,station | ",
-          "Console Layout Options' Visible Panels: every panel in its group, the groups apart (%s)", groups.c_str());
+          "Layout Options' Visible Panels: every panel in its group, the groups apart (%s)", groups.c_str());
 }
 
 #pragma mark - Every command
@@ -1448,7 +1450,7 @@ void commands() {
     const int keyRunsClosed = saveLayoutKeyRuns();  // Save Layout As... unavailable: the console closed
 
     // The console closed: each panel from the Panels menu, its window's close button, and its own Close button where it has one (New QSO
-    // and the tool panes: the Log Table, Activations & Spots, Sync Activity).
+    // and the tool panes: the Log Table, Spots, Sync Activity).
     for (const auto &[id, mi] : list) {
         menuHide(id);
         menuShow(id);
@@ -1763,7 +1765,7 @@ void commands() {
     };
     mapCommands(", in its own window", nil);
 
-    // New QSO's buttons: Spots... (Activations & Spots), and View Contact Details (QSO Details) while its lookup has facts.
+    // New QSO's buttons: Spots... (Spots), and View Contact Details (QSO Details) while its lookup has facts.
     menuShow("newqso");
     if (NSButton *spots = findButton(viewOf("newqso"), @"Spots…")) {
         menuHide("spots");
@@ -1802,9 +1804,9 @@ void commands() {
     if (pageWas) showSettingsPage(pageWas);
     if (!settingsWere) closeSettings();
 
-    // The console: Start Logging; then each panel put in it from Console Layout Options, closed from its frame's ⋯ menu, back in its
+    // The console: Start Logging; then each panel put in it from Layout Options, closed from its frame's ⋯ menu, back in its
     // place from the Panels menu, closed by its frame's close button and by its own Close button where it has one, and taken out of
-    // the console again from Console Layout Options. The Map last, the Log Table beside it, so that no close is the console's last.
+    // the console again from Layout Options. The Map last, the Log Table beside it, so that no close is the console's last.
     runItem("Start Logging");
     agreeAfter("Start Logging, the console closed");
     const int keyRunsOpen = saveLayoutKeyRuns();  // and available, the console open
@@ -1812,13 +1814,13 @@ void commands() {
           "a menu item's key equivalent runs only while validation enables it: Save Layout As..., given ⌃⌥⌘L, ran %d times from the key "
           "with the console closed (unavailable) and %d with it open", keyRunsClosed, keyRunsOpen);
     auto reset = [&]() {
-        if (option(@"org.nextpad.adiflint.layouts.reset")) agreeAfter("Console Layout Options: Restore Default Layout");
+        if (option(@"org.nextpad.adiflint.layouts.reset")) agreeAfter("Layout Options: Restore Default Layout");
     };
     reset();
     auto tick = [&](const std::string &id) {
         bool was = frameWith(names[id]) != nil;
         option(name(id));
-        agreeAfter("Console Layout Options: " + names[id] + (was ? " unticked" : " ticked"));
+        agreeAfter("Layout Options: " + names[id] + (was ? " unticked" : " ticked"));
     };
     auto inConsole = [&](const std::string &id) {
         if (!frameWith(names[id])) tick(id);
@@ -2043,15 +2045,15 @@ void commands() {
         menuShow("logtable");
     }
 
-    // Console Layout Options: each layout, Restore Default Layout, Reset Panel Sizes; a layout of your own saved, chosen and deleted.
+    // Layout Options: each layout, Restore Default Layout, Reset Panel Sizes; a layout of your own saved, chosen and deleted.
     for (NSMenuItem *mi in optionsMenu().itemArray)
         if (mi.action == NSSelectorFromString(@"presetChosen:")) {
             option(mi.title);
-            agreeAfter(std::string("Console Layout Options: the layout ") + mi.title.UTF8String);
+            agreeAfter(std::string("Layout Options: the layout ") + mi.title.UTF8String);
         }
     reset();
     option(@"Reset Panel Sizes");
-    agreeAfter("Console Layout Options: Reset Panel Sizes");
+    agreeAfter("Layout Options: Reset Panel Sizes");
     if (option(@"org.nextpad.adiflint.layouts.save")) {
         NSWindow *sheet = consoleWindow().attachedSheet;
         NSTextField *named = (NSTextField *)viewWithIdentifier(sheet.contentView, @"layouts.name");
@@ -2061,11 +2063,11 @@ void commands() {
         agreeAfter("Save Layout As...");
     }
     option(@"Log Focus");
-    agreeAfter("Console Layout Options: the layout Log Focus");
+    agreeAfter("Layout Options: the layout Log Focus");
     openInNewWindow(windowTitled(@"Log Table"));
     agreeAfter("the Log Table's frame's Open in New Window");
     option(@"org.nextpad.adiflint.layouts.mine.Panel Table");
-    agreeAfter("Console Layout Options: a layout of yours");
+    agreeAfter("Layout Options: a layout of yours");
     for (NSMenuItem *mi in optionsMenu().itemArray)
         if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.delete"] && [mi.submenu indexOfItemWithTitle:@"Panel Table"] >= 0) {
             [mi.submenu performActionForItemAtIndex:[mi.submenu indexOfItemWithTitle:@"Panel Table"]];
@@ -2073,7 +2075,7 @@ void commands() {
         }
 
     // Start Logging's layout again; a panel it doesn't hold shown from the Panels menu (its own window, the console open), closed, and
-    // then moved from its window into the console from Console Layout Options; the Map's More ▸ Panels and its panes, the console open.
+    // then moved from its window into the console from Layout Options; the Map's More ▸ Panels and its panes, the console open.
     runItem("Start Logging");
     agreeAfter("Start Logging, the console open");
     reset();
@@ -2082,7 +2084,7 @@ void commands() {
     agreeAfter("Clocks's window closed by its close button, the console open");
     menuShow("clocks");
     option(name("clocks"));
-    agreeAfter("Console Layout Options: Clocks ticked, from its window");
+    agreeAfter("Layout Options: Clocks ticked, from its window");
     tick("clocks");
     mapButtons(", the console open");
     // The console's toolbar buttons, each on and off: a click shows or hides its panel, as its Panels menu item does. The buttons are
@@ -2199,12 +2201,12 @@ void commands() {
 
     // The panel table's titles (docs/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
     // above, each place that names a panel said its Panels menu item's name, and each entry was seen named so in its window, a frame's
-    // menu and Console Layout Options; the console's toolbar named the panels the Map's More ▸ Panels names. In the other languages,
+    // menu and Layout Options; the console's toolbar named the panels the Map's More ▸ Panels names. In the other languages,
     // titles() (the language report's run).
     std::string buttons, consoleButtons, unnamed = unseenTitles(gTitles, buttons, consoleButtons);
     CHECK(gTitles.times > 0 && !gTitles.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles: after each of %d commands, every entry named as its Panels menu item names it in its window, the "
-          "console frames' menus and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the "
+          "console frames' menus and tabs, Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the "
           "console's (the buttons for %s, and their tooltips) (%zu entries; %d said another%s%s)",
           gTitles.times, buttons.c_str(), consoleButtons.c_str(), list.size(), gTitles.otherwise, gTitles.said.c_str(), unnamed.c_str());
 
@@ -2233,7 +2235,7 @@ void titles() {
     settle();
     runItemShown("Start Logging");
     settle();
-    NSMenuItem *spotsFocus = nil;  // its item in Console Layout Options, by its identifier (its title is translated)
+    NSMenuItem *spotsFocus = nil;  // its item in Layout Options, by its identifier (its title is translated)
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
             if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.layouts.preset.spots-focus"]) spotsFocus = mi;
@@ -2250,7 +2252,7 @@ void titles() {
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
     CHECK(spotsFocus && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
-          "and tabs, Console Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
+          "and tabs, Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
           "%s, and their tooltips), in the Spots Focus layout (%zu entries, %zu frames; %d said another%s%s)",
           language, buttons.c_str(), consoleButtons.c_str(), entries().size(), frames().size(), seen.otherwise, seen.said.c_str(),
           unnamed.c_str());

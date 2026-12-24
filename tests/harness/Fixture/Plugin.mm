@@ -205,7 +205,7 @@ bool setUp(void (*seedIni)()) {
                                  "Import...", "Export...", "Uploads & Confirmations...", "Enrich Log...", "Sync Activity...",
                                  "Record Panel", "Reformat: One Record per Line",
                                  "Live Map...", "Start Contest...", "Awards...", "Open Log...", "Save Log As...",
-                                 "Map", "Console", "Log", "Activation",
+                                 "World Map", "Operating", "Logbook", "Activation",
                                  "Reformat: One Field per Line", "Check ADI Files While Typing", "Offline Mode", "Settings...", "About ADIF Lint..."})
             CHECK(byName.count(name), "menu item %s", name);
         CHECK(byName.count("Check ADI Files While Typing") && byName["Check ADI Files While Typing"]->_init2Check &&

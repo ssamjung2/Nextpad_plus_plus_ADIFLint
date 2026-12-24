@@ -5,7 +5,7 @@
 // the families' popups, the Map's panels and Operating Aids in each layout and text size too, listing each text the language's table
 // didn't change (UNTRANSLATED), controls overlapping (OVERLAP) and text cut short (CLIPPED). A window's toolbar too: its items' names,
 // titles, tooltips and menu forms, a menu item's menu (the Map's More), and the controls it draws in the title bar; the Operating
-// Console's again at its least size; the Map's at its window's default size, where no item may go into the overflow menu (said as
+// view's again at its least size; the Map's at its window's default size, where no item may go into the overflow menu (said as
 // CLIPPED); a window's title AppKit shortens there for the toolbar's items is said apart (SHORTENED, not a failure).
 //
 // Modes:    the language report only (ADIFLINT_TEST_LANG_REPORT; the language ADIFLINT_TEST_HOST_LANGUAGE names, its tables in

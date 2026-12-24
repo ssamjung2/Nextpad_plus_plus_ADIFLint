@@ -162,7 +162,7 @@ work, in the order the services were added.
 | HRDLog.net | no (none documented) | Upload, Spotting (On Air) | |
 | QRZCQ | yes (`/xml` sign-in) | | Lookup |
 | QRZCQ Logbook | no (none documented) | Upload (`/api/logupload`, alpha: the file queued, no per-QSO result; once a minute) | |
-| ClubsOTA | yes (`GET /me`) | Spotting (self-spot), Upload (one activation log per park), Spots (`/spots/board`, in Activations & Spots), Awards (`/awards/definitions`, `/me/awards`) | |
+| ClubsOTA | yes (`GET /me`) | Spotting (self-spot), Upload (one activation log per park), Spots (`/spots/board`, in the Spots panel), Awards (`/awards/definitions`, `/me/awards`) | |
 | eQSL.info | yes (`GET /me`) | Upload (`/adif/import`), Download (`/adif/export`), Awards (`/awards`, `/awards/progress`, `/certificates`) | Confirmations |
 | DxQSO (+ vendor token) | yes (station info, needs both tokens) | Upload (`/upload`, ADIF, a result per QSO), Download (`/logbook/download`, every page) | |
 | OpenHamClock | yes (`GET /api/version`) | Map (QSO layer) | |

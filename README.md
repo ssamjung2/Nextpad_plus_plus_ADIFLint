@@ -29,9 +29,9 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
   (offline country data, QRZ.com or HamQTH), warns of duplicates by POTA's park-to-park
   rule, and handles contests and Field Day. **QSO Details** says who you are working and why
   the contact is worth having.
-- **One window, four views.** **Map**, **Console**, **Log** and **Activation**, chosen at the left of its toolbar or with
+- **One window, four views.** **World Map**, **Operating**, **Logbook** and **Activation**, chosen at the left of its toolbar or with
   ⌘1 to ⌘4: the Map, the panels you operate with, the Log Table, and an activation's.
-- **An Operating Console you arrange.** QSO, the Interactive Map, the Log Table, Activations & Spots,
+- **An Operating view you arrange.** QSO, the Interactive Map, the Log Table, Spots,
   QSO Details, the Static Map, “Elmer” Operating Aids, Sync Activity, Clocks and the rest in one
   window: split any frame in two, put panels side by side or one above the other, tab them, or
   drag them beside each other, with a button for each panel in its toolbar. Four
@@ -72,9 +72,9 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
 - **Private.** Accounts live in your macOS Keychain, ADIF Lint goes online only for what you
   use or turn on, **Offline Mode** stops every request, and there is no telemetry.
 
-![The Operating Console on a sample log: the Interactive Map over the Log Table, QSO, QSO Details and the Clocks beside them](docs/images/operating-console.png)
+![The Operating view on a sample log: the Interactive Map over the Log Table, QSO, QSO Details and the Clocks beside them](docs/images/operating-console.png)
 
-*The Operating Console: the Interactive Map over the Log Table, QSO with QSO Details and the Clocks split in under it.*
+*The Operating view: the Interactive Map over the Log Table, QSO with QSO Details and the Clocks split in under it.*
 
 ADIF Lint is free software under the [GNU GPL v3 or later](LICENSE). It is an independent project,
 not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
@@ -84,7 +84,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 | Check Log: every problem with its repair | Log Table: a spreadsheet over the log |
 |---|---|
 | ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable and editable](docs/images/log-table.png) |
-| **Activations & Spots: parks not in your logs in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
+| **Spots: parks not in your logs in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
 | ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/sync-activity.png) |
 | **QSO: the lookup fills the fields** | **Uploads & Confirmations, and the Activation Tracker** |
 | ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/qso-lookup.png) | ![Uploads & Confirmations listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/uploads-confirmations.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
@@ -120,14 +120,14 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   time, live checks, duplicate warnings, and a callsign lookup whose facts (distance and
   bearing, local time, what your logs say about the park, LoTW users) show in **QSO Details**,
   with why the contact is worth having.
-- **The Operating Console**: the panels you operate with in one window: QSO, the Interactive Map, the
-  Log Table, **Activations & Spots**, QSO Details, the **Static Map** (both stations, and the spot's
+- **The Operating view**: the panels you operate with in one window: QSO, the Interactive Map, the
+  Log Table, **Spots**, QSO Details, the **Static Map** (both stations, and the spot's
   card), **“Elmer” Operating Aids**, **Sync Activity**, **Clocks** (UTC, local time and any city's),
   **Spot Configuration** and **Your Station**. Split a frame's region in two, arrange frames side by
   side or one above the other, move one to an edge, tab panels, or drag a frame beside another.
   Its toolbar has the layout menu and a button for each panel. Its four layouts (Map Focus, Log Focus, Spots Focus, All-in-One) keep
   your changes until **Restore Default Layout**, and **Save Layout As…** keeps your own
-  (Console Layout Options).
+  (Layout Options).
 - **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style, as much
   as the panel's height has room for: the style's facts, what matters most first; **scripts**
   for the mode (phone, CW, RTTY and PSK, FT8 and FT4) as the steps of the exchange, written out
@@ -139,7 +139,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   exchange asked for, duplicates warned by the contest's rule, and Cabrillo.
 - **Start Activation...** and the **Activation Tracker** for POTA, WWFF and SOTA, each with
   its own rule, and **Export Activation Logs** with each program's file names.
-- **Activations & Spots**: spots from POTA, WWFF, ClubsOTA's board and, through
+- **Spots**: spots from POTA, WWFF, ClubsOTA's board and, through
   [Spothole](https://spothole.app), GMA, WWBOTA, IOTA, castles, lighthouses and dozens more.
 - **Sync Activity**: QSOs from WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT,
   WaveLogGate, Ham Radio Deluxe, GridTracker (to DXKeeper, HRD, N1MM or Log4OM) or any program
@@ -302,15 +302,15 @@ To uninstall, quit Nextpad++ and delete the `ADIFLint` folder.
    to read it.
 2. **Plugins → ADIF Lint → Check Log...** lists every problem and repairs what it can;
    **Fix Field Lengths** repairs the data lengths.
-3. **Start Logging** opens ADIF Lint's window in the **Console** view, with the QSO panel. (The first time Nextpad++
+3. **Start Logging** opens ADIF Lint's window in the **Operating** view, with the QSO panel. (The first time Nextpad++
    starts with ADIF Lint, Settings opens and asks for your callsign and grid.)
-4. The **Map** view (⌘1) shows the log on a world map; choose **Globe** in the projection
+4. The **World Map** view (⌘1) shows the log on a world map; choose **Globe** in the projection
    pop-up in its sidebar and drag to turn it.
 5. To use an online service, add your account in **Settings...** → Accounts first.
 
 The source repository has [`examples/try-me.adi`](examples/try-me.adi), with one of each
 kind of mistake. The [user guide's Step by step](docs/USER_GUIDE.md#step-by-step) walks through
-logging, arranging the console, chasing DX, hunting and activating parks, and seeing who hears
+logging, arranging the Operating view, chasing DX, hunting and activating parks, and seeing who hears
 you.
 
 ## Menu
@@ -324,17 +324,17 @@ submenus.
 | Command | Does |
 |---|---|
 | **Views** | |
-| Map / Console / Log / Activation | ADIF Lint's window in that view: the Interactive Map; the Operating Console in the layout you left it in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
+| World Map / Operating / Logbook / Activation | ADIF Lint's window in that view: the Interactive Map; the panels you operate with, in the layout you left them in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
 | **Logging & Operating** | |
-| Start Logging | Opens the Console view in the Map Focus layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
+| Start Logging | Opens the Operating view in the Map Focus layout: the Interactive Map in Live (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
 | Start Activation... | Opens the Activation view, then its setup window for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
-| Start Contest... | Opens the Console view in the Log Focus layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
-| Console Layout Options | Choose the Operating Console's layout (Map Focus, Log Focus, Spots Focus, All-in-One and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
+| Start Contest... | Opens the Operating view in the Log Focus layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
+| Layout Options | Choose the Operating view's layout (Map Focus, Log Focus, Spots Focus, All-in-One and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
 | Panels | Show or hide each panel |
 | **Map & Spots** | |
-| Map & Explorer... | The Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
-| Live Map... | The Map view, showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
-| Spots & Hunting... | The Console view in the Spots Focus layout, with Activations & Spots, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
+| Map & Explorer... | The World Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
+| Live Map... | The World Map view, showing who is on the air now (Live; DX Chase or POTA if the Map is in one) |
+| Spots & Hunting... | The Operating view in the Spots Focus layout, with the Spots panel, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
 | Interactive Map *(submenu)* | Everything the Map's toolbar, its More menu and its keys do, each key beside its command, while the Map shows |
 | **Validate & Repair** | |
 | Check Log... | Every problem in one list, with its repair; repair the ticked ones in one step |
@@ -353,7 +353,7 @@ submenus.
 | Import... | From LoTW, QRZ.com Logbook or eQSL (your QSOs and confirmations), eQSL.info or DxQSO (your QSOs), a CSV file, or WSJT-X's log |
 | Export... | Activation logs for POTA, WWFF or SOTA, CSV, a Cabrillo contest log, or QSL labels (PDF) |
 | **Explore & Analyze** *(submenu)* | |
-| Log Table... | The Log view: the log as a spreadsheet: sort, filter, edit, copy and paste, add and delete rows and columns |
+| Log Table... | The Logbook view: the log as a spreadsheet: sort, filter, edit, copy and paste, add and delete rows and columns |
 | Log Summary... | Counts by band, mode, day, entity and park; confirmations and uploads |
 | Worked Before... | Search a folder of logs for a call |
 | Activation Tracker... | Activations counted by each program's rule |
@@ -403,9 +403,9 @@ your Mac, and the radio link to rigctld stays up.
 | ADIF | `adif.org.uk` | Newer ADIF versions (Settings → Linting → ADIF Version, while its weekly look is on): its latest release number once a week, and that release's files when a newer one is out | Nothing but the request |
 | eQSL | `www.eqsl.cc` | Upload and Import (eQSL); a Sync pipeline sending there, at the time you chose | Your username and password, the log's date range and the QSOs you upload or Sync sends |
 | World Radio League | `api.worldradioleague.com`, then the upload address it gives | Upload (World Radio League); Test Sign-In | Your API key (not to the upload address) and the QSOs you upload |
-| POTA | `api.pota.app` | Activations & Spots (POTA), every minute while it shows; Awards, when it opens or you press Refresh | For spots, nothing but the request; for Awards, Your Station's callsign |
-| WWFF | `spots.wwff.co` | Activations & Spots (WWFF), every minute while it shows | Nothing but the request |
-| Spothole | `spothole.app` | Activations & Spots (More programs), every 2 minutes while it shows | The programs asked for (never a login) |
+| POTA | `api.pota.app` | The Spots panel (POTA), every minute while it shows; Awards, when it opens or you press Refresh | For spots, nothing but the request; for Awards, Your Station's callsign |
+| WWFF | `spots.wwff.co` | The Spots panel (WWFF), every minute while it shows | Nothing but the request |
+| Spothole | `spothole.app` | The Spots panel (More programs), every 2 minutes while it shows | The programs asked for (never a login) |
 | Spothole, for the Map | `spothole.app` | The Map's Spots layer, with Spothole on in Settings → Spot Sources (it is at first): every 2 minutes while the Map is open | The programs asked for and the time of the last spot received (never a login) |
 | DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | The Map's Spots layer: a telnet connection to each node that is on, while the Map is open | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
 | PSKReporter | `retrieve.pskreporter.info` | The Map's Spots layer, with PSKReporter on in Settings → Spot Sources (it is at first): no more than every 5 minutes while the Map is open | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |

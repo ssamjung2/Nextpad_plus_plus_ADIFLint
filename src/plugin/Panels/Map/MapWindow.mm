@@ -7,7 +7,7 @@
 // its menu delegate fills the menus the others make, and the map view before the header, whose bell reads its look. Its parts:
 // cmdMap (Map.h); makeWindow, makeMapView, placeParts, fitLeastSize, observeWindow, file-private.
 //
-// Hosting:      its own window (windowing::makeHost) or a frame in the Operating Console, through its host (mw.host).
+// Hosting:      its own window (windowing::makeHost) or a frame in the one window, through its host (mw.host).
 // Identifiers:  map.window; each part's in its own file.
 // See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 

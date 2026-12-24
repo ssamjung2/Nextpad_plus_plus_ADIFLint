@@ -2,13 +2,13 @@
 
 Status: **proposal** (2026-11-18), with the owner's decisions of that day marked **Decided**. Part 1
 is the cluster around the form: QSO, QSO Details, Static Map and Operating Aids. Part 2 is the tables
-(Log Table, Activations & Spots, Sync Activity), Clocks and the Interactive Map. When it was written
+(Log Table, Spots, Sync Activity), Clocks and the Interactive Map. When it was written
 nothing here was built. Since then the contact in hand on the Interactive Map and Operating Aids as blocks have been
 built (2026-12-15); their sections say what was built otherwise.
 
 ## What this document is
 
-Three documents share the work on the Operating Console:
+Three documents share the work on the operating panels:
 
 | Document | Holds |
 |---|---|
@@ -433,7 +433,7 @@ in the code (`Panels/LogTable/LogTable.mm`, `Panels/Spots/ActivationsSpots.mm`,
 
 Two corrections to earlier boards and to the stencil plan, found while checking these panels:
 
-- **Activations & Spots lists activators only** (POTA, WWFF, Spothole's programs, ClubsOTA). DX
+- **The Spots panel lists activators only** (POTA, WWFF, Spothole's programs, ClubsOTA). DX
   cluster spots are in the Interactive Map's own list. The Chasing and Contest boards drew DX spots
   in this panel, which it cannot show today. A new backlog item proposes adding them.
 - **Sync Activity's ports and watched files moved to Settings → Applications.** It now has five
@@ -505,7 +505,7 @@ header); then columns from the right as it gets narrower. Never the heading or t
 | *New:* Mark the row just logged, and bring your earlier QSOs with the call in hand to the top | Marks on rows | — |
 | *New:* Mark rows with problems, and offer Problems only | Marks on rows | **Decided 2026-11-18:** kept. It takes the place of a separate Problems panel |
 
-## Activations & Spots
+## Spots
 
 Slots: the strip (300 high, the flexible area's width); half of a flexible area (about 608 × 395);
 the context rail (380 wide, tall); a window of its own.
@@ -555,7 +555,7 @@ strip; then columns by width.
 
 ### Backlog
 
-| Item (Activations & Spots Panel) | Designed as | Proposed answer to its Decide |
+| Item (Spots Panel) | Designed as | Proposed answer to its Decide |
 |---|---|---|
 | Vertical and horizontal orientation | Columns by width | Column sets, chosen by the frame's width unless you choose one; the choice is kept with the layout |
 | Hide the filter, dropdowns, heading and buttons | Rows only | "Description heading" taken as the status line. The source stays reachable from the header's summary; Use in New QSO by double-click and Return |
@@ -821,7 +821,7 @@ one action. A failure names its source and the age of whatever is still shown. N
 | Static Map | Today's contacts with distance rings | No place for your station: "Set Your Station's grid", with the link |
 | Operating Aids | Before a contact: the calling scripts and Reference. No style chosen: "Choose an operating style for aids", with the four | — |
 | Log Table | An empty log: the heading and "No QSOs yet. The first one you log appears here." A filter with no match: "No rows match", with Clear | Not the document in front, read-only, or structurally broken: one line above the heading saying which and what repairs it; the rows still show |
-| Activations & Spots | "No spots on 20m CW now", with Widen the Filters | Offline Mode: "Offline Mode is on: no spots". A source not answering: the spots it last gave, with their age and the source's name |
+| Spots | "No spots on 20m CW now", with Widen the Filters | Offline Mode: "Offline Mode is on: no spots". A source not answering: the spots it last gave, with their age and the source's name |
 | Sync Activity | Not started: the set-up open and Start. Listening, nothing arrived: "Listening. Nothing has arrived yet." | A program needing attention, or a logbook stopped: the state turns to a warning and names it |
 | Interactive Map | No spots: the status bar says so, as now | A feed not answering: the status bar's dot and name, as now; overlays that depend on it say "no reports" |
 | A slot | Nothing drawn. With Show Empty Slots, or during a drag: an outline, its kind, and Add | — |
@@ -860,4 +860,4 @@ LAYOUT_STENCILS_PLAN.md (Outside the console) has the rest.
 
 LAYOUT_STENCILS_PLAN.md's third revision (2026-11-18) carries all of it: the shorter QSO form, one row
 of bars on the Map and no selected pane, the Map's own list for DX spots until they are a source in
-Activations & Spots, problems as marks in the Log Table, and Sync Activity's folded set-up.
+the Spots panel, problems as marks in the Log Table, and Sync Activity's folded set-up.

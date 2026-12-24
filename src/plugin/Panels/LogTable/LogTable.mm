@@ -218,7 +218,7 @@ void open() {
         table.host = windowing::hostContent(window, w);  // titled by its entry
         w.onClosePressed = ^{ [table.host hide]; };  // in the console, its frame closes
         table.host.closeButton = w.closeButton;
-        table.host.initialResponder = w.table.view.documentView;  // the rows, as the Log view is chosen
+        table.host.initialResponder = w.table.view.documentView;  // the rows, as the Logbook view is chosen
         table.w = w;
         table.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
         table.search.placeholderString = T(@"Filter: call, park, mode…");

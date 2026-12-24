@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Spots: a station heard or worked on a frequency, from POTA, WWFF, Spothole, ClubsOTA, a DX cluster, PSKReporter or
-// WSJT-X, in one form for Activations & Spots and the Map's Spots layer. Where a spot is on the map, which spots the
+// WSJT-X, in one form for the Spots panel and the Map's Spots layer. Where a spot is on the map, which spots the
 // Map's filters keep, a running list that a feed adds to and ages out, and each source's text read and requests built.
 //
-// Network:  none here: src/plugin's Spots service and Activations & Spots send what these build and pass in what arrives.
+// Network:  none here: src/plugin's Spots service and the Spots panel send what these build and pass in what arrives.
 #pragma once
 
 #include "adif_country.h"
@@ -142,7 +142,7 @@ private:
 };
 
 /// A spot as the QSO panel's fields: CALL, FREQ, BAND, MODE and SUBMODE, and its program's fields (SIG, SIG_INFO,
-/// POTA_REF, WWFF_REF...) as Activations & Spots gives them; any other spot (a DX cluster's, PSKReporter's, WSJT-X's or
+/// POTA_REF, WWFF_REF...) as the Spots panel gives them; any other spot (a DX cluster's, PSKReporter's, WSJT-X's or
 /// Spothole's without a program) adds GRIDSQUARE when it says where the station is.
 std::vector<std::pair<std::string, std::string>> spotQsoFields(const Spot &s);
 

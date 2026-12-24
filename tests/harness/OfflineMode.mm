@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Offline Mode's checks: while it is on, every request refused and no web page opened, each window saying why where it says things
-// (Activations & Spots' and a task window's status line, with no alert; Settings, which has no status line, in a sheet); the command's
+// (Spots' and a task window's status line, with no alert; Settings, which has no status line, in a sheet); the command's
 // tick and Settings' switch agree. And every session's User-Agent, in one spelling.
 //
 // Never:    the network or the browser: pages opened or refused are written to a URL log (ADIFLINT_TEST_URL_LOG), and the
@@ -29,7 +29,7 @@ void offline() {
     runItem("Offline Mode");
     CHECK(ticked() && ini(), "Offline Mode: ticked and saved");
     openPanel(@"spots");
-    NSWindow *spw = windowTitled(@"Activations & Spots");
+    NSWindow *spw = windowTitled(@"Spots");
     [findButton(spw.contentView, @"Refresh") performClick:nil];
     waitUntil([&] { return labelContaining(spw.contentView, @"Offline mode is on") != nil; });
     CHECK(labelContaining(spw.contentView, @"Offline mode is on") != nil, "offline: Spots makes no request and says why: %s",

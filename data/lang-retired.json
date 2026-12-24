@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.": {
+   "translations": {
+    "de": "Eine eigene Anordnung: die Bereiche, Tabs und Rahmengrößen der Konsole, wie sie jetzt sind, und die Seitenbereiche der Karte. Die Optionen der Konsolenanordnung führen sie mit den anderen auf.",
+    "es": "Una disposición propia: los paneles, pestañas y tamaños de marcos de la consola tal como están ahora, y los paneles laterales del mapa. Opciones de disposición de la consola la muestra con las demás.",
+    "fr": "Une disposition à vous : les panneaux, onglets et tailles des cadres de la console tels qu’ils sont, et les volets de la carte. Options de disposition de la console la propose avec les autres.",
+    "ja": "自分用のレイアウト: 今のコンソールのパネル・タブ・フレームサイズと、マップのペイン。コンソールのレイアウトオプションにほかのレイアウトと並んで表示されます。",
+    "ko": "나만의 레이아웃: 지금 콘솔의 패널, 탭, 프레임 크기와 지도의 창. 콘솔 레이아웃 옵션에 다른 레이아웃과 함께 표시됩니다."
+   },
+   "after": {
+    "de": "Open in New Window",
+    "es": "Open in New Window",
+    "fr": "Open in New Window",
+    "ja": "Open in New Window",
+    "ko": "Open in New Window"
+   }
+  },
   "ADIF Lint didn't open %@. Turn Offline Mode off in the ADIF Lint menu to open web pages again.": {
    "translations": {
     "de": "ADIF Lint hat %@ nicht geöffnet. Schalten Sie im Menü ADIF Lint den Offline-Modus aus, um wieder Webseiten zu öffnen.",
@@ -111,6 +127,38 @@
     "fr": "QSO Details",
     "ja": "QSO Details",
     "ko": "QSO Details"
+   }
+  },
+  "Activations & Spots": {
+   "translations": {
+    "de": "Aktivierungen & Spots",
+    "es": "Activaciones y spots",
+    "fr": "Activations et spots",
+    "ja": "アクティベーションとスポット",
+    "ko": "액티베이션 및 스팟"
+   },
+   "after": {
+    "de": "The rules ADIF Lint checks",
+    "es": "The rules ADIF Lint checks",
+    "fr": "The rules ADIF Lint checks",
+    "ja": "The rules ADIF Lint checks",
+    "ko": "The rules ADIF Lint checks"
+   }
+  },
+  "Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": {
+   "translations": {
+    "de": "Aktivierungen & Spots: die jetzt gespotteten Aktivierer und Stationen als Tabelle (an, solange es angezeigt wird; erneut klicken zum Schließen)",
+    "es": "Activaciones y spots: los activadores y estaciones anunciados ahora, en una tabla (activado mientras se muestra; vuelva a hacer clic para cerrarlo)",
+    "fr": "Activations et spots : les activateurs et stations spottés maintenant, en tableau (activé tant qu'il s'affiche ; cliquez de nouveau pour le fermer)",
+    "ja": "アクティベーションとスポット: 今スポットされているアクティベーターと局の表 (表示中はオン。もう一度クリックで閉じる)",
+    "ko": "액티베이션 및 스팟: 지금 스팟된 액티베이터와 국을 표로 (보이는 동안 켜짐, 다시 클릭하면 닫힘)"
+   },
+   "after": {
+    "de": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)",
+    "es": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)",
+    "fr": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)",
+    "ja": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)",
+    "ko": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"
    }
   },
   "Add Field...": {
@@ -399,6 +447,38 @@
     "fr": "Expand",
     "ja": "Expand",
     "ko": "Expand"
+   }
+  },
+  "Console": {
+   "translations": {
+    "de": "Konsole",
+    "es": "Consola",
+    "fr": "Console",
+    "ja": "コンソール",
+    "ko": "콘솔"
+   },
+   "after": {
+    "de": "Connections",
+    "es": "Connections",
+    "fr": "Connections",
+    "ja": "Connections",
+    "ko": "Connections"
+   }
+  },
+  "Console Layout Options": {
+   "translations": {
+    "de": "Optionen der Konsolenanordnung",
+    "es": "Opciones de disposición de la consola",
+    "fr": "Options de disposition de la console",
+    "ja": "コンソールのレイアウトオプション",
+    "ko": "콘솔 레이아웃 옵션"
+   },
+   "after": {
+    "de": "Start Logging",
+    "es": "Start Logging",
+    "fr": "Start Logging",
+    "ja": "Start Logging",
+    "ko": "Start Logging"
    }
   },
   "Contacts:": {
@@ -1295,6 +1375,22 @@
     "fr": "Font",
     "ja": "Font",
     "ko": "Font"
+   }
+  },
+  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the console, close": {
+   "translations": {
+    "de": "Rahmenaktionen: einen Bereich hier als Tab oder daneben einfügen, die Rahmen nebeneinander oder übereinander, den Rahmen an einen Rand der Konsole, schließen",
+    "es": "Acciones del marco: añadir aquí un panel como pestaña o a su lado, los marcos uno junto a otro o uno sobre otro, el marco a un borde de la consola, cerrar",
+    "fr": "Actions du cadre : ajouter ici un panneau en onglet ou à côté, les cadres côte à côte ou l’un au-dessus de l’autre, le cadre vers un bord de la console, fermer",
+    "ja": "フレームの操作: ここにパネルをタブまたは横に追加、フレームを左右または上下に並べる、フレームをコンソールの端へ移動、閉じる",
+    "ko": "프레임 동작: 여기에 패널을 탭으로 또는 옆에 추가, 프레임을 나란히 또는 위아래로 배치, 프레임을 콘솔 가장자리로 이동, 닫기"
+   },
+   "after": {
+    "de": "Frame actions",
+    "es": "Frame actions",
+    "fr": "Frame actions",
+    "ja": "Frame actions",
+    "ko": "Frame actions"
    }
   },
   "Geographic data and map detail downloads.": {
@@ -3249,6 +3345,22 @@
     "ko": "QSO on the left, operating panels on the right"
    }
   },
+  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console": {
+   "translations": {
+    "de": "Spot-Konfiguration in einem eigenen Bereich, neben den Spots oder als Tab in der Funkkonsole",
+    "es": "Configuración de spots en un panel propio, junto a los spots o como pestaña en la consola de operación",
+    "fr": "La configuration des spots dans leur propre panneau, à côté des spots ou en onglet dans la console de trafic",
+    "ja": "スポットの設定を専用のパネル (スポットの横、または運用コンソールのタブ) に表示",
+    "ko": "스팟 설정을 별도 패널(스팟 옆 또는 운용 콘솔의 탭)에 표시"
+   },
+   "after": {
+    "de": "Spot Configuration",
+    "es": "Spot Configuration",
+    "fr": "Spot Configuration",
+    "ja": "Spot Configuration",
+    "ko": "Spot Configuration"
+   }
+  },
   "Spot Hunting": {
    "translations": {
     "de": "Spots suchen",
@@ -4143,6 +4255,22 @@
     "fr": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
     "ja": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then.",
     "ko": "Wrong data lengths or broken tags leave some records' boundaries unclear: press Fix Field Lengths first. Their other repairs wait until then."
+   }
+  },
+  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console": {
+   "translations": {
+    "de": "Ihre Station in einem eigenen Bereich, neben Neues QSO oder als Tab in der Funkkonsole",
+    "es": "Tu estación en un panel propio, junto a Nuevo QSO o como pestaña en la consola de operación",
+    "fr": "Votre station dans son propre panneau, à côté de Nouveau QSO ou en onglet dans la console de trafic",
+    "ja": "自局を専用のパネル (新規 QSO の横、または運用コンソールのタブ) に表示",
+    "ko": "내 국을 별도 패널(새 QSO 옆 또는 운용 콘솔의 탭)에 표시"
+   },
+   "after": {
+    "de": "World overview",
+    "es": "World overview",
+    "fr": "World overview",
+    "ja": "World overview",
+    "ko": "World overview"
    }
   },
   "Yours, kept with Save": {

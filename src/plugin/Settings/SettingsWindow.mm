@@ -1083,9 +1083,9 @@ void forget() {
 void ensureSettings() {
     if (!gSettings) {
         gSettings = [[ADIFSettingsWindow alloc] init];
-        NSString *spotsTip = T(@"Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console");
+        NSString *spotsTip = T(@"Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating view");
         [gSettings forPage:@"spot-sources" set:@"offerPanel" by:^(ADIFSpotSourcesPage *p) { [p offerPanel:@"settings.spots" tip:spotsTip]; }];
-        NSString *stationTip = T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console");
+        NSString *stationTip = T(@"Your Station in a panel of its own, beside New QSO or as a tab in the Operating view");
         [gSettings forPage:@"station" set:@"offerPanel" by:^(ADIFStationPage *p) { [p offerPanel:@"settings.station" tip:stationTip]; }];
         // The applications' list read when Settings is first made, whether or not Applications is shown, so that its one-time move of
         // the sources 1.10.0 and earlier kept under the monitor… keys into the list (applicationsMoved) happens then.

@@ -119,7 +119,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Design (three presentations). Proposes hiding only the instructions (behind a help button), the line staying for errors and warnings; a short frame shows the heading and rows only, and its close button and Escape close it.
 - [ ] Make right-clicking column headings show predefined views aligned to usage, both standalone and within a predefined layout.
   - **Today:** a right-click on a heading opens a checklist of columns, plus Add Field and Remove Field (`table.menu` in `src/plugin/LogTools.mm`). Sorting is remembered. There are no named views. Save View and Quick Views belong to the Interactive Map, not the Log Table.
-  - **Decide:** the views and their columns (for example Logging, Activation, QSL status and Contest). "Within a predefined layout" means an Operating Console layout preset (`src/core/adif_layout.h`) can select a view for the Log Table.
+  - **Decide:** the views and their columns (for example Logging, Activation, QSL status and Contest). "Within a predefined layout" means an Operating view layout preset (`src/core/adif_layout.h`) can select a view for the Log Table.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Views. Proposes seven: Recent, Logging, Activation, Contest, QSL, Check, and The log's fields; a layout names the view its Log Table uses.
 - [ ] Add layout format options, such as banded rows and table styles (e.g., click a field to modify it).
   - **Today:** rows already alternate colour, always (`usesAlternatingRowBackgroundColors` in `src/plugin/ToolWindow.mm`). A click selects a cell; typing or Return starts an edit, and double-click also edits (USER_GUIDE, Editing).
@@ -127,7 +127,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Format. Proposes banding on or off, grid lines and text size; editing stays as it is, with no single-click editing.
 - [ ] Allow the Log Table to function as a fully featured display within Nextpad++ (with a QSO sidebar) for editing ADIF log files.
   - **Today:** the Log Table is an ADIF Lint window, not part of Nextpad++'s own layout. It edits the open .adi file as the document. The Record panel is docked in Nextpad++ through `NPPM_DMM_REGISTERPANEL` (`src/plugin/ADIFLint.mm`).
-  - **Decide:** whether "within Nextpad++" means a docked Nextpad++ panel (using the same API as the Record panel), a tab in the Operating Console, or both; and what the QSO sidebar is: the QSO panel or the Record panel.
+  - **Decide:** whether "within Nextpad++" means a docked Nextpad++ panel (using the same API as the Record panel), a tab in the Operating view, or both; and what the QSO sidebar is: the QSO panel or the Record panel.
   - **Design:** not designed in docs/PANEL_PRESENTATIONS.md. Its Full presentation is what would dock; the sidebar would be the QSO panel.
 - [ ] Mark the row just logged, and bring your earlier QSOs with the call in hand to the top of the table. *(Added 2026-11-18.)*
   - **Today:** a logged QSO appears in the table (USER_GUIDE, Log a contact). Earlier QSOs with a call are a fact in the lookup (Worked before) and a section of QSO Details; the table does not gather them.
@@ -135,7 +135,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Decide:** whether this applies in every presentation or only in the short ones (a strip, under the form).
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Marks on rows.
 - [ ] Mark rows that have problems, and offer Problems only. *(Added 2026-11-18.)*
-  - **Today:** Check Log lists every problem with its record, line, field and repair, in a task window that cannot sit in the Operating Console. The Log Table does not show which rows have problems.
+  - **Today:** Check Log lists every problem with its record, line, field and repair, in a task window that cannot sit in ADIF Lint's window. The Log Table does not show which rows have problems.
   - **Build:** a mark with the count on each row the checker faults, its text when pointed at, and Problems only in the headings' menu; a Check view that includes the mark's column.
   - **Decide:** whether this takes the place of a separate Problems panel (docs/LAYOUT_STENCILS_PLAN.md, decision L6); whether a click on the mark opens Check Log at that record.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Log Table, Marks on rows.
@@ -172,7 +172,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Decide:** whether the line stays while QSO Details is in view in the console.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design (Call).
 
-### Activations & Spots Panel
+### Spots Panel
 
 The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (program, activity, filter, band and mode), a sortable 10-column table (UTC, Activator, kHz, Mode, Reference, Name, Area / Program, Worked, LoTW, Comments), and the buttons Refresh, Use in New QSO and Close.
 
@@ -181,24 +181,24 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - Horizontal: more columns.
   - **Correction:** the window is one table, and the code has no orientation setting. Read as column presets, the vertical set maps to kHz, Activator, Mode and UTC.
   - **Decide:** confirm that the option means column presets, not a rotated or stacked layout, and whether the choice is saved per window.
-  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Columns by width. Proposes column sets chosen by the frame's width unless you choose one (under 500: kHz, Activator, Mode, Age), the choice kept with the layout.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, Columns by width. Proposes column sets chosen by the frame's width unless you choose one (under 500: kHz, Activator, Mode, Age), the choice kept with the layout.
 - [ ] Allow the Filter/Search, other dropdowns, description heading, and bottom buttons to be hidden.
   - **Today:** the window has no headline. A faint line above the option row shows the log's name, and the status line sits below the option row.
   - **Decide:** what "description heading" refers to (the log's name line, or the status line). Whether hiding the program popup also hides the source choice, which Settings → Spot Sources also sets. Keep Use in New QSO reachable when its button is hidden: double-click and Return already work.
-  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Rows only. Takes "description heading" as the status line. Proposes naming the filters in force in the frame's header, where a click opens them.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, Rows only. Takes "description heading" as the status line. Proposes naming the filters in force in the frame's header, where a click opens them.
 - [ ] Add a frequency/band display option with markers showing where spots are located.
   - **Today:** no graphic. Spots are listed by frequency in kHz. The Map has a band table and a spot heat map, but this window does not.
   - **Decide:** the span (the chosen band, or all HF bands), the marker colours (the Map's "By confirmation" meanings, or mode), and whether clicking a marker selects its row.
-  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, The band display. Proposes one band (the radio's, else the filter's), marks by what Worked says, a click choosing the row; a strip above the table in a wide frame, the whole panel in a tall narrow one.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, The band display. Proposes one band (the radio's, else the filter's), marks by what Worked says, a click choosing the row; a strip above the table in a wide frame, the whole panel in a tall narrow one.
 - [ ] If hamlib or another integration provides frequency, show a current-tuned-frequency marker (can be turned off).
   - **Today:** the radio is read by `src/plugin/Radio.mm` through `radio::state()`. rigctld (Hamlib) is asked once a second, and N1MM Logger+ and MacLoggerDX broadcast their radio data. The app never sends commands to the radio. `adif::RadioState` (`src/core/adif_apps.h`) gives the receive frequency in hertz (`hz`), or zero when unknown.
   - **Decide:** what the marker shows when no radio is connected or the reading is stale (hide it rather than show an old frequency), and where the marker appears (the band display above, the list header, or both).
-  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, The band display. Proposes hiding it when no radio is connected or the reading is stale, and showing it in the band display only.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, The band display. Proposes hiding it when no radio is connected or the reading is stale, and showing it in the band display only.
 - [ ] Add the DX spots the Map's feeds have as a source, ranked as the Map's list ranks them. *(Added 2026-11-18.)*
   - **Today:** the program menu has POTA, WWFF, More programs (Spothole) and ClubsOTA (`src/plugin/Panels/Spots/ActivationsSpots.mm`): activators only. DX cluster, RBN and PSKReporter spots show on the Interactive Map and in its own list (the Spots tab, with Why it matters), not here.
   - **Build:** a DX spots choice that reads the spots the Map already holds, with the list's columns (call, country, kHz, band, mode, spotter, age, Why it matters) and its order.
   - **Decide:** whether to build it. Without it, a layout that wants a ranked list of DX spots in a slot of its own (Chasing, Contest) has to use the Map's list.
-  - **Design:** docs/PANEL_PRESENTATIONS.md, Activations & Spots, Sources.
+  - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, Sources.
   - **Decided 2026-11-18:** to be built. Until it is, a layout with the Map uses the Map's own list for DX spots.
 
 ### QSO Details Panel
@@ -359,7 +359,7 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md. The panel is `src/plugin/Pane
   - **Design:** docs/PANEL_PRESENTATIONS.md, Clocks, More kinds of tile.
   - **Decided 2026-11-18:** all three are kept.
 
-### Operating Console Layouts
+### Operating View Layouts
 
 Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and the decisions. They wait for the windowing spike's H8.
 
@@ -379,7 +379,7 @@ Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and t
   - **Constraint:** it is the windowing document's decision 7 (`NSToolbar`, three groups) for the console window; build them as one.
   - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Window, frames and toolbar; Choosing and making layouts.
 - [ ] Choosing and making layouts: stencil pictures in the menu, Change Stencil, New Layout..., a Layout row in Start Activation.
-  - **Today:** Console Layout Options lists the presets by name; Save Layout As... keeps the console as it is; Start Activation always opens the activation layout.
+  - **Today:** Layout Options lists the presets by name; Save Layout As... keeps the console as it is; Start Activation always opens the activation layout.
   - **Build:** phase S4 of the plan.
   - **Decide:** whether the off-grid layout is chosen by itself when Offline Mode is on (the plan proposes yes).
   - **Design:** docs/LAYOUT_STENCILS_PLAN.md, Choosing and making layouts.
@@ -392,7 +392,7 @@ Added 2026-11-18 with docs/LAYOUT_STENCILS_PLAN.md, which holds the design and t
 Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and docs/LAYOUT_STENCILS_PLAN.md.
 
 - [ ] One contact in hand: every panel in the console shows the same station.
-  - **Today:** QSO Details, the Static Map and Operating Aids follow the call in the QSO panel. The Map's selected panel follows what was clicked on the map. Whether choosing a row in Activations & Spots or the Log Table changes any other panel is to confirm; Use in New QSO copies a spot into the QSO panel.
+  - **Today:** QSO Details, the Static Map and Operating Aids follow the call in the QSO panel. The Map's selected panel follows what was clicked on the map. Whether choosing a row in the Spots panel or the Log Table changes any other panel is to confirm; Use in New QSO copies a spot into the QSO panel.
   - **Build:** one "contact in hand" that the panels observe: the QSO panel's call while there is one, otherwise the last choice (a spot, a marker, a log row). Each frame's header names the source. `currentqso` (`src/plugin/Services/CurrentQso.h`) already hands the QSO being logged to the Static Map and QSO Details; it carries no selection, and the Interactive Map does not read it.
   - **Decided 2026-11-18:** the call typed in the QSO panel takes precedence over a choice on the Map; QSO Details shows it, and the Interactive Map marks it (see Interactive Map Panel).
   - **Decided 2026-11-18:** the Map's selection populates QSO Details (see QSO Details Panel), which settles how this meets the Interactive Map item on the cards.
@@ -416,9 +416,9 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
 - [ ] The QSO panel called by its name in every window. *(Added 2026-12-19.)*
   - **Today:** shown to the user today: the panel New QSO became the QSO panel, but about 55 window texts still name it New
     QSO: Settings' Applications ("New QSO follows the radio"), Your Station, Profiles, Spot Sources and Accounts pages, the
-    Map's selected panel, Activations & Spots ("Use in New QSO"), Operating Aids, QSO Fields ("In the New QSO window", "Add
+    Map's selected panel, the Spots panel ("Use in New QSO"), Operating Aids, QSO Fields ("In the New QSO window", "Add
     to New QSO"), the Static Map, Start Activation, Sync, and the operating layouts' descriptions (`adif_layout.cpp`). The
-    command **New QSO...** keeps its title (command titles never change); these texts name the panel. Console Layout
+    command **New QSO...** keeps its title (command titles never change); these texts name the panel. Layout
     Options' **Reset Tool Windows** and its tip use the retired "tool window" (the windows are task windows).
   - **Build:** reword each with its translations, then the guide and the README where they quote them. The full list is in
     the spike's trail (`review/r6-b-report.md`).
@@ -695,7 +695,7 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **MacLoggerDX's Spots pill.** *(From the guide's check, S.)* Shown to the user today.
   - **Today:** MacLoggerDX's card in Applications shows a Spots pill (`adif_applications.cpp`), but nothing takes its
     spots.
-  - **Decide:** take its spots onto the Map and into Activations & Spots, or drop the pill.
+  - **Decide:** take its spots onto the Map and into the Spots panel, or drop the pill.
 - [ ] **Logos on Add Account's services.** *(R5b, S.)*
   - **Today:** each service's card shows a symbol.
   - **Decide:** whether to show each service's logo, where its terms allow.
@@ -769,7 +769,7 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** the Aids' own scans (`sameContactAs`, `timesWorkedAs`) and QSO Details' second index each read the log.
   - **Build:** one per-call index, shared.
 - [ ] **One Spothole reader.** *(P24, S.)*
-  - **Today:** Activations & Spots and `Services/Spots.mm` each parse Spothole's spots and ask its programs, and they
+  - **Today:** the Spots panel and `Services/Spots.mm` each parse Spothole's spots and ask its programs, and they
     already differ (the time field, `location`, the spotter's case).
   - **Build:** the panel maps `ADIFSpotholeSpot`, and the programs list is asked once in `spotfeeds::`.
 - [ ] **The Record panel writes a value when its list closes.** *(P25, S.)*
@@ -778,10 +778,10 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **The Record panel's Add Field in a sheet.** *(P26, S.)*
   - **Today:** it asks in an app-modal alert, which Night Mode's hosting doesn't reach.
   - **Build:** a sheet on the panel's window through `ui::sheet`.
-- [ ] **How often Activations & Spots says a failed fetch.** *(From P15, S.)*
+- [ ] **How often the Spots panel says a failed fetch.** *(From P15, S.)*
   - **Today:** each failed fetch is said to VoiceOver; while offline that is every two minutes.
   - **Decide:** whether to say only failures after the user's own choice.
-- [ ] **Activations & Spots asks Spothole no sooner than its limit.** *(From the guide's check, S.)*
+- [ ] **The Spots panel asks Spothole no sooner than its limit.** *(From the guide's check, S.)*
   - **Today:** Refresh and the panel's opening ask Spothole at once (`ActivationsSpots.mm`), skipping the two-minute
     check the Map's spots keep.
   - **Build:** both go through the same limit, Refresh saying when the next ask can go.

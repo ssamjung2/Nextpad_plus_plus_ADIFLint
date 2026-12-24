@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The containment mode's checks: each panel's view controller in its host, on its own (its window host) and in the Operating
-// Console (a console frame), moved and closed every way, then all 11 in the console through their hosts. Each panel gets the same
+// view (a console frame), moved and closed every way, then all 11 in the console through their hosts. Each panel gets the same
 // checks (hostedPanelChecks: the Panels menu, Night Mode, the language, the keyboard, its frame closed, the console closed, a layout)
 // and its own; New QSO's clock, the Map's feeds and the section panels' controls follow every move. One run: the panels' checks
 // share the console and these helpers, and each panel's open depends on the ones before it.
 //
 // Modes:    the containment mode alone (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment), its ini seeded first (seedIni).
-// Never:    the network: what the panels fetch comes from the lookup fixtures (ADIFLINT_FAKE_LOOKUP_DIR; Activations & Spots' minute
+// Never:    the network: what the panels fetch comes from the lookup fixtures (ADIFLINT_FAKE_LOOKUP_DIR; Spots' minute
 //           also from a copy in the run's folder).
 // See:      docs/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
 
@@ -45,7 +45,7 @@ void seedIni() {
 
 #pragma mark - Panels in their hosts
 
-// The panels in turn: Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details, Activations & Spots, the Log Table, Spot
+// The panels in turn: Clocks, Sync Activity, Operating Aids, the Static Map, QSO Details, Spots, the Log Table, Spot
 // Configuration, Your Station, New QSO and the Interactive Map. No other surface's parts run in this mode.
 void panelHosts() {
     H.doc = demoLog();
@@ -425,7 +425,7 @@ void panelHosts() {
                    (!listed || NSHeight(list.frame) == 150) && NSWidth(sidebar.frame) == 340 && NSWidth(selected.frame) == 250;
         };
         bool restored = placed(true);  // Map Focus: no Log Table beside it, its list shown
-        NSMenuItem *logOption = nil;  // Console Layout Options' Log Table: ticked, it joins the Map's layout
+        NSMenuItem *logOption = nil;  // Layout Options' Log Table: ticked, it joins the Map's layout
         std::function<void(NSMenu *)> seekOption = [&](NSMenu *m) {
             [m.delegate menuNeedsUpdate:m];
             for (NSMenuItem *mi in m.itemArray) {
@@ -604,7 +604,7 @@ void panelHosts() {
                      "QSO-Details", NSZeroSize});
     typeCall(@"");
 
-    // Activations & Spots: its content its tool pane. While it shows, in the console too, its minute's refresh fetches the spots
+    // Spots: its content its tool pane. While it shows, in the console too, its minute's refresh fetches the spots
     // again and a change to the log marks them again (ActivationsSpots.mm's timer and documentChanged, its host asked whether it
     // shows); neither while its frame is closed. Its minute is fired here, not waited for: its timer captured as the panel makes it.
     NSString *moreSpots = [tmp stringByAppendingPathComponent:@"containment-spots"];  // the fixture's POTA spots and a newer one, N9NEW
@@ -636,7 +636,7 @@ void panelHosts() {
             if ([cell(t, r, @"1") isEqualToString:call]) return cell(t, r, @"7").UTF8String ?: "";
         return "(no spot)";
     };
-    auto minuteTimers = []() {  // the repeating timers of a minute made while captured: Activations & Spots' refresh
+    auto minuteTimers = []() {  // the repeating timers of a minute made while captured: Spots' refresh
         int k = 0;
         for (NSTimer *t in gTimersMade) k += t.timeInterval == 60;
         return k;
@@ -668,14 +668,14 @@ void panelHosts() {
         return marked;
     };
     captureTimers(true);  // its timer, as it is made (it first opens on its own)
-    hostedPanelChecks({"Activations & Spots", @"org.nextpad.adiflint.panels.spots", [] { return windowTitled(@"Activations & Spots"); },
+    hostedPanelChecks({"Spots", @"org.nextpad.adiflint.panels.spots", [] { return windowTitled(@"Spots"); },
                      [](NSWindow *w) { return findTable(w.contentView).enclosingScrollView.superview; }, NSClassFromString(@"ADIFToolPane"),
                      {400, 220}, true,
                      [&](NSView *panel) {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
                          std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, true);
                          CHECK(minuteTimers() == 1 && before == 3 && after == 4 && was == "NEW" && marked == "today",
-                               "Containment: Activations & Spots docked: its minute's refresh fetches the spots again (%ld, then %ld; %d timer), "
+                               "Containment: Spots docked: its minute's refresh fetches the spots again (%ld, then %ld; %d timer), "
                                "and a change to the log marks them again (WG0Y %s, then %s)",
                                before, after, minuteTimers(), was.c_str(), marked.c_str());
                      },
@@ -683,11 +683,11 @@ void panelHosts() {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
                          std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, false);
                          CHECK(before == 3 && after == 3 && was == "NEW" && marked == "NEW",
-                               "Containment: Activations & Spots with its frame closed: neither refreshed (%ld, then %ld) nor marked again "
+                               "Containment: Spots with its frame closed: neither refreshed (%ld, then %ld) nor marked again "
                                "(WG0Y %s, then %s)",
                                before, after, was.c_str(), marked.c_str());
                      },
-                     "Aktivierungen & Spots", NSZeroSize});
+                     "Spots", NSZeroSize});
     captureTimers(false);
 
     // The Log Table: its content its tool pane, a spreadsheet. While it shows, in the console too, it follows the log: its columns
@@ -951,7 +951,7 @@ void panelHosts() {
     // Settings each time it is closed (another layout, the Panels menu, its frame's close, the console closed with it behind a
     // tab, and put out of its frame by its frame's menu, the other section panel chosen there). Opened in the console (the layout,
     // the Panels menu, Settings' Show It and Open Panel), its controls are in its frame and work.
-    NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];  // Console Layout Options' layouts
+    NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];  // Layout Options' layouts
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
         [m.delegate menuNeedsUpdate:m];
         for (NSMenuItem *mi in m.itemArray) {
@@ -1453,7 +1453,7 @@ void panelHosts() {
                (!beacon ? "no timer" : beacon.valid ? "on" : "off");
     };
     auto mapStopped = [&]() { return !feedsOn() && !solarOn() && beacon && !beacon.valid; };
-    auto layoutNamed = [&](NSString *name) -> NSMenuItem * {  // one of Console Layout Options' layouts
+    auto layoutNamed = [&](NSString *name) -> NSMenuItem * {  // one of Layout Options' layouts
         for (NSMenuItem *mi in layouts)
             if ([mi.title isEqualToString:name]) return mi;
         return (NSMenuItem *)nil;
@@ -1680,10 +1680,10 @@ void panelHosts() {
         pump(0.3);
         NSResponder *opened = console.firstResponder;
         CHECK(map && map.window == console && opened == map,
-              "Containment: Map & Explorer... from the Console view: the Map view, the map with the keyboard in the same window (%s)",
+              "Containment: Map & Explorer... from Operating: the World Map view, the map with the keyboard in the same window (%s)",
               opened ? NSStringFromClass(opened.class).UTF8String : "none");
         choose(layoutNamed(@"Spots Focus"));
-        frameAction(windowTitled(@"Activations & Spots"), @"frame.actions.close");  // no spots beside the Map: its list shows
+        frameAction(windowTitled(@"Spots"), @"frame.actions.close");  // no spots beside the Map: its list shows
         NSView *listPanel = viewWithIdentifier(root, @"map.list");
         NSTableView *list = (NSTableView *)viewWithIdentifier(root, @"map.list.table");
         NSSearchField *find = (NSSearchField *)viewWithIdentifier(root, @"map.find");
@@ -1958,7 +1958,7 @@ void panelHosts() {
             {@"QSO", @"newqso", [] { return qsoWindow(); }},
             {@"Log Table", @"logtable", [] { return windowTitled(@"Log Table"); }},
             {@"Interactive Map", @"map", [] { return windowIdentified(@"map.window"); }},
-            {@"Activations & Spots", @"spots", [] { return windowTitled(@"Activations & Spots"); }},
+            {@"Spots", @"spots", [] { return windowTitled(@"Spots"); }},
             {@"Static Map", @"contactmap", [] { return windowTitled(@"Static Map"); }},
             {@"QSO Details", @"qsodetails", [] { return windowTitled(@"QSO Details"); }},
             {@"“Elmer” Operating Aids", @"aids", [] { return windowIdentified(@"aids.window"); }},
@@ -2011,7 +2011,7 @@ void panelHosts() {
         run("Start Logging");
         pump(0.5);
         console = windowIdentified(@"console.window");
-        NSMenu *options = nil;  // Console Layout Options: the menu of the layouts
+        NSMenu *options = nil;  // Layout Options: the menu of the layouts
         std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
             for (NSMenuItem *mi in m.itemArray) {
                 if (mi.action == NSSelectorFromString(@"presetChosen:")) options = m;

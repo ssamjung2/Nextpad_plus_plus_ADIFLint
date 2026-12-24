@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Activations & Spots panel: see ActivationsSpots.h. Its parts: the references worked and the state of the panel, what the spots are
+// The Spots panel: see ActivationsSpots.h. Its parts: the references worked and the state of the panel, what the spots are
 // marked against, the table and its status line, Spothole's spots, ClubsOTA's board, fetching (POTA's and WWFF's spots read
 // there), a spot used in New QSO, and the calls ActivationsSpots.h declares, open() making the panel.
 #import "Panels/Spots/ActivationsSpots.h"

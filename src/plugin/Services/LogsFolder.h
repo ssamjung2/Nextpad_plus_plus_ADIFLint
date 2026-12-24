@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The logs folder chosen in Worked Before, indexed: each log's contacts, by base call, for Worked Before, New QSO, Start
-// Activation and Activations & Spots.
+// Activation and the Spots panel.
 //
 // Settings:  logsFolder (read here; Worked Before and Settings → Station & Profiles choose it).
 // Threading: the main thread, but for the index made on a global queue (the files read and checked, from values read on the main

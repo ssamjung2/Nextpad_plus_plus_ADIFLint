@@ -460,7 +460,7 @@ namespace windowviews {
 void views();
 /// The menu's Views and their keys, and the commands that open a panel in the view that has it.
 void commands();
-/// The Map view's toolbar: the Map's controls after the view switcher, in the arrangement its own window's toolbar has.
+/// The World Map view's toolbar: the Map's controls after the view switcher, in the arrangement its own window's toolbar has.
 void mapToolbars();
 }  // namespace windowviews
 

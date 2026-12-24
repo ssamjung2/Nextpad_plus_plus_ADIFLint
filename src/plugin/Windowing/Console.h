@@ -45,15 +45,15 @@ bool keeps(const char *panel);
 void setViewItems(NSArray<NSMenuItem *> *items);
 /// The active document is another, or has another name: the window's title names it.
 void documentChanged();
-/// Start Logging: the Console view in the Map Focus layout (the Map, New QSO beside it), as showView does; false when
+/// Start Logging: the Operating view in the Map Focus layout (the Map, New QSO beside it), as showView does; false when
 /// the window was closed and New QSO would not open (it says why): then neither the window nor its layout changes.
 bool openLogging();
-/// Start Contest: the Console view in the Log Focus layout (the log over QSO Details, New QSO beside them), as openLogging does.
+/// Start Contest: the Operating view in the Log Focus layout (the log over QSO Details, New QSO beside them), as openLogging does.
 bool openContest();
-/// Spots & Hunting: the Console view in the Spots Focus layout (the Map over the spots and Operating Aids, New QSO beside them), as
+/// Spots & Hunting: the Operating view in the Spots Focus layout (the Map over the spots and Operating Aids, New QSO beside them), as
 /// showView does: New QSO's place waits when the document isn't a log.
 void openSpots();
-/// Console Layout Options, for the plugin's menu (the console's toolbar shows the same menu): the layouts, Save Layout As…, Delete
+/// Layout Options, for the plugin's menu (the console's toolbar shows the same menu): the layouts, Save Layout As…, Delete
 /// Saved Layout…, Visible Panels, and the Resets. Made once.
 NSMenuItem *optionsMenuItem();
 /// Whether a panel's pane (the Map's "sidebar", "list", "selected") shows, as the console's arrangement keeps it, saved with your
@@ -67,9 +67,9 @@ void setPane(const char *panel, const char *pane, bool shown);
 NSRect panelFrame(const char *panel);
 /// Keeps where a panel's own window was left, in the layout in force: the window's keeper tells (WindowFrames.h).
 void keepPanelFrame(const char *panel, NSRect frame);
-/// The window's title, toolbars and frames, and Console Layout Options, in the language now chosen.
+/// The window's title, toolbars and frames, and Layout Options, in the language now chosen.
 void retitleMenu();
-/// The status bar's text (the log, what was last done); the UTC time sits beside it (not in the Map view, whose footer the Map has).
+/// The status bar's text (the log, what was last done); the UTC time sits beside it (not in the World Map view, whose footer the Map has).
 /// Kept for a window not yet made.
 void setStatus(const std::string &text);
 /// The Map's calls (the console names no panel), set by the shell (ADIFLint.mm) before the console arranges anything: its panes as
@@ -80,7 +80,7 @@ void setApplyPanesHandler(void (^handler)(void));
 void setListSuppressedHandler(void (^handler)(bool on));
 
 /// A panel's host shown (PanelHost.h): the window adopts its view controller into its frame, its tab in front. True when its view
-/// holds the panel's place, or the Console view the one it was closed from; false when it isn't open, has no place for it, or the
+/// holds the panel's place, or the Operating view the one it was closed from; false when it isn't open, has no place for it, or the
 /// panel was opened in a window of its own (openInWindow).
 bool adopt(ADIFPanelHost *host);
 /// A panel's host hidden: its frame closed, its place kept; a view that keeps it leaves it. True when the window holds it.
@@ -88,8 +88,8 @@ bool hide(ADIFPanelHost *host);
 /// Whether the panel's frame shows in the open console (in front, or behind a tab).
 bool visible(ADIFPanelHost *host);
 /// Open in New Window: a panel showing in the console, in a window of its own instead. Its place in the layout stays its own: it goes
-/// back there once that window has closed and it is opened again, or as a view or a layout that holds it is chosen. From the Map view
-/// the one window goes to the Console view.
+/// back there once that window has closed and it is opened again, or as a view or a layout that holds it is chosen. From the World Map view
+/// the one window goes to the Operating view.
 void openInWindow(const char *panel);
 /// The frame showing the panel's host takes the host's title again.
 void retitle(ADIFPanelHost *host);

@@ -504,7 +504,9 @@
   "Confirmed in {site}": "Bestätigt in {site}",
   "Confirmed on LoTW": "Auf LoTW bestätigt",
   "Connections": "Verbindungen",
-  "Console": "Konsole",
+  "World Map": "Weltkarte",
+  "Operating": "Betrieb",
+  "Logbook": "Logbuch",
   "Contact paths": "Kontaktwege",
   "Contacts": "Kontakte",
   "Contacts ({n})": "Kontakte ({n})",
@@ -1164,7 +1166,7 @@
   "Spot yourself, or ask your first contact to spot you": "Sich selbst spotten oder die erste Gegenstation darum bitten",
   "Spotters": "Spotter",
   "Start Logging": "Logging starten",
-  "Console Layout Options": "Optionen der Konsolenanordnung",
+  "Layout Options": "Anordnungsoptionen",
   "Station & Profiles": "Station & Profile",
   "Streets and place names when zoomed in, without a connection.": "Straßen und Ortsnamen beim Hineinzoomen, ohne Verbindung.",
   "Strength": "Stärke",
@@ -1184,7 +1186,6 @@
   "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.": "Die Pipeline übernimmt die dort hinzugefügten QSOs nicht mehr. Die Datei bleibt, wie sie ist, und die bereits übernommenen QSOs bleiben im Log.",
   "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.": "Die QSOs der Pipeline gehen dann ohne ihn ins Log; bereits geänderte bleiben, wie sie sind.",
   "The rules ADIF Lint checks": "Die Regeln, die ADIF Lint prüft",
-  "Activations & Spots": "Aktivierungen & Spots",
   "A grid square (or LAT and LON) places the contact": "Ein Locatorfeld (oder LAT und LON) platziert den Kontakt",
   "Approximate home location: %@": "Ungefährer Heimatstandort: %@",
   "Logging to: ": "Loggen in: ",
@@ -3476,7 +3477,7 @@
    "other": "{n} Einstellungen weichen von den Standardwerten ab (Sichern behält sie, Zurücksetzen macht sie rückgängig):"
   },
   "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)": "Das Log als Tabelle: QSOs sortieren, suchen und bearbeiten (an, solange es angezeigt wird; erneut klicken zum Schließen)",
-  "Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "Aktivierungen & Spots: die jetzt gespotteten Aktivierer und Stationen als Tabelle (an, solange es angezeigt wird; erneut klicken zum Schließen)",
+  "Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "Spots: die jetzt gespotteten Aktivierer und Stationen als Tabelle (an, solange es angezeigt wird; erneut klicken zum Schließen)",
   "Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)": "Statische Karte: wo die Gegenstation im QSO-Bereich ist, von Ihrer Station aus (an, solange es angezeigt wird; erneut klicken zum Schließen)",
   "QSO: log a contact (on while it shows; click again to close it)": "QSO: einen Kontakt loggen (an, solange es angezeigt wird; erneut klicken zum Schließen)",
   "QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)": "QSO-Details: wer die Gegenstation im QSO-Bereich ist, warum sie lohnt, und Ihre QSOs mit dem Rufzeichen (an, solange es angezeigt wird; erneut klicken zum Schließen)",
@@ -3532,10 +3533,10 @@
   "spotters' calls, e.g. W3LPL, KM4IYW": "Rufzeichen der Spotter, z. B. W3LPL, KM4IYW",
   "{call} spotted": "{call} gespottet",
   "Frame actions": "Rahmenaktionen",
-  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the console, close": "Rahmenaktionen: einen Bereich hier als Tab oder daneben einfügen, die Rahmen nebeneinander oder übereinander, den Rahmen an einen Rand der Konsole, schließen",
+  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the window, close": "Rahmenaktionen: einen Bereich hier als Tab oder daneben einfügen, die Rahmen nebeneinander oder übereinander, den Rahmen an einen Rand des Fensters, schließen",
   "Move {panel} to Its Own Frame": "{panel} in eigenen Rahmen verschieben",
   "Open in New Window": "In neuem Fenster öffnen",
-  "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.": "Eine eigene Anordnung: die Bereiche, Tabs und Rahmengrößen der Konsole, wie sie jetzt sind, und die Seitenbereiche der Karte. Die Optionen der Konsolenanordnung führen sie mit den anderen auf.",
+  "A layout of your own: the panels, tabs and frame sizes as they are now, and the Map's panes. Layout Options lists it with the others.": "Eine eigene Anordnung: die Bereiche, Tabs und Rahmengrößen, wie sie jetzt sind, und die Seitenbereiche der Karte. Die Anordnungsoptionen führen sie mit den anderen auf.",
   "Delete Saved Layout…": "Gespeichertes Layout löschen…",
   "Replace": "Ersetzen",
   "Save Layout As": "Anordnung sichern unter",
@@ -3614,7 +3615,7 @@
   "Shown at {where}": "Angezeigt bei {where}",
   "Shown in a panel of its own.": "In einem eigenen Bereich angezeigt.",
   "Spot Configuration": "Spot-Konfiguration",
-  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console": "Spot-Konfiguration in einem eigenen Bereich, neben den Spots oder als Tab in der Funkkonsole",
+  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating view": "Spot-Konfiguration in einem eigenen Bereich, neben den Spots oder als Tab in der Ansicht Betrieb",
   "Spotted {age} ago.": "Vor {age} gespottet.",
   "Standard palette: familiar map colours, with worked and confirmed places easy to distinguish.": "Standardpalette: vertraute Kartenfarben, gearbeitete und bestätigte Orte gut zu unterscheiden.",
   "State or section": "Bundesstaat oder Sektion",
@@ -3628,7 +3629,7 @@
    "other": "WSJT-X: {n} Stationen auf diesem Mac gehört."
   },
   "World overview": "Weltübersicht",
-  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console": "Ihre Station in einem eigenen Bereich, neben Neues QSO oder als Tab in der Funkkonsole",
+  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating view": "Ihre Station in einem eigenen Bereich, neben Neues QSO oder als Tab in der Ansicht Betrieb",
   "asking {service} for {call}…": "{service} wird nach {call} gefragt…",
   "couldn't connect": "keine Verbindung",
   "couldn't connect (error {n})": "keine Verbindung (Fehler {n})",
@@ -3803,6 +3804,7 @@
    "one": "{n} Vorschlag wartet",
    "other": "{n} Vorschläge warten"
   },
-  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} wartend, nur bis zum Beenden von Nextpad++ aufbewahrt: Die Warteschlangendatei lässt sich nicht schreiben ({why})."
+  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} wartend, nur bis zum Beenden von Nextpad++ aufbewahrt: Die Warteschlangendatei lässt sich nicht schreiben ({why}).",
+  "Its spots, on the Map and in the Spots panel.": "Seine Spots, auf der Karte und im Bereich Spots."
  }
 }

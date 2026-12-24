@@ -533,10 +533,10 @@ void showFilterCount(size_t on, NSString *which);
 /// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
 /// `root` where a popover shows whose control is out of sight.
 NSView *makeFrameBar(NSView *root);
-/// The toolbar's controls where the Map is now: its own window's NSToolbar, the one window's in the Map view, or the frame's row. On
+/// The toolbar's controls where the Map is now: its own window's NSToolbar, the one window's in the World Map view, or the frame's row. On
 /// each move, and once made.
 void placeToolbar();
-/// The NSToolbar the controls are in: its own window's, or the one window's in the Map view; nil in a frame, whose row has them.
+/// The NSToolbar the controls are in: its own window's, or the one window's in the World Map view; nil in a frame, whose row has them.
 NSToolbar *toolbarNow();
 /// The Map's title (Map.mm): "Interactive Map" with the log as its own window's subtitle; in a console frame, "Interactive Map —
 /// {log}". On each refresh and each move.

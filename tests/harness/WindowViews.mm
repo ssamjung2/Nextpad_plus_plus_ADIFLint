@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one window's views (Map, Console, Log, Activation): the commands that open them, their keys; what each shows, by the switcher,
-// Command-1 to Command-4 and a layout chosen; the Map view's toolbar; a half-typed QSO, the Console view's layout and Activation's
-// frame sizes kept from view to view; a panel in a window of its own taken back, or left; what the Panels menu and Console Layout
+// The one window's views (World Map, Operating, Logbook, Activation): the commands that open them, their keys; what each shows, by the
+// switcher, Command-1 to Command-4 and a layout chosen; the World Map view's toolbar; a half-typed QSO, the Operating view's layout and
+// Activation's frame sizes kept from view to view; a panel in a window of its own taken back, or left; what the Panels menu and Layout
 // Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
 //
 // Needs:    nothing of an earlier part. Leaves the window closed, the console's Map Focus layout as it comes, and the document as it was.
@@ -174,7 +174,7 @@ static bool kept(NSString *item) {
 
 static NSArray<NSString *> *identifiers(NSToolbar *t) { return [t.items valueForKey:@"itemIdentifier"]; }
 
-// The Map view's toolbar: the Map's controls in the one window's, the view switcher first; the frame's row in the Console view; one
+// The World Map view's toolbar: the Map's controls in the one window's, the view switcher first; the frame's row in the Operating view; one
 // arrangement for both and the Map's own window; Find, Customize Toolbar and the Map's keys; and a narrow window.
 void mapToolbars() {
     LogOpen log;
@@ -199,19 +199,19 @@ void mapToolbars() {
     for (int i = 0; i < 2; ++i) {
         choose(kMap);
         NSView *filters = mapControl(@"map.toolbar");
-        if (!unseen(true).empty()) wrong += "; Map view:" + unseen(true);
-        if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; Map view: the frame's row";
-        if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; Map view: no filter bar";
+        if (!unseen(true).empty()) wrong += "; World Map view:" + unseen(true);
+        if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; World Map view: the frame's row";
+        if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; World Map view: no filter bar";
         choose(kConsole);
         std::string away = unseen(false);
         if (away == " map.operatingstyle" && moreItem(@"map.operatingstyle.form")) away.clear();  // the first to go into the row's More
-        if (!away.empty()) wrong += "; Console view:" + away;
-        if (window().toolbar != nil && toolbarOfMap()) wrong += "; Console view: the Map's toolbar";
+        if (!away.empty()) wrong += "; Operating view:" + away;
+        if (window().toolbar != nil && toolbarOfMap()) wrong += "; Operating view: the Map's toolbar";
     }
-    CHECK(wrong.empty(), "the Map's controls in the window's toolbar in the Map view, its filters under it, and in its frame's row in the "
-                         "Console view, twice (%s)", wrong.empty() ? "each" : wrong.c_str());
+    CHECK(wrong.empty(), "the Map's controls in the window's toolbar in World Map, its filters under it, and in its frame's row in the "
+                         "Operating view, twice (%s)", wrong.empty() ? "each" : wrong.c_str());
 
-    // The person's arrangement: one for the Map's own window, the Map view and the frame's row, the view switcher never in it.
+    // The person's arrangement: one for the Map's own window, the World Map view and the frame's row, the view switcher never in it.
     choose(kMap);
     NSToolbar *t = window().toolbar, *own = map.toolbar;
     NSArray<NSString *> *const whole = identifiers(own);
@@ -229,8 +229,8 @@ void mapToolbars() {
     pump(0.3);
     CHECK(alike && out && rowToo && still && [identifiers(own) isEqualToArray:whole] &&
               [identifiers(t) isEqualToArray:[@[ @"views.switcher" ] arrayByAddingObjectsFromArray:whole]] && unseen(true).empty(),
-          "one arrangement of the Map's toolbar: the bell taken out in the Map view, out of its own window's and kept so (%d), and of the "
-          "frame's row (%d); put back in its own window's, back in the Map view (%s)",
+          "one arrangement of the Map's toolbar: the bell taken out in World Map, out of its own window's and kept so (%d), and of the "
+          "frame's row (%d); put back in its own window's, back in World Map (%s)",
           out, rowToo, unseen(true).empty() ? "each control there" : unseen(true).c_str());
     bool stays = [[t.delegate toolbarDefaultItemIdentifiers:t].firstObject isEqualToString:@"views.switcher"];
     if (@available(macOS 13.0, *))
@@ -240,7 +240,7 @@ void mapToolbars() {
     [t removeItemAtIndex:0];  // as a drag could before macOS 13
     pump(0.3);
     CHECK(stays && [identifiers(t).firstObject isEqualToString:@"views.switcher"] && identifiers(t).count == whole.count + 1 && switcher(),
-          "the view switcher stays the Map view's first item (%d), put back when it is taken out (%s)", stays,
+          "the view switcher stays the World Map view's first item (%d), put back when it is taken out (%s)", stays,
           str([identifiers(t) componentsJoinedByString:@" "]).c_str());
 
     // Customize Toolbar opens on the one window; Hide Toolbar would take the view switcher away, so it isn't offered there.
@@ -253,7 +253,7 @@ void mapToolbars() {
     else if (sheet) [window() endSheet:sheet];
     pump(0.5);
     CHECK(!hides && customize && open && held && !t.customizationPaletteIsRunning,
-          "the Map view: Customize Toolbar opens on the one window (%d), the controls staying in the toolbar (%d); Hide Toolbar not "
+          "the World Map view: Customize Toolbar opens on the one window (%d), the controls staying in the toolbar (%d); Hide Toolbar not "
           "offered (%d)", open, held, !hides);
 
     // Find on Map: the keyboard in the toolbar's field, by its key; the Map's keys and the views' work from there too.
@@ -268,7 +268,7 @@ void mapToolbars() {
     const bool leaves = press(@"3", NSEventModifierFlagCommand) && panels() == "logtable";
     choose(kMap);
     CHECK(taken && finds && focus && sidebar && alone && leaves,
-          "the Map view: Find on Map's key puts the keyboard in the toolbar's field (%d, %d); from there Focus Map's key (%d, %d) and "
+          "World Map: Find on Map's key puts the keyboard in the toolbar's field (%d, %d); from there Focus Map's key (%d, %d) and "
           "Command-3 (%d)", taken, finds, focus, alone, leaves);
 
     // The window at its narrowest: the view switcher, the sidebar's button and More still in the toolbar.
@@ -281,7 +281,7 @@ void mapToolbars() {
     const CGFloat narrow = NSWidth(window().frame);
     [window() setFrame:was display:YES];
     pump(0.4);
-    CHECK(gone.empty() && unseen(true).empty(), "the Map view %.0f wide: the view switcher, the sidebar's button and More in sight (not:%s); "
+    CHECK(gone.empty() && unseen(true).empty(), "World Map %.0f wide: the view switcher, the sidebar's button and More in sight (not:%s); "
                                                 "wide again, each control (not:%s)",
           narrow, gone.empty() ? " none" : gone.c_str(), unseen(true).empty() ? " none" : unseen(true).c_str());
 
@@ -289,7 +289,7 @@ void mapToolbars() {
     choose(command(@"map.command.newwindow"));
     const bool apart = map.visible && mapControl(@"map.workflow").window == map && mapControl(@"map.find").window == map;
     choose(kMap);
-    CHECK(apart && unseen(true).empty(), "the Map in its own window from the Map view: its controls in its toolbar (%d); the Map view "
+    CHECK(apart && unseen(true).empty(), "the Map in its own window from World Map: its controls in its toolbar (%d); World Map "
                                          "again: in the window's (%s)", apart, unseen(true).empty() ? "each" : unseen(true).c_str());
     [window() performClose:nil];
     pump(0.3);
@@ -301,7 +301,7 @@ void commands() {
     LogOpen log;
     if (window().visible) [window() performClose:nil];
     pump(0.2);
-    NSArray<NSString *> *const names = @[ @"Map", @"Console", @"Log", @"Activation" ];
+    NSArray<NSString *> *const names = @[ @"World Map", @"Operating", @"Logbook", @"Activation" ];
     auto item = [&](NSUInteger i) {
         for (NSMenuItem *mi in pluginMenu.itemArray)
             if ([mi.title isEqualToString:names[i]]) return mi;
@@ -382,14 +382,14 @@ void commands() {
         CHECK(said.empty(), "the commands that open a panel, %s: each in the view that has it (%s)",
               open ? "from the Activation view" : "the window closed", said.empty() ? "each" : said.c_str());
     }
-    // The Log Table in a window of its own: Log Table... takes it into the Log view.
+    // The Log Table in a window of its own: Log Table... takes it into the Logbook view.
     choose(layoutCommand(@"preset.all-in-one"));  // the Log Table in a frame of its own
     NSWindow *table = windowTitled(@"Log Table");
     const bool apart = openInNewWindow(table);
     runItem("Log Table...");
     pump(0.4);
     CHECK(apart && !table.visible && consoleOf(table) == window() && panels() == "logtable",
-          "the Log Table in its own window (%d): Log Table... takes it into the Log view (%s)", apart, panels().c_str());
+          "the Log Table in its own window (%d): Log Table... takes it into the Logbook view (%s)", apart, panels().c_str());
     choose(kConsole);
     choose(layoutCommand(@"preset.map-focus"));
     [window() performClose:nil];
@@ -411,14 +411,14 @@ void views() {
         int view;
         std::string is;
     } all[] = {
-        {kMap, "Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
-        {kLog, "Log — views.adi | logtable | views.switcher | status bar | none | 2"},
+        {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
+        {kLog, "Logbook — views.adi | logtable | views.switcher | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher | status bar | "
-                      "QSO, QSO Details, Static Map, Log Table, Activations & Spots | 3"},
-        {kConsole, "Console — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
-    CHECK(window().visible && shows() == all[3].is, "Start Logging: the Console view, in its Map Focus layout (%s)", shows().c_str());
+                      "QSO, QSO Details, Static Map, Log Table, Spots | 3"},
+        {kConsole, "Operating — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
+    CHECK(window().visible && shows() == all[3].is, "Start Logging: the Operating view, in its Map Focus layout (%s)", shows().c_str());
     CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&
-              [[switcher() toolTipForSegment:2] isEqualToString:@"Log (⌘3)"],
+              [[switcher() toolTipForSegment:2] isEqualToString:@"Logbook (⌘3)"],
           "the view switcher: four views in place of the title, each tooltip its shortcut (%s)",
           str([switcher() toolTipForSegment:2]).c_str());
     const NSRect frame = window().frame;
@@ -459,26 +459,26 @@ void views() {
               by, held, str(qsoControl(qso, @"CALL").stringValue).c_str(), str(qsoControl(qso, @"RST_RCVD").stringValue).c_str(),
               field == qsoControl(qso, @"RST_RCVD"), NSStringFromRange(at).UTF8String);
     }
-    choose(layoutCommand(@"preset.all-in-one"));  // the Console view with the Log Table in a frame of it
+    choose(layoutCommand(@"preset.all-in-one"));  // the Operating view with the Log Table in a frame of it
     choose(kLog);
-    NSWindow *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window"), *spots = windowTitled(@"Activations & Spots");
+    NSWindow *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window"), *spots = windowTitled(@"Spots");
     const bool rows = window().firstResponder == findTable(panelView(log)), logStays = !closes(log);
     choose(kActivation);
     CHECK(rows && logStays && !closes(qso) && !closes(log) && !closes(spots),
-          "the Log view: the keyboard in the table's rows (%d); there and in Activation no panel's Close button (%d; %d, %d, %d)", rows,
+          "the Logbook view: the keyboard in the table's rows (%d); there and in Activation no panel's Close button (%d; %d, %d, %d)", rows,
           logStays, !closes(qso), !closes(log), !closes(spots));
     choose(kConsole);
-    CHECK(closes(qso) && closes(log), "the Console view: New QSO's and the Log Table's Close buttons again (%d, %d)", closes(qso),
+    CHECK(closes(qso) && closes(log), "the Operating view: New QSO's and the Log Table's Close buttons again (%d, %d)", closes(qso),
           closes(log));
 
-    // The Console view's layout, changed, is as it was after another view.
+    // The Operating view's layout, changed, is as it was after another view.
     const bool closed = frameAction(log, @"frame.actions.close");
     const std::string changed = panels();
     choose(kLog);
     const std::string between = panels();
     choose(kConsole);
     CHECK(closed && changed == "map spots newqso" && between == "logtable" && panels() == changed,
-          "the Log Table closed in the Console view, shown in the Log view (%s), closed in the Console view still (%s)", between.c_str(),
+          "the Log Table closed in Operating, shown in Logbook (%s), closed in Operating still (%s)", between.c_str(),
           panels().c_str());
     choose(layoutCommand(@"reset"));
     choose(layoutCommand(@"preset.map-focus"));  // Start Logging's again
@@ -500,7 +500,7 @@ void views() {
           "Sizes (%d, %.0f)",
           was, wider, written, after, reset, NSWidth(frameOf(@"newqso").frame));
 
-    // The Panels menu and Console Layout Options: a view that keeps its panels offers none of what would change the Console view's.
+    // The Panels menu and Layout Options: a view that keeps its panels offers none of what would change the Operating view's.
     auto offered = [&] {
         std::string out;
         for (auto [name, mi] : {std::pair{"Map", command(@"org.nextpad.adiflint.panels.map")}, std::pair{"save", layoutCommand(@"save")},
@@ -515,23 +515,24 @@ void views() {
         inEach += (inEach.empty() ? "" : "; ") + offered();
     }
     CHECK(inEach == "layouts; Map layouts; Map sizes layouts; Map save sizes layouts",
-          "Hide Interactive Map, Save Layout As, Reset Panel Sizes and the layouts, in the Map, Log, Activation and Console views (%s)",
+          "Hide Interactive Map, Save Layout As, Reset Panel Sizes and the layouts, in the World Map, Logbook, Activation and Operating "
+          "views (%s)",
           inEach.c_str());
     choose(kMap);
     const bool chose = choose(layoutCommand(@"preset.spots-focus"));
     CHECK(chose && panels() == "map spots aids newqso" && switcher().selectedSegment == kConsole,
-          "a layout chosen in the Map view: the Console view in it (%s)", shows().c_str());
+          "a layout chosen in the World Map view: the Operating view in it (%s)", shows().c_str());
     choose(layoutCommand(@"preset.map-focus"));
 
-    // A panel in a window of its own: the Map, from the Map view, leaves it for the Console view, and the Map view takes it back; one
+    // A panel in a window of its own: the Map, from World Map, leaves it for Operating, and World Map takes it back; one
     // the view doesn't hold opens in its own window, until a view that holds it is chosen.
     choose(kMap);
     const bool apart = choose(command(@"map.command.newwindow")) && map.visible && !consoleOf(map);
     const std::string without = shows();
     choose(kMap);
-    CHECK(apart && without == "Console — views.adi | newqso | " + consoleItems + " | status bar | menu | 1" &&
+    CHECK(apart && without == "Operating — views.adi | newqso | " + consoleItems + " | status bar | menu | 1" &&
               shows() == all[0].is && !map.visible && consoleOf(map) == window(),
-          "the Map view, Open in New Window: the Map in its own window (%d), the one window in the Console view (%s); the Map view chosen: "
+          "World Map, Open in New Window: the Map in its own window (%d), the one window in Operating (%s); World Map chosen: "
           "the Map in it again (%s)",
           apart, without.c_str(), shows().c_str());
     NSWindow *contact = showPanel(@"contactmap", @"Static Map");
@@ -540,7 +541,7 @@ void views() {
     const bool taken = !contact.visible && consoleOf(contact) == window();
     choose(kConsole);
     CHECK(beside && taken && !panelShown(contact),
-          "the Static Map shown in the Map view: in its own window (%d), taken into Activation (%d), put away with it (%d)", beside, taken,
+          "the Static Map shown in World Map: in its own window (%d), taken into Activation (%d), put away with it (%d)", beside, taken,
           !panelShown(contact));
 
     // The switcher and the title follow the language, and the title the document.
@@ -555,7 +556,8 @@ void views() {
     H.path = "/tmp/other.adi";
     notify(NPPN_FILESAVED);
     pump(0.3);
-    CHECK(german == "Konsole — views.adi Karte Konsole Log Aktivierung" && [window().title isEqualToString:@"Console — other.adi"],
+    CHECK(german == "Betrieb — views.adi Weltkarte Betrieb Logbuch Aktivierung" &&
+              [window().title isEqualToString:@"Operating — other.adi"],
           "the title and the switcher in German (%s), and the title of the document saved under another name (%s)", german.c_str(),
           str(window().title).c_str());
 

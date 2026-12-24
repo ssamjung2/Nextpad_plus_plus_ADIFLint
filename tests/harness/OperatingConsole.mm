@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Console's checks: Start Logging's layout (Map Focus, the Map in Live), then All-in-One, its Map put back; a long note
-// wrapping; the Log Table's New File and Open File; the layouts (Console Layout Options' items) and the console's toolbar, each
+// The Operating view's checks: Start Logging's layout (Map Focus, the Map in Live), then All-in-One, its Map put back; a long note
+// wrapping; the Log Table's New File and Open File; the layouts (Layout Options' items) and the console's toolbar, each
 // layout at the window's least size with nothing cut off; frames dragged into tabs, their actions and regions, all kept by the
 // layout; Night Mode; Save Layout As; each panel's own view keeping none of the console's least sizes; Start Contest's layout, and
 // the console filling its screen as it opens again. And, in a mode of their own, layouts saved by a newer build (another version).
@@ -40,7 +40,7 @@ static void onAirShown() {
 
 #pragma mark - Start Logging
 
-// One of Console Layout Options' layouts, by its title (the menu bar's Logging & Operating).
+// One of Layout Options' layouts, by its title (the menu bar's Logging & Operating).
 static NSMenuItem *layoutTitled(NSString *title) {
     NSMenuItem *found = nil;
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
@@ -155,7 +155,7 @@ void layouts() {
         NSClipView *clip = qc.enclosingScrollView.contentView;
         CGFloat seen = clip ? NSWidth(clip.bounds) : NSWidth(qc.bounds);
         NSRect nr = note ? [note convertRect:note.bounds toView:qc] : NSZeroRect;
-        // What it needs fits the Operating Console's least frame (420, New QSO's entry in the panel table, PanelTable.mm), so its clocks
+        // What it needs fits the Operating view's least frame (420, New QSO's entry in the panel table, PanelTable.mm), so its clocks
         // and notes never run past a narrow frame's edge.
         CHECK(qc.fittingSize.width <= 420, "New QSO needs no more than its least frame: %.0f wide", qc.fittingSize.width);
         CHECK(clip && NSWidth(qc.frame) <= seen + 0.5 && note && NSMaxX(nr) <= seen &&
@@ -172,7 +172,7 @@ void layouts() {
               [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
               [openFile convertRect:openFile.bounds toView:nil].origin.x < [bulk convertRect:bulk.bounds toView:nil].origin.x,
           "Log Table: New File... and Open File... before Bulk Edit Selected...");
-    // The layouts: Console Layout Options' items (the menu bar's Logging & Operating).
+    // The layouts: Layout Options' items (the menu bar's Logging & Operating).
     NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {
         [m.delegate menuNeedsUpdate:m];
@@ -232,9 +232,9 @@ void layouts() {
               [[layouts.lastObject title] isEqualToString:@"All-in-One"] &&
               [layouts.firstObject.toolTip isEqualToString:@"The Map, with New QSO beside it"] &&
               menuItem(@"org.nextpad.adiflint.layouts.preset.log-focus") == layouts[1],
-          "Console Layout Options: the standard layouts under their heading, short names, each described by its tooltip");
+          "Layout Options: the standard layouts under their heading, short names, each described by its tooltip");
     CHECK(removeLayout && !removeLayout.enabled, "Delete Saved Layout is disabled for a built-in layout");
-    // The console's toolbar (Windowing/ConsoleToolbar.h): its layout menu shows Console Layout Options' own menu, the one the plugin's
+    // The console's toolbar (Windowing/ConsoleToolbar.h): its layout menu shows Layout Options' own menu, the one the plugin's
     // menu holds (not a copy); and the toolbar keeps nothing: not customisable, its configuration not autosaved (AppKit would keep it in
     // the defaults, as "NSToolbar Configuration" and its identifier), nothing of it in the ini.
     NSMenuToolbarItem *layoutItem = (NSMenuToolbarItem *)toolbarItem(host, @"console.toolbar.layout");
@@ -245,7 +245,7 @@ void layouts() {
             if ([key containsString:@"console.toolbar"]) kept += std::string(" ") + key.UTF8String;
         CHECK([layoutItem isKindOfClass:NSMenuToolbarItem.class] && layoutItem.menu == layoutMenu && layoutMenu.supermenu != nil &&
                   [bar.identifier isEqualToString:@"console.toolbar"],
-              "the console's toolbar: its layout menu is Console Layout Options' own menu, the plugin's menu's still (%s in %s)",
+              "the console's toolbar: its layout menu is Layout Options' own menu, the plugin's menu's still (%s in %s)",
               layoutItem.menu.title.UTF8String ?: "no menu", layoutMenu.supermenu.title.UTF8String ?: "none");
         CHECK(bar && !bar.allowsUserCustomization && !bar.autosavesConfiguration && kept.empty() && ini().find("toolbar") == std::string::npos,
               "the console's toolbar keeps nothing: not customisable, its configuration not autosaved, no defaults key and no ini line for "
@@ -294,9 +294,9 @@ void layouts() {
                     bad += std::string(" ") + title.UTF8String + " cut off";
             }
         if (mapNamed() && !mapLooked) bad += " the Map in a frame but not measured";
-        CHECK(bad.empty(), "Operating Console %ld: no frame over another, New QSO's buttons in view (%s)", (long)i, bad.c_str());
+        CHECK(bad.empty(), "Operating view %ld: no frame over another, New QSO's buttons in view (%s)", (long)i, bad.c_str());
     }
-    CHECK(count && misnamed.empty(), "the console's toolbar names each layout as it is chosen, as Console Layout Options does (%ld layouts;%s)",
+    CHECK(count && misnamed.empty(), "the console's toolbar names each layout as it is chosen, as Layout Options does (%ld layouts;%s)",
           (long)count, misnamed.c_str());
     {  // every layout at the window's least size: no button or menu cut off in any frame
         int controls = 0;  // the buttons and menus looked at (the positive half: the Map's were found)
@@ -353,7 +353,7 @@ void layouts() {
                 if (!one.empty()) o += std::string(" | ") + w.title.UTF8String + ":" + one;
             }
             if (mapNamed() && !mapLooked) o += " | the Map in a frame, none of its buttons or menus found";
-            CHECK(o.empty(), "Operating Console %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
+            CHECK(o.empty(), "Operating view %ld at its least size (%s): no button or menu cut off (%s)", (long)i,
                   NSStringFromSize(host.contentMinSize).UTF8String, o.c_str());
         }
         {   // At its narrowest, 480 points (rebuild's floor: a console of one narrow panel at its least), the view switcher stays in
@@ -408,7 +408,7 @@ void layouts() {
             if (framesNow.count == 0) lessThan += " " + std::to_string((long)i) + ": no frames;";
         }
         CHECK(count && lessThan.empty() && barHeight > titleBar,
-              "Operating Console at its least size, with its toolbar: the window its content's least (the frames' and the status bar's) "
+              "Operating view at its least size, with its toolbar: the window its content's least (the frames' and the status bar's) "
               "under a title bar of %.0f points with the toolbar (%.0f more than a title bar alone); each layout chosen there, every frame "
               "at least its panels' least size (%ld layouts;%s)",
               barHeight, barHeight - titleBar, (long)count, lessThan.c_str());
@@ -424,11 +424,11 @@ void layouts() {
             if (btn && (btn.visibleRect.size.width < btn.bounds.size.width - 0.5 || btn.visibleRect.size.height < btn.bounds.size.height - 0.5))
                 bad += std::string(" ") + title.UTF8String;
         }
-        CHECK(bad.empty(), "Operating Console at its least size: New QSO's buttons all in view (%s)", bad.c_str());
+        CHECK(bad.empty(), "Operating view at its least size: New QSO's buttons all in view (%s)", bad.c_str());
         NSTextField *st = (NSTextField *)viewWithIdentifier(host.contentView, @"console.status");
         NSTextField *clk = (NSTextField *)viewWithIdentifier(host.contentView, @"console.clock");
         CHECK(st && clk && st.stringValue.length > 0 && [clk.stringValue hasSuffix:@"UTC"] && NSMinY(st.frame) >= 0,
-              "Operating Console: a status bar with the log and the UTC time (%s; %s)", st.stringValue.UTF8String, clk.stringValue.UTF8String);
+              "Operating view: a status bar with the log and the UTC time (%s; %s)", st.stringValue.UTF8String, clk.stringValue.UTF8String);
         // Its clock keeps time on the second, with every clock (one shared tick: Foundation/Timers.h), and in every run loop mode: it
         // goes on while a menu is open or a window is resized (the event-tracking mode, run here in slices of 5 ms).
         NSString *shownBefore = clk.stringValue;
@@ -438,7 +438,7 @@ void layouts() {
             if (![clk.stringValue isEqualToString:shownBefore]) turnedAt = std::fmod(NSDate.date.timeIntervalSince1970, 1);
         }
         CHECK(turnedAt >= 0 && turnedAt < 0.25,
-              "Operating Console: its UTC clock ticks while a menu tracks, just after each second turns (%.3f s after it; -1: no tick)", turnedAt);
+              "Operating: its UTC clock ticks while a menu tracks, just after each second turns (%.3f s after it; -1: no tick)", turnedAt);
         [host setFrame:NSMakeRect(0, 90, 1728, 994) display:YES];
         pump(0.2);
     }
@@ -799,7 +799,7 @@ void layouts() {
             pump(0.2);
         }
         {  // Map Appearance, an earlier version's panel (its settings are Settings' Map Display page), is no panel: the Map's frame offers
-           // it in none of its menus (Add Tab, Split Right, Split Down, its contents), nor do Console Layout Options' own items. The Map's
+           // it in none of its menus (Add Tab, Split Right, Split Down, its contents), nor do Layout Options' own items. The Map's
            // console frame's Interactive Map Settings... shows Settings, open behind the console, in front of it at Map Display;
            // Settings put back after.
             chooseLayout(kAllInOne);
@@ -827,8 +827,8 @@ void layouts() {
                         containsObject:mi.identifier ?: @""])
                     offers(mi.submenu, mi.identifier.UTF8String);
             if (contents) offers(contents.menu, "contents");
-            if (options) offers(options, "Console Layout Options");
-            CHECK(lists == 5 && offered.empty(), "the Map's frame and Console Layout Options offer no Map Appearance (%d menus;%s)", lists,
+            if (options) offers(options, "Layout Options");
+            CHECK(lists == 5 && offered.empty(), "the Map's frame and Layout Options offer no Map Appearance (%d menus;%s)", lists,
                   offered.c_str());
             NSString *pageWas = settingsPageShown();
             watchFront();
@@ -935,8 +935,8 @@ void layouts() {
                       [gone.title isEqualToString:@"Test Evening"] && !item(@"org.nextpad.adiflint.layouts.mine.Test Evening") &&
                       !item(@"org.nextpad.adiflint.layouts.delete").enabled && ![ini() containsString:@"Test Evening"] && !sidebar.hidden,
                   "Delete Saved Layout: your layout gone from the menu and settings; the console stays as it is");
-            CHECK([layoutItem.title isEqualToString:@"Console Layout Options"],
-                  "the console's toolbar, your layout in force deleted: its layout menu names none, titled Console Layout Options (%s)",
+            CHECK([layoutItem.title isEqualToString:@"Layout Options"],
+                  "the console's toolbar, your layout in force deleted: its layout menu names none, titled Layout Options (%s)",
                   layoutItem.title.UTF8String);
             chooseLayout(kAllInOne);
             pump(0.3);
@@ -958,7 +958,7 @@ void layouts() {
     [host performClose:nil];
     pump(0.2);
     CHECK(!host.visible && !qwL.visible && !panelShown(mapw0) && !tw.visible,
-          "Operating Console closes with its frames");
+          "Operating view closes with its frames");
     {  // After all the frames above, each panel's own view keeps none of the least sizes its frames gave it: those constraints are on
         // the panel's view itself, so a frame must take them off as the panel leaves it.
         auto leftover = [](NSWindow *w, CGFloat width) {
@@ -992,7 +992,7 @@ void layouts() {
               "Start Contest: the console in the Log Focus layout (the log, QSO Details, New QSO; no Map), and the Contest window");
         // Opened again, it fills its screen (the visible part, beside the menu bar and the Dock), not the size it was left at.
         CHECK(sizeKept && keptFrame && host.screen && near(host.frame, host.screen.visibleFrame),
-              "the Operating Console fills its screen as it opens again: a size set while open kept until then (%d; kept as %s), then "
+              "the Operating view fills its screen as it opens again: a size set while open kept until then (%d; kept as %s), then "
               "%s for the screen's visible %s",
               sizeKept, keptFrame.UTF8String ?: "nothing", NSStringFromRect(host.frame).UTF8String,
               NSStringFromRect(host.screen.visibleFrame).UTF8String);
@@ -1042,7 +1042,7 @@ void versions() {
           "Layouts of another version: Start Logging's own layout (Map Focus: the Map and New QSO), nothing of the newer build's "
           "arrangement (Clocks alone) or its adjusted layouts");
 
-    NSMenu *options = nil;  // Console Layout Options
+    NSMenu *options = nil;  // Layout Options
     std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
         for (NSMenuItem *mi in m.itemArray) {
             if (mi.action == NSSelectorFromString(@"presetChosen:")) options = m;

@@ -18,7 +18,7 @@
 /// - buttonRow (a window's buttons, a task window's option rows, Settings' button rows): views added with addLeading: and
 ///   addTrailing:. Auto Layout places them at whole points, none wider than the row, and the row keeps its height in a constraint
 ///   of its own, so a window laid out by constraints can't squeeze it; hiding or showing one lays the row out again. Windows put
-///   their buttons here so that none is lost when a window, or a frame of the Operating Console, is narrow.
+///   their buttons here so that none is lost when a window, or a frame of the one window, is narrow.
 /// - initWithFrame: (the Map's filter bar and its selected panel's actions): views added as subviews, at their own widths even
 ///   when wider than the row. Its height is its intrinsic height.
 @interface ADIFWrapRow : NSView

@@ -20,7 +20,7 @@
 extern NSString *const ADIFCurrentQsoChangedNotification;
 
 /// New QSO logged a QSO (posted by New QSO at once, on the main thread, as it is ready for the next contact): the shell takes
-/// it to the Map and, in the Operating Console, to the Log Table.
+/// it to the Map and, in the one window, to the Log Table.
 extern NSString *const ADIFQsoLoggedNotification;
 /// ADIFQsoLoggedNotification's userInfo: its CALL, each one's value in field order (NSArray of NSString).
 extern NSString *const ADIFQsoLoggedCallsKey;

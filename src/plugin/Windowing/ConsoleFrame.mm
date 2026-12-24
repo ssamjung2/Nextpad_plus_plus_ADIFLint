@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A frame of the Operating Console: see ConsoleFrame.h. Its parts: the header (and its drag), the rule under it, the body that holds
+// A frame of the one window: see ConsoleFrame.h. Its parts: the header (and its drag), the rule under it, the body that holds
 // its panel's content, and the frame (its menus, its actions, and a frame dropped on it).
 #import "Windowing/ConsoleFrame.h"
 
@@ -300,7 +300,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     _close.toolTip = [self closeTip];
     _close.accessibilityLabel = T(@"Close this frame");
     _more.toolTip = T(@"Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge "
-                      @"of the console, close");
+                      @"of the window, close");
     _more.accessibilityLabel = T(@"Frame actions");
 }
 

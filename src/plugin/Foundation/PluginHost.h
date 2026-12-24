@@ -225,7 +225,7 @@ std::vector<std::string> openFiles(bool *known);
 void openNewQso();
 /// Opens QSO Details, worked out for New QSO's contact as it opens (PanelTable.mm defines it).
 void openQsoDetails();
-/// Whether Operating Aids shows as a panel of its own (its window, or its frame in the Operating Console).
+/// Whether Operating Aids shows as a panel of its own (its window, or its frame in the one window).
 bool aidsPanelShown();
 /// Opens Operating Aids as a panel of its own.
 void openAidsPanel();
@@ -248,7 +248,7 @@ bool stationShown();
 void openStation();
 /// Closes Your Station's panel.
 void closeStation();
-/// Whether New QSO is open (its window, or its frame in the Operating Console).
+/// Whether New QSO is open (its window, or its frame in the one window).
 bool newQsoShown();
 /// Opens New QSO, or closes it when it shows (the panel table closes it through this).
 void toggleNewQso();

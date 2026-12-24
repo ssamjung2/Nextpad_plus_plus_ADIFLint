@@ -57,7 +57,7 @@
 namespace settingswindow {
 
 // Spot Configuration (Spot Sources' Spots section) and Your Station: normal windows (they have fields to type in, and HIG keeps typing
-// out of floating panels), which can also be frames of the Operating Console. Opened, the section's controls move into the panel;
+// out of floating panels), which can also be frames of the one window. Opened, the section's controls move into the panel;
 // closed, they go back to Settings.
 struct SectionPanel {
     const char *id;  // its panel's (adif_layout.h); its Settings group and title are in the panel table (PanelTable.mm)

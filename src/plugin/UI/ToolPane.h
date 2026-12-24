@@ -3,7 +3,7 @@
 
 // The tool pane (ADIFToolPane): a "Log:" line, rows of options, an optional headline, a status line, a records table, a read-only
 // text report or a view of the caller's own, and a row of buttons, as the view of a task window (Tools/TaskWindow.h) or of an
-// operating panel's window (the Log Table, Activations & Spots, Sync Activity). A task window's option rows are an aligned form
+// operating panel's window (the Log Table, the Spots panel, Sync Activity). A task window's option rows are an aligned form
 // (ADIFFormView). AppKit only: the task windows and panels build on it and do the ADIF work.
 #pragma once
 
@@ -29,7 +29,7 @@
 /// Its records table, shown until setText: or setDocumentView: puts something else in its place.
 @property(nonatomic, readonly) ADIFRecordsTable *table;
 /// What Close (and Esc) does. Unset, it closes the window the pane is in, or ends it as a sheet. A panel sets it to hide through its
-/// host (Windowing/PanelHost.h): in the Operating Console the pane is in the console's window, and its frame closes.
+/// host (Windowing/PanelHost.h): in a frame of the one window, its frame closes.
 @property(nonatomic, copy) void (^onClosePressed)(void);
 
 /// The bottom row's Close button.

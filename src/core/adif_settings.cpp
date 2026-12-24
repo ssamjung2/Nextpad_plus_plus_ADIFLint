@@ -26,9 +26,9 @@ const char *ownerName(Owner o) {
         case Owner::aids: return "Operating Aids";
         case Owner::staticMap: return "Static Map";
         case Owner::logTable: return "Log Table";
-        case Owner::activationsSpots: return "Activations & Spots";
+        case Owner::activationsSpots: return "Spots";
         case Owner::clocks: return "Clocks";
-        case Owner::console: return "Operating Console";
+        case Owner::console: return "Operating view";
         case Owner::map: return "Interactive Map";
         case Owner::mapDisplay: return "Map Display";
         case Owner::syncActivity: return "Sync Activity";
@@ -450,11 +450,11 @@ const std::vector<const Spec *> &all() {
         &contactMapSpotInfo.spec,
         // Log Table
         &tableHidden.spec, &tableLotw.spec, &tableSort.spec,
-        // Activations & Spots
+        // Spots
         &spotsProgram.spec, &spotsSpotholeProgram.spec,
         // Clocks
         &clockZones.spec, &clockLooks.spec,
-        // Operating Console
+        // Operating view
         &consoleLayout.spec, &consoleLayoutPreset.spec, &consoleLayouts.spec, &consoleLayoutsAdjusted.spec, &consoleStyleLayout.of.spec,
         &consoleStyleLayoutsMoved.spec, &stylesArrangePanels.spec, &layoutPreset.spec, &layoutItemsV3.spec, &mapSidebar.spec, &mapList.spec,
         &mapSelected.spec,

@@ -210,7 +210,7 @@ bool queuedAfter(double seconds, double limit = 15);
 extern int gDocChecks;
 /// Starts counting the plugin's checks of the document, for documentFollowed (once, before the plugin loads).
 void watchDocument();
-/// Waits until the panels and tools that follow the document (the Log Table, the log tools, Activations & Spots) have followed a
+/// Waits until the panels and tools that follow the document (the Log Table, the log tools, Spots) have followed a
 /// check made after `since` (gDocChecks before the change).
 bool documentFollowed(int since, double limit = 15);
 /// The timers made while captureTimers is on: gTimersMade, those +[NSTimer timerWithTimeInterval:repeats:block:] makes (ui::every's,
@@ -263,7 +263,7 @@ bool clickToolbarItem(NSWindow *w, NSString *ident);
 /// and closed again at once: each of its items' titles, a submenu's items after its item's (" > ", each "|" apart, titled as they
 /// would be when it opens). Empty when the window has no such button now, or nothing opened.
 std::vector<std::string> toolbarOverflow(NSWindow *w);
-/// The toolbar the Map's controls are in: its own window's, or the one window's in the Map view; nil in a frame, whose row has them.
+/// The toolbar the Map's controls are in: its own window's, or the one window's in the World Map view; nil in a frame, whose row has them.
 NSToolbar *toolbarOfMap();
 /// The Interactive Map's control with that identifier, wherever it is: in its content (the filter bar, the panes, a frame's row), or
 /// in the toolbar its controls are in (an item's view, or the search item's field), in sight or in the overflow menu. Nil: none, or the Map

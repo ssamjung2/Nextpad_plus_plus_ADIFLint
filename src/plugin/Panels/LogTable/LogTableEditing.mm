@@ -411,7 +411,7 @@ void tableDeleteRows(const Chosen &chosen) {
 
 #pragma mark - New and open files
 
-// The save and open panels are sheets on the window the table is in (its own, or the Operating Console's when it is in a frame):
+// The save and open panels are sheets on the window the table is in (its own, or the one window's when it is in a frame):
 // only that window waits (HIG Sheets, "choosing a location to save it").
 void tableNewFile() {
     ui::chooseSave(table.w.view.window, ADIFString("log-" + utcNow("%Y-%m-%d") + ".adi"), @[ @"adi" ], ^(const std::string &path) {

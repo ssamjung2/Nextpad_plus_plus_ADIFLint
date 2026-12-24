@@ -499,7 +499,9 @@
   "Confirmed in {site}": "{site} で確認済み",
   "Confirmed on LoTW": "LoTWで確認済み",
   "Connections": "接続",
-  "Console": "コンソール",
+  "World Map": "世界地図",
+  "Operating": "運用",
+  "Logbook": "ログ帳",
   "Contact paths": "交信経路",
   "Contacts": "交信相手",
   "Contacts ({n})": "交信相手 ({n})",
@@ -1154,7 +1156,7 @@
   "Spot yourself, or ask your first contact to spot you": "自分でスポットするか、最初の交信相手に頼む",
   "Spotters": "スポッター",
   "Start Logging": "ロギングを開始",
-  "Console Layout Options": "コンソールのレイアウトオプション",
+  "Layout Options": "レイアウトオプション",
   "Station & Profiles": "局とプロファイル",
   "Streets and place names when zoomed in, without a connection.": "拡大したときの道路と地名 (接続なしで表示)。",
   "Strength": "濃さ",
@@ -1174,7 +1176,6 @@
   "The pipeline no longer takes the QSOs added to it. The file stays as it is, and the QSOs already taken stay in the log.": "パイプラインは、このファイルに追加された QSO を取り込まなくなります。ファイルはそのまま残り、取り込み済みの QSO はログに残ります。",
   "The pipeline's QSOs then go into the log without it; those it has changed already stay as they are.": "パイプラインの QSO はこのステップなしでログに入ります。すでに変更された QSO はそのままです。",
   "The rules ADIF Lint checks": "ADIF Lint がチェックするルール",
-  "Activations & Spots": "アクティベーションとスポット",
   "A grid square (or LAT and LON) places the contact": "グリッド (または LAT と LON) で交信相手を表示",
   "Approximate home location: %@": "おおよその居住地: %@",
   "Logging to: ": "記録先: ",
@@ -3206,7 +3207,7 @@
   "Fix Field Lengths": "フィールド長を修正",
   "Help & About": "ヘルプと情報",
   "Live Map...": "ライブマップ...",
-  "Logging & Operating": "運用",
+  "Logging & Operating": "ログと運用",
   "Map & Spots": "マップとスポット",
   "Map & Explorer...": "地図とエクスプローラー...",
   "Organize & Manage Logs": "ログの整理と管理",
@@ -3377,7 +3378,7 @@
    "other": "既定値と違う設定 {n} 件 (保存で残し、リセットで戻す):"
   },
   "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)": "表形式のログ: QSOの並べ替え、検索、編集 (表示中はオン。もう一度クリックで閉じる)",
-  "Activations & Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "アクティベーションとスポット: 今スポットされているアクティベーターと局の表 (表示中はオン。もう一度クリックで閉じる)",
+  "Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)": "スポット: 今スポットされているアクティベーターと局の表 (表示中はオン。もう一度クリックで閉じる)",
   "Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)": "静的マップ: QSO パネルの相手の位置 (自局から) (表示中はオン。もう一度クリックで閉じる)",
   "QSO: log a contact (on while it shows; click again to close it)": "QSO: 交信を記録 (表示中はオン。もう一度クリックで閉じる)",
   "QSO Details: who the QSO panel's contact is, why it's worth having, and your QSOs with the call (on while it shows; click again to close it)": "QSO の詳細: QSO パネルの相手、交信する価値、そのコールサインとの QSO (表示中はオン。もう一度クリックで閉じる)",
@@ -3433,10 +3434,10 @@
   "spotters' calls, e.g. W3LPL, KM4IYW": "スポッターのコールサイン (例: W3LPL, KM4IYW)",
   "{call} spotted": "{call} がスポット",
   "Frame actions": "フレームの操作",
-  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the console, close": "フレームの操作: ここにパネルをタブまたは横に追加、フレームを左右または上下に並べる、フレームをコンソールの端へ移動、閉じる",
+  "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the window, close": "フレームの操作: ここにパネルをタブまたは横に追加、フレームを左右または上下に並べる、フレームをウインドウの端へ移動、閉じる",
   "Move {panel} to Its Own Frame": "{panel} を専用のフレームへ移動",
   "Open in New Window": "新規ウインドウで開く",
-  "A layout of your own: the console's panels, tabs and frame sizes as they are now, and the Map's panes. Console Layout Options lists it with the others.": "自分用のレイアウト: 今のコンソールのパネル・タブ・フレームサイズと、マップのペイン。コンソールのレイアウトオプションにほかのレイアウトと並んで表示されます。",
+  "A layout of your own: the panels, tabs and frame sizes as they are now, and the Map's panes. Layout Options lists it with the others.": "自分用のレイアウト: 今のパネル・タブ・フレームサイズと、マップのペイン。レイアウトオプションにほかのレイアウトと並んで表示されます。",
   "Delete Saved Layout…": "保存したレイアウトを削除…",
   "Replace": "置き換える",
   "Save Layout As": "レイアウトに名前を付けて保存",
@@ -3513,7 +3514,7 @@
   "Shown at {where}": "{where} に表示",
   "Shown in a panel of its own.": "専用のパネルに表示しています。",
   "Spot Configuration": "スポットの設定",
-  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating Console": "スポットの設定を専用のパネル (スポットの横、または運用コンソールのタブ) に表示",
+  "Spot Configuration in a panel of its own, beside the spots or as a tab in the Operating view": "スポットの設定を専用のパネル (スポットの横、または運用ビューのタブ) に表示",
   "Spotted {age} ago.": "{age} 前にスポット。",
   "Standard palette: familiar map colours, with worked and confirmed places easy to distinguish.": "標準のパレット: なじみのある色で、交信済みとコンファーム済みの場所を見分けやすくします。",
   "State or section": "州またはセクション",
@@ -3526,7 +3527,7 @@
    "other": "WSJT-X: この Mac で {n} 局を受信。"
   },
   "World overview": "世界の概観",
-  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating Console": "自局を専用のパネル (新規 QSO の横、または運用コンソールのタブ) に表示",
+  "Your Station in a panel of its own, beside New QSO or as a tab in the Operating view": "自局を専用のパネル (新規 QSO の横、または運用ビューのタブ) に表示",
   "asking {service} for {call}…": "{service} に {call} を問い合わせています…",
   "couldn't connect": "接続できません",
   "couldn't connect (error {n})": "接続できません (エラー {n})",
@@ -3696,6 +3697,7 @@
   "{n} suggestion waits|{n} suggestions wait": {
    "other": "提案 {n} 件が待機中"
   },
-  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} が待機中で、Nextpad++ を終了するまでしか保持されません: 待ち行列のファイルに書き込めません ({why})。"
+  "{qsos} waiting, kept only until Nextpad++ quits: the queue file can't be written ({why}).": "{qsos} が待機中で、Nextpad++ を終了するまでしか保持されません: 待ち行列のファイルに書き込めません ({why})。",
+  "Its spots, on the Map and in the Spots panel.": "そのスポット (マップと「スポット」パネル)。"
  }
 }

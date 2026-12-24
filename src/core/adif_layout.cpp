@@ -1016,9 +1016,9 @@ const Preset &standardPreset(int index) { return presets()[standardIndex(index)]
 
 const char *idOf(View v) {
     switch (v) {
-        case View::Map: return "map";
-        case View::Console: return "console";
-        case View::Log: return "log";
+        case View::WorldMap: return "map";
+        case View::Operating: return "console";
+        case View::Logbook: return "log";
         case View::Activation: return "activation";
     }
     return "";
@@ -1026,9 +1026,9 @@ const char *idOf(View v) {
 
 const char *nameOf(View v) {
     switch (v) {
-        case View::Map: return N_("Map");
-        case View::Console: return N_("Console");
-        case View::Log: return N_("Log");
+        case View::WorldMap: return N_("World Map");
+        case View::Operating: return N_("Operating");
+        case View::Logbook: return N_("Logbook");
         case View::Activation: return N_("Activation");
     }
     return "";
@@ -1042,15 +1042,15 @@ const Arrangement *fixedIn(View v) {
     };
     static const Arrangement map = alone(kMap), log = alone(kLogTable);
     switch (v) {
-        case View::Map: return &map;
-        case View::Console: return nullptr;
-        case View::Log: return &log;
+        case View::WorldMap: return &map;
+        case View::Operating: return nullptr;
+        case View::Logbook: return &log;
         case View::Activation: return &preset("activation")->arrangement;
     }
     return nullptr;
 }
 
-const char *mainPanel(View v) { return v == View::Map ? kMap : v == View::Log ? kLogTable : kNewQso; }
+const char *mainPanel(View v) { return v == View::WorldMap ? kMap : v == View::Logbook ? kLogTable : kNewQso; }
 
 bool sameShape(const Node &a, const Node &b) {
     return a.kind == b.kind && a.panels == b.panels && a.children.size() == b.children.size() &&

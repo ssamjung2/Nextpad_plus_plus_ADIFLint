@@ -4,9 +4,9 @@ ADIF Lint checks and repairs amateur-radio logs in ADIF 3.1.8 ADI format in Next
 macOS, and adds logging, activations, spots, a map, uploads and confirmations around them. This guide
 describes every window and option; the [README](../README.md) covers installing.
 
-Every command is on the **Plugins → ADIF Lint** menu, grouped under **Views** (Map, Console, Log and Activation:
-[the views](#the-views) of ADIF Lint's window), **Logging & Operating**
-(Start Logging, Start Activation..., Start Contest..., and the **Console Layout Options** and **Panels** submenus),
+Every command is on the **Plugins → ADIF Lint** menu, grouped under **Views** (World Map, Operating, Logbook and
+Activation: [the views](#the-views) of ADIF Lint's window), **Logging & Operating**
+(Start Logging, Start Activation..., Start Contest..., and the **Layout Options** and **Panels** submenus),
 **Map & Spots** (Map & Explorer..., Live Map..., Spots & Hunting..., and the **Interactive Map** submenu of the Map's own
 commands), **Validate & Repair** (Check Log..., Next Problem, Previous Problem, Fix Field Lengths), the submenus
 **Edit & Transform**, **Organize & Manage Logs**, **Explore & Analyze** and **QSL & Integrations**, and **Help & About**
@@ -24,7 +24,7 @@ The windows the commands open (Check Log, Bulk Edit, Import, Export, Enrich Log 
 go behind Nextpad++'s window when you click there and come in front when you click them, minimise to the Dock, and
 show in Mission Control and when you cycle windows with ⌘`. Each opens where you left it, at the size you left it, also
 after you start Nextpad++ again (the first time, in the middle of the screen). If its display is gone, it opens on the
-one you have. With Nextpad++, the Operating Console or the Map full
+one you have. With Nextpad++, ADIF Lint's window or the Map's own window full
 screen, these windows, Clocks and the panels' own windows open on its space. A file to open or save is chosen in a
 sheet, a panel that slides down from the window you asked in, so only that window waits; **Open Log...** and
 **Save Log As...**, which have no window of their own, show theirs on its own.
@@ -38,9 +38,9 @@ sheet, a panel that slides down from the window you asked in, so only that windo
    **Fix Field Lengths** corrects the ADIF data lengths in one go.
 3. **Settings...** → **Station & Profiles** → **Your Station**: your callsign and grid square. The lookup, the map, the
    distances and Only DX all start from them ([Settings](#settings)).
-4. **Start Logging** opens ADIF Lint's window in its **Console** view; log a contact in the QSO panel and press Return
+4. **Start Logging** opens ADIF Lint's window in its **Operating** view; log a contact in the QSO panel and press Return
    ([Log a contact](#log-a-contact)).
-5. The **Map** view (⌘1) shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
+5. The **World Map** view (⌘1) shows where you've worked, and in **Live** who is on the air now ([Interactive Map](#interactive-map)).
 6. **Uploads & Confirmations...** uploads your QSOs and downloads confirmations
    ([Uploading and confirmations](#uploading-and-confirmations)).
 
@@ -50,7 +50,7 @@ describe every window and option.
 **Contents**
 
 - [Step by step](#step-by-step): [log a contact](#log-a-contact),
-  [arrange the console](#arrange-the-operating-console-your-way), [chase DX](#chase-dx),
+  [arrange the Operating view](#arrange-the-operating-view-your-way), [chase DX](#chase-dx),
   [hunt parks](#hunt-parks-pota), [activate a park](#activate-a-park),
   [see who hears you](#see-who-hears-you), [keep time](#keep-time-in-several-places),
   [“Elmer” Operating Aids](#use-elmer-operating-aids-in-a-ragchew)
@@ -59,7 +59,7 @@ describe every window and option.
 - [Logging with the QSO panel](#logging-with-the-qso-panel): [choosing the fields](#choosing-the-fields),
   [looking up the call](#looking-up-the-call), [contests and Field Day](#contests-and-field-day)
 - [The views](#the-views)
-- [The Operating Console](#the-operating-console): [the panels](#the-panels), [layouts](#layouts),
+- [The Operating view](#the-operating-view): [the panels](#the-panels), [layouts](#layouts),
   [frames, tabs and regions](#frames-tabs-and-regions), [QSO Details](#qso-details),
   [the Static Map](#the-static-map), [Clocks](#clocks)
 - [Station profiles and activations](#station-profiles-and-activations)
@@ -94,12 +94,12 @@ Each walkthrough is a task from start to finish, with links to where its windows
 ### Log a contact
 
 1. Open your log (or a new, empty `.adi` file) and choose **Start Logging**. The Operating
-   Console opens in its **Map Focus** layout: the Map, the QSO panel beside it.
+   view opens in its **Map Focus** layout: the Map, the QSO panel beside it.
 2. In the QSO panel, type the call. **Look up** (country data at first, or QRZ.com or HamQTH with an
    account that is switched on in Settings) fills what it can: the country, zones and continent, and from a callbook
    the name, QTH and grid.
 3. Check **QSO Details** for who it is and why the contact is worth having: a new DXCC, band or
-   mode, a park you haven't hunted, a duplicate. No QSO Details in the console? The QSO panel's **View Contact
+   mode, a park you haven't hunted, a duplicate. No QSO Details in the view? The QSO panel's **View Contact
    Details** opens it.
 4. Fill in the band (or frequency), mode and reports. QSO_DATE and TIME_ON are the current UTC
    time when you log, unless you untick **Use the current UTC date and time when logging** (for a
@@ -108,17 +108,17 @@ Each walkthrough is a task from start to finish, with links to where its windows
    (as the Log Table does, wherever it is open), and the QSO panel is ready for the next call. Save the file when you're
    done (⌘S).
 
-See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating Console](#the-operating-console).
+See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating view](#the-operating-view).
 
-### Arrange the Operating Console your way
+### Arrange the Operating view your way
 
-1. Choose a starting layout in **Console Layout Options**: say **All-in-One** (the Map over the log and the spots, the
+1. Choose a starting layout in **Layout Options**: say **All-in-One** (the Map over the log and the spots, the
    QSO panel on the right).
 2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
    Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
 3. Move frames by dragging their headers: onto another frame's **edge** to go beside it on that
    side, onto its **header** to become a tab there, onto its **middle** to swap. **⋯ → Move
-   Frame** puts a frame along an edge of the console, the whole height or width.
+   Frame** puts a frame along an edge of the window, the whole height or width.
 4. Turn a pair of frames: **⋯ → Side by Side** or **One Above the Other**.
 5. Drag the dividers to size the frames. Close what you don't need: it comes back in the same
    place when you open it again.
@@ -157,7 +157,7 @@ See [Operating styles](#operating-styles) and [Spots on the map](#spots-on-the-m
    fresh the spot is, and the spotter's comment.
 4. **New QSO** copies the activator, frequency, mode and park (POTA_REF, SIG and SIG_INFO) into
    the QSO panel; the lookup says whether the park is new to you.
-5. **Spots & Hunting...** lists the same activators as a table in the **Activations & Spots** panel, with NEW for parks
+5. **Spots & Hunting...** lists the same activators as a table in the **Spots** panel, with NEW for parks
    you haven't hunted.
 
 See [Spots](#spots) and [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota).
@@ -196,13 +196,13 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### Keep time in several places
 
-1. Show the **Clocks** panel (**Panels** → **Show Clocks**, its button in the console's toolbar, or **More** →
+1. Show the **Clocks** panel (**Panels** → **Show Clocks**, its button in the Operating view's toolbar, or **More** →
    **Panels** in the Map's own window): UTC and your local time.
 2. Control-click between the clocks: **Add Clock** adds a city's (Chicago, London, Tokyo…) or any
    time zone by region.
 3. Drag a clock to where you want it among the others.
 4. Control-click a clock to make it **Analog**, change its colour, size or format, or remove it.
-5. Put the clocks where you look: in the console, the QSO panel's **⋯ → Split Down ▸ Clocks**.
+5. Put the clocks where you look: in the Operating view, the QSO panel's **⋯ → Split Down ▸ Clocks**.
 
 ### Use “Elmer” Operating Aids in a ragchew
 
@@ -448,8 +448,8 @@ switch to another app or start Nextpad++ again, and it minimises to the Dock. It
   this log on other bands, modes or days and, with a logs folder chosen (in Worked Before, or Settings → Station &
   Profiles), in your other logs ("4 QSOs in 2 other logs; last 2026-09-30 14:05 on 20m SSB (2025.adi).").
 
-**Start Logging** opens the QSO panel in the **Operating Console**, with the Map and the Log Table
-beside it; see [The Operating Console](#the-operating-console).
+**Start Logging** opens the QSO panel in the **Operating view**, with the Map beside it; see
+[The Operating view](#the-operating-view).
 
 ### Choosing the fields
 
@@ -508,7 +508,7 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
 (see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, its button in the console's toolbar, or Panels in the Map's More menu; the Spots Focus layout
+“Elmer” Operating Aids, its button in the Operating view's toolbar, or Panels in the Map's More menu; the Spots Focus layout
 has it beside the spots) shows five blocks for the contact in the QSO panel, always in this order:
 
 - **Now**: the style's facts, what matters most first.
@@ -534,8 +534,8 @@ How much of each block shows depends on how tall the panel is, the same at every
 
 Rest the pointer on a line that is cut short to read it all. Each block has a heading over it when
 the panel is taller than 320 points. In a window of its own the panel opens 360 by 440 points, so
-that every block shows, and can be as low as 90 points. In the Operating Console those three
-layouts give it 20 to 30 percent of the height, so there it mostly shows its middle form. With no
+that every block shows, and can be as low as 90 points. In the Operating view, the Spots Focus
+layout gives it nearly half the window's height, so at full screen every block shows whole. With no
 operating style chosen, it says that the aids come with one.
 
 **Now**, by style:
@@ -716,7 +716,7 @@ back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
   the clocks.
 - In Portable, **Night Mode (red, for your night vision)** and **Offline Mode (nothing fetched or sent)** too.
 
-The panel can be a window of its own, or a frame or tab in the Operating Console; closed and opened
+The panel can be a window of its own, or a frame or tab in the Operating view; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
 block as a group by its name, each suggestion as "Suggestion: …", so it isn't mistaken for a
 fact, and the activation's bar as its count, and names the script each **Copy** copies ("Copy:
@@ -725,7 +725,7 @@ Answer a CQ").
 ### Contests and Field Day
 
 **Contest…** in the QSO panel, or **Start Contest...** on the menu (which first opens the Operating
-Console in its Log Focus layout: the log over QSO Details, the QSO panel beside them), chooses a contest and
+view in its Log Focus layout: the log over QSO Details, the QSO panel beside them), chooses a contest and
 starts it:
 
 - **ARRL Field Day:** type your exchange, class and section, such as `1D IL`. The QSO panel then
@@ -827,15 +827,15 @@ menu under **Views**, or with **⌘1** to **⌘4** while the window is in front 
 
 | View | Key | What it shows |
 |---|---|---|
-| **Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
-| **Console** | ⌘2 | The [Operating Console](#the-operating-console): the panels you choose, in the layout you choose. |
-| **Log** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
+| **World Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
+| **Operating** | ⌘2 | [The panels you operate with](#the-operating-view), in the layout you choose. |
+| **Logbook** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
 | **Activation** | ⌘4 | What an activation needs: the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots. |
 
-Map, Log and Activation keep their panels: nothing in them is closed or moved by a slip, and only Activation's frames
-can be sized, by dragging the lines between them (**Reset Panel Sizes** in Console Layout Options puts them back). The
-Console is the one you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Console's layout,
-the Map's place. A panel in a window of its own goes into the view that has it when you choose that view.
+World Map, Logbook and Activation keep their panels: nothing in them is closed or moved by a slip, and only Activation's
+frames can be sized, by dragging the lines between them (**Reset Panel Sizes** in Layout Options puts them back).
+The Operating view is the one you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Operating
+view's layout, the Map's place. A panel in a window of its own goes into the view that has it when you choose that view.
 
 The window opens filling the screen, beside the menu bar and the Dock; you can make it smaller while it is open, or full
 screen with its green button. Closing it closes the panels in it.
@@ -843,20 +843,20 @@ screen with its green button. Closing it closes the panels in it.
 To have a panel in a window of its own, on another display say, choose **Open in New Window** in its frame's **⋯** menu,
 or in the Map's **More** menu.
 
-## The Operating Console
+## The Operating view
 
-The **Operating Console** is the Console view of ADIF Lint's window: it holds the panels you operate with, each in a frame,
+The **Operating view** of ADIF Lint's window holds the panels you operate with, each in a frame,
 so nothing hides behind anything else. You choose which panels it holds and where; ADIF Lint keeps
 the arrangement for next time.
 
 Its toolbar has two parts. At the left, after the views, is the **layout menu**, named for the
-layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…): click it for Console Layout Options, the same menu
-as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Activations &
-Spots, Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
+layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…): click it for Layout Options, the same menu
+as in the ADIF Lint menu. In the middle is a **button for each panel** (QSO, Log Table, Spots,
+Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
 shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
 them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items.
 
-![The Operating Console on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
+![The Operating view on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
 
 ### Opening it
 
@@ -873,9 +873,9 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 - **Start Contest...** opens the Log Focus layout: the log over QSO Details, the QSO panel beside them (see
   [Contests and Field Day](#contests-and-field-day)).
 - **Spots & Hunting...** opens the Spots Focus layout: the Map over the spots and Operating Aids, the QSO panel beside them.
-- **Console**, under Views in the ADIF Lint menu, opens it as you left it.
+- **Operating**, under Views in the ADIF Lint menu, opens it as you left it.
 - An operating style chosen on the Map (Social, Chasing, Contest, Portable) changes only the map, in the
-  console as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
+  Operating view as in the Map's own window: the panels stay where they are (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -884,13 +884,13 @@ the UTC date and time.
 
 ### The panels
 
-**Panels** (in the ADIF Lint menu, beside Console Layout Options) shows or hides each one. Each
-item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The console's toolbar has a button for
+**Panels** (in the ADIF Lint menu, beside Layout Options) shows or hides each one. Each
+item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The Operating view's toolbar has a button for
 the ones you use most, lit while it shows; in its own window, the Map's **More** menu has a **Panels** menu of the same
-ones. A panel opens in the console when the console holds it, else in a window of its own.
+ones. A panel opens in the Operating view when the view holds it, else in a window of its own.
 
 A panel's window is titled with its name in the language ADIF Lint shows, and follows a change of language at once,
-with no restart, as its frame in the console does (the Interactive Map's when it next reads the log). The Static Map, QSO Details and “Elmer” Operating Aids are panels
+with no restart, as its frame in ADIF Lint's window does (the Interactive Map's when it next reads the log). The Static Map, QSO Details and “Elmer” Operating Aids are panels
 to look at: a click in one leaves the keyboard where it was (in the editor), unless you click its title bar or
 something you type in.
 
@@ -899,7 +899,7 @@ something you type in.
 | **QSO** | Logging a contact ([Logging with the QSO panel](#logging-with-the-qso-panel)). |
 | **Log Table** | The log as a sortable, editable table ([Log Table](#log-table-summary-and-worked-before)). |
 | **Interactive Map** | Where you've worked, and who is on the air now ([Interactive Map](#interactive-map)). |
-| **Activations & Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
+| **Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
 | **“Elmer” Operating Aids** | The operating style's facts, the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
@@ -909,17 +909,17 @@ something you type in.
 How the Map looks is set in Settings, on the **Map Display** page (see
 [Map Display and export](#map-display-and-export)).
 
-A panel you close in the console (with Panels, a toolbar button or its frame's close button)
+A panel you close in the Operating view (with Panels, a toolbar button or its frame's close button)
 opens there again in the same place.
 
 To give a panel more room, or put it on another display, choose **Open in New Window** in its frame's **⋯** menu (the
 Interactive Map's **More** menu and its submenu in the menu bar have it too): the panel leaves its frame for a window of its own, and the other
-frames take the room. The layout keeps its place: close the window, and the panel opens in the console again; choose a
+frames take the room. The layout keeps its place: close the window, and the panel opens in the Operating view again; choose a
 layout, and the panel goes back at once.
 
 ### Layouts
 
-**Console Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the console's toolbar) has four
+**Layout Options** (in the ADIF Lint menu, and the layout menu at the left of the Operating view's toolbar) has four
 standard layouts, each named for the panel with the most room, and your own. Each one's tooltip says what it shows. In
 all four the QSO panel takes the right-hand third at its full height, so **Log QSO** is always in sight, and it stays
 where it is when you change layouts:
@@ -933,7 +933,7 @@ where it is when you change layouts:
 
 **Start Activation...** has a layout of its own, made for a park or summit.
 
-Earlier versions had other layouts. If you left the console in one of them, it opens in the one with the nearest
+Earlier versions had other layouts. If you left the Operating view in one of them, it opens in the one with the nearest
 panels: Spots Focus for Chasing, DX Chasing, Spot Hunting and QSO + Spots; Log Focus for Contest and the QSO-and-log
 Logging; All-in-One for the earlier All-in-One, Split Console, Stacked Console and Map Focus; Map Focus for the rest.
 Layouts you saved yourself are kept.
@@ -948,11 +948,11 @@ panels' own windows were; **Reset Panel Sizes** keeps its panels and only evens 
 where they are when you choose another layout. **Reset Tool Windows** (on once you have moved one) puts them all back in
 the middle of the screen at their first size.
 
-**Save Layout As…** keeps the console as it is now (its panels, tabs and frame sizes, whether the Map's
+**Save Layout As…** keeps the Operating view as it is now (its panels, tabs and frame sizes, whether the Map's
 sidebar, list and selected panel show, and where the panels' own windows are) as a layout of your own, under a name. Choose
 **Delete Saved Layout…** to remove a saved layout; it is available when a saved layout is
 selected. Saving under a name you have used replaces that layout. **Visible Panels** lists every
-panel, checked while it is in the console, to put it in or take it out. An item that can't be used now is dimmed,
+panel, checked while it is in the Operating view, to put it in or take it out. An item that can't be used now is dimmed,
 and a shortcut you gave it (System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts) does nothing until it
 can.
 
@@ -962,7 +962,7 @@ Each frame has a header: its panel's name (a menu to choose what the frame shows
 another frame swaps with it), its tabs when it holds more than one panel, the **⋯** actions menu
 and the close button, which closes the panel in front. Right-click (or Control-click) anywhere on the header, its
 name and tabs included, for the same menu as **⋯**. An action that doesn't apply to the frame as it is (Side by Side,
-One Above the Other and Move Frame with one frame in the console, Move to Its Own Frame with one tab) is dimmed.
+One Above the Other and Move Frame with one frame in the view, Move to Its Own Frame with one tab) is dimmed.
 
 Everything a drag does can be done from the **⋯** menu too, from the keyboard and with VoiceOver:
 
@@ -972,9 +972,9 @@ Everything a drag does can be done from the **⋯** menu too, from the keyboard 
 | **Split Right ▸**, **Split Down ▸** | This frame's region split in two, the panel you choose in the new half. |
 | **Move** *panel* **to Its Own Frame** | The tab in front out into a frame of its own. |
 | **Side by Side**, **One Above the Other** | The frames of this split arranged that way (the ticked one is how they are). |
-| **Move Frame ▸** | The frame along an edge of the console (left, right, top or bottom), the whole height or width. |
+| **Move Frame ▸** | The frame along an edge of the window (left, right, top or bottom), the whole height or width. |
 | **Close** *panel* | The panel in front closed; it comes back to this place when you open it again. |
-| *Panel* **Settings…** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, Activations & Spots' Spot Sources and Sync Activity's Sync. The other panels have none. |
+| *Panel* **Settings…** | Settings, at the page for that panel: QSO's is Station & Profiles, the Interactive Map's Map Display, the Spots panel's Spot Sources and Sync Activity's Sync. The other panels have none. |
 | **Find on Map**, **Focus Map**, **Save View…**, **Copy Map**, **Export PNG…** | With the Interactive Map in front: the Map's own commands, as in the **Interactive Map** menu (in the ADIF Lint menu). |
 
 With VoiceOver, each frame is a group named by the panel in front: VO-Shift-M on it opens the same
@@ -1066,7 +1066,7 @@ time QSOs are logged in) and your **local** time (amber, with your time zone) at
   It also has Add Clock and **Remove This Clock**. Each clock keeps its own look.
 - The clocks share the panel's width, as many to a row as fit; each row is as tall as its tallest
   clock.
-- Out of the console, the clocks are in a window of their own, a normal window: it stays on screen while you
+- Out of ADIF Lint's window, the clocks are in a window of their own, a normal window: it stays on screen while you
   work in another application, and goes behind Nextpad++'s window when you click there. Click it to bring it in
   front. It can be minimised, and shows in Mission Control and when you cycle windows with ⌘`. It opens where you
   left it, at the size you left it, also after Nextpad++ starts again (the first time, in the middle of the
@@ -1164,7 +1164,7 @@ park ("KW9D · EN52wa · 5 W · Elecraft T1").
 
 **Sync Activity...** adds the QSOs other programs log
 to a log you choose, as they log them, and shows what arrived and where it went. It is an
-operating panel: a window of its own, or a frame of the Operating Console, in its layouts
+operating panel: a window of its own, or a frame of the Operating view, in its layouts
 and its Visible Panels, and in the Panels menu (**Show Sync Activity**). It listens for the message a program sends when you log a contact, or
 watches a log file a program adds to. The programs are set up in **Settings → Applications**
 (see [Applications](#applications) below); **Listens to** names them and **Applications…**
@@ -1387,9 +1387,9 @@ macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting...** opens the Console in its Spots Focus layout, with **Activations & Spots** (**Spots…** in the QSO panel
+**Spots & Hunting...** opens the Operating view in its Spots Focus layout, with the **Spots** panel (**Spots…** in the QSO panel
 opens the panel alone), which lists the activators spotted now, with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
-Operating Console, and in the Panels menu. (The Map can also show spots, from Spothole, a
+Operating view, and in the Panels menu. (The Map can also show spots, from Spothole, a
 DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at
 the top chooses where from:
 
@@ -1434,8 +1434,8 @@ the top chooses where from:
 
 ## Log Table, Summary and Worked Before
 
-**Log Table...** opens the **Log** view (⌘3), which shows every record in a table with a filter box and a count of the records shown, and
-edits like a spreadsheet. It is an operating panel too: a frame of the Operating Console, or a window of its own.
+**Log Table...** opens the **Logbook** view (⌘3), which shows every record in a table with a filter box and a count of the records shown, and
+edits like a spreadsheet. It is an operating panel too: a frame of the Operating view, or a window of its own.
 Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
@@ -1485,7 +1485,7 @@ Editing:
 Buttons:
 
 - **New File…** creates a new, empty log (a header only) where you choose (the panel slides down from the table's
-  window, or the console's when the table is in it) and opens it;
+  own window, or ADIF Lint's when the table is in it) and opens it;
   **Open File…** opens a log you have. The table then shows that log.
 - **Organize Log…** opens [Sort and Organize](#sort-and-organize) with the table's sort
   and its columns as shown, so the file can take the order you see.
@@ -1519,7 +1519,7 @@ The Interactive Map is called "the Map" in this guide.
 
 ![The Interactive Map as a globe centred on your station: a pin at each contact, with a line to it, coloured by band](images/map-globe.png)
 
-**Map & Explorer...** opens the **Map** view (⌘1), which draws the open log on a world map, offline, over
+**Map & Explorer...** opens the **World Map** view (⌘1), which draws the open log on a world map, offline, over
 [Natural Earth](https://www.naturalearthdata.com)'s maps (public domain; 1:110m for the whole
 world, 1:50m zoomed in, and 1:10m from 12× down to city level): land, lakes, rivers (the
 largest at first, smaller ones as you zoom in), country borders, state and province lines
@@ -1585,9 +1585,9 @@ layers, the sun's shading, the palette, the text size and the distance rings; no
   Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
   (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
   Chasing style logging a spotted station moves on to the next by itself.
-- **The panels stay as they are.** A style changes only the map, in its own window and in the Operating
-  Console alike: it opens, closes and moves no panel. To arrange the panels, choose a layout from **Console
-  Layout Options**. (Styles used to arrange the console too. A layout you kept with a style's **Save** is
+- **The panels stay as they are.** A style changes only the map, in its own window and in ADIF Lint's
+  window alike: it opens, closes and moves no panel. To arrange the panels, choose a layout from **Layout
+  Options**. (Styles used to arrange the panels too. A layout you kept with a style's **Save** is
   now one of your own layouts there, named after the style: “Social (yours)”.)
 
 A style never moves the map or changes its zoom, the band and mode, or what is chosen (a
@@ -1603,7 +1603,7 @@ arrow keys and Space. VoiceOver reads them as "Operating
 style" with the style chosen, and announces each change of style and how many settings it
 changed.
 
-The Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
+The World Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
 
 - **The toolbar**, in the window's title bar, after the view switcher (in its own window, after the title, **Interactive
   Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
@@ -1618,20 +1618,20 @@ The Map view, from the top (the Map in a window of its own, by **Open in New Win
   Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
   document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
   again, the ones it hid come back), **Map Display…** (Settings at its Map Display page), **Panels** (**Show** or
-  **Hide** each of QSO, Log Table, Activations & Spots, Static Map, QSO Details, “Elmer” Operating Aids and
-  Clocks; the Operating Console's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
+  **Hide** each of QSO, Log Table, Spots, Static Map, QSO Details, “Elmer” Operating Aids and
+  Clocks; the Operating view's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
   browser). In a narrow window the styles go into
   the toolbar's **»** menu first, and space weather and the bell last.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
-    back. It is kept, one arrangement for the Map view, the Map's own window and its frame in the Operating Console;
+    back. It is kept, one arrangement for the World Map view, the Map's own window and its frame in the Operating view;
     **Reset to Defaults** in Map Display puts it back as it came. In the Map's own window **Hide Toolbar** (⌥⌘T), in
     the ADIF Lint menu's **Interactive Map**, hides it, and everything it does is still in that menu.
   - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce
     motion** is on in System Settings, Accessibility), and the map then reaches the window's edges. Drag the line
     between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The
     window can be made as small as what it shows needs.
-  - **In the Operating Console**, the Map's frame has one row at its top in place of the toolbar: the same
+  - **In the Operating view**, the Map's frame has one row at its top in place of the toolbar: the same
     controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
     are on: the filters in a popover) after the styles, and its own **More** (a chevron in a circle, beside the
     frame's own **⋯**), which also lists what the frame is too narrow to show.
@@ -2180,7 +2180,7 @@ On the globe:
 #### Keyboard
 
 Everything the Map's toolbar and its keys do is in the ADIF Lint menu too, under **Interactive Map**, with each key
-beside its command. The commands act on the Map wherever it is, in its own window or the Operating Console, and are
+beside its command. The commands act on the Map wherever it is, in its own window or ADIF Lint's window, and are
 dimmed while it is closed or has nothing for them to act on.
 
 | Key | What it does |
@@ -2498,7 +2498,7 @@ your own use; if you pass them on, the licence goes with them.
 ### Map Display and export
 
 **Map Display** is a page of Settings, under **Data & Display**. **Map Display…** in the Map's **More** menu (in its own
-window) opens Settings at it; in the Operating Console the Map's frame has **⋯ → Interactive Map Settings…**; **Interactive
+window) opens Settings at it; in the Operating view the Map's frame has **⋯ → Interactive Map Settings…**; **Interactive
 Map → Map Display…** in the ADIF Lint menu does it wherever the Map is; and **Settings...** → **Map Display** does too. Its settings are in
 groups, as on Settings' other pages, each heading saying what is chosen in it (such as "Dashed · Thick · Medium"
 for the lines); each choice is a menu at the right of its name, or a switch for what is on or off. A choice that
@@ -2579,9 +2579,9 @@ Spratly Islands and Scarborough Reef (disputed), the Sovereign Military Order of
 deleted entities have none. The flags are shown only: sorting and the list's search use the
 names.
 
-**Export PNG…** (in the Map's **More**, its frame's **⋯** in the console, and **Interactive Map** in the ADIF Lint menu) saves
+**Export PNG…** (in the Map's **More**, its frame's **⋯** in the Operating view, and **Interactive Map** in the ADIF Lint menu) saves
 the map as it is shown, legend included, at twice the screen's size;
-the panel slides down from the Map's window, or the console's when the Map is in it.
+the panel slides down from the Map's own window, or ADIF Lint's when the Map is in it.
 
 ## Activations: POTA, WWFF and SOTA
 
@@ -3132,7 +3132,7 @@ Profiles**.
 Spot Sources' list of sources and **Your Station** can each be a panel of their own while you operate (**Spot
 Configuration** and **Your Station**): the button at the right of the section's heading (or **Panels → Show Spot
 Configuration**, **Show Your Station**) moves the section into its own window, which can sit as a tab in the
-Operating Console (beside the spots, say). Settings then says "Shown in a panel of its own.", with **Show It**; close
+Operating view (beside the spots, say). Settings then says "Shown in a panel of its own.", with **Show It**; close
 the panel and the section is back in Settings. Each page's heading is set apart from its settings by a thin line.
 **Spot Sources** lists each source as a card, as Accounts does: move it as above, switch it on or off
 with its first row, and click its heading or disclosure triangle to open it to what it does, in
@@ -3238,7 +3238,7 @@ none), adds a DX cluster node or ClubsOTA.
   release from country-files.com into the plugin config folder.
 - **LoTW users:** **Download** (then **Update**) fetches ARRL's list of LoTW users and their
   last upload (`lotw.arrl.org`, about 6 MB, updated weekly). The list is in use whenever it is
-  downloaded: in the QSO panel's lookup line, Activations & Spots' LoTW column and the Log Table's
+  downloaded: in the QSO panel's lookup line, the Spots panel's LoTW column and the Log Table's
   optional LoTW column. It is downloaded again when a week old. No terms of use for the list
   were found; it is only fetched when you press Download, or when a downloaded copy is a week old.
 - **POTA parks:** **Download** fetches POTA's list of parks (`pota.app/all_parks_ext.csv`,
@@ -3437,7 +3437,7 @@ Operating Aids' menu has it too) stops ADIF Lint's requests to online services, 
 operating or to be sure nothing is sent:
 
 - callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
-- Activations & Spots, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
+- the Spots panel, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
   weather and aurora (NOAA SWPC);
 - the QSO panel's Spot when logging (its boxes are dimmed);
 - uploads, TQSL included, and imports from the online services; Sync's uploads wait, and
@@ -3461,7 +3461,7 @@ is kept until you turn it off.
 **Night Mode** (**Settings → General → Night Mode**; in the Portable style, Operating Aids'
 menu has it too) keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
-Activations & Spots, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
+Spots, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
 any window opened while it is on, title bars and toolbars included; the Map takes its **Night (red)** palette. Map Display's
 palette choice, and each Nextpad++ window's own look, come back when you turn it off. The setting
 is kept.
@@ -3484,8 +3484,8 @@ found in a log among them. **Settings → General → Language** chooses one. Th
 **Same as Nextpad++** (with Nextpad++'s language named in brackets), follows the language
 Nextpad++ shows (Preferences), or English when it is one ADIF Lint doesn't have.
 
-- These change at once: ADIF Lint's menus (Console Layout Options and Panels too), the
-  Operating Console's toolbar and frame titles, each panel's window title (the Interactive
+- These change at once: ADIF Lint's menus (Layout Options and Panels too), the
+  toolbars and frame titles of ADIF Lint's window, each panel's window title (the Interactive
   Map's when it next reads the log), the problems marked in the log, and new messages. What is
   inside a window ADIF Lint has already shown (its buttons, labels and lists) keeps its language
   until Nextpad++ starts again.

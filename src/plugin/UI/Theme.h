@@ -3,7 +3,7 @@
 
 // The theme: one look for every panel. The spacing, type and colour tokens panels draw with, and the appearance (the system's
 // light or dark, Night Mode's red, UI/Night.h) applied by whatever hosts a panel. A panel's window (a window host,
-// Windowing/WindowHost.h) is hosted when it shows, with no call of its own; a panel in the Operating Console takes the console's
+// Windowing/WindowHost.h) is hosted when it shows, with no call of its own; a panel in the one window takes the console's
 // look, so its content is themed once, by the console.
 //
 // See: docs/WINDOWING_ARCHITECTURE.md, section 6 "Theming".

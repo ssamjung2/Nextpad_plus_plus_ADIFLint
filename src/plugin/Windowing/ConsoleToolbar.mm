@@ -36,7 +36,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 #pragma mark - The layout menu
 
-// The layout menu: Console Layout Options' own menu. AppKit's menu form of an NSMenuToolbarItem (what its overflow menu shows) makes
+// The layout menu: Layout Options' own menu. AppKit's menu form of an NSMenuToolbarItem (what its overflow menu shows) makes
 // the item's menu its submenu every time it is asked for, and a menu that is already a submenu (the plugin's menu holds this one)
 // can't be another's: AppKit raises "Menu to be set as submenu is already a submenu of some menu" (macOS 27.2). So its form is its
 // own: an item that shows the same menu where the pointer is.
@@ -73,7 +73,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 - (instancetype)initWithLayouts:(NSMenu *)layouts {
     if (!(self = [super init])) return nil;
     _layouts = layouts;
-    _layoutName = T(@"Console Layout Options");
+    _layoutName = T(@"Layout Options");
     _layoutTip = _layoutName;
     _toolbars = [NSMutableDictionary dictionary];
     __weak ADIFConsoleToolbar *me = self;
@@ -85,7 +85,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (NSToolbar *)toolbarFor:(adif::layout::View)view {
-    const bool console = view == adif::layout::View::Console;
+    const bool console = view == adif::layout::View::Operating;
     NSToolbarIdentifier identifier = console ? kToolbar : [NSString stringWithFormat:@"views.toolbar.%s", adif::layout::idOf(view)];
     if (NSToolbar *made = _toolbars[identifier]) return made;
     NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:identifier];
@@ -127,7 +127,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
-    // The Console view's: the switcher and the layout menu leading, the panel buttons in the middle; nothing trailing.
+    // The Operating view's: the switcher and the layout menu leading, the panel buttons in the middle; nothing trailing.
     return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels, NSToolbarFlexibleSpaceItemIdentifier ];
 }
 
@@ -143,7 +143,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     return nil;
 }
 
-// The layout menu: the layout in force as its title, a pull-down of Console Layout Options. It goes into the overflow menu after the
+// The layout menu: the layout in force as its title, a pull-down of Layout Options. It goes into the overflow menu after the
 // panel buttons and before the switcher (HIG Toolbars: define which items move there first): its form shows the same menu.
 - (NSToolbarItem *)layoutItem {
     if (_layoutItem) return _layoutItem;
@@ -162,7 +162,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     _layoutName = name, _layoutTip = tip;
     if (!_layoutItem) return;
     if (![_layoutItem.title isEqualToString:name]) _layoutItem.title = name;
-    _layoutItem.label = T(@"Console Layout Options");
+    _layoutItem.label = T(@"Layout Options");
     _layoutItem.paletteLabel = _layoutItem.label;
     _layoutItem.toolTip = tip;
     _layoutItem.menuFormRepresentation.title = name;

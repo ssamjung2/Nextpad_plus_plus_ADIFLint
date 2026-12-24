@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Activations & Spots panel: the activators spotted now (POTA, WWFF, other programs through Spothole, ClubsOTA's board) as a
+// The Spots panel: the activators spotted now (POTA, WWFF, other programs through Spothole, ClubsOTA's board) as a
 // table, filtered by band, mode and text and marked against the logs (the station worked today on the band, the reference worked);
 // a spot used goes to New QSO. Its window made when it first opens.
 //

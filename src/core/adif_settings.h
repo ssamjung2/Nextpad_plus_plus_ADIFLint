@@ -71,7 +71,7 @@ enum Groups : unsigned {
     kResetByMoreFilters = 1u << 10,
     /// The Map list's Reset Columns puts a list kind's entry back.
     kResetByListColumns = 1u << 11,
-    /// Console Layout Options' Reset Tool Windows puts it back (where the windows were left).
+    /// Layout Options' Reset Tool Windows puts it back (where the windows were left).
     kResetByToolWindows = 1u << 12,
 };
 /// The Resets among a declaration's groups.
@@ -114,8 +114,8 @@ inline constexpr const char *none = "";
 inline constexpr const char *map = "map", *logTable = "logtable", *newQso = "newqso", *activationsSpots = "spots", *staticMap = "contactmap",
                              *aids = "aids", *clocks = "clocks", *syncActivity = "activity", *spotSources = "spotsources", *station = "station";
 /// The menu, the console and each window, by its name.
-inline constexpr const char *menu = "Menu", *menuAndAids = "Menu, Operating Aids", *console = "Operating Console", *recordPanel = "Record Panel",
-                             *qsoFields = "QSO Fields",
+inline constexpr const char *menu = "Menu", *menuAndAids = "Menu, Operating Aids", *console = "Operating view",
+                             *recordPanel = "Record Panel", *qsoFields = "QSO Fields",
                              *checkLog = "Check Log", *awards = "Awards", *labels = "QSL Labels", *organize = "Sort and Organize",
                              *summary = "Log Summary", *contest = "Contest", *uploads = "Uploads & Confirmations", *enrich = "Enrich Log",
                              *cabrillo = "Export Cabrillo", *potaExport = "POTA Export", *startActivation = "Start Activation",
@@ -560,7 +560,7 @@ inline constexpr Flag tableLotw{"tableLotw", kOff, kView, Owner::logTable, page:
 /// The sort: "FIELD:a" or "FIELD:d"; empty the log's order.
 inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTable, page::none, panel::logTable};
 
-// MARK: - Activations & Spots
+// MARK: - Spots
 
 /// The program it lists: WWFF, SPOTHOLE, CLUBSOTA; anything else POTA.
 inline constexpr Text spotsProgram{"spotsProgram", kChoice, "", "POTA|WWFF|SPOTHOLE|CLUBSOTA", kView, Owner::activationsSpots, page::none,
@@ -576,7 +576,7 @@ inline constexpr Text clockZones{"clockZones", kList, "UTC,local", ",", kSetting
 /// Each clock's look: "UTC size=large;America/Chicago style=analog face=dial colour=red".
 inline constexpr Text clockLooks{"clockLooks", kText, "", "", kSetting, Owner::clocks, page::none, panel::clocks};
 
-// MARK: - Operating Console
+// MARK: - Operating view
 
 /// The arrangement (adif_layout's JSON).
 inline constexpr Text consoleLayout{"consoleLayout", kJson, "", "", kView, Owner::console, page::none, panel::console};

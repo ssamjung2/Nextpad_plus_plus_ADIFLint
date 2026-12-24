@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Activations & Spots' checks: POTA, WWFF, Spothole and ClubsOTA spots, the selection kept through a refresh, the band and program
+// Spots' checks: POTA, WWFF, Spothole and ClubsOTA spots, the selection kept through a refresh, the band and program
 // filters, the Worked column, a spot used in New QSO (its fields, its lookup line, its program's reference); a change of program
 // while a fetch is under way; the header naming the active log.
 //
@@ -28,7 +28,7 @@ void spots() {
 
     // POTA spots (fixture): the malformed spot is dropped; one fills New QSO.
     openPanel(@"spots");
-    NSWindow *spw = windowTitled(@"Activations & Spots");
+    NSWindow *spw = windowTitled(@"Spots");
     NSTableView *spt = spw ? findTable(spw.contentView) : nil;
     waitUntil([&] { return !spt || [spt.dataSource numberOfRowsInTableView:spt] != 0; });
     CHECK(spt && [spt.dataSource numberOfRowsInTableView:spt] == 3, "3 usable spots (%ld)",

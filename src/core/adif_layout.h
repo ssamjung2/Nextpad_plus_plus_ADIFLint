@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What shows where: the arrangement of ADIF Lint's panels as plain data. The Operating Console is a split tree of rows and
+// What shows where: the arrangement of ADIF Lint's panels as plain data. The one window's console is a split tree of rows and
 // columns whose leaves are stacks of panels, shown as tabs (one panel: no tab bar); other panels sit in windows of their
 // own; each panel's panes are shown or hidden. Panels are named by id, never by window. An arrangement is written and read
 // as versioned JSON (Versions); every change returns a tidied copy. Presets are named arrangements.
@@ -37,7 +37,7 @@ inline constexpr const char *kMap = "map";
 inline constexpr const char *kLogTable = "logtable";
 /// The QSO panel (New QSO).
 inline constexpr const char *kNewQso = "newqso";
-/// Activations & Spots.
+/// The Spots panel.
 inline constexpr const char *kSpots = "spots";
 /// The Static Map (its stored id, "contactmap", from its name in earlier versions).
 inline constexpr const char *kStaticMap = "contactmap";
@@ -56,7 +56,7 @@ inline constexpr const char *kStation = "station";
 inline constexpr const char *kClocks = "clocks";
 /// Sync Activity: what the applications sent, and where it went.
 inline constexpr const char *kActivity = "activity";
-/// The panels a layout may hold, in the order the Operating Console opens, arranges and gives them back (its order decides
+/// The panels a layout may hold, in the order the one window opens, arranges and gives them back (its order decides
 /// what a refused Start Logging leaves: Console.mm, inOrder()); a new panel goes at the end.
 const std::vector<std::string> &knownPanels();
 
@@ -247,7 +247,7 @@ std::optional<Arrangement> read(std::string_view json, std::string *why = nullpt
 /// A built-in layout.
 struct Preset {
     std::string id;           ///< Kept in settings: never renamed, and never another layout's.
-    const char *name;         ///< English, for tr(): as Console Layout Options shows it; empty for one no longer offered.
+    const char *name;         ///< English, for tr(): as Layout Options shows it; empty for one no longer offered.
     const char *description;  ///< English, for tr(): the menu item's tooltip; empty as the name is.
     Arrangement arrangement;  ///< What it shows where.
 };
@@ -255,7 +255,7 @@ struct Preset {
 const std::vector<Preset> &presets();
 /// The built-in layout with this id; nullptr when none.
 const Preset *preset(std::string_view id);
-/// The built-in layouts Console Layout Options offers, each named by the panel with the most room, in its order: Map Focus, Log Focus,
+/// The built-in layouts Layout Options offers, each named by the panel with the most room, in its order: Map Focus, Log Focus,
 /// Spots Focus and All-in-One.
 const std::vector<const Preset *> &offered();
 /// The built-in layout a console left in `id` opens in: the same when it is offered, else the offered one with the nearest panels
@@ -267,17 +267,17 @@ const Preset &standardPreset(int index);
 
 // MARK: - Views
 
-/// What ADIF Lint's one window shows: the Map; the Console, in the layout chosen; the Log; or Activation. In the switcher's order,
-/// which their shortcuts follow (Command-1 to Command-4).
-enum class View { Map, Console, Log, Activation };
+/// What ADIF Lint's one window shows: World Map, the Map; Operating, in the layout chosen; Logbook, the Log Table; or Activation.
+/// In the switcher's order, which their shortcuts follow (Command-1 to Command-4).
+enum class View { WorldMap, Operating, Logbook, Activation };
 /// The views, in that order.
-inline constexpr std::array<View, 4> kViews = {View::Map, View::Console, View::Log, View::Activation};
+inline constexpr std::array<View, 4> kViews = {View::WorldMap, View::Operating, View::Logbook, View::Activation};
 /// A view's id ("map", "console", "log", "activation"): its controls' identifiers end with it.
 const char *idOf(View v);
 /// A view's name: English, for tr().
 const char *nameOf(View v);
-/// What a view always shows: the Map view the Map, the Log view the Log Table, Activation its panels (the preset "activation");
-/// nullptr for the Console, whose layout is chosen and changed.
+/// What a view always shows: World Map the Map, Logbook the Log Table, Activation its panels (the preset "activation"); nullptr
+/// for Operating, whose layout is chosen and changed.
 const Arrangement *fixedIn(View v);
 /// The panel a view is for, which has the keyboard as it is chosen: the Map, the Log Table, New QSO in the other two.
 const char *mainPanel(View v);

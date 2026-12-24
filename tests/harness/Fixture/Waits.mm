@@ -26,7 +26,7 @@ bool queuedAfter(double seconds, double limit) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ ran = true; });
     return waitUntil(^bool { return ran; }, limit);
 }
-// The panels and tools that follow the active document (the Log Table, the log tools, Activations & Spots) do so 0.25 s after the
+// The panels and tools that follow the active document (the Log Table, the log tools, Spots) do so 0.25 s after the
 // plugin has checked it again and said so (ADIFDocumentChanged; ADIFLint.mm's followDocumentSoon). For each such notice the harness
 // queues a marker 0.3 s on, which runs after their follow-up: documentFollowed(since) waits until they have followed a check made after
 // `since` (gDocChecks before the change).
@@ -43,7 +43,7 @@ bool documentFollowed(int since, double limit) {
     return waitUntil([&] { return gDocFollowed > since; }, limit);
 }
 
-// Captured so that a check fires a panel's own timer (Activations & Spots' minute) rather than wait for it. The scheduled ones
+// Captured so that a check fires a panel's own timer (Spots' minute) rather than wait for it. The scheduled ones
 // (ui::every's in the default mode, Foundation/Timers.mm) are kept apart.
 NSMutableArray<NSTimer *> *gTimersMade, *gScheduledMade;
 @interface NSTimer (HarnessCapture)

@@ -332,7 +332,7 @@ void stylesLeavePanels() {
             if (w.visible && w.identifier.length)
                 said += std::string(w.identifier.UTF8String) + " " + NSStringFromRect(w.frame).UTF8String +
                         (consoleOf(w) ? " (in the console)" : "") + "; ";
-        for (NSString *title : @[ @"Log Table", @"Activations & Spots", @"QSO Details", @"Static Map" ])
+        for (NSString *title : @[ @"Log Table", @"Spots", @"QSO Details", @"Static Map" ])
             if (NSWindow *w = windowTitled(title); w && panelShown(w))
                 said += std::string(title.UTF8String) + (consoleOf(w) ? " in the console; " : "; ");
         return said + iniValue("consoleLayoutPreset") + " " + iniValue("consoleLayout") + " " + iniValue("consoleLayoutsAdjusted");
@@ -413,13 +413,13 @@ void stylesLeavePanels() {
               now.UTF8String, was.UTF8String);
     }
     chooseConsoleLayout(@"Spots Focus");
-    NSWindow *spotsW = windowTitled(@"Activations & Spots"), *bulkLike = nil;
+    NSWindow *spotsW = windowTitled(@"Spots"), *bulkLike = nil;
     for (NSWindow *w in NSApp.windows)
         if ([w isKindOfClass:NSPanel.class] && [w respondsToSelector:NSSelectorFromString(@"panelId")] && ![w valueForKey:@"panelId"])
             bulkLike = w;
     CHECK(spotsW && ![spotsW isKindOfClass:NSPanel.class] && (spotsW.styleMask & NSWindowStyleMaskMiniaturizable) &&
               (!bulkLike || ((NSPanel *)bulkLike).floatingPanel),
-          "Activations & Spots: a normal window (its filters are typed in); the task windows stay floating panels");
+          "Spots: a normal window (its filters are typed in); the task windows stay floating panels");
 
     bool beside = openInNewWindow(mapw) && console.visible && mapw.visible && !consoleOf(mapw);
     moved = everyChange();
@@ -762,7 +762,7 @@ void toolbarPanels() {
           "the Map's row in a frame: its More a chevron in a circle (%s), the frame's own menu ⋯ (%s)", symbolOf(rowMore).c_str(),
           symbolOf(frameMore).c_str());
     std::string consoleSheet = console ? exportSheet(console) : "no console";
-    CHECK(consoleSheet.empty(), "Export PNG... from the Map in a console frame: its save panel a sheet on the Operating Console, gone "
+    CHECK(consoleSheet.empty(), "Export PNG... from the Map in a console frame: its save panel a sheet on the Operating view, gone "
           "when cancelled (%s)", consoleSheet.empty() ? "so" : consoleSheet.c_str());
 
     // Map Display's Reset to Defaults, the Map still in its frame: the row has the bell again at once; the console closed and the Map

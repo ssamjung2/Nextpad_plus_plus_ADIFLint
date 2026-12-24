@@ -21,7 +21,7 @@ BOOL ADIFNightMode(void);
 void ADIFSetNightMode(BOOL on);
 
 /// Tracks an ADIF Lint window: red now if Night Mode is on, and whenever it changes. Held weakly; a window that goes away is
-/// forgotten. Called through theme::host; a panel in the Operating Console takes the console's tint (one filter for all its
+/// forgotten. Called through theme::host; a panel in the one window takes the console's tint (one filter for all its
 /// frames), not one of its own: its window then has no content.
 void ADIFNightTrack(NSWindow *window);
 /// Tracks an ADIF Lint popover as ADIFNightTrack tracks a window (through theme::hostPopover); one tracked already is tinted
