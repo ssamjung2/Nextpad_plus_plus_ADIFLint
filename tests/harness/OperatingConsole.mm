@@ -317,7 +317,15 @@ void layouts() {
         // bar's, to which the toolbar adds nothing) under its title bar with the toolbar; the toolbar's height is what that bar has over
         // a title bar alone (measured, not assumed: it differs between macOS versions).
         // The panel buttons go into the toolbar's overflow menu first, the layout menu last (HIG Toolbars: define which items move
-        // there): at each layout's least size the layout menu in view (and the buttons, which these layouts' widths leave room for).
+        // there): at each layout's least size the layout menu in view, and the panel buttons whole in view or listed in the overflow
+        // menu as the Panels menu lists them (Show or Hide each), never AppKit's collapsed pop-up, blank for buttons that can each be on.
+        auto panelsListed = [](NSToolbarItemGroup *buttons) {
+            std::string expected = std::string(buttons.menuFormRepresentation.title.UTF8String ?: "?") + " >";
+            for (NSUInteger k = 0; k < buttons.subitems.count; ++k)
+                expected += std::string(k ? " | " : " ") + ([buttons isSelectedAtIndex:(NSInteger)k] ? "Hide " : "Show ") +
+                            (buttons.subitems[k].label.UTF8String ?: "");
+            return expected;
+        };
         std::string overflowed, overflowBad, overflowSaid;
         std::string lessThan;
         CGFloat barHeight = 0, titleBar = NSHeight([NSWindow frameRectForContentRect:NSMakeRect(0, 0, 100, 100) styleMask:host.styleMask]) - 100;
@@ -340,7 +348,13 @@ void layouts() {
                 NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
                 NSArray *inView = host.toolbar.visibleItems ?: @[];
                 if (![inView containsObject:layoutShown]) overflowBad += " " + std::to_string((long)i) + ": the layout menu not in view;";
-                if (buttons && ![inView containsObject:buttons]) overflowed += " " + std::to_string((long)i);
+                if (!buttons || buttons.controlRepresentation != NSToolbarItemGroupControlRepresentationExpanded)
+                    overflowBad += " " + std::to_string((long)i) + ": the panel buttons can collapse into a pop-up;";
+                else if (![inView containsObject:buttons]) {
+                    std::vector<std::string> said = toolbarOverflow(host);
+                    if (std::find(said.begin(), said.end(), panelsListed(buttons)) == said.end())
+                        overflowed += " " + std::to_string((long)i);
+                }
             }
             std::string o;
             bool mapLooked = false;
@@ -363,10 +377,7 @@ void layouts() {
             pump(0.5);
             NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(host, @"console.toolbar.panels");
             NSArray *inView = host.toolbar.visibleItems ?: @[];
-            std::string expected = std::string(buttons.menuFormRepresentation.title.UTF8String ?: "?") + " >";
-            for (NSUInteger k = 0; k < buttons.subitems.count; ++k)
-                expected += std::string(k ? " | " : " ") + ([buttons isSelectedAtIndex:(NSInteger)k] ? "Hide " : "Show ") +
-                            (buttons.subitems[k].label.UTF8String ?: "");
+            std::string expected = panelsListed(buttons);
             std::vector<std::string> said = toolbarOverflow(host);
             for (const std::string &line : said) overflowSaid += " [" + line + "]";
             NSToolbarItem *layoutShown = toolbarItem(host, @"console.toolbar.layout");
@@ -379,10 +390,11 @@ void layouts() {
             pump(0.3);
         }
         CHECK(count && overflowBad.empty() && overflowed.empty(),
-              "the console's toolbar: at each layout's least size its layout menu and panel buttons in view (%ld layouts); at 480 points "
-              "wide, the view switcher in view, the layout menu and the panel buttons listed in the overflow menu (%s;%s%s)",
+              "the console's toolbar: at each layout's least size its layout menu in view and its panel buttons in view or listed in the "
+              "overflow menu, never a pop-up (%ld layouts); at 480 points wide, the view switcher in view, the layout menu and the panel "
+              "buttons listed in the overflow menu (%s;%s%s)",
               (long)count, overflowSaid.c_str(), overflowBad.c_str(),
-              overflowed.empty() ? "" : (" overflowed at the least size of" + overflowed).c_str());
+              overflowed.empty() ? "" : (" in neither at the least size of" + overflowed).c_str());
         // And the room it keeps is whole: each layout chosen with the window at its least size (the console sizes its frames as it
         // builds them), every frame at least its panels' least size. (A window made smaller with a layout in it shares the change among
         // each split's frames in proportion: the frames are sized to their least only as the console builds them.)

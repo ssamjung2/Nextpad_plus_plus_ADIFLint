@@ -319,6 +319,36 @@ void activation() {
     CHECK([identifiers(t) isEqualToArray:want] && unnamed.empty(),
           "the Activation view's toolbar: %s; each item and button named, each button explained (not:%s)",
           str([identifiers(t) componentsJoinedByString:@" "]).c_str(), unnamed.empty() ? " none" : unnamed.c_str());
+    {  // The panel buttons and Offline and Night as buttons or not at all: short of room they go into the » menu whole, never AppKit's
+       // collapsed pop-up, a blank capsule for buttons that can each be on (as the trail's pictures show it, 900 points wide).
+        NSToolbarItemGroup *panels = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
+        NSToolbarItemGroup *switches = (NSToolbarItemGroup *)toolbarItem(window(), @"activation.toolbar.switches");
+        CHECK(panels.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded &&
+                  switches.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded,
+              "Activation's panel buttons and Offline and Night never collapse into a pop-up (%ld, %ld)",
+              (long)panels.controlRepresentation, (long)switches.controlRepresentation);
+    }
+    {  // New QSO's spare height, however tall its frame, goes to the message under the notes: Look up just under the time's box,
+       // Spot when logging's boxes one under the other.
+        NSView *qsoView = panelView(qsoWindow());
+        NSButton *now = findButton(qsoView, @"Use the current UTC date and time when logging");
+        NSPopUpButton *lookUp = findPopupWith(qsoView, @"Country data");
+        const CGFloat under = now && lookUp ? NSMinY([now convertRect:now.bounds toView:nil]) -
+                                                  NSMaxY([lookUp convertRect:lookUp.bounds toView:nil])
+                                            : -1;
+        std::vector<NSRect> boxes;
+        for (NSString *ident in @[ @"cluster", @"pota", @"clubsota", @"hrdlog", @"openhamclock" ]) {
+            NSView *v = viewWithIdentifier(window().contentView, [@"qso.spot." stringByAppendingString:ident]);
+            if (v && !v.isHiddenOrHasHiddenAncestor && NSHeight(v.frame) > 0) boxes.push_back([v convertRect:v.bounds toView:nil]);
+        }
+        std::sort(boxes.begin(), boxes.end(), [](NSRect a, NSRect b) { return NSMaxY(a) > NSMaxY(b); });
+        CGFloat gap = 0;
+        for (size_t i = 1; i < boxes.size(); ++i) gap = std::max(gap, NSMinY(boxes[i - 1]) - NSMaxY(boxes[i]));
+        CHECK(under >= 0 && under <= 16 && boxes.size() >= 2 && gap <= 12,
+              "Activation's New QSO: Look up just under the time's box (%.0f points), Spot when logging's %zu boxes one under the other "
+              "(%.0f points apart at most)",
+              under, boxes.size(), gap);
+    }
 
     // The mode: New QSO's, as its group shows it; Phone SSB and Data FT8 with no QSO of theirs in the log, CW again.
     NSWindow *qso = qsoWindow();

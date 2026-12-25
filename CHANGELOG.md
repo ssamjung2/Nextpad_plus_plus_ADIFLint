@@ -147,6 +147,10 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **New QSO's Spot when logging boxes stay together**, just above the buttons, however tall its frame: its spare height goes to
+  the message under the notes, not to a gap between the boxes or above Look up.
+- **A narrow toolbar puts the panel buttons in the » menu**, whole, in the Operating and Activation views, in place of a blank
+  pop-up; Offline and Night the same.
 - Operating Aids: the open step's name was cut short in a narrow panel at the Large text size, in German and Spanish; it now goes on to a second line.
 - **Operating Aids' new suggestions are new.** At a pause the same ones could come back. Now those you have seen go to the back, and the others come first. When nothing was left to suggest because you had dismissed the rest, the panel said nothing: it now says so, with **Bring Back**.
 - **Operating Aids follow a call once you have finished typing it**, when the lookup answers or you leave CALL (with Look up Off, when you pause typing), not at each key, so the suggestions don't change while you type.

@@ -244,6 +244,9 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     }
     group.subitems = buttons;
     group.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    // Buttons or nothing: short of room the group goes into the » menu whole, never AppKit's collapsed pop-up, which for buttons
+    // that can each be on shows a blank capsule.
+    group.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;
     group.visibilityPriority = NSToolbarItemVisibilityPriorityLow;
     NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
     form.identifier = kPanels;
@@ -339,6 +342,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     }
     _switches.subitems = items;
     _switches.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    _switches.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // as the panel buttons: never a blank capsule
     [self retitle];
     [self followSwitches];
     return _switches;

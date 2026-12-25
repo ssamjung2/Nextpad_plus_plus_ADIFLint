@@ -232,13 +232,15 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     const CGFloat m = theme::kMargin;
     _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
     _logAfterStatus = [buttons.topAnchor constraintEqualToAnchor:_spotStatus.bottomAnchor constant:8];
-    // The lookup's line no taller than its row (with none, nothing): the window's spare height goes
-    // to the message under the notes, not to an empty grid.
-    for (NSView *v in @[ _facts ]) {
+    // The window's spare height goes to the message under the notes, and nowhere else: the lookup's line no taller than its row
+    // (with none, nothing), Look up's row and Spot when logging no taller than their controls (not a gap above Look up, or between
+    // the boxes), the message the loosest.
+    for (NSView *v in @[ _facts, _lookupRow, _spotGrid ]) {
         NSLayoutConstraint *tight = [v.heightAnchor constraintEqualToConstant:0];
         tight.priority = NSLayoutPriorityDefaultLow + 1;
         tight.active = YES;
     }
+    [_summary setContentHuggingPriority:NSLayoutPriorityDefaultLow - 1 forOrientation:NSLayoutConstraintOrientationVertical];
     _scrollHeight = [_scroll.heightAnchor constraintEqualToConstant:300];
     _scrollHeight.priority = NSLayoutPriorityDefaultHigh - 1;
     [NSLayoutConstraint activateConstraints:@[
