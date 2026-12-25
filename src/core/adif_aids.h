@@ -1,17 +1,16 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' logic: optional suggestions for the QSO in hand, from a curated, deterministic library (the traditional
-// exchange in Social and Portable, and good practice in every style, each from a source it names), chosen from what is known
-// locally: the fields filled, the notes of this QSO and of earlier ones with the call, the prompts dismissed and the topics turned
-// off. Nothing is fetched and nothing is learned. A suggestion is never a fact or a requirement: each can be skipped or dismissed,
-// and its Note is only a few words put in NOTES to finish. Age and career are off until turned on. Portable's cues are facts
-// about the station, kept apart from the suggestions; and the panel's blocks, planned for its height.
+// Operating Aids' logic (Elmer): optional suggestions for the QSO in hand, for what you are doing (the activity: Everyday, Hunting
+// or Activating), from a curated, deterministic library (the traditional exchange in Everyday and Activating, and good practice in
+// every activity, each from a source it names), chosen from what is known locally: the fields filled, the notes of this QSO and of
+// earlier ones with the call, the prompts dismissed and the topics turned off. Nothing is fetched and nothing is learned. A
+// suggestion is never a fact or a requirement: each can be skipped or dismissed, and its Note is only a few words put in NOTES to
+// finish. Age and career are off until turned on. Activating's cues are facts about the station, kept apart from the suggestions;
+// and the panel's blocks, planned for its height.
 //
 // See:       docs/OPERATING_STYLES_PLAN.md, "Human guidance and operating aids".
 #pragma once
-
-#include "adif_styles.h"
 
 #include <set>
 #include <string>
@@ -19,6 +18,19 @@
 #include <vector>
 
 namespace adif::aids {
+
+/// What you are doing, which Elmer follows: Activating while an activation runs, or a contest; Hunting when the contact in hand comes
+/// from the hunt (a spot used, or a station on the air); Everyday otherwise.
+enum class Activity { Everyday, Hunting, Activating };
+/// How many activities there are.
+constexpr int kActivityCount = 3;
+/// An activity's id: "everyday", "hunting", "activating" (in the view's identifiers).
+std::string_view activityId(Activity a);
+/// An activity's name in English, for tr(): "Everyday", "Hunting", "Activating".
+const char *activityTitle(Activity a);
+/// The name an activity's settings carry after their key (aidsLevelSocial...), an earlier name for it: Social for Everyday,
+/// Chasing for Hunting, Portable for Activating (stored keys: never renamed).
+const char *activityKey(Activity a);
 
 /// A suggestion's topic, which can be turned off as a whole.
 enum class Category { NameQth, Report, Station, Conditions, Weather, Start, Interests, Clubs, Local, Qsl, Career, Age, Closing, Practice };
@@ -32,7 +44,7 @@ const char *categoryTitle(Category c);
 /// Whether a category is on until turned off: every topic but age and career.
 bool onAtFirst(Category c);
 
-/// How many suggestions show at once, the same in every style and as the menu says it: Off none (the rest of the aids still
+/// How many suggestions show at once, the same in every activity and as the menu says it: Off none (the rest of the aids still
 /// show), Minimal 1, Standard 2, More 3.
 enum class Level { Off, Minimal, Standard, More };
 /// A level from its id: "off", "minimal", "standard", "more"; anything else Standard.
@@ -50,16 +62,20 @@ Timing parseTiming(std::string_view s);
 /// A timing's id, as parseTiming reads it.
 std::string_view timingId(Timing t);
 
-/// The operating styles as bits, for Prompt::styles and scripts::Script::styles: Social, Portable, Chasing, Contest.
-constexpr unsigned kSocial = 1, kPortable = 2, kChasing = 4, kContest = 8;
-/// An operating style's bit (kSocial...).
-unsigned styleBit(styles::OperatingStyle s);
+/// What a prompt or a script is for, as bits (Prompt::activities, scripts::Script::activities): Everyday, an activation, Hunting, and
+/// a contest. An activation's and a contest's are both Activating: the one for the activity that runs.
+constexpr unsigned kEveryday = 1, kActivation = 2, kHunting = 4, kContest = 8;
+/// Activating's bits, as the script editor's tick says it: an activation's and a contest's.
+constexpr unsigned kActivating = kActivation | kContest;
+/// The bit of the prompts and scripts for now: Everyday's, Hunting's, or Activating's, a contest's while one runs (`contest`), else
+/// an activation's.
+unsigned activityBit(Activity a, bool contest);
 
 /// One suggestion of the library.
 struct Prompt {
     const char *id;     ///< stable, for Dismiss (kept in ADIFLint.ini: never renamed)
     Category category;  ///< its topic
-    unsigned styles;    ///< the styles it is for: kSocial, kPortable, kChasing, kContest
+    unsigned activities;  ///< what it is for: kEveryday, kActivation, kHunting, kContest
     const char *text;   ///< English, for tr(): a suggestion, never a requirement
     const char *note;   ///< English, for tr(): the words Note puts in NOTES to finish ("Antenna: "); "" none
     bool before = false;     ///< before a contact (no call yet), not during one
@@ -71,8 +87,9 @@ const std::vector<Prompt> &library();
 
 /// What is known of the QSO in hand and of the operator's choices, from which the suggestions are chosen.
 struct Context {
-    styles::OperatingStyle style = styles::OperatingStyle::Social;  ///< the operating style
-    std::string call;                                               ///< the call; empty before a contact
+    Activity activity = Activity::Everyday;  ///< what you are doing
+    bool contest = false;                    ///< a contest runs: Activating's help is the contest's
+    std::string call;                        ///< the call; empty before a contact
     bool name = false, qth = false, report = false;  ///< NAME, QTH and both reports filled
     std::string notes;                               ///< this QSO's NOTES and COMMENT
     std::string earlierNotes;                        ///< the notes of earlier QSOs with the call
@@ -92,8 +109,8 @@ struct Suggestion {
 /// The suggestions for now, the first ones eligible in `order` (the library's prompts as they come up next, by library index;
 /// empty: the library's order, a QSO's): without a call, only those for before a contact (listening first); with one, name and
 /// QTH while either is empty, the report while one is, no topic the notes (this QSO's or earlier ones') already mention; only
-/// those for the style, and for the mode when it is known. Neither dismissed prompts nor topics turned off; as many as the level
-/// shows.
+/// those for the activity (activityBit), and for the mode when it is known. Neither dismissed prompts nor topics turned off; as many
+/// as the level shows.
 std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order = {});
 
 /// Whether there is nothing to suggest because of what you dismissed: bringing it back would bring a suggestion. (The others may be
@@ -116,7 +133,7 @@ public:
     Suggester();
     /// The suggestions for `c` (its call settled, or none) at `moment`. `seen`: the operator sees them now (not in a closed panel,
     /// say). They move on when `timing` says so, seen now or not: at Pauses, when the contact changes and when a QSO is logged; at
-    /// AfterQso, when one is logged; at Manual, never. Seen, they are chosen again without moving on when the contact or the style
+    /// AfterQso, when one is logged; at Manual, never. Seen, they are chosen again without moving on when the contact or the activity
     /// changes, or, at Pauses, the call settles again (its topics may be covered now); else they stay as they were, to be read.
     /// Unseen, they are chosen again each time, so they are always this contact's.
     /// A call typed further is the same contact (W1A, where a pause in the typing caught it, then W1AW).
@@ -134,7 +151,7 @@ private:
     std::vector<size_t> seen_;       // library indexes: seen since they last moved on, the first seen first
     std::string contact_;            // the settled call of the contact in hand, "" none
     bool stale_ = true;
-    styles::OperatingStyle style_ = styles::OperatingStyle::Social;
+    unsigned for_ = kEveryday;       // the activity's bit they were chosen for
 };
 
 /// Whether two settled calls are one contact: the same, or one typed further than the other (W1A, where a pause in the typing caught
@@ -144,8 +161,8 @@ bool sameContact(std::string_view a, std::string_view b);
 /// Whether `notes` already mention the category (its words, in English, or the prompt's Note words). Case is ignored.
 bool mentioned(Category c, std::string_view notes, std::string_view noteWords = {});
 
-/// Portable: the station's state, from which portableCues makes its cues.
-struct PortableState {
+/// Activating: the station's state, from which activatingCues makes its cues.
+struct ActivatingState {
     /// An activation's progress at one reference.
     struct Count {
         std::string text;             ///< "US-1234 today: 7 of 10"
@@ -159,9 +176,9 @@ struct PortableState {
     bool offline = false;              ///< Offline Mode on
     std::vector<std::string> services;  ///< the upload services this log uses
     size_t waiting = 0;                 ///< QSOs not yet uploaded to them
-    bool spots = false;                 ///< the Map's spots on (Portable fetches them less often)
+    bool spots = false;                 ///< the Map's spots on, fetched less often (a slow connection, Settings → General)
 };
-/// One of Portable's cues: a fact about the station.
+/// One of Activating's cues: a fact about the station.
 struct Cue {
     /// What the cue is about.
     enum Kind { Activation, Ready, Duplicate, Saved, Sync, Offline, Spots } kind;
@@ -169,13 +186,13 @@ struct Cue {
     int severity = 0;  ///< 0 fine, 1 note, 2 warning
     size_t count = 0, needed = 0;  ///< an activation's QSOs made and needed
 };
-/// Portable's cues, in the order they matter in the field: the activation, ready to log, the duplicate check (both with a call
+/// Activating's cues, in the order they matter in the field: the activation, ready to log, the duplicate check (both with a call
 /// entered), saved, synced, Offline Mode and the spots.
-std::vector<Cue> portableCues(const PortableState &s);
+std::vector<Cue> activatingCues(const ActivatingState &s);
 
 // MARK: - The panel's blocks
 
-/// The panel is five blocks in a fixed order: the style's facts as a verdict or a count; the scripts, as steps; your QSOs with the
+/// The panel is five blocks in a fixed order: the activity's facts as a verdict or a count; the scripts, as steps; your QSOs with the
 /// call; the suggestions; the band plan and the Q-codes.
 enum class Block { Now, SendNext, Before, YouMight, Reference };
 /// The number of blocks.
@@ -194,11 +211,11 @@ Height heightOf(double points);
 
 /// What there is to show.
 struct Known {
-    styles::OperatingStyle style = styles::OperatingStyle::Social;  ///< the operating style
-    Height height = Height::Middle;                                 ///< the panel's visible area
+    Activity activity = Activity::Everyday;  ///< what you are doing
+    Height height = Height::Middle;          ///< the panel's visible area
     bool contact = false;    ///< a call in New QSO
-    size_t facts = 0;        ///< the style's facts
-    size_t steps = 0;        ///< the scripts for the style, the mode and the moment
+    size_t facts = 0;        ///< the activity's facts
+    size_t steps = 0;        ///< the scripts for the activity, the mode and the moment
     bool noScripts = false;  ///< why there are none, to be said (no mode yet, or a mode whose program makes its own messages)
     size_t history = 0;      ///< the most QSOs Before lists, as the menu says; 0: no Before
     size_t earlier = 0;      ///< your QSOs with the call
@@ -224,18 +241,18 @@ struct Plan {
     /// Block `b` as placed, or null when it doesn't show.
     const Placed *find(Block b) const;
 };
-/// Which blocks show, in what order and at what size: a pure function of the style, the height and what is known.
-///   Now        one line; from 120 points every fact, the first as a banner or a count. Nothing in Social, where Before leads.
+/// Which blocks show, in what order and at what size: a pure function of the activity, the height and what is known.
+///   Now        one line; from 120 points every fact, the first as a banner or a count. Nothing in Everyday, where Before leads.
 ///   Send next  the next step, one line; from 120 the next open and one more; over 320 every step.
-///   Before     from 120 (in Social always) one line; over 320 the newest QSOs under it too, three, or the last one or ten when the
+///   Before     from 120 (in Everyday always) one line; over 320 the newest QSOs under it too, three, or the last one or ten when the
 ///              menu says so.
 ///   You might  over 320 alone; under it `waiting` has their count.
 ///   Reference  from 120 with no contact in hand; over 320 when asked for too.
 Plan plan(const Known &k);
 
 /// The order Now's facts are said in, by their severities: what is wrong first, so it leads; the rest as they came, the most useful
-/// first (the end of a short panel's one line may be cut). In Chasing what to note comes next: the form isn't where the spot says.
+/// first (the end of a short panel's one line may be cut). In Hunting what to note comes next: the form isn't where the spot says.
 /// Elsewhere a note can stand for hours (QSOs waiting to upload), and would hide the count.
-std::vector<size_t> factOrder(styles::OperatingStyle style, const std::vector<int> &severities);
+std::vector<size_t> factOrder(Activity activity, const std::vector<int> &severities);
 
 }  // namespace adif::aids

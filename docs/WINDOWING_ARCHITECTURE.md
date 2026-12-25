@@ -16,11 +16,11 @@ end of that review (checked 2026-12-19). Left for after the spike: Phase I, deci
 
 ADIF Lint is a set of purpose-built panels (QSO, Log Table, Interactive Map, Spots,
 Static Map, QSO Details, “Elmer” Operating Aids, Clocks, Sync Activity and more to come) that people arrange
-to suit how they operate. Operating styles and layouts should be nothing more than **which panels
+to suit how they operate. Views and layouts should be nothing more than **which panels
 show, where, and how they are set up**.
 
 This document defines one model for that: the kinds of surface, a panel registry, a saved
-arrangement, commands whose state every control reads from one place, styles as profiles over
+arrangement, commands whose state every control reads from one place, views and profiles over
 arrangements, and theming that every panel gets from its host. It also defines how the model is laid
 out in code (section 10), so that someone who knows the interface can find, read and change the code
 that makes it: each kind of surface is one type, made one way, kept in one place, under the name the
@@ -115,7 +115,7 @@ existed, but each grew separately:
 | Layout | 13 presets: nine legacy and four operating-style layouts, as C++ tables (`adif_layout.cpp`); arrangement JSON, version 1; split shares; frames fitted to their least sizes on each rebuild (`fitFrames`), the frame scrolling when the window can't grow | Presets refer to panels by position; an unknown version reads as nothing (G13, G14); no layout change can be undone (G23) |
 | Show/hide | Panels menu (`menuNeedsUpdate:`), the Map's panel and pane buttons, the frame's ⋯ menu, header popup and tabs, Focus Map | Several routes; the harness checks only the Panels menu's titles (G16) |
 | State sync | 19 `ADIF…Notification` names; `ADIFPanelShownNotification` coalesced onto the main queue (`ToolWindow.mm:106-113`); 64 block observers (ADIFLint.mm 14, SettingsPanel.mm 12, Map.mm 8, LogTools.mm 8, 14 other files 1 to 3 each), 49 of them run on the posting thread (`queue:nil`) and 15 on the main queue; one removal | Safe only while every post is on the main thread, which nothing enforces; observers are added as features arrive (G3, G17) |
-| Styles | Map settings (`adif_styles`); Start Logging, Start Activation and Start Contest are profiles (`openProfile`); styles arrange the panels (`styleChosen`, Arrange Panels) | Done (Phase D) |
+| Styles | Map settings (`adif_styles`); Start Logging, Start Activation and Start Contest are profiles (`openProfile`); styles arrange the panels (`styleChosen`, Arrange Panels) | Done (Phase D); the styles removed 2026-12-24 (section 5) |
 | Theming | `theme::host` and `hostPopover` for ADIF Lint's windows and popovers; Nextpad++'s windows found by a 1-second sweep and a become-key observer (`Night.mm:69-93`), their own appearance restored after. The tint is a `CIColorMatrix` in each window's `contentFilters`. The Map's own Night palette is a CPU loop over every pixel on each draw (`MapView.mm:1103-1135`). `kADIFMargin` (18 uses) is an alias of `theme::kMargin` (2 uses); `theme::small`, `body` and `digits` are used 100 times | Two Night mechanisms, the Map's the costliest draw in the plugin; some surfaces bypass the tokens (G4, G5, G8) |
 | Toolbars | Custom `ADIFFlowView` clusters; no `NSToolbar` (0 uses); the Map's second toolbar builds six clusters; the Settings button sits in the Map's header (`Map.mm:7834`) | HIG: aim for three groups, and no settings buttons in toolbars (G7, G9) |
 | Tool windows | 23 `ADIFToolWindow`s (13 in LogTools.mm, each made once and kept). The same class is the Log Table's and Activations & Spots' window and table | A task window and two operating panels share one class (G26); the filter is slow on large logs (G6) |
@@ -222,7 +222,7 @@ Arrangement (version 1)
   say. A panel moves between stacks by dragging its tab (or its frame header). A stack of one shows no
   tab bar.
 - It lives in the core (`src/core/adif_layout`) as plain data with parse, write, validate and
-  migrate, so it is unit-tested without AppKit, like `adif_styles`.
+  migrate, so it is unit-tested without AppKit, like `adif_aids`.
 - The plugin restores it itself, from one setting. `NSWindowRestoration` may not suit a plugin the
   host loads after launch, and frame autosaves write into the host's own defaults (the researcher's
   inference, to test in Nextpad++). Only the console's own window has an autosave name, which keeps the screen it was
@@ -289,9 +289,13 @@ Every control is bound to it, not to the panels:
 - **Operating view's toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`; the Operating view's since the views): its layout menu is
   Layout Options' own menu, named for the layout in force; its panel buttons, at its trailing edge since 2026-12-24, call
   `toggle(id)` and are lit from the controller on its notification and as the toolbar validates, keeping no state of their own.
-  The operating styles (`console.toolbar.styles`) are the Activation view's toolbar's since 2026-12-24 (the Operating view's
-  from 2026-12-23): the console names no panel, so the shell gives it the Map's item (`console::setStylesItemHandler`,
-  `map::stylesItem`), and the Map's own toolbar has none. The Map keeps a
+- **Activation view's toolbar** (bv-13, 2026-12-24, the same file), the activator's: the mode (`activation.toolbar.mode`,
+  CW, Phone, Data), Spot Myself (`activation.toolbar.spotmyself`), Offline and Night (`activation.toolbar.switches`, the
+  settings' own switches) and its own panel buttons (an `NSToolbarItem` belongs to one toolbar: a group for each,
+  `_panelButtons` by toolbar). The console names no panel, so the shell gives it New QSO's calls
+  (`console::setActivationCalls`: `newqso::setModeGroup`, `canSetMode`, `spotMyself`, `spotMyselfBlocked`). Its frames
+  are changed as the Operating view's are and kept by its id in `consoleLayoutsAdjusted` (`layout::asChanged`);
+  Restore Default Layout gives its five back (`restoreActivation`). The Map keeps a
   set-up for the World Map view and one for the Operating view (`Panels/Map/Setups.mm`), following
   `ADIFViewChangedNotification`; in its own window (`console::apart`) it keeps the one in force.
 - **The one window**: Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the
@@ -313,31 +317,33 @@ One flow, in one direction: a command changes the controller's state; the contro
 and posts its notification; controls redraw from the state. No control reads another control, so none
 can go stale.
 
-### 5. Operating styles as profiles
+### 5. What you are doing: the activities
 
-A style is a **profile**: Map settings (`adif_styles`), Operating Aids settings, its colour, and
-optionally an **arrangement**:
+The operating styles (Social, Chasing, Contest, Portable) are gone (bv-13, 2026-12-24, the owner's design
+`hunt1/sheet.html`). Nothing is chosen: “Elmer” Operating Aids follow what is going on (`aidspanel::aidsActivity`,
+`Panels/Qso/Aids.mm`):
 
-```text
-Profile
-  map        the owned map* keys (as now)
-  aids       level, timing, topics
-  accent     its colour
-```
+- **Activating** while an activation runs (`station::activation`) or a contest (`runningcontest`); a contest's
+  help is Activating's then (`aids::activityBit`: `kContest` in place of `kActivation`).
+- **Hunting** while New QSO's call came from the hunt: a spot used (`gNewQso.spotCall`) or a station the Map has
+  spotted (`opportunities::spotInfoFor`).
+- **Everyday** otherwise.
 
-- **A style changes only the map** (decided 2026-12-20, after two hand trials), wherever the Map is: it opens,
-  closes and moves no panel. Styles arranged the console's panels from 2026-11-01, with a setting, Arrange
-  Panels, to turn it off; the styles' layouts repeated the console's own, and a click on a style could close the
-  Map or change its whole window. The console's layouts are chosen in the console alone.
-- Choosing a style applies its profile through the controller, as one change: Info shows it, Restore
-  Previous Style undoes it, Save keeps it, Reset restores it.
+Each activity keeps the aids' choices under the stored key its style had (`aids::activityKey`: Social, Chasing,
+Portable; Contest's go unread), and the scripts' stored ids stay (`social`, `chasing`, `portable`, `contest`), a
+user's script for Contest alone reading as Activating. The Map's set-ups (`Panels/Map/Setups.mm`) keep the keys a
+workflow or a set-up keeps (`settings::setupKeys`); `mapOperatingStyle` and `mapSetupStyle` are retired, kept in the
+file and unread. Portable's lighter network is Slow Network Connection's or Offline Mode's. The Activation view's
+toolbar is the activator's (section 4).
+
+- **A change of view or layout never sets up the Map**; the Map's set-up is the view's (decided 2026-12-20,
+  after two hand trials, for the styles: they arranged the console's panels from 2026-11-01, with a setting, Arrange
+  Panels, to turn it off, and a click on a style could close the Map or change its whole window).
 - An arrangement kept with a style's Save became one of your layouts, once: "Social (yours)" (`takeStyleLayouts`,
   `Windowing/Console.mm`; `consoleStyleLayoutsMoved`). `consoleStyleLayout<Style>` and `stylesArrangePanels` stay
   in the settings as they were, and no other code reads them.
 - **Start Logging**, **Start Activation** and **Start Contest** are a profile plus their own set-up
   (an activation's references; the contest's exchange), not code paths of their own.
-- A style never moves focus while you type, never starts a contest or an activation, and never changes
-  the log.
 
 ### 6. Theming
 
@@ -347,7 +353,7 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 |---|---|
 | Spacing | margin, gutter between groups, between rows; the console's frame padding |
 | Type | HIG's text styles at the sizes the system gives (`preferredFontForTextStyle:`, macOS 11): `largeTitle` 26, `title1` 22, `title2` 17, `title3` 15, `headline` 13 bold, `body` 13, `callout` 12, `small` (Subheadline) 11, `footnote` 10, `caption2` 10 medium, each in its style's weight unless the place asks for the emphasized one; `monospaced(style)`; monospaced digits (the clocks, frequencies) |
-| Semantic colours | accent (and each style's, `styleAccent`), status (`fine`, `warning`, `error`; a finding's by `severity`), `faint` and `fainter`; a reason's symbol and colour (`interestSymbol`, `markColour`); the Static Map's land, your station and the contact; the status displays' colours; one hex helper, `srgb` |
+| Semantic colours | accent (and each activity's, `activityAccent`), status (`fine`, `warning`, `error`; a finding's by `severity`), `faint` and `fainter`; a reason's symbol and colour (`interestSymbol`, `markColour`); the Static Map's land, your station and the contact; the status displays' colours; one hex helper, `srgb` |
 | Surfaces | panel, card, frame header; `separator`; an inset card's fill, edge and band (the edge stronger with Increase Contrast); a lifted card's shadow |
 | Accessibility | Reduce Motion, Increase Contrast, Reduce Transparency, read in one place (target; today three files read Reduce Motion and two Increase Contrast, each for themselves: `UI/Cards.mm` and four of the Map's); a state shown by colour has its own symbol too (`ui::stateSymbol`) and says itself in words to VoiceOver (J5) |
 
@@ -379,8 +385,7 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
 
 - The Map's toolbar keeps to **three groups** (HIG Toolbars: "In general, aim for a maximum of three"),
   since K2 (2026-12-10, `Panels/Map/MapToolbar.mm`): an `NSToolbar` unified with the Map's own window's title bar,
-  leading the sidebar's button and the workflows (their names alone, Q10), centred the operating styles and their
-  menu, trailing space weather, the watch list's bell, Find (`NSSearchToolbarItem`), the list's and the selected
+  leading the sidebar's button and the workflows (their names alone, Q10), trailing space weather, the watch list's bell, Find (`NSSearchToolbarItem`), the list's and the selected
   panel's buttons and More (Save View, Copy Map, Export PNG, Focus Map, Map Display, a Panels submenu, Help). Space
   weather and the bell are the last to go into the overflow (D11); the filter bar is under the toolbar; the log,
   its QSOs and QSL sync are in the status bar (D11); the window's title is "Interactive Map", the log its
@@ -476,6 +481,7 @@ autosave name) never change; the panel table maps each id to its name.
 | Task window | `ADIFToolWindow`; `NSPanel` made directly (Enrich, QSO Fields); `NSWindow` (TQSL) | `ADIFTaskWindow` |
 | Card | `ADIFAccordion` (level 0), `ADIFSettingsCard`, `ADIFChoiceCard`, `ADIFAccountCard`, `ADIFSourceCard`, `ADIFProfileCard` | `ADIFCard` and its kinds (G27) |
 | Wrapping row | `ADIFButtonRow` (`ToolWindow.h`), `ADIFWrapRow` (`Accordion.h`), `ADIFFlowView` (`Map.mm`) | `ADIFWrapRow` |
+| What you are doing (bv-13, 2026-12-24) | the operating styles: `OperatingStyle`, `styleBit`, `aidsStyle`, `styleAccent`; `adif_styles`, `Panels/Map/OperatingStyles.mm` | Elmer's activities: `aids::Activity`, `aids::activityBit`, `aidsActivity`, `theme::activityAccent`; the style names and file retired (`tools/check_layers.py`). The `aids…Social`, `…Chasing` and `…Portable` keys stay |
 
 Type names end in their kind: `…Panel` is an operating panel's content (a view controller); `…Page` a
 Settings page; `…Window` a window and what it holds (a task window, Settings); `…Card` a card; `…View`
@@ -492,8 +498,8 @@ Namespaces are the file's name in lower case, but for a few named for what they 
 (`org.nextpad.adiflint.…`), because shortcuts are stored under them.
 
 Where it stands (2026-11-23): H6 (2026-11-16) and H6b (2026-11-23) renamed the code by script, stored ids unchanged. The
-Map's look is `ADIFMapLook` (`applyLook`, `fillLook`, `savedLook`), apart from the operating styles, which keep
-"style"; `kStaticMap` and `kMapAppearance` name the ids `contactmap` and `mapstyle`; Enrich Log's window is
+Map's look is `ADIFMapLook` (`applyLook`, `fillLook`, `savedLook`), apart from the operating styles, which kept
+"style" until they went (2026-12-24); `kStaticMap` and `kMapAppearance` name the ids `contactmap` and `mapstyle`; Enrich Log's window is
 `ADIFEnrichLogWindow` and Operating Aids' document `ADIFAidsDocument`; every view identifier is lower case (none is
 stored); H6c (2026-11-23) named every panel by its id (`ADIFDockItem` retired). Operating Aids' view controller is
 `ADIFAidsPanel` since the Proof (elmer2, base73, 2026-12-15; it was a plain `NSViewController`). Since h8m3a (2026-12-06) the Map's floating controls' view is
@@ -734,7 +740,7 @@ rewriting it (H3 and H5, 2026-11-14).
   picture's layer sets and what marks each stale come from its table (`follows`, `draws`, `reads`); a hit's layer from
   the part that finds its kind (`HitPart::finds`, `mapview::layerOf`); and a legend row's picture is named
   (`LegendMark`), though still drawn in one switch.
-- **A setting**: one declaration in the settings registry; its default, Reset, search and the styles' key lists follow
+- **A setting**: one declaration in the settings registry; its default, Reset, search and the set-ups' key lists follow
   (H11, done 2026-11-22); its change is told by `ADIFSettingChangedNotification`.
 
 #### 10.7 Keeping it so
@@ -824,7 +830,7 @@ doesn't express); panes inside a panel may use `NSSplitViewItem` where it fits.
 - **Every command** (`PanelTable.commands`, since 2026-11-21): after each route that shows, hides,
   moves or arranges a panel (the Panels menu, the close buttons, the menu commands, the Map's pane buttons,
   More's Panels submenu and Focus Map, the frame's ⋯ menu, close button, header menu, tabs and drags, Layout
-  Options and saved layouts, Start Logging, Activation and Contest, an operating style,
+  Options and saved layouts, Start Logging, Activation and Contest, Offline and Night Mode,
   the console closed), one check that each panel says the same in every place that shows it (G16). A
   disagreement not yet fixed is listed exactly in `kKnown` at the top of the file (none today); the check
   fails when a listed one stops happening. Moving a panel into the console leaves no least sizes on its view (checked in

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Who uploads to LoTW, from ARRL's lotw-user-activity.csv (adif_qsl.h): shown in New QSO's lookup line, the Log Table's
-// LoTW column, the Spots panel and the Map's selected spot, and used by Chasing's ranking. In use whenever a copy is
+// LoTW column, the Spots panel and the Map's selected spot, and used by Hunting's ranking. In use whenever a copy is
 // downloaded (there is no switch), kept in the plugin config folder as ADIFLint-lotw-users.csv.
 //
 // Network: ARRL's list (lotw.arrl.org), through Lookup.h's ADIFDownloadLotwUsers (Foundation/Network.h's services session):

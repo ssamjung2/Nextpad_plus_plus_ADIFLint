@@ -39,6 +39,7 @@
 #include "adif_apps.h"
 #include "adif_contest.h"
 #include "adif_edit.h"
+#include "adif_enrich.h"
 #include "adif_layout.h"
 #include "adif_lint.h"
 #include "adif_profiles.h"
@@ -213,12 +214,8 @@ static QsoCheck checkQso(NppHandle h) {
 
 #pragma mark - The spot boxes
 
-// New QSO's spot boxes: what each can do for the QSO being entered (its fields, then the station's
-// and those carried from the last record), or why it can't.
-static void refreshSpotBoxes(const adif::FieldList &shown) {
-    if (!gNewQso.qso) return;
-    SIGNPOST_INTERVAL_FOR(signposts::settings(), "spotBoxes", nullptr);  // it asks the accounts' Keychain
-    gNewQso.qsoSpotFields = shown;
+// What spotting sees of the QSO being entered: its fields, then the station's and those carried from the last record.
+static adif::FieldList spotFields(const adif::FieldList &shown) {
     adif::FieldList fields = shown;
     for (const auto &f : station::stationFields()) fields.push_back(f);
     try {
@@ -229,7 +226,18 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
             for (auto &f : adif::hiddenStationFields(adifhost::text(h), adifhost::lint(h).model, names)) fields.push_back(std::move(f));
     } catch (...) {
     }
-    logspot::Ready r = logspot::ready(fields, runningcontest::setup().preset != adif::ContestPreset::None);
+    return fields;
+}
+
+static bool contestRuns() { return runningcontest::setup().preset != adif::ContestPreset::None; }
+
+// New QSO's spot boxes: what each can do for the QSO being entered, or why it can't.
+static void refreshSpotBoxes(const adif::FieldList &shown) {
+    if (!gNewQso.qso) return;
+    SIGNPOST_INTERVAL_FOR(signposts::settings(), "spotBoxes", nullptr);  // it asks the accounts' Keychain
+    gNewQso.qsoSpotFields = shown;
+    adif::FieldList fields = spotFields(shown);
+    logspot::Ready r = logspot::ready(fields, contestRuns());
     [gNewQso.qso setSpotReady:r.cluster clusterTip:ADIFString(r.clusterTip) pota:r.pota potaTip:ADIFString(r.potaTip)];
     [gNewQso.qso setSpotClubsotaShown:r.clubsotaShown ready:r.clubsota tip:ADIFString(r.clubsotaTip)];
     [gNewQso.qso setSpotHrdlogShown:r.hrdlogShown ready:r.hrdlog tip:ADIFString(r.hrdlogTip)];
@@ -370,7 +378,8 @@ static void logQso() {
         console::setStatus(done + "  ·  " + gNewQso.qsoTargetLine);
         [gNewQso.qso focusField:"CALL"];
         aidspanel::updateAids(true, true);
-        // Logged: the shell takes it on (Chasing: on to the next opportunity; the new QSO chosen on the Map and in the Log Table).
+        // Logged: the shell takes it on (a station spotted: on to the next opportunity; the new QSO chosen on the Map and in the Log
+        // Table).
         NSMutableArray<NSString *> *calls = [NSMutableArray array];
         for (const auto &f : c.fields)
             if (f.first == "CALL") [calls addObject:ADIFString(f.second)];
@@ -499,14 +508,12 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         gNewQso.qso.onLog = ^{ logQso(); };
-        // A style chosen or restored (one change, made by a style): the aids again, as at a pause.
-        ui::observe(ADIFSettingChangedNotification, nil, nil, ^(NSNotification *note) {
-            if ([note.userInfo[ADIFSettingMadeByKey] unsignedIntValue] & settings::kKeptByStyle) aidspanel::updateAids(true, false);
+        // The spots changed: whether the contact is one the Map has spotted (Hunting), and Hunting's facts, follow them.
+        ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {
+            if (!qsoValue("CALL").empty()) aidspanel::updateAids(false, false);
         });
-        ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {  // Chasing's aids follow the spots
-            if (aidspanel::aidsStyle() == adif::styles::OperatingStyle::Chasing) aidspanel::updateAids(false, false);
-        });
-        settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });  // Portable says so
+        // Offline Mode: Activating says so.
+        settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });
         // The call settled (its lookup answered, or a field left): the aids for it, at the moment the Map moves to the contact.
         ui::observe(ADIFCurrentQsoChangedNotification, nil, nil, ^(NSNotification *note) {
             if (currentqso::partOf(note) == currentqso::Part::Settled) aidspanel::updateAids(false, false);
@@ -697,6 +704,8 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
             submode |= f.first == "SUBMODE";
         }
         if (mode && !submode) [gNewQso.qso setValue:"" forField:"SUBMODE"];  // a CW spot must not keep an earlier USB
+        for (const auto &f : fields)
+            if (f.first == "CALL") gNewQso.spotCall = adif::lookupCall(f.second);
         scheduleQsoCheck();
         scheduleLookup();  // the spot's call and park: country, distance and the park's history
         settleQso();
@@ -704,6 +713,39 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
         [gNewQso.qso focusField:"RST_RCVD"];
     } catch (...) {
     }
+}
+
+bool canSetMode() {
+    return gNewQso.qso && [gNewQso.qso hasField:"MODE"] && !(radio::follow() && !radio::state().mode.empty());
+}
+
+// SSB's sideband isn't carried from an earlier QSO, which may have been on another band: SUBMODE is left empty.
+void setModeGroup(int group) {
+    if (!canSetMode() || group < 0 || group > 2) return;
+    std::pair<std::string, std::string> mode = {group == 0 ? "CW" : group == 1 ? "SSB" : "FT8", ""};
+    if (group > 0) try {
+            NppHandle h = adifhost::scintilla();
+            auto last = adif::lastModeIn(adifhost::text(h), adifhost::lint(h).model, group);
+            if (!last.first.empty()) mode = last;
+        } catch (...) {
+        }
+    if (mode.first == "SSB") mode.second.clear();
+    [gNewQso.qso setValue:mode.first forField:"MODE"];
+    if ([gNewQso.qso hasField:"SUBMODE"]) [gNewQso.qso setValue:mode.second forField:"SUBMODE"];
+    scheduleQsoCheck();
+}
+
+std::string spotMyselfBlocked() {
+    if (!gNewQso.qso) return tr("Spot yourself once New QSO is open.");
+    return logspot::spotMyselfBlocked(spotFields([gNewQso.qso values]), contestRuns());
+}
+
+void spotMyself() {
+    if (!spotMyselfBlocked().empty()) return;
+    logspot::spotMyself(spotFields([gNewQso.qso values]), contestRuns(), ^(const std::string &said) {
+        [gNewQso.qso setSpotStatus:ADIFString(said)];
+        console::setStatus(said);
+    });
 }
 
 #pragma mark - The calls for the shell

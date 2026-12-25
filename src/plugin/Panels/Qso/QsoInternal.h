@@ -44,6 +44,8 @@ struct NewQsoState {
     int64_t qsoToken = 0;
     /// The document the last QSO was logged in (adifhost::buffer()): the panels hold that QSO only while it is the active log.
     intptr_t loggedBuffer = 0;
+    /// The call a spot filled New QSO with (useSpot), as adif::lookupCall gives it: Elmer is Hunting while CALL is still it. "" none.
+    std::string spotCall;
 
     /// New QSO's call lookup (the country data, QRZ.com, HamQTH).
     struct {

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The one window's views (World Map, Operating, Logbook, Activation): the commands that open them, their keys; what each shows, by the
-// switcher, Command-1 to Command-4 and a layout chosen; the World Map view's toolbar; a half-typed QSO, the Operating view's layout and
-// Activation's frame sizes kept from view to view; a panel in a window of its own taken back, or left; what the Panels menu and Layout
-// Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
+// switcher, Command-1 to Command-4 and a layout chosen; the World Map view's toolbar and the Activation view's; a half-typed QSO, the
+// Operating view's layout and Activation's frames kept from view to view; a panel in a window of its own taken back, or left; what the
+// Panels menu and Layout Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
 //
 // Needs:    nothing of an earlier part. Leaves the window closed, the console's Map Focus layout as it comes, and the document as it was.
 
@@ -201,20 +201,14 @@ void mapToolbars() {
         NSView *filters = mapControl(@"map.toolbar");
         if (!unseen(true).empty()) wrong += "; World Map view:" + unseen(true);
         if (inSight(viewWithIdentifier(panelView(map), @"map.frame.bar"))) wrong += "; World Map view: the frame's row";
-        if (mapControl(@"map.operatingstyle")) wrong += "; World Map view: the operating styles";
         if (!inSight(filters) || NSIsEmptyRect(filters.visibleRect)) wrong += "; World Map view: no filter bar";
         choose(kConsole);
         std::string away = unseen(false);
         if (!away.empty()) wrong += "; Operating view:" + away;
-        if (consoleControl(@"map.operatingstyle") || mapControl(@"map.operatingstyle")) wrong += "; Operating view: the operating styles";
         if (window().toolbar != nil && toolbarOfMap()) wrong += "; Operating view: the Map's toolbar";
-        choose(kActivation);
-        NSView *styles = consoleControl(@"map.operatingstyle");
-        if (!styles || styles.window != window() || [styles isDescendantOf:panelView(map)])
-            wrong += "; Activation view: the operating styles not in its toolbar";
     }
     CHECK(wrong.empty(), "the Map's controls in the window's toolbar in World Map, its filters under it, and in its frame's row in the "
-                         "Operating view, the operating styles in the Activation view's toolbar only, twice (%s)",
+                         "Operating view, twice (%s)",
           wrong.empty() ? "each" : wrong.c_str());
 
     // The person's arrangement: one for the Map's own window, the World Map view and the frame's row, the view switcher never in it.
@@ -297,6 +291,131 @@ void mapToolbars() {
     choose(kMap);
     CHECK(apart && unseen(true).empty(), "the Map in its own window from World Map: its controls in its toolbar (%d); World Map "
                                          "again: in the window's (%s)", apart, unseen(true).empty() ? "each" : unseen(true).c_str());
+    [window() performClose:nil];
+    pump(0.3);
+}
+
+// The Activation view's toolbar, the activator's: the switcher, the mode, Spot Myself, Offline and Night, the panels' buttons at its
+// trailing edge, each named for VoiceOver; each following what it changes. Its frames changed by the panels' buttons, kept from view
+// to view, and its five again with Restore Default Layout.
+void activation() {
+    LogOpen log;
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(kActivation);
+    choose(layoutCommand(@"reset"));  // its five panels as they come, whatever a part before changed there
+    NSToolbar *t = window().toolbar;
+    NSArray<NSString *> *const want = @[ @"views.switcher", @"activation.toolbar.mode", @"activation.toolbar.spotmyself",
+                                         NSToolbarFlexibleSpaceItemIdentifier, @"activation.toolbar.switches", @"console.toolbar.panels" ];
+    std::string unnamed;
+    for (NSToolbarItem *item in t.items) {
+        if ([item.itemIdentifier hasPrefix:@"NSToolbar"]) continue;
+        if (!item.label.length) unnamed += " " + str(item.itemIdentifier);
+        if ([item isKindOfClass:NSToolbarItemGroup.class])
+            for (NSToolbarItem *button in ((NSToolbarItemGroup *)item).subitems)
+                if (!button.label.length || !button.toolTip.length) unnamed += " " + str(button.itemIdentifier);
+    }
+    CHECK([identifiers(t) isEqualToArray:want] && unnamed.empty(),
+          "the Activation view's toolbar: %s; each item and button named, each button explained (not:%s)",
+          str([identifiers(t) componentsJoinedByString:@" "]).c_str(), unnamed.empty() ? " none" : unnamed.c_str());
+
+    // The mode: New QSO's, as its group shows it; Phone SSB and Data FT8 with no QSO of theirs in the log, CW again.
+    NSWindow *qso = qsoWindow();
+    auto field = [&](NSString *name, NSString *value) {  // a New QSO field, as typed
+        NSTextField *f = qsoControl(qso, name);
+        f.stringValue = value;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+        pump(0.4);
+    };
+    NSToolbarItemGroup *modes = (NSToolbarItemGroup *)toolbarItem(window(), @"activation.toolbar.mode");
+    auto modeNow = [&] { return str(qsoControl(qso, @"MODE").stringValue); };
+    field(@"MODE", @"CW");
+    const NSInteger cw = modes.selectedIndex;
+    clickToolbarItem(window(), @"activation.toolbar.mode.phone");
+    waitUntil([&] { return modeNow() != "CW"; }, 2);
+    const std::string phone = modeNow();
+    const NSInteger phoneShown = modes.selectedIndex;
+    clickToolbarItem(window(), @"activation.toolbar.mode.data");
+    waitUntil([&] { return modeNow() != phone; }, 2);
+    const std::string data = modeNow();
+    field(@"MODE", @"RTTY");
+    const NSInteger rtty = modes.selectedIndex;
+    clickToolbarItem(window(), @"activation.toolbar.mode.cw");
+    waitUntil([&] { return modeNow() == "CW"; }, 2);
+    CHECK(cw == 0 && phone == "SSB" && phoneShown == 1 && data == "FT8" && rtty == 2 && modeNow() == "CW",
+          "the mode: CW shown for CW (%ld); Phone puts SSB in New QSO (%s, shown %ld), Data FT8 (%s); RTTY typed shows Data (%ld); CW "
+          "again (%s)",
+          (long)cw, phone.c_str(), (long)phoneShown, data.c_str(), (long)rtty, modeNow().c_str());
+
+    // Spot Myself: dimmed, saying why, until an activation runs and New QSO has a frequency; then pota.app opens; not in Offline Mode.
+    NSToolbarItem *spot = toolbarItem(window(), @"activation.toolbar.spotmyself");
+    auto spotNow = [&] {
+        [t validateVisibleItems];
+        return std::string(spot.enabled ? "on: " : "off: ") + str(spot.toolTip);
+    };
+    field(@"FREQ", @"");
+    const std::string idle = spotNow();
+    NSWindow *task = operatingaidspanel::startActivation();
+    choose(kActivation);
+    field(@"FREQ", @"");
+    const std::string noFreq = spotNow();
+    field(@"FREQ", @"14.062");
+    const std::string ready = spotNow();
+    NSString *urlLog = [tmp stringByAppendingPathComponent:@"activation-urls.txt"];
+    setenv("ADIFLINT_TEST_URL_LOG", urlLog.UTF8String, 1);
+    clickToolbarItem(window(), @"activation.toolbar.spotmyself");
+    pump(0.4);
+    unsetenv("ADIFLINT_TEST_URL_LOG");
+    NSString *opened = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    run("Offline Mode");
+    const std::string offline = spotNow();
+    run("Offline Mode");
+    operatingaidspanel::finishActivation(task);
+    choose(kActivation);
+    field(@"FREQ", @"");
+    CHECK(idle.rfind("off: Spot yourself during a POTA activation", 0) == 0 &&
+              noFreq == "off: Spot yourself once New QSO has your frequency (FREQ)." &&
+              ready.rfind("on: Spot yourself at your park", 0) == 0 &&
+              [opened hasPrefix:@"opened https://pota.app/"] && offline == "off: Not in Offline Mode.",
+          "Spot Myself: %s; in an activation, %s; with FREQ, %s; clicked, pota.app (%s); in Offline Mode, %s", idle.c_str(), noFreq.c_str(),
+          ready.c_str(), str([opened stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]).c_str(), offline.c_str());
+
+    // Offline and Night: each turns its setting over, lit while on; the menu's command turns it back, and the button follows.
+    NSToolbarItemGroup *switches = nil;
+    NSInteger offlineAt = -1, nightAt = -1;
+    toolbarItem(window(), @"activation.toolbar.offline", &switches, &offlineAt);
+    toolbarItem(window(), @"activation.toolbar.night", nullptr, &nightAt);
+    auto lit = [&](NSInteger at) { return switches && at >= 0 && [switches isSelectedAtIndex:at]; };
+    clickToolbarItem(window(), @"activation.toolbar.offline");
+    pump(0.3);
+    const bool offlineOn = iniValue("offline") == "1" && lit(offlineAt);
+    run("Offline Mode");
+    const bool offlineOff = iniValue("offline") != "1" && !lit(offlineAt);
+    clickToolbarItem(window(), @"activation.toolbar.night");
+    pump(0.3);
+    const bool nightOn = iniValue("nightMode") == "1" && lit(nightAt);
+    run("Night Mode");
+    const bool nightOff = iniValue("nightMode") != "1" && !lit(nightAt);
+    CHECK(offlineOn && offlineOff && nightOn && nightOff,
+          "Offline: on from its button, lit (%d), off from the menu, not lit (%d); Night the same (%d, %d)", offlineOn, offlineOff, nightOn,
+          nightOff);
+
+    // The frames: the Log Table's button closes its frame; kept so in another view and in the ini; Restore Default Layout's five.
+    const std::string five = panels();
+    clickToolbarItem(window(), @"console.toolbar.logtable");
+    pump(0.4);
+    const std::string closed = panels();
+    choose(kMap);
+    choose(kActivation);
+    const std::string kept = panels();
+    const bool written = iniValue("consoleLayoutsAdjusted").find("\"activation\"") != std::string::npos;
+    const bool restored = choose(layoutCommand(@"reset"));
+    CHECK(five == "newqso qsodetails contactmap logtable spots" && closed == "newqso qsodetails contactmap spots" && kept == closed &&
+              written && restored && panels() == five,
+          "Activation's frames: the Log Table's button closes its frame (%s), kept in another view (%s) and in the ini (%d); Restore "
+          "Default Layout, the five again (%s)",
+          closed.c_str(), kept.c_str(), written, panels().c_str());
     [window() performClose:nil];
     pump(0.3);
 }
@@ -408,6 +527,10 @@ void views() {
     run("Start Logging");
     pump(0.4);
     choose(layoutCommand(@"reset"));  // Map Focus as it comes, whatever a part before left of it
+    // Activation's five panels as they come: it keeps what was changed there (a part before closed the Log Table in it).
+    choose(kActivation);
+    choose(layoutCommand(@"reset"));
+    choose(kConsole);
 
     // What each view shows.
     const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
@@ -419,8 +542,8 @@ void views() {
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Logbook — views.adi | logtable | views.switcher | status bar | none | 2"},
-        {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher console.toolbar.styles | "
-                      "status bar | QSO, QSO Details, Static Map, Log Table, Spots | 3"},
+        {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
+                      "activation.toolbar.spotmyself activation.toolbar.switches console.toolbar.panels | status bar | menu | 3"},
         {kConsole, "Operating — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
     CHECK(window().visible && shows() == all[3].is, "Start Logging: the Operating view, in its Map Focus layout (%s)", shows().c_str());
     CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&
@@ -492,10 +615,11 @@ void views() {
     choose(kLog);
     NSWindow *log = windowTitled(@"Log Table"), *map = windowIdentified(@"map.window"), *spots = windowTitled(@"Spots");
     const bool rows = window().firstResponder == findTable(panelView(log)), logStays = !closes(log);
-    choose(kActivation);
-    CHECK(rows && logStays && !closes(qso) && !closes(log) && !closes(spots),
-          "the Logbook view: the keyboard in the table's rows (%d); there and in Activation no panel's Close button (%d; %d, %d, %d)", rows,
-          logStays, !closes(qso), !closes(log), !closes(spots));
+    choose(kActivation);  // its frames changed as the Operating view's are
+    CHECK(rows && logStays && closes(qso) && closes(log) && closes(spots),
+          "the Logbook view: the keyboard in the table's rows (%d), no Close button for its panel (%d); Activation's panels' Close buttons "
+          "(%d, %d, %d)",
+          rows, logStays, closes(qso), closes(log), closes(spots));
     choose(kConsole);
     CHECK(closes(qso) && closes(log), "the Operating view: New QSO's and the Log Table's Close buttons again (%d, %d)", closes(qso),
           closes(log));

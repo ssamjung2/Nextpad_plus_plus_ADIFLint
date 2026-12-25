@@ -98,10 +98,14 @@ bool windowShows(const std::string &id) {
 
 NSWindow *consoleWindow() { return windowIdentified(@"console.window"); }
 
-// The console's window is in a view that keeps its panels: World Map, Logbook or Activation (its switcher's Operating is the second).
+// The console's window is in a view that keeps its panels: World Map or Logbook, its switcher's first and third (Operating's and
+// Activation's frames are changed as you like).
 bool fixedView() {
     for (NSToolbarItem *item in consoleWindow().toolbar.items)
-        if ([item.itemIdentifier isEqualToString:@"views.switcher"]) return ((NSSegmentedControl *)item.view).selectedSegment != 1;
+        if ([item.itemIdentifier isEqualToString:@"views.switcher"]) {
+            const NSInteger view = ((NSSegmentedControl *)item.view).selectedSegment;
+            return view == 0 || view == 2;
+        }
     return false;
 }
 
@@ -713,7 +717,7 @@ std::string unseenTitles(const TitlesSeen &seen, std::string &buttons, std::stri
     return out;
 }
 
-// What a command queued on the main queue has run, and what that queued in turn (a style arranges the console from the queue, which
+// What a command queued on the main queue has run, and what that queued in turn (a layout arranges the console from the queue, which
 // posts a notification from the queue, which the Map's buttons follow from the queue): a marker queued now has run, three times.
 void settle() {
     for (int round = 0; round < 3; ++round) {
@@ -1188,7 +1192,7 @@ bool chooseMapCommand(NSString *ident, NSView *frame = nil) {
     return true;
 }
 
-// An item of one of its submenus (the workflows', the styles') chosen by its tag, when enabled; whether it was.
+// An item of one of its submenus (the workflows') chosen by its tag, when enabled; whether it was.
 bool chooseMapSubcommand(NSString *ident, NSInteger tag) {
     NSMenuItem *mi = mapCommand(ident);
     if (!mi.enabled) return false;
@@ -1220,50 +1224,6 @@ int mapState(NSString *identOrName) {
     if (NSMenuItem *mi = morePanelNamed(identOrName)) return [mi.title hasPrefix:@"Hide "];
     NSButton *b = (NSButton *)mapControl(identOrName);
     return b ? b.state == NSControlStateValueOn : -1;
-}
-
-// The operating style chosen in the Map's toolbar: a style by its id (its segment), else the menu beside them by an item's title
-// (No Style, Reset, Save; Restore Previous Style through Info's popover), when enabled; whether it was there.
-bool style(NSString *idOrTitle) {
-    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
-    NSPopUpButton *menu = (NSPopUpButton *)mapControl(@"map.operatingstyle.menu");
-    NSUInteger seg = [@[ @"social", @"chasing", @"contest", @"portable" ] indexOfObject:idOrTitle];
-    if (bar && seg != NSNotFound) {
-        [bar setSelected:YES forSegment:(NSInteger)seg];
-        [bar sendAction:bar.action to:bar.target];
-        return true;
-    }
-    auto item = [&](NSString *title) -> NSInteger {
-        [menu.menu.delegate menuNeedsUpdate:menu.menu];
-        for (NSInteger k = 1; k < menu.menu.numberOfItems; ++k)
-            if ([[menu.menu itemAtIndex:k].title hasPrefix:title] && [menu.menu itemAtIndex:k].enabled) return k;
-        return -1;
-    };
-    if ([idOrTitle isEqualToString:@"Restore Previous Style"]) {
-        NSInteger info = item(@"Info…");
-        if (info < 0) return false;
-        [menu.menu performActionForItemAtIndex:info];
-        NSButton *restore = nil;
-        for (NSWindow *w in NSApp.windows)
-            if (w.visible && !restore) restore = (NSButton *)viewWithIdentifier(w.contentView, @"map.operatingstyle.restore");
-        bool ok = restore.enabled;
-        if (ok) [restore performClick:nil];
-        for (NSWindow *w in [NSApp.windows copy])
-            if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
-        return ok;
-    }
-    NSInteger i = item(idOrTitle);
-    if (i > 0) [menu.menu performActionForItemAtIndex:i];
-    return i > 0;
-}
-
-// The style chosen now (its id, "" none).
-std::string styleNow() {
-    NSSegmentedControl *bar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
-    NSArray<NSString *> *ids = @[ @"social", @"chasing", @"contest", @"portable" ];
-    for (NSInteger k = 0; k < bar.segmentCount && k < (NSInteger)ids.count; ++k)
-        if ([bar isSelectedForSegment:k]) return ids[(NSUInteger)k].UTF8String;
-    return "";
 }
 }  // namespace
 
@@ -1397,15 +1357,14 @@ void panels() {
 #pragma mark - Every command
 
 // Every command that shows, hides, moves or arranges a panel, each followed by the invariant's check (agreeAfter, which names the
-// command); the commands that apply to a panel, for each panel. Each panel, the Map's panes, its operating style and its
-// workflow left as they were found.
+// command); the commands that apply to a panel, for each panel. Each panel, the Map's panes and its workflow left as they were
+// found.
 void commands() {
     const std::map<std::string, bool> found = states();
     const std::vector<std::pair<std::string, NSMenuItem *>> list = entries();
     panelStates();  // each made panel's view controller seen
     NSString *const toggles[3] = {@"map.sidebar.toggle", @"map.list.toggle", @"map.selected.toggle"};
     const int panesWere[3] = {mapState(toggles[0]), mapState(toggles[1]), mapState(toggles[2])};
-    const std::string styleWas = styleNow();
     NSSegmentedControl *workflow = (NSSegmentedControl *)mapControl(@"map.workflow");
     const NSInteger workflowWas = workflow ? workflow.selectedSegment : -1;
     std::map<std::string, std::string> names;  // each panel's name, by id
@@ -1477,24 +1436,21 @@ void commands() {
         menuHide(id);
     }
 
-    // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map): each dimmed while the Map doesn't show (HIG Menus), but
-    // Operating Style, whose styles set up the Operating view's Map wherever it is.
+    // The Map's commands in the menu bar (Map & Spots ▸ Interactive Map): each dimmed while the Map doesn't show (HIG Menus).
     {
         NSMenu *menu = mapCommandsMenu();
         [menu.delegate menuNeedsUpdate:menu];
         [menu update];
         std::string on;
         int commands = 0;
-        bool styles = false;
         for (NSMenuItem *mi in menu.itemArray)
             if (mi.identifier) {
                 ++commands;
-                if ([mi.identifier isEqualToString:@"map.command.operatingstyle"]) styles = mi.enabled;
-                else if (mi.enabled) on += std::string(" ") + mi.identifier.UTF8String;
+                if (mi.enabled) on += std::string(" ") + mi.identifier.UTF8String;
             }
-        CHECK(menu && commands >= 20 && on.empty() && styles && !shows("map"),
-              "the menu bar's Interactive Map: each of its %d commands dimmed while the Map doesn't show (%s), Operating Style not (%d)",
-              commands, on.empty() ? "none enabled" : on.c_str(), styles);
+        CHECK(menu && commands >= 20 && on.empty() && !shows("map"),
+              "the menu bar's Interactive Map: each of its %d commands dimmed while the Map doesn't show (%s)", commands,
+              on.empty() ? "none enabled" : on.c_str());
     }
 
     // The Map's More ▸ Panels: each panel's item, Show and Hide (the console closed, each opens in its window; open, in its frame or
@@ -2118,22 +2074,18 @@ void commands() {
     CHECK(mapFrame, "the Map in a console frame, for its commands there");
     if (mapFrame) mapCommands(", in a console frame", mapFrame);
 
-    // The operating styles, which move no panel: each style, Reset, Restore Previous Style; one with the console closed; No Style.
-    for (NSString *id in @[ @"social", @"chasing", @"contest", @"portable" ])
-        if (styleNow() != id.UTF8String) {
-            style(id);
-            agreeAfter(std::string("the operating style ") + id.UTF8String + ", the console open");
+    // Offline Mode and Night Mode (the Activation view's switches), which move no panel: each on and off, the console open; Offline
+    // Mode with it closed.
+    for (const char *toggle : {"Offline Mode", "Night Mode"})
+        for (const char *now : {" on", " off"}) {
+            run(toggle);
+            agreeAfter(std::string(toggle) + now + ", the console open");
         }
-    if (style(@"Reset")) agreeAfter("the operating style's Reset");
-    if (style(@"Restore Previous Style")) agreeAfter("the operating style's Restore Previous Style");
     closeConsole("the console's close button");
-    for (NSString *id in @[ @"social", @"chasing" ])
-        if (styleNow() != id.UTF8String && !consoleWindow().visible) {
-            style(id);
-            agreeAfter(std::string("the operating style ") + id.UTF8String + ", the console closed");
-        }
-    style(@"No Style");
-    agreeAfter("No Style");
+    for (const char *now : {" on", " off"}) {
+        run("Offline Mode");
+        agreeAfter(std::string("Offline Mode") + now + ", the console closed");
+    }
 
     // Start Activation and Start Contest, the console open and closed; the console closed by its close button, and by its last frame.
     for (const char *command : {"Start Activation...", "Start Contest..."})
@@ -2167,7 +2119,7 @@ void commands() {
     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
     documentFollowed(since);
 
-    // Each panel as it was found; the Map's panes, its operating style and its workflow too (On the Air Map... and Start Logging
+    // Each panel as it was found; the Map's panes and its workflow too (On the Air Map... and Start Logging
     // switch it to On the Air).
     closeConsole("the console's close button");
     for (const auto &[id, was] : found)
@@ -2178,13 +2130,10 @@ void commands() {
         workflow.selectedSegment = workflowWas;
         [workflow sendAction:workflow.action to:workflow.target];
     }
-    if (styleNow() != styleWas) style(styleWas.empty() ? @"No Style" : @(styleWas.c_str()));
     settle();
     CHECK(states() == found && mapState(toggles[0]) == panesWere[0] && mapState(toggles[1]) == panesWere[1] &&
-              mapState(toggles[2]) == panesWere[2] && styleNow() == styleWas &&
-              (!workflow || workflow.selectedSegment == workflowWas),
-          "the commands: each panel left as it was found, the Map's panes, its operating style (%s) and its workflow too",
-          styleWas.empty() ? "none" : styleWas.c_str());
+              mapState(toggles[2]) == panesWere[2] && (!workflow || workflow.selectedSegment == workflowWas),
+          "the commands: each panel left as it was found, the Map's panes and its workflow too");
     std::string unrun;
     for (const KnownException &k : kKnown)
         if (!gCommandsRun.count(k.command)) unrun += std::string("; ") + k.command;

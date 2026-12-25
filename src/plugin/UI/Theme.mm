@@ -68,11 +68,10 @@ NSFont *digits(CGFloat size, NSFontWeight weight) { return [NSFont monospacedDig
 
 NSColor *accent() { return NSColor.controlAccentColor; }
 
-NSColor *styleAccent(int style) {
-    switch (style) {
+NSColor *activityAccent(int activity) {
+    switch (activity) {
         case 0: return NSColor.systemPurpleColor;
         case 1: return NSColor.systemOrangeColor;
-        case 2: return NSColor.systemRedColor;
         default: return NSColor.systemGreenColor;
     }
 }

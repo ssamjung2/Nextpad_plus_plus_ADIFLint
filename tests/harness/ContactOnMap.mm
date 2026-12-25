@@ -217,7 +217,7 @@ void settle() {
 }
 
 // The Map as a person opens it, in its own window; sets what the Map's helpers in Parts.h read (mapw, mapView, proj, contactsBox,
-// styleBar, wfBar). False when it has no map.
+// wfBar). False when it has no map.
 bool openMap() {
     openPanel(@"map");
     pump(0.3);
@@ -228,7 +228,6 @@ bool openMap() {
     if (!mapView) return false;
     interactivemap::proj = findPopupWith(mapw.contentView, @"Equal Earth");
     interactivemap::contactsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.contacts");
-    interactivemap::styleBar = (NSSegmentedControl *)mapControl(@"map.operatingstyle");
     interactivemap::wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
     return true;
 }
@@ -462,7 +461,7 @@ void marker() {
               "its layer on at first (%d), in the legend (%s); off, no marker (%s), not in the legend (%s) nor under the pointer (%s), a key typed draws "
               "%s; on again: %s",
               on, legend.c_str(), off.c_str(), legendOff.c_str(), hit.c_str(), drawn.c_str(), markerSays().c_str());
-        // A workflow, a Quick View and a style know nothing of it: each leaves it as it is, off or on, and the map where it was.
+        // A workflow, a Quick View and Night Mode know nothing of it: each leaves it as it is, off or on, and the map where it was.
         std::string changed;
         for (bool want : {false, true}) {
             interactivemap::setBox(box, want);
@@ -487,14 +486,13 @@ void marker() {
                 pump(0.2);
                 check("a Quick View");
             }
-            for (NSString *style in @[ @"chasing", @"contest", @"portable", @"social" ]) {
-                interactivemap::styleMenu(style);
-                check("a style");
+            for (int k = 0; k < 2; ++k) {  // on, then off again
+                run("Night Mode");
+                check("Night Mode");
             }
-            interactivemap::styleMenu(@"No Style");
             pump(0.3);
         }
-        CHECK(changed.empty(), "a workflow, a Quick View and a style each leave its layer as it is and the map where it was (%s)",
+        CHECK(changed.empty(), "a workflow, a Quick View and Night Mode each leave its layer as it is and the map where it was (%s)",
               changed.empty() ? "each" : changed.c_str());
     }
 
@@ -691,15 +689,14 @@ void moves() {
               "map (%s)",
               during.c_str(), after.c_str(), pressed.c_str());
     }
-    {  // A style, a workflow and the layer turned on choose nothing of where the map is.
+    {  // Night Mode, a workflow and the layer turned on choose nothing of where the map is.
         europe();
         const std::string before = mapPlace();
         std::string moved;
-        for (NSString *style in @[ @"chasing", @"contest", @"portable", @"social" ]) {
-            interactivemap::styleMenu(style);
-            if (mapPlace() != before) moved += std::string(" ") + style.UTF8String + " (" + mapPlace() + ");";
+        for (const char *night : {"on", "off"}) {
+            run("Night Mode");
+            if (mapPlace() != before) moved += std::string(" Night Mode ") + night + " (" + mapPlace() + ");";
         }
-        interactivemap::styleMenu(@"No Style");
         pump(0.3);
         NSButton *box = interactivemap::mapBox(@"show", @"newqso");
         interactivemap::setBox(box, false);
@@ -711,8 +708,8 @@ void moves() {
         const std::string on = mapPlace();
         interactivemap::showBox(-125, 24, -62, 52), settle();
         CHECK(moved.empty() && off == before && on == before && markerSays().find("EM38") != std::string::npos,
-              "a style chosen with a contact in hand moves nothing (%s); nor does anything while the layer is off (%s), nor turning it on (%s), though "
-              "its marker shows again where the map has it in view (%s)",
+              "Night Mode with a contact in hand moves nothing (%s); nor does anything while the layer is off (%s), nor turning it on "
+              "(%s), though its marker shows again where the map has it in view (%s)",
               moved.empty() ? "each" : moved.c_str(), off.c_str(), on.c_str(), markerSays().c_str());
     }
     {  // Look up Off: a call typed with its contact out of view (its grid typed too), not left: the map goes to it at the pause (0.6 s

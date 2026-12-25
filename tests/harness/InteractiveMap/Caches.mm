@@ -3,12 +3,11 @@
 
 // The Interactive Map's checks of its kept drawing (Panels/Map/MapCaches.h: shapes kept on the plane, the lines' ends and colours,
 // Map Detail's paths, the park labels' texts and places, the overlays' names): after each change that should make something it keeps
-// stale (the workflow, a QSO added, a grid edited, a filter, Colour by, the palette, Night, the text size, an operating style, a pan,
+// stale (the workflow, a QSO added, a grid edited, a filter, Colour by, the palette, Night, the text size, Night Mode, a pan,
 // a resize, the backing scale, the projection, the language, Map Detail there and gone), the Map's picture is, byte for byte, the
 // one it draws with nothing kept, as a newly opened Map draws it. Each change shows in the picture, so a cache that missed it would not.
 //
-// Needs:    the styles' checks (stylesFirst: no style chosen, the Map in its own window with the Operating view's set-up, which a
-//           style sets up); POTA's park list (pota).
+// Needs:    POTA's park list (pota).
 // Leaves:   the document, the layers, the view, the workflow and the language as they were.
 
 #import "Harness.h"
@@ -163,8 +162,8 @@ void caches() {
         follows([NSString stringWithFormat:@"the text size (%@)", textWas].UTF8String, [&] { mapDisplayPick(@"textsize", textWas); });
         closeMapDisplay();
     }
-    follows("an operating style (Social)", [] { styleMenu(@"social"); });
-    follows("an operating style undone (Restore Previous Style)", [] { styleMenu(@"Restore Previous Style"); });
+    follows("Night Mode on (its Night palette)", [] { run("Night Mode"); });
+    follows("Night Mode off", [] { run("Night Mode"); });
     showBox(-81, 38.5, -70, 45);  // the north-east, past 12x: Map Detail's paths too
     follows("the view panned (past 12x)", [] {
         SEL sel = NSSelectorFromString(@"mouseDragged:");

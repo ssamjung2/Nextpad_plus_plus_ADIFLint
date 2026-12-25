@@ -1,12 +1,13 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Operating Aids panel's checks, on a log of the run's own, in each operating style: how many suggestions show, when the next ones
+// The Operating Aids panel's checks, on a log of the run's own, in each activity: how many suggestions show, when the next ones
 // come, what it says when all are dismissed; nothing changed while a call is typed. Its blocks at each height, in each look and in a
-// console frame; the scripts as steps; the reference; an activation's count and a contest's exchange in Now.
+// console frame; the scripts as steps; the reference; what is going on choosing the activity; an activation's count and a contest's
+// exchange in Now.
 //
-// Needs:    the Map's operating styles (InteractiveMap's stylesFirst finds styleBar; styleMenu chooses one, and the aids follow it).
-//           Without styleBar each part checks nothing.
+// Needs:    for the activities, the Map's spots (InteractiveMap.spots: 1A0KM spotted). Each other part chooses its activity itself
+//           (operatingaids::activity) and gives it back.
 // Never:    the general pasteboard: a copied script goes to the run's own (gClipboard).
 // See:      OperatingAids.mm (the scripts, the menu's options, Prompt Style); adif_tests' testAidsBlocks (the same choices, in the core).
 
@@ -15,12 +16,14 @@
 
 namespace operatingaidspanel {
 
-using interactivemap::styleBar;
-using interactivemap::styleMenu;
+using interactivemap::mapw;
+using interactivemap::setBox;
+using interactivemap::wfBar;
+using operatingaids::activity;
 
 #pragma mark - The panel and New QSO
 
-static NSString *const kStyles[] = {@"social", @"chasing", @"contest", @"portable"};
+static NSString *const kActivities[] = {@"everyday", @"hunting", @"activating"};
 
 /// The run's own log while a part's checks run (K1ABC worked before, with notes), New QSO and the aids' panel open on it; what the
 /// host had is put back after.
@@ -41,7 +44,7 @@ public:
         high(440);  // every block has room
     }
     ~Bench() {
-        styleMenu(@"No Style");
+        activity(nil);
         [panel orderOut:nil];
         [qso orderOut:nil];
         H.doc = doc_, H.path = path_;
@@ -155,7 +158,7 @@ public:
         pump(0.1);
         return true;
     }
-    /// Whether the aids are for `call` (Before names it, in every style).
+    /// Whether the aids are for `call` (Before names it, in every activity).
     bool isFor(NSString *call) const { return rows().find(std::string("with ") + call.UTF8String) != std::string::npos; }
     /// A call put in New QSO's CALL at once (as pasted), and waited for until the aids are for it.
     bool enterCall(NSString *call) const {
@@ -204,17 +207,16 @@ static std::string joined(const std::vector<std::string> &lines) {
 }
 
 void suggestions() {
-    if (!styleBar) return;
     std::string noted;  // 180 bytes of Japanese: a letter is three
     for (int k = 0; k < 6; ++k) noted += "アンテナは三エレ八木";
     Bench b("<CALL:6>JA1ABC <QSO_DATE:8>20261002 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <NOTES:" +
             std::to_string(noted.size()) + ">" + noted + " <EOR>\n");
     CHECK(b.qso && b.panel && b.panel.visible, "the aids' panel and New QSO open");
-    {  // As many as the menu says, in every style
+    {  // As many as the menu says, in every activity
         std::string counts, items;
-        for (NSString *style : kStyles) {
-            styleMenu(style);
-            b.enterCall([NSString stringWithFormat:@"N0%@", [style substringToIndex:3].uppercaseString]);
+        for (NSString *each : kActivities) {
+            activity(each);
+            b.enterCall([NSString stringWithFormat:@"N0%@", [each substringToIndex:3].uppercaseString]);
             if (items.empty())
                 for (NSMenuItem *item in b.submenu(@"Suggestions at once").itemArray)
                     items += std::string(items.empty() ? "" : ", ") + item.title.UTF8String;
@@ -224,11 +226,11 @@ void suggestions() {
             }
             counts += " ";
         }
-        CHECK(counts == "132 132 132 132 " && items == "Off, 1, 2, 3",
-              "Suggestions at once (%s): 1, 3 and 2 show one, three and two in Social, Chasing, Contest and Portable (%s)", items.c_str(),
+        CHECK(counts == "132 132 132 " && items == "Off, 1, 2, 3",
+              "Suggestions at once (%s): 1, 3 and 2 show one, three and two in Everyday, Hunting and Activating (%s)", items.c_str(),
               counts.c_str());
     }
-    styleMenu(@"chasing");
+    activity(@"hunting");
     {  // Each new call brings the next suggestions; Skip on the second changes that one alone
         b.enterCall(@"W1AW");
         std::vector<std::string> first = b.suggestions();
@@ -299,30 +301,30 @@ void suggestions() {
 #pragma mark - The blocks
 
 void blocks() {
-    if (!styleBar) return;
     Bench b;
     b.choose(@"Mode", @"CW");
     const CGFloat heights[] = {100, 200, 400};
     {  // Which blocks show, and how much of each, at a height from each of the three, with a contact in hand and without one
         const struct {
-            NSString *style;
+            NSString *activity;
             bool contact;
             const char *at[3];  // the blocks, and what the header says waits (before a contact there may be one suggestion, or none)
             int scripts;        // at least so many steps over 320
         } wanted[] = {
-            {@"social", true, {"before send, 2 suggestions wait", "before send, 2 suggestions wait", "before send might"}, 4},
-            {@"social", false, {"send, 1 suggestion waits", "send reference, 1 suggestion waits", "send might reference"}, 2},
-            {@"chasing", true, {"now send, 2 suggestions wait", "now send before, 2 suggestions wait", "now send before might"}, 2},
-            {@"chasing", false, {"now", "now reference", "now reference"}, 0},
-            {@"contest", true, {"now send, 2 suggestions wait", "now send before, 2 suggestions wait", "now send before might"}, 2},
-            {@"contest", false, {"now send, 1 suggestion waits", "now send reference, 1 suggestion waits", "now send might reference"}, 2},
-            {@"portable", true, {"now send, 2 suggestions wait", "now send before, 2 suggestions wait", "now send before might"}, 4},
-            {@"portable", false, {"now send, 2 suggestions wait", "now send reference, 2 suggestions wait", "now send might reference"}, 2},
+            {@"everyday", true, {"before send, 2 suggestions wait", "before send, 2 suggestions wait", "before send might"}, 4},
+            {@"everyday", false, {"send, 1 suggestion waits", "send reference, 1 suggestion waits", "send might reference"}, 2},
+            {@"hunting", true, {"now send, 2 suggestions wait", "now send before, 2 suggestions wait", "now send before might"}, 2},
+            {@"hunting", false, {"now", "now reference", "now reference"}, 0},
+            {@"activating", true, {"now send, 2 suggestions wait", "now send before, 2 suggestions wait", "now send before might"}, 4},
+            {@"activating",
+             false,
+             {"now send, 2 suggestions wait", "now send reference, 2 suggestions wait", "now send might reference"},
+             2},
         };
         std::string wrong;
         int shown = 0, overlapping = 0;
         for (const auto &w : wanted) {
-            styleMenu(w.style);
+            activity(w.activity);
             w.contact ? b.enterCall(@"K1ABC") : b.noCall();
             for (int i = 0; i < 3; ++i) {
                 b.high(heights[i]);
@@ -336,19 +338,19 @@ void blocks() {
                                               : open == 1 && (i == 0 ? closed == 0 : i == 1 ? closed == 1 : closed + 1 >= w.scripts);
                 const bool might = b.suggestions().empty() == !(i == 2 && std::string(w.at[2]).find("might") != std::string::npos);
                 if (b.blocks() != w.at[i] || !steps || !might || (headings > 0) != (i == 2))
-                    wrong += std::string(wrong.empty() ? "" : "; ") + w.style.UTF8String + (w.contact ? " at " : ", no contact, at ") +
+                    wrong += std::string(wrong.empty() ? "" : "; ") + w.activity.UTF8String + (w.contact ? " at " : ", no contact, at ") +
                              std::to_string((int)heights[i]) + ": " + b.blocks() + " (" + w.at[i] + "), " + std::to_string(open) + " open and " +
                              std::to_string(closed) + " closed steps, " + std::to_string(b.suggestions().size()) + " suggestions, " +
                              std::to_string(headings) + " headings";
             }
         }
-        CHECK(shown == 24 && wrong.empty() && overlapping == 0,
-              "The blocks in each style, with a contact and without, 100, 200 and 400 points high: the ones the design says, the next step "
-              "alone, one more, then every step (%d, %d overlaps%s%s)",
+        CHECK(shown == 18 && wrong.empty() && overlapping == 0,
+              "The blocks in each activity, with a contact and without, 100, 200 and 400 points high: the ones the design says, the next "
+              "step alone, one more, then every step (%d, %d overlaps%s%s)",
               shown, overlapping, wrong.empty() ? "" : ": ", wrong.c_str());
 
         // Suggestions at once: Off. The suggestions alone go, none shown or counted; every other block as it is with them, its lines the
-        // same, and the title. The empty panel's text comes with no style alone
+        // same, and the title
         auto others = [&] {  // the lines of every block but the suggestions'
             NSView *might = b.view(@"aids.block.might");
             std::string all;
@@ -359,7 +361,7 @@ void blocks() {
         };
         std::string off;
         for (const auto &w : wanted) {
-            styleMenu(w.style);
+            activity(w.activity);
             w.contact ? b.enterCall(@"K1ABC") : b.noCall();
             std::string with[3];
             for (int i = 0; i < 3; ++i) b.high(heights[i]), with[i] = others();
@@ -372,25 +374,19 @@ void blocks() {
                 const std::string lines = others();
                 if (b.blocks() != blocks || !b.suggestions().empty() || lines != with[i] || b.text(@"aids.title") != "Operating Aids" ||
                     !b.view(@"aids.empty").hidden)
-                    off += std::string(off.empty() ? "" : "; ") + w.style.UTF8String + (w.contact ? " at " : ", no contact, at ") +
+                    off += std::string(off.empty() ? "" : "; ") + w.activity.UTF8String + (w.contact ? " at " : ", no contact, at ") +
                            std::to_string((int)heights[i]) + ": " + b.blocks() + " (" + blocks + "), " + std::to_string(b.suggestions().size()) +
                            " suggestions, " + (lines == with[i] ? "the same lines" : "the lines " + lines) + ", titled " + b.text(@"aids.title");
             }
             b.choose(@"Suggestions at once", @"2");
         }
-        styleMenu(@"social");
-        b.choose(@"Suggestions at once", @"Off");
-        styleMenu(@"No Style");
-        const bool empty = !b.view(@"aids.empty").hidden;
-        styleMenu(@"social");
-        b.choose(@"Suggestions at once", @"2");
-        CHECK(off.empty() && empty,
-              "Suggestions at once: Off, in each style with a contact and without, 100, 200 and 400 points high: no suggestion shown or "
-              "counted, every other block and line as with them, the title as ever; the empty panel's text with no style alone (%s)%s%s",
-              empty ? "so" : "not shown", off.empty() ? "" : ": ", off.c_str());
+        CHECK(off.empty(),
+              "Suggestions at once: Off, in each activity with a contact and without, 100, 200 and 400 points high: no suggestion shown or "
+              "counted, every other block and line as with them, the title as ever%s%s",
+              off.empty() ? "" : ": ", off.c_str());
     }
     {  // The header's count: how many wait in a panel too short for them, with what they are in its tooltip; as many as the menu says
-        styleMenu(@"social");
+        activity(@"everyday");
         b.enterCall(@"K1ABC");
         b.high(400);
         const std::vector<std::string> two = b.suggestions();
@@ -411,7 +407,7 @@ void blocks() {
     }
     {  // Too short for them while the contact changes: those counted and listed are the contact in hand's, and the same ones once it is
        // taller; with none again, those for before a contact
-        styleMenu(@"social");
+        activity(@"everyday");
         std::string wrong;
         auto expect = [&](bool right, const std::string &where) {
             if (!right) wrong += "; " + where + ": " + b.text(@"aids.waiting") + ", " + joined(b.waiting()) + " / " + joined(b.suggestions());
@@ -444,7 +440,7 @@ void blocks() {
     {  // Off, then on again: while off, the panel for the contact in hand, and for it entered again meanwhile, with no suggestion; on
        // again, that contact's suggestions, chosen afresh, never those for before a contact. When only Skip brings new ones, the very ones
        // it had
-        styleMenu(@"social");
+        activity(@"everyday");
         std::string wrong;
         for (NSString *timing in @[ @"Only when I press Skip", @"At natural pauses (a new call, a QSO logged)" ])
             for (CGFloat height : {400.0, 200.0}) {
@@ -502,8 +498,8 @@ void blocks() {
     }
     {  // A short panel: all of it in sight at each text size, in each look
         std::string cut;
-        for (NSString *style : kStyles) {
-            styleMenu(style);
+        for (NSString *each : kActivities) {
+            activity(each);
             b.enterCall(@"K1ABC");
             b.high(100);
             for (NSString *look in @[ @"List", @"Cards", @"Status Display" ])
@@ -513,11 +509,11 @@ void blocks() {
                     b.settle();
                     const CGFloat all = NSHeight(b.view(@"aids").enclosingScrollView.documentView.frame);
                     if (all > 100.5 || overlaps(panelView(b.panel)))
-                        cut += std::string("; ") + style.UTF8String + ", " + look.UTF8String + ", " + size.UTF8String + ": " +
+                        cut += std::string("; ") + each.UTF8String + ", " + look.UTF8String + ", " + size.UTF8String + ": " +
                                std::to_string((int)all);
                 }
         }
-        CHECK(cut.empty(), "100 points high, each style in each look and text size: its lines all in sight%s", cut.c_str());
+        CHECK(cut.empty(), "100 points high, each activity in each look and text size: its lines all in sight%s", cut.c_str());
     }
     {  // The three looks hold the same blocks at each height; what they say to VoiceOver is the same too
         auto spoken = [&]() {  // each block a group by its name
@@ -529,8 +525,8 @@ void blocks() {
             return all;
         };
         std::string differ, named;
-        for (NSString *style in @[ @"social", @"portable" ]) {
-            styleMenu(style);
+        for (NSString *each in @[ @"everyday", @"activating" ]) {
+            activity(each);
             b.enterCall(@"K1ABC");
             for (CGFloat height : heights) {
                 b.high(height);
@@ -540,7 +536,8 @@ void blocks() {
                     b.settle();
                     const std::string now = b.blocks() + " | " + spoken() + " | " + b.rows();
                     if (list.empty()) list = now;
-                    if (now != list) differ += std::string("; ") + style.UTF8String + ", " + look.UTF8String + " " + std::to_string((int)height);
+                    if (now != list)
+                        differ += std::string("; ") + each.UTF8String + ", " + look.UTF8String + " " + std::to_string((int)height);
                 }
                 named = spoken();
             }
@@ -557,9 +554,8 @@ void blocks() {
 #pragma mark - The steps
 
 void steps() {
-    if (!styleBar) return;
     Bench b;
-    styleMenu(@"social");
+    activity(@"everyday");
     b.choose(@"Mode", @"CW");
     b.enterCall(@"K1ABC");
     auto nameOf = [&](int nth) {  // the nth step's name
@@ -651,7 +647,6 @@ void steps() {
 #pragma mark - The reference
 
 void reference() {
-    if (!styleBar) return;
     // The station is in Barbados: Region 2, and in the country file's test edition too, which has no United States (Settings' checks
     // install it, in a whole run). It is the log's own, so no profile stands in for it.
     Bench b("<CALL:4>W1AW <QSO_DATE:8>20261002 <TIME_ON:4>1200 <BAND:3>40m <MODE:2>CW <STATION_CALLSIGN:5>8P6AB <EOR>\n");
@@ -663,7 +658,7 @@ void reference() {
     };
     const NSInteger profileWas = station.indexOfSelectedItem;
     use(0);
-    styleMenu(@"social");
+    activity(@"everyday");
     b.fill(@"BAND", @"40m");
     b.noCall();
     auto entries = [&](NSString *first) {  // how many lines of a table, and the text beside `first`
@@ -719,33 +714,119 @@ void reference() {
 
 #pragma mark - An activation, a contest
 
+NSWindow *startActivation() {
+    run("Start Activation...");
+    NSWindow *task = windowTitled(@"Start Activation");
+    NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
+    collect(task.contentView, NSTextField.class, fields);
+    for (NSTextField *f in fields)
+        if ([f.placeholderString hasPrefix:@"e.g. US-7929"]) {
+            f.stringValue = @"US-1234";
+            [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+        }
+    NSMutableArray<NSPopUpButton *> *popups = [NSMutableArray array];
+    collect(task.contentView, NSPopUpButton.class, popups);
+    for (NSPopUpButton *p in popups)  // into the log open now
+        if (p.numberOfItems == 2 && [[p itemAtIndex:0].title containsString:@"new log"]) {
+            [p selectItemAtIndex:1];
+            [p sendAction:p.action to:p.target];
+        }
+    [findButton(task.contentView, @"Start") performClick:nil];
+    pump(0.5);
+    return task;
+}
+
+void finishActivation(NSWindow *task) {
+    [findButton(task.contentView, @"Finish…") performClick:nil];
+    pump(0.3);
+    for (NSString *t in @[ @"Check Log", @"Export Activation Logs", @"Start Activation" ]) [windowTitled(t) orderOut:nil];
+}
+
+// A contest of serial numbers started from its window; the window.
+static NSWindow *startContest() {
+    run("Start Contest...");
+    NSWindow *task = windowTitled(@"Contest");
+    NSPopUpButton *preset = (NSPopUpButton *)viewWithIdentifier(task.contentView, @"contest.preset");
+    [preset selectItemWithTitle:@"Serial numbers"];
+    [preset sendAction:preset.action to:preset.target];
+    [findButton(task.contentView, @"Start") performClick:nil];
+    pump(0.5);
+    return task;
+}
+
+// The contest stopped from its window, and the window put away.
+static void stopContest(NSWindow *task) {
+    if (NSButton *stop = findButton(task.contentView, @"Stop")) [stop performClick:nil];
+    pump(0.3);
+    [task orderOut:nil];
+}
+
+#pragma mark - The activities
+
+void activities() {
+    Bench b;
+    activity(nil);  // as what is going on chooses
+    auto heading = [&] {  // the menu's first line: "For Everyday"
+        NSMenu *m = b.view(@"aids").menu;
+        return str(m.numberOfItems ? [m itemAtIndex:0].title : @"");
+    };
+    b.enterCall(@"K1ABC");
+    const std::string everyday = heading();
+    // Hunting: a station the Map has spotted, On the Air with every spot of the last 30 minutes (1A0KM's among them)
+    openPanel(@"map");
+    pump(0.3);
+    wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
+    const NSInteger workflowWas = wfBar.selectedSegment;
+    wfBar.selectedSegment = 1;
+    [wfBar sendAction:wfBar.action to:wfBar.target];
+    NSButton *spots = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.spots");
+    const bool spotsWere = spots.state == NSControlStateValueOn;
+    if (!spotsWere) setBox(spots, true);
+    [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
+    if (NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age")) {
+        [age selectItemWithTitle:@"Last 30 minutes"];
+        [age sendAction:age.action to:age.target];
+    }
+    pump(0.6);
+    b.enterCall(@"1A0KM");
+    const std::string spotted = heading();
+    b.enterCall(@"K1ABC");
+    const std::string unspotted = heading();
+    if (!spotsWere) setBox(spots, false);
+    wfBar.selectedSegment = workflowWas;
+    [wfBar sendAction:wfBar.action to:wfBar.target];
+    CHECK(everyday == "For Everyday" && spotted == "For Hunting" && unspotted == "For Everyday",
+          "the activity as you operate: K1ABC, nothing going on, %s; 1A0KM, spotted on the Map, %s; K1ABC again, %s", everyday.c_str(),
+          spotted.c_str(), unspotted.c_str());
+    // Activating: while an activation runs, and while a contest does; Everyday again after each
+    NSWindow *task = startActivation();
+    b.outOfConsole();
+    b.enterCall(@"K1ABC");
+    const std::string activation = heading();
+    finishActivation(task);
+    b.enterCall(@"W1AW");
+    const std::string finished = heading();
+    task = startContest();
+    b.outOfConsole();
+    b.enterCall(@"K1ABC");
+    const std::string contest = heading();
+    stopContest(task);
+    b.enterCall(@"W1AW");
+    CHECK(activation == "For Activating" && finished == "For Everyday" && contest == "For Activating" && heading() == "For Everyday",
+          "Activating while an activation runs (%s; finished, %s) and while a contest does (%s; stopped, %s)", activation.c_str(),
+          finished.c_str(), contest.c_str(), heading().c_str());
+}
+
+#pragma mark - The aids in an activation, a contest
+
 void activationAndContest() {
-    if (!styleBar) return;
     std::string records;
     for (const char *call : {"N4AA", "W3QR", "K8MM"})
         records += std::string("<CALL:4>") + call + " <QSO_DATE:8>" + utcDate() +
                    " <TIME_ON:4>0010 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D " + "<MY_SIG:4>POTA <MY_SIG_INFO:7>US-1234 <EOR>\n";
     Bench b(records);
-    styleMenu(@"portable");
-    {  // Portable: an activation's QSOs as a number and a bar, which VoiceOver counts; its number alone in a short panel
-        run("Start Activation...");
-        NSWindow *task = windowTitled(@"Start Activation");
-        NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
-        collect(task.contentView, NSTextField.class, fields);
-        for (NSTextField *f in fields)
-            if ([f.placeholderString hasPrefix:@"e.g. US-7929"]) {
-                f.stringValue = @"US-1234";
-                [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
-            }
-        NSMutableArray<NSPopUpButton *> *popups = [NSMutableArray array];
-        collect(task.contentView, NSPopUpButton.class, popups);
-        for (NSPopUpButton *p in popups)  // into the log open now
-            if (p.numberOfItems == 2 && [[p itemAtIndex:0].title containsString:@"new log"]) {
-                [p selectItemAtIndex:1];
-                [p sendAction:p.action to:p.target];
-            }
-        [findButton(task.contentView, @"Start") performClick:nil];
-        pump(0.5);
+    {  // Activating: an activation's QSOs as a number and a bar, which VoiceOver counts; its number alone in a short panel
+        NSWindow *task = startActivation();
         b.outOfConsole();
         b.enterCall(@"K1ABC");
         NSView *bar = b.view(@"aids.bar.0");
@@ -763,22 +844,13 @@ void activationAndContest() {
         const std::string low = b.text(@"aids.row.0");
         CHECK(count == "US-1234 today: 3 of 10" && counted && lead.pointSize > line.pointSize && low.find(count + "  ·  ") == 0 &&
                   !b.view(@"aids.bar.0"),
-              "Portable: the activation leads, larger (%s), with its bar (VoiceOver: %s); 100 points high, first of the one line (%s)", count.c_str(),
-              spoken.UTF8String, low.c_str());
-        [findButton(task.contentView, @"Finish…") performClick:nil];
-        pump(0.3);
-        for (NSString *t in @[ @"Check Log", @"Export Activation Logs", @"Start Activation" ]) [windowTitled(t) orderOut:nil];
+              "Activating: the activation leads, larger (%s), with its bar (VoiceOver: %s); 100 points high, first of the one line (%s)",
+              count.c_str(), spoken.UTF8String, low.c_str());
+        finishActivation(task);
         b.high(400);
     }
-    {  // Contest: a duplicate or not under its rule, then what is still to copy
-        styleMenu(@"contest");
-        run("Start Contest...");
-        NSWindow *task = windowTitled(@"Contest");
-        NSPopUpButton *preset = (NSPopUpButton *)viewWithIdentifier(task.contentView, @"contest.preset");
-        [preset selectItemWithTitle:@"Serial numbers"];
-        [preset sendAction:preset.action to:preset.target];
-        [findButton(task.contentView, @"Start") performClick:nil];
-        pump(0.5);
+    {  // Activating in a contest: a duplicate or not under its rule, then what is still to copy
+        NSWindow *task = startContest();
         b.outOfConsole();
         b.noCall();
         b.fill(@"BAND", @"20m"), b.fill(@"MODE", @"CW");
@@ -793,9 +865,7 @@ void activationAndContest() {
                   copied.find("Still to copy") == std::string::npos,
               "Contest: whether K1ABC is a duplicate, and the rule (%s); what is still to copy, then what was copied (%s)", lead.c_str(),
               copied.c_str());
-        if (NSButton *stop = findButton(task.contentView, @"Stop")) [stop performClick:nil];
-        pump(0.3);
-        [task orderOut:nil];
+        stopContest(task);
         b.fill(@"BAND", @""), b.fill(@"MODE", @"");
     }
 }
@@ -803,9 +873,8 @@ void activationAndContest() {
 #pragma mark - In the console
 
 void inConsole() {
-    if (!styleBar) return;
     Bench b;
-    styleMenu(@"portable");
+    activity(@"activating");
     b.enterCall(@"K1ABC");
     auto act = [](NSView *frame, NSString *ident, NSString *panelName) {  // a frame's actions menu: an item, or a panel in its submenu
         NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;

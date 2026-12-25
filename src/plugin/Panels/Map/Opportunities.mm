@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's opportunities (Chasing): the spots ranked by what they bring the log, Next Opportunity, and the lines New QSO shows for
+// The Map's opportunities (Hunting): the spots ranked by what they bring the log, Next Opportunity, and the lines New QSO shows for
 // the call it holds. Reached through Map.h (nextOpportunity, qsoLogged) and Services/Opportunities.h. Its parts: a spot's rank by
 // the workflow's goal, the ranking, Next Opportunity's step, the step after a QSO logged, New QSO's lines (interface in
 // MapInternal.h).
@@ -18,7 +18,6 @@
 #import "Foundation/Strings.h"
 #include "adif_chase.h"
 #include "adif_enrich.h"
-#include "adif_styles.h"
 #include "adif_world.h"
 
 #include <algorithm>
@@ -29,7 +28,7 @@
 
 namespace map {
 
-// Chasing's order (adif_chase.h: every need a spot meets, weighed); in the parks' Quick Views (New POTA parks, POTA activators) your
+// Hunting's order (adif_chase.h: every need a spot meets, weighed); in the parks' Quick Views (New POTA parks, POTA activators) your
 // watch list, the parks you haven't hunted, then the other activators, then the rest. Your own signal (heardMe) last.
 int opportunity(const ADIFMapSpot &ms) {
     if (ms.spot.heardMe) return 99;
@@ -72,7 +71,7 @@ static std::vector<size_t> rankedSpots() {
     return out;
 }
 
-// The place in Chasing's order that Next Opportunity goes to: the one after the spot chosen (before it, step -1), the best when
+// The place in Hunting's order that Next Opportunity goes to: the one after the spot chosen (before it, step -1), the best when
 // none is chosen (the last, step -1); 0 when there are none.
 static size_t opportunityAfterChosen(const std::vector<size_t> &ranked, int step) {
     if (ranked.empty()) return 0;
@@ -109,8 +108,8 @@ bool stepOpportunity(int step) {
 
 void advanceAfterLog(const std::string &call) {
     ADIF_ASSERT_MAIN("the Map told of a QSO logged (its next opportunity queued)");
-    if (!mw.host || operatingStyle() != adif::styles::OperatingStyle::Chasing || call.empty()) return;
-    bool spotted = false;  // a station on the map (the log's change may have cleared what was chosen)
+    if (!mw.host || call.empty()) return;
+    bool spotted = false;  // a station on the map, so hunted (the log's change may have cleared what was chosen)
     for (const ADIFMapSpot &ms : mw.view.spots) spotted |= adif::lookupCall(ms.spot.activator) == adif::lookupCall(call);
     if (!spotted) return;
     // Once the log has it (and the spot is no longer an opportunity), the next one.

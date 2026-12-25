@@ -111,7 +111,6 @@ add_library(adif_core STATIC
     src/core/adif_i18n.cpp
     src/core/adif_aids.cpp
     src/core/adif_scripts.cpp
-    src/core/adif_styles.cpp
     src/core/adif_spots.cpp)
 target_include_directories(adif_core PUBLIC src/core)
 find_package(ZLIB REQUIRED)  # macOS ships it; gzip in PMTiles map files
@@ -264,7 +263,6 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Map/MapTurn.mm
         src/plugin/Panels/Map/MapView.mm
         src/plugin/Panels/Map/MapWindow.mm
-        src/plugin/Panels/Map/OperatingStyles.mm
         src/plugin/Panels/Map/Opportunities.mm
         src/plugin/Panels/Map/ParkFilter.mm
         src/plugin/Panels/Map/PlaceFilters.mm
@@ -460,11 +458,11 @@ if(NOT ADIF_SANITIZE)
         tests/harness/InteractiveMap/Layers.mm
         tests/harness/InteractiveMap/Map.mm
         tests/harness/InteractiveMap/MapDetail.mm
-        tests/harness/InteractiveMap/OperatingStyles.mm
         tests/harness/InteractiveMap/Panes.mm
         tests/harness/InteractiveMap/Parks.mm
         tests/harness/InteractiveMap/Picture.mm
         tests/harness/InteractiveMap/Spots.mm
+        tests/harness/InteractiveMap/Toolbars.mm
         tests/harness/InteractiveMap/Unopened.mm
         tests/harness/InteractiveMap/VoiceOver.mm
         tests/harness/LanguageReport.mm

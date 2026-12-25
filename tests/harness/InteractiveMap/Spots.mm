@@ -716,25 +716,6 @@ void spots() {
     pump(0.2);
     NSView *spotsContent = popoverView(@"map.spots");
     CHECK(spotsContent && spotsContent.contentFilters.count == 1, "Night Mode: the Spots popover too");
-    {  // the styles' Info popover too: every popover is hosted by the theme, none opts in on its own. From the menu bar's Interactive
-       // Map, Operating Style ▸ Info… (the styles are the Operating view's toolbar's, and the Map here is in its own window).
-        NSMenu *styles = nil;
-        std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
-            for (NSMenuItem *mi in m.itemArray) {
-                if ([mi.identifier isEqualToString:@"map.command.operatingstyle"]) styles = mi.submenu;
-                if (mi.submenu && !styles) seek(mi.submenu);
-            }
-        };
-        seek(NSApp.mainMenu);
-        [styles.delegate menuNeedsUpdate:styles];
-        NSInteger at = [styles indexOfItemWithTitle:@"Info…"];
-        if (at > 0) [styles performActionForItemAtIndex:at];
-        pump(0.2);
-        NSView *infoContent = popoverView(@"map.operatingstyle.info");
-        CHECK(infoContent && infoContent.contentFilters.count == 1, "Night Mode: the styles' Info popover too");
-        for (NSWindow *w in [NSApp.windows copy])
-            if (viewWithIdentifier(w.contentView, @"map.operatingstyle.info")) [w orderOut:nil];
-    }
     for (NSWindow *w in [NSApp.windows copy])
         if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
     if (mapw) snapshot(mapw, "map-night");
@@ -1327,7 +1308,7 @@ void spotsAgain() {
     for (NSWindow *w in [NSApp.windows copy])
         if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
     {  // Only DX leaves out the stations in your own DXCC entity, the one your grid is in, with a tag saying so; off On the Air at
-       // first (Chasing's set-up has it on), and unticked in Sources and Filters they are back. The country file here is the first
+       // first (a hunter's look has it on), and unticked in Sources and Filters they are back. The country file here is the first
        // 60 lines of AD1C's, without the United States, so home goes to Rome (JN61) for this: the Order of Malta is the only entity
        // there, its land is Italy's, and 1A0KM is yours. Still offline: the spots stay as they were, and no feed runs while
        // Settings is open.

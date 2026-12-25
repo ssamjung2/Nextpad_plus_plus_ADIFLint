@@ -24,6 +24,17 @@ void followRadio();
 /// A spot picked (in the Spots panel or on the Map): opens New QSO when it is closed, fills it from the spot, and puts the
 /// keyboard in RST_RCVD.
 void useSpot(const std::vector<std::pair<std::string, std::string>> &fields);
+/// The Activation view's mode toggle: whether a group can be chosen (New QSO is open with a MODE row, and doesn't follow a radio
+/// that gives its mode).
+bool canSetMode();
+/// New QSO's MODE in `group` (0 CW, 1 phone, 2 data, adif::modeGroup's): CW; the phone mode of the log's last phone QSO, else SSB;
+/// the data mode (and submode) of its last data QSO, else FT8. Its check follows (the default reports with it).
+void setModeGroup(int group);
+/// Spot Myself (the Activation view's toolbar), for New QSO's QSO and the station: empty when it can spot you, else why not.
+std::string spotMyselfBlocked();
+/// Spots you at your park on New QSO's frequency and mode (Services/LogSpot.h), saying what it did under the spot boxes and in the
+/// console's status line.
+void spotMyself();
 /// What it is logging to (the document, then the activation's or contest's state), in its window and the console's status line.
 void refreshQsoTarget();
 /// New QSO... on the active document: on text that isn't a log, a tip and nothing else; otherwise its rows made afresh, and the

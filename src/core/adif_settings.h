@@ -52,15 +52,15 @@ enum class State {
     stored    ///< kept only for its stored value, which no code reads (written back as it is)
 };
 
-/// The groups a key is in: what else keeps it (a workflow, an operating style, a saved Quick View), and the Reset that puts it back
+/// The groups a key is in: what else keeps it (a workflow, the Map's set-ups, a saved Quick View), and the Reset that puts it back
 /// as at first (kept as "").
 enum Groups : unsigned {
     /// Kept by nothing but itself.
     kKeptByNone = 0,
     /// Each workflow of the Interactive Map (History, On the Air) keeps its own value (mapWf), in each of the Map's set-ups (mapSetup).
     kKeptByWorkflow = 1u << 0,
-    /// Each operating style (Social, Chasing, Contest, Portable) keeps its own value (mapStyle).
-    kKeptByStyle = 1u << 1,
+    /// Each of the Map's set-ups (the World Map view's, the Operating view's) keeps its own value (mapSetup), though no workflow does.
+    kKeptBySetup = 1u << 1,
     /// A Quick View you saved keeps it among its values (mapUserViews).
     kKeptByView = 1u << 2,
     /// Map Display's Reset to Defaults puts it back.
@@ -229,11 +229,11 @@ struct Change {
 };
 /// What is told of each change (the plugin posts ADIFSettingChangedNotification, Foundation/SettingChanged.h): at once, in the turn
 /// of the write, after the file is saved; or once for the changes made while a Batch lives. `madeBy`: the groups whose action made
-/// them (a Reset's kResetBy… bits; kKeptByStyle, an operating style chosen), 0 none. A write that leaves a value as it was, and the
+/// them (a Reset's kResetBy… bits), 0 none. A write that leaves a value as it was, and the
 /// file read, tell nothing.
 void setTeller(std::function<void(const std::vector<Change> &changes, unsigned madeBy)> tell);
 /// While one lives, the changes made are kept and told once, in the order they were first made, when the outermost one ends: a Reset,
-/// an operating style chosen, a setter whose own work comes before its readers' (Night Mode's tint). The file is saved once then too,
+/// a set-up taken, a setter whose own work comes before its readers' (Night Mode's tint). The file is saved once then too,
 /// before they are told. `madeBy`: what makes them, as setTeller tells it. Nothing changed, nothing told or saved. Main thread.
 class Batch {
   public:
@@ -244,9 +244,11 @@ class Batch {
     Batch(const Batch &) = delete;
     Batch &operator=(const Batch &) = delete;
 };
-/// Every declaration in one of these groups (Groups' bits), in the order declared: a workflow's keys, a style's, a Quick View's, a
+/// Every declaration in one of these groups (Groups' bits), in the order declared: a workflow's keys, a set-up's, a Quick View's, a
 /// Reset's.
 std::vector<const Spec *> inGroup(unsigned groups);
+/// The keys each of the Map's set-ups keeps (Setups.mm), in key order: those a workflow keeps, and those kKeptBySetup marks.
+std::vector<std::string> setupKeys();
 /// A Reset: each key of its own (not a family's or a record's) in one of these Resets kept as "" (read as at first), as one Batch
 /// told as those Resets'.
 void reset(unsigned resets);
@@ -527,24 +529,25 @@ inline constexpr Text aidsLayout{"aidsLayout", kChoice, "list", "list|cards|disp
 /// The font: system, rounded, monospaced or serif.
 inline constexpr Text aidsFont{"aidsFont", kChoice, "system", "system|rounded|monospaced|serif", kSetting, Owner::aids, page::none,
                                panel::aids};
-/// The colour: plain, style, accent, green, amber or blue.
+/// The colour: plain, style (the activity's), accent, green, amber or blue.
 inline constexpr Text aidsColour{"aidsColour", kChoice, "plain", "plain|style|accent|green|amber|blue", kSetting, Owner::aids, page::none,
                                  panel::aids};
-// Each operating style's own, after the key its id capitalised ("aidsLevelSocial").
+// Each activity's own (adif_aids.h's Activity), after the key an earlier name for it: Social for Everyday, Chasing for Hunting,
+// Portable for Activating ("aidsLevelSocial"; stored keys: never renamed). Contest's are no longer read.
 /// How much the aids say: off, minimal, standard or more.
 inline constexpr Family<Text> aidsLevel{Text{"aidsLevel", kChoice, "", "off|minimal|standard|more", kSetting, Owner::aids, page::none,
                                              panel::aids},
-                                        "", "a style (Social)"};
+                                        "", "an activity (Social, Chasing or Portable)"};
 /// When the suggestions move on: at natural pauses, after each QSO, or only when asked (adif_aids.h's Timing).
 inline constexpr Family<Text> aidsTiming{Text{"aidsTiming", kChoice, "", "pauses|after|manual", kSetting, Owner::aids, page::none,
                                               panel::aids},
-                                         "", "a style (Social)"};
+                                         "", "an activity (Social, Chasing or Portable)"};
 /// The topics turned off, by id ("-" none; empty: those off at first).
 inline constexpr Family<Text> aidsTopicsOff{Text{"aidsTopicsOff", kList, "", ",", kSetting, Owner::aids, page::none, panel::aids}, "",
-                                            "a style (Social)"};
+                                            "an activity (Social, Chasing or Portable)"};
 /// How many earlier QSOs with the station are listed: 0, 1, 3 or 10.
 inline constexpr Family<Text> aidsHistory{Text{"aidsHistory", kChoice, "", "0|1|3|10", kSetting, Owner::aids, page::none, panel::aids},
-                                          "", "a style (Social)"};
+                                          "", "an activity (Social, Chasing or Portable)"};
 
 // MARK: - Static Map
 
@@ -614,9 +617,9 @@ inline constexpr Flag mapSelected{"mapSelected", kOff, kView, Owner::console, pa
 
 /// The workflow: 0 History, 1 On the Air (an earlier version's 2 DX Chase and 3 POTA read once into On the Air: Workflows.mm,
 /// mergeOldWorkflows).
-inline constexpr Number mapWorkflow{"mapWorkflow", 0, {0, 1}, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+inline constexpr Number mapWorkflow{"mapWorkflow", 0, {0, 1}, kView, Owner::map, page::none, panel::map, kKeptBySetup};
 /// The Quick View chosen (its index in the workflow's); -1 when the layers changed after it was chosen.
-inline constexpr Number mapQuickView{"mapQuickView", 0, {-1, 99}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Number mapQuickView{"mapQuickView", 0, {-1, 99}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Your Quick Views (JSON: each its name, workflow, lens and the settings it keeps).
 inline constexpr Text mapUserViews{"mapUserViews", kJson, "", "", kView, Owner::map, page::none, panel::map};
 /// What each workflow keeps of its own: "mapWf", the workflow's number, then the key ("mapWf1mapShowSpots").
@@ -633,16 +636,15 @@ inline constexpr Family<Flag> mapSetupSaved{Flag{"mapSetup", kOff, kInternal, Ow
                                             "a set-up, or OperatingWf and a workflow's number"};
 /// The set-up the Map's keys hold now: 0 the World Map view's, 1 the Operating view's.
 inline constexpr Number mapSetupInForce{"mapSetupInForce", 0, {0, 1}, kInternal, Owner::map, page::none, panel::map};
-/// The operating style the Operating set-up was last set up for (its id; empty none): a style chosen while the other set-up is in
-/// force is set up when the Operating set-up is next.
-inline constexpr Text mapSetupStyle{"mapSetupStyle", kText, "", "", kInternal, Owner::map, page::none, panel::map};
-/// The operating style chosen: social, chasing, contest, portable; empty none.
-inline constexpr Text mapOperatingStyle{"mapOperatingStyle", kChoice, "", "|social|chasing|contest|portable", kSetting, Owner::map, page::none,
-                                        panel::map};
-/// What each operating style keeps (adif_styles.cpp): "mapStyle" and the style ("Social") then a key, or "Saved"; its own defaults
-/// (Save) after "Mine".
+/// Kept by earlier versions, which had operating styles: the one the Operating set-up was last set up for.
+inline constexpr Retired mapSetupStyle{"mapSetupStyle", State::stored, Owner::map,
+                                       "the operating style the Operating set-up was set up for"};
+/// Kept by earlier versions: the operating style chosen (social, chasing, contest, portable).
+inline constexpr Retired mapOperatingStyle{"mapOperatingStyle", State::stored, Owner::map, "the operating style chosen"};
+/// Kept by earlier versions: what each operating style kept, "mapStyle" and the style ("Social") then a key, or "Saved"; its own
+/// defaults (Save) after "Mine".
 inline constexpr Record mapStyle{"mapStyle", "a style (Social), then a key, Saved, Mine, or Mine and a key", kSetting, Owner::map, page::none,
-                                 panel::map};
+                                 panel::map, State::stored};
 /// QSO markers shown (the sidebar's Contacts).
 inline constexpr Flag mapContacts{"mapContacts", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Contact paths shown (the sidebar's Lines).
@@ -720,11 +722,11 @@ inline constexpr Text mapHiddenProgramsBefore{"mapHiddenProgramsBefore", kList, 
 /// Grid squares' Show: the squares worked.
 inline constexpr Flag mapSquares{"mapSquares", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Grid squares' Overlay: the grid.
-inline constexpr Flag mapGrid{"mapGrid", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapGrid{"mapGrid", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Grid squares' Labels: the squares' names.
 inline constexpr Flag mapLabels{"mapLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Countries' Show: the countries worked.
-inline constexpr Flag mapDxcc{"mapDxcc", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapDxcc{"mapDxcc", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Countries' Overlay: every country outlined.
 inline constexpr Flag mapCountries{"mapCountries", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Countries' Labels: their names.
@@ -742,9 +744,9 @@ inline constexpr Flag mapCounties{"mapCounties", kOff, kView, Owner::map, page::
 /// US counties' Labels.
 inline constexpr Flag mapCountyLabels{"mapCountyLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// CQ zones' Show: the zones worked.
-inline constexpr Flag mapShowCq{"mapShowCq", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapShowCq{"mapShowCq", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// CQ zones' Overlay: every zone.
-inline constexpr Flag mapCqZones{"mapCqZones", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapCqZones{"mapCqZones", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// CQ zones' Labels.
 inline constexpr Flag mapCqLabels{"mapCqLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// ITU zones' Show: the zones worked.
@@ -754,7 +756,7 @@ inline constexpr Flag mapItuZones{"mapItuZones", kOff, kView, Owner::map, page::
 /// ITU zones' Labels.
 inline constexpr Flag mapItuLabels{"mapItuLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// POTA's Show: the parks worked (never set: mapParks).
-inline constexpr Flag mapShowPota{"mapShowPota", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapShowPota{"mapShowPota", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// POTA's Overlay: every park.
 inline constexpr Flag mapPota{"mapPota", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// POTA's Labels: the parks' references.
@@ -772,25 +774,25 @@ inline constexpr Flag mapCities{"mapCities", kOff, kView, Owner::map, page::none
 /// Cities' Labels: their names.
 inline constexpr Flag mapCityLabels{"mapCityLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Spots shown (their All box).
-inline constexpr Flag mapShowSpots{"mapShowSpots", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapShowSpots{"mapShowSpots", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// The lines from the spotters (the Spots card's box).
 inline constexpr Flag mapSpotLines{"mapSpotLines", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Spots' Labels: the calls.
-inline constexpr Flag mapSpotLabels{"mapSpotLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+inline constexpr Flag mapSpotLabels{"mapSpotLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// The contact in New QSO, marked until it is logged. Kept by no workflow, view or style: choosing one leaves it as it is.
 inline constexpr Flag mapShowNewQso{"mapShowNewQso", kOn, kView, Owner::map, page::none, panel::map};
 /// The grey line (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
-                                  kKeptByWorkflow | kKeptByStyle | kResetByMapDisplay};
+                                  kKeptByWorkflow | kResetByMapDisplay};
 /// Day and night shaded (Settings → Map Display too).
 inline constexpr Flag mapDayNight{"mapDayNight", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
-                                  kKeptByWorkflow | kKeptByStyle | kResetByMapDisplay};
+                                  kKeptByWorkflow | kResetByMapDisplay};
 /// Space weather (NOAA SWPC).
-inline constexpr Flag mapSolar{"mapSolar", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+inline constexpr Flag mapSolar{"mapSolar", kOff, kView, Owner::map, page::none, panel::map, kKeptBySetup};
 /// The aurora.
-inline constexpr Flag mapAurora{"mapAurora", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+inline constexpr Flag mapAurora{"mapAurora", kOff, kView, Owner::map, page::none, panel::map, kKeptBySetup};
 /// The NCDXF beacons.
-inline constexpr Flag mapBeacons{"mapBeacons", kOff, kView, Owner::map, page::none, panel::map, kKeptByStyle};
+inline constexpr Flag mapBeacons{"mapBeacons", kOff, kView, Owner::map, page::none, panel::map, kKeptBySetup};
 /// The spots' heat map.
 inline constexpr Flag mapSpotHeat{"mapSpotHeat", kOff, kView, Owner::map, page::none, panel::map};
 
@@ -843,9 +845,9 @@ inline constexpr Flag mapSpotsOnly{"mapSpotsOnly", kOff, kView, Owner::map, page
 inline constexpr Text mapSpotsOnlyCall{"mapSpotsOnlyCall", kText, "", "", kView, Owner::map, page::none, panel::map};
 /// The spots' program: "" any, "-" plain DX, "POTA" or another program.
 inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kView, Owner::map, page::none, panel::map,
-                                      kKeptByWorkflow | kKeptByStyle};
-/// Only DX spots (Chasing's at first).
-inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow | kKeptByStyle};
+                                      kKeptByWorkflow};
+/// Only DX spots.
+inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Only spots of the stations named here (More Filters' Spotted).
 inline constexpr Text mapSpotsStations{"mapSpotsStations", kList, "", ",", kView, Owner::map, page::none, panel::map,
                                        kResetByMoreFilters};
@@ -861,7 +863,7 @@ inline constexpr Text mapParkCounties{"mapParkCounties", kList, "", ";", kView, 
 
 /// The palette: 0 Standard ... 4 Night (red).
 inline constexpr Number mapPalette{"mapPalette", 0, {0, 4}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::map,
-                                   kKeptByStyle | kResetByMapDisplay};
+                                   kKeptBySetup | kResetByMapDisplay};
 /// Markers' size: 0 small ... 3 extra large.
 inline constexpr Number mapMarkerSize{"mapMarkerSize", 1, {0, 3}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                       kResetByMapDisplay};
@@ -935,14 +937,14 @@ inline constexpr Number mapLegendLayout{"mapLegendLayout", 0, {0, 1}, kSetting, 
                                         kResetByMapDisplay};
 /// The map's text: 0 standard, 1 large.
 inline constexpr Number mapTextSize{"mapTextSize", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
-                                    kKeptByStyle | kResetByMapDisplay};
+                                    kKeptBySetup | kResetByMapDisplay};
 /// Country flags shown.
 inline constexpr Flag mapFlags{"mapFlags", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
 /// What is chosen spotlit.
 inline constexpr Flag mapSpotlight{"mapSpotlight", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
 /// Distance rings from your grid.
 inline constexpr Flag mapRings{"mapRings", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
-                               kKeptByStyle | kResetByMapDisplay};
+                               kKeptBySetup | kResetByMapDisplay};
 /// Which of Map Appearance's cards were open, as earlier versions kept it; no code reads it (Map Display's groups are always open).
 inline constexpr Retired mapStyleGroupsOpen{"mapStyleGroupsOpen", State::stored, Owner::mapDisplay, "Map Appearance's cards open"};
 
@@ -1297,9 +1299,9 @@ inline constexpr Number uploadLast{"uploadLast", 0, unbounded, kView, Owner::imp
 /// Time Shift's time zone (its name).
 inline constexpr Text timeShiftZone{"timeShiftZone", kText, "", "", kView, Owner::logTools, page::none, panel::timeShift};
 
-// MARK: - What the workflows and the operating styles start from
+// MARK: - What the workflows start from
 
-/// A value a workflow or an operating style starts from.
+/// A value a workflow starts from.
 struct Preset {
     const Spec *setting;  ///< the declaration
     const char *value;    ///< its text to start from
@@ -1313,28 +1315,6 @@ inline constexpr Preset kOnAirFirst[] = {
     {&mapCqZones.spec, "0"}, {&mapShowItu.spec, "0"}, {&mapItuZones.spec, "0"}, {&mapShowIota.spec, "0"}, {&mapIota.spec, "0"},
     {&mapCities.spec, "0"}, {&mapContacts.spec, "0"}, {&mapPaths.spec, "0"}, {&mapMine.spec, "1"}, {&mapColorBy.spec, "0"},
     {&mapListKind.spec, "3"}, {&mapQuickView.spec, "0"}, {&mapGreyLine.spec, "1"}, {&mapDayNight.spec, "0"}};
-// Each operating style's own defaults (adif_styles' defaults; docs/OPERATING_STYLES_PLAN.md, "Stage 0 definition"): History's Quick
-// View 10 is Contacts; On the Air's 0 All spots, 1 Needed on its band; palette 0 Standard, 2 High contrast.
-/// Social: History's Contacts, no spots, the Standard palette.
-inline constexpr Preset kSocialDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"},
-                                             {&mapPalette.spec, "0"}};
-/// Chasing: On the Air's Needed on its band, plain DX spots, none of your own country's stations, no parks, the grey line, the
-/// Standard palette.
-inline constexpr Preset kChasingDefaults[] = {{&mapWorkflow.spec, "1"},      {&mapQuickView.spec, "1"},    {&mapShowPota.spec, "0"},
-                                              {&mapSpotsProgram.spec, "-"}, {&mapSpotsDxOnly.spec, "1"}, {&mapGreyLine.spec, "1"},
-                                              {&mapPalette.spec, "0"}};
-/// Contest: On the Air's All spots with their calls, CQ zones, High contrast; nothing moves by itself (the beacons, which take turns
-/// every 10 seconds, off).
-inline constexpr Preset kContestDefaults[] = {{&mapWorkflow.spec, "1"}, {&mapQuickView.spec, "0"}, {&mapShowSpots.spec, "1"},
-                                              {&mapSpotLabels.spec, "1"}, {&mapShowCq.spec, "1"},  {&mapCqZones.spec, "1"},
-                                              {&mapDxcc.spec, "0"},       {&mapBeacons.spec, "0"}, {&mapPalette.spec, "2"}};
-/// Portable: no feed starts by itself (no spots, solar data or aurora), and no grid over the contacts; High contrast, large text
-/// and distance rings.
-inline constexpr Preset kPortableDefaults[] = {{&mapWorkflow.spec, "0"}, {&mapQuickView.spec, "10"}, {&mapShowSpots.spec, "0"},
-                                               {&mapGreyLine.spec, "0"}, {&mapDayNight.spec, "0"},   {&mapSolar.spec, "0"},
-                                               {&mapAurora.spec, "0"},   {&mapGrid.spec, "0"},       {&mapPalette.spec, "2"},
-                                               {&mapTextSize.spec, "1"}, {&mapRings.spec, "1"}};
-
 // MARK: - Every declaration
 
 /// Every declaration, in the order they are declared (grouped by owner), for the printed registry, the tests, declarationOf and the

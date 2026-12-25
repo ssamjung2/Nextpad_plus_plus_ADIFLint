@@ -154,7 +154,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Decide:** where the right-click menu lives, and whether the note's on or off state is per profile.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The menu and the Station line. Proposes Look up in the same menu, and the Station line (which lists those fields) in place of the note.
 - [ ] Add a right-click menu with predefined logging fields based on operating style: POTA, DX, IOTA, SOTA, and other programs.
-  - **Correction:** the Map's operating styles are Social, Chasing, Contest and Portable (`mapOperatingStyle`). This item is about programs and activities, so call them program presets to avoid confusion with those styles.
+  - **Correction:** the Map's operating styles (Social, Chasing, Contest, Portable) were removed 2026-12-24, and Operating Aids follow an activity (Everyday, Hunting, Activating). This item is about programs, so call them program presets to avoid confusion with those.
   - **Today:** no presets. Fields… (`src/plugin/QsoFieldsPanel.mm`) edits the list, and Use the Log's Fields resets it. Activation fields exist for POTA, WWFF and SOTA (`activationFields` in `src/core/adif_profiles.h`). IOTA has no activation program in the code.
   - **Decide:** the field list for each preset (for example SIG, SIG_INFO and POTA_REF for POTA, SOTA_REF for SOTA, and the IOTA field for IOTA), and whether presets apply only to New QSO.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Program presets. Proposes a field list for each preset (Everyday, DX, POTA hunting, POTA activating, SOTA, WWFF, IOTA), applying to the QSO panel only.
@@ -165,7 +165,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Decide:** ADIF names as the labels, as now, or plain words with the ADIF name in the tooltip.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design. About 450 points for everyday logging and 390 for an activation.
 - [ ] Keep one status line at the form's foot: what stops Log QSO, or "Ready to log", and what logging will also spot. *(Added 2026-11-18.)*
-  - **Today:** each field is checked as you type and a duplicate gets a warning (USER_GUIDE). In the Portable style, Operating Aids says "Ready to log" or what is missing; the form itself has no one place that does.
+  - **Today:** each field is checked as you type and a duplicate gets a warning (USER_GUIDE). While activating, Operating Aids says "Ready to log" or what is missing; the form itself has no one place that does.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The foot.
 - [ ] Show the verdict in one line under the call: a duplicate, or what the contact is new for. *(Added 2026-11-18.)*
   - **Today:** the reasons are in QSO Details (Why this contact), which may be closed or behind a tab.
@@ -269,7 +269,7 @@ The panel is registry id `aids` in `src/plugin/PanelTable.mm`. Its suggestions, 
     less the title line says how many wait, with them in its tooltip.
 - [x] Make new suggestions new: a natural pause brings back the same ones, and dismissing them all leaves the panel silently empty.
   - **Found:** by the owner, 2026-11-18, testing Operating Aids with VoiceOver: after dismissing the suggestions shown, typing a new call brought none, and the natural-pause timing seemed to do nothing. Not caused by the windowing spike's containment: the aids are worked out the same whether the panel shows, docked or not.
-  - **Today:** `aids::suggest` (`src/core/adif_aids.cpp`) picks from one list in a fixed order (style, mode, before or during a contact, what the notes cover, minus the dismissed), starting at `skip`, which `updateAids` (`src/plugin/Panels/Qso/AidsPanel.mm`) resets to 0 for each new call. So each natural pause (a new call, the lookup's answer, a QSO logged) chooses afresh but gets the same suggestions; only Skip moves along. Dismiss is for good (the `aidsDismissed` setting): Chasing has seven prompts during a contact, so seven Dismiss presses leave no suggestion for any call until Bring Back Dismissed Suggestions, and the panel doesn't say why it is empty. Each keystroke in CALL counts as a new call, though USER_GUIDE says suggestions "never change while you type" (the same suggestions come back, so it mostly doesn't show). Checked by calling `aids::suggest` directly: Chasing at Standard gives `phonetics` for W1AW, K1JT and N0AX alike (`dx-listen` after one Skip), and nothing after seven dismissals; Social gives `name-qth` and `report` for each call, and nothing after nine.
+  - **Today:** `aids::suggest` (`src/core/adif_aids.cpp`) picks from one list in a fixed order (activity, mode, before or during a contact, what the notes cover, minus the dismissed), starting at `skip`, which `updateAids` (`src/plugin/Panels/Qso/AidsPanel.mm`) resets to 0 for each new call. So each natural pause (a new call, the lookup's answer, a QSO logged) chooses afresh but gets the same suggestions; only Skip moves along. Dismiss is for good (the `aidsDismissed` setting): Chasing has seven prompts during a contact, so seven Dismiss presses leave no suggestion for any call until Bring Back Dismissed Suggestions, and the panel doesn't say why it is empty. Each keystroke in CALL counts as a new call, though USER_GUIDE says suggestions "never change while you type" (the same suggestions come back, so it mostly doesn't show). Checked by calling `aids::suggest` directly: Chasing at Standard gives `phonetics` for W1AW, K1JT and N0AX alike (`dx-listen` after one Skip), and nothing after seven dismissals; Social gives `name-qth` and `report` for each call, and nothing after nine.
   - **Build:** a natural pause moves on to the next suggestions (an offset kept across calls, which Skip also advances); when every suggestion for the style is dismissed, a line says so, with Bring Back Dismissed Suggestions; a call counts as new once it settles (the lookup's answer, or leaving the field), not at each keystroke, as USER_GUIDE says. Tests in `tests/adif_tests.cpp` for each.
   - **Decide:** whether a dismissed suggestion stays dismissed for good (today) or only for this call or session; and whether the next suggestions follow the list's order or the QSO's progress.
   - **Design:** goes with "Improve suggestions" above and docs/PANEL_PRESENTATIONS.md (Operating Aids, You might).
@@ -307,7 +307,7 @@ The panel is registry id `aids` in `src/plugin/PanelTable.mm`. Its suggestions, 
   - **Design:** not designed in docs/PANEL_PRESENTATIONS.md; the panel's tall form (over 320 points) is where it would live.
 - [x] Arrange the aids as blocks in a fixed order (Now, Send next, Before, You might, Reference), each sized by the panel's height. *(Added 2026-11-18.)*
   - **Today:** one list: the style's facts, your QSOs before, the scripts, then the suggestions, as a List, Cards or a Status Display. A short frame shows the top of the list and cuts off the rest.
-  - **Build:** each block states what it shows under 120 points, from 120 to 320, and over 320. An activation's progress is a count and a bar in Now. In Social, Before leads.
+  - **Build:** each block states what it shows under 120 points, from 120 to 320, and over 320. An activation's progress is a count and a bar in Now. For Everyday, Before leads.
   - **Decide:** whether the contest's Now block also shows QSOs per band (the Contest window lists them today).
   - **Design:** docs/PANEL_PRESENTATIONS.md, Operating Aids, Design.
   - **Decided 2026-12-15 (the owner, on the elmer2 sheet, questions 2 and 8 as built):** the contest's Now block lists no QSOs
@@ -502,7 +502,7 @@ Added 2026-11-18 with docs/PANEL_PRESENTATIONS.md (Rules for every panel) and do
   - **Decided 2026-11-18:** when a call is typed in the QSO panel, the map shows a marker for the contact. The map does not zoom in to the contact: it is shown on the fuller view, 1× to 2.5×.
   - **Decided 2026-11-18:** the marker goes where the QSO's details put the contact as they are filled in: when a grid square, a POTA park or another location is given, that is where the marker is shown.
   - **Decided 2026-11-18:** when the contact is outside the view, the map jumps to where the contact can be seen, at the same zoom. It moves; it does not zoom in or out.
-  - **Constraint:** an operating style never moves the map or changes its zoom (USER_GUIDE, Operating styles), and Start Logging opens the map at 2.5× about Home. Whatever this item does to the view must not be mistaken for a style doing it.
+  - **Constraint:** choosing a workflow or a Quick View never moves the map or changes its zoom (USER_GUIDE, The contact you are logging), and Start Logging opens the map at 2.5× about Home. Whatever this item does to the view must not be mistaken for one of them doing it.
   - **Build:** the Map observes `ADIFCurrentQsoChangedNotification` and draws one marker of its own kind for the contact in hand, with a legend entry. The marker moves as better places arrive. Proposed order, best first: LAT and LON; GRIDSQUARE; the park or summit in POTA_REF, SIG_INFO, WWFF_REF or SOTA_REF (from the park list); the lookup's grid; its spot; its country, roughly. The Static Map should use the same order, so the two never disagree; today its order has no step for a park typed by hand. The move is a change of the map's centre only; it waits for the place to settle (the lookup's answer, a grid typed in full) so the map does not jump on every keystroke.
   - **Decide:** how far the map moves: the least that brings the contact into view with a margin (proposed), or centred on the contact; and that it stays still when the contact is already in view (proposed). Whether a line from your station is drawn. The order above, where a park outranks a callbook's grid (an activator is at the park, not at home). How a contact placed only by its country is shown as approximate. What happens to the marker after Log QSO.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Interactive Map, The contact in hand, on the map; Rules, 1.
@@ -613,7 +613,7 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **The Map's tooltips name the right place.** *(R5e, S.)*
   - **Today:** shown to the user today: "the header's QSL synced" (it is in the status bar); the place filters' "in the
     toolbar" (the filter bar); "in the list beside it" in `Panels/Map/MapHeader.mm` and `ParkFilter.mm` (the list is
-    under the map); "No style" in `MapCommands.mm` and "No Style" in `OperatingStyles.mm`. The selected panel's "Hide
+    under the map). The selected panel's "Hide
     this panel" isn't checked against the panel. From the guide's check: "the button at the right of the header"
     (`SelectedPanel.mm`; it is in the toolbar); tips and VoiceOver names that speak of Show or Overlay boxes, which are
     Worked, All and Labels (`MapLayerTable.h`, which also leaves out ClubsOTA; `SpotsSection.mm`, `Spots.mm`,
@@ -676,8 +676,7 @@ the review's: S (a day or less), M (a few days), L (a week or more).
   - **Today:** `createLogbook` and `renameLogbook` say "a logbook needs a name" when the database is closed.
   - **Build:** say that the database is closed.
 - [ ] **Spothole's status names the interval in use.** *(R5c, S.)* Shown to the user today.
-  - **Today:** `Services/Spots.mm` says "(every 2 minutes)" also when the Portable style or a slow connection asks
-    every 5.
+  - **Today:** `Services/Spots.mm` says "(every 2 minutes)" also when a slow connection asks every 5.
   - **Build:** the interval in use.
 - [ ] **Park outlines' download checks its last step.** *(R5c, S.)* Shown to the user today.
   - **Today:** `finish()` in `Services/ParkOutlines.mm` doesn't check `std::rename`, so a failed rename reports success

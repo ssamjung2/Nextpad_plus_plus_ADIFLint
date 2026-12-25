@@ -18,9 +18,8 @@
 #include <vector>
 
 #ifdef __OBJC__
-/// Posted by the Map (its name defined here, beside the table) when Chasing's opportunities are ranked afresh (the spots changed,
-/// or Next chose another): Operating Aids, the Static Map and the Map's contact in hand follow. An operating style chosen is a
-/// setting's change (ADIFSettingChangedNotification), not this.
+/// Posted by the Map (its name defined here, beside the table) when Hunting's opportunities are ranked afresh (the spots changed,
+/// or Next chose another): Operating Aids, the Static Map and the Map's contact in hand follow.
 extern NSString *const ADIFOpportunitiesChangedNotification;
 #endif
 

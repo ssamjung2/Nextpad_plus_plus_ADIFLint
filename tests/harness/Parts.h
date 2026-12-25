@@ -333,15 +333,8 @@ void spots();
 void spotsAgain();
 /// VoiceOver on the map (spots() at 1A0KM's spot): its legend, selection, points and spots' rotor read and pressed; its controls named.
 void voiceOver();
-/// The toolbar's operating styles (map.operatingStyle), as stylesFirst() found it; nil if the Map has none.
-extern NSSegmentedControl *styleBar;
-/// The workflows (History, On the Air) in the Map's toolbar.
+/// The workflows (History, On the Air) in the Map's toolbar, as the part that uses it last found it.
 extern NSSegmentedControl *wfBar;
-/// A style chosen (its id: social, chasing, contest, portable: its segment clicked), or the menu beside them by an item's title (No Style,
-/// Reset, Save, Info...; Restore Previous Style through Info's button); whether it was there.
-bool styleMenu(NSString *titleOrId);
-/// The styles: none at first, each chosen, kept, reset, saved, restored, explained; the map's place kept; VoiceOver and the keyboard.
-void stylesFirst();
 /// The Map's kept drawing made stale by each change that should (Panels/Map/MapCaches.h): its picture then the one drawn with
 /// nothing kept, byte for byte.
 void caches();
@@ -351,10 +344,11 @@ void gestures();
 /// The Map's picture as layers (Panels/Map/MapPicture.mm): hover draws no map layer; a change draws the layers that show it only;
 /// the chrome stays put during a gesture; a pan within the margin uncovers the map drawn; no layer left stale after a change.
 void pictureLayers();
-/// No style moves a panel or a window: the Map in its own window, in the console, and in its own beside it.
-void stylesLeavePanels();
-/// The Map's own window's toolbar: its items in Apple's order in three groups, the styles centred; no panel's button (the console's
-/// toolbar has them), More's Panels menu instead; not customisable.
+/// Offline Mode and Night Mode move no panel or window: the Map in its own window, in the console, and in its own beside it; the
+/// console's Log Table button; Spots a normal window.
+void togglesLeavePanels();
+/// The Map's own window's toolbar: its items in Apple's order, nothing centred; no panel's button (the console's toolbar has them),
+/// More's Panels menu instead; arranged by the person.
 void toolbarPanels();
 /// The documentation's screenshots (ADIFLINT_DOCS only).
 void docs();
@@ -407,7 +401,10 @@ void panel();
 #pragma mark - OperatingAids
 
 namespace operatingaids {
-/// Operating Aids in Social, Contest, Portable and Chasing: before, notes, suggestions, scripts, Copy, Station Facts, options, Prompt
+/// The aids for an activity by its id (everyday, hunting, activating) whatever is going on, or as what is going on chooses (nil);
+/// brought up to date for New QSO's contact.
+void activity(NSString *ident);
+/// Operating Aids in Everyday, Activating and Hunting: before, notes, suggestions, scripts, Copy, Station Facts, options, Prompt
 /// Style.
 void aids();
 }  // namespace operatingaids
@@ -415,18 +412,25 @@ void aids();
 #pragma mark - OperatingAidsPanel
 
 namespace operatingaidspanel {
-/// Suggestions: as many as the menu says in each style, new ones for each new call, all dismissed said; nothing changed while typing.
+/// Suggestions: as many as the menu says in each activity, new ones for each new call, all dismissed said; nothing changed while typing.
 void suggestions();
-/// Which blocks show at 100, 200 and 400 points, in each style, look and text size; the count of suggestions that wait.
+/// Which blocks show at 100, 200 and 400 points, in each activity, look and text size; the count of suggestions that wait.
 void blocks();
 /// The scripts as steps: opened, copied and moved on, with the pointer and the keyboard; none for a mode, said.
 void steps();
 /// The band plan and the Q-codes, with no contact in hand and when asked for.
 void reference();
+/// What is going on chooses the activity: Everyday; Hunting for a station spotted or a spot used; Activating in an activation or a
+/// contest. The menu's heading and the colour say which.
+void activities();
 /// Now's count and bar in an activation, its verdict and exchange in a contest.
 void activationAndContest();
 /// The blocks for the height a console frame gives the panel.
 void inConsole();
+/// Start Activation for US-1234, into the log open now; its window.
+NSWindow *startActivation();
+/// The activation finished from its window, and the windows Finish… opens put away.
+void finishActivation(NSWindow *task);
 }  // namespace operatingaidspanel
 
 #pragma mark - OfflineMode
@@ -462,6 +466,9 @@ void views();
 void commands();
 /// The World Map view's toolbar: the Map's controls after the view switcher, in the arrangement its own window's toolbar has.
 void mapToolbars();
+/// The Activation view's toolbar, the activator's: its items named, the mode, Spot Myself, Offline and Night following what they
+/// change; its frames changed by the panels' buttons, kept, and its five again with Restore Default Layout.
+void activation();
 }  // namespace windowviews
 
 #pragma mark - PanelHosts

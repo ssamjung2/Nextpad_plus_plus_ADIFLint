@@ -208,11 +208,11 @@ struct ADIFMapSpot {
     std::vector<ADIFSpotHeard> heard;  ///< newest first, one per spotter, at most 12, each where it is
     adif::SpotStatus status;           ///< what it means for the log (set by the view)
     std::string watched;               ///< what on your watch list it is for (adif::watchedFor), "" when nothing
-    /// Chasing's (adif_chase.h, set by the Map): how much it offers you.
+    /// Hunting's (adif_chase.h, set by the Map): how much it offers you.
     int score = 0;
-    /// Chasing's: why, in words.
+    /// Hunting's: why, in words.
     std::string why;
-    /// Chasing's: its place in the order (1 the best; 0 no opportunity).
+    /// Hunting's: its place in the order (1 the best; 0 no opportunity).
     size_t rank = 0;
     int reason = -1;  ///< its most valuable reason (adif::chase::Reason); -1 none
 };

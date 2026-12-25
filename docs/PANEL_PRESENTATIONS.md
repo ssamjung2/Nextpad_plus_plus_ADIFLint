@@ -146,8 +146,8 @@ logs from any field and Escape clears, as now.
 **When the frame is short** it gives up, in order: the lookup line; the Time row while it is "now";
 the group headings. Only This contact scrolls. Never the call or the foot.
 
-**By style.** Social: NOTES is a box of several lines that takes the form's spare height. Contest:
-the exchange joins the reports' row, in the order it is sent.
+**By activity** (the operating styles until 2026-12-24). Everyday: NOTES is a box of several lines that takes the
+form's spare height. A contest: the exchange joins the reports' row, in the order it is sent.
 
 ### Backlog
 
@@ -332,19 +332,20 @@ Five blocks in a fixed order, each sized by the slot's height.
 | **You might**: suggestions | — | — | The number the menu says |
 | **Reference**: the band plan for the band in the form; Q-codes | — | With no contact in hand | With no contact in hand, or on request |
 
-In Social, Before leads; in the other styles, Now leads.
+For Everyday, Before leads; for Hunting and Activating, Now leads (the styles until 2026-12-24: Social is Everyday,
+Chasing Hunting, Portable and Contest Activating).
 
-**Now, by style.**
+**Now, by activity.**
 
-- Contest: duplicate or not under the contest's rule, what is new (a multiplier), and what the
+- Activating in a contest: duplicate or not under the contest's rule, what is new (a multiplier), and what the
   exchange still needs.
-- Portable: the activation's count as a number and a bar; ready to log or what is missing; saved
+- Activating: the activation's count as a number and a bar; ready to log or what is missing; saved
   locally or not; synced, or how many wait.
-- Chasing: where the call stands among the opportunities, and a warning when the form's frequency or
+- Hunting: where the call stands among the opportunities, and a warning when the form's frequency or
   mode differs from the spot's. **Split and Fox and Hound** guidance belongs here: when the spot's
   comment or mode shows the station is listening elsewhere, the warning says so and what to do. Its
   wording waits for the backlog item's sources.
-- Social: nothing; Before takes its place.
+- Everyday: nothing; Before takes its place.
 
 **Send next.** The exchange as steps. The next step is open and outlined; the others are a line each.
 Scripts are boxed, in the typeface they are sent in, with Copy.
@@ -389,7 +390,7 @@ header's count, and the other blocks stay. Built otherwise than above:
 
 - Now in a contest says nothing about what is new: the code knows no contest's multipliers. It says what it knows: a
   duplicate or not and under which rule, what is still to copy, and what the lookup filled, so has still to be heard.
-- Social under 120 points: Before takes Now's place, then the next script.
+- Everyday under 120 points: Before takes Now's place, then the next script.
 - Before has no heading of its own; its first line starts with "Before". Headings show over 320 points alone.
 - From 120 to 320 points, the facts after the first share two lines at most; their tooltip has each in full.
 - No bar before an activation's first QSO.
@@ -819,7 +820,7 @@ one action. A failure names its source and the age of whatever is still shown. N
 | QSO | No log open: "Open a log to start logging", with Open Log…. A log open: the empty form, the keyboard in CALL | The lookup: one line under the call ("QRZ.com is not answering; country data used"). A log that cannot be written: the foot says why and what repairs it, and Log QSO is unavailable |
 | QSO Details | "No contact in hand. Type a call, or choose a spot or a row." Under it, the log at a glance: today's QSOs and what was new | A lookup still asking: "asking QRZ.com…" on its line, the rest shown as it arrives. Look up off: the facts it has, marked "from country data" |
 | Static Map | Today's contacts with distance rings | No place for your station: "Set Your Station's grid", with the link |
-| Operating Aids | Before a contact: the calling scripts and Reference. No style chosen: "Choose an operating style for aids", with the four | — |
+| Operating Aids | Before a contact: the calling scripts and Reference. No QSO panel open: why there are none (built otherwise: the activity follows what you are doing, 2026-12-24) | — |
 | Log Table | An empty log: the heading and "No QSOs yet. The first one you log appears here." A filter with no match: "No rows match", with Clear | Not the document in front, read-only, or structurally broken: one line above the heading saying which and what repairs it; the rows still show |
 | Spots | "No spots on 20m CW now", with Widen the Filters | Offline Mode: "Offline Mode is on: no spots". A source not answering: the spots it last gave, with their age and the source's name |
 | Sync Activity | Not started: the set-up open and Start. Listening, nothing arrived: "Listening. Nothing has arrived yet." | A program needing attention, or a logbook stopped: the state turns to a warning and names it |

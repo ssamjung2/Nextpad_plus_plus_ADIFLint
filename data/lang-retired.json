@@ -209,6 +209,22 @@
     "ko": "Configured Accounts"
    }
   },
+  "After": {
+   "translations": {
+    "de": "Nachher",
+    "es": "Después",
+    "fr": "Après",
+    "ja": "変更後",
+    "ko": "이후"
+   },
+   "after": {
+    "de": "← Back to {list}",
+    "es": "← Back to {list}",
+    "fr": "← Back to {list}",
+    "ja": "← Back to {list}",
+    "ko": "← Back to {list}"
+   }
+  },
   "Age:": {
    "translations": {
     "de": "Alter:",
@@ -255,6 +271,22 @@
     "fr": "Save Layout As…",
     "ja": "Save Layout As…",
     "ko": "Save Layout As…"
+   }
+  },
+  "Bring back every dismissed suggestion, in every operating style": {
+   "translations": {
+    "de": "Alle ausgeblendeten Vorschläge zurückholen, in jedem Betriebsstil",
+    "es": "Recuperar todas las sugerencias descartadas, en todos los estilos de operación",
+    "fr": "Rétablir toutes les suggestions écartées, dans tous les styles d'opération",
+    "ja": "すべての運用スタイルで、非表示にした提案をすべて戻す",
+    "ko": "모든 운용 스타일에서 숨긴 제안을 모두 되돌리기"
+   },
+   "after": {
+    "de": "Bring Back",
+    "es": "Bring Back",
+    "fr": "Bring Back",
+    "ja": "Bring Back",
+    "ko": "Bring Back"
    }
   },
   "Bulk Edit Selected...": {
@@ -369,6 +401,22 @@
     "ko": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet"
    }
   },
+  "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line": {
+   "translations": {
+    "de": "Jagd: der nächste gesuchte Kontakt. Auf Sendung, die auf ihrem Band gesuchten Stationen zuerst, nur reine DX-Spots, mit DXCC-Schattierung und der Grey Line",
+    "es": "Caza: el próximo contacto necesario. En el aire, primero las estaciones necesarias en su banda, solo spots DX normales, con sombreado DXCC y la línea gris",
+    "fr": "Chasse : le prochain contact utile. À l'antenne, d'abord les stations utiles sur leur bande, les spots DX ordinaires seulement, avec l'ombrage DXCC et la ligne grise",
+    "ja": "チェイス: 次に必要な交信を。オンエアで、そのバンドで必要な局を先に、通常のDXスポットのみ、DXCC の塗り分けとグレイラインを表示",
+    "ko": "체이싱: 다음에 필요한 교신. 온에어, 그 밴드에서 필요한 국을 먼저, 일반 DX 스팟만, DXCC 음영과 그레이 라인"
+   },
+   "after": {
+    "de": "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.",
+    "es": "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.",
+    "fr": "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.",
+    "ja": "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.",
+    "ko": "Calls, references (a POTA park, an IOTA group…) and DXCC entities to watch for. When one is spotted, it shows in My watch list (On the Air's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose."
+   }
+  },
   "Checking...": {
    "translations": {
     "de": "Wird geprüft...",
@@ -433,6 +481,22 @@
     "ko": "Choose a log file another program adds QSOs to"
    }
   },
+  "Choose a style first": {
+   "translations": {
+    "de": "Zuerst einen Stil wählen",
+    "es": "Elija primero un estilo",
+    "fr": "Choisissez d'abord un style",
+    "ja": "先にスタイルを選んでください",
+    "ko": "먼저 스타일을 고르세요"
+   },
+   "after": {
+    "de": "• You changed its settings: Reset gives its own back (the menu beside)",
+    "es": "• You changed its settings: Reset gives its own back (the menu beside)",
+    "fr": "• You changed its settings: Reset gives its own back (the menu beside)",
+    "ja": "• You changed its settings: Reset gives its own back (the menu beside)",
+    "ko": "• You changed its settings: Reset gives its own back (the menu beside)"
+   }
+  },
   "Choose...": {
    "translations": {
     "de": "Wählen...",
@@ -465,6 +529,22 @@
     "ko": "Arrange Panels"
    }
   },
+  "Chosen: click it again for no style": {
+   "translations": {
+    "de": "Gewählt: erneut klicken für keinen Stil",
+    "es": "Elegido: vuelva a hacer clic para no usar estilo",
+    "fr": "Choisi : cliquez de nouveau pour aucun style",
+    "ja": "選択中: もう一度クリックするとスタイルなし",
+    "ko": "선택됨: 다시 클릭하면 스타일 없음"
+   },
+   "after": {
+    "de": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call",
+    "es": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call",
+    "fr": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call",
+    "ja": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call",
+    "ko": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call"
+   }
+  },
   "Club:": {
    "translations": {
     "de": "Club:",
@@ -495,6 +575,22 @@
     "fr": "Expand",
     "ja": "Expand",
     "ko": "Expand"
+   }
+  },
+  "Colour by": {
+   "translations": {
+    "de": "Färben nach",
+    "es": "Colorear por",
+    "fr": "Colorer par",
+    "ja": "色分け",
+    "ko": "색 기준"
+   },
+   "after": {
+    "de": "Quick View",
+    "es": "Quick View",
+    "fr": "Quick View",
+    "ja": "Quick View",
+    "ko": "Quick View"
    }
   },
   "Console": {
@@ -591,6 +687,22 @@
     "fr": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
     "ja": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line",
     "ko": "Chasing: the next needed contact. DX Chase, the stations needed on their band first, with DXCC shading and the grey line"
+   }
+  },
+  "Contest: valid contacts quickly. On the Air, every spot with its call, CQ zones, high contrast; nothing else moves": {
+   "translations": {
+    "de": "Contest: schnell gültige Kontakte. Auf Sendung, jeder Spot mit seinem Rufzeichen, CQ-Zonen, hoher Kontrast; sonst bewegt sich nichts",
+    "es": "Concurso: contactos válidos, rápido. En el aire, cada spot con su indicativo, zonas CQ, alto contraste; nada más se mueve",
+    "fr": "Concours : des contacts valides, vite. À l'antenne, chaque spot avec son indicatif, zones CQ, contraste élevé ; rien d'autre ne bouge",
+    "ja": "コンテスト: 有効な交信を素早く。オンエアで全スポットをコールサイン付きで、CQ ゾーン、高コントラスト。ほかは動きません",
+    "ko": "콘테스트: 유효한 교신을 빠르게. 온에어, 모든 스팟을 호출 부호와 함께, CQ 존, 고대비; 그 밖에는 움직이지 않음"
+   },
+   "after": {
+    "de": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line",
+    "es": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line",
+    "fr": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line",
+    "ja": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line",
+    "ko": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line"
    }
   },
   "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
@@ -1473,6 +1585,38 @@
     "ko": "Font"
    }
   },
+  "For {style}, {mode}": {
+   "translations": {
+    "de": "Für {style}, {mode}",
+    "es": "Para {style}, {mode}",
+    "fr": "Pour {style}, {mode}",
+    "ja": "{style}、{mode} 用",
+    "ko": "{style}, {mode}용"
+   },
+   "after": {
+    "de": "For this log",
+    "es": "For this log",
+    "fr": "For this log",
+    "ja": "For this log",
+    "ko": "For this log"
+   }
+  },
+  "Forget the defaults you saved for this style, and reset it to the recommended ones": {
+   "translations": {
+    "de": "Die für diesen Stil gespeicherten Standardwerte verwerfen und auf die empfohlenen zurücksetzen",
+    "es": "Olvidar los valores guardados para este estilo y restablecer los recomendados",
+    "fr": "Oublier les valeurs enregistrées pour ce style, et revenir aux valeurs recommandées",
+    "ja": "このスタイルに保存した既定値を破棄し、推奨値に戻す",
+    "ko": "이 스타일에 저장한 기본값을 지우고 권장값으로 되돌리기"
+   },
+   "after": {
+    "de": "Click for Sources and Filters.",
+    "es": "Click for Sources and Filters.",
+    "fr": "Click for Sources and Filters.",
+    "ja": "Click for Sources and Filters.",
+    "ko": "Click for Sources and Filters."
+   }
+  },
   "Frame actions: a panel as a tab here or beside it, the frames side by side or one above the other, the frame to an edge of the console, close": {
    "translations": {
     "de": "Rahmenaktionen: einen Bereich hier als Tab oder daneben einfügen, die Rahmen nebeneinander oder übereinander, den Rahmen an einen Rand der Konsole, schließen",
@@ -1665,6 +1809,22 @@
     "ko": "Forget the defaults you saved for this style, and reset it to the recommended ones"
    }
   },
+  "Info…": {
+   "translations": {
+    "de": "Info…",
+    "es": "Información…",
+    "fr": "Infos…",
+    "ja": "情報…",
+    "ko": "정보…"
+   },
+   "after": {
+    "de": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "es": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "fr": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "ja": "Forget the defaults you saved for this style, and reset it to the recommended ones",
+    "ko": "Forget the defaults you saved for this style, and reset it to the recommended ones"
+   }
+  },
   "It leaves the list until you add it again (Add...).": {
    "translations": {
     "de": "Sie verschwindet aus der Liste, bis Sie sie erneut hinzufügen (Hinzufügen...).",
@@ -1679,6 +1839,54 @@
     "fr": "It isn't an ADIF log.",
     "ja": "It isn't an ADIF log.",
     "ko": "It isn't an ADIF log."
+   }
+  },
+  "Its default": {
+   "translations": {
+    "de": "Standard",
+    "es": "Predeterminado",
+    "fr": "Par défaut",
+    "ja": "既定値",
+    "ko": "기본값"
+   },
+   "after": {
+    "de": "Info…",
+    "es": "Info…",
+    "fr": "Info…",
+    "ja": "Info…",
+    "ko": "Info…"
+   }
+  },
+  "Its defaults: the recommended ones": {
+   "translations": {
+    "de": "Seine Standardwerte: die empfohlenen",
+    "es": "Sus valores predeterminados: los recomendados",
+    "fr": "Ses valeurs par défaut : les recommandées",
+    "ja": "既定値: 推奨値",
+    "ko": "기본값: 권장값"
+   },
+   "after": {
+    "de": "Its default",
+    "es": "Its default",
+    "fr": "Its default",
+    "ja": "Its default",
+    "ko": "Its default"
+   }
+  },
+  "Its defaults: yours, saved with Save": {
+   "translations": {
+    "de": "Seine Standardwerte: Ihre, mit Sichern gespeichert",
+    "es": "Sus valores predeterminados: los suyos, guardados con Guardar",
+    "fr": "Ses valeurs par défaut : les vôtres, enregistrées avec Enregistrer",
+    "ja": "既定値: 保存で保存したあなたの設定",
+    "ko": "기본값: 저장으로 저장한 내 설정"
+   },
+   "after": {
+    "de": "Its defaults: the recommended ones",
+    "es": "Its defaults: the recommended ones",
+    "fr": "Its defaults: the recommended ones",
+    "ja": "Its defaults: the recommended ones",
+    "ko": "Its defaults: the recommended ones"
    }
   },
   "Its panels, with the Map in the Operating Console: {layout}": {
@@ -1729,6 +1937,22 @@
     "ko": "Keep"
    }
   },
+  "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)": {
+   "translations": {
+    "de": "Diese Einstellungen als Standardwerte von {style} behalten: der Ausgangspunkt und das, was Zurücksetzen wiederherstellt (Info bietet die empfohlenen wieder)",
+    "es": "Guardar estos ajustes como predeterminados de {style}: su punto de partida y lo que Restablecer devuelve (Información recupera los recomendados)",
+    "fr": "Garder ces réglages comme valeurs par défaut de {style} : son point de départ, et ce que Réinitialiser rétablit (Infos redonne les recommandées)",
+    "ja": "この設定を {style} の既定値にする: 開始時の設定と、リセットで戻る設定 (推奨値は情報から)",
+    "ko": "이 설정을 {style}의 기본값으로 두기: 시작할 때의 설정이자 초기화로 돌아갈 설정 (권장값은 정보에서)"
+   },
+   "after": {
+    "de": "Its defaults: yours, saved with Save",
+    "es": "Its defaults: yours, saved with Save",
+    "fr": "Its defaults: yours, saved with Save",
+    "ja": "Its defaults: yours, saved with Save",
+    "ko": "Its defaults: yours, saved with Save"
+   }
+  },
   "Labels show:": {
    "translations": {
     "de": "Beschriftungen zeigen:",
@@ -1759,6 +1983,54 @@
     "fr": "Language",
     "ja": "Language",
     "ko": "Language"
+   }
+  },
+  "Last change: {from} to {to}": {
+   "translations": {
+    "de": "Letzte Änderung: {from} zu {to}",
+    "es": "Último cambio: de {from} a {to}",
+    "fr": "Dernier changement : {from} vers {to}",
+    "ja": "最後の変更: {from} から {to}",
+    "ko": "마지막 변경: {from}에서 {to}로"
+   },
+   "after": {
+    "de": "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
+    "es": "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
+    "fr": "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
+    "ja": "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)",
+    "ko": "Keep these settings as {style}'s own defaults: what it starts from, and what Reset gives back (Info has the recommended ones again)"
+   }
+  },
+  "Last change: {style}, reset to its defaults": {
+   "translations": {
+    "de": "Letzte Änderung: {style}, auf seine Standardwerte zurückgesetzt",
+    "es": "Último cambio: {style}, restablecido a sus valores predeterminados",
+    "fr": "Dernier changement : {style}, réinitialisé à ses valeurs par défaut",
+    "ja": "最後の変更: {style} を既定値にリセット",
+    "ko": "마지막 변경: {style}, 기본값으로 초기화"
+   },
+   "after": {
+    "de": "Last change: {from} to {to}",
+    "es": "Last change: {from} to {to}",
+    "fr": "Last change: {from} to {to}",
+    "ja": "Last change: {from} to {to}",
+    "ko": "Last change: {from} to {to}"
+   }
+  },
+  "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Chasing starts with it on; Only spots of shows all of one station's spots": {
+   "translations": {
+    "de": "Die Stationen in Ihrem eigenen DXCC-Gebiet weglassen: dem, in dem Ihr Locator liegt (Einstellungen, Ihre Station), sonst dem Ihres Rufzeichens. Jagd beginnt damit eingeschaltet; Nur Spots von zeigt alle Spots einer Station",
+    "es": "Omitir las estaciones de tu propia entidad DXCC: aquella en la que está tu cuadrícula (Ajustes, Tu estación), si no, la de tu indicativo. Caza empieza con esto activado; Solo spots de muestra todos los spots de una estación",
+    "fr": "Laisser de côté les stations de votre propre entité DXCC : celle où se trouve votre locator (Réglages, Votre station), sinon celle de votre indicatif. Chasse commence avec cette option cochée ; Seulement les spots de montre tous les spots d'une station",
+    "ja": "自分のDXCCエンティティの局を除外します: グリッドのあるエンティティ (設定、自局)、なければコールサインのエンティティです。チェイスではオンで始まります。「次の局のスポットのみ」ではその局のスポットをすべて表示します",
+    "ko": "내 DXCC 엔티티의 국을 뺍니다: 내 그리드가 있는 엔티티(설정, 내 국), 없으면 내 호출부호의 엔티티입니다. 체이싱은 이 옵션을 켠 채로 시작합니다. '이 국의 스팟만'은 한 국의 스팟을 모두 보여 줍니다"
+   },
+   "after": {
+    "de": "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (On the Air, the spots' age and source too).",
+    "es": "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (On the Air, the spots' age and source too).",
+    "fr": "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (On the Air, the spots' age and source too).",
+    "ja": "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (On the Air, the spots' age and source too).",
+    "ko": "Keep only the QSOs in these places, this close to your station, and of this kind: within a line any of its values, and every line that has values. Changes apply as you make them. Band, mode, dates and confirmation are in the toolbar (On the Air, the spots' age and source too)."
    }
   },
   "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. DX Chase starts with it on; Only spots of shows all of one station's spots": {
@@ -2209,6 +2481,22 @@
     "ko": "{distance} at {bearing}°"
    }
   },
+  "Night Mode (red, for your night vision)": {
+   "translations": {
+    "de": "Nachtmodus (rot, für die Nachtsicht)",
+    "es": "Modo nocturno (rojo, para la visión nocturna)",
+    "fr": "Mode nuit (rouge, pour la vision nocturne)",
+    "ja": "ナイトモード (赤、夜間視力のため)",
+    "ko": "야간 모드 (빨간색, 야간 시력 보호)"
+   },
+   "after": {
+    "de": "New suggestions",
+    "es": "New suggestions",
+    "fr": "New suggestions",
+    "ja": "New suggestions",
+    "ko": "New suggestions"
+   }
+  },
   "Night Mode sets the Night (red) palette while it is on (Preferences).": {
    "translations": {
     "de": "Der Nachtmodus stellt die Palette Nacht (rot) ein, solange er an ist (Einstellungen).",
@@ -2225,6 +2513,38 @@
     "ko": "Night Mode sets the Night (red) palette while it is on (General)."
    }
   },
+  "No Style": {
+   "translations": {
+    "de": "Kein Stil",
+    "es": "Sin estilo",
+    "fr": "Aucun style",
+    "ja": "スタイルなし",
+    "ko": "스타일 없음"
+   },
+   "after": {
+    "de": "None",
+    "es": "None",
+    "fr": "None",
+    "ja": "None",
+    "ko": "None"
+   }
+  },
+  "No Style; Reset, Save and Info for the style chosen": {
+   "translations": {
+    "de": "Kein Stil; Zurücksetzen, Sichern und Info für den gewählten Stil",
+    "es": "Sin estilo; Restablecer, Guardar e Información del estilo elegido",
+    "fr": "Aucun style ; Réinitialiser, Enregistrer et Infos pour le style choisi",
+    "ja": "スタイルなし。選んだスタイルのリセット、保存、情報",
+    "ko": "스타일 없음, 고른 스타일의 초기화, 저장, 정보"
+   },
+   "after": {
+    "de": "Last change: {style}, reset to its defaults",
+    "es": "Last change: {style}, reset to its defaults",
+    "fr": "Last change: {style}, reset to its defaults",
+    "ja": "Last change: {style}, reset to its defaults",
+    "ko": "Last change: {style}, reset to its defaults"
+   }
+  },
   "No contest is running: Contest... in New QSO chooses one, and its exchange": {
    "translations": {
     "de": "Kein Contest läuft: „Contest...“ in „Neues QSO“ wählt einen, mit seinem Austausch",
@@ -2232,6 +2552,22 @@
     "fr": "Aucun concours en cours : « Concours... » dans Nouveau QSO en choisit un, et son échange",
     "ja": "実施中のコンテストはありません。新規 QSO の「コンテスト...」で選び、ナンバーも決めます",
     "ko": "진행 중인 콘테스트가 없습니다. 새 QSO의 '콘테스트...'에서 고르고 교환 정보도 정합니다"
+   },
+   "after": {
+    "de": "Night Mode sets the Night (red) palette while it is on (General).",
+    "es": "Night Mode sets the Night (red) palette while it is on (General).",
+    "fr": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ja": "Night Mode sets the Night (red) palette while it is on (General).",
+    "ko": "Night Mode sets the Night (red) palette while it is on (General)."
+   }
+  },
+  "No contest is running: Contest… in New QSO chooses one, and its exchange": {
+   "translations": {
+    "de": "Kein Contest läuft: „Contest…“ in „Neues QSO“ wählt einen, mit seinem Austausch",
+    "es": "No hay ningún concurso en marcha: «Concurso…» en Nuevo QSO elige uno, y su intercambio",
+    "fr": "Aucun concours en cours : « Concours… » dans Nouveau QSO en choisit un, et son échange",
+    "ja": "実施中のコンテストはありません。新規 QSO の「コンテスト…」で選び、ナンバーも決めます",
+    "ko": "진행 중인 콘테스트가 없습니다. 새 QSO의 '콘테스트…'에서 고르고 교환 정보도 정합니다"
    },
    "after": {
     "de": "Night Mode sets the Night (red) palette while it is on (General).",
@@ -2257,6 +2593,22 @@
     "ko": "No new spots for 15 minutes or more: the feeds may have stopped"
    }
   },
+  "No operating style: the map stays as it is": {
+   "translations": {
+    "de": "Kein Betriebsstil: die Karte bleibt, wie sie ist",
+    "es": "Sin estilo de operación: el mapa queda como está",
+    "fr": "Aucun style d'opération : la carte reste telle quelle",
+    "ja": "運用スタイルなし: 地図はそのままです",
+    "ko": "운용 스타일 없음: 지도는 그대로입니다"
+   },
+   "after": {
+    "de": "{style} style: {n} settings changed",
+    "es": "{style} style: {n} settings changed",
+    "fr": "{style} style: {n} settings changed",
+    "ja": "{style} style: {n} settings changed",
+    "ko": "{style} style: {n} settings changed"
+   }
+  },
   "No opportunities: Live shows the spots, with the Spots layer on": {
    "translations": {
     "de": "Keine Gelegenheiten: Live zeigt die Spots, mit eingeschalteter Spots-Ebene",
@@ -2271,6 +2623,54 @@
     "fr": "No opportunities among the spots now: none brings anything new to your log",
     "ja": "No opportunities among the spots now: none brings anything new to your log",
     "ko": "No opportunities among the spots now: none brings anything new to your log"
+   }
+  },
+  "No style": {
+   "translations": {
+    "de": "Kein Stil",
+    "es": "Sin estilo",
+    "fr": "Aucun style",
+    "ja": "スタイルなし",
+    "ko": "스타일 없음"
+   },
+   "after": {
+    "de": "No Style",
+    "es": "No Style",
+    "fr": "No Style",
+    "ja": "No Style",
+    "ko": "No Style"
+   }
+  },
+  "None (the layers changed since)": {
+   "translations": {
+    "de": "Keine (die Ebenen wurden seither geändert)",
+    "es": "Ninguna (las capas cambiaron desde entonces)",
+    "fr": "Aucune (les couches ont changé depuis)",
+    "ja": "なし (その後レイヤーを変更)",
+    "ko": "없음 (이후 레이어 변경됨)"
+   },
+   "after": {
+    "de": "No style",
+    "es": "No style",
+    "fr": "No style",
+    "ja": "No style",
+    "ko": "No style"
+   }
+  },
+  "None for this style and mode": {
+   "translations": {
+    "de": "Keine für diesen Stil und diese Betriebsart",
+    "es": "Ninguno para este estilo y modo",
+    "fr": "Aucun pour ce style et ce mode",
+    "ja": "このスタイルとモードにはありません",
+    "ko": "이 스타일과 모드에는 없음"
+   },
+   "after": {
+    "de": "No park outlines downloaded yet (Settings, Reference Data, Park outlines).",
+    "es": "No park outlines downloaded yet (Settings, Reference Data, Park outlines).",
+    "fr": "No park outlines downloaded yet (Settings, Reference Data, Park outlines).",
+    "ja": "No park outlines downloaded yet (Settings, Reference Data, Park outlines).",
+    "ko": "No park outlines downloaded yet (Settings, Reference Data, Park outlines)."
    }
   },
   "Not arranged: Arrange Panels is off": {
@@ -2305,6 +2705,38 @@
     "ko": "Not on 12, 17, 30 or 60 m, and no WSJT modes such as FT8 (2027 rules)."
    }
   },
+  "Nothing differs from its defaults.": {
+   "translations": {
+    "de": "Nichts weicht von seinen Standardwerten ab.",
+    "es": "Nada difiere de sus valores predeterminados.",
+    "fr": "Rien ne diffère de ses valeurs par défaut.",
+    "ja": "既定値と違うところはありません。",
+    "ko": "기본값과 다른 것이 없습니다."
+   },
+   "after": {
+    "de": "No Style; Reset, Save and Info for the style chosen",
+    "es": "No Style; Reset, Save and Info for the style chosen",
+    "fr": "No Style; Reset, Save and Info for the style chosen",
+    "ja": "No Style; Reset, Save and Info for the style chosen",
+    "ko": "No Style; Reset, Save and Info for the style chosen"
+   }
+  },
+  "Nothing on the map changed": {
+   "translations": {
+    "de": "Auf der Karte hat sich nichts geändert",
+    "es": "Nada cambió en el mapa",
+    "fr": "Rien n'a changé sur la carte",
+    "ja": "地図は何も変わっていません",
+    "ko": "지도에서 바뀐 것이 없습니다"
+   },
+   "after": {
+    "de": "None (the layers changed since)",
+    "es": "None (the layers changed since)",
+    "fr": "None (the layers changed since)",
+    "ja": "None (the layers changed since)",
+    "ko": "None (the layers changed since)"
+   }
+  },
   "OPERATING LAYOUTS": {
    "translations": {
     "de": "BETRIEBSLAYOUTS",
@@ -2337,6 +2769,22 @@
     "ko": "Off##legend"
    }
   },
+  "Offline Mode (nothing fetched or sent)": {
+   "translations": {
+    "de": "Offline-Modus (nichts wird abgerufen oder gesendet)",
+    "es": "Modo sin conexión (nada se descarga ni se envía)",
+    "fr": "Mode hors ligne (rien n'est récupéré ni envoyé)",
+    "ja": "オフラインモード (取得も送信もしない)",
+    "ko": "오프라인 모드 (가져오거나 보내지 않음)"
+   },
+   "after": {
+    "de": "Off##aids",
+    "es": "Off##aids",
+    "fr": "Off##aids",
+    "ja": "Off##aids",
+    "ko": "Off##aids"
+   }
+  },
   "Offline mode is on, so ADIF Lint makes no network requests (ADIF Lint menu: Offline Mode).": {
    "translations": {
     "de": "Der Offline-Modus ist an, daher stellt ADIF Lint keine Netzwerkanfragen (Menü ADIF Lint: Offline-Modus).",
@@ -2351,6 +2799,22 @@
     "fr": "Offline mode is on",
     "ja": "Offline mode is on",
     "ko": "Offline mode is on"
+   }
+  },
+  "On": {
+   "translations": {
+    "de": "Ein",
+    "es": "Activado",
+    "fr": "Activé",
+    "ja": "オン",
+    "ko": "켬"
+   },
+   "after": {
+    "de": "Lines from the spotters",
+    "es": "Lines from the spotters",
+    "fr": "Lines from the spotters",
+    "ja": "Lines from the spotters",
+    "ko": "Lines from the spotters"
    }
   },
   "On##summary": {
@@ -2369,6 +2833,22 @@
     "ko": "On your watch list ({what})"
    }
   },
+  "One of yours": {
+   "translations": {
+    "de": "Eine eigene",
+    "es": "Una de las suyas",
+    "fr": "Une des vôtres",
+    "ja": "自分のビュー",
+    "ko": "내 보기"
+   },
+   "after": {
+    "de": "Nothing on the map changed",
+    "es": "Nothing on the map changed",
+    "fr": "Nothing on the map changed",
+    "ja": "Nothing on the map changed",
+    "ko": "Nothing on the map changed"
+   }
+  },
   "Online-service accounts, saved in your macOS Keychain.": {
    "translations": {
     "de": "Online-Dienstkonten, gespeichert im macOS-Schlüsselbund.",
@@ -2383,6 +2863,22 @@
     "fr": "Downloaded",
     "ja": "Downloaded",
     "ko": "Downloaded"
+   }
+  },
+  "Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World Map's now": {
+   "translations": {
+    "de": "Nur solange die Karte die Einrichtung der Ansicht Betrieb hat, die sie in der Ansicht Betrieb erhält: jetzt hat sie die der Weltkarte",
+    "es": "Solo mientras el mapa tiene la configuración de la vista Operación, que toma en la vista Operación: ahora tiene la del Mapa mundial",
+    "fr": "Seulement tant que la carte a la configuration de la vue Trafic, qu'elle prend dans la vue Trafic : elle a maintenant celle de la Carte du monde",
+    "ja": "マップが運用ビューの設定を持つ間のみ（運用ビューで設定されます）: 現在は世界地図の設定です",
+    "ko": "지도가 운용 보기의 설정을 가진 동안에만 (운용 보기에서 적용됩니다): 지금은 세계 지도의 설정입니다"
+   },
+   "after": {
+    "de": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "es": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "fr": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "ja": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear",
+    "ko": "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear"
    }
   },
   "Open File...": {
@@ -2447,6 +2943,22 @@
     "fr": "Operating Aids ({style}): hidden",
     "ja": "Operating Aids ({style}): hidden",
     "ko": "Operating Aids ({style}): hidden"
+   }
+  },
+  "Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the Map's toolbar), for the contact in New QSO.": {
+   "translations": {
+    "de": "Betriebshilfen gibt es mit einem Betriebsstil (Social, Chasing, Contest oder Portable, in der Werkzeugleiste der Karte), für die Verbindung in „Neues QSO“.",
+    "es": "Las Ayudas de operación vienen con un estilo de operación (Social, Chasing, Contest o Portable, en la barra de la Mapa), para el contacto en Nuevo QSO.",
+    "fr": "Les Aides à l’opération viennent avec un style d’opération (Social, Chasing, Contest ou Portable, dans la barre d’outils de la carte), pour le contact de Nouveau QSO.",
+    "ja": "運用支援は運用スタイル (地図のツールバーの Social、Chasing、Contest、Portable) とともに、新規 QSO の交信について表示されます。",
+    "ko": "운용 도우미는 운용 스타일(지도 도구 막대의 Social, Chasing, Contest, Portable)과 함께 새 QSO의 교신에 대해 표시됩니다."
+   },
+   "after": {
+    "de": "Operate slowly and patiently when asked, and help newcomers along",
+    "es": "Operate slowly and patiently when asked, and help newcomers along",
+    "fr": "Operate slowly and patiently when asked, and help newcomers along",
+    "ja": "Operate slowly and patiently when asked, and help newcomers along",
+    "ko": "Operate slowly and patiently when asked, and help newcomers along"
    }
   },
   "Operating Aids: off": {
@@ -2527,6 +3039,54 @@
     "fr": "Opened {file}; New QSO opens on it.",
     "ja": "Opened {file}; New QSO opens on it.",
     "ko": "Opened {file}; New QSO opens on it."
+   }
+  },
+  "Operating Style": {
+   "translations": {
+    "de": "Betriebsstil",
+    "es": "Estilo de operación",
+    "fr": "Style d'opération",
+    "ja": "運用スタイル",
+    "ko": "운용 스타일"
+   },
+   "after": {
+    "de": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "es": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "fr": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ja": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's",
+    "ko": "Operating Aids' scripts: what to say or send, written out with your station's facts and the contact's"
+   }
+  },
+  "Operating style": {
+   "translations": {
+    "de": "Betriebsstil",
+    "es": "Estilo de operación",
+    "fr": "Style d'opération",
+    "ja": "運用スタイル",
+    "ko": "운용 스타일"
+   },
+   "after": {
+    "de": "as at first",
+    "es": "as at first",
+    "fr": "as at first",
+    "ja": "as at first",
+    "ko": "as at first"
+   }
+  },
+  "Operating style options": {
+   "translations": {
+    "de": "Optionen des Betriebsstils",
+    "es": "Opciones del estilo de operación",
+    "fr": "Options du style d'opération",
+    "ja": "運用スタイルのオプション",
+    "ko": "운용 스타일 옵션"
+   },
+   "after": {
+    "de": "Chosen: click it again for no style",
+    "es": "Chosen: click it again for no style",
+    "fr": "Chosen: click it again for no style",
+    "ja": "Chosen: click it again for no style",
+    "ko": "Chosen: click it again for no style"
    }
   },
   "Organize Log...": {
@@ -2817,6 +3377,22 @@
     "ko": "POTA activators: a park you've hunted"
    }
   },
+  "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself": {
+   "translations": {
+    "de": "Portabel: Betrieb im Feld. Die Kontakte Ihres Logs, Entfernungsringe, größerer kontrastreicher Text; kein Feed startet von selbst",
+    "es": "Portátil: operar en el campo. Los contactos de su log, anillos de distancia, texto más grande y de alto contraste; ninguna fuente se inicia sola",
+    "fr": "Portable : trafiquer sur le terrain. Les contacts de votre log, cercles de distance, texte plus grand à fort contraste ; aucun flux ne démarre seul",
+    "ja": "移動運用: 現地での運用に。ログの交信相手、距離リング、大きな高コントラストの文字。フィードは自動では始まりません",
+    "ko": "이동 운용: 현장 운용. 로그의 교신 상대, 거리 링, 더 큰 고대비 글자; 피드는 저절로 시작되지 않음"
+   },
+   "after": {
+    "de": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "es": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "fr": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "ja": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet",
+    "ko": "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet"
+   }
+  },
   "Profiles...": {
    "translations": {
     "de": "Profile...",
@@ -2927,6 +3503,22 @@
     "fr": "QTH",
     "ja": "QTH",
     "ko": "QTH"
+   }
+  },
+  "Quick View": {
+   "translations": {
+    "de": "Schnellansicht",
+    "es": "Vista rápida",
+    "fr": "Vue rapide",
+    "ja": "クイックビュー",
+    "ko": "빠른 보기"
+   },
+   "after": {
+    "de": "Workflow",
+    "es": "Workflow",
+    "fr": "Workflow",
+    "ja": "Workflow",
+    "ko": "Workflow"
    }
   },
   "Reading the logs in {folder}...": {
@@ -3057,6 +3649,22 @@
     "ko": "Reports"
    }
   },
+  "Reset": {
+   "translations": {
+    "de": "Zurücksetzen",
+    "es": "Restablecer",
+    "fr": "Réinitialiser",
+    "ja": "リセット",
+    "ko": "초기화"
+   },
+   "after": {
+    "de": "Nothing differs from its defaults.",
+    "es": "Nothing differs from its defaults.",
+    "fr": "Nothing differs from its defaults.",
+    "ja": "Nothing differs from its defaults.",
+    "ko": "Nothing differs from its defaults."
+   }
+  },
   "Restore Previous Layout": {
    "translations": {
     "de": "Vorheriges Layout wiederherstellen",
@@ -3064,6 +3672,22 @@
     "fr": "Rétablir la disposition précédente",
     "ja": "前のレイアウトに戻す",
     "ko": "이전 레이아웃 복원"
+   },
+   "after": {
+    "de": "Operating style",
+    "es": "Operating style",
+    "fr": "Operating style",
+    "ja": "Operating style",
+    "ko": "Operating style"
+   }
+  },
+  "Restore Previous Style": {
+   "translations": {
+    "de": "Vorherigen Stil wiederherstellen",
+    "es": "Restaurar estilo anterior",
+    "fr": "Rétablir le style précédent",
+    "ja": "前のスタイルに戻す",
+    "ko": "이전 스타일 복원"
    },
    "after": {
     "de": "Operating style",
@@ -3425,6 +4049,22 @@
     "ko": "Accounts for the online services ADIF Lint looks up and uploads to."
    }
   },
+  "Setting": {
+   "translations": {
+    "de": "Einstellung",
+    "es": "Ajuste",
+    "fr": "Réglage",
+    "ja": "設定",
+    "ko": "설정"
+   },
+   "after": {
+    "de": "Before",
+    "es": "Before",
+    "fr": "Before",
+    "ja": "Before",
+    "ko": "Before"
+   }
+  },
   "Settings": {
    "translations": {
     "de": "Einstellungen",
@@ -3535,6 +4175,38 @@
     "fr": "Situation",
     "ja": "Situation",
     "ko": "Situation"
+   }
+  },
+  "Social purple, Chasing orange, Contest red, Portable green, as in the Map's toolbar": {
+   "translations": {
+    "de": "Social violett, Chasing orange, Contest rot, Portable grün, wie in der Werkzeugleiste der Karte",
+    "es": "Social morado, Chasing naranja, Contest rojo, Portable verde, como en la barra de la Mapa",
+    "fr": "Social violet, Chasing orange, Contest rouge, Portable vert, comme dans la barre d’outils de la carte",
+    "ja": "Social は紫、Chasing はオレンジ、Contest は赤、Portable は緑 (地図のツールバーと同じ)",
+    "ko": "Social 보라, Chasing 주황, Contest 빨강, Portable 초록(지도 도구 막대와 같음)"
+   },
+   "after": {
+    "de": "Size",
+    "es": "Size",
+    "fr": "Size",
+    "ja": "Size",
+    "ko": "Size"
+   }
+  },
+  "Social: a comfortable QSO with context. Your log's contacts and lines to them, with distance and bearing; spots quiet": {
+   "translations": {
+    "de": "Gespräch: ein entspanntes QSO mit Hintergrund. Die Kontakte Ihres Logs und Linien zu ihnen, mit Entfernung und Richtung; Spots ruhig",
+    "es": "Social: un QSO cómodo y con contexto. Los contactos de su log y líneas hacia ellos, con distancia y rumbo; spots en silencio",
+    "fr": "Convivial : un QSO détendu, avec du contexte. Les contacts de votre log et les lignes vers eux, avec distance et azimut ; spots discrets",
+    "ja": "交流: 相手を知ってゆったり QSO。ログの交信相手とその線、距離と方位を表示。スポットは控えめ",
+    "ko": "교류: 상대를 알고 편안하게 QSO. 로그의 교신 상대와 그들까지의 선, 거리와 방위; 스팟은 조용히"
+   },
+   "after": {
+    "de": "Undo the last change of style: the map's settings, and the style chosen, as they were before it",
+    "es": "Undo the last change of style: the map's settings, and the style chosen, as they were before it",
+    "fr": "Undo the last change of style: the map's settings, and the style chosen, as they were before it",
+    "ja": "Undo the last change of style: the map's settings, and the style chosen, as they were before it",
+    "ko": "Undo the last change of style: the map's settings, and the style chosen, as they were before it"
    }
   },
   "Social: the Map, with New QSO, Operating Aids and QSO Details beside it": {
@@ -3825,6 +4497,38 @@
     "ko": "Streets and buildings (zoom 15)"
    }
   },
+  "Styles": {
+   "translations": {
+    "de": "Stile",
+    "es": "Estilos",
+    "fr": "Styles",
+    "ja": "スタイル",
+    "ko": "스타일"
+   },
+   "after": {
+    "de": "Style",
+    "es": "Style",
+    "fr": "Style",
+    "ja": "Style",
+    "ko": "Style"
+   }
+  },
+  "Styles:": {
+   "translations": {
+    "de": "Stile:",
+    "es": "Estilos:",
+    "fr": "Styles :",
+    "ja": "スタイル:",
+    "ko": "스타일:"
+   },
+   "after": {
+    "de": "Styles",
+    "es": "Styles",
+    "fr": "Styles",
+    "ja": "Styles",
+    "ko": "Styles"
+   }
+  },
   "Sun at:": {
    "translations": {
     "de": "Sonne zu:",
@@ -3919,6 +4623,22 @@
     "fr": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
     "ja": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)",
     "ko": "The 18 NCDXF/IARU beacons, taking turns on 14.100, 18.110, 21.150, 24.930 and 28.200 MHz: the ones sending now are ringed in their band's colour (only the band filter's band, when it is one of them)"
+   }
+  },
+  "The Operating Style's": {
+   "translations": {
+    "de": "Die des Betriebsstils",
+    "es": "La del estilo de operación",
+    "fr": "Celle du style d’opération",
+    "ja": "運用スタイルの色",
+    "ko": "운용 스타일의 색"
+   },
+   "after": {
+    "de": "The Last Three",
+    "es": "The Last Three",
+    "fr": "The Last Three",
+    "ja": "The Last Three",
+    "ko": "The Last Three"
    }
   },
   "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, POTA Parks), else at the QSO's grid": {
@@ -4129,6 +4849,54 @@
     "ko": "The lookup was cancelled."
    }
   },
+  "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating.": {
+   "translations": {
+    "de": "Die Karte, wie Sie sie eingestellt haben. Wählen Sie einen Stil, um sie für Gespräch, Jagd, Contest oder Portabel einzurichten.",
+    "es": "El mapa como usted lo dejó. Elija un estilo para prepararlo para Social, Caza, Concurso o Portátil.",
+    "fr": "La carte telle que vous l'avez réglée. Choisissez un style pour la préparer au trafic Convivial, Chasse, Concours ou Portable.",
+    "ja": "設定したままの地図です。交流、チェイス、コンテスト、移動運用向けにするにはスタイルを選んでください。",
+    "ko": "설정한 그대로의 지도입니다. 교류, 체이싱, 콘테스트, 이동 운용에 맞추려면 스타일을 고르세요."
+   },
+   "after": {
+    "de": "The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten",
+    "es": "The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten",
+    "fr": "The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten",
+    "ja": "The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten",
+    "ko": "The layout chosen as it comes: your changes to it (its panels, tabs, splits, frame sizes and its panels' own windows) forgotten"
+   }
+  },
+  "The map as you set it: choosing no style changes nothing": {
+   "translations": {
+    "de": "Die Karte, wie Sie sie eingestellt haben: kein Stil ändert nichts",
+    "es": "El mapa como usted lo dejó: no elegir estilo no cambia nada",
+    "fr": "La carte telle que vous l'avez réglée : ne choisir aucun style ne change rien",
+    "ja": "設定したままの地図: スタイルなしを選んでも何も変わりません",
+    "ko": "설정한 그대로의 지도: 스타일 없음을 골라도 바뀌는 것이 없습니다"
+   },
+   "after": {
+    "de": "No operating style: the map stays as it is",
+    "es": "No operating style: the map stays as it is",
+    "fr": "No operating style: the map stays as it is",
+    "ja": "No operating style: the map stays as it is",
+    "ko": "No operating style: the map stays as it is"
+   }
+  },
+  "The next spot in Chasing's order: what each brings your log, weighed (⌥⌘G; ⌥⇧⌘G the one before)": {
+   "translations": {
+    "de": "Der nächste Spot in der Reihenfolge der Jagd: was jeder Ihrem Log bringt, gewichtet (⌥⌘G; ⌥⇧⌘G der vorige)",
+    "es": "El siguiente spot en el orden de la caza: lo que cada uno aporta a tu registro, ponderado (⌥⌘G; ⌥⇧⌘G el anterior)",
+    "fr": "Le spot suivant dans l'ordre de la chasse : ce que chacun apporte à votre journal, pondéré (⌥⌘G ; ⌥⇧⌘G le précédent)",
+    "ja": "チェイスの順で次のスポット: それぞれがログにもたらすものを重み付け (⌥⌘G、⌥⇧⌘G で前へ)",
+    "ko": "체이싱 순서의 다음 스팟: 각 스팟이 로그에 주는 것을 가중치로 (⌥⌘G, ⌥⇧⌘G는 이전)"
+   },
+   "after": {
+    "de": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "es": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "fr": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "ja": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
+    "ko": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"
+   }
+  },
   "The records that don't match: not is, not contains, not between...": {
    "translations": {
     "de": "Die Datensätze, die nicht passen: ist nicht, enthält nicht, nicht zwischen...",
@@ -4241,6 +5009,22 @@
     "ko": "Those repairs wait for Fix Field Lengths (their records have wrong lengths)."
    }
   },
+  "Undo the last change of style: the map's settings, and the style chosen, as they were before it": {
+   "translations": {
+    "de": "Den letzten Stilwechsel rückgängig machen: die Einstellungen der Karte und der gewählte Stil wie vorher",
+    "es": "Deshacer el último cambio de estilo: los ajustes del mapa y el estilo elegido, como estaban antes",
+    "fr": "Annuler le dernier changement de style : les réglages de la carte et le style choisi, comme avant",
+    "ja": "最後のスタイル変更を取り消します: 地図の設定と選んだスタイルを変更前に戻します",
+    "ko": "마지막 스타일 변경을 취소합니다: 지도의 설정과 고른 스타일을 이전대로 되돌립니다"
+   },
+   "after": {
+    "de": "The map as you set it: choosing no style changes nothing",
+    "es": "The map as you set it: choosing no style changes nothing",
+    "fr": "The map as you set it: choosing no style changes nothing",
+    "ja": "The map as you set it: choosing no style changes nothing",
+    "ko": "The map as you set it: choosing no style changes nothing"
+   }
+  },
   "Updating...": {
    "translations": {
     "de": "Wird aktualisiert...",
@@ -4319,6 +5103,22 @@
     "fr": "Upload {n} QSO|Upload {n} QSOs",
     "ja": "Upload {n} QSO|Upload {n} QSOs",
     "ko": "Upload {n} QSO|Upload {n} QSOs"
+   }
+  },
+  "Use Recommended Defaults": {
+   "translations": {
+    "de": "Empfohlene Standardwerte verwenden",
+    "es": "Usar los valores recomendados",
+    "fr": "Utiliser les valeurs recommandées",
+    "ja": "推奨の既定値を使う",
+    "ko": "권장 기본값 사용"
+   },
+   "after": {
+    "de": "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating.",
+    "es": "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating.",
+    "fr": "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating.",
+    "ja": "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating.",
+    "ko": "The map as you set it. Choose a style to set it up for Social, Chasing, Contest or Portable operating."
    }
   },
   "VISIBLE PANELS": {
@@ -4408,6 +5208,22 @@
     "fr": "À quoi sert le style, en quoi la carte diffère de ses valeurs par défaut, et le dernier changement de style (avec Rétablir la disposition précédente)",
     "ja": "スタイルの目的、地図が既定値とどう違うか、最後のスタイル変更 (前のレイアウトに戻す付き)",
     "ko": "스타일의 목적, 지도가 기본값과 어떻게 다른지, 마지막 스타일 변경 (이전 레이아웃 복원 포함)"
+   },
+   "after": {
+    "de": "Use Recommended Defaults",
+    "es": "Use Recommended Defaults",
+    "fr": "Use Recommended Defaults",
+    "ja": "Use Recommended Defaults",
+    "ko": "Use Recommended Defaults"
+   }
+  },
+  "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)": {
+   "translations": {
+    "de": "Wofür der Stil gedacht ist, wie die Karte von seinen Standardwerten abweicht, und der letzte Stilwechsel (mit Vorherigen Stil wiederherstellen)",
+    "es": "Para qué sirve el estilo, en qué difiere el mapa de sus valores predeterminados, y el último cambio de estilo (con Restaurar estilo anterior)",
+    "fr": "À quoi sert le style, en quoi la carte diffère de ses valeurs par défaut, et le dernier changement de style (avec Rétablir le style précédent)",
+    "ja": "スタイルの目的、地図が既定値とどう違うか、最後のスタイル変更 (前のスタイルに戻す付き)",
+    "ko": "스타일의 목적, 지도가 기본값과 어떻게 다른지, 마지막 스타일 변경 (이전 스타일 복원 포함)"
    },
    "after": {
     "de": "Use Recommended Defaults",
@@ -4625,6 +5441,22 @@
     "ko": "Zoom to a continent (on the globe, turn to face it)"
    }
   },
+  "as at first": {
+   "translations": {
+    "de": "wie anfangs",
+    "es": "como al principio",
+    "fr": "comme au début",
+    "ja": "初期値",
+    "ko": "처음 값"
+   },
+   "after": {
+    "de": "One of yours",
+    "es": "One of yours",
+    "fr": "One of yours",
+    "ja": "One of yours",
+    "ko": "One of yours"
+   }
+  },
   "asking {service} for {call}...": {
    "translations": {
     "de": "{service} wird nach {call} gefragt...",
@@ -4751,6 +5583,54 @@
     "fr": "{labels} for {qsos}, {pages}.",
     "ja": "{labels} for {qsos}, {pages}.",
     "ko": "{labels} for {qsos}, {pages}."
+   }
+  },
+  "{layer}: all": {
+   "translations": {
+    "de": "{layer}: alle",
+    "es": "{layer}: todo",
+    "fr": "{layer} : tout",
+    "ja": "{layer}: すべて",
+    "ko": "{layer}: 전체"
+   },
+   "after": {
+    "de": "Restore Previous Style",
+    "es": "Restore Previous Style",
+    "fr": "Restore Previous Style",
+    "ja": "Restore Previous Style",
+    "ko": "Restore Previous Style"
+   }
+  },
+  "{layer}: labels": {
+   "translations": {
+    "de": "{layer}: Beschriftungen",
+    "es": "{layer}: etiquetas",
+    "fr": "{layer} : étiquettes",
+    "ja": "{layer}: ラベル",
+    "ko": "{layer}: 라벨"
+   },
+   "after": {
+    "de": "{layer}: all",
+    "es": "{layer}: all",
+    "fr": "{layer}: all",
+    "ja": "{layer}: all",
+    "ko": "{layer}: all"
+   }
+  },
+  "{layer}: worked": {
+   "translations": {
+    "de": "{layer}: gearbeitet",
+    "es": "{layer}: trabajado",
+    "fr": "{layer} : contacté",
+    "ja": "{layer}: 交信済み",
+    "ko": "{layer}: 교신함"
+   },
+   "after": {
+    "de": "{layer}: labels",
+    "es": "{layer}: labels",
+    "fr": "{layer}: labels",
+    "ja": "{layer}: labels",
+    "ko": "{layer}: labels"
    }
   },
   "{location}: asking OpenStreetMap (Overpass)...": {
@@ -4891,6 +5771,64 @@
     "ko": "{n} row|{n} rows"
    }
   },
+  "{n} setting changed|{n} settings changed": {
+   "translations": {
+    "de": {
+     "one": "{n} Einstellung geändert",
+     "other": "{n} Einstellungen geändert"
+    },
+    "es": {
+     "one": "{n} ajuste cambiado",
+     "other": "{n} ajustes cambiados"
+    },
+    "fr": {
+     "one": "{n} réglage modifié",
+     "other": "{n} réglages modifiés"
+    },
+    "ja": {
+     "other": "{n} 件の設定を変更"
+    },
+    "ko": {
+     "other": "설정 {n}개 변경"
+    }
+   },
+   "after": {
+    "de": "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself",
+    "es": "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself",
+    "fr": "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself",
+    "ja": "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself",
+    "ko": "Portable: operate in the field. Your log's contacts, distance rings, larger high-contrast text; no feed starts by itself"
+   }
+  },
+  "{n} setting differs from its defaults (Save keeps them, Reset undoes them):|{n} settings differ from its defaults (Save keeps them, Reset undoes them):": {
+   "translations": {
+    "de": {
+     "one": "{n} Einstellung weicht von den Standardwerten ab (Sichern behält sie, Zurücksetzen macht sie rückgängig):",
+     "other": "{n} Einstellungen weichen von den Standardwerten ab (Sichern behält sie, Zurücksetzen macht sie rückgängig):"
+    },
+    "es": {
+     "one": "{n} ajuste difiere de sus valores predeterminados (Guardar lo conserva, Restablecer lo deshace):",
+     "other": "{n} ajustes difieren de sus valores predeterminados (Guardar los conserva, Restablecer los deshace):"
+    },
+    "fr": {
+     "one": "{n} réglage diffère de ses valeurs par défaut (Enregistrer le garde, Réinitialiser l'annule) :",
+     "other": "{n} réglages diffèrent de ses valeurs par défaut (Enregistrer les garde, Réinitialiser les annule) :"
+    },
+    "ja": {
+     "other": "既定値と違う設定 {n} 件 (保存で残し、リセットで戻す):"
+    },
+    "ko": {
+     "other": "기본값과 다른 설정 {n}개 (저장하면 유지, 초기화하면 되돌림):"
+    }
+   },
+   "after": {
+    "de": "{style}: these settings are now its own defaults",
+    "es": "{style}: these settings are now its own defaults",
+    "fr": "{style}: these settings are now its own defaults",
+    "ja": "{style}: these settings are now its own defaults",
+    "ko": "{style}: these settings are now its own defaults"
+   }
+  },
   "{n} waiting": {
    "translations": {
     "de": "{n} wartend",
@@ -5017,6 +5955,118 @@
     "fr": "{spots} of {all}",
     "ja": "{spots} of {all}",
     "ko": "{spots} of {all}"
+   }
+  },
+  "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten": {
+   "translations": {
+    "de": "{style} wie anfangs: wieder seine Standardwerte (Ihre aus Sichern, sonst die empfohlenen); Ihre Änderungen seither werden verworfen",
+    "es": "{style} como al principio: de nuevo sus valores predeterminados (los suyos de Guardar, si no los recomendados); se olvidan los cambios hechos desde entonces",
+    "fr": "{style} comme au début : de nouveau ses valeurs par défaut (les vôtres d'Enregistrer, sinon les recommandées) ; les modifications faites depuis sont oubliées",
+    "ja": "{style} を最初の状態に: 既定値に戻します (保存した設定、なければ推奨値)。その後の変更は破棄されます",
+    "ko": "{style}를 처음처럼: 기본값으로 되돌림 (저장한 설정, 없으면 권장값), 그 뒤 바꾼 내용은 지워짐"
+   },
+   "after": {
+    "de": "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)",
+    "es": "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)",
+    "fr": "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)",
+    "ja": "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)",
+    "ko": "What the style is for, how the map differs from its defaults, and the last change of style (with Restore Previous Style)"
+   }
+  },
+  "{style} style: the Map is set up for it in the Operating view": {
+   "translations": {
+    "de": "Stil {style}: Die Karte ist in der Ansicht Betrieb dafür eingerichtet",
+    "es": "Estilo {style}: el mapa está configurado para él en la vista Operación",
+    "fr": "Style {style} : la carte est configurée pour lui dans la vue Trafic",
+    "ja": "{style} スタイル: マップは運用ビューでこのスタイル用に設定されています",
+    "ko": "{style} 스타일: 지도가 운용 보기에서 이 스타일에 맞게 설정되어 있습니다"
+   },
+   "after": {
+    "de": "Zoom to the log's QSOs (On the Air, to the spots shown)",
+    "es": "Zoom to the log's QSOs (On the Air, to the spots shown)",
+    "fr": "Zoom to the log's QSOs (On the Air, to the spots shown)",
+    "ja": "Zoom to the log's QSOs (On the Air, to the spots shown)",
+    "ko": "Zoom to the log's QSOs (On the Air, to the spots shown)"
+   }
+  },
+  "{style} style: {n} settings changed": {
+   "translations": {
+    "de": "Stil {style}: {n} Einstellungen geändert",
+    "es": "Estilo {style}: {n} ajustes cambiados",
+    "fr": "Style {style} : {n} réglages modifiés",
+    "ja": "{style} スタイル: {n} 件の設定を変更",
+    "ko": "{style} 스타일: 설정 {n}개 변경"
+   },
+   "after": {
+    "de": "{layer}: worked",
+    "es": "{layer}: worked",
+    "fr": "{layer}: worked",
+    "ja": "{layer}: worked",
+    "ko": "{layer}: worked"
+   }
+  },
+  "{style}, changed": {
+   "translations": {
+    "de": "{style}, geändert",
+    "es": "{style}, cambiado",
+    "fr": "{style}, modifié",
+    "ja": "{style}、変更あり",
+    "ko": "{style}, 변경됨"
+   },
+   "after": {
+    "de": "Operating style options",
+    "es": "Operating style options",
+    "fr": "Operating style options",
+    "ja": "Operating style options",
+    "ko": "Operating style options"
+   }
+  },
+  "{style}: these settings are now its own defaults": {
+   "translations": {
+    "de": "{style}: diese Einstellungen sind jetzt seine Standardwerte",
+    "es": "{style}: estos ajustes son ahora sus valores predeterminados",
+    "fr": "{style} : ces réglages sont désormais ses valeurs par défaut",
+    "ja": "{style}: この設定が既定値になりました",
+    "ko": "{style}: 이 설정이 이제 기본값입니다"
+   },
+   "after": {
+    "de": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
+    "es": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
+    "fr": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
+    "ja": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
+    "ko": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten"
+   }
+  },
+  "“Elmer” Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)": {
+   "translations": {
+    "de": "„Elmer“-Betriebshilfen: die Fakten und Vorschläge des Betriebsstils für den Kontakt im QSO-Bereich (an, solange sie sichtbar sind; erneut klicken schließt sie)",
+    "es": "Ayudas de operación «Elmer»: los datos y sugerencias del estilo de operación para el contacto del panel QSO (activado mientras se ve; haz clic de nuevo para cerrarlo)",
+    "fr": "Aides au trafic « Elmer » : les faits et suggestions du style de trafic pour le contact du panneau QSO (activé tant qu’elles sont visibles ; cliquez à nouveau pour les fermer)",
+    "ja": "「Elmer」運用サポート: QSO パネルの交信相手についての運用スタイルの情報と提案 (表示中はオン。もう一度クリックすると閉じます)",
+    "ko": "“Elmer” 운용 도움: QSO 패널의 상대국에 대한 운용 스타일의 사실과 제안(보이는 동안 켜짐, 다시 클릭하면 닫힘)"
+   },
+   "after": {
+    "de": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "es": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "fr": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "ja": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them",
+    "ko": "Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a PSKReporter receiver). With Stations spotted too: those stations, as these heard them"
+   }
+  },
+  "• You changed its settings: Reset gives its own back (the menu beside)": {
+   "translations": {
+    "de": "• Sie haben seine Einstellungen geändert: Zurücksetzen stellt die eigenen wieder her (Menü daneben)",
+    "es": "• Cambió sus ajustes: Restablecer devuelve los suyos (el menú de al lado)",
+    "fr": "• Vous avez modifié ses réglages : Réinitialiser rétablit les siens (le menu à côté)",
+    "ja": "• 設定を変更しました: リセットで元に戻せます (隣のメニュー)",
+    "ko": "• 설정을 바꿨습니다: 초기화하면 원래대로 (옆 메뉴)"
+   },
+   "after": {
+    "de": "{style}, changed",
+    "es": "{style}, changed",
+    "fr": "{style}, changed",
+    "ja": "{style}, changed",
+    "ko": "{style}, changed"
    }
   }
  }

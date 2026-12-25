@@ -225,7 +225,7 @@ Slots a layout fills are solid; optional ones it leaves empty are outlined.
 | Start Logging | Everyday logging | The layout menu; your change is remembered |
 | Start Activation… | Activation, connected; off-grid when Offline Mode is on | A **Layout** row in its set-up panel, remembered for each program |
 | Start Contest | Contest | The layout menu |
-| An operating style | None: a style changes only the map | The layout menu |
+| An operating style (until 2026-12-24, when the styles were removed) | None: a style changes only the map | The layout menu |
 
 A layout keeps your changes to it, as now; **Restore Default Layout** forgets them.
 

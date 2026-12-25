@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// ADIF Lint's one window and its views (adif_layout.h): the Map, the Log and Activation, which keep their panels, and the Operating
-// Console, whose layout you choose and change. A panel's content is a view controller in its panel host (PanelHost.h): the window
-// adopts each panel its view holds, shows it in a frame, and gives it back to the panel's own window as it leaves.
+// ADIF Lint's one window and its views (adif_layout.h): the World Map and the Logbook, which keep their panels; Operating, whose layout you
+// choose and change; and Activation, whose own panels you change. A panel's content is a view controller in its panel host (PanelHost.h):
+// the window adopts each panel its view holds, shows it in a frame, and gives it back to the panel's own window as it leaves.
 // Hosting:       console.window, filling its screen as it opens; its frame kept under ADIFLoggingLayout (never renamed).
 // Settings:      consoleLayout, consoleLayoutPreset, consoleLayouts, consoleLayoutsAdjusted; and an earlier version's, read once
 //                (Console.mm, loadSettings and takeStyleLayouts) (never renamed).
@@ -38,7 +38,7 @@ adif::layout::View view();
 /// would, so each goes into its frame, from a window of its own too; the panels the view doesn't hold are put away, with what is typed
 /// in them (New QSO). New QSO's place waits when the document isn't a log (it says why), as an activation's may not be made yet.
 void showView(adif::layout::View view);
-/// Whether the open window is in a view that keeps `panel` (the Map, the Log, Activation): it can't be hidden there.
+/// Whether the open window is in a view that keeps `panel` (the World Map, the Logbook): it can't be hidden there.
 bool keeps(const char *panel);
 /// The plugin's menu's commands for the views, in their order: the console ticks the one its open window is in, and gives each its key
 /// (Command-1 to Command-4) while its window is in front, where the key works, unless it has a shortcut of its own. Kept.
@@ -78,11 +78,17 @@ void setApplyPanesHandler(void (^handler)(void));
 /// The Map's own list hidden while the Log Table or the spots show the same records beside it (map::setListSuppressed), set by the
 /// shell as setApplyPanesHandler is.
 void setListSuppressedHandler(void (^handler)(bool on));
-/// The operating styles' toolbar item (map::stylesItem), set by the shell as setApplyPanesHandler is: the Activation view's toolbar
-/// shows it after the view switcher.
-void setStylesItemHandler(NSToolbarItem *(^handler)(NSToolbarItemIdentifier ident));
-/// The styles' item, made by that handler; nil while it is unset.
-NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);
+/// What the Activation view's toolbar asks of New QSO (a panel the console doesn't name), set by the shell as setApplyPanesHandler is.
+/// Each may be nil while unset; the toolbar's controls are then off.
+struct ActivationCalls {
+    void (^setModeGroup)(int group);       ///< New QSO's mode in this group: 0 CW, 1 phone, 2 data (adif::modeGroup's)
+    bool (^canSetMode)(void);              ///< whether setModeGroup can now
+    void (^spotMyself)(void);              ///< you, spotted at your park on New QSO's frequency and mode
+    NSString *(^spotMyselfBlocked)(void);  ///< nil when spotMyself can spot now, else why not
+};
+void setActivationCalls(const ActivationCalls &calls);
+/// Those calls, as last set.
+const ActivationCalls &activationCalls();
 
 /// A panel's host shown (PanelHost.h): the window adopts its view controller into its frame, its tab in front. True when its view
 /// holds the panel's place, or the Operating view the one it was closed from; false when it isn't open, has no place for it, or the

@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
+#include <functional>
 #include <map>
 #include <memory>
 #include <vector>
@@ -118,6 +119,61 @@ std::string spotMode(const adif::FieldList &fields) {
 std::map<std::string, long long> onAirSent;
 constexpr long long kOnAirAgain = 300;
 
+// Who you spot as: the cluster's login when connected, else the QSO's STATION_CALLSIGN, else the station's call.
+std::string myCallFor(const adif::FieldList &fields) {
+    std::string station = upperText(field(fields, "STATION_CALLSIGN"));
+    if (!spotfeeds::clusterNode().empty()) return spotfeeds::clusterCall();
+    return !station.empty() ? station : upperText(settings::stationCall.get());
+}
+
+// Yourself on pota.app at `ref`: its spots page, whose Spot button takes your call, park, frequency and mode. `always` opens it even
+// when it was opened for this park, band and mode in the last 10 minutes (Spot Myself, asked for); either way that time is kept.
+void spotOnPota(const adif::FieldList &fields, const std::string &ref, bool always, std::function<void(const std::string &)> put) {
+    std::string band = field(fields, "BAND"), mode = spotMode(fields), key = ref + "|" + band + "|" + mode;
+    long long now = (long long)time(nullptr);
+    double hz = std::atof(field(fields, "FREQ").c_str()) * 1e6;
+    if (!always && recent(potaSpotted, key, now))
+        put(tr("pota.app: opened for this park, band and mode in the last 10 minutes."));
+    else if (ADIFOpenURL(@"https://pota.app/", ^(NSString *why) { put(ADIFStd(why)); })) {
+        potaSpotted[key] = now;
+        put(trf("pota.app opened: spot {call} at {ref}, {khz} kHz {mode}.",
+                {{"call", myCallFor(fields)}, {"ref", ref}, {"khz", adif::spotKhz(hz)}, {"mode", mode}}));
+    }
+}
+
+// Yourself on ClubsOTA, at the park (the first of a two-fer, the others in its comment); not again for the same park, band and mode
+// within 10 minutes.
+void spotOnClubsota(const adif::FieldList &fields, const std::string &ref, std::function<void(const std::string &)> put) {
+    std::string first = ref.substr(0, ref.find(',')), others = ref.find(',') == std::string::npos ? "" : ref.substr(ref.find(',') + 1);
+    std::string key = first + "|" + field(fields, "BAND") + "|" + spotMode(fields);
+    if (recent(clubsotaSpotted, key, (long long)time(nullptr)))
+        put(tr("ClubsOTA: spotted for this park, band and mode in the last 10 minutes."));
+    else if (field(fields, "FREQ").empty())
+        put(tr("ClubsOTA: not spotted (no frequency)."));
+    else {
+        std::string json = adif::services::clubsotaSpotJson(myCallFor(fields), first, field(fields, "FREQ"), spotMode(fields),
+                                                            others.empty() ? "" : trf("also {refs}", {{"refs", others}}));
+        put(tr("ClubsOTA: sending…"));
+        ADIFClubsotaSpot(ADIFString(json), ^(BOOL ok, NSString *message) {
+            if (ok) clubsotaSpotted[key] = (long long)time(nullptr);
+            put(ok ? trf("ClubsOTA: spotted at {ref}.", {{"ref", first}})
+                   : trf("ClubsOTA: not spotted: {why}", {{"why", ADIFStd(message ?: @"")}}));
+        });
+    }
+}
+
+// The line under the boxes: each target's part in its slot's order, said again as each answers.
+std::function<void(size_t, const std::string &)> partsSaid(size_t slots, void (^said)(const std::string &text)) {
+    auto parts = std::make_shared<std::vector<std::string>>(slots);
+    return [parts, said](size_t slot, const std::string &text) {
+        (*parts)[slot] = text;
+        std::string line;
+        for (const std::string &p : *parts)
+            if (!p.empty()) line += (line.empty() ? "" : " ") + p;
+        if (!line.empty()) said(line);
+    };
+}
+
 }  // namespace
 
 Ready ready(const adif::FieldList &fields, bool contest) {
@@ -173,50 +229,14 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
     double khz = std::atof(field(fields, "FREQ").c_str()) * 1000;
     std::string station = upperText(field(fields, "STATION_CALLSIGN"));
     std::string node = spotfeeds::clusterNode();
-    std::string myCall = !node.empty() ? spotfeeds::clusterCall() : !station.empty() ? station : upperText(settings::stationCall.get());
+    std::string myCall = myCallFor(fields);
     long long now = (long long)time(nullptr);
-    // The line under the boxes: each target's part in this order, said again as each answers.
     enum Slot { kPota, kClubsota, kCluster, kHrdlog, kOpenHamClock, kSlots };
-    auto parts = std::make_shared<std::vector<std::string>>(kSlots);
-    auto put = [parts, said](Slot slot, const std::string &text) {
-        (*parts)[slot] = text;
-        std::string line;
-        for (const std::string &p : *parts)
-            if (!p.empty()) line += (line.empty() ? "" : " ") + p;
-        if (!line.empty()) said(line);
-    };
+    std::function<void(size_t, const std::string &)> put = partsSaid(kSlots, said);
     std::string ref = potaRef(fields);
     if (!contest) {
-        // Yourself on pota.app: its spots page, whose Spot button takes your call, park, frequency and mode.
-        if (wanted.pota && !ref.empty()) {
-            std::string key = ref + "|" + band + "|" + mode;
-            if (recent(potaSpotted, key, now))
-                put(kPota, tr("pota.app: opened for this park, band and mode in the last 10 minutes."));
-            else if (ADIFOpenURL(@"https://pota.app/", ^(NSString *why) { put(kPota, ADIFStd(why)); })) {
-                potaSpotted[key] = now;
-                put(kPota, trf("pota.app opened: spot {call} at {ref}, {khz} kHz {mode}.",
-                               {{"call", myCall}, {"ref", ref}, {"khz", adif::spotKhz(khz * 1000)}, {"mode", mode}}));
-            }
-        }
-        // Yourself on ClubsOTA, at the park (the first of a two-fer, the others in its comment).
-        if (wanted.clubsota && !ref.empty()) {
-            std::string first = ref.substr(0, ref.find(',')), others = ref.find(',') == std::string::npos ? "" : ref.substr(ref.find(',') + 1);
-            std::string key = first + "|" + band + "|" + mode;
-            if (recent(clubsotaSpotted, key, now))
-                put(kClubsota, tr("ClubsOTA: spotted for this park, band and mode in the last 10 minutes."));
-            else if (field(fields, "FREQ").empty())
-                put(kClubsota, tr("ClubsOTA: not spotted (no frequency)."));
-            else {
-                std::string json = adif::services::clubsotaSpotJson(myCall, first, field(fields, "FREQ"), mode,
-                                                                    others.empty() ? "" : trf("also {refs}", {{"refs", others}}));
-                put(kClubsota, tr("ClubsOTA: sending…"));
-                ADIFClubsotaSpot(ADIFString(json), ^(BOOL ok, NSString *message) {
-                    if (ok) clubsotaSpotted[key] = (long long)time(nullptr);
-                    put(kClubsota, ok ? trf("ClubsOTA: spotted at {ref}.", {{"ref", first}})
-                                      : trf("ClubsOTA: not spotted: {why}", {{"why", ADIFStd(message ?: @"")}}));
-                });
-            }
-        }
+        if (wanted.pota && !ref.empty()) spotOnPota(fields, ref, false, [put](const std::string &t) { put(kPota, t); });
+        if (wanted.clubsota && !ref.empty()) spotOnClubsota(fields, ref, [put](const std::string &t) { put(kClubsota, t); });
         // The station worked, on the cluster: connected, a callsign that isn't yours, not spotted on this band in 10 minutes.
         if (wanted.cluster) {
             std::string key = call + "|" + band;
@@ -269,6 +289,24 @@ void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted,
             });
         }
     }
+}
+
+std::string spotMyselfBlocked(const adif::FieldList &fields, bool contest) {
+    if (ADIFOffline()) return tr("Not in Offline Mode.");
+    if (contest) return tr("Not during a contest: contests limit spotting.");
+    if (potaRef(fields).empty()) return tr("Spot yourself during a POTA activation (Start Activation, or MY_POTA_REF).");
+    if (field(fields, "FREQ").empty()) return tr("Spot yourself once New QSO has your frequency (FREQ).");
+    return "";
+}
+
+void spotMyself(const adif::FieldList &fields, bool contest, void (^said)(const std::string &text)) {
+    if (!spotMyselfBlocked(fields, contest).empty()) return;
+    std::string ref = potaRef(fields);
+    enum Slot { kPota, kClubsota, kSlots };
+    std::function<void(size_t, const std::string &)> put = partsSaid(kSlots, said);
+    spotOnPota(fields, ref, true, [put](const std::string &t) { put(kPota, t); });
+    if (accountReady("clubsota", adif::integrations::kSpotsPost) && spotfeeds::config().clubsota)
+        spotOnClubsota(fields, ref, [put](const std::string &t) { put(kClubsota, t); });
 }
 
 }  // namespace logspot

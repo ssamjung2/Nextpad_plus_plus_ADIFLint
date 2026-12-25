@@ -3,7 +3,7 @@
 
 // Operating Aids' scripts: what you might send or say at a step of a contact, written out with your station's facts and
 // the QSO's fields ({MYCALL}, {CALL}, {RST_SENT}...), for the mode in use (phone, CW, RTTY, PSK and the other keyboard
-// modes, or JS8Call) and the operating style (adif_aids.h's style bits). A script is text for the operator to read, copy
+// modes, or JS8Call) and the activity (adif_aids.h's activity bits). A script is text for the operator to read, copy
 // or change: nothing is sent or keyed.
 //
 // Built in (adif_scripts.cpp names each group's source and when it was read), each one editable, or removed, or hidden
@@ -46,33 +46,34 @@ std::optional<ModeGroup> modeGroupOf(std::string_view mode, std::string_view sub
 struct Script {
     std::string id;       ///< built-in "social.cw.answer"; yours "mine.1"...
     std::string title;    ///< a built-in's in English (translated where shown) until you change it
-    unsigned styles = 0;  ///< adif::aids::kSocial | kChasing | kContest | kPortable
+    unsigned activities = 0;  ///< adif::aids::kEveryday | kActivation | kHunting | kContest
     unsigned modes = 0;   ///< modeBit()s
     std::string text;     ///< with {VARIABLES}
     bool before = false;  ///< before a contact (calling CQ: no call yet), not during one
     bool shown = true;    ///< in Operating Aids
     bool builtIn = false;  ///< one of builtIns(), as you have it
-    bool changed = false;  ///< a built-in whose title, text, styles or modes you changed
+    bool changed = false;  ///< a built-in whose title, text, activities or modes you changed
     bool words = false;    ///< a built-in's text in words (phone): translated where shown, until changed
 };
 
-/// The built-in scripts, in the order of a contact for each style.
+/// The built-in scripts, in the order of a contact for each activity.
 const std::vector<Script> &builtIns();
 /// The built-in script with this id; nullptr when none has it.
 const Script *findBuiltIn(std::string_view id);
 
 /// The scripts as you have them, from the scripts file's text: the built-ins (as you changed or hid them; those you removed
-/// left out), then yours, in the order you made them.
+/// left out), then yours, in the order you made them. One of yours for a contest is for an activation too: Activating, as the
+/// script editor's tick says it.
 std::vector<Script> load(std::string_view fileText);
 /// The scripts file: a record for each built-in you changed, hid or removed, and one for each of yours.
 std::string fileText(const std::vector<Script> &scripts, std::string_view programVersion, std::string_view utcTimestamp);
 /// An id for a new script of your own ("mine.1", "mine.2"...): one no script has.
 std::string newId(const std::vector<Script> &scripts);
 
-/// The scripts Operating Aids shows for a style (an aids style bit), a mode group, and before a contact (no call yet) or
-/// during one, in the order they are sent: the library's; in Portable, during a contact, its own (the report, your park,
-/// the thanks) before those it shares with Social (your station, your weather), which a quick exchange leaves out.
-std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned styleBit, ModeGroup group, bool before);
+/// The scripts Operating Aids shows for an activity (aids::activityBit), a mode group, and before a contact (no call yet) or
+/// during one, in the order they are sent: the library's; during an activation's contact, its own (the report, your park, the
+/// thanks) before those it shares with Everyday (your station, your weather), which a quick exchange leaves out.
+std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned activityBit, ModeGroup group, bool before);
 
 /// The scripts of one exchange as steps, in their order, one of them open: the next to send. Copying a step opens the one
 /// after it; any can be opened again. They start from the first at another exchange.

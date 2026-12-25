@@ -1211,7 +1211,7 @@ void showSituation() {
     }
     if (g.states) line += " " + trp("{n} US state worked.", "{n} US states worked.", (long long)g.states);
     mw.today.stringValue = ADIFString(line);
-    // The spots most wanted, in Chasing's order (adif_chase.h).
+    // The spots most wanted, in Hunting's order (adif_chase.h).
     for (NSView *v in [mw.wanted.arrangedSubviews copy])
         if (v != mw.wantedLabel) [mw.wanted removeView:v];
     const std::vector<ADIFMapSpot> &spots = mw.view.spots;
@@ -1382,7 +1382,7 @@ NSView *makeSelectedPanel() {
     actions.spacing = actions.lineSpacing = 8;
     actions.identifier = @"map.actions";
     mw.nextButton = smallButton(@"Next Opportunity",
-        @"The next spot in Chasing's order: what each brings your log, weighed (\u2325\u2318G; \u2325\u21E7\u2318G the one before)",
+        @"The next spot in Hunting's order: what each brings your log, weighed (\u2325\u2318G; \u2325\u21E7\u2318G the one before)",
         ^{ stepOpportunity(1); });
     mw.nextButton.image = [NSImage imageWithSystemSymbolName:@"arrow.forward.circle" accessibilityDescription:nil];
     mw.nextButton.imagePosition = NSImageLeading;

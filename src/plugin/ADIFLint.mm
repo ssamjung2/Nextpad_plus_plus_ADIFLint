@@ -601,7 +601,16 @@ static void routeContentEvents() {
     // The Map's calls the console makes (it names no panel).
     console::setApplyPanesHandler(^{ map::applyPanes(); });
     console::setListSuppressedHandler(^(bool on) { map::setListSuppressed(on); });
-    console::setStylesItemHandler(^NSToolbarItem *(NSToolbarItemIdentifier ident) { return map::stylesItem(ident); });
+    // New QSO's calls the Activation view's toolbar makes: the mode toggle, Spot Myself.
+    console::ActivationCalls activation;
+    activation.setModeGroup = ^(int group) { newqso::setModeGroup(group); };
+    activation.canSetMode = ^bool { return newqso::canSetMode(); };
+    activation.spotMyself = ^{ newqso::spotMyself(); };
+    activation.spotMyselfBlocked = ^NSString * {
+        std::string why = newqso::spotMyselfBlocked();
+        return why.empty() ? nil : ADIFString(why);
+    };
+    console::setActivationCalls(activation);
     // Bulk Edit's "Records selected in the Log Table".
     logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.
@@ -620,7 +629,7 @@ static void routeContentEvents() {
     opportunities::setCalls({map::chaseLines, map::nextOpportunity, map::spotInfoFor, map::spotPlaceFor, map::stationHome});
     // New QSO logged a QSO.
     ui::observe(ADIFQsoLoggedNotification, nil, nil, ^(NSNotification *note) {
-        for (NSString *call in note.userInfo[ADIFQsoLoggedCallsKey])  // Chasing: on to the next opportunity
+        for (NSString *call in note.userInfo[ADIFQsoLoggedCallsKey])  // a station spotted: on to the next opportunity
             map::qsoLogged(ADIFStd(call));
         if (console::active()) {  // the new QSO chosen on the Map and in the Log Table
             map::showRecord([note.userInfo[ADIFQsoLoggedRecordKey] intValue]);
@@ -837,7 +846,6 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     });
                     languageObservers[1] = ui::observe(ADIFLanguageChangedNotification, nil, nil, ^(NSNotification *) {
                         retitleMenus();
-                        map::retitleStyles();
                         // The problems are worded in the language
                         // they were found in: find them again.
                         editor::invalidate();

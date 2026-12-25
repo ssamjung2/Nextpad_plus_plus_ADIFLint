@@ -632,7 +632,12 @@ void gestures() {
               "drawn with nothing kept (%s)",
               draws, turned().substr(0, 7).c_str(), end.empty() ? "yes" : end.c_str());
         // Its look changed (Night) and dragged at once: its pictures behind, the steps draw the map's features for the view (the turn
-        // hidden), never the picture made before the change moved.
+        // hidden), never the picture made before the change moved. Behind for both steps: each slice of the new pictures slowed (the
+        // turn's slice hook), so that how fast this map's pictures are made doesn't decide whether the second step finds them made.
+        auto sliceHook = [](void (^hook)(void)) {
+            ((void (*)(id, SEL, void (^)(void)))objc_msgSend)(mapView, NSSelectorFromString(@"setTurnSliceHookForTests:"), hook);
+        };
+        sliceHook(^{ usleep(100000); });
         segment(@"map.palette", 4);
         reset();
         bool behindNow = behind();
@@ -643,6 +648,7 @@ void gestures() {
         settle();
         int drawnSteps = count("layer.map");
         bool notTurned = turned().find("shown 0") == 0 && count("turnStep") == 0 && !surfaceMarked();
+        sliceHook(nil);
         [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, inside, 1)];
         settle();
         std::string endNight = sharpAtEnd(count("layer.map"));

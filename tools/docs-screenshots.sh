@@ -66,9 +66,8 @@ docs-operating-console operating-console
 clocks clocks
 qso-details qso-details
 contact-map-spot static-map
-aids-social operating-aids
+aids-everyday operating-aids
 aids-scripts operating-aids-scripts
 map-filters-spots more-filters-spots
 map-spots map-spots
-map-style-chasing map-chasing
 EOF

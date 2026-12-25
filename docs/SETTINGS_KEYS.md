@@ -21,7 +21,8 @@ The columns:
 - **Owner**: the part of the plugin that means the key.
 - **Settings page** and **Panel or window**: where it is edited, by the page's or the panel's identifier, or the window's
   name.
-- **Kept by**: kept separately by each workflow of the Interactive Map, by each operating style, or by each Quick View.
+- **Kept by**: kept separately by each workflow of the Interactive Map, by each of its two set-ups (the World Map view's and
+  the Operating view's), or by each Quick View.
 - **Reset by**: what puts it back to its default: Map Display's **Reset to Defaults**, the Interactive Map's **Clear**,
   More Filters' **Clear These Filters**, the Map list's **Reset Columns**, or Console Layout Options' **Reset Tool Windows**.
 - **State**: blank when live; *moved*, read once to move it elsewhere; *dropped*, removed as the file is read; *stored*,
@@ -59,10 +60,10 @@ The columns:
 | `aidsLayout` | setting | choice | list | list\|cards\|display | Operating Aids |  | aids |  |  |  |
 | `aidsFont` | setting | choice | system | system\|rounded\|monospaced\|serif | Operating Aids |  | aids |  |  |  |
 | `aidsColour` | setting | choice | plain | plain\|style\|accent\|green\|amber\|blue | Operating Aids |  | aids |  |  |  |
-| `aidsLevel…` (a style (Social)) | setting | choice |  | off\|minimal\|standard\|more | Operating Aids |  | aids |  |  |  |
-| `aidsTiming…` (a style (Social)) | setting | choice |  | pauses\|after\|manual | Operating Aids |  | aids |  |  |  |
-| `aidsTopicsOff…` (a style (Social)) | setting | list |  | separator "," | Operating Aids |  | aids |  |  |  |
-| `aidsHistory…` (a style (Social)) | setting | choice |  | 0\|1\|3\|10 | Operating Aids |  | aids |  |  |  |
+| `aidsLevel…` (an activity (Social, Chasing or Portable)) | setting | choice |  | off\|minimal\|standard\|more | Operating Aids |  | aids |  |  |  |
+| `aidsTiming…` (an activity (Social, Chasing or Portable)) | setting | choice |  | pauses\|after\|manual | Operating Aids |  | aids |  |  |  |
+| `aidsTopicsOff…` (an activity (Social, Chasing or Portable)) | setting | list |  | separator "," | Operating Aids |  | aids |  |  |  |
+| `aidsHistory…` (an activity (Social, Chasing or Portable)) | setting | choice |  | 0\|1\|3\|10 | Operating Aids |  | aids |  |  |  |
 | `contactMapSpotInfo` | setting | flag | on unless 0 |  | Static Map |  | contactmap |  |  |  |
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
@@ -83,17 +84,17 @@ The columns:
 | `mapSidebar` | view state | flag | off |  | Operating view |  |  |  |  | moved |
 | `mapList` | view state | flag | off |  | Operating view |  |  |  |  | moved |
 | `mapSelected` | view state | flag | off |  | Operating view |  |  |  |  | moved |
-| `mapWorkflow` | view state | number | 0 | 0...1 | Interactive Map |  | map | style |  |  |
-| `mapQuickView` | view state | number | 0 | -1...99 | Interactive Map |  | map | workflow, style |  |  |
+| `mapWorkflow` | view state | number | 0 | 0...1 | Interactive Map |  | map | set-up |  |  |
+| `mapQuickView` | view state | number | 0 | -1...99 | Interactive Map |  | map | workflow |  |  |
 | `mapUserViews` | view state | JSON |  |  | Interactive Map |  | map |  |  |  |
 | `mapWf…` (a workflow's number and a key) | view state | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapWf…Saved` (a workflow's number) | internal | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSetup…` (a set-up and a key, or OperatingWf, a workflow's number and a key) | view state | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapSetup…Saved` (a set-up, or OperatingWf and a workflow's number) | internal | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSetupInForce` | internal | number | 0 | 0...1 | Interactive Map |  | map |  |  |  |
-| `mapSetupStyle` | internal | text |  |  | Interactive Map |  | map |  |  |  |
-| `mapOperatingStyle` | setting | choice |  | \|social\|chasing\|contest\|portable | Interactive Map |  | map |  |  |  |
-| `mapStyle…` (a style (Social), then a key, Saved, Mine, or Mine and a key) | setting | record |  |  | Interactive Map |  | map |  |  |  |
+| `mapSetupStyle` | internal | text |  | the operating style the Operating set-up was set up for | Interactive Map |  |  |  |  | stored |
+| `mapOperatingStyle` | internal | text |  | the operating style chosen | Interactive Map |  |  |  |  | stored |
+| `mapStyle…` (a style (Social), then a key, Saved, Mine, or Mine and a key) | setting | record |  |  | Interactive Map |  | map |  |  | stored |
 | `mapContacts` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapPaths` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapMine` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
@@ -128,9 +129,9 @@ The columns:
 | `mapHiddenProgramsSet` | internal | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapHiddenProgramsBefore` | internal | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapSquares` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapGrid` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapGrid` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapDxcc` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapDxcc` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapCountries` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapCountryLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapShowStates` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
@@ -139,13 +140,13 @@ The columns:
 | `mapShowCounties` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapCounties` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapCountyLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapShowCq` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
-| `mapCqZones` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapShowCq` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
+| `mapCqZones` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapCqLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapShowItu` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapItuZones` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapItuLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapShowPota` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapShowPota` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapPota` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapPotaLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapParks` | view state | flag | on |  | Interactive Map |  |  |  |  | moved |
@@ -154,15 +155,15 @@ The columns:
 | `mapIotaLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapCities` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapCityLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
-| `mapShowSpots` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapShowSpots` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapSpotLines` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
-| `mapSpotLabels` | view state | flag | on |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapSpotLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapShowNewQso` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
-| `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow, style | Map Display |  |
-| `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow, style | Map Display |  |
-| `mapSolar` | view state | flag | off |  | Interactive Map |  | map | style |  |  |
-| `mapAurora` | view state | flag | off |  | Interactive Map |  | map | style |  |  |
-| `mapBeacons` | view state | flag | off |  | Interactive Map |  | map | style |  |  |
+| `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
+| `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
+| `mapSolar` | view state | flag | off |  | Interactive Map |  | map | set-up |  |  |
+| `mapAurora` | view state | flag | off |  | Interactive Map |  | map | set-up |  |  |
+| `mapBeacons` | view state | flag | off |  | Interactive Map |  | map | set-up |  |  |
 | `mapSpotHeat` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapFilterContinents` | view state | list |  | separator "," | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
 | `mapFilterDxcc` | view state | list |  | separator ";" | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
@@ -181,13 +182,13 @@ The columns:
 | `mapSpotsHidden` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnly` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnlyCall` | view state | text |  |  | Interactive Map |  | map |  |  |  |
-| `mapSpotsProgram` | view state | choice |  | \|-\|POTA\|a program | Interactive Map |  | map | workflow, style |  |  |
-| `mapSpotsDxOnly` | view state | flag | off |  | Interactive Map |  | map | workflow, style |  |  |
+| `mapSpotsProgram` | view state | choice |  | \|-\|POTA\|a program | Interactive Map |  | map | workflow |  |  |
+| `mapSpotsDxOnly` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapSpotsStations` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |
 | `mapSpotsSpotters` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |
 | `mapParkPlaces` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapParkCounties` | view state | list |  | separator ";" | Interactive Map |  | map |  |  |  |
-| `mapPalette` | setting | number | 0 | 0...4 | Map Display | map-display | map | style | Map Display |  |
+| `mapPalette` | setting | number | 0 | 0...4 | Map Display | map-display | map | set-up | Map Display |  |
 | `mapMarkerSize` | setting | number | 1 | 0...3 | Map Display | map-display |  |  | Map Display |  |
 | `mapMarkerShape` | setting | number | 0 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapContactMarker` | setting | number | 0 | 0...2 | Map Display | map-display |  |  | Map Display |  |
@@ -213,10 +214,10 @@ The columns:
 | `mapReference` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapLegend` | setting | number | 1 | 0...4 | Map Display | map-display | map |  | Map Display |  |
 | `mapLegendLayout` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
-| `mapTextSize` | setting | number | 0 | 0...1 | Map Display | map-display |  | style | Map Display |  |
+| `mapTextSize` | setting | number | 0 | 0...1 | Map Display | map-display |  | set-up | Map Display |  |
 | `mapFlags` | setting | flag | on |  | Map Display | map-display |  |  | Map Display |  |
 | `mapSpotlight` | setting | flag | off |  | Map Display | map-display |  |  | Map Display |  |
-| `mapRings` | setting | flag | off |  | Map Display | map-display |  | style | Map Display |  |
+| `mapRings` | setting | flag | off |  | Map Display | map-display |  | set-up | Map Display |  |
 | `mapStyleGroupsOpen` | internal | text |  | Map Appearance's cards open | Map Display |  |  |  |  | stored |
 | `monitorAutoStart` | setting | flag | off |  | Sync Activity | sync | activity |  |  |  |
 | `monitorRemote` | setting | flag | off |  | Sync Activity | applications |  |  |  |  |

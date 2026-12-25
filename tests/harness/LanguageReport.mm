@@ -175,8 +175,8 @@ void report() {
                     pump(0.1);
                 }
                 // The Map's at its window's default size (1460 × 900, MapWindow.mm): every item in the bar, none in its overflow menu
-                // (HIG Toolbars: "avoid layouts that cause toolbar items to overflow by default"), the workflows' names and the
-                // styles widest in German and French.
+                // (HIG Toolbars: "avoid layouts that cause toolbar items to overflow by default"), the workflows' names
+                // widest in German and French.
                 if ([w.identifier isEqualToString:@"map.window"]) {
                     NSRect was = w.frame;
                     [w setContentSize:NSMakeSize(1460, 900)];
@@ -231,10 +231,9 @@ void report() {
             for (NSWindow *w in NSApp.windows)
                 if (w.visible && dir) snapshot(w, ("lang-" + std::to_string(i)).c_str());
     }
-    // Operating Aids with lines to show, in each text size and layout, in a window of its own at the size it first opens at: Social
-    // chosen in the Operating view's toolbar (Start Logging shows it), a call typed in New QSO, each choice of the aids' menu found by
-    // its words in the language's table (as the plugin reads it; English with none), and the aids visited at each, as a window is;
-    // then no style again, as the panel table's titles find it.
+    // Operating Aids with lines to show, in each text size and layout, in a window of its own at the size it first opens at: Everyday
+    // (Start Logging opens New QSO, nothing else going on), a call typed in New QSO, each choice of the aids' menu found by its words
+    // in the language's table (as the plugin reads it; English with none), and the aids visited at each, as a window is.
     {
         NSDictionary *table = [] {
             const char *dir = getenv("ADIFLINT_LANG_DIR"), *code = getenv("ADIFLINT_TEST_HOST_LANGUAGE");
@@ -271,11 +270,6 @@ void report() {
         closeAll();
         runItemShown("Start Logging");
         pump(0.5);
-        if (NSSegmentedControl *styles = (NSSegmentedControl *)show(@"map", @"map.operatingstyle")) {
-            [styles setSelected:YES forSegment:0];  // Social
-            [styles sendAction:styles.action to:styles.target];
-            pump(0.5);
-        }
         NSTextField *call = nil;  // New QSO's CALL field, by its row's name (a field's, in any language), in the panel round its facts
         for (NSView *up = show(@"newqso", @"qso.facts"); up && !call; up = up.superview) {
             NSMutableArray<NSGridView *> *grids = [NSMutableArray array];
@@ -325,11 +319,6 @@ void report() {
             }
         choose(@"Small");
         choose(@"List");
-        if (NSSegmentedControl *styles = (NSSegmentedControl *)shown(@"map.operatingstyle")) {
-            [styles setSelected:NO forSegment:0];
-            [styles sendAction:styles.action to:styles.target];
-            pump(0.5);
-        }
     }
     for (const auto &[w, list] : untranslated)
         for (const std::string &t : list) std::printf("UNTRANSLATED [%s] %s\n", w.c_str(), t.c_str());

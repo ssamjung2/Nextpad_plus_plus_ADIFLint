@@ -461,7 +461,7 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
                                 tip:T(@"Choose it on the map: the next opportunity (⌥⌘G in the Map)") line:line]];
     } else if (r.kind == ADIFAidRow::Restore) {
         NSButton *back = [self link:T(@"Bring Back") ident:[self named:@"restore" line:line]
-                                tip:T(@"Bring back every dismissed suggestion, in every operating style") line:line];
+                                tip:T(@"Bring back every dismissed suggestion, for every activity") line:line];
         back.accessibilityLabel = T(@"Bring Back Dismissed Suggestions");
         [links addObject:back];
     }

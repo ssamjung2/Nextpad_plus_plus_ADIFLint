@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' logic: see adif_aids.h. Its parts: the categories and their words, the levels, timings and styles, the
-// library of prompts (each practice from the source it names), choosing the suggestions and their turns, Portable's cues, and
+// Operating Aids' logic: see adif_aids.h. Its parts: the activities, the categories and their words, the levels and timings, the
+// library of prompts (each practice from the source it names), choosing the suggestions and their turns, Activating's cues, and
 // the panel's blocks.
 #include "adif_aids.h"
 
@@ -15,6 +15,18 @@
 #include <numeric>
 
 namespace adif::aids {
+
+// MARK: - The activities
+
+std::string_view activityId(Activity a) {
+    return a == Activity::Hunting ? "hunting" : a == Activity::Activating ? "activating" : "everyday";
+}
+
+const char *activityTitle(Activity a) {
+    return a == Activity::Hunting ? N_("Hunting") : a == Activity::Activating ? N_("Activating") : N_("Everyday");
+}
+
+const char *activityKey(Activity a) { return a == Activity::Hunting ? "Chasing" : a == Activity::Activating ? "Portable" : "Social"; }
 namespace {
 
 using i18n::tr;
@@ -79,14 +91,13 @@ std::string_view levelId(Level l) {
 }
 size_t shown(Level l) { return l == Level::Off ? 0 : l == Level::Minimal ? 1 : l == Level::Standard ? 2 : 3; }
 
-unsigned styleBit(styles::OperatingStyle s) {
-    switch (s) {
-        case styles::OperatingStyle::Social: return kSocial;
-        case styles::OperatingStyle::Portable: return kPortable;
-        case styles::OperatingStyle::Chasing: return kChasing;
-        case styles::OperatingStyle::Contest: break;
+unsigned activityBit(Activity a, bool contest) {
+    switch (a) {
+        case Activity::Everyday: return kEveryday;
+        case Activity::Hunting: return kHunting;
+        case Activity::Activating: break;
     }
-    return kContest;
+    return contest ? kContest : kActivation;
 }
 
 Timing parseTiming(std::string_view s) { return s == "after" ? Timing::AfterQso : s == "manual" ? Timing::Manual : Timing::Pauses; }
@@ -94,62 +105,65 @@ std::string_view timingId(Timing t) { return t == Timing::AfterQso ? "after" : t
 
 const std::vector<Prompt> &library() {
     static const std::vector<Prompt> all = {
-        {"name-qth", Category::NameQth, kSocial, N_("Exchange names and QTH: give yours, and ask theirs"), ""},
-        {"portable-quick", Category::NameQth, kPortable, N_("Quick exchange: report, name and QTH, then the park or summit"), ""},
-        {"report", Category::Report, kSocial | kPortable, N_("Give your signal report, and ask how you are getting out"), ""},
-        {"station", Category::Station, kSocial, N_("Want to ask about their rig and antenna?"), N_("Station: ")},
-        {"portable-setup", Category::Station, kPortable, N_("Quick topic: share your setup, or ask about theirs"), N_("Station: ")},
-        {"conditions", Category::Conditions, kSocial, N_("How are conditions on their side of the path?"), N_("Conditions: ")},
-        {"weather", Category::Weather, kSocial | kPortable, N_("You could share what the weather is like at your station"), N_("Weather: ")},
-        {"start", Category::Start, kSocial, N_("What brought them into amateur radio, and when?"), N_("Licensed: ")},
-        {"interests", Category::Interests, kSocial, N_("Do they enjoy any particular bands or modes?"), N_("Interests: ")},
-        {"other-interests", Category::Interests, kSocial, N_("Ask about other radio interests: DX, contests, satellites, CW, portable"),
+        {"name-qth", Category::NameQth, kEveryday, N_("Exchange names and QTH: give yours, and ask theirs"), ""},
+        {"portable-quick", Category::NameQth, kActivation, N_("Quick exchange: report, name and QTH, then the park or summit"), ""},
+        {"report", Category::Report, kEveryday | kActivation, N_("Give your signal report, and ask how you are getting out"), ""},
+        {"station", Category::Station, kEveryday, N_("Want to ask about their rig and antenna?"), N_("Station: ")},
+        {"portable-setup", Category::Station, kActivation, N_("Quick topic: share your setup, or ask about theirs"), N_("Station: ")},
+        {"conditions", Category::Conditions, kEveryday, N_("How are conditions on their side of the path?"), N_("Conditions: ")},
+        {"weather", Category::Weather, kEveryday | kActivation, N_("You could share what the weather is like at your station"),
+         N_("Weather: ")},
+        {"start", Category::Start, kEveryday, N_("What brought them into amateur radio, and when?"), N_("Licensed: ")},
+        {"interests", Category::Interests, kEveryday, N_("Do they enjoy any particular bands or modes?"), N_("Interests: ")},
+        {"other-interests", Category::Interests, kEveryday, N_("Ask about other radio interests: DX, contests, satellites, CW, portable"),
          N_("Interests: ")},
-        {"clubs", Category::Clubs, kSocial, N_("Ask whether they take part in a local club or net"), N_("Club or net: ")},
-        {"local", Category::Local, kSocial, N_("Ask about their area, or share something about yours"), N_("Area: ")},
-        {"qsl", Category::Qsl, kSocial, N_("Ask how they like to QSL: LoTW, eQSL, a card, or not at all"), N_("QSL: ")},
-        {"career", Category::Career, kSocial, N_("If it comes up: what they do, or what they are working on"), N_("Work: ")},
-        {"age", Category::Age, kSocial, N_("Only if they bring it up: their stage of life (studying, working, retired)"), ""},
-        {"closing", Category::Closing, kSocial | kPortable, N_("Close courteously: thank them, confirm their call, and 73"), ""},
+        {"clubs", Category::Clubs, kEveryday, N_("Ask whether they take part in a local club or net"), N_("Club or net: ")},
+        {"local", Category::Local, kEveryday, N_("Ask about their area, or share something about yours"), N_("Area: ")},
+        {"qsl", Category::Qsl, kEveryday, N_("Ask how they like to QSL: LoTW, eQSL, a card, or not at all"), N_("QSL: ")},
+        {"career", Category::Career, kEveryday, N_("If it comes up: what they do, or what they are working on"), N_("Work: ")},
+        {"age", Category::Age, kEveryday, N_("Only if they bring it up: their stage of life (studying, working, retired)"), ""},
+        {"closing", Category::Closing, kEveryday | kActivation, N_("Close courteously: thank them, confirm their call, and 73"), ""},
         // Good practice, each from the source it names (read 2026-11-03): IARU, Ethics and Operating
         // Procedures for the Radio Amateur, 4th ed. rev. 4.2.0 (2026, www.iaru-r1.org/on-the-air/eop/);
         // 47 CFR §97.119 (eCFR, as amended to 2010); the DX Code of Conduct (as IARU Region 1 publishes
         // it); ARRL's HF Contesting Guidelines and The Amateur's Code (arrl.org); docs.pota.app (rules
         // v1.3, the activator, hunter and CW guides).
-        {"listen-first", Category::Practice, kSocial | kPortable | kContest,
+        {"listen-first", Category::Practice, kEveryday | kActivation | kContest,
          N_("Listen first, then ask if the frequency is in use: QRL? on CW and keyboard modes, \"Is this frequency in use?\" on phone"), "", true,
          scripts::modeBit(scripts::ModeGroup::Phone) | scripts::modeBit(scripts::ModeGroup::Cw) | scripts::modeBit(scripts::ModeGroup::Rtty) |
              scripts::modeBit(scripts::ModeGroup::Psk) | scripts::modeBit(scripts::ModeGroup::Js8),
          N_("IARU Ethics and Operating Procedures, 4th edition, §9.4 and §12.5.2")},
-        {"pota-spot", Category::Practice, kPortable, N_("Spot yourself, or ask your first contact to spot you"), "", true, 0,
+        {"pota-spot", Category::Practice, kActivation, N_("Spot yourself, or ask your first contact to spot you"), "", true, 0,
          N_("POTA's activator guide (docs.pota.app)")},
-        {"pota-ten", Category::Practice, kPortable, N_("Ten contacts from the park in one UTC day make a successful activation"), "", true, 0,
-         N_("POTA's rules, version 1.3 (docs.pota.app)")},
-        {"identify", Category::Practice, kSocial | kPortable,
+        {"pota-ten", Category::Practice, kActivation, N_("Ten contacts from the park in one UTC day make a successful activation"), "",
+         true, 0, N_("POTA's rules, version 1.3 (docs.pota.app)")},
+        {"identify", Category::Practice, kEveryday | kActivation,
          N_("Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)"), "",
          false, 0, N_("47 CFR §97.119(a); IARU Ethics and Operating Procedures, 4th edition, §12.4")},
-        {"phonetics", Category::Practice, kSocial | kPortable | kChasing | kContest,
+        {"phonetics", Category::Practice, kEveryday | kActivation | kHunting | kContest,
          N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie…), above all when signals are weak"), "", false,
          scripts::modeBit(scripts::ModeGroup::Phone),
          N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
-        {"friendly", Category::Practice, kSocial, N_("Operate slowly and patiently when asked, and help newcomers along"), "", false, 0,
+        {"friendly", Category::Practice, kEveryday, N_("Operate slowly and patiently when asked, and help newcomers along"), "", false, 0,
          N_("The Amateur's Code (ARRL): Friendly")},
-        {"pota-brief", Category::Practice, kPortable, N_("Busy? Keep exchanges short: calls, a real report and your state"), "", false, 0,
+        {"pota-brief", Category::Practice, kActivation, N_("Busy? Keep exchanges short: calls, a real report and your state"), "", false, 0,
          N_("POTA's activator and hunter guides (docs.pota.app): no exchange is required")},
-        {"pota-p2p", Category::Practice, kPortable, N_("Park to park: give your park after the report, and log theirs in SIG_INFO"), "", false, 0,
-         N_("POTA's CW guide and Park to Park page (docs.pota.app)")},
-        {"dx-listen", Category::Practice, kChasing,
+        {"pota-p2p", Category::Practice, kActivation, N_("Park to park: give your park after the report, and log theirs in SIG_INFO"), "",
+         false, 0, N_("POTA's CW guide and Park to Park page (docs.pota.app)")},
+        {"dx-listen", Category::Practice, kHunting,
          N_("Listen, and listen again, before calling: call only if you copy the DX well, and be sure of its call, not only the cluster's word"), "",
          false, 0, N_("The DX Code of Conduct, points 1 to 3")},
-        {"dx-wait", Category::Practice, kChasing,
+        {"dx-wait", Category::Practice, kHunting,
          N_("Wait for the DX to end a contact before you call; never tune up on its frequency or where it listens"), "", false, 0,
          N_("The DX Code of Conduct, points 4 and 5")},
-        {"dx-full-call", Category::Practice, kChasing, N_("Send your full call, then listen a while: don't call continuously"), "", false, 0,
-         N_("The DX Code of Conduct, points 6 and 7")},
-        {"dx-not-you", Category::Practice, kChasing, N_("Don't call when the DX calls or asks for another call, or another area than yours"), "",
-         false, 0, N_("The DX Code of Conduct, points 8 to 10")},
-        {"dx-once", Category::Practice, kChasing, N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "",
-         false, 0, N_("The DX Code of Conduct, point 11")},
+        {"dx-full-call", Category::Practice, kHunting, N_("Send your full call, then listen a while: don't call continuously"), "", false,
+         0, N_("The DX Code of Conduct, points 6 and 7")},
+        {"dx-not-you", Category::Practice, kHunting,
+         N_("Don't call when the DX calls or asks for another call, or another area than yours"), "", false, 0,
+         N_("The DX Code of Conduct, points 8 to 10")},
+        {"dx-once", Category::Practice, kHunting,
+         N_("When the DX comes back to you, don't repeat your call unless it was copied wrong"), "", false, 0,
+         N_("The DX Code of Conduct, point 11")},
         {"contest-exchange", Category::Practice, kContest, N_("Send only the exchange the contest asks for"), "", false, 0,
          N_("IARU Ethics and Operating Procedures, 4th edition, §16.6; ARRL's HF Contesting Guidelines")},
         {"contest-call", Category::Practice, kContest, N_("Running? Give your call in every contact, and close with a short TU"), "", false, 0,
@@ -157,7 +171,7 @@ const std::vector<Prompt> &library() {
         {"contest-log", Category::Practice, kContest,
          N_("Log what you copy, and keep every completed contact: one deleted is a not-in-log for the other station"), "", false, 0,
          N_("ARRL's HF Contesting Guidelines")},
-        {"no-overcall", Category::Practice, kContest | kChasing, N_("Never call on top of a contact in progress"), "", false, 0,
+        {"no-overcall", Category::Practice, kContest | kHunting, N_("Never call on top of a contact in progress"), "", false, 0,
          N_("ARRL's HF Contesting Guidelines; IARU Ethics and Operating Procedures, 4th edition, chapter 15")},
         {"rtty-serial", Category::Practice, kContest, N_("On RTTY, send the serial number twice: the mode doesn't correct errors"), "", false,
          scripts::modeBit(scripts::ModeGroup::Rtty), N_("IARU Ethics and Operating Procedures, 4th edition, §16.6.3")},
@@ -188,13 +202,14 @@ std::vector<size_t> libraryOrder() {
 std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order) {
     std::vector<Suggestion> out;
     const size_t n = shown(c.level);
-    const unsigned style = styleBit(c.style);
+    const unsigned bit = activityBit(c.activity, c.contest);
     const bool before = c.call.empty();  // no contact yet
     const std::vector<Prompt> &all = library();
     for (size_t i : order.empty() ? libraryOrder() : order) {
         if (out.size() >= n) break;
         const Prompt &p = all[i];
-        if (!(p.styles & style) || p.before != before || c.dismissed.count(p.id) || c.off.count(std::string(categoryId(p.category)))) continue;
+        if (!(p.activities & bit) || p.before != before || c.dismissed.count(p.id) || c.off.count(std::string(categoryId(p.category))))
+            continue;
         if (p.modes && c.modes && !(p.modes & c.modes)) continue;
         std::string why;
         if (p.category == Category::Practice) {
@@ -249,9 +264,10 @@ const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing
         for (size_t prompt : seen_) toTheBack(prompt);
         seen_.clear();
     }
-    if (!seen || stale_ || moveOn || another || c.style != style_ || (pause && timing == Timing::Pauses)) {
+    const unsigned bit = activityBit(c.activity, c.contest);
+    if (!seen || stale_ || moveOn || another || bit != for_ || (pause && timing == Timing::Pauses)) {
         shown_ = suggest(c, order_);
-        stale_ = false, style_ = c.style;
+        stale_ = false, for_ = bit;
     }
     contact_ = c.call;
     if (seen)
@@ -262,9 +278,9 @@ const std::vector<Suggestion> &Suggester::update(const Context &c, Timing timing
     return shown_;
 }
 
-std::vector<Cue> portableCues(const PortableState &s) {
+std::vector<Cue> activatingCues(const ActivatingState &s) {
     std::vector<Cue> out;
-    for (const PortableState::Count &c : s.activation) out.push_back({Cue::Activation, c.text, 0, c.qsos, c.needed});
+    for (const ActivatingState::Count &c : s.activation) out.push_back({Cue::Activation, c.text, 0, c.qsos, c.needed});
     if (s.callEntered) {
         if (s.missing.empty()) out.push_back({Cue::Ready, tr("Ready to log"), 0});
         else {
@@ -332,30 +348,30 @@ const Placed *Plan::find(Block b) const {
 bool Plan::has(Block b) const { return find(b) != nullptr; }
 
 Plan plan(const Known &k) {
-    const bool social = k.style == styles::OperatingStyle::Social, tall = k.height == Height::Tall, small = k.height == Height::Short;
+    const bool everyday = k.activity == Activity::Everyday, tall = k.height == Height::Tall, small = k.height == Height::Short;
     const Size size = small ? Size::OneLine : tall ? Size::Full : Size::Brief;
     Plan out;
     auto before = [&] {
-        if (!k.contact || !k.history || (small && !social)) return;
+        if (!k.contact || !k.history || (small && !everyday)) return;
         // As many as the menu says (one, three or "The Last Ten"), and no more than there are.
         const size_t listed = tall ? std::min(k.history, k.earlier) : 0;
         out.blocks.push_back({Block::Before, tall ? Size::Full : Size::OneLine, listed});
     };
-    if (social) before();
+    if (everyday) before();
     else if (k.facts) out.blocks.push_back({Block::Now, size, small ? 1 : k.facts});
     const size_t steps = small ? 1 : tall ? k.steps : 2;
     if (k.steps || k.noScripts) out.blocks.push_back({Block::SendNext, size, std::min(steps, k.steps)});
-    if (!social) before();
+    if (!everyday) before();
     if (tall && (k.suggestions || k.allDismissed)) out.blocks.push_back({Block::YouMight, size, k.suggestions});
     if (!tall) out.waiting = k.suggestions;
     if (!small && (!k.contact || (tall && k.reference))) out.blocks.push_back({Block::Reference, size, 0});
     return out;
 }
 
-std::vector<size_t> factOrder(styles::OperatingStyle style, const std::vector<int> &severities) {
+std::vector<size_t> factOrder(Activity activity, const std::vector<int> &severities) {
     std::vector<size_t> order(severities.size());
     std::iota(order.begin(), order.end(), size_t{0});
-    auto weight = [&](size_t i) { return severities[i] == 2 ? 2 : severities[i] == 1 && style == styles::OperatingStyle::Chasing ? 1 : 0; };
+    auto weight = [&](size_t i) { return severities[i] == 2 ? 2 : severities[i] == 1 && activity == Activity::Hunting ? 1 : 0; };
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return weight(a) > weight(b); });
     return order;
 }

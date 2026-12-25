@@ -174,6 +174,16 @@ int modeGroup(std::string_view mode) {
     return 2;
 }
 
+std::pair<std::string, std::string> lastModeIn(std::string_view text, const DocModel &m, int group) {
+    for (auto it = m.groups.rbegin(); it != m.groups.rend(); ++it) {
+        if (it->header) continue;
+        std::string mode = trimmed(groupValue(text, m, *it, "MODE"));
+        if (!mode.empty() && modeGroup(mode) == group)
+            return {upper(mode), upper(trimmed(groupValue(text, m, *it, "SUBMODE")))};
+    }
+    return {};
+}
+
 // MARK: - Callbook data as ADIF fields
 
 FieldMap mapQrz(const std::map<std::string, std::string> &raw) {

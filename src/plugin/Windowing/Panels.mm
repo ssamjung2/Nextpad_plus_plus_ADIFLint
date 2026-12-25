@@ -22,8 +22,8 @@
         item.title = TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : T(spec->title)});
     }
 }
-// Every panel of the table can be shown or hidden at any time, but one the one window's view keeps can't be hidden (the Map in the Map
-// view); an item for none is unavailable.
+// Every panel of the table can be shown or hidden at any time, but one the one window's view keeps can't be hidden (the Map in the
+// World Map view); an item for none is unavailable.
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
     if (item.action != @selector(panelChosen:)) return YES;
     const panels::Spec *spec = item.representedObject ? panels::find([item.representedObject UTF8String]) : nullptr;

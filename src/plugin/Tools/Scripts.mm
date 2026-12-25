@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Edit Scripts: see Scripts.h. Its parts: how a script's styles and modes read in the list, and the window (its list, its
+// Edit Scripts: see Scripts.h. Its parts: how a script's activities and modes read in the list, and the window (its list, its
 // fields, the preview and its buttons).
 #import "Tools/Scripts.h"
 
@@ -13,7 +13,6 @@
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
 #include "adif_aids.h"
-#include "adif_styles.h"
 
 using namespace adifhost;
 namespace sc = adif::scripts;
@@ -26,13 +25,18 @@ namespace {
 
 #pragma mark - How a script reads in the list
 
-const adif::styles::OperatingStyle kStyles[] = {adif::styles::OperatingStyle::Social, adif::styles::OperatingStyle::Chasing,
-                                               adif::styles::OperatingStyle::Contest, adif::styles::OperatingStyle::Portable};
+namespace aids = adif::aids;
 
-std::string stylesText(unsigned styles) {
+// The ticks, in their order, and the bits each stands for: Activating's are an activation's and a contest's.
+const aids::Activity kActivities[] = {aids::Activity::Everyday, aids::Activity::Hunting, aids::Activity::Activating};
+unsigned tickBits(aids::Activity a) {
+    return a == aids::Activity::Everyday ? aids::kEveryday : a == aids::Activity::Hunting ? aids::kHunting : aids::kActivating;
+}
+
+std::string activitiesText(unsigned activities) {
     std::string out;
-    for (adif::styles::OperatingStyle s : kStyles)
-        if (styles & adif::aids::styleBit(s)) out += (out.empty() ? "" : ", ") + tr(adif::styles::title(s));
+    for (aids::Activity a : kActivities)
+        if (activities & tickBits(a)) out += (out.empty() ? "" : ", ") + tr(aids::activityTitle(a));
     return out.empty() ? tr("none") : out;
 }
 
@@ -50,7 +54,7 @@ struct {
     std::vector<sc::Script> list;  // the table's rows
     NSTextField *name = nil, *text = nil;
     NSPopUpButton *when = nil, *insert = nil;
-    NSMutableArray<NSButton *> *styles = nil, *modes = nil;
+    NSMutableArray<NSButton *> *activities = nil, *modes = nil;
 } ed;
 
 sc::Script *chosen() {
@@ -59,8 +63,8 @@ sc::Script *chosen() {
 }
 
 std::vector<std::string> rowOf(const sc::Script &s) {
-    return {titleOf(s) + (s.changed ? " " + tr("(changed)") : !s.builtIn ? " " + tr("(yours)") : ""), stylesText(s.styles), modesText(s.modes),
-            s.before ? tr("Before a contact") : tr("During a contact"), textOf(s)};
+    return {titleOf(s) + (s.changed ? " " + tr("(changed)") : !s.builtIn ? " " + tr("(yours)") : ""), activitiesText(s.activities),
+            modesText(s.modes), s.before ? tr("Before a contact") : tr("During a contact"), textOf(s)};
 }
 
 void showList(const std::string &select) {
@@ -100,13 +104,13 @@ void fillFields() {
     sc::Script *s = chosen();
     BOOL on = s != nullptr;
     for (NSControl *c : @[ ed.name, ed.text, ed.when, ed.insert ]) c.enabled = on;
-    for (NSButton *b in ed.styles) b.enabled = on;
+    for (NSButton *b in ed.activities) b.enabled = on;
     for (NSButton *b in ed.modes) b.enabled = on;
     ed.name.stringValue = s ? ADIFString(titleOf(*s)) : @"";
     ed.text.stringValue = s ? ADIFString(textOf(*s)) : @"";
     [ed.when selectItemAtIndex:s && s->before ? 1 : 0];
-    for (size_t i = 0; i < 4; ++i)
-        ed.styles[i].state = s && (s->styles & adif::aids::styleBit(kStyles[i])) ? NSControlStateValueOn : NSControlStateValueOff;
+    for (size_t i = 0; i < std::size(kActivities); ++i)
+        ed.activities[i].state = s && (s->activities & tickBits(kActivities[i])) ? NSControlStateValueOn : NSControlStateValueOff;
     for (NSUInteger i = 0; i < ed.modes.count; ++i)
         ed.modes[i].state = s && (s->modes & sc::modeBit((sc::ModeGroup)i)) ? NSControlStateValueOn : NSControlStateValueOff;
     preview(nil);
@@ -120,14 +124,19 @@ void apply() {
     if (name != titleOf(*s)) s->title = name.empty() ? s->title : name;
     if (text != textOf(*s)) s->text = text;
     s->before = ed.when.indexOfSelectedItem == 1;
-    unsigned styles = 0, modes = 0;
-    for (size_t i = 0; i < 4; ++i)
-        if (ed.styles[i].state == NSControlStateValueOn) styles |= adif::aids::styleBit(kStyles[i]);
+    // Activating, still ticked, keeps what it was for (a built-in's for a contest alone); ticked afresh, both.
+    unsigned activities = 0, modes = 0;
+    for (size_t i = 0; i < std::size(kActivities); ++i) {
+        if (ed.activities[i].state != NSControlStateValueOn) continue;
+        const unsigned bits = tickBits(kActivities[i]);
+        activities |= (bits == aids::kActivating && (s->activities & bits)) ? s->activities & bits : bits;
+    }
     for (NSUInteger i = 0; i < ed.modes.count; ++i)
         if (ed.modes[i].state == NSControlStateValueOn) modes |= sc::modeBit((sc::ModeGroup)i);
-    s->styles = styles, s->modes = modes;
+    s->activities = activities, s->modes = modes;
     if (const sc::Script *b = sc::findBuiltIn(s->id))
-        s->changed = s->title != b->title || s->text != b->text || s->styles != b->styles || s->modes != b->modes || s->before != b->before;
+        s->changed = s->title != b->title || s->text != b->text || s->activities != b->activities || s->modes != b->modes ||
+                     s->before != b->before;
     std::string id = s->id;
     save(ed.list);
     ed.list = all();
@@ -144,16 +153,17 @@ void make() {
     ed.when = ADIFPopup(@[ T(@"During a contact"), T(@"Before a contact (calling CQ)") ]);
     ed.when.identifier = @"scripts.when";
     [w.pane addOptionRow:@[ ADIFLabel(T(@"Name:")), ed.name, ADIFLabel(T(@"When:")), ed.when ]];
-    ed.styles = [NSMutableArray array];
-    NSMutableArray<NSView *> *styleRow = [NSMutableArray arrayWithObject:ADIFLabel(T(@"Styles:"))];
-    for (adif::styles::OperatingStyle st : kStyles) {
-        NSButton *b = ADIFCheckbox(ADIFString(tr(adif::styles::title(st))), NO);
-        b.identifier = [@"scripts.style." stringByAppendingString:ADIFString(std::string(adif::styles::id(st)))];
+    ed.activities = [NSMutableArray array];
+    NSMutableArray<NSView *> *activityRow = [NSMutableArray arrayWithObject:ADIFLabel(T(@"For:"))];
+    for (aids::Activity a : kActivities) {
+        NSButton *b = ADIFCheckbox(ADIFString(tr(aids::activityTitle(a))), NO);
+        b.identifier = [@"scripts.activity." stringByAppendingString:ADIFString(std::string(aids::activityId(a)))];
+        if (a == aids::Activity::Activating) b.toolTip = T(@"While an activation runs, or a contest");
         ADIFOnAction(b, ^{ apply(); });
-        [ed.styles addObject:b];
-        [styleRow addObject:b];
+        [ed.activities addObject:b];
+        [activityRow addObject:b];
     }
-    [w.pane addOptionRow:styleRow];
+    [w.pane addOptionRow:activityRow];
     ed.modes = [NSMutableArray array];
     NSMutableArray<NSView *> *modeRow = [NSMutableArray arrayWithObject:ADIFLabel(T(@"Modes:"))];
     for (int i = 0; i < sc::kModeGroupCount; ++i) {
@@ -197,7 +207,7 @@ void make() {
     }
     ADIFOnAction(ed.when, ^{ apply(); });
     ui::observe(NSControlTextDidChangeNotification, ed.text, nil, ^(NSNotification *) { preview(ed.text.stringValue); });
-    [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"title", "Script", 220}, {"styles", "Styles", 150}, {"modes", "Modes", 150},
+    [w.pane.table setColumns:std::vector<ADIFRecordsColumn>{{"title", "Script", 220}, {"activities", "For", 150}, {"modes", "Modes", 150},
                                                             {"when", "When", 120}, {"text", "Text", 420}}
         checkboxes:YES
           sortable:NO];
@@ -211,7 +221,7 @@ void make() {
         sc::Script s;
         s.id = sc::newId(ed.list);
         s.title = tr("New script");
-        s.styles = adif::aids::kSocial | adif::aids::kPortable;
+        s.activities = aids::kEveryday | aids::kActivating;
         s.modes = sc::kAllModes;
         s.text = "{CALL} DE {MYCALL} ";
         ed.list.push_back(s);

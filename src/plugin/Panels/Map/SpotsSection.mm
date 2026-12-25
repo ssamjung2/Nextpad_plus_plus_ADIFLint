@@ -108,7 +108,7 @@ void fillSpotsPopover() {
     mw.spotDxOnly.title = home ? TF(@"Only DX: not {country}", @{@"country" : ADIFString(entityName(home, ""))}) : T(@"Only DX");
     mw.spotDxOnly.toolTip =
         home ? T(@"Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your "
-                 @"callsign's. Chasing starts with it on; Only spots of shows all of one station's spots")
+                 @"callsign's. Only spots of shows all of one station's spots")
              : T(@"Your grid or callsign first (Settings, Your Station): Only DX leaves out the stations in your own DXCC entity");
     std::string st = spotfeeds::status();
     if (!c.spothole && !c.cluster() && !c.psk && !c.clubsota) st = tr("No spot source is turned on: choose them in Settings (Spot Sources).");

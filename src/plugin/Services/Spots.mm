@@ -195,9 +195,9 @@ const char *const kPostUnconfirmed = N_("sent, not confirmed: the node didn't ec
 
 namespace {
 
-bool lowPower();  // Portable, or a slow connection (below)
+bool lowPower();  // a slow connection (below)
 constexpr double kSpotholeEvery = 120;  // Spothole reads POTA every 2 minutes; asking faster gains nothing
-constexpr double kSpotholeLowPower = 300;  // the Portable style: every 5 minutes
+constexpr double kSpotholeLowPower = 300;  // a slow connection: every 5 minutes
 double spotholeEvery() { return lowPower() ? kSpotholeLowPower : kSpotholeEvery; }
 constexpr double kSpotholeRefresh = 60;  // Refresh asks Spothole again at most once a minute
 constexpr long long kPskEvery = 300;    // PSKReporter: "no more often than once every five minutes"
@@ -510,7 +510,7 @@ void clusterReceive(const LinkRef &L, nw_connection_t conn, int gen) {
 }
 
 void clusterConnect(const LinkRef &L) {
-    if (lowPower()) return;  // the Portable style or a slow connection: no connection kept open (restart says so)
+    if (lowPower()) return;  // a slow connection: no connection kept open (restart says so)
     const ClusterNode &n = L->node;
     std::string call = myCall(n.login);
     if (n.host.empty() || n.port <= 0 || n.port > 65535)
@@ -869,10 +869,8 @@ void restart() {
         auto L = std::make_shared<Link>();
         L->node = n;
         f.links.push_back(L);
-        if (ADIFSlowNetwork())
+        if (lowPower())
             setLinkStatus(*L, trf("DX cluster: off on a slow connection (Slow Network Connection, {node}).", {{"node", nodeName(*L)}}), false);
-        else if (lowPower())
-            setLinkStatus(*L, trf("DX cluster: off in the Portable style, to save power and data ({node}).", {{"node", nodeName(*L)}}), false);
         else clusterConnect(L);
     }
     if (c.psk && ADIFSlowNetwork()) {
@@ -917,15 +915,11 @@ void moveOldNode() {
 
 namespace {
 
-// Portable (to save power and data) or a slow connection (Settings → General): no connection kept open, Spothole and ClubsOTA
-// asked every five minutes. On a slow connection PSKReporter is left out too (restart).
-bool lowPower() { return settings::mapOperatingStyle.get() == "portable" || ADIFSlowNetwork(); }
+// A slow connection (Settings → General): no connection kept open, Spothole and ClubsOTA asked every five minutes, PSKReporter left
+// out (restart).
+bool lowPower() { return ADIFSlowNetwork(); }
 
 }  // namespace
-
-void policyChanged() {
-    if (f.wanted) restart();
-}
 
 void setWanted(bool w) {
     if (w == f.wanted) return;

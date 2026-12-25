@@ -18,7 +18,6 @@
 #import "Windowing/PanelHost.h"
 #import "UI/Cards.h"
 #import "UI/Controls.h"
-#include "adif_styles.h"
 
 #include <map>
 #include <optional>
@@ -135,8 +134,6 @@ struct MapWindowState {
     // The workflows (History: the log; On the Air: the spots), the sidebar with its Quick Views and
     // sections, the selected panel, the zoom buttons on the map, and the footer.
     NSSegmentedControl *workflow = nil;  ///< the toolbar's workflows: History, On the Air
-    NSSegmentedControl *operatingStyleBar = nil;  ///< the toolbar's styles: Social, Chasing, Contest, Portable (operatingStyle)
-    NSPopUpButton *operatingStyleMenu = nil;      ///< beside them: No Style, Reset, Save, Info..., Arrange Panels
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;  ///< the panes; the floating controls; Spots' card
     NSButton *paneToggle[3] = {};  ///< the sidebar, the list, the selected panel
     bool focusRestore[3] = {};      ///< the panes Focus Map hid, to show again
@@ -194,7 +191,7 @@ struct MapWindowState {
     // bell, with the watched stations spotted (those not seen since it was last opened tint it).
     NSButton *watchButton = nil, *watchEdit = nil, *bell = nil;  ///< the selected panel's Watch; Spots' Watch List...; the bell
     NSButton *nextButton = nil;  ///< the selected panel's Next Opportunity
-    size_t opportunities = 0;    ///< the spots ranked as opportunities (Chasing)
+    size_t opportunities = 0;    ///< the spots ranked as opportunities (Hunting)
     NSMenu *bellMenu = nil;      ///< the bell's menu (fillBellMenu)
     NSMenu *homeMenu = nil;  ///< the Home button's own: set or forget the Home view
     NSSearchField *findField = nil;  ///< the header's search: a call, grid square, DXCC entity or park, found on the map
@@ -274,12 +271,6 @@ void announce(NSString *said);
 
 /// A sidebar card's control asked for (its popover): the sidebar shown and the card open; Spots' card is On the Air's.
 void revealSection(NSString *name);
-/// The operating styles' segments (the one chosen selected, a dot after its name once its settings were changed) and their menu:
-/// No Style, Reset, Save, Info....
-void fillOperatingStyleBar();
-/// Reset, Save and Info... after a separator, as the style in force has them: the styles' menu's, and the menu bar's Operating
-/// Style's after its styles. Reset and Save act on the Operating view's set-up in force only (dimmed, said why, otherwise).
-void addStyleActions(NSMenu *menu);
 /// On the Air's Band conditions, from the spots on every band (as the Spots filters keep them): a row a band, and a line for the band in
 /// focus (the band filter's, else the chosen spot's, else the one most heard near you).
 void fillBandConditions();
@@ -347,20 +338,16 @@ NSMenuItem *commandItem(NSString *command, NSString *ident);
 void refreshCommandItems(NSMenu *menu);
 /// The workflows, as the toolbar's control names them; the one in force is ticked when the menu opens.
 void fillWorkflows(NSMenu *menu);
-/// The operating styles, then No style, Reset, Save and Info...; the one in force is ticked when the menu opens.
-void fillStyles(NSMenu *menu);
 /// The list's next (`by` 1) or previous (-1) row, the first when none is, chosen on the map as a click on it would; false when the
 /// list is hidden or empty.
 bool stepList(int by);
 /// The spot chosen on the map sent to New QSO (its call, frequency, band, mode and reference), said in the status line.
 void useSelectedSpot();
-/// Chasing's opportunities among the spots: each one's score, reasons and place in the order.
+/// The opportunities among the spots (Hunting's): each one's score, reasons and place in the order.
 void rankOpportunities(std::vector<ADIFMapSpot> &marks, long long now);
 /// The map centred on what was chosen, at the zoom it has.
 void centerChosen();
-/// The operating style chosen (`mapOperatingStyle`); none when no style is.
-std::optional<adif::styles::OperatingStyle> operatingStyle();
-/// What is chosen on the map, kept across a change that makes its data afresh (a style, a set-up): the thing itself, found again.
+/// What is chosen on the map, kept across a change that makes its data afresh (a set-up): the thing itself, found again.
 struct ChosenThing {
     ADIFMapHit hit;
     std::string key;
@@ -370,10 +357,8 @@ struct ChosenThing {
 ChosenThing chosenThing();
 /// The same thing chosen again, when the new data still has it.
 void chooseAgain(const ChosenThing &c);
-/// The controls, the look and the menus as the settings say, after a style or a set-up set them; nothing before the Map is made.
+/// The controls, the look and the menus as the settings say, after a set-up set them; nothing before the Map is made.
 void controlsFollow();
-/// The Operating set-up just came into force: a style chosen while it wasn't is set up now, as choosing it would have.
-void catchUpStyle();
 /// A layer's box changed (`which`: 0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where
 /// Show is Worked.
 void layerChanged(MapLayerId id, int which);
@@ -762,12 +747,6 @@ void showSaveView(NSView *anchor);
 NSArray<NSDictionary *> *userViews();
 /// Your Quick Views kept.
 void saveUserViews(NSArray *views);
-
-// OperatingStyles.mm
-namespace styles = adif::styles;
-/// A style chosen (or none): the one left saved as it is, the new one as it was left, else its defaults. None leaves the map as it
-/// is.
-void chooseOperatingStyle(std::optional<adif::styles::OperatingStyle> to);
 
 // WatchList.mm
 /// A spotted station chosen on the map, On the Air (My watch list, when the Quick View hides it).

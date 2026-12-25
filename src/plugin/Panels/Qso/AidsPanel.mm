@@ -15,8 +15,6 @@
 #import "UI/AidsView.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
-#import "Foundation/Network.h"
-#import "UI/Night.h"
 #import "Services/Opportunities.h"
 #import "Foundation/PluginHost.h"
 #import "Services/RunningContest.h"
@@ -34,7 +32,6 @@
 #include "adif_layout.h"
 #include "adif_profiles.h"
 #include "adif_scripts.h"
-#include "adif_styles.h"
 
 #include <algorithm>
 #include <cctype>
@@ -82,7 +79,7 @@ static void catchUp();
 namespace aidspanel {
 
 static void aidPressed(NSString *action, NSInteger row);
-static NSMenu *aidsMenu(adif::styles::OperatingStyle style);
+static NSMenu *aidsMenu(aids::Activity activity);
 
 // New QSO's CALL as it stands, in capitals.
 static std::string callNow() {
@@ -108,15 +105,15 @@ static struct {
 @implementation ADIFAidsPanel {
     NSScrollView *_scroll;
     NSStackView *_page;
-    NSTextField *_empty;             // why there are none: no style chosen, or New QSO not open
+    NSTextField *_empty;             // why there are none: New QSO not open
     adif::aids::Height _shownFor;    // the height its contents were made for
 }
 
 - (void)loadView {
     _aids = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
     _aids.onAid = ^(NSString *action, NSInteger row) { aidspanel::aidPressed(action, row); };
-    _empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the "
-                                                    @"Map's toolbar), for the contact in New QSO.")];
+    _empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids are for the contact in New QSO: open New QSO, and they follow what "
+                                                    @"you are doing (Everyday, Hunting or Activating).")];
     _empty.font = theme::small();
     _empty.textColor = theme::faint();
     _empty.identifier = @"aids.empty";
@@ -166,6 +163,16 @@ static struct {
     _empty.hidden = contents.title != nil;
 }
 
+// For the harness: the aids for an activity by its id (everyday, hunting, activating) whatever is going on, or as it goes for nil.
++ (void)useActivityForTests:(NSString *)ident {
+    std::optional<adif::aids::Activity> activity;
+    for (int i = 0; i < adif::aids::kActivityCount; ++i)
+        if ([ident isEqualToString:@(std::string(adif::aids::activityId((adif::aids::Activity)i)).c_str())])
+            activity = (adif::aids::Activity)i;
+    aidspanel::useActivityForTests(activity);
+    if (aidspanel::gNewQso.qso) aidspanel::updateAids(false, false);
+}
+
 @end
 
 #pragma mark - The panel
@@ -185,16 +192,16 @@ static void makeAidsPanel() {
 }
 
 // The aids in their panel (made when it first opens; brought up to date as it shows), in the look the menu chose.
-static void showAids(const ADIFAidsContents &contents, std::optional<adif::styles::OperatingStyle> style = std::nullopt) {
+static void showAids(const ADIFAidsContents &contents, std::optional<aids::Activity> activity = std::nullopt) {
     if (!gAidsPanel.panel) return;
     (void)gAidsPanel.panel.view;  // its views, made
     ADIFAidsView *v = gAidsPanel.panel.aids;
     v.textSize = aidsChoice(settings::aidsTextSize.text(), kAidsSizes, 0);
     v.layoutStyle = aidsChoice(settings::aidsLayout.text(), kAidsLayouts, 0);
     v.fontFamily = aidsChoice(settings::aidsFont.text(), kAidsFonts, 0);
-    v.tint = style ? aidsTint(*style) : nil;
-    if (style) v.displayColours = aidsDisplayColours(*style);
-    [gAidsPanel.panel show:contents menu:style ? aidsMenu(*style) : nil];
+    v.tint = activity ? aidsTint(*activity) : nil;
+    if (activity) v.displayColours = aidsDisplayColours(*activity);
+    [gAidsPanel.panel show:contents menu:activity ? aidsMenu(*activity) : nil];
 }
 
 // No host until the panel is first made: nil answers false.
@@ -310,13 +317,12 @@ void updateAids(bool pause, bool logged) {
     const bool another = call != gAids.call;
     if (another && !call.empty() && !currentqso::settled() && call != gAids.entered) return;  // being typed
     gAids.call = call;
-    std::optional<adif::styles::OperatingStyle> style = aidsStyle();
-    if (!style) return showAids({});
+    const aids::Activity activity = aidsActivity();
     const aids::Moment moment = logged ? aids::Moment::Logged : pause || another ? aids::Moment::Settled : aids::Moment::None;
     // Hidden (closed, never opened, or its window away while Nextpad++ isn't active): the blocks read the log and are for no one.
     if (!aidsPanelShown()) {
         try {
-            aidsFollow(*style, moment);
+            aidsFollow(activity, moment);
         } catch (...) {
         }
         gAidsPanel.behind = true;
@@ -325,12 +331,12 @@ void updateAids(bool pause, bool logged) {
     gAidsPanel.behind = false;
     ADIFAidsContents contents;
     try {
-        contents = aidsContents(*style, gAidsPanel.panel ? gAidsPanel.panel.height : aids::Height::Middle, moment);
+        contents = aidsContents(activity, gAidsPanel.panel ? gAidsPanel.panel.height : aids::Height::Middle, moment);
     } catch (...) {  // the log is too large to read, or gone: the title alone
         contents.title = T(@"Operating Aids");
         gAids.lines.clear();
     }
-    showAids(contents, style);
+    showAids(contents, activity);
 }
 
 // Shown again after updates were skipped: brought up to date, the suggestions as they followed the contact meanwhile.
@@ -344,7 +350,7 @@ static void aidsAfresh() {
     callEntered();
     updateAids(false, false);
 }
-// The dismissed suggestions back, every style's.
+// The dismissed suggestions back, every activity's.
 static void bringBackDismissed() {
     settings::aidsDismissed.clear();
     aidsAfresh();
@@ -374,7 +380,7 @@ void aidPressed(NSString *action, NSInteger row) {
         gAids.hidden = [action isEqualToString:@"hide"];
         return aidsAfresh();
     }
-    if ([action isEqualToString:@"next"]) {  // Chasing: the next opportunity, chosen on the map
+    if ([action isEqualToString:@"next"]) {  // Hunting: the next opportunity, chosen on the map
         opportunities::nextOpportunity(1);
         return updateAids(false, false);
     }
@@ -416,10 +422,10 @@ void aidPressed(NSString *action, NSInteger row) {
     aidsAfresh();
 }
 
-// Operating Aids' menu (Control-click the aids): how many suggestions, when they change, which topics; Chasing's opportunities;
-// the scripts and their mode; your QSOs with the call before; Reference during a contact; the text size and the aids' look; the
-// field's own switches in Portable; the dismissed suggestions.
-static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
+// Operating Aids' menu (Control-click the aids), for the activity, whose own its choices are: how many suggestions, when they change,
+// which topics; Hunting's opportunities; the scripts and their mode; your QSOs with the call before; Reference during a contact; the
+// text size and the aids' look; the dismissed suggestions.
+static NSMenu *aidsMenu(aids::Activity activity) {
     NSMenu *menu = [[NSMenu alloc] init];
     menu.autoenablesItems = NO;
     auto submenu = [](NSMenu *in, NSString *title) {
@@ -438,61 +444,63 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
         ADIFBlockMenuItem(i, choose);
         return i;
     };
-    // A choice kept under a declaration's key (or a style's own, in its family); by value: the block keeps its own copies.
+    // Whose the choices that follow are: the activity's, each with its own.
+    heading(menu, TF(@"For {activity}", @{@"activity" : T(ADIFString(aids::activityTitle(activity)))}));
+    // A choice kept under a declaration's key (or an activity's own, in its family); by value: the block keeps its own copies.
     auto keep = [](std::string key, std::string value) {
         return ^{
             settings::setTextNamed(key, value);
             aidsAfresh();
         };
     };
-    aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
+    aids::Level level = aids::parseLevel(settings::aidsLevel.text(aids::activityKey(activity)));
     NSMenu *at = submenu(menu, T(@"Suggestions at once"));
     for (aids::Level l : {aids::Level::Off, aids::Level::Minimal, aids::Level::Standard, aids::Level::More}) {  // "Off", "1", "2", "3"
         choice(at, l == aids::Level::Off ? T(@"Off##aids") : @(aids::shown(l)).stringValue, level == l,
-               keep(settings::aidsLevel.key(aidsStyleKey(style)), std::string(aids::levelId(l))));
+               keep(settings::aidsLevel.key(aids::activityKey(activity)), std::string(aids::levelId(l))));
     }
-    aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style)));
+    aids::Timing timing = aids::parseTiming(settings::aidsTiming.text(aids::activityKey(activity)));
     NSMenu *when = submenu(menu, T(@"New suggestions"));
     static NSString *const kTimings[] = {N(@"At natural pauses (a new call, a QSO logged)"), N(@"After each QSO"), N(@"Only when I press Skip")};
     for (int i = 0; i < 3; ++i)
         choice(when, T(kTimings[i]), timing == (aids::Timing)i,
-               keep(settings::aidsTiming.key(aidsStyleKey(style)), std::string(aids::timingId((aids::Timing)i))));
+               keep(settings::aidsTiming.key(aids::activityKey(activity)), std::string(aids::timingId((aids::Timing)i))));
     NSMenu *topics = submenu(menu, T(@"Topics"));
-    std::set<std::string> off = aidsTopicsOff(style);
+    std::set<std::string> off = aidsTopicsOff(activity);
     for (int i = 0; i < aids::kCategoryCount; ++i) {
         aids::Category c = (aids::Category)i;
-        bool any = false;  // a topic this style has prompts for
-        for (const aids::Prompt &p : aids::library()) any |= p.category == c && (p.styles & aids::styleBit(style));
+        bool any = false;  // a topic this activity has prompts for
+        for (const aids::Prompt &p : aids::library()) any |= p.category == c && (p.activities & aids::activityBit(activity, aidsContest()));
         if (!any) continue;
         std::string id(aids::categoryId(c));
         NSMenuItem *t = choice(topics, T(ADIFString(aids::categoryTitle(c))), !off.count(id), ^{
-            std::set<std::string> now = aidsTopicsOff(style);
+            std::set<std::string> now = aidsTopicsOff(activity);
             if (now.count(id)) now.erase(id);
             else now.insert(id);
-            saveTopicsOff(style, now);
+            saveTopicsOff(activity, now);
             aidsAfresh();
         });
         if (!aids::onAtFirst(c)) t.toolTip = T(@"Off at first: a personal topic, for when the other operator brings it up");
         if (c == aids::Category::Practice)
             t.toolTip = T(@"Listening first, identifying, the DX Code of Conduct, contest and POTA practice: each says where it comes from");
     }
-    if (style == adif::styles::OperatingStyle::Chasing) {
+    if (activity == aids::Activity::Hunting) {
         bool shown = settings::aidsOpportunities.get();
         choice(menu, T(@"Show the Opportunities"), shown, keep(settings::aidsOpportunities.key(), shown ? "0" : "1"));
     }
     [menu addItem:NSMenuItem.separatorItem];
 
-    // Scripts: the ones for this style and mode, ticked when shown; the mode; Edit Scripts.
+    // Scripts: the ones for this activity and mode, ticked when shown; the mode; Edit Scripts.
     NSMenu *scripts = submenu(menu, T(@"Scripts"));
     std::optional<sc::ModeGroup> group = aidsModeGroup();
     std::string chosenMode = settings::aidsScriptsMode.get();
     if (group) {
-        heading(scripts, TF(@"For {style}, {mode}",
-                            @{@"style" : T(ADIFString(adif::styles::title(style))), @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
+        heading(scripts, TF(@"For {activity}, {mode}", @{@"activity" : T(ADIFString(aids::activityTitle(activity))),
+                                                          @"mode" : T(ADIFString(sc::modeGroupTitle(*group)))}));
         std::vector<sc::Script> all = aidscripts::all();
         size_t listed = 0;
         for (const sc::Script &s : all) {
-            if (!(s.styles & aids::styleBit(style)) || !(s.modes & sc::modeBit(*group))) continue;
+            if (!(s.activities & aids::activityBit(activity, aidsContest())) || !(s.modes & sc::modeBit(*group))) continue;
             std::string id = s.id;
             bool shown = s.shown;
             NSMenuItem *mi = choice(scripts, ADIFString(aidscripts::titleOf(s)), shown, ^{ aidscripts::setShown(id, !shown); });
@@ -500,7 +508,7 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
             mi.indentationLevel = 1;
             ++listed;
         }
-        if (!listed) [scripts addItemWithTitle:T(@"None for this style and mode") action:nil keyEquivalent:@""].enabled = NO;
+        if (!listed) [scripts addItemWithTitle:T(@"None for this activity and mode") action:nil keyEquivalent:@""].enabled = NO;
         [scripts addItem:NSMenuItem.separatorItem];
     }
     NSMenu *mode = submenu(scripts, T(@"Mode"));
@@ -522,10 +530,10 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     // Before: how many of your QSOs with the call are listed.
     NSMenu *before = submenu(menu, T(@"Previous QSOs"));
     static NSString *const kHistory[] = {N(@"None##history"), N(@"The Last One"), N(@"The Last Three"), N(@"The Last Ten")};
-    size_t history = aidsHistoryCount(style);
+    size_t history = aidsHistoryCount(activity);
     for (size_t i = 0; i < kAidsHistory.size(); ++i)
         choice(before, T(kHistory[i]), history == (size_t)std::atoi(kAidsHistory[i]),
-               keep(settings::aidsHistory.key(aidsStyleKey(style)), kAidsHistory[i]));
+               keep(settings::aidsHistory.key(aids::activityKey(activity)), kAidsHistory[i]));
 
     // Reference: there with no contact in hand; asked for, in a panel high enough, with one too.
     const bool high = gAidsPanel.panel.height == aids::Height::Tall;
@@ -560,25 +568,14 @@ static NSMenu *aidsMenu(adif::styles::OperatingStyle style) {
     int fontNow = aidsChoice(settings::aidsFont.text(), kAidsFonts, 0);
     for (int i = 0; i < 4; ++i) choice(look, T(kFonts[i]), fontNow == i, keep(settings::aidsFont.key(), kAidsFonts[(size_t)i])).indentationLevel = 1;
     heading(look, T(@"Colour"));
-    static NSString *const kColours[] = {N(@"Plain"), N(@"The Operating Style's"), N(@"Accent Colour"), N(@"Green"), N(@"Amber"), N(@"Blue")};
+    static NSString *const kColours[] = {N(@"Plain"), N(@"The Activity's"), N(@"Accent Colour"), N(@"Green"), N(@"Amber"), N(@"Blue")};
     int colourNow = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     for (int i = 0; i < 6; ++i) {
         NSMenuItem *c = choice(look, T(kColours[i]), colourNow == i, keep(settings::aidsColour.key(), kAidsColours[(size_t)i]));
         c.indentationLevel = 1;
-        if (i == 1) c.toolTip = T(@"Social purple, Chasing orange, Contest red, Portable green, as in the Map's toolbar");
+        if (i == 1) c.toolTip = T(@"Everyday purple, Hunting orange, Activating green");
     }
 
-    if (style == adif::styles::OperatingStyle::Portable) {  // the field's own switches, said here too
-        [menu addItem:NSMenuItem.separatorItem];
-        choice(menu, T(@"Night Mode (red, for your night vision)"), ADIFNightMode(), ^{
-            ADIFSetNightMode(!ADIFNightMode());
-            aidsAfresh();
-        });
-        choice(menu, T(@"Offline Mode (nothing fetched or sent)"), ADIFOffline(), ^{
-            ADIFSetOffline(!ADIFOffline());
-            aidsAfresh();
-        });
-    }
     [menu addItem:NSMenuItem.separatorItem];
     size_t dismissed = aidsDismissed().size();
     NSMenuItem *back = [menu addItemWithTitle:dismissed ? TF(@"Bring Back Dismissed Suggestions ({n})", @{@"n" : @(dismissed)})

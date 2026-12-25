@@ -130,22 +130,21 @@ See [Frames, tabs and regions](#frames-tabs-and-regions).
 
 ### Chase DX
 
-1. In the Operating view, choose the **Chasing** style (or, on the Map, **On the Air** and its Quick View
-   **Needed on its band**). The spots show the DXCC entities and bands you need first, plain DX spots only,
-   and the grey line.
-2. Chasing shows **only DX**: stations in your own country are left out (the tag **Only DX**
-   under the toolbar says so; click it to see them all again). Your country is the DXCC entity your grid
-   is in, or your callsign's when Your Station has no grid.
+1. On the Map, choose **On the Air** and its Quick View **Needed on its band**. The spots show the DXCC
+   entities and bands you need first.
+2. To leave out the stations in your own country, tick **Only DX** in the Map's **Sources and Filters…** (the tag
+   **Only DX** under the toolbar says so; click it to see them all again). Your country is the DXCC entity your
+   grid is in, or your callsign's when Your Station has no grid.
 3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
    chosen on the map with why it's worth working; **⌥⇧⌘G** steps back.
 4. Choose a spot to see its information in the order you work it: what to tune, why, its park,
    how fresh, where to point. **New QSO** (⌘↩) copies it into the QSO panel.
-5. The **Static Map** shows the station and you, and its spot's card. Log it: in the Chasing
-   style the Map moves on to the next opportunity.
+5. The **Static Map** shows the station and you, and its spot's card. Log it: the Map moves on to the next
+   opportunity. “Elmer” Operating Aids are for **Hunting** while the call is a spotted station's.
 
-![On the Air in the Chasing style: 1A0KM, needed on its band, the grey line, and the tags Needed on its band and Only DX](images/map-chasing.png)
+![On the Air: 1A0KM, needed on its band, the grey line, and the tags Needed on its band and Only DX](images/map-chasing.png)
 
-See [Operating styles](#operating-styles) and [Spots on the map](#spots-on-the-map).
+See [Opportunities](#opportunities) and [Spots on the map](#spots-on-the-map).
 
 ### Hunt parks (POTA)
 
@@ -207,7 +206,8 @@ See [Station profiles and activations](#station-profiles-and-activations).
 
 ### Use “Elmer” Operating Aids in a ragchew
 
-1. Choose the **Social** style on the Map. Its layout puts **“Elmer” Operating Aids** under the QSO panel.
+1. Show **“Elmer” Operating Aids** (Panels, or its button in the Operating view's toolbar). With nothing else going
+   on (no activation, no contest, no spotted station), they are for **Everyday**: a QSO for its own sake.
 2. Type the call. Once you have finished typing it, the aids show your QSOs with it before and
    what you noted, then the scripts for the mode as the steps of the exchange (the report, name
    and QTH, your station, the weather, the close), written out with your station's facts. In a
@@ -220,7 +220,7 @@ See [Station profiles and activations](#station-profiles-and-activations).
 4. Control-click the aids for their menu: which scripts show, **Station Facts…** (your name,
    QTH, weather and the rest), how many suggestions, the text size and the look.
 
-![Operating Aids in the Social style: your earlier QSO with K1ABC and your notes, then the CW scripts as steps, the first open and written out for K1ABC and KW9D, and two suggestions for the conversation](images/operating-aids.png)
+![Operating Aids for Everyday: your earlier QSO with K1ABC and your notes, then the CW scripts as steps, the first open and written out for K1ABC and KW9D, and two suggestions for the conversation](images/operating-aids.png)
 
 See [“Elmer” Operating Aids](#elmer-operating-aids).
 
@@ -507,18 +507,32 @@ park the same way (a two-fer). It needs POTA's park list (Settings → Reference
 
 ### “Elmer” Operating Aids
 
-With an operating style chosen on the Map, **Social**, **Chasing**, **Contest** or **Portable**
-(see [Operating styles](#operating-styles)), the **“Elmer” Operating Aids** panel (Panels → Show
-“Elmer” Operating Aids, its button in the Operating view's toolbar, or Panels in the Map's More menu; the Spots Focus layout
-has it beside the spots) shows five blocks for the contact in the QSO panel, always in this order:
+The **“Elmer” Operating Aids** panel (Panels → Show “Elmer” Operating Aids, its button in the Operating view's toolbar,
+or Panels in the Map's More menu; the Spots Focus layout has it beside the spots) helps with the contact in the QSO panel,
+for what you are doing.
 
-- **Now**: the style's facts, what matters most first.
+#### What you are doing
+
+The aids follow what is going on; there is nothing to choose:
+
+| Activity | When | Its colour |
+|---|---|---|
+| **Everyday** | Nothing else is going on: a QSO for its own sake, a ragchew | Purple |
+| **Hunting** | The call in the QSO panel came from the hunt: a spot you used (in the Spots panel or on the Map), or a station the Map has spotted | Orange |
+| **Activating** | An activation is running (Start Activation), or a contest (Start Contest…) | Green |
+
+The first line of the aids' menu names the one in force ("For Hunting"). Each keeps its own choices in the menu:
+how many suggestions, when new ones come, the topics, how many earlier QSOs.
+
+The panel shows five blocks for the contact, always in this order:
+
+- **Now**: the activity's facts, what matters most first.
 - **Send next**: the **scripts** for the mode, as the steps of the exchange.
 - **Before**: your QSOs with the call.
 - **You might**: one to three **suggestions**.
 - **Reference**: the band plan for the band in the QSO panel, and the Q-codes.
 
-In Social there is no Now, and Before comes first. Control-click anywhere on the aids for their
+In Everyday there is no Now, and Before comes first. Control-click anywhere on the aids for their
 menu. Nothing is fetched, sent or keyed: a script is text for you to read, change or copy. While
 you type a call the aids stay as they are: they follow it once you have finished, when the lookup
 answers or you leave CALL.
@@ -529,7 +543,7 @@ How much of each block shows depends on how tall the panel is, the same at every
 |---|---|---|---|
 | Now | One line, cut at its end | What matters most, large; the rest on two lines at most | What matters most, large; the rest a line each |
 | Send next | The next step, on one line | The next step, open, and the one after it | Every step, the next one open |
-| Before | One line, in Social only | One line | Its first line, then your newest QSOs and your notes |
+| Before | One line, in Everyday only | One line | Its first line, then your newest QSOs and your notes |
 | You might | Counted in the title line | Counted in the title line | As many as the menu says |
 | Reference | Not shown | With no call in the QSO panel | With no call in the QSO panel, or when you ask for it |
 
@@ -537,32 +551,30 @@ Rest the pointer on a line that is cut short to read it all. Each block has a he
 the panel is taller than 320 points. In a window of its own the panel opens 360 by 440 points, so
 that every block shows, and can be as low as 90 points. In the Operating view, the Spots Focus
 layout gives it nearly half the window's height, so at full screen every block shows whole. With no
-operating style chosen, it says that the aids come with one.
+QSO panel open, it says that the aids are for the contact in it.
 
-**Now**, by style:
+**Now**, by activity:
 
-- **Chasing**: where the call in the QSO panel stands among the opportunities ("Opportunity 2
+- **Hunting**: where the call in the QSO panel stands among the opportunities ("Opportunity 2
   of 7: New DXCC entity (Japan). Spotted 3 min ago."), and the next opportunity with **Next**,
   which chooses it on the map. What to heed comes first, and larger: a duplicate, then a
   reminder when the QSO panel's frequency or mode isn't the spot's. **Show the Opportunities** in the menu
   turns them off and on.
-- **Contest**: whether the call is a duplicate under the contest's own rule; what the exchange
-  still needs; what the lookup filled, which you still have to hear ("From the lookup, so listen
-  for it: CQZ 5"); and the running contest. Before a call, the exchange to copy. With no contest
-  running it says so (**Contest…** in the QSO panel starts one). It doesn't say whether a station
-  is a new multiplier: ADIF Lint doesn't know a contest's multipliers.
-- **Portable**: the station's state: the activation's count, as a number and a bar from its
+- **Activating**: the station's state: the activation's count, as a number and a bar from its
   first QSO on, **Ready to log** (or what is missing), the duplicate check, **Saved locally** or
   **Not saved yet**, and, for the upload services this log uses, **Synced** or **Waiting to
-  sync** (or, offline, how many wait). While Portable is chosen the Map's spots come from
-  Spothole every 5 minutes instead of 2, and the DX cluster and PSKReporter's live feed, which
-  stay connected all the time, are off.
+  sync** (or, offline, how many wait). With Slow Network Connection on, that the spots come every
+  5 minutes and the DX cluster and live feeds stay off.
+- **Activating in a contest**: whether the call is a duplicate under the contest's own rule; what the
+  exchange still needs; what the lookup filled, which you still have to hear ("From the lookup, so listen
+  for it: CQZ 5"); and the running contest. Before a call, the exchange to copy. It doesn't say whether a
+  station is a new multiplier: ADIF Lint doesn't know a contest's multipliers.
 
 **Before** says how many QSOs you have had with the call in this log and when the last was, or
 that this is the first. In a panel taller than 320 points the newest of them follow (date, band
 and mode, their name and QTH, the reports; the notes in the tooltip), and what you noted then.
 **Previous QSOs** in the menu lists none, the last one, the last three or the last ten (three at
-first in Social and Chasing, one in Portable and Contest).
+first in Everyday and Hunting, one in Activating).
 
 **Reference**, while no call is in the QSO panel (or, in a tall panel, with **Show the Reference
 During a Contact** ticked in the menu):
@@ -582,7 +594,7 @@ which are open, and Show the Reference During a Contact.
 #### Scripts
 
 A script is what you might say or send at a step of the contact, written out with the QSO panel's
-fields and your station's. On CW, in Social:
+fields and your station's. On CW, for Everyday:
 
     K1ABC DE KW9D R TNX FER CALL RST 579 579 NAME Andy Andy QTH Indianapolis Indianapolis HW CPY? K1ABC DE KW9D KN
 
@@ -593,12 +605,12 @@ unless the menu chooses one: **Phone**; **CW**; **RTTY**; **PSK**, for PSK and t
 FT8, FT4 and the other WSJT-X modes have none: their program makes its own messages, and the aids say so. Phone
 scripts are in the language ADIF Lint is in; CW and keyboard ones are as they are sent on the air.
 
-| Style | Built-in scripts |
+| Activity | Built-in scripts |
 |---|---|
-| Social | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them (not on phone), Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them |
-| Chasing | Call the DX: your full call, once; When they come back to you (the report and thanks) |
-| Contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call |
-| Portable | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks, and the next, then Your station and Your weather |
+| Everyday | Is the frequency in use?, Call CQ, Answer a CQ, Report, name and QTH, Your station, Your weather, Over to them (not on phone), Close; When you were licensed, Your age, Your club and About your station, hidden until you tick them |
+| Hunting | Call the DX: your full call, once; When they come back to you (the report and thanks) |
+| Activating | Is the frequency in use?, Call CQ POTA (with your park); during a contact, in the order they are sent, Report and state, Park to park: your park, Thanks, and the next, then Your station and Your weather |
+| Activating in a contest | Is the frequency in use?, Call CQ in the contest, The exchange, Thanks and your call |
 
 They follow conventions their sources set out: the IARU's *Ethics and Operating Procedures
 for the Radio Amateur* (4th edition, 2026) for CW and phone (listening, then "QRL? DE" and your
@@ -612,20 +624,20 @@ The scripts are the steps of the exchange, in their order. The next step is open
 phone). The other steps are a line each, with their script in the tooltip. Click anywhere on the
 open script, or **Copy**, to put it on the clipboard as written out, to paste into a keyer or a
 digital-mode program: it gets a tick, and the next step opens. Click any step to open it again, to
-send it twice, say. Another call, style or mode starts again from the first step. VoiceOver says
+send it twice, say. Another call, activity or mode starts again from the first step. VoiceOver says
 each step's number, whether it is open and whether it was copied, and after a copy names the next.
 
 A **{VARIABLE}** that has no value yet stays in the text, in orange, and the tooltip names it.
 
-![Operating Aids as cards, in the Social style's purple and a monospaced font: K1ABC's QSO before, then the CW scripts as steps, the first ticked and the next open with Station Facts' name and QTH, Copy and Dismiss](images/operating-aids-scripts.png)
+![Operating Aids as cards, in Everyday's purple and a monospaced font: K1ABC's QSO before, then the CW scripts as steps, the first ticked and the next open with Station Facts' name and QTH, Copy and Dismiss](images/operating-aids-scripts.png)
 
-The menu's **Scripts** ticks which show for the style and mode, chooses
+The menu's **Scripts** ticks which show for the activity and mode, chooses
 the mode (**From New QSO's Mode** or one of the five), and opens **Edit Scripts…** and
 **Station Facts…**.
 
-**Edit Scripts…** lists every script, built in or yours, with its name, styles, modes, when it
-shows (before a contact or during one) and its text; the tick shows it in “Elmer” Operating Aids.
-Choose one to change it: its name, when, styles and modes, and its text (**Insert Variable**
+**Edit Scripts…** lists every script, built in or yours, with its name, what it is for (Everyday, Hunting,
+Activating), its modes, when it shows (before a contact or during one) and its text; the tick shows it in “Elmer”
+Operating Aids. Choose one to change it: its name, when, what it is for and its modes, and its text (**Insert Variable**
 puts a variable at the caret). The status line shows it written out as it would be now, and
 what isn't known yet. **New Script** and **Duplicate** make one of your own, **Remove** takes
 one away (a built-in one too), and **Restore Built-in Scripts** brings the built-in ones back
@@ -663,17 +675,17 @@ comes from in its tooltip:
 - Identify at the end of the contact, and every ten minutes in a long one (in the US, 47 CFR
   §97.119(a); elsewhere, as your licence says); on phone, your call in the ITU phonetic
   alphabet; operate slowly and patiently when asked (The Amateur's Code).
-- Chasing: the DX Code of Conduct (listen, and be sure of the DX's call; wait for a contact to
+- Hunting: the DX Code of Conduct (listen, and be sure of the DX's call; wait for a contact to
   end; your full call, then listen; don't call when the DX asks for another call or area; when
   called, don't repeat your call unless it was copied wrong); never call over a contact.
-- Contest: send only the exchange asked for; running, your call in every contact and a short
+- Activating in a contest: send only the exchange asked for; running, your call in every contact and a short
   TU; log what you copy and keep every completed contact (one deleted is a not-in-log for the
   other station); on RTTY, the serial number twice (IARU §16.6; ARRL's HF Contesting Guidelines).
-- Portable (POTA): spot yourself; ten contacts in a UTC day make an activation; when busy, keep
+- Activating (POTA): spot yourself; ten contacts in a UTC day make an activation; when busy, keep
   exchanges short; park to park, your park after the report and theirs in SIG_INFO
   (docs.pota.app).
 
-In Social, suggestions skip anything the notes already cover, this QSO's or earlier ones', and
+For Everyday, suggestions skip anything the notes already cover, this QSO's or earlier ones', and
 say so when that is why ("Not in your notes from 2 earlier QSOs with K1ABC").
 
 They show in a panel taller than 320 points. In a shorter one the title line says how many wait
@@ -693,9 +705,9 @@ Beside each:
 #### The menu
 
 **Hide**, in the title line, hides the aids until ADIF Lint starts again, and **Show** brings them
-back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
+back. Control-click the aids (VoiceOver: Show Menu) for, under the activity's name:
 
-- **Suggestions at once**: Off, 1, 2 or 3, the same in every style. Off stops the suggestions
+- **Suggestions at once**: Off, 1, 2 or 3, the same for every activity. Off stops the suggestions
   alone: the other blocks stay as they are.
 - **New suggestions**: at natural pauses (a new call, a QSO logged), after each QSO, or only
   when you press Skip. A call counts once you have finished typing it, so they never change
@@ -709,13 +721,12 @@ back. Control-click the aids (VoiceOver: Show Menu) for, in each style:
 - **Prompt Style**: the **layout** (a **List**, each line with its symbol, the blocks one under
   another; **Cards**, each block on a card of its own, tinted in the colour; or a **Status Display**, a dark block lit in the
   colour, as the Clocks are, the same in light and dark), the **font** (System, Rounded, Monospaced
-  or Serif) and the **colour** (Plain; **The Operating Style's**: Social purple, Chasing orange,
-  Contest red, Portable green; the Accent Colour; or the status displays' green, amber or blue). In
+  or Serif) and the **colour** (Plain; **The Activity's**: Everyday purple, Hunting orange,
+  Activating green; the Accent Colour; or the status displays' green, amber or blue). In
   a List or Cards it colours the symbols, headings and scripts' names. In a Status Display it lights
   the lines and symbols, and the title, headings, scripts' names and suggestions take its dimmer
   shade, as a clock's name does; Plain is the clocks' white. Night Mode turns it red, as it does
   the clocks.
-- In Portable, **Night Mode (red, for your night vision)** and **Offline Mode (nothing fetched or sent)** too.
 
 The panel can be a window of its own, or a frame or tab in the Operating view; closed and opened
 again, the aids are as they were. Your notes appear only on your screen. VoiceOver reads each
@@ -831,11 +842,10 @@ menu under **Views**, or with **⌘1** to **⌘4** while the window is in front 
 | **World Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
 | **Operating** | ⌘2 | [The panels you operate with](#the-operating-view), in the layout you choose. |
 | **Logbook** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
-| **Activation** | ⌘4 | What an activation needs: the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots. The [operating styles](#operating-styles) are in its toolbar. |
+| **Activation** | ⌘4 | [The activator's view](#the-activation-view): the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots; the mode, Spot Myself, Offline and Night in its toolbar. |
 
-World Map, Logbook and Activation keep their panels: nothing in them is closed or moved by a slip, and only Activation's
-frames can be sized, by dragging the lines between them (**Reset Panel Sizes** in Layout Options puts them back).
-The Operating view is the one you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Operating
+World Map and Logbook keep their panels: nothing in them is closed or moved by a slip. The Operating view and Activation
+are the ones you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Operating
 view's layout, the Map's place. A panel in a window of its own goes into the view that has it when you choose that view.
 
 The window opens filling the screen, beside the menu bar and the Dock; you can make it smaller while it is open, and as
@@ -843,6 +853,30 @@ large as the screen again whichever frames it holds, or full screen with its gre
 
 To have a panel in a window of its own, on another display say, choose **Open in New Window** in its frame's **⋯** menu,
 or in the Map's **More** menu.
+
+### The Activation view
+
+The Activation view is for activating a park or summit: you are the one being called, often on a phone's connection,
+sometimes with none. It opens with the QSO panel the whole height on the left, so **Log QSO** is always in sight; on the
+right QSO Details beside the Static Map, then the log, then the spots. Its toolbar, after the views:
+
+- **Mode**: **CW**, **Phone** and **Data**, the QSO panel's mode at a click. Phone puts in SSB, or the phone mode of the
+  last phone QSO in the log; Data puts in FT8, or the data mode of the last data QSO. The one lit is the QSO panel's mode,
+  however it got there. While the QSO panel follows a radio that gives the mode, the buttons wait: the radio says.
+- **Spot Myself**: spots you at your park on the QSO panel's frequency and mode. pota.app opens in your browser to spot
+  you there (POTA lets no program post spots), and ClubsOTA gets your spot when you use it (not again for the same park,
+  band and mode within 10 minutes). It works during a POTA activation (Start Activation, or MY_POTA_REF in the QSO
+  panel) once the QSO panel has your frequency; until then it is dimmed, and its tooltip says why. Not during a
+  contest, and nothing in Offline Mode.
+- **Offline** and **Night**, at the right: [Offline Mode](#offline-mode) (nothing fetched or sent, for when there is no
+  signal) and [Night Mode](#night-mode) (red, for your night vision), lit while on. They are the same switches as in
+  Settings → General and the ADIF Lint menu.
+- **A button for each panel**, at the far right, as in the Operating view: lit while its panel shows; click one to show
+  or hide it.
+
+Its frames are yours to arrange, as the Operating view's are: close one, split it, put it in a tab or move it, and drag
+the lines between them. The view keeps them as you left them. **Restore Default Layout** in Layout Options brings back
+its five panels as they came, and **Reset Panel Sizes** evens out their sizes.
 
 ## The Operating view
 
@@ -868,16 +902,13 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
   that can't be told yet).
 - **Start Activation...** opens the Activation view and then the Start Activation window: the QSO panel the
   whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
-  Static Map, then the activation's log, then the spots (they stay there: see [The views](#the-views)). Press Start to open the activation log
+  Static Map, then the activation's log, then the spots (arrange them as you like: see [The Activation view](#the-activation-view)). Press Start to open the activation log
   with its station profile and fields ready (see
   [Station profiles and activations](#station-profiles-and-activations)).
 - **Start Contest...** opens the Log Focus layout: the log over QSO Details, the QSO panel beside them (see
   [Contests and Field Day](#contests-and-field-day)).
 - **Spots & Hunting...** opens the Spots Focus layout: the Map over the spots and Operating Aids, the QSO panel beside them.
 - **Operating**, under Views in the ADIF Lint menu, opens it as you left it.
-- The operating styles (Social, Chasing, Contest, Portable) are in the Activation view's toolbar, and in the ADIF Lint
-  menu's Interactive Map. A style sets up the Map in the Operating view, never the World Map view's: the panels stay
-  where they are (see [Operating styles](#operating-styles)).
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
@@ -904,7 +935,7 @@ something you type in.
 | **Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
-| **“Elmer” Operating Aids** | The operating style's facts, the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
+| **“Elmer” Operating Aids** | Facts for what you are doing (Everyday, Hunting, Activating), the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
 
@@ -1548,71 +1579,26 @@ Quick View: what you had set up in either is kept as a Quick View of your own, n
 or “POTA”, under On the Air's.)
 
 **Two set-ups.** The Map keeps one set-up in the **World Map** view, for exploring, and another
-in the **Operating** view, which the operating styles set. Each has its own workflow, Quick
+in the **Operating** view, for operating. Each has its own workflow, Quick
 View, layers and colours: changing one leaves the other alone. The Map in its own window (its
 frame's **Open in New Window**) keeps the set-up of the view it came from. The Logbook and
 Activation views don't hold the Map.
 
-### Operating styles
+### Opportunities
 
-The four segments in the **Activation** view's toolbar, after the views, **Social**, **Chasing**, **Contest** and
-**Portable**, set the Map up for the way you are operating: click one to choose it, and click
-the chosen one again for no style. You see what a style sets up in the Operating view's Map (or the Map in its own
-window, opened from there); the Operating view's toolbar and the Map's own have no styles. The chosen one takes its style's colour: Social purple, Chasing orange, Contest red,
-Portable green. The menu beside them (**⋯**) has **No Style**, then **Reset**, **Save** and
-**Info…**; so does **Operating Style** in the ADIF Lint menu's **Interactive Map**, after the styles. A style chooses the workflow and its Quick View, the layers, the sun's shading, the
-palette, the text size and the distance rings, in the Operating view's set-up; nothing else.
-The World Map view's set-up is never touched by a style. Choose a style while the Map has
-the World Map's set-up (the World Map view was the last to show it, or it is in its own window from there) and the Map
-takes it the next time it shows the Operating view's; until then Reset, Save and Restore Previous Style are
-dimmed.
+Every spot that brings your log something is an opportunity, weighed by what it brings: a new DXCC entity (100), on
+your watch list (60), a new band for the entity (40), an IOTA group you haven't worked (30), a new mode on the band
+(25), a POTA park you haven't hunted (20), and an entity worked on the band but not confirmed there when the station
+uploads to LoTW (10). A spot's score is the sum; equal scores go to the newest spot. A station you worked today on that
+band and mode (a duplicate), and your own signal, are never opportunities. The spots list's **Why it matters** sorts in
+this order, and Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel (**⌥⌘G** in the
+Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and logging a spotted station moves on to the next by
+itself.
 
-| Style | For | The first time |
-|---|---|---|
-| **Social** | A comfortable QSO with context | History, Contacts: your contacts with lines to them, distance and bearing; no spots |
-| **Chasing** | The next needed contact | On the Air, Needed on its band, plain DX spots only (Only DX), DXCC shading, the grey line |
-| **Contest** | Valid contacts quickly | On the Air, All spots with their calls, CQ zones, high contrast; no award shading, and no beacons, so nothing on the map moves by itself |
-| **Portable** | Operating in the field | History, Contacts, distance rings, large high-contrast text; no spots, space weather, aurora or grid, so no feed starts by itself |
-
-- **Your changes stay with the style.** Change a layer or the palette while a style is
-  chosen and its segment says so with a dot ("Chasing •"). Choose another style and come back, or
-  quit and come back, and it is as you left it.
-- **Reset** gives the style its defaults again and forgets your changes to it.
-- **Save** makes the settings as they are now the style's own defaults: what it starts from,
-  and what Reset gives back. The dot goes, and comes back when you change something.
-- **Info…** says what the style is for, whose defaults it uses (the recommended ones, or
-  yours from Save) and which settings differ from them now, then the last change of style,
-  setting by setting, before and after. Its **Restore Previous Style** undoes that change (or
-  the last Reset): every setting it changed, and which style was chosen. After a Save, **Use
-  Recommended Defaults** forgets yours and resets the style to the recommended ones.
-- **No Style** changes nothing: the Map stays as it is, and is yours to set as before.
-- **Chasing's opportunities**: every spot that brings your log something is an opportunity,
-  weighed by what it brings: a new DXCC entity (100), on your watch list (60), a new band for
-  the entity (40), an IOTA group you haven't worked (30), a new mode on the band (25), a POTA
-  park you haven't hunted (20), and an entity worked on the band but not confirmed there when
-  the station uploads to LoTW (10). A spot's score is the sum; equal scores go to the newest
-  spot. A station you worked today on that band and mode (a duplicate), and your own signal,
-  are never opportunities. The spots list's **Why it matters** sorts in this order, and
-  Situation's **Wanted now** lists the best. **Next Opportunity** in the selected panel
-  (**⌥⌘G** in the Map; **⌥⇧⌘G** the one before) chooses the next one on the map, and in the
-  Chasing style logging a spotted station moves on to the next by itself.
-- **The panels stay as they are.** A style changes only the Map's set-up in the Operating view: it
-  opens, closes and moves no panel. To arrange the panels, choose a layout from **Layout
-  Options**. (Styles used to arrange the panels too. A layout you kept with a style's **Save** is
-  now one of your own layouts there, named after the style: “Social (yours)”.)
-
-A style never moves the map or changes its zoom, the band and mode, or what is chosen (a
-square, a contact or a spotted station stays chosen while it is still on the map), and never
-touches Offline Mode, the spot sources, your accounts, the log, an activation or a contest.
-The map moves by itself only to bring the contact you are logging into view (see [The contact you are
-logging](#the-contact-you-are-logging)). That is the QSO panel's doing, not a style's: choosing a style
-moves nothing.
-Night Mode still wins: while it is on the Map uses the Night palette, whatever the style says.
-
-From the keyboard, Tab to the styles in the Activation view's toolbar (with Keyboard navigation on), then use the
-arrow keys and Space. VoiceOver reads them as "Operating
-style" with the style chosen, and announces each change of style and how many settings it
-changed.
+(Earlier versions had four operating styles, Social, Chasing, Contest and Portable, which set the Map up. They are
+gone: the Map is as you set it, “Elmer” Operating Aids follow [what you are doing](#what-you-are-doing), and Portable's
+lighter network is Offline Mode, or Slow Network Connection in Settings → General. What a style had set stays as it
+was, and a layout kept with a style's Save is one of your own layouts, named after it: “Social (yours)”.)
 
 The World Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
 
@@ -1642,7 +1628,7 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     window can be made as small as what it shows needs.
   - **In the Operating view**, the Map's frame has one row at its top in place of the toolbar: the same
     controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
-    are on: the filters in a popover) after the styles, and its own **More** (a chevron in a circle, beside the
+    are on: the filters in a popover) after **History** or **On the Air**, and its own **More** (a chevron in a circle, beside the
     frame's own **⋯**), which also lists what the frame is too narrow to show.
 - **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
@@ -1898,8 +1884,8 @@ row has nothing under Worked. The sidebar's **Spots** card (On the Air) holds **
 - **Only DX: not** *your country* leaves out the stations in your own DXCC entity, from their
   callsigns. Yours is the entity whose land holds your grid (Settings → Your Station, else
   the log's most used MY_GRIDSQUARE), else your callsign's; the box names it. Alaska, Hawaii
-  and Puerto Rico are DXCC entities of their own, so from the lower 48 they still show. The
-  Chasing style starts with it on, On the Air with it off, and each set-up keeps its own; while it is on,
+  and Puerto Rico are DXCC entities of their own, so from the lower 48 they still show. On
+  the Air starts with it off, and each set-up keeps its own; while it is on,
   a tag under the toolbar says so (click it to turn it off), and **Clear** turns it off. With
   **Who hears** on, or **Stations spotted** named (More Filters), those stations show whatever
   their country.
@@ -2003,8 +1989,7 @@ every palette; by Night it is red.
   leaves the map still, and no key you type moves it. If you stop part way through a call, that part
   is looked up, as always, and the map may go to its country.
 - **The map stays yours:** it never moves while you drag, zoom or press on it, and once you move it
-  away it isn't pulled back for the same place. Choosing an operating style, a workflow or a Quick
-  View moves nothing.
+  away it isn't pulled back for the same place. Choosing a workflow or a Quick View moves nothing.
 - **Point** at the marker for what it is, how its place is known, and the distance and bearing from
   your station. **Click** it to see it in the selected panel, with its position and DXCC entity.
   VoiceOver reads the same words, and a press chooses it.
@@ -2254,7 +2239,7 @@ how many it has, as the filters leave them:
   the others too, as POTA parks in and More Filters let them show), in their colours on the map.
 - **Spots** (while the Spots layer shows): the stations spotted in view, in their colours
   (POTA's tree for a POTA activator), the best opportunities first (**Why it matters**, in
-  Chasing's order; in POTA, the stations you watch, then the parks you haven't hunted, then the
+  the [opportunities'](#opportunities) order; in POTA, the stations you watch, then the parks you haven't hunted, then the
   other activators). Choosing one chooses the spot, as a click on it does.
 - **Recent**: the log's QSOs, as the filters keep them, the newest first. Choosing one finds
   it on the map; double-clicking goes to it in the log.
@@ -2369,7 +2354,7 @@ focused, Option-Up Arrow and Option-Down Arrow move it too.
 - **The log at a glance**: grid squares, DXCC entities, US states and POTA parks, worked and
   confirmed (a click on a name shows that layer in History); today's QSOs; the QSOs without
   a grid. The tooltip on Today and No grid has the whole summary.
-- **Wanted now**: the best of Chasing's opportunities (see [Operating styles](#operating-styles)),
+- **Wanted now**: the best of the [opportunities](#opportunities),
   up to six, as links. Click one to choose that spot on the map (and in the list).
 - **On the air** (in History, with spots on): the busiest bands, by stations spotted. With
   your grid set, **the sun at your station**: how high it is, when it next rises or sets, and
@@ -3441,8 +3426,8 @@ parameters of their HTTPS address, as those services document it.
 
 ### Offline mode
 
-**Offline Mode** (**Settings → General → Offline Mode**, its switch; in the Portable style,
-Operating Aids' menu has it too) stops ADIF Lint's requests to online services, for off-grid
+**Offline Mode** (**Settings → General → Offline Mode**, its switch; the Activation view's toolbar has it
+too, as **Offline**) stops ADIF Lint's requests to online services, for off-grid
 operating or to be sure nothing is sent:
 
 - callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
@@ -3467,8 +3452,8 @@ is kept until you turn it off.
 
 ### Night mode
 
-**Night Mode** (**Settings → General → Night Mode**; in the Portable style, Operating Aids'
-menu has it too) keeps your night vision: every window of
+**Night Mode** (**Settings → General → Night Mode**; the Activation view's toolbar has it too, as **Night**)
+keeps your night vision: every window of
 the application goes dark and red, ADIF Lint's (the Map, the QSO panel, Settings, the Log Table,
 Spots, Sync Activity and the rest) and Nextpad++'s own editor windows and panels, and
 any window opened while it is on, title bars and toolbars included; the Map takes its **Night (red)** palette. Map Display's

@@ -276,16 +276,22 @@ inline constexpr std::array<View, 4> kViews = {View::WorldMap, View::Operating, 
 const char *idOf(View v);
 /// A view's name: English, for tr().
 const char *nameOf(View v);
-/// What a view always shows: World Map the Map, Logbook the Log Table, Activation its panels (the preset "activation"); nullptr
-/// for Operating, whose layout is chosen and changed.
+/// A view's own arrangement: World Map the Map, Logbook the Log Table, which they always show; Activation its five panels (the
+/// preset "activation"), as it starts and as Restore Default Layout gives it back. nullptr for Operating, whose layout is chosen.
 const Arrangement *fixedIn(View v);
+/// Whether a view keeps its panels (World Map, Logbook): its frames can only be sized. Operating's and Activation's are changed: a
+/// frame closed, a panel added, frames moved.
+bool keepsPanels(View v);
 /// The panel a view is for, which has the keyboard as it is chosen: the Map, the Log Table, New QSO in the other two.
 const char *mainPanel(View v);
 /// The two consoles hold the same panels in the same places: their splits and stacks, whatever their shares and tabs in front.
 bool sameShape(const Node &a, const Node &b);
-/// A fixed arrangement as it was left: its console, with `kept`'s shares when `kept` still has its shape (sameShape); nothing else of
-/// `kept`, as a fixed view keeps only its frames' sizes.
+/// The arrangement of a view that keeps its panels as it was left: its console, with `kept`'s shares when `kept` still has its shape
+/// (sameShape); nothing else of `kept`, as such a view keeps only its frames' sizes.
 Arrangement asLeft(const Arrangement &fixed, const Arrangement *kept);
+/// Activation's arrangement as it was left: `kept`'s console and closed panels when it holds a panel, else `start` (its own, fixedIn).
+/// Its panels' own windows and panes are the Operating view's, every view's.
+Arrangement asChanged(const Arrangement &start, const Arrangement *kept);
 
 // MARK: - Saved layouts
 

@@ -1050,6 +1050,8 @@ const Arrangement *fixedIn(View v) {
     return nullptr;
 }
 
+bool keepsPanels(View v) { return v == View::WorldMap || v == View::Logbook; }
+
 const char *mainPanel(View v) { return v == View::WorldMap ? kMap : v == View::Logbook ? kLogTable : kNewQso; }
 
 bool sameShape(const Node &a, const Node &b) {
@@ -1060,6 +1062,14 @@ bool sameShape(const Node &a, const Node &b) {
 Arrangement asLeft(const Arrangement &fixed, const Arrangement *kept) {
     Arrangement a;
     a.console = kept && sameShape(fixed.console, kept->console) ? kept->console : fixed.console;
+    return a;
+}
+
+Arrangement asChanged(const Arrangement &start, const Arrangement *kept) {
+    Arrangement a;
+    const bool any = kept && !shown(*kept).empty();
+    a.console = any ? kept->console : start.console;
+    if (any) a.closed = kept->closed;
     return a;
 }
 

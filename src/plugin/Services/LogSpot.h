@@ -3,8 +3,8 @@
 
 // Spotting as New QSO logs a QSO, for each of its boxes that is ticked (they stay as you leave them): the station you worked,
 // on the DX cluster; yourself, during a POTA activation, on pota.app and ClubsOTA; your frequency, mode and rig, on HRDLog.net
-// On Air; and the QSO, on the map of the OpenHamClock you run. The rules each follows are beside afterLog. AppKit and
-// Foundation.
+// On Air; and the QSO, on the map of the OpenHamClock you run. The rules each follows are beside afterLog. Spot Myself, asked for
+// on the Activation view's toolbar, spots you the same way. AppKit and Foundation.
 //
 // Settings: spotClusterOnLog, spotPotaOnLog, spotClubsotaOnLog, spotHrdlogOnLog, spotOpenHamClockOnLog (the boxes).
 // Network:  a dx command on the DX cluster's connection (Services/Spots.h); ClubsOTA's POST /spots, HRDLog.net On Air and
@@ -52,6 +52,14 @@ struct Wanted {
 /// nor pota.app or ClubsOTA again for the same park, band and mode within 10 minutes, nor On Air again for the same frequency
 /// and mode within 5.
 void afterLog(const adif::FieldList &fields, bool contest, const Wanted &wanted, void (^said)(const std::string &text));
+
+/// Spot Myself (the Activation view's toolbar), for New QSO's fields with the station's: empty when it can spot, else why not (in
+/// Offline Mode, during a contest, with no POTA park, or with no FREQ).
+std::string spotMyselfBlocked(const adif::FieldList &fields, bool contest);
+/// Spots you at your park, as asked: pota.app opened in your browser (even if it was within 10 minutes; that time is kept, so
+/// logging doesn't open it again), and ClubsOTA posted when its account and source are on (not again for the same park, band and
+/// mode within 10 minutes). Nothing when spotMyselfBlocked says why not. `said` as afterLog's. Main thread.
+void spotMyself(const adif::FieldList &fields, bool contest, void (^said)(const std::string &text));
 
 /// The boxes as saved (spotClusterOnLog, spotPotaOnLog, spotClubsotaOnLog, spotHrdlogOnLog, spotOpenHamClockOnLog): off at
 /// first.

@@ -1421,7 +1421,8 @@ void panelHosts() {
             if (t.valid && t.timeInterval == every) return t;
         return (NSTimer *)nil;
     };
-    // The spot feeds wanted: Spothole's timer running (Spots.mm's restart makes it, its stopAll ends it: every 2 minutes, 5 in Portable).
+    // The spot feeds wanted: Spothole's timer running (Spots.mm's restart makes it, its stopAll ends it: every 2 minutes, 5 on a slow
+    // connection).
     auto feedsOn = [&]() { return validTimer(120) || validTimer(300); };
     // Space weather or the aurora wanted: NOAA SWPC's timer of 15 minutes running (Solar.mm).
     auto solarOn = [&]() { return validTimer(900) != nil; };
@@ -1754,8 +1755,8 @@ void panelHosts() {
 
     // New QSO logs a QSO beside the Map in the console (Start Logging): the Map chooses it (map::showRecord, while it shows: listed in
     // Selected, its square chosen), seen as the plugin's own observer leaves it, then a moment after. And Settings → Map Detail offers
-    // "The area shown on the Map" while it shows, zoomed in, in the console too (map::shownArea asks whether it shows; Social's
-    // layout, where the Map has room); with its frame closed, not. Its place given back after.
+    // "The area shown on the Map" while it shows, zoomed in, in the console too (map::shownArea asks whether it shows; Start
+    // Logging's layout, where the Map has room); with its frame closed, not. Its place given back after.
     {
         run("Start Logging");
         pump(0.5);

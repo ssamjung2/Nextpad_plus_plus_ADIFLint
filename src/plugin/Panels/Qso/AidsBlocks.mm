@@ -28,7 +28,6 @@
 #include "adif_edit.h"
 #include "adif_reference.h"
 #include "adif_scripts.h"
-#include "adif_styles.h"
 #include "adif_tools.h"
 
 #include <cstdio>
@@ -39,7 +38,6 @@
 
 namespace aidspanel {
 
-using adif::styles::OperatingStyle;
 using Rows = std::vector<ADIFAidRow>;
 namespace ref = adif::reference;
 
@@ -64,12 +62,11 @@ static ADIFAidRow fact(std::string text, int severity, NSString *symbol) {
 
 #pragma mark - Now
 
-// Contest: a duplicate or not under its rule; what of its exchange is wrong, still to copy, from the lookup or copied; which contest.
+// Activating while a contest runs: a duplicate or not under its rule; what of its exchange is wrong, still to copy, from the lookup or
+// copied; which contest.
 static Rows contestFacts(const std::string &call) {
     Rows out;
     const adif::ContestSetup cs = runningcontest::setup();
-    if (cs.preset == adif::ContestPreset::None)
-        return {fact(tr("No contest is running: Contest… in New QSO chooses one, and its exchange"), 1, @"flag.checkered")};
     if (!call.empty()) {
         const adif::i18n::Args args = {{"call", call}, {"rule", adif::dupeRuleText(cs)}};
         out.push_back(gQsoState.duplicate ? fact(trf("A duplicate: {call} is in the log ({rule})", args), 2, @"exclamationmark.triangle")
@@ -115,10 +112,10 @@ static const std::vector<station::ActivationProgress> &activationNow(NppHandle h
     return counts;
 }
 
-// Portable: the activation's count, then the station's state (aids::portableCues).
-static Rows portableFacts(NppHandle h, const std::string &call) {
+// Activating: the activation's count, then the station's state (aids::activatingCues).
+static Rows activatingFacts(NppHandle h, const std::string &call) {
     aidsSync(h);
-    aids::PortableState s;
+    aids::ActivatingState s;
     for (const station::ActivationProgress &p : activationNow(h)) s.activation.push_back({p.text, p.qsos, p.needed});
     s.callEntered = !call.empty();
     s.duplicate = gQsoState.duplicate;
@@ -127,20 +124,20 @@ static Rows portableFacts(NppHandle h, const std::string &call) {
     s.offline = ADIFOffline();
     s.services = gAids.services;
     s.waiting = gAids.waiting;
-    s.spots = spotfeeds::wanted();
+    s.spots = spotfeeds::wanted() && ADIFSlowNetwork();
     static NSString *const kSymbols[] = {@"flag.checkered", @"checkmark.circle", @"doc.on.doc", @"internaldrive",
                                          @"arrow.triangle.2.circlepath", @"wifi.slash", @"antenna.radiowaves.left.and.right"};
     Rows out;
-    for (const aids::Cue &c : aids::portableCues(s)) {
+    for (const aids::Cue &c : aids::activatingCues(s)) {
         out.push_back(fact(c.text, c.severity, kSymbols[c.kind]));
         out.back().count = c.count, out.back().needed = c.needed;
     }
     return out;
 }
 
-// Chasing: where the call stands among the opportunities, the spot's frequency or mode when the form's is another, what Next chooses
+// Hunting: where the call stands among the opportunities, the spot's frequency or mode when the form's is another, what Next chooses
 // (the Map's, adif_chase.h).
-static Rows chasingFacts(const std::string &call) {
+static Rows huntingFacts(const std::string &call) {
     Rows out;
     if (gQsoState.duplicate && !call.empty())
         out.push_back(fact(trf("A duplicate: {call} is in the log today on this band and mode", {{"call", call}}), 2, @"exclamationmark.triangle"));
@@ -152,17 +149,16 @@ static Rows chasingFacts(const std::string &call) {
     return out;
 }
 
-static Rows factsFor(OperatingStyle style, NppHandle h, const std::string &call) {
+static Rows factsFor(aids::Activity activity, NppHandle h, const std::string &call) {
     Rows found, out;
-    switch (style) {
-        case OperatingStyle::Social: break;  // none: Before leads
-        case OperatingStyle::Chasing: found = chasingFacts(call); break;
-        case OperatingStyle::Contest: found = contestFacts(call); break;
-        case OperatingStyle::Portable: found = portableFacts(h, call); break;
+    switch (activity) {
+        case aids::Activity::Everyday: break;  // none: Before leads
+        case aids::Activity::Hunting: found = huntingFacts(call); break;
+        case aids::Activity::Activating: found = aidsContest() ? contestFacts(call) : activatingFacts(h, call); break;
     }
     std::vector<int> severities;
     for (const ADIFAidRow &r : found) severities.push_back(r.severity);
-    for (size_t i : aids::factOrder(style, severities)) out.push_back(std::move(found[i]));
+    for (size_t i : aids::factOrder(activity, severities)) out.push_back(std::move(found[i]));
     return out;
 }
 
@@ -196,15 +192,16 @@ static Rows nowRows(Rows facts, aids::Size size) {
 
 #pragma mark - Send next
 
-// The scripts for the style, the mode and the moment, written out, as the steps of this exchange. Why there are none, when there is a
-// reason to say; "" otherwise.
-static std::string makeSteps(OperatingStyle style, const std::string &call, const std::optional<sc::ModeGroup> &group, const sc::Values &values) {
+// The scripts for the activity, the mode and the moment, written out, as the steps of this exchange. Why there are none, when there is
+// a reason to say; "" otherwise.
+static std::string makeSteps(aids::Activity activity, const std::string &call, const std::optional<sc::ModeGroup> &group,
+                             const sc::Values &values) {
     gAids.scripts.clear();
     if (!adif::aids::sameContact(gAids.stepsCall, call)) gAids.stepsCall = call;
     std::vector<std::string> ids;
     if (group) {
         const std::vector<sc::Script> all = aidscripts::all();
-        for (const sc::Script *s : sc::applicable(all, aids::styleBit(style), *group, call.empty())) {
+        for (const sc::Script *s : sc::applicable(all, aids::activityBit(activity, aidsContest()), *group, call.empty())) {
             std::vector<std::string> missing;
             AidsStep step = {s->id, aidscripts::titleOf(*s), sc::fill(aidscripts::textOf(*s), values, &missing), ""};
             std::string names;
@@ -214,7 +211,8 @@ static std::string makeSteps(OperatingStyle style, const std::string &call, cons
             gAids.scripts.push_back(std::move(step));
         }
     }
-    std::string exchange = aidsStyleKey(style) + " " + (group ? std::string(sc::modeGroupId(*group)) : "") + " " + gAids.stepsCall;
+    std::string exchange = std::to_string(aids::activityBit(activity, aidsContest())) + " " +
+                           (group ? std::string(sc::modeGroupId(*group)) : "") + " " + gAids.stepsCall;
     gAids.steps.set(ids, exchange);
     if (group) return "";
     const std::string mode = qsoValue("MODE");
@@ -276,9 +274,11 @@ static Filled beforeLines(const aids::Placed &at, const std::string &call) {
 
 #pragma mark - You might
 
-static aids::Context suggestionContext(OperatingStyle style, aids::Level level, const std::string &call, const std::optional<sc::ModeGroup> &group) {
+static aids::Context suggestionContext(aids::Activity activity, aids::Level level, const std::string &call,
+                                       const std::optional<sc::ModeGroup> &group) {
     aids::Context c;
-    c.style = style;
+    c.activity = activity;
+    c.contest = aidsContest();
     c.call = call;
     c.name = !qsoValue("NAME").empty();
     c.qth = !qsoValue("QTH").empty();
@@ -287,7 +287,7 @@ static aids::Context suggestionContext(OperatingStyle style, aids::Level level, 
     c.earlierNotes = gAids.earlierNotes;
     c.earlier = gAids.earlier;
     c.dismissed = aidsDismissed();
-    c.off = aidsTopicsOff(style);
+    c.off = aidsTopicsOff(activity);
     for (const aids::Prompt &p : aids::library()) c.noteWords.push_back(*p.note ? tr(p.note) : std::string());
     c.level = level;
     c.modes = group ? sc::modeBit(*group) : 0;
@@ -397,44 +397,44 @@ static void addBlock(ADIFAidsContents &to, aids::Block block, Filled lines, bool
     to.blocks.push_back(std::move(b));
 }
 
-void aidsFollow(OperatingStyle style, aids::Moment moment) {
+void aidsFollow(aids::Activity activity, aids::Moment moment) {
     if (gAids.hidden) return;
-    const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
+    const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aids::activityKey(activity)));
     const std::string &call = gAids.call;
     aidsEarlier(adifhost::scintilla(), call);  // the suggestions weigh what earlier QSOs' notes say
     // gAids.shown stays as the hidden panel shows it, which its lines point into, until aidsContents makes it again.
-    gAids.suggester.update(suggestionContext(style, level, call, aidsModeGroup()), aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style))),
-                           moment, false);
+    gAids.suggester.update(suggestionContext(activity, level, call, aidsModeGroup()),
+                           aids::parseTiming(settings::aidsTiming.text(aids::activityKey(activity))), moment, false);
     if (!adif::aids::sameContact(gAids.stepsCall, call)) gAids.stepsCall = call;  // as makeSteps keeps it
 }
 
-ADIFAidsContents aidsContents(OperatingStyle style, aids::Height height, aids::Moment moment) {
+ADIFAidsContents aidsContents(aids::Activity activity, aids::Height height, aids::Moment moment) {
     ADIFAidsContents out;
     gAids.lines.clear();
     if (gAids.hidden) {
         out.title = T(@"Operating Aids: hidden"), out.hidden = true;
         return out;
     }
-    const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aidsStyleKey(style)));
+    const aids::Level level = aids::parseLevel(settings::aidsLevel.text(aids::activityKey(activity)));
     out.title = T(@"Operating Aids");
     NppHandle h = adifhost::scintilla();
     const std::string &call = gAids.call;
     aidsEarlier(h, call);
     const std::optional<sc::ModeGroup> group = aidsModeGroup();
-    const aids::Context context = suggestionContext(style, level, call, group);
+    const aids::Context context = suggestionContext(activity, level, call, group);
     // The suggestions for this contact, moved on when their timing says so. Seen only where they show: not counted alone, closed, or
     // off. Off stops the suggestions alone, every other block stays; they follow the contact meanwhile, so that on again they are its own.
     const bool seen = aidsPanelShown() && height == aids::Height::Tall && level != aids::Level::Off;
-    gAids.shown = gAids.suggester.update(context, aids::parseTiming(settings::aidsTiming.text(aidsStyleKey(style))), moment, seen);
+    gAids.shown = gAids.suggester.update(context, aids::parseTiming(settings::aidsTiming.text(aids::activityKey(activity))), moment, seen);
 
-    Rows facts = factsFor(style, h, call);
+    Rows facts = factsFor(activity, h, call);
     const sc::Values values = scriptValues();
-    const std::string none = makeSteps(style, call, group, values);
+    const std::string none = makeSteps(activity, call, group, values);
     aids::Known known;
-    known.style = style, known.height = height, known.contact = !call.empty();
+    known.activity = activity, known.height = height, known.contact = !call.empty();
     known.facts = facts.size();
     known.steps = gAids.scripts.size(), known.noScripts = !none.empty();
-    known.history = aidsHistoryCount(style), known.earlier = gAids.earlier;
+    known.history = aidsHistoryCount(activity), known.earlier = gAids.earlier;
     known.suggestions = gAids.shown.size(), known.allDismissed = aids::allDismissed(context);
     known.reference = gAids.reference;
     const aids::Plan plan = aids::plan(known);

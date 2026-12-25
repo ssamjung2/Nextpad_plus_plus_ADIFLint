@@ -46,6 +46,9 @@ std::string adifLocation(double degrees, bool latitude);
 long qsoMinutes(std::string_view date, std::string_view time);
 /// LoTW's mode groups: 0 CW, 1 phone (SSB, AM, FM, DIGITALVOICE), 2 everything else (data).
 int modeGroup(std::string_view mode);
+/// The MODE and SUBMODE (empty when it has none) of the log's last record whose MODE is in `group` (modeGroup's); both empty when
+/// no record's is. The Activation view's mode toggle: Phone gives the phone mode last logged, Data the data mode.
+std::pair<std::string, std::string> lastModeIn(std::string_view text, const DocModel &m, int group);
 
 /// A change offered for one field of one record, for the review.
 struct EnrichChange {

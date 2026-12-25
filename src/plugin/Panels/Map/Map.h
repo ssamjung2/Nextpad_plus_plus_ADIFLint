@@ -38,23 +38,16 @@ bool mapShown();
 void closeMap();
 #ifdef __OBJC__
 /// Its commands added to a menu (MapCommands.mm; the panel table's `commands`): the plugin's menu's (`inFrame` false: what its keys
-/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows (the
-/// operating styles always).
+/// do, its toolbar's items and More's actions) or its frame's ⋯ menu's (More's actions), each enabled only while it shows.
 void addCommands(NSMenu *menu, bool inFrame);
-/// The operating styles' toolbar item, made once (OperatingStyles.mm), for the Activation view's toolbar: a segment each, the one
-/// chosen in its colour, and their menu beside (No Style, Reset, Save, Info…); in the overflow menu, a menu of them.
-NSToolbarItem *stylesItem(NSToolbarItemIdentifier ident);
-/// The styles' control in the language now chosen.
-void retitleStyles();
 #endif
-// Chasing (docs/OPERATING_STYLES_PLAN.md): the spots ranked as opportunities (adif_chase.h).
+// Hunting: the spots ranked as opportunities (adif_chase.h).
 /// Next Opportunity: the one after the spot chosen (the best when none is; `step` -1 the one before), chosen on the map; false
 /// when there is none.
 bool nextOpportunity(int step);
-/// A QSO logged in New QSO: in the Chasing style, with the station spotted, the next opportunity (the station logged isn't one once
-/// the log has it).
+/// A QSO logged in New QSO: with the station spotted, the next opportunity (the station logged isn't one once the log has it).
 void qsoLogged(const std::string &call);
-/// What Operating Aids say in the Chasing style for New QSO's call (empty: the next opportunity).
+/// What Operating Aids say while Hunting for New QSO's call (empty: the next opportunity).
 std::vector<opportunities::ChaseLine> chaseLines(const std::string &call, const std::string &freqMHz, const std::string &mode);
 /// The newest spot of a call on the map, in short: its first rows of the spot's information (what to tune, why it's worth having,
 /// its park, how fresh), `most` of them at most, as label and value; none when it isn't spotted.

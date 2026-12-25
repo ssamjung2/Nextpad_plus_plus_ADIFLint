@@ -199,7 +199,7 @@ bool noted(NSString *ident) {
 }
 
 - (NSArray<NSView *> *)sections {
-    // The Map's own changes (fillLook's post: its sidebar, an operating style, the legend dragged), Night Mode and park outlines
+    // The Map's own changes (fillLook's post: its sidebar, a set-up, the legend dragged), Night Mode and park outlines
     // downloaded, shown at once, the Map open or not. Only shown: nothing here is written on a post.
     __weak ADIFMapDisplayPage *weakSelf = self;
     ui::observe(ADIFMapLookShownNotification, nil, self, ^(NSNotification *) { [weakSelf fillDisplay]; });

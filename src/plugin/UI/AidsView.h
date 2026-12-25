@@ -19,7 +19,7 @@
 struct ADIFAidRow {
     /// What the line is, and so how it is drawn and what is beside it.
     enum Kind {
-        Fact,        ///< a line as it is: the operating style's facts, your QSOs with the call
+        Fact,        ///< a line as it is: the activity's facts, your QSOs with the call
         Banner,      ///< a fact in larger type, what Now leads with; with `needed`, a count and its bar
         Suggestion,  ///< Note, Skip and Dismiss beside it
         Restore,     ///< every suggestion dismissed: Bring Back beside it
@@ -42,7 +42,7 @@ struct ADIFAidRow {
     std::vector<Piece> pieces;  ///< several facts on one line, each in its severity's colour (`text` is them all); empty: one
     int most = 3;               ///< the lines it may wrap to, then cut at the end; 0: as many as it takes
     bool note = false;          ///< a suggestion with words Note puts in NOTES for you to finish
-    bool next = false;          ///< Chasing's next opportunity: Next beside it chooses it on the map
+    bool next = false;          ///< Hunting's next opportunity: Next beside it chooses it on the map
     /// An activation's QSOs and how many it needs (`needed` 0: no bar).
     size_t count = 0, needed = 0;
     /// Which step of how many, from 1.

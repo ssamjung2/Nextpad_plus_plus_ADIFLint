@@ -52,8 +52,8 @@ NSFont *digits(CGFloat size, NSFontWeight weight = NSFontWeightRegular);
 // Semantic colours: the system's, so they follow light, dark and Increase Contrast.
 /// The accent colour chosen in System Settings, as controls and sidebars show it.
 NSColor *accent();
-/// An operating style's own colour, by adif::styles order: Social purple, Chasing orange, Contest red, Portable green.
-NSColor *styleAccent(int style);
+/// An activity's own colour, by adif::aids::Activity's order: Everyday purple, Hunting orange, Activating green.
+NSColor *activityAccent(int activity);
 /// Done: worked, confirmed, saved (green).
 NSColor *fine();
 /// A warning (orange).
@@ -88,7 +88,7 @@ NSColor *mapContact();
 NSColor *severity(int s);
 /// The SF Symbol that marks why a contact is worth having (adif::InterestKind, by number); "circle" for a kind it doesn't know.
 NSString *interestSymbol(int kind);
-/// A reason's colour by its mark (interestSymbol's), the same in the Map's selected panel, QSO Details and Chasing's
+/// A reason's colour by its mark (interestSymbol's), the same in the Map's selected panel, QSO Details and Hunting's
 /// opportunities: on the watch list yellow, a new entity pink, a new band or mode teal, a park, confirmed or new for an
 /// activation green, a duplicate red, the rest faint.
 NSColor *markColour(NSString *symbol);
@@ -108,7 +108,7 @@ inline constexpr StatusDisplayColours kStatusDisplayColours[] = {
 inline constexpr int kStatusDisplayColourCount = sizeof kStatusDisplayColours / sizeof *kStatusDisplayColours;
 /// The palette's colours by their key; nullptr when it has none (or `key` is nullptr).
 const StatusDisplayColours *statusDisplayColours(const char *key);
-/// A status display lit in any colour (an operating style's, the accent), as it is in Dark Mode: its dim and its block darkened
+/// A status display lit in any colour (an activity's, the accent), as it is in Dark Mode: its dim and its block darkened
 /// from it as the palette's are (about half for the dim, an eighth for the block). Its key is nullptr.
 StatusDisplayColours statusDisplayLitIn(NSColor *colour);
 /// A colour from its 0xRRGGBB value in sRGB: the one way a colour is made from its hex value.

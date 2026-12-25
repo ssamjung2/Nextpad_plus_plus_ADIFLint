@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <sstream>
 
 namespace adif::settings {
@@ -303,6 +304,12 @@ std::vector<const Spec *> inGroup(unsigned groups) {
     for (const Spec *s : all())
         if (s->groups & groups) out.push_back(s);
     return out;
+}
+
+std::vector<std::string> setupKeys() {
+    std::set<std::string> keys;
+    for (const Spec *s : inGroup(kKeptByWorkflow | kKeptBySetup)) keys.insert(s->key);
+    return {keys.begin(), keys.end()};
 }
 
 void reset(unsigned resets) {

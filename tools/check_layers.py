@@ -440,6 +440,9 @@ RETIRED = {
     ('syncLabel', 'src/plugin/Tools/'): 'serviceLabel', ('syncSelected', 'src/plugin/Tools/'): 'serviceSelected',
     ('syncButtons', 'src/plugin/Tools/'): 'overviewButtons', ('syncRefresh', 'src/plugin/Tools/'): 'overviewRefresh',
     ('syncOpen', 'src/plugin/Tools/'): 'overviewOpen',
+    # The operating styles, gone 2026-12-24 (bv-13): Elmer follows what you are doing (adif_aids.h's activities).
+    'OperatingStyle': 'aids::Activity', 'styleBit': 'aids::activityBit', 'aidsStyle': 'aidsActivity',
+    'styleAccent': 'theme::activityAccent',
 }
 RETIRED_FORMS = {r'\bmw\s*\.\s*view\s*\.\s*style\b': 'mw.view.look', r'\bsetStyle\s*:\s*\(\s*ADIFMap': 'setLook:',
                  r'\bkDock[A-Z]\w*': 'the panel\'s id (adif::layout::k..., adif_layout.h)'}
@@ -500,7 +503,8 @@ RETIRED_FILES = {'Workspace': 'Windowing/Console', 'NewQsoPanel': 'Panels/Qso/Qs
                  'Dockable': 'Windowing/WindowHost', 'SettingsPanel': 'Settings/SettingsWindow', 'QsoFieldsPanel': 'Panels/Qso/QsoFieldsWindow',
                  'EnrichPanel': 'Tools/EnrichLogWindow', 'ProfilesPage': 'Settings/Pages/StationPage',
                  'PreferencesPage': 'Settings/Pages/GeneralPage', 'QsoDataPage': 'Settings/Pages/ReferenceDataPage',
-                 'PotaPage': 'Settings/Pages/ReferenceDataPage', 'MapPage': 'Settings/Pages/ReferenceDataPage'}
+                 'PotaPage': 'Settings/Pages/ReferenceDataPage', 'MapPage': 'Settings/Pages/ReferenceDataPage',
+                 'OperatingStyles': 'Panels/Qso/Aids (the activities), Windowing/ConsoleToolbar (Offline and Night)'}
 
 
 def vocabulary_check():

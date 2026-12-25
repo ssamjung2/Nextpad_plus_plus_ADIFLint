@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's checks with the Map never opened: what the other panels ask of the Map's spots (Services/Opportunities) in
-// the Chasing style saved before the plugin started, each answered as a Map with no spots, the Map never made; Settings' Map Display
-// before the Map; and keys earlier versions stored, read as they should be.
+// The Interactive Map's checks with the Map never opened: what the other panels ask of the Map's spots (Services/Opportunities),
+// Operating Aids' Hunting among them, each answered as a Map with no spots, the Map never made; Settings' Map Display before the Map;
+// and keys earlier versions stored, read as they should be.
 //
 // Modes:    the unopened mode alone (ADIFLINT_TEST_UNOPENED_MAP, the test host_harness_unopened_map), its ini seeded first (seedIni).
 
@@ -12,13 +12,13 @@
 
 namespace interactivemap {
 
-void seedIni() {  // its checks: the Chasing style saved before the plugin reads its settings
-    // and keys earlier versions stored: Map Appearance's open cards (mapStyleGroupsOpen, kept by 1.10.0 and earlier; no code reads
-    // it, as Map Display's groups are always open); Operating Aids' layout from before the list, cards and status display (minimal:
-    // read as the list, the line kept until another is chosen); the spotters hidden, as mapSpotters (the key versions before 1.4.0
-    // stored) said (0): Spotters' choice never made, read from it; and the console's layout as 1.7 and earlier kept it (layoutPreset),
-    // an index past the nine standard layouts they had (a hand-edited file); and the Map's four workflows as 1.10 kept them: POTA in
-    // force (mapWorkflow=3, its values the keys'), DX Chase kept apart (mapWf2…), each to be read once into On the Air
+void seedIni() {  // its checks: keys earlier versions stored, before the plugin reads its settings: the Chasing style chosen
+    // (mapOperatingStyle; the styles are gone, and nothing they set is undone); Map Appearance's open cards (mapStyleGroupsOpen, kept by
+    // 1.10.0 and earlier; no code reads it, as Map Display's groups are always open); Operating Aids' layout from before the list, cards
+    // and status display (minimal: read as the list, the line kept until another is chosen); the spotters hidden, as mapSpotters (the key
+    // versions before 1.4.0 stored) said (0): Spotters' choice never made, read from it; and the console's layout as 1.7 and earlier kept
+    // it (layoutPreset), an index past the nine standard layouts they had (a hand-edited file); and the Map's four workflows as 1.10 kept
+    // them: POTA in force (mapWorkflow=3, its values the keys'), DX Chase kept apart (mapWf2…), each to be read once into On the Air
     NSString *ini = @"mapOperatingStyle=chasing\nmapStyleGroupsOpen=colours,sun\naidsLayout=minimal\nmapSpotters=0\nlayoutPreset=10\n"
                     @"mapWorkflow=3\nmapQuickView=6\nmapShowPota=1\nmapWf2Saved=1\nmapWf2mapQuickView=1\nmapWf2mapGreyLine=1\n";
     [ini writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
@@ -85,7 +85,9 @@ void unopened() {
               "(ticked '%s'; panels%s)", ticked.c_str(), shown.c_str());
     }
 
-    // New QSO from its toolbar button: Operating Aids (Chasing) ask the Map for the opportunities at once, for no call.
+    // New QSO from its toolbar button: Operating Aids (Hunting, as a spot used would choose) ask the Map for the opportunities at once,
+    // for no call.
+    operatingaids::activity(@"hunting");
     notify(NPPN_TBMODIFICATION);
     FuncItem *newQso = nullptr;
     for (const auto &t : H.toolbar)
@@ -94,7 +96,7 @@ void unopened() {
     if (newQso && newQso->_pFunc) newQso->_pFunc();
     pump(0.3);
     NSWindow *qw = qsoWindow();
-    CHECK(newQso && qw && qw.visible, "Unopened Map: New QSO opened from its toolbar button, Chasing saved");
+    CHECK(newQso && qw && qw.visible, "Unopened Map: New QSO opened from its toolbar button, for Hunting");
 
     // Operating Aids in their panel; a call with no grid (and none from a lookup) typed in New QSO.
     bool aidsItem = showPanel(@"org.nextpad.adiflint.panels.aids");
@@ -172,14 +174,15 @@ void unopened() {
     [cm performClose:nil];
     pump(0.2);
 
-    // Logged: the Map's turn after a QSO (Chasing's next opportunity) has no Map to turn; the Aids again for the cleared call.
+    // Logged: the Map's turn after a QSO (Hunting's next opportunity) has no Map to turn; the Aids again for the cleared call.
     qsoControl(qw, @"FREQ").stringValue = @"14.025";
     qsoControl(qw, @"MODE").stringValue = @"CW";
     [findButton(qw.contentView, @"Log QSO") performClick:nil];
     pump(0.8);
     CHECK(H.doc.find("<CALL:6>JA1XYZ ") != std::string::npos && rowsSaid().find(none) != std::string::npos && !mapMade(),
-          "Unopened Map: JA1XYZ logged in Chasing; the Aids say the same line; the Map never made (%s)", rowsSaid().c_str());
+          "Unopened Map: JA1XYZ logged in Hunting; the Aids say the same line; the Map never made (%s)", rowsSaid().c_str());
     [qw orderOut:nil];
+    operatingaids::activity(nil);
 
     // Settings' Map Display before the Map was ever made: its page shows, a palette chosen there is kept, nothing of the Map made, and
     // the distance rings can't be chosen yet (the Map's home is found as it opens). The palette put back.

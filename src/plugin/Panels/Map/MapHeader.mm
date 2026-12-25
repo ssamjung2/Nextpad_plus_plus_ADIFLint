@@ -310,7 +310,7 @@ MapHeader makeHeader() {
     toolbar.spacing = toolbar.lineSpacing = 15;
     toolbar.rules = YES;
     toolbar.identifier = @"map.toolbar";
-    // The filters, then their tags and Clear. The workflows, the styles and the panes' buttons are the toolbar's (MapToolbar.mm);
+    // The filters, then their tags and Clear. The workflows and the panes' buttons are the toolbar's (MapToolbar.mm);
     // Save View, Copy Map and Focus Map are in its More.
     for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar,
                                     mw.continentPopup, mw.moreFilters ]),

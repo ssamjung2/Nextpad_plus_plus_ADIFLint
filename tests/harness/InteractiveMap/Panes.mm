@@ -658,7 +658,7 @@ void panes() {
 
 void panesInFrames() {
     // After Start Logging (the console open, the Map in its frame). The layouts that hold the Map, each as it comes (a layout keeps
-    // your changes: the tests' own reset), and Chasing with its spots closed, where the Map's list shows: the panes in its frame never
+    // your changes: the tests' own reset), and Spots Focus with its spots closed, where the Map's list shows: the panes in its frame never
     // under their least (a frame narrower than they need scrolls), the sidebar and the selected panel at their widths, the list at its
     // height where it shows and the map has room; out of the console again, in its own window, each pane at the size it had before and
     // the ini's sizes unchanged. Then Start Logging's layout again, as the checks after expect.

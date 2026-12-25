@@ -139,7 +139,7 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
 // When the contact settles (its lookup answers, or a field of New QSO's is left: currentqso::settle) with its marker out of view, the
 // map goes there: no further than it must (adif_viewport.h), at the zoom it has, with no animation; on the globe by turning. Once for
 // each place, so the operator can move the map away. Nothing else here moves the map: not a key typed, the layer turned on, a Quick
-// View, a workflow or an operating style.
+// View or a workflow.
 
 // Whether the pointer went down on the map and hasn't come up. A drag's first step may be no gesture yet (gestureStepBegins:); and
 // leaving a field by a click on the map settles the contact before the map has the click, which is for the map as it is.

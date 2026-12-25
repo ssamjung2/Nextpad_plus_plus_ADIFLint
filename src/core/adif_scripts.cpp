@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' scripts: see adif_scripts.h. Its parts: the styles and modes as the scripts file writes them, the mode
+// Operating Aids' scripts: see adif_scripts.h. Its parts: the activities and modes as the scripts file writes them, the mode
 // groups, the built-in scripts and their sources, the scripts file read and written, the scripts that show and their steps,
 // the variables, and the phonetic alphabet.
 #include "adif_scripts.h"
@@ -31,25 +31,26 @@ std::string trimmed(std::string_view s) {
     return b == std::string_view::npos ? std::string() : std::string(s.substr(b, e - b + 1));
 }
 
-// MARK: - Styles and modes in the scripts file
+// MARK: - Activities and modes in the scripts file
 
-const char *const kStyleIds[] = {"social", "portable", "chasing", "contest"};  // aids::kSocial, kPortable, kChasing, kContest
+// aids::kEveryday, kActivation, kHunting, kContest, by the names an earlier version gave them (stored: never renamed).
+const char *const kActivityIds[] = {"social", "portable", "chasing", "contest"};
 
-std::string styleList(unsigned styles) {
+std::string activityList(unsigned activities) {
     std::string out;
     for (unsigned i = 0; i < 4; ++i)
-        if (styles & (1u << i)) out += (out.empty() ? "" : ",") + std::string(kStyleIds[i]);
+        if (activities & (1u << i)) out += (out.empty() ? "" : ",") + std::string(kActivityIds[i]);
     return out;
 }
 
-unsigned parseStyles(std::string_view s) {
+unsigned parseActivities(std::string_view s) {
     unsigned out = 0;
     std::string v(s);
     for (size_t start = 0; start <= v.size();) {
         size_t comma = v.find(',', start);
         std::string item = trimmed(v.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
         for (unsigned i = 0; i < 4; ++i)
-            if (item == kStyleIds[i]) out |= 1u << i;
+            if (item == kActivityIds[i]) out |= 1u << i;
         if (comma == std::string::npos) break;
         start = comma + 1;
     }
@@ -77,7 +78,7 @@ unsigned parseModes(std::string_view s) {
 }
 
 bool sameAsBuiltIn(const Script &s, const Script &b) {
-    return s.title == b.title && s.text == b.text && s.styles == b.styles && s.modes == b.modes && s.before == b.before;
+    return s.title == b.title && s.text == b.text && s.activities == b.activities && s.modes == b.modes && s.before == b.before;
 }
 
 }  // namespace
@@ -156,42 +157,45 @@ std::optional<ModeGroup> modeGroupOf(std::string_view mode, std::string_view sub
 //    every QSO; a short TU), and the contest's own exchange (adif_contest.h: {EXCH}).
 const std::vector<Script> &builtIns() {
     using namespace adif::aids;
-    const unsigned social = kSocial, portable = kPortable, chasing = kChasing, contest = kContest, home = kSocial | kPortable;
+    const unsigned everyday = kEveryday, activation = kActivation, hunting = kHunting, contest = kContest, home = kEveryday | kActivation;
     const unsigned phone = modeBit(ModeGroup::Phone), cw = modeBit(ModeGroup::Cw), rtty = modeBit(ModeGroup::Rtty), psk = modeBit(ModeGroup::Psk);
-    // id, title, styles, modes, text, before, shown, words (phone, translated)
-    auto s = [](const char *id, const char *title, unsigned styles, unsigned modes, const char *text, bool before, bool shown, bool words) {
+    // id, title, activities, modes, text, before, shown, words (phone, translated)
+    auto s = [](const char *id, const char *title, unsigned activities, unsigned modes, const char *text, bool before, bool shown,
+                bool words) {
         Script x;
-        x.id = id, x.title = title, x.styles = styles, x.modes = modes, x.text = text, x.before = before, x.shown = shown, x.words = words;
+        x.id = id, x.title = title, x.activities = activities, x.modes = modes, x.text = text;
+        x.before = before, x.shown = shown, x.words = words;
         x.builtIn = true;
         return x;
     };
     static const std::vector<Script> all = {
-        // A conversation (Social), and the station topics Portable shares.
-        s("social.cw.qrl", N_("Is the frequency in use?"), social | contest | portable, cw, "QRL? DE {MYCALL}", true, true, false),
-        s("social.rtty.qrl", N_("Is the frequency in use?"), social | contest | portable, rtty, "QRL? DE {MYCALL}", true, true, false),
-        s("social.psk.qrl", N_("Is the frequency in use?"), social | contest | portable, psk, "qrl? de {MYCALL}", true, true, false),
-        s("social.phone.qrl", N_("Is the frequency in use?"), social | contest | portable, phone,
+        // A conversation (Everyday), and the station topics an activation shares.
+        s("social.cw.qrl", N_("Is the frequency in use?"), everyday | contest | activation, cw, "QRL? DE {MYCALL}", true, true, false),
+        s("social.rtty.qrl", N_("Is the frequency in use?"), everyday | contest | activation, rtty, "QRL? DE {MYCALL}", true, true, false),
+        s("social.psk.qrl", N_("Is the frequency in use?"), everyday | contest | activation, psk, "qrl? de {MYCALL}", true, true, false),
+        s("social.phone.qrl", N_("Is the frequency in use?"), everyday | contest | activation, phone,
           N_("Is this frequency in use? This is {MYCALL}."), true, true, true),
-        s("social.cw.cq", N_("Call CQ"), social, cw, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} K", true, true, false),
-        s("social.rtty.cq", N_("Call CQ"), social, rtty, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} PSE K", true, true, false),
-        s("social.psk.cq", N_("Call CQ"), social, psk, "cq cq cq de {MYCALL} {MYCALL} {MYCALL} pse k", true, true, false),
-        s("social.phone.cq", N_("Call CQ"), social, phone,
+        s("social.cw.cq", N_("Call CQ"), everyday, cw, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} K", true, true, false),
+        s("social.rtty.cq", N_("Call CQ"), everyday, rtty, "CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} PSE K", true, true, false),
+        s("social.psk.cq", N_("Call CQ"), everyday, psk, "cq cq cq de {MYCALL} {MYCALL} {MYCALL} pse k", true, true, false),
+        s("social.phone.cq", N_("Call CQ"), everyday, phone,
           N_("CQ CQ CQ, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}, calling CQ and standing by."), true, true, true),
-        s("social.cw.answer", N_("Answer a CQ"), social, cw, "{CALL} DE {MYCALL} {MYCALL} KN", false, true, false),
-        s("social.rtty.answer", N_("Answer a CQ"), social, rtty, "{CALL} {CALL} DE {MYCALL} {MYCALL} {MYCALL} KN", false, true, false),
-        s("social.psk.answer", N_("Answer a CQ"), social, psk, "{CALL} {CALL} de {MYCALL} {MYCALL} {MYCALL} kn", false, true, false),
-        s("social.phone.answer", N_("Answer a CQ"), social, phone, N_("{CALL}, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}."), false, true, true),
-        s("social.cw.report", N_("Report, name and QTH"), social, cw,
+        s("social.cw.answer", N_("Answer a CQ"), everyday, cw, "{CALL} DE {MYCALL} {MYCALL} KN", false, true, false),
+        s("social.rtty.answer", N_("Answer a CQ"), everyday, rtty, "{CALL} {CALL} DE {MYCALL} {MYCALL} {MYCALL} KN", false, true, false),
+        s("social.psk.answer", N_("Answer a CQ"), everyday, psk, "{CALL} {CALL} de {MYCALL} {MYCALL} {MYCALL} kn", false, true, false),
+        s("social.phone.answer", N_("Answer a CQ"), everyday, phone, N_("{CALL}, this is {MYCALL_PHONETIC}, {MYCALL_PHONETIC}."), false,
+          true, true),
+        s("social.cw.report", N_("Report, name and QTH"), everyday, cw,
           "{CALL} DE {MYCALL} R TNX FER CALL RST {RST_SENT} {RST_SENT} NAME {MYNAME} {MYNAME} QTH {MYQTH} {MYQTH} HW CPY? {CALL} DE {MYCALL} KN",
           false, true, false),
-        s("social.rtty.report", N_("Report, name and QTH"), social, rtty,
+        s("social.rtty.report", N_("Report, name and QTH"), everyday, rtty,
           "{CALL} DE {MYCALL} TNX FER CALL. RST {RST_SENT} {RST_SENT}, NAME {MYNAME} {MYNAME}, QTH {MYQTH} {MYQTH}. HW CPY? BTU {CALL} DE {MYCALL} K",
           false, true, false),
-        s("social.psk.report", N_("Report, name and QTH"), social, psk,
+        s("social.psk.report", N_("Report, name and QTH"), everyday, psk,
           "{CALL} de {MYCALL}: thanks for the call. rst {RST_SENT} {RST_SENT}, name {MYNAME} {MYNAME}, qth {MYQTH} {MYQTH}. how copy? btu {CALL} de "
           "{MYCALL} k",
           false, true, false),
-        s("social.phone.report", N_("Report, name and QTH"), social, phone,
+        s("social.phone.report", N_("Report, name and QTH"), everyday, phone,
           N_("{CALL}, this is {MYCALL}. Thanks for the call. You're {RST_SENT} here. My name is {MYNAME}, and the QTH is {MYQTH}. How copy? {CALL}, "
              "this is {MYCALL}."),
           false, true, true),
@@ -204,69 +208,73 @@ const std::vector<Script> &builtIns() {
         s("social.rtty.weather", N_("Your weather"), home, rtty, "WEATHER HERE: {MYWX}.", false, true, false),
         s("social.psk.weather", N_("Your weather"), home, psk, "the weather here: {MYWX}.", false, true, false),
         s("social.phone.weather", N_("Your weather"), home, phone, N_("The weather here is {MYWX}."), false, true, true),
-        s("social.cw.licensed", N_("When you were licensed"), social, cw, "LICENSED {MYLICENSED}", false, false, false),
-        s("social.rtty.licensed", N_("When you were licensed"), social, rtty, "LICENSED IN {MYLICENSED}.", false, false, false),
-        s("social.psk.licensed", N_("When you were licensed"), social, psk, "i was licensed in {MYLICENSED}.", false, false, false),
-        s("social.phone.licensed", N_("When you were licensed"), social, phone, N_("I was first licensed in {MYLICENSED}."), false, false, true),
-        s("social.cw.age", N_("Your age"), social, cw, "AGE {MYAGE}", false, false, false),
-        s("social.rtty.age", N_("Your age"), social, rtty, "AGE HERE: {MYAGE}.", false, false, false),
-        s("social.psk.age", N_("Your age"), social, psk, "age here: {MYAGE}.", false, false, false),
-        s("social.phone.age", N_("Your age"), social, phone, N_("I'm {MYAGE} years old."), false, false, true),
-        s("social.cw.club", N_("Your club"), social, cw, "CLUB {MYCLUB}", false, false, false),
-        s("social.rtty.club", N_("Your club"), social, rtty, "MEMBER OF {MYCLUB}.", false, false, false),
-        s("social.psk.club", N_("Your club"), social, psk, "i'm a member of {MYCLUB}.", false, false, false),
-        s("social.phone.club", N_("Your club"), social, phone, N_("I'm a member of {MYCLUB}."), false, false, true),
-        s("social.cw.about", N_("About your station"), social, cw, "{MYABOUT}", false, false, false),
-        s("social.rtty.about", N_("About your station"), social, rtty, "{MYABOUT}", false, false, false),
-        s("social.psk.about", N_("About your station"), social, psk, "{MYABOUT}", false, false, false),
-        s("social.phone.about", N_("About your station"), social, phone, "{MYABOUT}", false, false, false),
-        s("social.cw.over", N_("Over to them"), social, cw, "{CALL} DE {MYCALL} KN", false, true, false),
-        s("social.rtty.over", N_("Over to them"), social, rtty, "BTU {NAME} {CALL} DE {MYCALL} K", false, true, false),
-        s("social.psk.over", N_("Over to them"), social, psk, "btu {NAME} {CALL} de {MYCALL} k", false, true, false),
-        s("social.cw.close", N_("Close"), social, cw, "TNX FER QSO {NAME} 73 {CALL} DE {MYCALL} SK", false, true, false),
-        s("social.rtty.close", N_("Close"), social, rtty, "TNX FER QSO {NAME}, 73. {CALL} DE {MYCALL} SK", false, true, false),
-        s("social.psk.close", N_("Close"), social, psk, "tnx fer QSO {NAME}, 73. {CALL} de {MYCALL} sk", false, true, false),
-        s("social.phone.close", N_("Close"), social, phone,
+        s("social.cw.licensed", N_("When you were licensed"), everyday, cw, "LICENSED {MYLICENSED}", false, false, false),
+        s("social.rtty.licensed", N_("When you were licensed"), everyday, rtty, "LICENSED IN {MYLICENSED}.", false, false, false),
+        s("social.psk.licensed", N_("When you were licensed"), everyday, psk, "i was licensed in {MYLICENSED}.", false, false, false),
+        s("social.phone.licensed", N_("When you were licensed"), everyday, phone, N_("I was first licensed in {MYLICENSED}."), false, false,
+          true),
+        s("social.cw.age", N_("Your age"), everyday, cw, "AGE {MYAGE}", false, false, false),
+        s("social.rtty.age", N_("Your age"), everyday, rtty, "AGE HERE: {MYAGE}.", false, false, false),
+        s("social.psk.age", N_("Your age"), everyday, psk, "age here: {MYAGE}.", false, false, false),
+        s("social.phone.age", N_("Your age"), everyday, phone, N_("I'm {MYAGE} years old."), false, false, true),
+        s("social.cw.club", N_("Your club"), everyday, cw, "CLUB {MYCLUB}", false, false, false),
+        s("social.rtty.club", N_("Your club"), everyday, rtty, "MEMBER OF {MYCLUB}.", false, false, false),
+        s("social.psk.club", N_("Your club"), everyday, psk, "i'm a member of {MYCLUB}.", false, false, false),
+        s("social.phone.club", N_("Your club"), everyday, phone, N_("I'm a member of {MYCLUB}."), false, false, true),
+        s("social.cw.about", N_("About your station"), everyday, cw, "{MYABOUT}", false, false, false),
+        s("social.rtty.about", N_("About your station"), everyday, rtty, "{MYABOUT}", false, false, false),
+        s("social.psk.about", N_("About your station"), everyday, psk, "{MYABOUT}", false, false, false),
+        s("social.phone.about", N_("About your station"), everyday, phone, "{MYABOUT}", false, false, false),
+        s("social.cw.over", N_("Over to them"), everyday, cw, "{CALL} DE {MYCALL} KN", false, true, false),
+        s("social.rtty.over", N_("Over to them"), everyday, rtty, "BTU {NAME} {CALL} DE {MYCALL} K", false, true, false),
+        s("social.psk.over", N_("Over to them"), everyday, psk, "btu {NAME} {CALL} de {MYCALL} k", false, true, false),
+        s("social.cw.close", N_("Close"), everyday, cw, "TNX FER QSO {NAME} 73 {CALL} DE {MYCALL} SK", false, true, false),
+        s("social.rtty.close", N_("Close"), everyday, rtty, "TNX FER QSO {NAME}, 73. {CALL} DE {MYCALL} SK", false, true, false),
+        s("social.psk.close", N_("Close"), everyday, psk, "tnx fer QSO {NAME}, 73. {CALL} de {MYCALL} sk", false, true, false),
+        s("social.phone.close", N_("Close"), everyday, phone,
           N_("Thanks for the contact, {NAME}. 73, and see you soon. {CALL}, this is {MYCALL}, now clear and standing by."), false, true, true),
 
-        // Chasing DX: your full call once, then listen; the report, and thanks.
-        s("chasing.cw.call", N_("Call the DX: your full call, once"), chasing, cw, "{MYCALL}", false, true, false),
-        s("chasing.rtty.call", N_("Call the DX: your full call, once"), chasing, rtty, "{MYCALL} {MYCALL}", false, true, false),
-        s("chasing.psk.call", N_("Call the DX: your full call, once"), chasing, psk, "{MYCALL} {MYCALL}", false, true, false),
-        s("chasing.phone.call", N_("Call the DX: your full call, once"), chasing, phone, "{MYCALL_PHONETIC}", false, true, false),
-        s("chasing.cw.report", N_("When they come back to you"), chasing, cw, "R {RST_SENT} TU", false, true, false),
-        s("chasing.rtty.report", N_("When they come back to you"), chasing, rtty, "{CALL} R {RST_SENT} {RST_SENT} TU", false, true, false),
-        s("chasing.psk.report", N_("When they come back to you"), chasing, psk, "{CALL} r {RST_SENT} {RST_SENT} tu", false, true, false),
-        s("chasing.phone.report", N_("When they come back to you"), chasing, phone,
+        // Hunting DX: your full call once, then listen; the report, and thanks.
+        s("chasing.cw.call", N_("Call the DX: your full call, once"), hunting, cw, "{MYCALL}", false, true, false),
+        s("chasing.rtty.call", N_("Call the DX: your full call, once"), hunting, rtty, "{MYCALL} {MYCALL}", false, true, false),
+        s("chasing.psk.call", N_("Call the DX: your full call, once"), hunting, psk, "{MYCALL} {MYCALL}", false, true, false),
+        s("chasing.phone.call", N_("Call the DX: your full call, once"), hunting, phone, "{MYCALL_PHONETIC}", false, true, false),
+        s("chasing.cw.report", N_("When they come back to you"), hunting, cw, "R {RST_SENT} TU", false, true, false),
+        s("chasing.rtty.report", N_("When they come back to you"), hunting, rtty, "{CALL} R {RST_SENT} {RST_SENT} TU", false, true, false),
+        s("chasing.psk.report", N_("When they come back to you"), hunting, psk, "{CALL} r {RST_SENT} {RST_SENT} tu", false, true, false),
+        s("chasing.phone.report", N_("When they come back to you"), hunting, phone,
           N_("Roger, you're {RST_SENT}. Thank you, 73."), false, true, true),
 
-        // POTA (Portable): no exchange is required; a real report and your state are usual.
-        s("portable.cw.cq", N_("Call CQ POTA"), portable, cw, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} K", true, true, false),
-        s("portable.rtty.cq", N_("Call CQ POTA"), portable, rtty, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} PSE K", true, true, false),
-        s("portable.psk.cq", N_("Call CQ POTA"), portable, psk, "cq pota cq pota de {MYCALL} {MYCALL} {MYPARK} pse k", true, true, false),
-        s("portable.phone.cq", N_("Call CQ POTA"), portable, phone,
+        // POTA (an activation): no exchange is required; a real report and your state are usual.
+        s("portable.cw.cq", N_("Call CQ POTA"), activation, cw, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} K", true, true, false),
+        s("portable.rtty.cq", N_("Call CQ POTA"), activation, rtty, "CQ POTA CQ POTA DE {MYCALL} {MYCALL} {MYPARK} PSE K", true, true,
+          false),
+        s("portable.psk.cq", N_("Call CQ POTA"), activation, psk, "cq pota cq pota de {MYCALL} {MYCALL} {MYPARK} pse k", true, true, false),
+        s("portable.phone.cq", N_("Call CQ POTA"), activation, phone,
           N_("CQ Parks on the Air, CQ POTA, this is {MYCALL_PHONETIC} in {MYPARK}, standing by."), true, true, true),
-        s("portable.cw.exchange", N_("Report and state"), portable, cw, "{CALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true, false),
-        s("portable.rtty.exchange", N_("Report and state"), portable, rtty,
+        s("portable.cw.exchange", N_("Report and state"), activation, cw, "{CALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true,
+          false),
+        s("portable.rtty.exchange", N_("Report and state"), activation, rtty,
           "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} K", false, true, false),
-        s("portable.psk.exchange", N_("Report and state"), portable, psk,
+        s("portable.psk.exchange", N_("Report and state"), activation, psk,
           "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} {MYSTATE} {MYSTATE} k", false, true, false),
-        s("portable.phone.exchange", N_("Report and state"), portable, phone,
+        s("portable.phone.exchange", N_("Report and state"), activation, phone,
           N_("{CALL}, thanks for the call. You're {RST_SENT} in {MYSTATE}."), false, true, true),
-        s("portable.cw.p2p", N_("Park to park: your park"), portable, cw, "{CALL} {RST_SENT} {RST_SENT} {MYPARK} {MYPARK} K", false, true, false),
-        s("portable.rtty.p2p", N_("Park to park: your park"), portable, rtty,
+        s("portable.cw.p2p", N_("Park to park: your park"), activation, cw, "{CALL} {RST_SENT} {RST_SENT} {MYPARK} {MYPARK} K", false,
+          true, false),
+        s("portable.rtty.p2p", N_("Park to park: your park"), activation, rtty,
           "{CALL} DE {MYCALL} {RST_SENT} {RST_SENT} PARK {MYPARK} {MYPARK} K", false, true, false),
-        s("portable.psk.p2p", N_("Park to park: your park"), portable, psk,
+        s("portable.psk.p2p", N_("Park to park: your park"), activation, psk,
           "{CALL} de {MYCALL} {RST_SENT} {RST_SENT} park {MYPARK} {MYPARK} k", false, true, false),
-        s("portable.phone.p2p", N_("Park to park: your park"), portable, phone,
+        s("portable.phone.p2p", N_("Park to park: your park"), activation, phone,
           N_("{CALL}, park to park! You're {RST_SENT}, and I'm in {MYPARK}. What's your park?"), false, true, true),
-        s("portable.cw.thanks", N_("Thanks, and the next"), portable, cw, "TU 73 {MYCALL} POTA", false, true, false),
-        s("portable.rtty.thanks", N_("Thanks, and the next"), portable, rtty, "TU 73 {CALL} DE {MYCALL} POTA K", false, true, false),
-        s("portable.psk.thanks", N_("Thanks, and the next"), portable, psk, "tu 73 {CALL} de {MYCALL} pota k", false, true, false),
-        s("portable.phone.thanks", N_("Thanks, and the next"), portable, phone,
+        s("portable.cw.thanks", N_("Thanks, and the next"), activation, cw, "TU 73 {MYCALL} POTA", false, true, false),
+        s("portable.rtty.thanks", N_("Thanks, and the next"), activation, rtty, "TU 73 {CALL} DE {MYCALL} POTA K", false, true, false),
+        s("portable.psk.thanks", N_("Thanks, and the next"), activation, psk, "tu 73 {CALL} de {MYCALL} pota k", false, true, false),
+        s("portable.phone.thanks", N_("Thanks, and the next"), activation, phone,
           N_("Thanks, {CALL}, 73. This is {MYCALL}, Parks on the Air. QRZ?"), false, true, true),
 
-        // Contests: only the exchange the contest asks for; your call in every QSO; a short TU.
+        // Contests (Activating while one runs): only the exchange the contest asks for; your call in every QSO; a short TU.
         s("contest.cw.cq", N_("Call CQ in the contest"), contest, cw, "CQ TEST {MYCALL} {MYCALL}", true, true, false),
         s("contest.rtty.cq", N_("Call CQ in the contest"), contest, rtty, "CQ TEST DE {MYCALL} {MYCALL} CQ K", true, true, false),
         s("contest.psk.cq", N_("Call CQ in the contest"), contest, psk, "cq test de {MYCALL} {MYCALL} cq k", true, true, false),
@@ -323,7 +331,7 @@ std::vector<Script> load(std::string_view fileText) {
         auto has = [&](const char *k) { return f.fields.count(k) > 0; };
         if (has("TITLE")) s.title = trimmed(f.fields.at("TITLE"));
         if (has("TEXT")) s.text = f.fields.at("TEXT");
-        if (has("STYLES")) s.styles = parseStyles(f.fields.at("STYLES"));
+        if (has("STYLES")) s.activities = parseActivities(f.fields.at("STYLES"));
         if (has("MODES")) s.modes = parseModes(f.fields.at("MODES"));
         if (has("WHEN")) s.before = trimmed(f.fields.at("WHEN")) == "before";
         if (has("SHOWN")) s.shown = upper(trimmed(f.fields.at("SHOWN"))) != "N";
@@ -342,6 +350,7 @@ std::vector<Script> load(std::string_view fileText) {
         Script s;
         s.id = id;
         apply(s, f);
+        if (s.activities & aids::kContest) s.activities |= aids::kActivation;  // a contest's is Activating's
         if (s.title.empty()) s.title = id;
         out.push_back(std::move(s));
     }
@@ -368,7 +377,7 @@ std::string fileText(const std::vector<Script> &scripts, std::string_view progra
         FieldList f{{"APP_ADIFLINT_SCRIPT", b.id}};
         if (changed) {
             f.emplace_back("APP_ADIFLINT_SCRIPT_TITLE", it->title);
-            f.emplace_back("APP_ADIFLINT_SCRIPT_STYLES", styleList(it->styles));
+            f.emplace_back("APP_ADIFLINT_SCRIPT_STYLES", activityList(it->activities));
             f.emplace_back("APP_ADIFLINT_SCRIPT_MODES", modeList(it->modes));
             f.emplace_back("APP_ADIFLINT_SCRIPT_WHEN", it->before ? "before" : "during");
             f.emplace_back("APP_ADIFLINT_SCRIPT_TEXT", it->text);
@@ -380,7 +389,7 @@ std::string fileText(const std::vector<Script> &scripts, std::string_view progra
         if (findBuiltIn(s.id)) continue;
         record({{"APP_ADIFLINT_SCRIPT", s.id},
                 {"APP_ADIFLINT_SCRIPT_TITLE", s.title},
-                {"APP_ADIFLINT_SCRIPT_STYLES", styleList(s.styles)},
+                {"APP_ADIFLINT_SCRIPT_STYLES", activityList(s.activities)},
                 {"APP_ADIFLINT_SCRIPT_MODES", modeList(s.modes)},
                 {"APP_ADIFLINT_SCRIPT_WHEN", s.before ? "before" : "during"},
                 {"APP_ADIFLINT_SCRIPT_TEXT", s.text},
@@ -398,12 +407,12 @@ std::string newId(const std::vector<Script> &scripts) {
 
 // MARK: - The scripts that show, as steps
 
-std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned styleBit, ModeGroup group, bool before) {
+std::vector<const Script *> applicable(const std::vector<Script> &scripts, unsigned activityBit, ModeGroup group, bool before) {
     std::vector<const Script *> out;
     for (const Script &s : scripts)
-        if (s.shown && (s.styles & styleBit) && (s.modes & modeBit(group)) && s.before == before) out.push_back(&s);
-    if (styleBit == aids::kPortable && !before)  // a quick exchange, then what it leaves out: your station, your weather
-        std::stable_partition(out.begin(), out.end(), [](const Script *s) { return s->styles == aids::kPortable; });
+        if (s.shown && (s.activities & activityBit) && (s.modes & modeBit(group)) && s.before == before) out.push_back(&s);
+    if (activityBit == aids::kActivation && !before)  // a quick exchange, then what it leaves out: your station, your weather
+        std::stable_partition(out.begin(), out.end(), [](const Script *s) { return s->activities == aids::kActivation; });
     return out;
 }
 

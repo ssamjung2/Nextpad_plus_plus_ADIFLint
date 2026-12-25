@@ -260,8 +260,7 @@ void applyLook() {
     mw.view.hiddenPrograms = hiddenPrograms();
     queueViewList();
     updatePropagation();
-    showInHand();             // its layer turned on or off
-    fillOperatingStyleBar();  // its title says when the style's settings were changed
+    showInHand();  // its layer turned on or off
 }
 
 void fillLook() {

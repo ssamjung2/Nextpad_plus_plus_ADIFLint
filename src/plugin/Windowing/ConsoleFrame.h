@@ -56,7 +56,7 @@
 @property(nonatomic, copy) void (^onOpenWindow)(int index);
 /// Its front panel closed.
 @property(nonatomic, copy) void (^onClose)(int index);
-/// Fixed, for a view that keeps its panels (the Map, the Log, Activation): no menu of panels, tabs, close button or actions, neither
+/// Fixed, for a view that keeps its panels (the World Map, the Logbook): no menu of panels, tabs, close button or actions, neither
 /// dragged nor dropped on. Its header is its panel's name, or it has none (`header` NO, a view of one panel). Once, before it shows
 /// anything.
 - (void)fixWithHeader:(BOOL)header;

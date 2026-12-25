@@ -13,7 +13,6 @@
 #import "Panels/Map/MapView.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
-#include "adif_styles.h"
 
 #include <algorithm>
 #include <cstring>
@@ -171,19 +170,6 @@ void mergeOldWorkflows() {
             settings::setTextNamed(k, saved ? settings::mapWf.text("1" + k) : workflowDefault(k, 1));
         settings::mapQuickView.set(kOldFirstView[inForce]);
         settings::mapWorkflow.set(1);
-    }
-    // A style's saved values and your own defaults for it, where they chose DX Chase or POTA.
-    for (int i = 0; i < styles::kStyleCount; ++i) {
-        auto s = (styles::OperatingStyle)i;
-        for (const std::string &key : {styles::savedKey(s, settings::mapWorkflow.key()), styles::mineKey(s, settings::mapWorkflow.key())}) {
-            int wf = std::atoi(settings::textNamed(key).c_str());
-            if (wf != kDxChase && wf != kPota) continue;
-            settings::setTextNamed(key, "1");
-            std::string base = key.substr(0, key.size() - std::strlen(settings::mapWorkflow.key()));
-            if (wf == kDxChase && settings::textNamed(base + settings::mapSpotsDxOnly.key()).empty())
-                settings::setTextNamed(base + settings::mapSpotsDxOnly.key(), "1");
-            if (wf == kPota) settings::setTextNamed(base + settings::mapSpotsProgram.key(), "POTA");
-        }
     }
 }
 

@@ -1,5 +1,12 @@
 # Operating Styles Plan
 
+**Status: retired 2026-12-24 (bv-13).** The owner's redesign removed the styles: “Elmer” Operating Aids follow
+what you are doing (Everyday, Hunting, Activating: USER_GUIDE, “Elmer” Operating Aids, What you are doing), the
+Activation view's toolbar is the activator's (USER_GUIDE, The Activation view), and hunting moves to the Spots
+panel. Contest goes as a style; Start Contest… and Cabrillo stay. Portable's lighter network is Offline Mode or Slow
+Network Connection. This document is kept as the record of what the styles were and why
+(WINDOWING_ARCHITECTURE.md, section 5).
+
 ## Purpose
 
 Add an **Operating Style** control to the Map and Contact Explorer toolbar. The

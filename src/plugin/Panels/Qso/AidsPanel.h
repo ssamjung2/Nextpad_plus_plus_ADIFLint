@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // “Elmer” Operating Aids as a panel of its own, and the scripts' variables: the calls the shell makes (content reaches them through
-// adifhost::, Foundation/PluginHost.h). The aids follow the contact in New QSO, for the operating style chosen on the Map.
+// adifhost::, Foundation/PluginHost.h). The aids follow the contact in New QSO, for what you are doing (Everyday, Hunting or Activating).
 //
 // Hosting:   a panel of the console (Windowing/Panels.h, id aids); its own window a floating panel (HostKind::FloatingPanel: links
 //            to press, nothing to type), hidden while Nextpad++ is inactive.

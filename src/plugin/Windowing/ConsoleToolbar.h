@@ -1,15 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one window's toolbars, one for each view, the view switcher first in each. The Operating view's has the layout menu after it
-// (Layout Options' own menu, titled by the layout in force) and, at the trailing edge, a button for each panel the panel table gives
-// one (its toolbar flag), lit while that panel shows. The Activation view's has the operating styles after it (the Map's item,
-// console::stylesItem); the others have the switcher alone.
+// The one window's toolbars, one for each view, the view switcher first in each: the Operating view's, then the layout menu; the
+// Activation view's, the activator's: the mode toggle (New QSO's), Spot Myself, and Offline and Night. Both end with the panels'
+// buttons (the panel table's toolbar flag), lit while each shows. The World Map's and the Logbook's have the switcher alone.
 // Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of them is stored.
-// Identifiers:   views.toolbar.<view id>, the styles in the Activation view's console.toolbar.styles; the Operating view's
-//                console.toolbar, its items console.toolbar.layout and .panels, the panels' buttons console.toolbar.<panel id>, their
-//                items in the overflow menu console.toolbar.panels.<panel id> (none stored).
-// Notifications: follows ADIFPanelShownNotification (Windowing/Panels.h).
+// Identifiers:   views.toolbar.<view id> (the Operating view's console.toolbar), with console.toolbar.layout, .panels, .<panel id>,
+//                and .panels.<panel id> in the overflow menu; activation.toolbar.mode (.cw, .phone, .data), .spotmyself, .switches
+//                (.offline, .night).
+// Notifications: follows ADIFPanelShownNotification, ADIFCurrentQsoChangedNotification and the offline and nightMode settings.
 // See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
 #pragma once
 

@@ -1,19 +1,21 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' facts and choices: see AidsInternal.h. Its parts: each style's settings and the look's choices, your QSOs with
-// the call before and the log's uploads, and what the aids read of New QSO (the field Note writes in, the scripts' mode).
+// Operating Aids' facts and choices: see AidsInternal.h. Its parts: the activity, each activity's settings and the look's choices, your
+// QSOs with the call before and the log's uploads, and what the aids read of New QSO (the field Note writes in, the scripts' mode).
 #import "Panels/Qso/AidsInternal.h"
 
 #import <Cocoa/Cocoa.h>
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
+#import "Services/Opportunities.h"
+#import "Services/RunningContest.h"
+#import "Services/Station.h"
 #import "UI/Theme.h"
 #include "adif_aids.h"
 #include "adif_enrich.h"
 #include "adif_scripts.h"
-#include "adif_styles.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
 
@@ -31,6 +33,23 @@ namespace aidspanel {
 
 AidsState gAids;
 
+#pragma mark - The activity
+
+bool aidsContest() { return runningcontest::setup().preset != adif::ContestPreset::None; }
+
+// The harness's activity, in place of what is going on (+[ADIFAidsPanel useActivityForTests:]); none: what is going on.
+static std::optional<aids::Activity> gActivityForTests;
+void useActivityForTests(std::optional<aids::Activity> activity) { gActivityForTests = activity; }
+
+aids::Activity aidsActivity() {
+    if (gActivityForTests) return *gActivityForTests;
+    if (station::activation().active || aidsContest()) return aids::Activity::Activating;
+    const std::string call = gNewQso.qso ? qsoValue("CALL") : "";
+    if (call.empty()) return aids::Activity::Everyday;
+    if (!gNewQso.spotCall.empty() && adif::lookupCall(call) == gNewQso.spotCall) return aids::Activity::Hunting;
+    return opportunities::spotInfoFor(call, 1).empty() ? aids::Activity::Everyday : aids::Activity::Hunting;
+}
+
 #pragma mark - The settings
 
 // A setting's comma-separated words.
@@ -42,18 +61,11 @@ static std::vector<std::string> aidsList(const std::string &v) {
     return out;
 }
 
-std::optional<adif::styles::OperatingStyle> aidsStyle() {
-    return adif::styles::parse(settings::mapOperatingStyle.get());  // every style has its aids
-}
-// The families aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory: "aidsLevelSocial", "aidsTimingPortable", "aidsHistoryContest".
-std::string aidsStyleKey(adif::styles::OperatingStyle s) {
-    std::string id(adif::styles::id(s));
-    id[0] = (char)std::toupper((unsigned char)id[0]);
-    return id;
-}
-std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s) {
+// The families aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory, each activity's under its key (aids::activityKey):
+// "aidsLevelSocial", "aidsTimingPortable".
+std::set<std::string> aidsTopicsOff(aids::Activity a) {
     std::set<std::string> off;
-    std::string v = settings::aidsTopicsOff.text(aidsStyleKey(s));
+    std::string v = settings::aidsTopicsOff.text(aids::activityKey(a));
     if (v.empty()) {  // as at first: age and career off
         for (int i = 0; i < aids::kCategoryCount; ++i)
             if (!aids::onAtFirst((aids::Category)i)) off.insert(std::string(aids::categoryId((aids::Category)i)));
@@ -62,10 +74,10 @@ std::set<std::string> aidsTopicsOff(adif::styles::OperatingStyle s) {
     }
     return off;
 }
-void saveTopicsOff(adif::styles::OperatingStyle s, const std::set<std::string> &off) {
+void saveTopicsOff(aids::Activity a, const std::set<std::string> &off) {
     std::string v;
     for (const std::string &t : off) v += (v.empty() ? "" : ",") + t;
-    settings::aidsTopicsOff.setText(aidsStyleKey(s), v.empty() ? "-" : v);
+    settings::aidsTopicsOff.setText(aids::activityKey(a), v.empty() ? "-" : v);
 }
 std::set<std::string> aidsDismissed() {
     std::set<std::string> out;
@@ -83,15 +95,15 @@ const std::vector<const char *> kAidsSizes = {"small", "medium", "large"}, kAids
                                        kAidsFonts = {"system", "rounded", "monospaced", "serif"},
                                        kAidsColours = {"plain", "style", "accent", "green", "amber", "blue"};
 const std::vector<const char *> kAidsHistory = {"0", "1", "3", "10"};
-size_t aidsHistoryCount(adif::styles::OperatingStyle s) {
-    int otherwise = s == adif::styles::OperatingStyle::Social || s == adif::styles::OperatingStyle::Chasing ? 2 : 1;  // Portable and Contest brief
-    return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(settings::aidsHistory.text(aidsStyleKey(s)), kAidsHistory, otherwise)]);
+size_t aidsHistoryCount(aids::Activity a) {
+    int otherwise = a == aids::Activity::Activating ? 1 : 2;  // Activating brief
+    return (size_t)std::atoi(kAidsHistory[(size_t)aidsChoice(settings::aidsHistory.text(aids::activityKey(a)), kAidsHistory, otherwise)]);
 }
 
-NSColor *aidsTint(adif::styles::OperatingStyle s) {
+NSColor *aidsTint(aids::Activity a) {
     int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
     switch (colour) {
-        case 1: return theme::styleAccent((int)s);
+        case 1: return theme::activityAccent((int)a);
         case 2: return NSColor.controlAccentColor;
         case 3:
         case 4:
@@ -99,9 +111,9 @@ NSColor *aidsTint(adif::styles::OperatingStyle s) {
     }
     return nil;
 }
-theme::StatusDisplayColours aidsDisplayColours(adif::styles::OperatingStyle s) {
+theme::StatusDisplayColours aidsDisplayColours(aids::Activity a) {
     int colour = aidsChoice(settings::aidsColour.text(), kAidsColours, 0);
-    if (colour == 1 || colour == 2) return theme::statusDisplayLitIn(aidsTint(s));
+    if (colour == 1 || colour == 2) return theme::statusDisplayLitIn(aidsTint(a));
     return *theme::statusDisplayColours(colour >= 3 ? kAidsColours[(size_t)colour] : "white");
 }
 

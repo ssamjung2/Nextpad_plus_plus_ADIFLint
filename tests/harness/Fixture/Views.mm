@@ -253,7 +253,7 @@ NSView *mapControl(NSString *ident) {
             if ([f.identifier isEqualToString:ident]) return f;
         } else if (NSView *v = item.view ? viewWithIdentifier(item.view, ident) : nil) return v;
     }
-    return consoleControl(ident);  // the operating styles, the Map's, in the Activation view's toolbar
+    return nil;
 }
 
 NSMenuItem *moreItem(NSString *ident) {

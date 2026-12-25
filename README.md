@@ -128,10 +128,10 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   Its toolbar has the layout menu and a button for each panel. Its four layouts (Map Focus, Log Focus, Spots Focus, All-in-One) keep
   your changes until **Restore Default Layout**, and **Save Layout As…** keeps your own
   (Layout Options).
-- **“Elmer” Operating Aids**, for the contact in the QSO panel in each operating style, as much
-  as the panel's height has room for: the style's facts, what matters most first; **scripts**
-  for the mode (phone, CW, RTTY and PSK, FT8 and FT4) as the steps of the exchange, written out
-  with your station's facts, a click copying one and opening the next, and yours to edit; your
+- **“Elmer” Operating Aids**, for the contact in the QSO panel and what you are doing
+  (Everyday, Hunting or Activating), as much as the panel's height has room for: the
+  activity's facts, what matters most first; **scripts** for the mode (phone, CW, RTTY and
+  PSK, FT8 and FT4) as the steps of the exchange, written out with your station's facts, a click copying one and opening the next, and yours to edit; your
   QSOs with the call before; suggestions, from the familiar exchange to good operating practice
   (listening first, the DX Code of Conduct, contest and POTA practice), each saying where it
   comes from; and the IARU band plan for your Region, with the Q-codes in use on the air.
@@ -163,7 +163,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 **The Interactive Map** (called "the Map" in this README)
 - Two ways of working, each keeping its own layers, colours, list and Quick View:
   **History** (the log) and **On the Air** (the stations spotted now and which your log needs).
-  The World Map view and the Operating view keep a set-up each; the operating styles set the Operating view's.
+  The World Map view and the Operating view keep a set-up each.
   **Quick Views** show one layer or kind of spot at a time, and **Save View** keeps your own.
 - A **globe** you turn by dragging, or Equirectangular, Mercator or Equal Earth; zoom in
   for detail, or jump to a continent with **Region**; **Find** a call, grid, DXCC entity or
@@ -179,7 +179,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   placeholders), other programs' references, **lines to contacts** in their contacts'
   colours, and **distance rings**.
 - **Filters** by band, mode, date, confirmation (by any service or one), DXCC need, spot age,
-  source and program, **Only DX** (not your own country's stations; Chasing starts with it on), and **More
+  source and program, **Only DX** (not your own country's stations), and **More
   Filters** by place, distance, kind of record, the **stations spotted** and **who heard
   them**, or **who hears** a call (yours: PSKReporter's view); each a tag while it is on, and
   **Clear** says how many are on.
@@ -194,7 +194,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   worked or confirmed, with ring shapes that say it without colour; POTA activators by their
   park (light blue until you've hunted it, then green); the rings of the spot under the
   pointer turning. Each spot's information in the order you work it (what to tune, why, its
-  park, how fresh, where to point), **Next Opportunity** (⌥⌘G) through Chasing's ranked
+  park, how fresh, where to point), **Next Opportunity** (⌥⌘G) through Hunting's ranked
   opportunities, and a **watch list** of calls, references and entities that puts them first
   and counts them under a bell.
 - **Spots**: the stations spotted now, from Spothole, DX cluster nodes (telnet, logged in with

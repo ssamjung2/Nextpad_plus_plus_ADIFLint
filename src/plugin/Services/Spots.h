@@ -66,11 +66,6 @@ long long lastUpdate();
 /// Says what each did.
 std::string refreshNow();
 
-/// The operating style changed: the feeds start again as it says. The Portable style (like Slow Network Connection) uses the
-/// network lightly: Spothole and ClubsOTA every 5 minutes, and no connection kept open (the DX cluster, PSKReporter's live
-/// feed); PSKReporter's query asks every 5 minutes as always.
-void policyChanged();
-
 /// A DX cluster node in Settings → Spot Sources: any number, each connecting while it is on.
 struct ClusterNode {
     std::string id;        ///< "c1": its settings' keys (spotsCluster.c1.…), kept while it exists

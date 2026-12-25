@@ -63,7 +63,6 @@
 #include "adif_scripts.h"
 #include "adif_layout.h"
 #include "adif_chase.h"
-#include "adif_styles.h"
 #include "adif_settings.h"
 
 #include <algorithm>
@@ -692,6 +691,15 @@ static void testNewQso() {
         if (q.name == "RST_SENT") CHECK(q.value == "599", "default report for CW");
     }
     CHECK(newQsoTemplate("", lintModel("").model, "20261007", "013005").size() == 9, "empty log: the core fields");
+    {
+        const std::string modes = "<CALL:4>W1AW<MODE:3>SSB<SUBMODE:3>USB<EOR>\n<CALL:4>K1AB<MODE:4>MFSK<SUBMODE:3>FT4<EOR>\n"
+                                  "<CALL:4>N0CW<MODE:2>CW<EOR>\n<CALL:4>K9FM<MODE:2>fm<EOR>\n";
+        const DocModel mm = lintModel(modes).model;
+        CHECK(lastModeIn(modes, mm, 1) == std::make_pair(std::string("FM"), std::string()), "last phone mode: the latest, upper case");
+        CHECK(lastModeIn(modes, mm, 2) == std::make_pair(std::string("MFSK"), std::string("FT4")), "last data mode, with its submode");
+        CHECK(lastModeIn(modes, mm, 0).first == "CW" && lastModeIn("", lintModel("").model, 2).first.empty(),
+              "last CW; none in an empty log");
+    }
 
     CHECK(bandForFrequency("14.310") == "20m" && bandForFrequency("14.35") == "20m" && bandForFrequency("7.074") == "40m" &&
               bandForFrequency("146.52") == "2m" && bandForFrequency("15.0").empty() && bandForFrequency("abc").empty(),
@@ -6841,7 +6849,7 @@ static void testScripts() {
         adif::scripts::fill(s.text, {}, &unknown);
         for (const std::string &u : unknown) CHECK(names.count(u), "scripts: %s's {%s} is a variable", s.id.c_str(), u.c_str());
         CHECK(!s.words || s.modes == modeBit(ModeGroup::Phone), "scripts: %s is translated only if spoken", s.id.c_str());
-        CHECK(s.styles && s.modes && s.builtIn && !s.changed, "scripts: %s has styles and modes", s.id.c_str());
+        CHECK(s.activities && s.modes && s.builtIn && !s.changed, "scripts: %s has activities and modes", s.id.c_str());
     }
     std::vector<Script> all = load("");
     CHECK(all.size() == builtIns().size(), "scripts: with no file, the built-ins");
@@ -6850,19 +6858,29 @@ static void testScripts() {
         for (const Script *s : list) out.push_back(s->id);
         return out;
     };
-    std::vector<std::string> socialCw = ids_of(applicable(all, aids::kSocial, ModeGroup::Cw, false));
+    std::vector<std::string> socialCw = ids_of(applicable(all, aids::kEveryday, ModeGroup::Cw, false));
     CHECK(socialCw.size() >= 4 && socialCw[0] == "social.cw.answer" && socialCw[1] == "social.cw.report" &&
               std::find(socialCw.begin(), socialCw.end(), "social.cw.cq") == socialCw.end() &&
               std::find(socialCw.begin(), socialCw.end(), "social.cw.age") == socialCw.end(),
-          "scripts: Social on CW in a contact: answer, report... (not CQ, which comes before; not age, hidden at first)");
-    std::vector<std::string> potaPhone = ids_of(applicable(all, aids::kPortable, ModeGroup::Phone, true));
-    CHECK(potaPhone == std::vector<std::string>({"social.phone.qrl", "portable.phone.cq"}), "scripts: Portable on phone, before: ask, then CQ POTA");
-    CHECK(ids_of(applicable(all, aids::kPortable, ModeGroup::Cw, false)) ==
+          "scripts: Everyday on CW in a contact: answer, report... (not CQ, which comes before; not age, hidden at first)");
+    std::vector<std::string> potaPhone = ids_of(applicable(all, aids::kActivation, ModeGroup::Phone, true));
+    CHECK(potaPhone == std::vector<std::string>({"social.phone.qrl", "portable.phone.cq"}),
+          "scripts: an activation on phone, before: ask, then CQ POTA");
+    CHECK(ids_of(applicable(all, aids::kActivation, ModeGroup::Cw, false)) ==
               std::vector<std::string>({"portable.cw.exchange", "portable.cw.p2p", "portable.cw.thanks", "social.cw.station", "social.cw.weather"}),
-          "scripts: Portable in a contact: the report first, your station and weather after the thanks");
+          "scripts: an activation's contact: the report first, your station and weather after the thanks");
     CHECK(ids_of(applicable(all, aids::kContest, ModeGroup::Rtty, false)) ==
               std::vector<std::string>({"contest.rtty.exchange", "contest.rtty.tu"}),
           "scripts: an RTTY contest: the exchange, then TU");
+
+    {  // one of yours for a contest alone, as an earlier version kept it: Activating's, an activation's too
+        Script c;
+        c.id = "mine.9", c.title = "Contest only", c.activities = aids::kContest, c.modes = modeBit(ModeGroup::Cw), c.text = "TEST";
+        std::vector<Script> one = load(fileText({c}, "1.11", "20261224 120000"));
+        auto it = std::find_if(one.begin(), one.end(), [](const Script &x) { return x.id == "mine.9"; });
+        CHECK(it != one.end() && it->activities == (aids::kContest | aids::kActivation),
+              "scripts: one of yours for a contest alone reads as Activating's, an activation's too");
+    }
 
     // Changed, hidden, removed and yours: kept, and only those in the file.
     all[1].text = "QRL? QRL? DE {MYCALL}";  // a built-in changed
@@ -6874,7 +6892,7 @@ static void testScripts() {
     Script mine;
     mine.id = newId(all);
     mine.title = "Rig and key";
-    mine.styles = aids::kSocial;
+    mine.activities = aids::kEveryday;
     mine.modes = modeBit(ModeGroup::Cw);
     mine.text = "RIG {MYRIG} KEY BUG";
     mine.shown = false;
@@ -6901,9 +6919,14 @@ static void testScripts() {
 
 static void testOperatingAids() {
     using namespace adif::aids;
-    using adif::styles::OperatingStyle;
+    CHECK(activityBit(Activity::Everyday, true) == kEveryday && activityBit(Activity::Hunting, true) == kHunting &&
+              activityBit(Activity::Activating, false) == kActivation && activityBit(Activity::Activating, true) == kContest,
+          "aids: each activity's bit, Activating's a contest's while one runs");
+    CHECK(std::string(activityKey(Activity::Everyday)) == "Social" && std::string(activityKey(Activity::Hunting)) == "Chasing" &&
+              std::string(activityKey(Activity::Activating)) == "Portable" && activityId(Activity::Activating) == "activating",
+          "aids: each activity's settings under an earlier name (aidsLevelSocial...), and its id");
     Context c;
-    c.style = OperatingStyle::Social;
+    c.activity = Activity::Everyday, c.contest = false;
     std::vector<Suggestion> before = suggest(c);
     CHECK(before.size() == 1 && std::string(before[0].prompt->id) == "listen-first" && before[0].why.find("12.5.2") != std::string::npos,
           "aids: without a call, only what comes before a contact: listen first, saying where it comes from (%zu)", before.size());
@@ -6955,30 +6978,30 @@ static void testOperatingAids() {
     CHECK(suggest(c).empty(), "aids: Off shows none");
     c.level = Level::More;
     CHECK(suggest(c).size() == 3, "aids: More shows three");
-    c.style = OperatingStyle::Portable;
+    c.activity = Activity::Activating, c.contest = false;
     c.name = c.qth = c.report = false;
     s = suggest(c);
     CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "portable-quick", "aids: Portable's are brief: its quick exchange first (%zu)", s.size());
-    c.style = OperatingStyle::Chasing;
+    c.activity = Activity::Hunting, c.contest = false;
     s = suggest(c);
     CHECK(s.size() == 3 && std::string(s[0].prompt->id) == "phonetics" && std::string(s[1].prompt->id) == "dx-listen" &&
               s[1].why == "The DX Code of Conduct, points 1 to 3",
           "aids: Chasing's are good practice: phonetics (no mode known), then the DX Code of Conduct, with its source (%zu)", s.size());
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Cw);
     CHECK(std::string(suggest(c)[0].prompt->id) == "dx-listen", "aids: phonetics only on phone");
-    {  // the number the menu says, in every style
+    {  // the number the menu says, in every activity, and Activating while a contest runs
         std::string counts;
-        for (OperatingStyle style : {OperatingStyle::Social, OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {
-            c.style = style;
+        for (int a = 0; a < 4; ++a) {
+            c.activity = a == 3 ? Activity::Activating : (Activity)a, c.contest = a == 3;
             for (Level l : {Level::Off, Level::Minimal, Level::Standard, Level::More}) {
                 c.level = l;
                 counts += std::to_string(suggest(c).size());
             }
         }
-        CHECK(counts == "0123012301230123" && shown(Level::Standard) == 2, "aids: Off, 1, 2 and 3 show none, one, two and three in each style (%s)",
-              counts.c_str());
+        CHECK(counts == "0123012301230123" && shown(Level::Standard) == 2,
+              "aids: Off, 1, 2 and 3 show none, one, two and three in each activity (%s)", counts.c_str());
     }
-    c.style = OperatingStyle::Contest;
+    c.activity = Activity::Activating, c.contest = true;
     c.modes = adif::scripts::modeBit(adif::scripts::ModeGroup::Rtty);
     c.level = Level::Off;
     CHECK(suggest(c).empty(), "aids: Contest's off too");
@@ -7003,34 +7026,33 @@ static void testOperatingAids() {
               !mentioned(Category::Interests, "") && mentioned(Category::Start, "first licensed in 1975"),
           "aids: words matched at their start (net, not internet)");
 
-    PortableState p;
+    ActivatingState p;
     p.activation = {{"US-1234 today: 7 of 10", 7, 10}};
     p.callEntered = true;
     p.missing = {"MODE"};
     p.saved = false;
     p.services = {"QRZ.com", "LoTW"};
     p.waiting = 3;
-    std::vector<Cue> cues = portableCues(p);
+    std::vector<Cue> cues = activatingCues(p);
     CHECK(cues.size() == 5 && cues[0].kind == Cue::Activation && cues[0].count == 7 && cues[0].needed == 10 &&
               cues[1].text == "Before logging: MODE" && cues[2].kind == Cue::Duplicate &&
               cues[2].severity == 0 && cues[3].kind == Cue::Saved && cues[3].severity == 1 &&
               cues[4].text == "Waiting to sync: 3 QSOs not yet uploaded to QRZ.com, LoTW",
           "aids: Portable's cues: progress, what is missing, the duplicate check, not saved, waiting to sync (%zu)", cues.size());
     p.missing.clear(), p.duplicate = true, p.saved = true, p.offline = true, p.spots = true;
-    cues = portableCues(p);
+    cues = activatingCues(p);
     CHECK(cues[1].text == "Ready to log" && cues[2].severity == 2 && cues[3].text == "Saved locally" &&
               cues[4].text == "Offline: 3 QSOs wait to upload to QRZ.com, LoTW; you can keep operating" && cues[5].kind == Cue::Offline &&
               cues[6].kind == Cue::Spots,
           "aids: ready, a duplicate warned, saved, offline and waiting, Portable's lighter spots");
     p.waiting = 0, p.offline = false, p.spots = false, p.callEntered = false, p.activation.clear();
-    cues = portableCues(p);
+    cues = activatingCues(p);
     CHECK(cues.size() == 2 && cues[1].text == "Synced: every QSO is uploaded to QRZ.com, LoTW", "aids: synced");
 }
 
-// The Operating Aids panel's blocks: which show, in what order, at what size, for each style, height and moment.
+// The Operating Aids panel's blocks: which show, in what order, at what size, for each activity, height and moment.
 static void testAidsBlocks() {
     using namespace adif::aids;
-    using adif::styles::OperatingStyle;
     CHECK(heightOf(119.9) == Height::Short && heightOf(120) == Height::Middle && heightOf(320) == Height::Middle && heightOf(320.1) == Height::Tall,
           "under 120 points, 120 to 320, over 320");
     auto said = [](const Plan &p) {  // "send:brief:2 reference:brief:0 (waiting 2)"
@@ -7041,12 +7063,12 @@ static void testAidsBlocks() {
     };
     Known k;
     k.facts = 3, k.steps = 5, k.history = 3, k.earlier = 7, k.suggestions = 2;
-    auto at = [&](OperatingStyle style, Height h, bool contact) {
-        k.style = style, k.height = h, k.contact = contact;
+    auto at = [&](Activity activity, Height h, bool contact) {
+        k.activity = activity, k.height = h, k.contact = contact;
         return said(plan(k));
     };
-    for (OperatingStyle s : {OperatingStyle::Chasing, OperatingStyle::Contest, OperatingStyle::Portable}) {  // Now leads
-        const char *name = styles::title(s);
+    for (Activity s : {Activity::Hunting, Activity::Activating}) {  // Now leads
+        const char *name = activityTitle(s);
         CHECK(at(s, Height::Short, true) == "now:line:1 send:line:1 waiting 2", "%s under 120: %s", name, said(plan(k)).c_str());
         CHECK(at(s, Height::Middle, true) == "now:brief:3 send:brief:2 before:line:0 waiting 2", "%s, 120 to 320: %s", name, said(plan(k)).c_str());
         CHECK(at(s, Height::Tall, true) == "now:full:3 send:full:5 before:full:3 might:full:2 waiting 0", "%s over 320: %s", name,
@@ -7057,13 +7079,14 @@ static void testAidsBlocks() {
         CHECK(at(s, Height::Tall, false) == "now:full:3 send:full:5 might:full:2 reference:full:0 waiting 0", "%s over 320, no contact: %s", name,
               said(plan(k)).c_str());
     }
-    k.facts = 0;  // Social has none: Before leads, under 120 too
-    CHECK(at(OperatingStyle::Social, Height::Short, true) == "before:line:0 send:line:1 waiting 2", "Social under 120: %s", said(plan(k)).c_str());
-    CHECK(at(OperatingStyle::Social, Height::Middle, true) == "before:line:0 send:brief:2 waiting 2", "Social, 120 to 320: %s",
+    k.facts = 0;  // Everyday has none: Before leads, under 120 too
+    CHECK(at(Activity::Everyday, Height::Short, true) == "before:line:0 send:line:1 waiting 2", "Everyday under 120: %s",
           said(plan(k)).c_str());
-    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "before:full:3 send:full:5 might:full:2 waiting 0", "Social over 320: %s",
+    CHECK(at(Activity::Everyday, Height::Middle, true) == "before:line:0 send:brief:2 waiting 2", "Everyday, 120 to 320: %s",
           said(plan(k)).c_str());
-    CHECK(at(OperatingStyle::Social, Height::Middle, false) == "send:brief:2 reference:brief:0 waiting 2", "Social, no contact: %s",
+    CHECK(at(Activity::Everyday, Height::Tall, true) == "before:full:3 send:full:5 might:full:2 waiting 0", "Everyday over 320: %s",
+          said(plan(k)).c_str());
+    CHECK(at(Activity::Everyday, Height::Middle, false) == "send:brief:2 reference:brief:0 waiting 2", "Everyday, no contact: %s",
           said(plan(k)).c_str());
     k.reference = true;  // asked for: with a contact in hand, over 320 alone
     CHECK(plan(k).has(Block::Reference) && (k.height = Height::Tall, k.contact = true, plan(k).has(Block::Reference)) &&
@@ -7073,26 +7096,27 @@ static void testAidsBlocks() {
     k.reference = false;
     // Previous QSOs as the menu says: none, the last one, ten; fewer than it allows.
     k.history = 0;
-    CHECK(at(OperatingStyle::Social, Height::Tall, true) == "send:full:5 might:full:2 waiting 0", "Previous QSOs, none: %s", said(plan(k)).c_str());
+    CHECK(at(Activity::Everyday, Height::Tall, true) == "send:full:5 might:full:2 waiting 0", "Previous QSOs, none: %s",
+          said(plan(k)).c_str());
     k.history = 1;
-    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:1 ") == 0, "Previous QSOs, the last: %s", said(plan(k)).c_str());
+    CHECK(at(Activity::Everyday, Height::Tall, true).find("before:full:1 ") == 0, "Previous QSOs, the last: %s", said(plan(k)).c_str());
     k.history = 10;
-    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:7 ") == 0, "Previous QSOs, ten, and there are seven: %s",
+    CHECK(at(Activity::Everyday, Height::Tall, true).find("before:full:7 ") == 0, "Previous QSOs, ten, and there are seven: %s",
           said(plan(k)).c_str());
     k.history = 3, k.earlier = 0;
-    CHECK(at(OperatingStyle::Social, Height::Tall, true).find("before:full:0 ") == 0, "a first QSO: Before says so, with none under it");
+    CHECK(at(Activity::Everyday, Height::Tall, true).find("before:full:0 ") == 0, "a first QSO: Before says so, with none under it");
     // Nothing to send: no block, unless there is a reason to say; nothing to suggest: no block, unless all are dismissed.
     k.steps = 0, k.suggestions = 0;
-    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "before:full:0 waiting 0", "no facts, scripts or suggestions: %s",
+    CHECK(at(Activity::Activating, Height::Tall, true) == "before:full:0 waiting 0", "no facts, scripts or suggestions: %s",
           said(plan(k)).c_str());
     k.noScripts = k.allDismissed = true;
-    CHECK(at(OperatingStyle::Contest, Height::Tall, true) == "send:full:0 before:full:0 might:full:0 waiting 0", "why there are none: %s",
+    CHECK(at(Activity::Activating, Height::Tall, true) == "send:full:0 before:full:0 might:full:0 waiting 0", "why there are none: %s",
           said(plan(k)).c_str());
-    CHECK(at(OperatingStyle::Contest, Height::Short, true) == "send:line:0 waiting 0", "and under 120: %s", said(plan(k)).c_str());
+    CHECK(at(Activity::Activating, Height::Short, true) == "send:line:0 waiting 0", "and under 120: %s", said(plan(k)).c_str());
     // Now's order: what is wrong leads; in Chasing what to note comes next (the form isn't where the spot says).
     const std::vector<int> severities = {0, 1, 2, 0};
-    CHECK((factOrder(OperatingStyle::Portable, severities) == std::vector<size_t>{2, 0, 1, 3}) &&
-              (factOrder(OperatingStyle::Chasing, severities) == std::vector<size_t>{2, 1, 0, 3}),
+    CHECK((factOrder(Activity::Activating, severities) == std::vector<size_t>{2, 0, 1, 3}) &&
+              (factOrder(Activity::Hunting, severities) == std::vector<size_t>{2, 1, 0, 3}),
           "the facts' order");
 }
 
@@ -7203,14 +7227,13 @@ static void testReference() {
 // dismissed left out.
 static void testSuggesterTurns() {
     using namespace adif::aids;
-    using adif::styles::OperatingStyle;
     auto said = [](const std::vector<Suggestion> &shown) {
         std::string ids;
         for (const Suggestion &s : shown) ids += (ids.empty() ? "" : " ") + std::string(s.prompt->id);
         return ids;
     };
     Context c;
-    c.style = OperatingStyle::Chasing;
+    c.activity = Activity::Hunting, c.contest = false;
     c.level = Level::Standard;
     auto at = [&](Suggester &s, const char *call, Moment m, Timing t = Timing::Pauses, bool seen = true) {
         c.call = call;
@@ -7263,7 +7286,7 @@ static void testSuggesterTurns() {
     }
     {  // a topic this contact covers is passed over, and keeps its turn for the next
         Suggester s;
-        c.style = OperatingStyle::Social;
+        c.activity = Activity::Everyday, c.contest = false;
         c.name = c.qth = c.report = true;
         std::string named = at(s, "W1AW", Moment::Settled);
         c.name = c.qth = false;
@@ -7307,11 +7330,11 @@ static void testSuggesterTurns() {
               seen.c_str(), unseen.c_str(), next.c_str(), before.c_str(), first.c_str());
     }
     {  // every one dismissed: said so; not before that, nor where there is none to dismiss, nor when they are off
-        c.style = OperatingStyle::Chasing;
+        c.activity = Activity::Hunting, c.contest = false;
         c.call = "W1AW";
         std::string notYet;
         for (const Prompt &p : library())
-            if (p.styles & kChasing) {
+            if (p.activities & kHunting) {
                 notYet += allDismissed(c) ? "x" : ".";
                 c.dismissed.insert(p.id);
             }
@@ -7320,7 +7343,7 @@ static void testSuggesterTurns() {
         bool off = allDismissed(c);
         c.level = Level::Standard, c.call.clear();
         bool before = allDismissed(c);  // Chasing suggests nothing before a contact
-        c.call = "W1AW", c.style = OperatingStyle::Contest;
+        c.call = "W1AW", c.activity = Activity::Activating, c.contest = true;
         CHECK(notYet == "......." && all && !off && !before && !allDismissed(c) && !suggest(c).empty(),
               "aids: all of Chasing's dismissed, and said so only then (%s)", notYet.c_str());
     }
@@ -7337,98 +7360,6 @@ static void testSuggesterTurns() {
         CHECK(left && none && !allDismissed(n) && suggest(n).empty(),
               "aids: the topics left dismissed, the others covered: said so (%d%d)", left, none);
     }
-}
-
-// Operating Styles: each style's defaults, its saved state, and the report of a change.
-static void testOperatingStyles() {
-    using namespace adif::styles;
-    std::map<std::string, std::string> ini;
-    Getter get = [&](const std::string &k) {
-        auto it = ini.find(k);
-        return it == ini.end() ? std::string() : it->second;
-    };
-    Setter set = [&](const std::string &k, const std::string &v) { ini[k] = v; };
-    auto apply = [&](const Settings &values) {
-        for (const auto &[k, v] : values) ini[k] = v;
-    };
-
-    for (int i = 0; i < kStyleCount; ++i) {
-        OperatingStyle s = (OperatingStyle)i;
-        CHECK(parse(id(s)) == s, "style %s parses back", std::string(id(s)).c_str());
-        // Safe: a style sets only the Map's own settings, never Offline Mode, accounts, a contest or the log.
-        for (const auto &[k, v] : defaults(s))
-            CHECK(k.rfind("map", 0) == 0 && k != "mapWorkflowSaved", "%s's default %s is a Map setting", title(s), k.c_str());
-        CHECK(defaults(s).count("mapWorkflow"), "%s chooses a workflow", title(s));
-    }
-    CHECK(!parse("") && !parse("Social") && !parse("dx"), "no style: empty or unknown");
-    CHECK(defaults(OperatingStyle::Portable).at("mapShowSpots") == "0" && defaults(OperatingStyle::Portable).at("mapSolar") == "0" &&
-              defaults(OperatingStyle::Portable).at("mapAurora") == "0",
-          "Portable starts no feed");
-    CHECK(defaults(OperatingStyle::Chasing).at("mapWorkflow") == "1" && defaults(OperatingStyle::Chasing).at("mapQuickView") == "1" &&
-              defaults(OperatingStyle::Chasing).at("mapSpotsProgram") == "-" &&
-              defaults(OperatingStyle::Chasing).at("mapSpotsDxOnly") == "1",
-          "Chasing: On the Air, Needed on its band, plain DX spots, only DX");
-    CHECK(defaults(OperatingStyle::Contest).at("mapBeacons") == "0", "Contest: nothing on the map moves by itself (the beacons off)");
-
-    std::vector<std::string> owned = ownedKeys();
-    CHECK(std::is_sorted(owned.begin(), owned.end()) && std::count(owned.begin(), owned.end(), "mapQuickView") == 1 &&
-              std::count(owned.begin(), owned.end(), "mapContacts") && std::count(owned.begin(), owned.end(), "mapRings"),
-          "owned: the workflow's keys and every style's, once each");
-    CHECK(savedKey(OperatingStyle::Contest, "mapPalette") == "mapStyleContestmapPalette", "saved as the workflows keep theirs");
-
-    // The first time: the defaults; what they don't name stays.
-    ini = {{"mapWorkflow", "1"}, {"mapPalette", "1"}, {"mapContacts", "1"}, {"mapCountryLabels", "1"}};
-    Settings before = snapshot(owned, get);
-    CHECK(!hasSaved(OperatingStyle::Social, get) && target(OperatingStyle::Social, owned, get) == defaults(OperatingStyle::Social),
-          "a style not chosen before: its defaults");
-    apply(target(OperatingStyle::Social, owned, get));
-    Transition t = diff(std::nullopt, OperatingStyle::Social, before, snapshot(owned, get));
-    std::string changed;
-    for (const Change &c : t.changes) changed += c.key + ":" + c.before + ">" + c.after + " ";
-    CHECK(changed == "mapPalette:1>0 mapQuickView:>10 mapShowSpots:>0 mapWorkflow:1>0 ", "the report: each key changed, before and after: %s",
-          changed.c_str());
-    CHECK(ini["mapContacts"] == "1" && ini["mapCountryLabels"] == "1", "keys the style doesn't name are left alone");
-    CHECK(!customized(OperatingStyle::Social, get), "as recommended: not customized");
-
-    // Changed, left, and back: as it was left.
-    ini["mapPalette"] = "3";
-    CHECK(customized(OperatingStyle::Social, get), "a default changed: customized");
-    save(OperatingStyle::Social, owned, get, set);
-    apply(target(OperatingStyle::Portable, owned, get));
-    CHECK(ini["mapPalette"] == "2" && ini["mapTextSize"] == "1", "Portable's own");
-    save(OperatingStyle::Portable, owned, get, set);
-    before = snapshot(owned, get);
-    apply(target(OperatingStyle::Social, owned, get));
-    CHECK(hasSaved(OperatingStyle::Social, get) && ini["mapPalette"] == "3" && ini["mapTextSize"] == "" && ini["mapRings"] == "",
-          "back to Social: as it was left, Portable's text size and rings gone");
-
-    // Restore previous layout: exactly what was there.
-    t = diff(OperatingStyle::Portable, OperatingStyle::Social, before, snapshot(owned, get));
-    Transition back = reversed(t);
-    CHECK(back.from == OperatingStyle::Social && back.to == OperatingStyle::Portable && back.changes.size() == t.changes.size(), "reversed");
-    for (const Change &c : back.changes) ini[c.key] = c.after;
-    CHECK(snapshot(owned, get) == before, "restored exactly");
-
-    // Reset: the saved state forgotten, the defaults again.
-    forget(OperatingStyle::Social, owned, set);
-    CHECK(!hasSaved(OperatingStyle::Social, get) && target(OperatingStyle::Social, owned, get) == defaults(OperatingStyle::Social), "reset");
-    CHECK(diff(std::nullopt, std::nullopt, before, before).changes.empty(), "nothing changed: an empty report");
-
-    // Save: the settings now become the style's own defaults: its starting point, what Reset gives back, and what "changed" is measured from.
-    apply(defaults(OperatingStyle::Social));
-    ini["mapPalette"] = "1";
-    CHECK(customized(OperatingStyle::Social, get, owned), "changed from the recommended");
-    saveMine(OperatingStyle::Social, owned, get, set);
-    CHECK(hasMine(OperatingStyle::Social, get) && !customized(OperatingStyle::Social, get, owned) &&
-              startingPoint(OperatingStyle::Social, owned, get)["mapPalette"] == "1",
-          "saved: not changed now; its starting point has the palette");
-    ini["mapPalette"] = "0";  // the recommended value, but not the style's own any more
-    CHECK(customized(OperatingStyle::Social, get, owned), "changed from your own defaults, even back to the recommended");
-    forget(OperatingStyle::Social, owned, set);
-    CHECK(target(OperatingStyle::Social, owned, get)["mapPalette"] == "1", "Reset gives your own defaults back");
-    forgetMine(OperatingStyle::Social, owned, set);
-    CHECK(!hasMine(OperatingStyle::Social, get) && target(OperatingStyle::Social, owned, get) == defaults(OperatingStyle::Social),
-          "the recommended again once your own are forgotten");
 }
 
 // MARK: - A newer ADIF version
@@ -7589,22 +7520,10 @@ static void testSettings() {
     bool once = true;
     for (const st::Spec *s : st::all()) once &= keys.insert({s->key, s->suffix}).second;
     CHECK(once && st::all().size() > 250 && st::writtenFirst().size() == 9, "settings: %zu declarations, each key once", st::all().size());
-    // What a style's defaults set is kept by a style.
-    bool styled = true;
-    const styles::OperatingStyle kStyles[] = {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
-                                              styles::OperatingStyle::Portable};
-    for (styles::OperatingStyle s : kStyles)
-        for (const auto &kv : styles::defaults(s)) {
-            const st::Spec *d = st::declarationOf(kv.first);
-            styled &= d && (d->groups & st::kKeptByStyle);
-        }
-    for (const st::Spec *s : st::all())
-        if (s->groups & st::kKeptByStyle) {
-            bool named = false;
-            for (styles::OperatingStyle o : kStyles) named |= styles::defaults(o).count(s->key) != 0;
-            styled &= named;
-        }
-    CHECK(styled, "settings: the keys the styles' defaults set, and only those, are kept by a style");
+    // What a set-up keeps that no workflow does, and only that.
+    bool setUp = true;
+    for (const st::Spec *s : st::all()) setUp &= !((s->groups & st::kKeptBySetup) && (s->groups & st::kKeptByWorkflow));
+    CHECK(setUp, "settings: a key kept by a workflow isn't marked as kept by a set-up too (a set-up keeps every workflow's)");
     st::forgetAll();
     st::setSaver(nullptr);
 }
@@ -7655,13 +7574,14 @@ static void testSettingsFollow() {
         st::Batch outer;
         st::mapPalette.set(3);
         {
-            st::Batch inner(st::kKeptByStyle);
+            st::Batch inner(st::kKeptBySetup);
             st::mapGrid.set(false);
             st::mapPalette.set(1);
         }
         CHECK(told.posts.empty(), "settings: nothing told while a Batch lives");
     }
-    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>({"mapPalette", "mapGrid"}) && told.madeBy[0] == st::kKeptByStyle,
+    CHECK(told.posts.size() == 1 && told.posts[0] == std::vector<std::string>({"mapPalette", "mapGrid"}) &&
+              told.madeBy[0] == st::kKeptBySetup,
           "settings: a Batch's changes told once, in the order made, with what made them (%zu)", told.posts.size());
     told = {};
     { st::Batch none; }
@@ -7749,8 +7669,8 @@ static void testSettingsFollow() {
     for (const auto &[key, value] : st::kept()) left.push_back(key);
     CHECK(left == std::vector<std::string>({"mapPalette", "spotsCluster.c1.host", "spotsClustersMoved"}),
           "settings: the single node's and the accounts' moved keys removed by their owners, the rest left:%s", joined(left).c_str());
-    // The keys a workflow keeps (Workflows.mm's workflowKeys), a style's (adif_styles' ownedKeys: those and the styles' defaults) and
-    // what a Quick View keeps besides its workflow's, each pinned.
+    // The keys a workflow keeps (Workflows.mm's workflowKeys), a set-up's (settings::setupKeys: those, and the keys the operating styles
+    // of earlier versions set) and what a Quick View keeps besides its workflow's, each pinned.
     const std::vector<std::string> kWorkflowWas = {
         "mapContacts",      "mapPaths",        "mapMine",         "mapColorBy",    "mapListKind",     "mapQuickView",     "mapGreyLine",
         "mapDayNight",      "mapSpotsProgram", "mapSpotsDxOnly",  "mapSquares",    "mapGrid",         "mapLabels",        "mapDxcc",
@@ -7761,32 +7681,22 @@ static void testSettingsFollow() {
     std::vector<std::string> workflow = keysOf(st::inGroup(st::kKeptByWorkflow));
     CHECK(sorted(workflow) == sorted(kWorkflowWas), "settings: the declarations a workflow keeps are base40's workflowKeys (%zu)", workflow.size());
     std::set<std::string> ownedWas(kWorkflowWas.begin(), kWorkflowWas.end());
-    for (styles::OperatingStyle s : {styles::OperatingStyle::Social, styles::OperatingStyle::Chasing, styles::OperatingStyle::Contest,
-                                     styles::OperatingStyle::Portable})
-        for (const auto &kv : styles::defaults(s)) ownedWas.insert(kv.first);
-    CHECK(styles::ownedKeys() == std::vector<std::string>(ownedWas.begin(), ownedWas.end()),
-          "settings: a style's keys (styleKeys) are base40's, in key order (%zu)", styles::ownedKeys().size());
+    // and the styles' defaults named, as earlier versions had them.
+    for (const char *k : {"mapWorkflow", "mapPalette", "mapSolar", "mapAurora", "mapBeacons", "mapTextSize", "mapRings"})
+        ownedWas.insert(k);
+    CHECK(st::setupKeys() == std::vector<std::string>(ownedWas.begin(), ownedWas.end()),
+          "settings: a set-up's keys are base40's styleKeys, in key order (%zu)", st::setupKeys().size());
     const std::vector<std::string> kViewWas = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
                                                "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords",
                                                "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
     CHECK(keysOf(st::inGroup(st::kKeptByView)) == kViewWas,
           "settings: what a Quick View keeps besides its workflow's is base40's kViewFilters, in order");
-    // The styles' defaults and the workflows' first values, pinned.
+    // The workflows' first values, pinned.
     auto preset = [](const st::Preset *p, size_t n) {
         std::string s;
         for (size_t i = 0; i < n; ++i) s += std::string(p[i].setting->key) + "=" + p[i].value + ";";
         return s;
     };
-    CHECK(preset(st::kSocialDefaults, std::size(st::kSocialDefaults)) == "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapPalette=0;" &&
-              preset(st::kChasingDefaults, std::size(st::kChasingDefaults)) ==
-                  "mapWorkflow=1;mapQuickView=1;mapShowPota=0;mapSpotsProgram=-;mapSpotsDxOnly=1;mapGreyLine=1;mapPalette=0;" &&
-              preset(st::kContestDefaults, std::size(st::kContestDefaults)) ==
-                  "mapWorkflow=1;mapQuickView=0;mapShowSpots=1;mapSpotLabels=1;mapShowCq=1;mapCqZones=1;mapDxcc=0;mapBeacons=0;mapPalette=2;" &&
-              preset(st::kPortableDefaults, std::size(st::kPortableDefaults)) ==
-                  "mapWorkflow=0;mapQuickView=10;mapShowSpots=0;mapGreyLine=0;mapDayNight=0;mapSolar=0;mapAurora=0;mapGrid=0;mapPalette=2;"
-                  "mapTextSize=1;mapRings=1;",
-          "settings: the styles' defaults are base40's, in order, Chasing's On the Air with what DX Chase set (plain DX, only DX, no "
-          "parks)");
     CHECK(preset(st::kOnAirFirst, std::size(st::kOnAirFirst)) ==
               "mapShowSpots=1;mapSpotLines=0;mapSpotLabels=1;mapSquares=0;mapGrid=0;mapLabels=0;mapDxcc=1;mapCountries=0;mapShowPota=1;mapPota=0;"
               "mapShowStates=0;mapUsStates=0;mapShowCounties=0;mapCounties=0;mapShowCq=0;mapCqZones=0;mapShowItu=0;mapItuZones=0;mapShowIota=0;"
@@ -7849,14 +7759,14 @@ static std::string settingsTable() {
         std::string key = std::string("`") + s->key + (*s->varies ? std::string("…") + s->suffix : std::string()) + "`";
         if (*s->varies) key += std::string(" (") + s->varies + ")";
         std::string def = settingsDefault(*s), range = settingsRange(*s);
-        // Its groups: what else keeps it (a workflow, a style, a Quick View) and the Reset that puts it back, each a list.
+        // Its groups: what else keeps it (a workflow, a set-up, a Quick View) and the Reset that puts it back, each a list.
         auto names = [&](std::initializer_list<std::pair<unsigned, const char *>> groups) {
             std::string out;
             for (const auto &[bit, name] : groups)
                 if (s->groups & bit) out += (out.empty() ? "" : ", ") + std::string(name);
             return out;
         };
-        std::string keeps = names({{st::kKeptByWorkflow, "workflow"}, {st::kKeptByStyle, "style"}, {st::kKeptByView, "Quick View"}});
+        std::string keeps = names({{st::kKeptByWorkflow, "workflow"}, {st::kKeptBySetup, "set-up"}, {st::kKeptByView, "Quick View"}});
         std::string resets = names({{st::kResetByMapDisplay, st::resetName(st::kResetByMapDisplay)},
                                     {st::kResetByMapClear, st::resetName(st::kResetByMapClear)},
                                     {st::kResetByMoreFilters, st::resetName(st::kResetByMoreFilters)},
@@ -7998,8 +7908,8 @@ static void testSettingsPinned() {
         {"mapSetup", "", "", ""},
         {"mapSetup", "Saved", "off", ""},
         {"mapSetupInForce", "", "0", "0...1"},
-        {"mapSetupStyle", "", "", ""},
-        {"mapOperatingStyle", "", "", "|social|chasing|contest|portable"},
+        {"mapSetupStyle", "", "", "the operating style the Operating set-up was set up for"},
+        {"mapOperatingStyle", "", "", "the operating style chosen"},
         {"mapStyle", "", "", ""},
         {"mapColorBy", "", "0", "0...4"},
         {"mapListKind", "", "0", "0...6"},
@@ -8343,7 +8253,6 @@ int main(int argc, char **argv) {
     testProjections();
     testViewport();
     testPalettes();
-    testOperatingStyles();
     testOperatingAids();
     testSuggesterTurns();
     testAidsBlocks();

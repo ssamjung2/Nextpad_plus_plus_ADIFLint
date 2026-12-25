@@ -1,16 +1,15 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' checks: the aids for New QSO's contact in their own panel, on a log of its own, in Social, Contest, Portable and
-// Chasing: your QSOs before and their notes, suggestions (Skip, Note, Dismiss), the scripts filled from New QSO with Copy and Dismiss,
+// Operating Aids' checks: the aids for New QSO's contact in their own panel, on a log of its own, in Everyday, Activating and
+// Hunting: your QSOs before and their notes, suggestions (Skip, Note, Dismiss), the scripts filled from New QSO with Copy and Dismiss,
 // Station Facts, the menu's options, Prompt Style's layouts (List, Cards, Status Display), text sizes, fonts and colours, VoiceOver.
-// The panel is high enough for every block: how much it shows at each height is OperatingAidsPanel.mm's.
+// The panel is high enough for every block: how much it shows at each height is OperatingAidsPanel.mm's. Each activity is chosen
+// for the aids (activity()); what chooses it as you operate is OperatingAidsPanel.mm's activities().
 //
-// Needs:    every part before it of the Interactive Map, Map Display, the Operating view and Clocks: the Map's spots and operating
-//           styles, which the aids follow; New QSO as the console leaves it; through them, Activations' station profiles (the
-//           scripts' facts).
-// Never:    the general pasteboard (Copy goes to the run's own, gClipboard); the network (Portable's spots ask an empty folder of the
-//           run's own in place of the fixtures).
+// Needs:    every part before it of the Interactive Map, Map Display, the Operating view and Clocks: the Map's spots, which Hunting
+//           steps through; New QSO as the console leaves it; through them, Activations' station profiles (the scripts' facts).
+// Never:    the general pasteboard (Copy goes to the run's own, gClipboard).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -21,9 +20,14 @@ using namespace interactivemap;
 
 #pragma mark - Operating Aids
 
+void activity(NSString *ident) {
+    ((void (*)(id, SEL, NSString *))objc_msgSend)(NSClassFromString(@"ADIFAidsPanel"), NSSelectorFromString(@"useActivityForTests:"),
+                                                  ident);
+    pump(0.3);
+}
+
 // The aids' log: NOTES among its fields; K1ABC worked before, with notes, and uploaded to QRZ.com; W9XY not uploaded.
 void aids() {
-    if (!styleBar) return;
     std::string wasDoc = H.doc, wasPath = H.path;
     H.doc = "aids\n<ADIF_VER:5>3.1.7\n<EOH>\n"
             "<CALL:5>K1ABC <QSO_DATE:8>20261001 <TIME_ON:4>1200 <BAND:3>40m <MODE:3>SSB <NAME:3>Bob <QTH:6>Boston <RST_SENT:2>59 "
@@ -116,25 +120,24 @@ void aids() {
         pump(0.2);
         return menu != nil;
     };
-    CHECK(aw && text(@"aids.title").empty(), "Operating Aids: none with no style chosen");
-    styleMenu(@"social");
+    activity(@"everyday");
     typeCall(@"K1ABC");
-    snapshot(pw, "aids-social");
+    snapshot(pw, "aids-everyday");
     [pw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(pw.contentView) == 0, "Operating Aids: each line in a place of its own (%d overlap)", overlaps(pw.contentView));
-    std::string social = rowsSaid();
-    CHECK(text(@"aids.title") == "Operating Aids" && social.find("Before: 1 QSO with K1ABC, the last 2026-10-01 on 40m SSB") == 0 &&
-              social.find("Your notes then: talked about his 3-element yagi") != std::string::npos,
-          "Social: your QSO with K1ABC before, and what you noted (%s)", social.c_str());
+    std::string everyday = rowsSaid();
+    CHECK(text(@"aids.title") == "Operating Aids" && everyday.find("Before: 1 QSO with K1ABC, the last 2026-10-01 on 40m SSB") == 0 &&
+              everyday.find("Your notes then: talked about his 3-element yagi") != std::string::npos,
+          "Everyday: your QSO with K1ABC before, and what you noted (%s)", everyday.c_str());
     NSInteger s0 = firstSuggestion();
     NSString *(^row)(NSInteger) = ^(NSInteger k) { return [NSString stringWithFormat:@"aids.row.%ld", (long)k]; };
     NSString *(^named)(NSString *, NSInteger) = ^(NSString *what, NSInteger k) { return [NSString stringWithFormat:@"aids.%@.%ld", what, (long)k]; };
     std::string first = s0 >= 0 ? text(row(s0)) : "", second = s0 >= 0 ? text(row(s0 + 1)) : "";
-    CHECK(s0 > 0 && !first.empty() && !second.empty() && social.find("rig and antenna") == std::string::npos &&
+    CHECK(s0 > 0 && !first.empty() && !second.empty() && everyday.find("rig and antenna") == std::string::npos &&
               [((NSTextField *)viewWithIdentifier(pw.contentView, row(s0))).accessibilityLabel hasPrefix:@"Suggestion: "] &&
               !viewWithIdentifier(pw.contentView, @"aids.menu") && viewWithIdentifier(pw.contentView, @"aids").menu &&
               [((NSTextField *)viewWithIdentifier(pw.contentView, @"aids.title")).toolTip hasPrefix:@"Control-click"],
-          "Social: two suggestions, none about the antenna the notes have, each said to VoiceOver as a suggestion (%s; %s); "
+          "Everyday: two suggestions, none about the antenna the notes have, each said to VoiceOver as a suggestion (%s; %s); "
           "the menu is the aids' Control-click menu, not a button",
           first.c_str(), second.c_str());
     press(named(@"skip", s0));
@@ -292,7 +295,7 @@ void aids() {
         cards = cards && overlaps(pw.contentView) == 0;
         option(@"Monospaced");
         bool mono = titleFont().isFixedPitch;
-        option(@"The Operating Style's");
+        option(@"The Activity's");
         [pw setContentSize:NSMakeSize(440, 520)];
         [pw.contentView layoutSubtreeIfNeeded];
         snapshot(pw, "aids-scripts");
@@ -489,61 +492,29 @@ void aids() {
         }
         option(@"From New QSO's Mode");
     }
-    {  // Contest: the contest and its exchange (or that none is running), and contest practice
-        styleMenu(@"contest");
-        std::string contestSaid = rowsSaid();
-        NSInteger c0 = firstSuggestion();
-        CHECK(text(@"aids.title") == "Operating Aids" &&
-                  (contestSaid.find("No contest is running") != std::string::npos || contestSaid.find("Still to copy") != std::string::npos) &&
-                  c0 >= 0 && !text(row(c0)).empty(),
-              "Contest: the contest, or that none is running, then practice (%s)", contestSaid.c_str());
-    }
-    // Portable: the station's state as facts, then a brief suggestion. The log as saved: the plugin's writes before left it modified.
+    // Activating: the station's state as facts, then a brief suggestion. The log as saved: the plugin's writes before left it modified.
     H.modified = false;
-    styleMenu(@"portable");
+    activity(@"activating");
     typeCall(@"N0NEW");
-    snapshot(pw, "aids-portable");
-    std::string portable = rowsSaid();
-    CHECK(text(@"aids.title") == "Operating Aids" && portable.find("Ready to log") != std::string::npos &&
-              portable.find("Duplicate check: not in this log") != std::string::npos && portable.find("Saved locally") != std::string::npos &&
-              portable.find("Waiting to sync: 1 QSO not yet uploaded to QRZ.com") != std::string::npos,
-          "Portable: ready, the duplicate check, saved, waiting to sync (%s)", portable.c_str());
-    {  // Portable's lighter network: the spots on, Spothole every 5 minutes, no DX cluster or live feed kept open
-        // (its requests logged in a folder of the test's own, not the repository's fixtures)
-        std::string wasFake = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
-        NSString *quiet = [tmp stringByAppendingPathComponent:@"portable-net"];
-        [[NSFileManager defaultManager] createDirectoryAtPath:quiet withIntermediateDirectories:YES attributes:nil error:nil];
-        setenv("ADIFLINT_FAKE_LOOKUP_DIR", quiet.UTF8String, 1);
-        NSButton *spotsBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.spots");
-        setBox(spotsBox, true);
-        pump(0.3);
-        [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
-        pump(0.2);
-        NSTextField *feeds = nil;
-        for (NSWindow *w in NSApp.windows)
-            if (!feeds) feeds = (NSTextField *)viewWithIdentifier(w.contentView, @"map.spots.status");
-        typeCall(@"N0NEW");
-        std::string said = rowsSaid();
-        CHECK([feeds.stringValue containsString:@"DX cluster: off in the Portable style"] &&
-                  said.find("Spots every 5 minutes; the DX cluster and live feeds stay off") != std::string::npos,
-              "Portable: the DX cluster off and the spots every 5 minutes, as the feeds and the aids say (%s)",
-              [feeds.stringValue stringByReplacingOccurrencesOfString:@"\n" withString:@" | "].UTF8String);
-        for (NSWindow *w in [NSApp.windows copy])
-            if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
-        setBox(spotsBox, false);
-        setenv("ADIFLINT_FAKE_LOOKUP_DIR", wasFake.c_str(), 1);
-    }
+    snapshot(pw, "aids-activating");
+    std::string activating = rowsSaid();
+    CHECK(text(@"aids.title") == "Operating Aids" && activating.find("Ready to log") != std::string::npos &&
+              activating.find("Duplicate check: not in this log") != std::string::npos &&
+              activating.find("Saved locally") != std::string::npos &&
+              activating.find("Waiting to sync: 1 QSO not yet uploaded to QRZ.com") != std::string::npos,
+          "Activating: ready, the duplicate check, saved, waiting to sync (%s)", activating.c_str());
     H.modified = true;
     run("Offline Mode");
     typeCall(@"K1ABC");
-    portable = rowsSaid();
-    CHECK(portable.find("Not saved yet") != std::string::npos && portable.find("Offline: 1 QSO waits to upload") != std::string::npos &&
-              portable.find("Offline Mode: nothing is fetched or sent") != std::string::npos,
-          "Portable: not saved yet, offline and waiting (%s)", portable.c_str());
+    activating = rowsSaid();
+    CHECK(activating.find("Not saved yet") != std::string::npos && activating.find("Offline: 1 QSO waits to upload") != std::string::npos &&
+              activating.find("Offline Mode: nothing is fetched or sent") != std::string::npos,
+          "Activating: not saved yet, offline and waiting (%s)", activating.c_str());
     run("Offline Mode");
     H.modified = false;
-    styleMenu(@"chasing");
-    {  // Chasing: the spots ranked as opportunities, each explained; Next in the aids, the Map's button and keys; on after a QSO
+    activity(@"hunting");
+    {  // Hunting: the spots ranked as opportunities, each explained; Next in the aids, the Map's button and keys; on after a QSO
+        wfBar = (NSSegmentedControl *)mapControl(@"map.workflow");
         wfBar.selectedSegment = 1;  // On the Air, all spots: several opportunities to step through
         [wfBar sendAction:wfBar.action to:wfBar.target];
         pump(0.3);
@@ -554,7 +525,7 @@ void aids() {
             [liveSpots sendAction:liveSpots.action to:liveSpots.target];
             pump(0.6);
         }
-        // Every spot (Clear) of the last 30 minutes: Chasing keeps the plain DX spots outside your entity that are needed on their
+        // Every spot (Clear) of the last 30 minutes: Needed keeps the plain DX spots outside your entity that are needed on their
         // band, here 1A0KM alone, and Start Logging left the last 5 minutes.
         [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear") performClick:nil];
         if (NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age")) {
@@ -580,7 +551,7 @@ void aids() {
         std::string named = callIn(line);
         CHECK(text(@"aids.title") == "Operating Aids" && row >= 0 && line.find("Next: ") == 0 &&
                   line.find("Spotted ") != std::string::npos && !named.empty(),
-              "Chasing's aids: the next opportunity, why it matters and how fresh, with Next (%s)", rowsSaid().c_str());
+              "Hunting's aids: the next opportunity, why it matters and how fresh, with Next (%s)", rowsSaid().c_str());
         press([NSString stringWithFormat:@"aids.next.%ld", (long)row]);
         pump(0.3);
         std::string first = chosenCall();
@@ -622,8 +593,8 @@ void aids() {
             const std::string after = tune(onIt, false);
             CHECK(onIt.doubleValue > 0 && warning.find("The spot says ") == 0 && large > NSFont.smallSystemFontSize &&
                       after.find("The spot says ") != 0,
-                  "Chasing: the form 5 kHz from the spot, the warning first and larger (%s, %g points); back on it: %s", warning.c_str(), large,
-                  after.c_str());
+                  "Hunting: the form 5 kHz from the spot, the warning first and larger (%s, %g points); back on it: %s", warning.c_str(),
+                  large, after.c_str());
         }
         H.modified = true;
         [findButton(aw.contentView, @"Log QSO") performClick:nil];
@@ -637,7 +608,7 @@ void aids() {
         }
     }
     {  // Closed, the aids aren't worked out: a call settled meanwhile leaves the hidden panel as it was. Opened, they are the call's.
-        styleMenu(@"social");
+        activity(@"everyday");
         typeCall(@"K1ABC");
         const std::string open = rowsSaid();
         [pw performClose:nil];
@@ -657,7 +628,7 @@ void aids() {
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:call];
         pump(0.3);
     }
-    styleMenu(@"No Style");
+    activity(nil);
     [aw orderOut:nil];
     H.doc = wasDoc, H.path = wasPath;
     notify(NPPN_BUFFERACTIVATED);
