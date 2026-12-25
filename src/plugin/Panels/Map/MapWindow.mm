@@ -201,6 +201,7 @@ void observeWindow() {
         if (popup && !reset) fillPrograms();  // program swatches follow the palette
     });
     ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
+    ui::observe(ADIFHuntChangedNotification, nil, nil, ^(NSNotification *) { huntChanged(); });  // the Spots panel's ticks and band
     observeInHand();
     void (^closed)(NSNotification *) = ^(NSNotification *) {
         [mw.view putAwayGesture];
@@ -240,7 +241,6 @@ void cmdMap() {
         placeToolbar();  // its own window's toolbar, or the frame's row
         fitLeastSize(root);  // every pane shown, as made
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));  // at once: the panes aren't restored yet
-        mw.spotLens = onAir() ? lensOfView(quickView()) : 0;
         observeWindow();
     }
     if (!sunTimer)

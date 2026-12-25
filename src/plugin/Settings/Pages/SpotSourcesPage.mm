@@ -495,7 +495,7 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
                     @"linked to. A spot you post goes to every linked node. Its software's commands choose what it sends you, such as skimmer "
                     @"(RBN) spots: Insert Command has them.")
             details:T(@"ADIF Lint never logs in with a password: a node that asks for one is stopped. Spots arrive as the node sends them, "
-                      @"while the Map shows spots. The connection is plain telnet, as DX clusters are.")
+                      @"while the Map shows spots or the Spots panel shows. The connection is plain telnet, as DX clusters are.")
             body:@[ form.view, post, buttons ]];
         form.onNodeChosen = ^(bool takesSpots) { post.state = takesSpots ? NSControlStateValueOn : NSControlStateValueOff; };
     }
@@ -658,8 +658,9 @@ ADIFCapabilityPill *sourcePill(NSString *title, NSString *symbol, NSString *iden
         card.statePill.stringValue = text;
         card.statePill.positive = state == 2;
         card.statePill.failed = state == 3;
-        card.statePill.toolTip = !on ? T(@"Switched off: switch it on to use it.")
-                                 : state == 0 && ![key isEqualToString:@"hrdlog"] ? T(@"It starts when the Map shows spots (Map, Spots, Show).")
+        NSString *waits = T(@"It starts when the Map shows spots (Map, Spots, Show) or the Spots panel shows.");
+        card.statePill.toolTip = !on                                                ? T(@"Switched off: switch it on to use it.")
+                                 : state == 0 && ![key isEqualToString:@"hrdlog"] ? waits
                                                                                  : nil;
         std::string st = spotfeeds::sourceStatus(k);
         card.statusLine.stringValue = ADIFString(st);

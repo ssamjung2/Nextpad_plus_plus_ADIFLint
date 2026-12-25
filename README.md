@@ -40,10 +40,10 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
 - **Makes activations easy.** **Start Activation...** for POTA, WWFF or SOTA names the log the
   way the program asks, writes the activation's fields into every QSO, counts toward the
   goal ("US-7929 today: 8 of 10"), and exports the files each program wants.
-- **Spots from everywhere.** POTA, WWFF and dozens more programs through Spothole, with
-  parks you haven't worked marked NEW; double-click one to log it. On the Map, the stations
-  spotted now from Spothole, a DX cluster you log in to with your callsign, and
-  PSKReporter's reception reports of your callsign or around your grid square.
+- **Hunting, one hunt everywhere.** Tick what you are looking for (DX, POTA, WWFF, grids, other parks while you
+  activate, your watch list) and the Spots panel lists every station on the air that matches, from POTA, WWFF,
+  Spothole's dozens of programs, a DX cluster you log in to and PSKReporter, what each brings your log marked
+  (NEW DXCC, NEW park, new band…) and the needed first; the Map shows the same, in step. Double-click one to log it.
 - **Captures QSOs from your other programs.** What WSJT-X, JTDX, JS8Call, N1MM Logger+,
   MacLoggerDX, GridTracker and other loggers log arrives as they log it, from the programs set
   up in Settings → Applications. **Sync** (Settings → Sync) adds what the QSOs lack and puts
@@ -52,8 +52,8 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
 - **An operating map.** **History** maps what your log reached: the squares, countries, US
   states and counties, CQ and ITU zones, POTA parks and IOTA groups you worked, with your
   progress toward DXCC, WAS, WAZ and VUCC. **On the Air** shows the
-  stations spotted now and which your log needs (Needed on its band first, or the POTA
-  activators, parks light blue until you've hunted them), each spot in the order you work it, with
+  stations spotted now that your hunt keeps and which your log needs (the needed first, POTA parks light blue until
+  you've hunted them), each spot in the order you work it, with
   Next Opportunity (⌥⌘G), a watch list, filters for the stations spotted and who heard them
   (PSKReporter's "who hears me" too), Band conditions, space
   weather from NOAA, the aurora and the NCDXF beacons. A globe or a flat map, offline, with
@@ -84,8 +84,8 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 | Check Log: every problem with its repair | Log Table: a spreadsheet over the log |
 |---|---|
 | ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable and editable](docs/images/log-table.png) |
-| **Spots: parks not in your logs in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
-| ![POTA spots with the park names, and NEW for parks not yet worked](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/sync-activity.png) |
+| **Spots: the hunt, the needed in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
+| ![The Spots panel: the hunt's ticks, the band strip, and each station marked by what it brings the log](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/sync-activity.png) |
 | **QSO: the lookup fills the fields** | **Uploads & Confirmations, and the Activation Tracker** |
 | ![QSO with the call looked up in the country data: DXCC, country, zones and continent filled in](docs/images/qso-lookup.png) | ![Uploads & Confirmations listing QRZ.com Logbook, LoTW, Club Log and eQSL with QSOs to upload, uploaded and confirmed](docs/images/uploads-confirmations.png)<br><br>![Activation Tracker: a POTA park-day with 10 QSOs, activated](docs/images/activation-tracker.png) |
 | **Interactive Map: worked squares and CQ zones** | **Interactive Map: countries and contacts** |
@@ -139,8 +139,9 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   exchange asked for, duplicates warned by the contest's rule, and Cabrillo.
 - **Start Activation...** and the **Activation Tracker** for POTA, WWFF and SOTA, each with
   its own rule, and **Export Activation Logs** with each program's file names.
-- **Spots**: spots from POTA, WWFF, ClubsOTA's board and, through
-  [Spothole](https://spothole.app), GMA, WWBOTA, IOTA, castles, lighthouses and dozens more.
+- **Spots**: the hunt: spots from POTA, WWFF and the spot sources turned on (DX cluster nodes, PSKReporter, ClubsOTA's
+  board and, through [Spothole](https://spothole.app), GMA, WWBOTA, IOTA, castles, lighthouses and dozens more), in one
+  table with a band strip, each marked by what it brings your log.
 - **Sync Activity**: QSOs from WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX, POTACAT,
   WaveLogGate, Ham Radio Deluxe, GridTracker (to DXKeeper, HRD, N1MM or Log4OM) or any program
   that sends ADIF over UDP go to the log you choose: into the open log, into the file when
@@ -164,7 +165,8 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 - Two ways of working, each keeping its own layers, colours, list and Quick View:
   **History** (the log) and **On the Air** (the stations spotted now and which your log needs).
   The World Map view and the Operating view keep a set-up each.
-  **Quick Views** show one layer or kind of spot at a time, and **Save View** keeps your own.
+  History's **Quick Views** show one layer at a time; On the Air shows the **hunt**, the Spots panel's ticks; **Save
+  View** keeps your own.
 - A **globe** you turn by dragging, or Equirectangular, Mercator or Equal Earth; zoom in
   for detail, or jump to a continent with **Region**; **Find** a call, grid, DXCC entity or
   park.
@@ -310,7 +312,7 @@ To uninstall, quit Nextpad++ and delete the `ADIFLint` folder.
 
 The source repository has [`examples/try-me.adi`](examples/try-me.adi), with one of each
 kind of mistake. The [user guide's Step by step](docs/USER_GUIDE.md#step-by-step) walks through
-logging, arranging the Operating view, chasing DX, hunting and activating parks, and seeing who hears
+logging, arranging the Operating view, hunting DX and parks, activating parks, and seeing who hears
 you.
 
 ## Menu
@@ -326,7 +328,7 @@ submenus.
 | **Views** | |
 | World Map / Operating / Logbook / Activation | ADIF Lint's window in that view: the Interactive Map; the panels you operate with, in the layout you left them in; the Log Table; or the panels of an activation. While the window is in front, ⌘1 to ⌘4 |
 | **Logging & Operating** | |
-| Start Logging | Opens the Operating view in the Map Focus layout: the Interactive Map On the Air (last 5 minutes' spots, plain DX, 2.5×), and QSO on the right |
+| Start Logging | Opens the Operating view in the Map Focus layout: the Interactive Map On the Air (last 5 minutes' spots, the hunt as ticked, 2.5×), and QSO on the right |
 | Start Activation... | Opens the Activation view, then its setup window for a POTA, WWFF or SOTA activation. Start opens the activation log with its station profile and fields ready; Finish checks and exports |
 | Start Contest... | Opens the Operating view in the Log Focus layout, then the Contest window: choose Field Day, serial numbers or a contest by its rules, give your exchange and Start; the QSO panel then asks for the exchange and warns of duplicates |
 | Layout Options | Choose the Operating view's layout (Map Focus, Log Focus, Spots Focus, All-in-One and your own), save or delete your own, choose its visible panels, restore a layout's default, reset the panels' sizes, and put the task windows and Settings back in the middle of the screen at their first size |
@@ -334,7 +336,7 @@ submenus.
 | **Map & Spots** | |
 | Map & Explorer... | The World Map view: the interactive world map, with history, live spots, awards, filters, projections, overlays and export |
 | On the Air Map... | The World Map view, showing who is on the air now (On the Air) |
-| Spots & Hunting... | The Operating view in the Spots Focus layout, with the Spots panel, the spots as a list: POTA, WWFF, ClubsOTA and other programs' activators, to hunt and log |
+| Spots & Hunting... | The Operating view in the Spots Focus layout: the Spots panel (the hunt: what you tick, from POTA, WWFF and the spot sources, the needed first) beside the Map, in step, to hunt and log |
 | Interactive Map *(submenu)* | Everything the Map's toolbar, its More menu and its keys do, each key beside its command, while the Map shows |
 | **Validate & Repair** | |
 | Check Log... | Every problem in one list, with its repair; repair the ticked ones in one step |
@@ -392,7 +394,7 @@ your Mac, and the radio link to rigctld stays up.
 | HRDLog.net | `robot.hrdlog.net` | Upload (HRDLog.net); and, only when you log a QSO with the QSO panel's "My frequency, on HRDLog.net On Air" box ticked (off at first), On Air | Your callsign, upload code and the QSOs you upload; for On Air, the QSO's frequency, mode and rig (MY_RIG) |
 | QRZCQ | `ssl.qrzcq.com` | Test Sign-In | Your username and password, in the request's address (QRZCQ takes only GET requests) |
 | QRZCQ Logbook | `ssl.qrzcq.com` (`/api/logupload`) | Upload to QRZCQ, at most once a minute | Your callsign and logbook key, and the QSOs you tick, in the request's body |
-| ClubsOTA | `clubsota.app` | Test Sign-In; Upload to ClubsOTA; Awards; Spots & Hunting with ClubsOTA chosen, and the Map's Spots layer with ClubsOTA on in Settings → Spot Sources (every minute while either shows); and, only when you log a QSO during a POTA activation with the QSO panel's "Myself, on ClubsOTA" box ticked (off at first), a spot of yourself | Your API token (not for its spots or its award list, which are public); for an upload, each park's QSOs from the log; for a spot, your callsign, the park, the QSO's frequency and mode |
+| ClubsOTA | `clubsota.app` | Test Sign-In; Upload to ClubsOTA; Awards; the Spots panel and the Map's Spots layer, with ClubsOTA on in Settings → Spot Sources (every minute while either shows); and, only when you log a QSO during a POTA activation with the QSO panel's "Myself, on ClubsOTA" box ticked (off at first), a spot of yourself | Your API token (not for its spots or its award list, which are public); for an upload, each park's QSOs from the log; for a spot, your callsign, the park, the QSO's frequency and mode |
 | eQSL.info (not eQSL.cc) | `www.eqsl.info` | Test Sign-In; Upload to eQSL.info; Import from eQSL.info; Awards | Your API key; for an upload, the QSOs you tick; for an import, the log's date range |
 | DxQSO | `api.dxqso.net` | Test Sign-In; Upload to DxQSO; Import from DxQSO | Your station token and the vendor token you add; for an upload, the QSOs you tick (an import asks for your whole log: DxQSO has no date filter documented) |
 | OpenHamClock | The address you give in Settings → Accounts (your own copy, such as `http://localhost:3000`) | Test Sign-In; and, only when you log a QSO with the QSO panel's "The QSO, on OpenHamClock's map" box ticked (off at first), that QSO | Your write key, if you gave one; for a QSO, its call, grid, frequency, band, mode, date and time |
@@ -403,12 +405,11 @@ your Mac, and the radio link to rigctld stays up.
 | ADIF | `adif.org.uk` | Newer ADIF versions (Settings → Linting → ADIF Version, while its weekly look is on): its latest release number once a week, and that release's files when a newer one is out | Nothing but the request |
 | eQSL | `www.eqsl.cc` | Upload and Import (eQSL); a Sync pipeline sending there, at the time you chose | Your username and password, the log's date range and the QSOs you upload or Sync sends |
 | World Radio League | `api.worldradioleague.com`, then the upload address it gives | Upload (World Radio League); Test Sign-In | Your API key (not to the upload address) and the QSOs you upload |
-| POTA | `api.pota.app` | The Spots panel (POTA), every minute while it shows; Awards, when it opens or you press Refresh | For spots, nothing but the request; for Awards, Your Station's callsign |
-| WWFF | `spots.wwff.co` | The Spots panel (WWFF), every minute while it shows | Nothing but the request |
-| Spothole | `spothole.app` | The Spots panel (More programs), every 2 minutes while it shows | The programs asked for (never a login) |
-| Spothole, for the Map | `spothole.app` | The Map's Spots layer, with Spothole on in Settings → Spot Sources (it is at first): every 2 minutes while the Map is open | The programs asked for and the time of the last spot received (never a login) |
-| DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | The Map's Spots layer: a telnet connection to each node that is on, while the Map is open | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
-| PSKReporter | `retrieve.pskreporter.info` | The Map's Spots layer, with PSKReporter on in Settings → Spot Sources (it is at first): no more than every 5 minutes while the Map is open | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
+| POTA | `api.pota.app` | The Spots panel, every minute while it shows; Awards, when it opens or you press Refresh | For spots, nothing but the request; for Awards, Your Station's callsign |
+| WWFF | `spots.wwff.co` | The Spots panel, every minute while it shows | Nothing but the request |
+| Spothole | `spothole.app` | The Map's Spots layer and the Spots panel, with Spothole on in Settings → Spot Sources (it is at first): every 2 minutes while the Map is open or the panel shows | The programs asked for and the time of the last spot received (never a login) |
+| DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | The Map's Spots layer and the Spots panel: a telnet connection to each node that is on, while the Map is open or the panel shows | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
+| PSKReporter | `retrieve.pskreporter.info` | The Map's Spots layer and the Spots panel, with PSKReporter on in Settings → Spot Sources (it is at first): no more than every 5 minutes while the Map is open or the panel shows | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
 | Country files | `www.country-files.com` | Settings → Reference Data → Country data → Update | Nothing but the request |
 | LoTW user list | `lotw.arrl.org` | Settings → Reference Data → LoTW users → Update, and weekly while it is on | Nothing but the request |
 | POTA park list | `pota.app` | Settings → Reference Data → POTA parks → Download | Nothing but the request |

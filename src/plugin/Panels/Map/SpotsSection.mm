@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's spots: the stations the feeds spotted, through the Spots layer's filter (the Map's band, mode and places; Sources and
-// Filters' age, sources and program), with On the Air's counts and status line, its newest spots and Band conditions; Sources and Filters
-// itself (a popover), Use in New QSO, and the layers' boxes. Its parts: the ages and sources, the filter, the spots marked, Band
-// conditions, Use in New QSO, Sources and Filters, the layer boxes (interface in MapInternal.h).
+// Filters' age and sources) and the hunt (the Spots panel's ticks and Needed), with On the Air's counts and status line, its newest
+// spots and Band conditions; Sources and Filters itself (a popover), Use in New QSO, and the layers' boxes. Its parts: the ages and
+// sources, the filter, the spots marked, Band conditions, Use in New QSO, Sources and Filters, the layer boxes (MapInternal.h).
 //
-// Settings:       mapSpotsAgeAt, mapSpotsHidden, mapSpotsProgram, mapSpotsDxOnly (stored keys: never renamed).
-// Identifiers:    map.spots (the popover's content) and map.spots.age, .source.<n>, .program, .dxonly, .status; map.recent(.<n>),
+// Settings:       mapSpotsAgeAt, mapSpotsHidden, mapSpotsDxOnly (stored keys: never renamed); the hunt through Services/Hunt.h.
+// Identifiers:    map.spots (the popover's content) and map.spots.age, .source.<n>, .dxonly, .status; map.recent(.<n>),
 //                 map.bands, map.band.<band>.
 // Notifications:  posts ADIFOpportunitiesChangedNotification each time the spots are marked.
 // See:            docs/USER_GUIDE.md, "Spots on the map".
@@ -52,7 +52,7 @@ const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotS
                                          adif::SpotSource::ClubsOTA};
 constexpr size_t kSpotSourceCount = sizeof kSpotSources / sizeof kSpotSources[0];
 
-// The Spots filter: the Map's band, mode and places, and the popover's age, sources and program.
+// The Spots filter: the Map's band, mode and places, and the popover's age and sources (the hunt keeps the programs).
 static adif::SpotFilter spotFilter() {
     adif::SpotFilter f;
     adif::MapFilter places = savedPlaceFilter();
@@ -66,9 +66,6 @@ static adif::SpotFilter spotFilter() {
     for (adif::SpotSource src : kSpotSources)
         if (hidden.find(adif::spotSourceName(src)) == std::string::npos) f.sources.insert(src);
     if (!f.sources.empty()) f.sources.insert(adif::SpotSource::Wsjtx);  // what WSJT-X decodes here: there only while Sync Activity listens
-    std::string program = settings::mapSpotsProgram.get();
-    if (program == "-") f.programs = {""};
-    else if (!program.empty()) f.programs = {program};
     if (settings::mapSpotsOnly.get()) {  // one station's spots: who heard it
         std::string call = settings::mapSpotsOnlyCall.get();
         f.onlyCall = call.empty() ? settings::stationCall.get() : call;
@@ -90,18 +87,6 @@ void fillSpotsPopover() {
                                                                                                                    : NSControlStateValueOff;
     }
     [mw.spotAge selectItemAtIndex:spotAgeChoice()];
-    // The programs in the spots now, after All and plain DX.
-    std::set<std::string> programs;
-    for (const adif::Spot &sp : spotfeeds::spots().spots())
-        if (!sp.program.empty()) programs.insert(sp.program);
-    std::string chosen = settings::mapSpotsProgram.get();
-    if (!chosen.empty() && chosen != "-") programs.insert(chosen);
-    [mw.spotProgram removeAllItems];
-    [mw.spotProgram addItemWithTitle:T(@"All programs")];
-    [mw.spotProgram addItemWithTitle:T(@"Plain DX spots")];
-    for (const std::string &p : programs) [mw.spotProgram addItemWithTitle:ADIFString(p)];
-    if (chosen == "-") [mw.spotProgram selectItemAtIndex:1];
-    else if (!chosen.empty()) [mw.spotProgram selectItemWithTitle:ADIFString(chosen)];
     int home = homeEntity();
     mw.spotDxOnly.state = dxOnly() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.spotDxOnly.enabled = home != 0;
@@ -247,8 +232,8 @@ void refreshSpots() {
             marks.push_back(std::move(m));
         }
     }
-    // On the Air's Quick Views: how many stations each has, and only the chosen one's kept.
-    for (size_t &n : mw.lensCounts) n = 0;
+    // On the Air's hunt (Services/Hunt.h): only the stations it keeps, read against the whole log as the Spots panel reads them (the
+    // colours follow the Map's own filters).
     std::vector<std::string> spotBands;  // before the legend hides any: its entries
     mw.watchedSpots.clear();
     mw.newestSpot = 0;
@@ -256,6 +241,8 @@ void refreshSpots() {
         const adif::CountryTable *countries = &ADIFCountries();
         std::vector<ADIFMapSpot> kept;
         std::vector<std::string> watch = watchList();
+        const adif::hunt::Hunt hunted = hunt::current();
+        const adif::hunt::Context &hc = hunt::context();
         // The legend's entries clicked off: those spots hidden, while the legend shows the entry.
         ADIFMapLook look = mw.view.look;
         auto legendHides = [&](const adif::Spot &sp, const adif::SpotStatus &st) {
@@ -282,8 +269,11 @@ void refreshSpots() {
             if (!m.spot.band.empty() && std::find(spotBands.begin(), spotBands.end(), m.spot.band) == spotBands.end())
                 spotBands.push_back(m.spot.band);
             if (legendHides(m.spot, st)) continue;
-            for (int v = 0; v < (int)std::size(mw.lensCounts); ++v) mw.lensCounts[v] += inLens(v, m.spot, st, !m.watched.empty());
-            if (inLens(mw.spotLens, m.spot, st, !m.watched.empty())) kept.push_back(std::move(m));
+            // Who hears a station (its spots turned around): every listener, whatever the hunt.
+            if (f.onlyCall.empty() &&
+                !adif::hunt::keeps(hunted, m.spot, adif::spotStatus(*hc.worked, m.spot, countries), hc, !m.watched.empty()))
+                continue;
+            kept.push_back(std::move(m));
         }
         marks = std::move(kept);
         std::stable_sort(mw.watchedSpots.begin(), mw.watchedSpots.end(),
@@ -323,7 +313,6 @@ void refreshSpots() {
                                                   "\n" + spotfeeds::status() + "\n" + tr("Click for Sources and Filters."))
                                      : nil;
         [mw.spotAgeBar selectItemAtIndex:spotAgeChoice()];
-        fillDxccPotaBars();
         {  // the source: all, one, or "2 sources"
             std::string hidden = settings::mapSpotsHidden.get();
             std::vector<NSInteger> shown;
@@ -342,6 +331,12 @@ void refreshSpots() {
         updateFilterButton();  // Clear and the tags, as the spots' filters are
     }
     mw.view.legendSpotBands = spotBands;
+    {  // the stations shown from the hunt, for Operating Aids (Hunting)
+        std::vector<std::string> calls;
+        if (onAir() && mapShown() && f.onlyCall.empty())
+            for (const ADIFMapSpot &m : marks) calls.push_back(m.spot.activator);
+        hunt::setShown("map", calls);
+    }
     rankOpportunities(marks, now);
     [mw.view setSpots:marks now:now maxAge:f.maxAge];
     mw.nextButton.hidden = mw.opportunities == 0;
@@ -509,13 +504,6 @@ void showSpotsPopover() {
         }
         NSStackView *sourceRow = [NSStackView stackViewWithViews:sources];
         sourceRow.spacing = 12;
-        mw.spotProgram = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-        mw.spotProgram.identifier = @"map.spots.program";
-        ADIFOnAction(mw.spotProgram, ^{
-            NSInteger i = mw.spotProgram.indexOfSelectedItem;
-            settings::mapSpotsProgram.set(i <= 0 ? "" : i == 1 ? "-" : ADIFStd(mw.spotProgram.titleOfSelectedItem));
-            refreshSpots();
-        });
         mw.spotDxOnly = ADIFCheckbox(@"Only DX", dxOnly());
         mw.spotDxOnly.identifier = @"map.spots.dxonly";
         ADIFOnAction(mw.spotDxOnly, ^{
@@ -529,7 +517,7 @@ void showSpotsPopover() {
         NSButton *settings = [NSButton buttonWithTitle:T(@"Settings…") target:nil action:nil];
         ADIFOnAction(settings, ^{ openSettings(-4); });
         NSGridView *grid = [NSGridView gridViewWithViews:@[
-            @[ ADIFLabel(@"Newer than:"), mw.spotAge ], @[ ADIFLabel(@"From:"), sourceRow ], @[ ADIFLabel(@"Program:"), mw.spotProgram ],
+            @[ ADIFLabel(@"Newer than:"), mw.spotAge ], @[ ADIFLabel(@"From:"), sourceRow ],
             @[ [NSGridCell emptyContentView], mw.spotDxOnly ], @[ [NSGridCell emptyContentView], settings ]
         ]];
         grid.rowSpacing = 8;

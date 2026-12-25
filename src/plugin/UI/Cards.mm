@@ -262,6 +262,11 @@ static void animate(NSView *view, NSTimeInterval duration, void (^changes)(void)
     return NSAccessibilityDisclosureTriangleRole;
 }
 
+- (void)rename:(NSString *)title {
+    _spoken = T(title);
+    _titleField.stringValue = _spoken;
+}
+
 - (NSString *)accessibilityLabel {
     return _summary.length ? [NSString stringWithFormat:@"%@, %@", _spoken, _summary] : _spoken;
 }

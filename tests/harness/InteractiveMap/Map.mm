@@ -239,7 +239,7 @@ void opening() {
     if (mapw) {
         [mapw.contentView layoutSubtreeIfNeeded];
         NSSegmentedControl *workflowSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
-        CHECK(!shown(@"map.filter.age") && !shown(@"map.filter.dxccneed"), "History at first: no On the Air menus in the toolbar");
+        CHECK(!shown(@"map.filter.age") && !shown(@"map.hunt"), "History at first: no On the Air menus in the toolbar, no hunt");
         CHECK(workflowSwitch.selectedSegment == 0 && shown(@"map.sidebar") && shown(@"map.list") && shown(@"map.selected") &&
                   !shown(@"map.group.spots") && overlaps(mapw.contentView) == 0,
               "Map does not overlap (%d); History at first (%ld), with the sidebar (%d; no Spots section: %d), the list (%d) and the selected panel (%d)",

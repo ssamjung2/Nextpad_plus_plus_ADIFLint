@@ -136,10 +136,10 @@ NSString *groupTitle(NSString *group) { return settingssearch::title(entries(), 
                                          action:@selector(dbClearSpots:)];
     clear.identifier = @"settings.db.spots.clear";
     ADIFSettingRow *spots = settingRow(label(@"settings.database.data", @"settings.db.spots.switch"),
-                                       T(@"The spots the Map's spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's "
+                                       T(@"The spots the spot sources bring (DX cluster nodes, PSKReporter, Spothole, ClubsOTA, WSJT-X's "
                                          @"decodes), kept for your own analysis while this is on."),
-                                       @"Recorded while the Map shows spots, at most every 10 seconds, each spot once; the ones older than the time "
-                                       @"chosen go each hour.",
+                                       @"Recorded while the Map shows spots or the Spots panel shows, at most every 10 seconds, each spot "
+                                       @"once; the ones older than the time chosen go each hour.",
                                        @[ _dbSpotsSwitch ]);
     _dbKeepRow = settingRow(label(@"settings.database.data", @"settings.db.spots.keep"), nil, nil, @[ steady(_dbKeep) ]);
     _dbKeepRow.note.identifier = @"settings.db.status.db.spots";

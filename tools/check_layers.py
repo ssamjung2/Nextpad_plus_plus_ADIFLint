@@ -260,6 +260,8 @@ NOTIFICATIONS = {
     'ADIFLanguageChangedNotification': "the language in use (its table loaded; Nextpad++'s own moves it too)",
     'ADIFMapDetailChangedNotification': 'the map detail downloaded',
     'ADIFMapLookShownNotification': "the Map showed its look again (its layers and home, which Map Display's page follows)",
+    'ADIFHuntChangedNotification': "the hunt's ticks and Needed (its settings, told as one), its band and mode group (not kept)",
+    'ADIFHuntShownNotification': 'the stations the Spots panel and the Map show from the hunt',
     'ADIFOpportunitiesChangedNotification': "Chasing's opportunities ranked afresh",
     'ADIFPanelClosedNotification': 'a panel closed (its own window, or its frame in the console), told by its host',
     'ADIFPanelShownNotification': 'a panel shown or hidden',

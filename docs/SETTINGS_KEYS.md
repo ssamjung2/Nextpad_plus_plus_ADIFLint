@@ -68,8 +68,10 @@ The columns:
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |
-| `spotsProgram` | view state | choice |  | POTA\|WWFF\|SPOTHOLE\|CLUBSOTA | Spots |  | spots |  |  |  |
-| `spotsSpotholeProgram` | view state | text |  |  | Spots |  | spots |  |  |  |
+| `spotsProgram` | internal | text |  | the program the Spots panel listed | Spots |  |  |  |  | stored |
+| `spotsSpotholeProgram` | internal | text |  | Spothole's program the Spots panel showed | Spots |  |  |  |  | stored |
+| `huntTicks` | setting | list |  | separator "," | Spots |  | spots |  |  |  |
+| `huntNeeded` | setting | choice | all | all\|first\|only | Spots |  | spots |  |  |  |
 | `clockZones` | setting | list | UTC,local | separator "," | Clocks |  | clocks |  |  |  |
 | `clockLooks` | setting | text |  |  | Clocks |  | clocks |  |  |  |
 | `consoleLayout` | view state | JSON |  |  | Operating view |  | Operating view |  |  |  |
@@ -93,7 +95,7 @@ The columns:
 | `mapSetup…Saved` (a set-up, or OperatingWf and a workflow's number) | internal | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSetupInForce` | internal | number | 0 | 0...1 | Interactive Map |  | map |  |  |  |
 | `mapSetupStyle` | internal | text |  | the operating style the Operating set-up was set up for | Interactive Map |  |  |  |  | stored |
-| `mapOperatingStyle` | internal | text |  | the operating style chosen | Interactive Map |  |  |  |  | stored |
+| `mapOperatingStyle` | internal | choice |  | social\|chasing\|contest\|portable | Interactive Map |  |  |  |  | moved |
 | `mapStyle…` (a style (Social), then a key, Saved, Mine, or Mine and a key) | setting | record |  |  | Interactive Map |  | map |  |  | stored |
 | `mapContacts` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapPaths` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
@@ -182,7 +184,7 @@ The columns:
 | `mapSpotsHidden` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnly` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSpotsOnlyCall` | view state | text |  |  | Interactive Map |  | map |  |  |  |
-| `mapSpotsProgram` | view state | choice |  | \|-\|POTA\|a program | Interactive Map |  | map | workflow |  |  |
+| `mapSpotsProgram` | internal | choice |  | \|-\|POTA\|a program | Interactive Map |  |  |  |  | moved |
 | `mapSpotsDxOnly` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapSpotsStations` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |
 | `mapSpotsSpotters` | view state | list |  | separator "," | Interactive Map |  | map |  | More Filters' Clear |  |

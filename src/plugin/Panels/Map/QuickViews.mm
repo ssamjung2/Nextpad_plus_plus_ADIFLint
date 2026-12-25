@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Map's Quick Views, the sidebar's first card: a row each, one chosen at a time. History's (the whole log, or one layer: what
-// you worked on it, among all of it), On the Air's (which of the spots show, by what they mean for the log), then your own (Save
-// View...). Its parts: the rows' table (ADIFQuickViews), the built-in views, your own views, the rows filled, a view chosen
+// you worked on it, among all of it), then your own (Save View...). On the Air the card is the hunt (Services/Hunt.h: its ticks and
+// Needed, the Spots panel's too), then your own views, each keeping the hunt it was saved with. Its parts: the rows' table
+// (ADIFQuickViews), the built-in views and an old view's lens, your own views, the rows filled and the hunt shown, a view chosen
 // (interface in MapInternal.h).
 //
 // Settings:     mapQuickView, mapUserViews (your own, as JSON) (stored keys: never renamed).
@@ -107,32 +108,19 @@ const HistoryView kHistoryViews[] = {
     {N_("Contacts"), @"mappin.and.ellipse", -2, N_("Each contact at its own place, with a line to it")},
 };
 
-const OnAirView kOnAirViews[] = {
-    {N_("All spots"), @"antenna.radiowaves.left.and.right", N_("Every station spotted now, as the spots' own filters allow")},
-    {N_("Needed on its band"), @"sparkles", N_("Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band")},
-    {N_("New DXCC"), @"star.circle", N_("Stations in a DXCC entity you haven't worked")},
-    {N_("New band"), @"plus.circle", N_("Stations in an entity you worked, but not on this band")},
-    {N_("New mode"), @"plus.circle", N_("Stations in an entity you worked on this band, but not in this mode (CW, phone or data)")},
-    {N_("New POTA parks"), @"leaf", N_("POTA activators at parks you haven't worked")},
-    {N_("POTA activators"), @"leaf", N_("Every POTA activator spotted")},
-    {N_("My watch list"), @"star", N_("The calls, references and DXCC entities you watch, when spotted (Watch List… in Spots)")},
-    {N_("Worked before"), @"checkmark.circle", N_("Stations whose entity you worked on this band and mode already")},
-};
-const size_t kOnAirViewCount = sizeof kOnAirViews / sizeof kOnAirViews[0];
-static_assert(kOnAirViewCount == sizeof mw.lensCounts / sizeof mw.lensCounts[0], "a count for each of On the Air's views");
-const int kWatchView = 7;  // My watch list's place in kOnAirViews
+const int kOnAirFirstOwn = 9;
 
-bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched) {
+adif::hunt::Hunt huntOfLens(int lens) {
+    using namespace adif::hunt;
     switch (lens) {
-        case 1: return !sp.heardMe && (st.need == adif::SpotNeed::NewDxcc || st.need == adif::SpotNeed::NewBand);
-        case 2: return !sp.heardMe && st.need == adif::SpotNeed::NewDxcc;
-        case 3: return !sp.heardMe && st.need == adif::SpotNeed::NewBand;
-        case 4: return !sp.heardMe && st.need == adif::SpotNeed::NewMode;
-        case 5: return mapview::potaSpot(sp) && st.newPark;
-        case 6: return mapview::potaSpot(sp);
-        case kWatchView: return watched;
-        case 8: return !sp.heardMe && (st.need == adif::SpotNeed::Worked || st.need == adif::SpotNeed::Confirmed);
-        default: return true;
+        case 1:  // Needed on its band
+        case 2:  // New DXCC
+        case 3:  // New band
+        case 4: return {0, Needed::Only};  // New mode
+        case 5: return {kPota, Needed::Only};  // New POTA parks
+        case 6: return {kPota, Needed::All};   // POTA activators
+        case 7: return {kWatch, Needed::All};  // My watch list
+        default: return {0, Needed::All};      // All spots, Worked before
     }
 }
 
@@ -177,7 +165,12 @@ void saveUserViews(NSArray *views) {
     settings::mapUserViews.set(d ? ADIFStd([[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]) : "");
 }
 
-static size_t builtinViews() { return onAir() ? kOnAirViewCount : std::size(kHistoryViews); }
+// Where the workflow's views of your own start among the kept rows (mapQuickView), and among the table's: On the Air's table lists only
+// yours, from its first row, but they are kept from kOnAirFirstOwn.
+static size_t builtinViews() { return onAir() ? (size_t)kOnAirFirstOwn : std::size(kHistoryViews); }
+static size_t builtinRows() { return onAir() ? 0 : std::size(kHistoryViews); }
+static NSInteger rowOfView(int view) { return onAir() ? view - kOnAirFirstOwn : view; }
+static int viewOfRow(NSInteger row) { return onAir() ? (int)row + kOnAirFirstOwn : (int)row; }
 
 // This workflow's own views, each with its place in mapUserViews.
 static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
@@ -188,15 +181,20 @@ static std::vector<std::pair<NSUInteger, NSDictionary *>> viewsHere() {
     return out;
 }
 
-int lensOfView(int view) {
-    int most = (int)kOnAirViewCount - 1;
-    if (view < 0) return 0;
-    if (view <= most) return view;
-    std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
-    size_t at = (size_t)view - kOnAirViewCount;
-    if (at >= mine.size()) return 0;
-    id lens = mine[at].second[@"lens"];
-    return [lens respondsToSelector:@selector(intValue)] ? std::clamp([lens intValue], 0, most) : 0;
+// The hunt a view of yours was saved with (On the Air): its ticks and Needed, or an older view's lens and program.
+static adif::hunt::Hunt huntOfView(NSDictionary *v) {
+    if ([v[@"hunt"] isKindOfClass:NSString.class]) {
+        adif::hunt::Hunt h;
+        h.ticks = adif::hunt::readTicks(ADIFStd(v[@"hunt"]));
+        h.needed = adif::hunt::readNeeded([v[@"needed"] isKindOfClass:NSString.class] ? ADIFStd(v[@"needed"]) : "");
+        return h;
+    }
+    id lens = v[@"lens"];
+    adif::hunt::Hunt h = huntOfLens([lens respondsToSelector:@selector(intValue)] ? [lens intValue] : 0);
+    id program = [v[@"values"] isKindOfClass:NSDictionary.class] ? v[@"values"][ADIFString(settings::mapSpotsProgram.key())] : nil;
+    if ([program isKindOfClass:NSString.class] && [(NSString *)program length])
+        h.ticks |= [program isEqualToString:@"-"] ? adif::hunt::kDx : adif::hunt::readTicks(ADIFStd(program));
+    return h;
 }
 
 // The view as it is now, kept under `name`; chosen.
@@ -206,8 +204,10 @@ static void saveViewAs(NSString *name) {
         if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(settings::textNamed(k));
     // Then what a view keeps besides the workflow's own (adif_settings.h, kKeptByView): More Filters' and the dates'.
     for (const settings::Spec *k : settings::inGroup(settings::kKeptByView)) values[@(k->key)] = ADIFString(settings::textOf(*k));
+    adif::hunt::Hunt hunt = hunt::current();
     NSDictionary *view = @{
-        @"name" : name, @"wf" : @(workflow()), @"lens" : @(mw.spotLens), @"values" : values,
+        @"name" : name, @"wf" : @(workflow()), @"hunt" : ADIFString(adif::hunt::ticksText(onAir() ? hunt.ticks : 0)),
+        @"needed" : @(adif::hunt::neededText(onAir() ? hunt.needed : adif::hunt::Needed::All)), @"values" : values,
         @"band" : mw.band.indexOfSelectedItem > 0 ? mw.band.titleOfSelectedItem : @"",
         @"mode" : mw.mode.indexOfSelectedItem > 0 ? mw.mode.titleOfSelectedItem : @"",
         @"dates" : @(std::min<NSInteger>(mw.dates.indexOfSelectedItem, 4)),
@@ -225,8 +225,11 @@ static void saveViewAs(NSString *name) {
 // One of yours chosen: its settings back, then the controls and the map.
 static void applyUserView(NSDictionary *v) {
     NSDictionary *values = v[@"values"];
+    std::vector<std::string> keys = workflowKeys();  // an older view's others (its program) are the hunt's now
     for (id k in values)
-        if ([k isKindOfClass:NSString.class] && [values[k] isKindOfClass:NSString.class]) settings::setTextNamed(ADIFStd(k), ADIFStd(values[k]));
+        if ([k isKindOfClass:NSString.class] && [values[k] isKindOfClass:NSString.class] &&
+            std::find(keys.begin(), keys.end(), ADIFStd(k)) != keys.end())
+            settings::setTextNamed(ADIFStd(k), ADIFStd(values[k]));
     auto pick = [](NSPopUpButton *p, id title) {
         NSString *t = [title isKindOfClass:NSString.class] ? title : @"";
         if (t.length && ![p itemWithTitle:t]) [p addItemWithTitle:t];
@@ -242,6 +245,12 @@ static void applyUserView(NSDictionary *v) {
     mw.viewSetConfirmed = false;
     if (mw.filterPopover) fillPlaceControls();
     mw.applyingView = true;
+    hunt::setBand(mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "");  // one band everywhere
+    if (onAir()) {  // the hunt it was saved with, the Spots panel's too
+        adif::hunt::Hunt h = huntOfView(v);
+        hunt::setTicks(h.ticks);
+        hunt::setNeeded(h.needed);
+    }
     syncControls();
     mw.applyingView = false;
 }
@@ -260,7 +269,7 @@ void showSaveView(NSView *anchor) {
             [mw.saveViewPopover close];
         });
         NSTextField *help = [NSTextField wrappingLabelWithString:T(@"A Quick View of your own, in this workflow: the layers, colours and filters as "
-                                                                   @"they are now, and On the Air which spots show.")];
+                                                                   @"they are now, and On the Air the hunt.")];
         help.font = theme::small();
         help.textColor = theme::faint();
         NSStackView *line = [NSStackView stackViewWithViews:@[ mw.saveViewName, save ]];
@@ -282,14 +291,14 @@ void fillViewsMenu(NSMenu *menu) {
     [menu removeAllItems];
     NSInteger row = mw.quickTable.clickedRow >= 0 ? mw.quickTable.clickedRow : mw.quickTable.selectedRow;
     std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
-    if (row < (NSInteger)builtinViews() || (size_t)(row - (NSInteger)builtinViews()) >= mine.size()) {
+    if (row < (NSInteger)builtinRows() || (size_t)(row - (NSInteger)builtinRows()) >= mine.size()) {
         [menu addItemWithTitle:T(@"Save View… keeps yours here") action:nil keyEquivalent:@""].enabled = NO;
         return;
     }
-    NSUInteger at = mine[(size_t)(row - (NSInteger)builtinViews())].first;
-    NSString *name = mine[(size_t)(row - (NSInteger)builtinViews())].second[@"name"];
+    NSUInteger at = mine[(size_t)(row - (NSInteger)builtinRows())].first;
+    NSString *name = mine[(size_t)(row - (NSInteger)builtinRows())].second[@"name"];
     NSMenuItem *remove = [menu addItemWithTitle:TF(@"Remove \u201C{name}\u201D", @{@"name" : name}) action:nil keyEquivalent:@""];
-    NSInteger removed = row;
+    int removed = viewOfRow(row);
     ADIFBlockMenuItem(remove, ^{
         NSMutableArray *all = [userViews() mutableCopy];
         if (at < all.count) [all removeObjectAtIndex:at];
@@ -297,18 +306,61 @@ void fillViewsMenu(NSMenu *menu) {
         int chosen = quickView();
         if (chosen == removed) settings::mapQuickView.set(onAir() ? 0 : -1);
         else if (chosen > removed) settings::mapQuickView.set(chosen - 1);
-        mw.spotLens = onAir() ? lensOfView(quickView()) : 0;
         fillQuickViews();
         if (onAir()) refreshSpots();
     });
 }
 
-#pragma mark - The rows, and a view chosen
+#pragma mark - The rows and the hunt shown, and a view chosen
+
+void fillHunt() {
+    if (!mw.huntBox) return;
+    bool air = onAir();
+    mw.huntBox.hidden = !air;
+    [mw.sectionCards[@"views"].header rename:air ? N(@"Hunt") : N(@"Quick Views")];
+    if (!air) return;
+    adif::hunt::Hunt h = hunt::current();
+    bool activating = hunt::context().activating;
+    for (auto &[tick, box] : mw.huntTicks) {
+        box.state = (h.ticks & tick) ? NSControlStateValueOn : NSControlStateValueOff;
+        if (tick == adif::hunt::kParkToPark) box.enabled = activating;
+    }
+    mw.huntNeeded.selectedSegment = (NSInteger)h.needed;
+}
+
+void huntChanged() {
+    if (!mw.host) return;
+    // The band: the Spots panel's strip chose it (added to the pop-up if the log has none on it).
+    NSString *band = ADIFString(hunt::band());
+    NSInteger at = 0;
+    for (NSInteger i = 1; band.length && i < mw.band.numberOfItems; ++i)
+        if ([[mw.band itemAtIndex:i].title caseInsensitiveCompare:band] == NSOrderedSame) at = i;
+    if (band.length && at == 0) {
+        [mw.band addItemWithTitle:band];
+        at = mw.band.numberOfItems - 1;
+    }
+    bool bandChanged = at != mw.band.indexOfSelectedItem;
+    if (bandChanged) [mw.band selectItemAtIndex:at];
+    // A view of yours whose hunt is no longer the one in force: the hunt alone, as ticked.
+    int v = quickView();
+    if (onAir() && v >= kOnAirFirstOwn && !mw.applyingView) {
+        std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
+        adif::hunt::Hunt now = hunt::current(), saved = (size_t)(v - kOnAirFirstOwn) < mine.size()
+                                                            ? huntOfView(mine[(size_t)(v - kOnAirFirstOwn)].second)
+                                                            : adif::hunt::Hunt{};
+        if (saved.ticks != now.ticks || saved.needed != now.needed) {
+            settings::mapQuickView.set(0);
+            fillQuickViews();
+        }
+    }
+    fillHunt();
+    if (bandChanged) refresh();  // the QSOs and the spots on the band
+    else if (onAir()) refreshSpots();
+}
 
 void fillQuickViews() {
     if (!mw.quickTable) return;
     std::vector<ADIFQuickRow> rows;
-    const MapPalette &pal = paletteAt(mw.view.look.palette);
     if (!onAir()) {
         for (const HistoryView &v : kHistoryViews) {
             ADIFQuickRow r;
@@ -337,31 +389,18 @@ void fillQuickViews() {
                                                                               {{"worked", ADIFCount(worked)}, {"confirmed", ADIFCount(confirmed)}}));
             rows.push_back(r);
         }
-    } else {
-        for (size_t i = 0; i < kOnAirViewCount; ++i) {
-            ADIFQuickRow r;
-            r.title = tr(kOnAirViews[i].title), r.symbol = kOnAirViews[i].symbol, r.tip = tr(kOnAirViews[i].tip);
-            r.count = mw.view.look[kLayerSpots].show ? ADIFCount(mw.lensCounts[i]) : "";
-            r.colour = i == 1 || i == 2 ? pal.needDxcc : i == 3 || i == 4 ? pal.needBand : i == 5 || i == 6 ? pal.park
-                       : i == kWatchView ? 0xD99A00 : i == 8 ? pal.worked : 0;
-            rows.push_back(r);
-        }
     }
-    for (const auto &[index, v] : viewsHere()) {  // yours, after them
+    for (const auto &[index, v] : viewsHere()) {  // yours, after them (On the Air, after the hunt)
         ADIFQuickRow r;
         r.title = ADIFStd(v[@"name"]), r.symbol = @"bookmark";
         r.tip = tr("Your own view: the layers, colours and filters as you saved them (right-click to remove it)");
-        if (onAir() && mw.view.look[kLayerSpots].show) {
-            int lens =
-                [v[@"lens"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"lens"] intValue], 0, (int)kOnAirViewCount - 1) : 0;
-            r.count = ADIFCount(mw.lensCounts[lens]);
-        }
         rows.push_back(r);
     }
+    fillHunt();
     mw.quickRows.filling = YES;
     mw.quickRows.rows = rows;
     [mw.quickTable reloadData];
-    int chosen = quickView();
+    NSInteger chosen = rowOfView(quickView());
     if (chosen >= 0 && (size_t)chosen < rows.size())
         [mw.quickTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)chosen] byExtendingSelection:NO];
     else [mw.quickTable deselectAll:nil];
@@ -372,17 +411,14 @@ void fillQuickViews() {
 // History: the view's layer alone, with All and Labels on (All QSOs and Needs confirmation: squares, countries and parks, All as
 // at first; Contacts: no layer, the contacts and their lines).
 void chooseQuickView(NSInteger row) {
-    settings::mapQuickView.set(row);
-    if (row >= (NSInteger)builtinViews()) {  // one of yours
+    int view = viewOfRow(row);
+    settings::mapQuickView.set(view);
+    if (view >= (int)builtinViews()) {  // one of yours
         std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
-        if ((size_t)(row - (NSInteger)builtinViews()) < mine.size()) applyUserView(mine[(size_t)(row - (NSInteger)builtinViews())].second);
+        if ((size_t)(view - (int)builtinViews()) < mine.size()) applyUserView(mine[(size_t)(view - (int)builtinViews())].second);
         return;
     }
-    if (onAir()) {
-        mw.spotLens = (int)std::min<NSInteger>(row, (NSInteger)kOnAirViewCount - 1);
-        refreshSpots();
-        return;
-    }
+    if (onAir()) return refreshSpots();
     if (row < 0 || (size_t)row >= sizeof kHistoryViews / sizeof kHistoryViews[0]) return;
     const HistoryView &v = kHistoryViews[row];
     for (const MapLayerSpec &l : mapLayers()) {

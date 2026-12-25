@@ -180,8 +180,6 @@ static void fillFilterChips() {
                     refresh();
                 });
             }
-        if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size())
-            chip(mw.quickRows.rows[(size_t)mw.spotLens].title, ^{ chooseQuickView(0); });
         for (auto [kept, label] :
              {std::pair{&settings::mapSpotsStations, N_("Spotted: {calls}")}, std::pair{&settings::mapSpotsSpotters, N_("Heard by: {calls}")}})
             if (std::vector<std::string> calls = kept->items(); !calls.empty()) {
@@ -220,10 +218,6 @@ void updateFilterButton() {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
     } else {
-        if (mw.spotLens > 0 && mw.quickRows && (size_t)mw.spotLens < mw.quickRows.rows.size())
-            active.push_back(mw.quickRows.rows[(size_t)mw.spotLens].title);
-        std::string program = settings::mapSpotsProgram.get();
-        if (!program.empty()) active.push_back(program == "-" ? tr("Plain DX only") : program);
         if (!settings::mapSpotsHidden.get().empty() && mw.spotSourceBar.indexOfSelectedItem > 0)
             active.push_back(ADIFStd(mw.spotSourceBar.titleOfSelectedItem));
         if (int home = dxOnlyEntity()) active.push_back(trf("Only DX: not {country}", {{"country", entityName(home, "")}}));

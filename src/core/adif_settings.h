@@ -565,12 +565,17 @@ inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTab
 
 // MARK: - Spots
 
-/// The program it lists: WWFF, SPOTHOLE, CLUBSOTA; anything else POTA.
-inline constexpr Text spotsProgram{"spotsProgram", kChoice, "", "POTA|WWFF|SPOTHOLE|CLUBSOTA", kView, Owner::activationsSpots, page::none,
-                                   panel::activationsSpots};
-/// Spothole's activity chosen; empty: all.
-inline constexpr Text spotsSpotholeProgram{"spotsSpotholeProgram", kText, "", "", kView, Owner::activationsSpots, page::none,
-                                           panel::activationsSpots};
+/// Kept by earlier versions, before the hunt: the program the Spots panel listed (POTA, WWFF, SPOTHOLE, CLUBSOTA).
+inline constexpr Retired spotsProgram{"spotsProgram", State::stored, Owner::activationsSpots, "the program the Spots panel listed"};
+/// Kept by earlier versions, before the hunt: Spothole's program the Spots panel showed.
+inline constexpr Retired spotsSpotholeProgram{"spotsSpotholeProgram", State::stored, Owner::activationsSpots,
+                                              "Spothole's program the Spots panel showed"};
+/// The hunt's ticks (adif_hunt.h): DX, POTA, WWFF, GRIDS, P2P, WATCH; empty, every spot. One hunt everywhere: the Spots panel's
+/// and the Map's On the Air.
+inline constexpr Text huntTicks{"huntTicks", kList, "", ",", kSetting, Owner::activationsSpots, page::none, panel::activationsSpots};
+/// The hunt's Needed: all, first (the needed first) or only (only the needed).
+inline constexpr Text huntNeeded{"huntNeeded", kChoice, "all", "all|first|only", kSetting, Owner::activationsSpots, page::none,
+                                 panel::activationsSpots};
 
 // MARK: - Clocks
 
@@ -639,8 +644,10 @@ inline constexpr Number mapSetupInForce{"mapSetupInForce", 0, {0, 1}, kInternal,
 /// Kept by earlier versions, which had operating styles: the one the Operating set-up was last set up for.
 inline constexpr Retired mapSetupStyle{"mapSetupStyle", State::stored, Owner::map,
                                        "the operating style the Operating set-up was set up for"};
-/// Kept by earlier versions: the operating style chosen (social, chasing, contest, portable).
-inline constexpr Retired mapOperatingStyle{"mapOperatingStyle", State::stored, Owner::map, "the operating style chosen"};
+/// Kept by earlier versions: the operating style chosen (social, chasing, contest, portable). Read once, when the hunt is first
+/// read: Chasing is the hunt DX with Needed first; then removed.
+inline constexpr Text mapOperatingStyle{"mapOperatingStyle", kChoice, "", "social|chasing|contest|portable", kInternal, Owner::map,
+                                        page::none, panel::none, kKeptByNone, State::moved};
 /// Kept by earlier versions: what each operating style kept, "mapStyle" and the style ("Social") then a key, or "Saved"; its own
 /// defaults (Save) after "Mine".
 inline constexpr Record mapStyle{"mapStyle", "a style (Social), then a key, Saved, Mine, or Mine and a key", kSetting, Owner::map, page::none,
@@ -843,9 +850,10 @@ inline constexpr Text mapSpotsHidden{"mapSpotsHidden", kList, "", ",", kView, Ow
 inline constexpr Flag mapSpotsOnly{"mapSpotsOnly", kOff, kView, Owner::map, page::none, panel::map};
 /// The station Who hears shows, by its call.
 inline constexpr Text mapSpotsOnlyCall{"mapSpotsOnlyCall", kText, "", "", kView, Owner::map, page::none, panel::map};
-/// The spots' program: "" any, "-" plain DX, "POTA" or another program.
-inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kView, Owner::map, page::none, panel::map,
-                                      kKeptByWorkflow};
+/// Kept by earlier versions: the program On the Air's spots were kept to ("-" plain DX). Read once, when the hunt is first read
+/// (POTA and WWFF their ticks, plain DX the DX tick, when nothing is ticked yet); then removed.
+inline constexpr Text mapSpotsProgram{"mapSpotsProgram", kChoice, "", "|-|POTA|a program", kInternal, Owner::map, page::none, panel::none,
+                                      kKeptByNone, State::moved};
 /// Only DX spots.
 inline constexpr Flag mapSpotsDxOnly{"mapSpotsDxOnly", kOff, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// Only spots of the stations named here (More Filters' Spotted).

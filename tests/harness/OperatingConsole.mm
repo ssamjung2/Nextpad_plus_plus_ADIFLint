@@ -118,11 +118,10 @@ void startLogging() {
         seekZoom(mc);
         CHECK(((NSSegmentedControl *)viewWithIdentifier(mc, @"map.workflow")).selectedSegment == 1 &&
                   ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age")).indexOfSelectedItem == 1 &&
-                  ((NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.pota")).indexOfSelectedItem == 3 &&
-                  [zoomText.stringValue isEqualToString:@"2.5×"],
-              "Start Logging's Map: On the Air, the last 5 minutes, plain DX, at 2.5× (%s)", zoomText.stringValue.UTF8String);
+                  !viewWithIdentifier(mc, @"map.hunt").hidden && [zoomText.stringValue isEqualToString:@"2.5×"],
+              "Start Logging's Map: On the Air, the last 5 minutes, the hunt shown, at 2.5× (%s)", zoomText.stringValue.UTF8String);
         // Back as the tests after expect: the whole world in view (the list shows the stations in view), the
-        // last 30 minutes' spots, every program.
+        // last 30 minutes' spots.
         NSButton *world = nil;
         std::function<void(NSView *)> seekWorld = [&](NSView *v) {
             if ([v isKindOfClass:NSButton.class] && [v.toolTip hasPrefix:@"The whole world"]) world = (NSButton *)v;
@@ -131,12 +130,9 @@ void startLogging() {
         seekWorld(mc);
         CHECK(world != nil, "the Map's World button");
         [world performClick:nil];
-        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age"),
-                      *program = (NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.pota");
+        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mc, @"map.filter.age");
         [age selectItemAtIndex:4];
         [age sendAction:age.action to:age.target];
-        [program selectItemAtIndex:0];
-        [program sendAction:program.action to:program.target];
     }
 }
 

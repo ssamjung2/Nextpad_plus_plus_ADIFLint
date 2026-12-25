@@ -50,6 +50,7 @@
 #import "Tools/EnrichLog.h"
 #import "Tools/Families.h"
 #import "Tools/Imports.h"
+#import "Services/Hunt.h"
 #import "Services/IotaGroups.h"
 #import "Foundation/L10n.h"
 #import "Tools/Labels.h"
@@ -601,9 +602,12 @@ static void routeContentEvents() {
     // The Map's calls the console makes (it names no panel).
     console::setApplyPanesHandler(^{ map::applyPanes(); });
     console::setListSuppressedHandler(^(bool on) { map::setListSuppressed(on); });
-    // New QSO's calls the Activation view's toolbar makes: the mode toggle, Spot Myself.
+    // New QSO's calls the Activation view's toolbar makes: the mode toggle (the hunt's mode too: the Spots panel lists it), Spot Myself.
     console::ActivationCalls activation;
-    activation.setModeGroup = ^(int group) { newqso::setModeGroup(group); };
+    activation.setModeGroup = ^(int group) {
+        newqso::setModeGroup(group);
+        hunt::setModeGroup(group);
+    };
     activation.canSetMode = ^bool { return newqso::canSetMode(); };
     activation.spotMyself = ^{ newqso::spotMyself(); };
     activation.spotMyselfBlocked = ^NSString * {
@@ -875,6 +879,11 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                 });
                 activationsspots::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { newqso::useSpot(fields); });
                 map::setSpotHandler(^(const std::vector<std::pair<std::string, std::string>> &fields) { newqso::useSpot(fields); });
+                // A station chosen in the Spots panel is chosen on the Map, and one chosen on the Map in the panel.
+                activationsspots::setChooseHandler(^(const std::string &call, const std::string &band) { map::chooseStation(call, band); });
+                map::setStationChosenHandler(^(const std::string &call, const std::string &band) {
+                    activationsspots::chooseStation(call, band);
+                });
                 if (settings::recordPanel.get()) editor::showPanel(true);
                 editor::schedule(0.1);
                 dispatch_async(dispatch_get_main_queue(), ^{ capture::startIfWanted(); });

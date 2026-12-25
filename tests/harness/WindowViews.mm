@@ -307,7 +307,8 @@ void activation() {
     choose(layoutCommand(@"reset"));  // its five panels as they come, whatever a part before changed there
     NSToolbar *t = window().toolbar;
     NSArray<NSString *> *const want = @[ @"views.switcher", @"activation.toolbar.mode", @"activation.toolbar.spotmyself",
-                                         NSToolbarFlexibleSpaceItemIdentifier, @"activation.toolbar.switches", @"console.toolbar.panels" ];
+                                         @"activation.toolbar.p2p", NSToolbarFlexibleSpaceItemIdentifier, @"activation.toolbar.switches",
+                                         @"console.toolbar.panels" ];
     std::string unnamed;
     for (NSToolbarItem *item in t.items) {
         if ([item.itemIdentifier hasPrefix:@"NSToolbar"]) continue;
@@ -319,14 +320,17 @@ void activation() {
     CHECK([identifiers(t) isEqualToArray:want] && unnamed.empty(),
           "the Activation view's toolbar: %s; each item and button named, each button explained (not:%s)",
           str([identifiers(t) componentsJoinedByString:@" "]).c_str(), unnamed.empty() ? " none" : unnamed.c_str());
-    {  // The panel buttons and Offline and Night as buttons or not at all: short of room they go into the » menu whole, never AppKit's
-       // collapsed pop-up, a blank capsule for buttons that can each be on (as the trail's pictures show it, 900 points wide).
+    {  // The panel buttons, Offline and Night, and Park-to-Park as buttons or not at all: short of room they go into the » menu whole,
+       // never AppKit's collapsed pop-up, a blank capsule for buttons that can each be on (as the trail's pictures show it, 900 points
+       // wide).
         NSToolbarItemGroup *panels = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
         NSToolbarItemGroup *switches = (NSToolbarItemGroup *)toolbarItem(window(), @"activation.toolbar.switches");
+        NSToolbarItemGroup *p2p = (NSToolbarItemGroup *)toolbarItem(window(), @"activation.toolbar.p2p");
         CHECK(panels.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded &&
-                  switches.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded,
-              "Activation's panel buttons and Offline and Night never collapse into a pop-up (%ld, %ld)",
-              (long)panels.controlRepresentation, (long)switches.controlRepresentation);
+                  switches.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded &&
+                  p2p.controlRepresentation == NSToolbarItemGroupControlRepresentationExpanded,
+              "Activation's panel buttons, Offline and Night, and Park-to-Park never collapse into a pop-up (%ld, %ld, %ld)",
+              (long)panels.controlRepresentation, (long)switches.controlRepresentation, (long)p2p.controlRepresentation);
     }
     {  // New QSO's spare height, however tall its frame, goes to the message under the notes: Look up just under the time's box,
        // Spot when logging's boxes one under the other.
@@ -384,14 +388,31 @@ void activation() {
         [t validateVisibleItems];
         return std::string(spot.enabled ? "on: " : "off: ") + str(spot.toolTip);
     };
+    // Park-to-Park: the hunt's tick, available only while an activation runs; a click ticks it (huntTicks), lit; again, unticks it.
+    NSToolbarItemGroup *p2pGroup = nil;
+    NSInteger p2pAt = -1;
+    NSToolbarItem *p2p = toolbarItem(window(), @"activation.toolbar.p2p.button", &p2pGroup, &p2pAt);
+    auto p2pNow = [&] {
+        [t validateVisibleItems];
+        return p2p && p2p.enabled;
+    };
+    auto p2pLit = [&] { return p2pGroup && p2pAt >= 0 && [p2pGroup isSelectedAtIndex:p2pAt]; };
     field(@"FREQ", @"");
     const std::string idle = spotNow();
+    const bool p2pIdle = p2pNow();
     NSWindow *task = operatingaidspanel::startActivation();
     choose(kActivation);
     field(@"FREQ", @"");
     const std::string noFreq = spotNow();
     field(@"FREQ", @"14.062");
     const std::string ready = spotNow();
+    const bool p2pActive = p2pNow();
+    clickToolbarItem(window(), @"activation.toolbar.p2p.button");
+    pump(0.3);
+    const bool p2pTicked = iniValue("huntTicks").find("P2P") != std::string::npos && p2pLit();
+    clickToolbarItem(window(), @"activation.toolbar.p2p.button");
+    pump(0.3);
+    const bool p2pUnticked = iniValue("huntTicks").find("P2P") == std::string::npos && !p2pLit();
     NSString *urlLog = [tmp stringByAppendingPathComponent:@"activation-urls.txt"];
     setenv("ADIFLINT_TEST_URL_LOG", urlLog.UTF8String, 1);
     clickToolbarItem(window(), @"activation.toolbar.spotmyself");
@@ -410,6 +431,10 @@ void activation() {
               [opened hasPrefix:@"opened https://pota.app/"] && offline == "off: Not in Offline Mode.",
           "Spot Myself: %s; in an activation, %s; with FREQ, %s; clicked, pota.app (%s); in Offline Mode, %s", idle.c_str(), noFreq.c_str(),
           ready.c_str(), str([opened stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]).c_str(), offline.c_str());
+    CHECK(p2p && !p2pIdle && p2pActive && p2pTicked && p2pUnticked,
+          "Park-to-Park: dimmed with no activation (%d), available in one (%d); a click ticks the hunt's Park-to-Park, lit (%d); again, "
+          "unticks it (%d)",
+          !p2pIdle, p2pActive, p2pTicked, p2pUnticked);
 
     // Offline and Night: each turns its setting over, lit while on; the menu's command turns it back, and the button follows.
     NSToolbarItemGroup *switches = nil;
@@ -573,7 +598,8 @@ void views() {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Logbook — views.adi | logtable | views.switcher | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
-                      "activation.toolbar.spotmyself activation.toolbar.switches console.toolbar.panels | status bar | menu | 3"},
+                      "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
+                      "status bar | menu | 3"},
         {kConsole, "Operating — views.adi | map newqso | " + consoleItems + " | status bar | menu | 1"}};
     CHECK(window().visible && shows() == all[3].is, "Start Logging: the Operating view, in its Map Focus layout (%s)", shows().c_str());
     CHECK(window().titleVisibility == NSWindowTitleHidden && switcher().segmentCount == 4 &&

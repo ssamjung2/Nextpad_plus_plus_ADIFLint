@@ -12,6 +12,7 @@
 // See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
+#import "Services/Hunt.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
 #import "Foundation/Observe.h"
@@ -67,6 +68,7 @@ namespace map {
 
 void qsoFilterChanged(NSControl *c) {
     settings::mapContacts.set(mw.contacts.state == NSControlStateValueOn);
+    if (c == mw.band) hunt::setBand(mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "");  // one band everywhere
     if (c == mw.dates && mw.dates.indexOfSelectedItem == 4) showDateRange();
     if (c == mw.confirmed && mw.viewSetConfirmed) {  // your own choice now, not Needs confirmation's
         mw.viewSetConfirmed = false;
@@ -99,35 +101,6 @@ MapHeader makeHeader() {
         settings::mapSpotsAgeAt.set(mw.spotAgeBar.indexOfSelectedItem);
         if (mw.spotAge) [mw.spotAge selectItemAtIndex:mw.spotAgeBar.indexOfSelectedItem];
         refreshSpots();
-    });
-    mw.dxccBar = ADIFPopup(@[ @"Any DXCC", @"Needed on its band", @"New DXCC", @"New band", @"New mode", @"Worked before" ]);
-    mw.potaBar = ADIFPopup(@[ @"Any program", @"POTA only", @"New POTA parks", @"Plain DX only" ]);
-    for (NSPopUpButton *p in @[ mw.dxccBar, mw.potaBar ]) {  // "DXCC: New band", "Spots: POTA only" while they filter (before
-                                                              // their actions: a control's action is its cell's)
-        NSMenu *items = p.menu;
-        ADIFPrefixPopUpCell *c = [[ADIFPrefixPopUpCell alloc] initTextCell:@"" pullsDown:NO];
-        p.cell = c;
-        c.menu = items;
-        c.prefix = p == mw.dxccBar ? T(@"DXCC:") : T(@"Spots:");
-        [c selectItemAtIndex:0];
-    }
-    mw.dxccBar.identifier = @"map.filter.dxccneed";
-    mw.dxccBar.toolTip = T(@"The spots by what they mean for your DXCC (the Quick Views have them too)");
-    ADIFOnAction(mw.dxccBar, ^{
-        static const int kLens[] = {0, 1, 2, 3, 4, 8};
-        NSInteger i = std::clamp<NSInteger>(mw.dxccBar.indexOfSelectedItem, 0, 5);
-        chooseQuickView(kLens[i]);
-    });
-    mw.potaBar.identifier = @"map.filter.pota";
-    mw.potaBar.toolTip = T(@"POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, "
-                           @"no program); as Sources and Filters' program");
-    ADIFOnAction(mw.potaBar, ^{
-        NSInteger i = mw.potaBar.indexOfSelectedItem;
-        settings::mapSpotsProgram.set(i == 1 || i == 2 ? "POTA" : i == 3 ? "-" : "");
-        fillSpotsPopover();
-        if (i == 2) chooseQuickView(5);  // New POTA parks
-        else if (mw.spotLens == 5 || mw.spotLens == 6) chooseQuickView(0);
-        else refreshSpots();
     });
     mw.spotSourceBar = ADIFPopup(@[ @"All sources" ]);
     for (adif::SpotSource src : kSpotSources) [mw.spotSourceBar addItemWithTitle:ADIFString(tr(adif::spotSourceName(src)))];
@@ -182,11 +155,12 @@ MapHeader makeHeader() {
     mw.moreFilters = smallButton(@"More Filters…", @"Keep the QSOs in chosen places: continents, countries, zones, US states, counties and "
                                                       @"regions, POTA locations; choose where unworked POTA parks show", ^{ showMoreFilters(); });
     mw.moreFilters.identifier = @"map.filter.more";
-    mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)", ^{
+    mw.clearFilters = smallButton(@"Clear", @"Show every QSO again: all bands, modes, dates and places (and On the Air, every source and "
+                                            @"place; the hunt stays as ticked)", ^{
         settings::Batch cleared;  // told once
         for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
-        if (onAir()) {  // every spot again: any program, source and country too
-            settings::mapSpotsProgram.set("");
+        hunt::setBand("");  // the Spots panel's band strip too
+        if (onAir()) {  // every source and country again (the hunt is the sidebar's, and the Spots panel's)
             settings::mapSpotsHidden.clear();
             settings::mapSpotsDxOnly.set(false);
             settings::mapSpotsStations.clear();
@@ -194,8 +168,7 @@ MapHeader makeHeader() {
             settings::mapSpotsOnly.set(false);
             if (mw.filterPopover) fillPlaceControls();
             fillSpotsPopover();
-            if (mw.spotLens > 0) chooseQuickView(0);
-            else refreshSpots();
+            refreshSpots();
         }
         if (mw.viewSetConfirmed) {  // Needs confirmation's filter gone: All QSOs
             mw.viewSetConfirmed = false;
@@ -294,8 +267,8 @@ MapHeader makeHeader() {
     mw.chips = [[NSStackView alloc] initWithFrame:NSZeroRect];
     mw.chips.spacing = 4;
     mw.chips.identifier = @"map.chips";
-    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
-                            mw.moreFilters, mw.clearFilters ]) {
+    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.moreFilters,
+                            mw.clearFilters ]) {
         c.controlSize = NSControlSizeSmall;
         c.font = theme::small();
     }
@@ -312,8 +285,8 @@ MapHeader makeHeader() {
     toolbar.identifier = @"map.toolbar";
     // The filters, then their tags and Clear. The workflows and the panes' buttons are the toolbar's (MapToolbar.mm);
     // Save View, Copy Map and Focus Map are in its More.
-    for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.dxccBar, mw.potaBar, mw.spotAgeBar, mw.spotSourceBar,
-                                    mw.continentPopup, mw.moreFilters ]),
+    for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
+                                    mw.moreFilters ]),
                          cluster(@[ mw.chips, mw.clearFilters ]) ])
         [toolbar addSubview:v];
     return MapHeader{nil, toolbar};

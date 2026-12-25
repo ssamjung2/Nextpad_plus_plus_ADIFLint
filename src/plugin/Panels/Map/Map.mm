@@ -178,11 +178,8 @@ std::string utcAt(long long epoch, const char *format) {
 
 std::string idleStatus() {
     switch (workflow()) {
-        case 1:  // On the Air: Needed on its band and the parks' Quick Views say what they show first
-            if (mw.spotLens == 1)
-                return tr("Needed on its band: the DXCC entities and bands you need. Click a spot for why, then New QSO "
-                          "(\u2318\u21A9); the grey line shows where openings are likely. Scroll or pinch to zoom, drag to move.");
-            if (mw.spotLens == 5 || mw.spotLens == 6)
+        case 1:  // On the Air: hunting the parks says what comes first
+            if (hunt::current().ticks & (adif::hunt::kPota | adif::hunt::kParkToPark))
                 return tr("POTA activators: those at parks you haven't hunted come first. Click an activator's badge for its park, "
                           "then New QSO (\u2318\u21A9). Scroll or pinch to zoom, drag to move.");
             return tr("Click a spot for what it means for your log, then New QSO (\u2318\u21A9); the list's Spots ranks them, the best first. "
@@ -706,14 +703,12 @@ void cmdOnAirMap() {
 void showForLogging() {
     if (!mw.host || setupInForce() != Setup::Operating) return;  // the World Map's set-up in its own window: left as it is
     if (workflow() != 1) switchWorkflow(1);
-    settings::mapQuickView.set(0);
-    settings::mapSpotsProgram.set("-");
+    settings::mapQuickView.set(0);  // the hunt alone, as you ticked it
     settings::mapShowPota.set(false);
     settings::mapSpotsAgeAt.set(1);  // kSpotAges[1]: 5 minutes
     [mw.spotAgeBar selectItemAtIndex:1];
     if (mw.spotAge) [mw.spotAge selectItemAtIndex:1];
     syncControls();
-    fillDxccPotaBars();
     dispatch_async(dispatch_get_main_queue(), ^{  // the frames laid out: the map's middle is known
         double lon = 0, lat = 0, zoom = 0;
         std::vector<std::string> home = settings::mapHomeView.items();

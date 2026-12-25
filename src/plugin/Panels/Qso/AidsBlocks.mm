@@ -18,6 +18,7 @@
 #import "Foundation/Strings.h"
 #import "Services/AidScripts.h"
 #import "Services/Country.h"
+#import "Services/Hunt.h"
 #import "Services/Opportunities.h"
 #import "Services/RunningContest.h"
 #import "Services/Spots.h"
@@ -291,6 +292,7 @@ static aids::Context suggestionContext(aids::Activity activity, aids::Level leve
     for (const aids::Prompt &p : aids::library()) c.noteWords.push_back(*p.note ? tr(p.note) : std::string());
     c.level = level;
     c.modes = group ? sc::modeBit(*group) : 0;
+    c.parkToPark = activity == aids::Activity::Activating && !c.contest && (hunt::current().ticks & adif::hunt::kParkToPark);
     return c;
 }
 

@@ -119,7 +119,8 @@ ADIFAidsContents aidsContents(aids::Activity activity, aids::Height height, aids
 void aidsFollow(aids::Activity activity, aids::Moment moment);
 
 /// What you are doing, which the aids are for (Aids.mm): Activating while an activation or a contest runs; Hunting while New QSO's
-/// contact is from the hunt (a spot used, in the Spots panel or on the Map, or a station the Map has spotted); else Everyday.
+/// contact is from the hunt (a spot used, in the Spots panel or on the Map, a station either shows from the hunt, or one the Map has
+/// spotted); else Everyday.
 aids::Activity aidsActivity();
 /// The harness's activity in place of what is going on, until it gives none (+[ADIFAidsPanel useActivityForTests:]).
 void useActivityForTests(std::optional<aids::Activity> activity);

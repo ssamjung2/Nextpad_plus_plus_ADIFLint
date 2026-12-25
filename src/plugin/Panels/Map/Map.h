@@ -74,6 +74,12 @@ bool shownArea(std::array<double, 4> *box);
 void detailChanged();
 /// Where a spot's Use in New QSO sends its fields (New QSO, set up by ADIFLint.mm).
 void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields));
+/// Where a spot chosen on the map (by you, not by chooseStation) is told, with its call and band: the shell has the Spots panel
+/// choose it (ADIFLint.mm).
+void setStationChosenHandler(void (^handler)(const std::string &call, const std::string &band));
+/// A station's spot on a band chosen and shown on the map (the Spots panel chose it), when the Map shows On the Air and has it; nothing
+/// is told to the station-chosen handler.
+void chooseStation(const std::string &call, const std::string &band);
 /// The Map's own list hidden (true) while the Log Table shows the same records beside it in the console, shown again after (the
 /// layout's choice of showing it stays as it was).
 void setListSuppressed(bool on);

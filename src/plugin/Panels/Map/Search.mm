@@ -315,18 +315,4 @@ void fillSynced() {
     mw.synced.toolTip = ADIFString(tr("Confirmations last downloaded (Uploads & Confirmations); click to open it") + "\n" + tip);
 }
 
-void fillDxccPotaBars() {
-    if (!mw.dxccBar) return;
-    static const int kDxccLens[] = {0, 1, 2, 3, 4, 8};  // the menu's items: the Quick View each chooses
-    NSInteger at = 0;
-    for (NSInteger i = 0; i < (NSInteger)std::size(kDxccLens); ++i)
-        if (kDxccLens[i] == mw.spotLens) at = i;
-    [mw.dxccBar selectItemAtIndex:at];
-    std::string program = settings::mapSpotsProgram.get();
-    [mw.potaBar selectItemAtIndex:program == "-" ? 3 : program == "POTA" ? (mw.spotLens == 5 ? 2 : 1) : 0];
-    for (NSPopUpButton *p in @[ mw.dxccBar, mw.potaBar ]) [p invalidateIntrinsicContentSize];  // "DXCC: New band" is wider than "New band"
-    for (NSView *v = mw.dxccBar.superview; v; v = v.superview)
-        if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
-}
-
 }  // namespace map

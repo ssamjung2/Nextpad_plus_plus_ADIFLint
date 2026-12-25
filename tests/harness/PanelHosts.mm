@@ -411,12 +411,12 @@ void panelHosts() {
                                                                           &topLon, &topLat);
         bool atPole = topLat > 89.5 && lat < 43.07;
         NSSegmentedControl *workflow = (NSSegmentedControl *)viewWithIdentifier(root, @"map.workflow");
-        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.age"),
-                      *pota = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.pota");
+        NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(root, @"map.filter.age");
         CHECK(map.window == console && known && (std::fabs(lon + 28.15) < 0.5 || std::fabs(lon + 89.4) < 1) &&
                   (std::fabs(lat - 43.07) < 0.5 || atPole) && std::fabs(zoom - 2.5) < 0.01 &&
-                  workflow.selectedSegment == 1 && age.indexOfSelectedItem == 1 && pota.indexOfSelectedItem == 3,
-              "Containment: Start Logging: the Interactive Map docked, On the Air, the last 5 minutes, plain DX, at %.2f× about %.2f, "
+                  workflow.selectedSegment == 1 && age.indexOfSelectedItem == 1,
+              "Containment: Start Logging: the Interactive Map docked, On the Air, the last 5 minutes, the hunt as ticked, at %.2f× "
+              "about %.2f, "
               "%.2f (the Home View%s; %s)",
               zoom, lat, lon, atPole ? ", as far north as the map goes, its top at the pole" : "", known ? "known" : "not known");
         const std::string first = sizes();
@@ -630,10 +630,10 @@ void panelHosts() {
         NSTableView *t = findTable(panel);
         return t ? (long)[t.dataSource numberOfRowsInTableView:t] : -1L;
     };
-    auto worked = [](NSView *panel, NSString *call) -> std::string {  // a spot's Worked column: NEW, worked or today
+    auto worked = [](NSView *panel, NSString *call) -> std::string {  // a spot's Needed column: NEW park, worked, today...
         NSTableView *t = findTable(panel);
         for (NSInteger r = 0; t && r < [t.dataSource numberOfRowsInTableView:t]; ++r)
-            if ([cell(t, r, @"1") isEqualToString:call]) return cell(t, r, @"7").UTF8String ?: "";
+            if ([cell(t, r, @"1") isEqualToString:call]) return cell(t, r, @"5").UTF8String ?: "";
         return "(no spot)";
     };
     auto minuteTimers = []() {  // the repeating timers of a minute made while captured: Spots' refresh
@@ -650,7 +650,7 @@ void panelHosts() {
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
         return spotRows(panel);
     };
-    // WG0Y logged today on 20m (its spot's band): its Worked column then; the log put back. Showing, the change is waited for (to 10 s,
+    // WG0Y logged today on 20m (its spot's band): its Needed column then; the log put back. Showing, the change is waited for (to 10 s,
     // under load); closed, nothing may change, which can't be waited for: a fixed wait.
     auto loggedToday = [&](NSView *panel, bool shows) {
         std::string was = H.doc, before = worked(panel, @"WG0Y");
@@ -674,7 +674,7 @@ void panelHosts() {
                      [&](NSView *panel) {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
                          std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, true);
-                         CHECK(minuteTimers() == 1 && before == 3 && after == 4 && was == "NEW" && marked == "today",
+                         CHECK(minuteTimers() == 1 && before == 5 && after == 6 && was == "NEW park" && marked == "today",
                                "Containment: Spots docked: its minute's refresh fetches the spots again (%ld, then %ld; %d timer), "
                                "and a change to the log marks them again (WG0Y %s, then %s)",
                                before, after, minuteTimers(), was.c_str(), marked.c_str());
@@ -682,12 +682,41 @@ void panelHosts() {
                      [&](NSView *panel) {
                          long before = spotRows(panel), after = minute(panel, moreSpots);
                          std::string was = worked(panel, @"WG0Y"), marked = loggedToday(panel, false);
-                         CHECK(before == 3 && after == 3 && was == "NEW" && marked == "NEW",
+                         CHECK(before == 5 && after == 5 && was == "NEW park" && marked == "NEW park",
                                "Containment: Spots with its frame closed: neither refreshed (%ld, then %ld) nor marked again "
                                "(WG0Y %s, then %s)",
                                before, after, was.c_str(), marked.c_str());
                      },
                      "Spots", NSZeroSize});
+    {  // The Spots panel wants the spot feeds while it shows (the hunt lists the DX cluster's spots with the activators, bv-14): on
+       // its own, Spothole's timer runs; hidden, it stops. Then its frame in Start Logging's layout closed, so that the Map's checks
+       // below see the feeds the Map alone wants.
+        auto feedsRunning = []() {
+            for (NSTimer *t in gScheduledMade)
+                if (t.valid && (t.timeInterval == 120 || t.timeInterval == 300)) return true;
+            return false;
+        };
+        NSMenuItem *spotsItem = panelsMenuItem(@"org.nextpad.adiflint.panels.spots");
+        const bool idle = !feedsRunning();
+        toggle(spotsItem);
+        pump(0.3);
+        const bool alone = feedsRunning();
+        NSWindow *sw = windowTitled(@"Spots");
+        NSView *sp = sw ? findTable(sw.contentView).enclosingScrollView.superview : nil;
+        toggle(spotsItem);
+        pump(0.3);
+        const bool hidden = !feedsRunning();
+        run("Start Logging");
+        pump(0.5);
+        if (NSView *f = frameOf(sp)) act(f, @"frame.actions.close", nil);
+        const bool gone = sp && !frameOf(sp);
+        [console performClose:nil];
+        pump(0.3);
+        CHECK(idle && alone && hidden && gone,
+              "Containment: the Spots panel on its own starts the spot feeds (%s, then %s), hidden stops them (%s); its frame closed in "
+              "Start Logging's layout (%s)",
+              idle ? "off" : "on", alone ? "on" : "off", hidden ? "stopped" : "still on", gone ? "closed" : "not closed");
+    }
     captureTimers(false);
 
     // The Log Table: its content its tool pane, a spreadsheet. While it shows, in the console too, it follows the log: its columns

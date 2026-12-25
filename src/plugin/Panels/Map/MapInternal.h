@@ -9,6 +9,7 @@
 
 #import "Panels/Map/Map.h"
 #import "Foundation/PluginHost.h"
+#import "Services/Hunt.h"
 #import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
 #import "Panels/Map/MapView.h"
@@ -153,7 +154,10 @@ struct MapWindowState {
     NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; On the Air a dot of the feeds' health, clicked their state
     NSPopUpButton *continentPopup = nil;  ///< the toolbar's continent (one of More Filters' continents)
     NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< On the Air's: how new the spots, from which source (as Sources and Filters)
-    NSPopUpButton *dxccBar = nil, *potaBar = nil;          ///< On the Air's: which DXCC needs (the Quick View), which program
+    NSStackView *huntBox = nil;                          ///< On the Air's hunt, atop the Quick Views card: its ticks and Needed
+    std::vector<std::pair<unsigned, NSButton *>> huntTicks;  ///< its tick boxes, a hunt tick each (adif_hunt.h)
+    NSSegmentedControl *huntNeeded = nil;                ///< its Needed
+    bool choosingStation = false;  ///< a station chosen for the Spots panel (chooseStation): not told back to it
     NSButton *synced = nil;  ///< the status bar's last confirmations download; a click opens Uploads & Confirmations
     NSStackView *chips = nil;             ///< the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;         ///< the selected panel's Center
@@ -183,8 +187,6 @@ struct MapWindowState {
     NSView *bandBody = nil;  ///< Band conditions' body, opened by a reason's arrow
     int markedDxcc = 0;      ///< the entity a reason's arrow marked in the list's DXCC (what is chosen on the map stays)
     ADIFMapHit markedFor;    ///< while this stays chosen
-    int spotLens = 0;          ///< On the Air's Quick View: which of the spots show
-    size_t lensCounts[9] = {};  ///< how many stations each of On the Air's views has (kOnAirViews)
     bool applyingView = false;  ///< a Quick View is setting the layers: not a change of the user's own
     bool viewSetConfirmed = false;  ///< Needs confirmation set the Confirmed menu to Not confirmed (undone to All QSOs)
     // The watch list: the selected panel's Watch, its editor (the Spots section), and the header's
@@ -217,7 +219,7 @@ struct MapWindowState {
     NSButton *spotsButton = nil, *refreshSpotsButton = nil, *useSpot = nil, *spotsOnly = nil;
     NSTextField *spotsOnlyCall = nil;  ///< the station whose listeners Show who hears shows
     NSPopover *spotsPopover = nil;     ///< Sources and Filters' popover
-    NSPopUpButton *spotAge = nil, *spotProgram = nil;  ///< its age and program
+    NSPopUpButton *spotAge = nil;  ///< its age
     NSButton *spotSource[4] = {};  ///< as kSpotSources
     NSButton *spotDxOnly = nil;  ///< Only DX: your own country's stations left out
     NSTextField *spotStatus = nil;  ///< Sources and Filters' status: the stations on the map, then the feeds' state
@@ -289,8 +291,6 @@ void showHover(const std::string &text);
 /// The footer (`map.footer`), made once with the window: what the map shows (`mw.scopeLabel`; On the Air the feeds' health, a click
 /// for Sources and Filters) and what is under the pointer (`mw.hover`, how to use the map at first).
 NSView *makeFooter();
-/// Whether a spotted station belongs in one of On the Air's views (`lens`, kOnAirViews; `watched`: on your watch list).
-bool inLens(int lens, const adif::Spot &sp, const adif::SpotStatus &st, bool watched);
 /// History's Needs confirmation sets the Confirmed menu to Not confirmed; another view, or On the Air, sets it to All QSOs, but only
 /// where Needs confirmation set it (`viewSetConfirmed`).
 void applyViewFilters();
@@ -321,8 +321,6 @@ void fillHomeMenu(NSMenu *menu);
 void fillViewsMenu(NSMenu *menu);
 /// The status bar's last download: when confirmations were last downloaded (the latest of the services).
 void fillSynced();
-/// On the Air's DXCC and POTA menus in the filter bar, as the Quick View and the spots' program are.
-void fillDxccPotaBars();
 /// A layer's own menu (right-click its name; the menu titled "layer:<ident>"): its boxes; Only This Layer; how strongly worked areas
 /// are shaded.
 void fillLayerMenu(NSMenu *menu);
@@ -362,8 +360,6 @@ void controlsFollow();
 /// A layer's box changed (`which`: 0 Show, 1 Overlay, 2 Labels). Ticking Show turns that layer's Labels on too, and its Overlay where
 /// Show is Worked.
 void layerChanged(MapLayerId id, int which);
-/// Which spots a Quick View shows (On the Air): its own, or the one your view was saved with.
-int lensOfView(int view);
 /// The QSOs of what was chosen, for the list's Selected; shown there when a click on the map chose them (`kind`), unless the list
 /// shows that kind of thing already.
 void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHit::None);
@@ -729,18 +725,16 @@ struct HistoryView {
 };
 /// History's Quick Views, in their order.
 extern const HistoryView kHistoryViews[11];
-/// One of On the Air's Quick Views: which of the spots show, by what they mean for the log.
-struct OnAirView {
-    const char *title;  ///< its name (English, for tr)
-    NSString *symbol;   ///< its SF Symbol
-    const char *tip;    ///< its tooltip (English, for tr)
-};
-/// On the Air's Quick Views, in their order (a lens each: mw.spotLens).
-extern const OnAirView kOnAirViews[9];
-/// How many there are.
-extern const size_t kOnAirViewCount;
-/// On the Air's My watch list view.
-extern const int kWatchView;
+/// The row mapQuickView gives On the Air's first view of your own. Its nine Quick Views went with the hunt (bv-14), and the rows kept
+/// still count them, so a kept row keeps its meaning; a row before this one is none of yours: the hunt alone.
+extern const int kOnAirFirstOwn;
+/// What a view saved before the hunt asks of it: its lens, one of On the Air's nine Quick Views (All spots, Needed on its band, New
+/// DXCC, New band, New mode, New POTA parks, POTA activators, My watch list, Worked before), as ticks and Needed.
+adif::hunt::Hunt huntOfLens(int lens);
+/// On the Air's hunt (the Quick Views card's ticks and Needed) as the hunt is, the card named for it; History's card named Quick Views.
+void fillHunt();
+/// The hunt changed (ADIFHuntChangedNotification): the ticks shown, the band chosen, a view of yours let go of, the spots again.
+void huntChanged();
 /// Save View...: a popover for a name for the view as it is, beside `anchor`.
 void showSaveView(NSView *anchor);
 /// Your Quick Views as kept (`mapUserViews`): each its name, workflow (wf), lens, values and the filter bar's choices.

@@ -239,7 +239,8 @@ struct Link {
 using LinkRef = std::shared_ptr<Link>;  // the blocks keep it alive; its generation says whether it still counts
 
 struct {
-    bool wanted = false;
+    bool wanted = false;                            // the Map's layer or the Spots panel wants them
+    bool mapWanted = false, panelWanted = false;  // each one's claim
     adif::SpotList list{5000};
     NSTimer *prune = nil;
     bool notifyQueued = false;
@@ -921,10 +922,22 @@ bool lowPower() { return ADIFSlowNetwork(); }
 
 }  // namespace
 
-void setWanted(bool w) {
+// Either claim keeps the feeds running; they stop when neither wants them.
+static void wantedChanged() {
+    bool w = f.mapWanted || f.panelWanted;
     if (w == f.wanted) return;
     f.wanted = w;
     restart();
+}
+
+void setWanted(bool w) {
+    f.mapWanted = w;
+    wantedChanged();
+}
+
+void setPanelWanted(bool w) {
+    f.panelWanted = w;
+    wantedChanged();
 }
 
 bool wanted() { return f.wanted; }

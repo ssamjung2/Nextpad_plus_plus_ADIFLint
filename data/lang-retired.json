@@ -17,6 +17,22 @@
     "ko": "%d seconds"
    }
   },
+  "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air which spots show.": {
+   "translations": {
+    "de": "Eine eigene Schnellansicht in diesem Arbeitsbereich: die Ebenen, Farben und Filter, wie sie jetzt sind, und bei Auf Sendung, welche Spots erscheinen.",
+    "es": "Una vista rápida tuya, en este modo de trabajo: las capas, colores y filtros como están ahora, y en En el aire qué spots se muestran.",
+    "fr": "Une vue rapide à vous, dans ce mode de travail : les couches, couleurs et filtres tels qu'ils sont, et À l'antenne quels spots s'affichent.",
+    "ja": "このワークフローの自分のクイックビュー: 今のレイヤー、色、フィルター、そしてオンエアではどのスポットを表示するか。",
+    "ko": "이 워크플로의 내 빠른 보기: 지금의 레이어, 색, 필터, 그리고 온에어에서는 어떤 스팟을 보일지."
+   },
+   "after": {
+    "de": "Its spots, on the Map and in the Spots panel.",
+    "es": "Its spots, on the Map and in the Spots panel.",
+    "fr": "Its spots, on the Map and in the Spots panel.",
+    "ja": "Its spots, on the Map and in the Spots panel.",
+    "ko": "Its spots, on the Map and in the Spots panel."
+   }
+  },
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and in Live which spots show.": {
    "translations": {
     "de": "Eine eigene Schnellansicht in diesem Arbeitsbereich: die Ebenen, Farben und Filter, wie sie jetzt sind, und in Live, welche Spots erscheinen.",
@@ -177,6 +193,22 @@
     "ko": "The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"
    }
   },
+  "Activator": {
+   "translations": {
+    "de": "Aktivierer",
+    "es": "Activador",
+    "fr": "Activateur",
+    "ja": "アクティベーター",
+    "ko": "액티베이터"
+   },
+   "after": {
+    "de": "Activations",
+    "es": "Activations",
+    "fr": "Activations",
+    "ja": "Activations",
+    "ko": "Activations"
+   }
+  },
   "Add Field...": {
    "translations": {
     "de": "Feld hinzufügen...",
@@ -241,6 +273,70 @@
     "ko": "Age##person"
    }
   },
+  "All programs": {
+   "translations": {
+    "de": "Alle Programme",
+    "es": "Todos los programas",
+    "fr": "Tous les programmes",
+    "ja": "すべてのプログラム",
+    "ko": "모든 프로그램"
+   },
+   "after": {
+    "de": "All problems",
+    "es": "All problems",
+    "fr": "All problems",
+    "ja": "All problems",
+    "ko": "All problems"
+   }
+  },
+  "All spots": {
+   "translations": {
+    "de": "Alle Spots",
+    "es": "Todos los spots",
+    "fr": "Tous les spots",
+    "ja": "すべてのスポット",
+    "ko": "모든 스팟"
+   },
+   "after": {
+    "de": "All sources",
+    "es": "All sources",
+    "fr": "All sources",
+    "ja": "All sources",
+    "ko": "All sources"
+   }
+  },
+  "Any DXCC": {
+   "translations": {
+    "de": "Alle DXCC",
+    "es": "Cualquier DXCC",
+    "fr": "Tout DXCC",
+    "ja": "すべてのDXCC",
+    "ko": "모든 DXCC"
+   },
+   "after": {
+    "de": "Antenna",
+    "es": "Antenna",
+    "fr": "Antenna",
+    "ja": "Antenna",
+    "ko": "Antenna"
+   }
+  },
+  "Any program": {
+   "translations": {
+    "de": "Alle Programme",
+    "es": "Cualquier programa",
+    "fr": "Tous programmes",
+    "ja": "すべてのプログラム",
+    "ko": "모든 프로그램"
+   },
+   "after": {
+    "de": "Any distance",
+    "es": "Any distance",
+    "fr": "Any distance",
+    "ja": "Any distance",
+    "ko": "Any distance"
+   }
+  },
   "Applications...": {
    "translations": {
     "de": "Anwendungen...",
@@ -255,6 +351,22 @@
     "fr": "Applications",
     "ja": "Applications",
     "ko": "Applications"
+   }
+  },
+  "Area / Program": {
+   "translations": {
+    "de": "Gebiet / Programm",
+    "es": "Zona / programa",
+    "fr": "Zone / programme",
+    "ja": "地域 / プログラム",
+    "ko": "지역 / 프로그램"
+   },
+   "after": {
+    "de": "Area",
+    "es": "Area",
+    "fr": "Area",
+    "ja": "Area",
+    "ko": "Area"
    }
   },
   "Arrange Panels": {
@@ -705,6 +817,22 @@
     "ko": "Chasing: the next needed contact. On the Air, the stations needed on their band first, plain DX only, with DXCC shading and the grey line"
    }
   },
+  "Copied {call} at {ref} ({khz} kHz {mode}) to New QSO.": {
+   "translations": {
+    "de": "{call} bei {ref} ({khz} kHz {mode}) nach Neues QSO kopiert.",
+    "es": "Se copió {call} en {ref} ({khz} kHz {mode}) a Nuevo QSO.",
+    "fr": "{call} à {ref} ({khz} kHz {mode}) copié dans Nouveau QSO.",
+    "ja": "{ref} の {call} ({khz} kHz {mode}) を新規 QSO にコピーしました。",
+    "ko": "{ref}의 {call}({khz} kHz {mode})을(를) 새 QSO에 복사했습니다."
+   },
+   "after": {
+    "de": "Copied {call} ({khz} kHz {mode}) to New QSO.",
+    "es": "Copied {call} ({khz} kHz {mode}) to New QSO.",
+    "fr": "Copied {call} ({khz} kHz {mode}) to New QSO.",
+    "ja": "Copied {call} ({khz} kHz {mode}) to New QSO.",
+    "ko": "Copied {call} ({khz} kHz {mode}) to New QSO."
+   }
+  },
   "Copy the map as it is shown now, with its legend, to paste into a message or document (Export PNG... saves it)": {
    "translations": {
     "de": "Die Karte so kopieren, wie sie jetzt zu sehen ist, mit Legende, zum Einfügen in eine Nachricht oder ein Dokument (PNG exportieren... speichert sie)",
@@ -719,6 +847,54 @@
     "fr": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
     "ja": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept",
     "ko": "Copy fields only the removed record has (e.g. GRIDSQUARE) to the one kept"
+   }
+  },
+  "Could not fetch spots from Spothole: {why}": {
+   "translations": {
+    "de": "Spots von Spothole konnten nicht abgerufen werden: {why}",
+    "es": "No se pudieron obtener los spots de Spothole: {why}",
+    "fr": "Impossible de récupérer les spots de Spothole : {why}",
+    "ja": "Spothole からスポットを取得できませんでした: {why}",
+    "ko": "Spothole에서 스팟을 가져오지 못했습니다: {why}"
+   },
+   "after": {
+    "de": "Could not download the LoTW user list: {why}",
+    "es": "Could not download the LoTW user list: {why}",
+    "fr": "Could not download the LoTW user list: {why}",
+    "ja": "Could not download the LoTW user list: {why}",
+    "ko": "Could not download the LoTW user list: {why}"
+   }
+  },
+  "Could not fetch spots: {why}": {
+   "translations": {
+    "de": "Spots konnten nicht abgerufen werden: {why}",
+    "es": "No se pudieron obtener los spots: {why}",
+    "fr": "Impossible de récupérer les spots : {why}",
+    "ja": "スポットを取得できませんでした: {why}",
+    "ko": "스팟을 가져오지 못했습니다: {why}"
+   },
+   "after": {
+    "de": "Could not fetch spots from Spothole: {why}",
+    "es": "Could not fetch spots from Spothole: {why}",
+    "fr": "Could not fetch spots from Spothole: {why}",
+    "ja": "Could not fetch spots from Spothole: {why}",
+    "ko": "Could not fetch spots from Spothole: {why}"
+   }
+  },
+  "Could not reach Spothole: {why}": {
+   "translations": {
+    "de": "Spothole ist nicht erreichbar: {why}",
+    "es": "No se pudo conectar con Spothole: {why}",
+    "fr": "Impossible de joindre Spothole : {why}",
+    "ja": "Spothole に接続できませんでした: {why}",
+    "ko": "Spothole에 연결하지 못했습니다: {why}"
+   },
+   "after": {
+    "de": "Could not fetch spots: {why}",
+    "es": "Could not fetch spots: {why}",
+    "fr": "Could not fetch spots: {why}",
+    "ja": "Could not fetch spots: {why}",
+    "ko": "Could not fetch spots: {why}"
    }
   },
   "Country data, LoTW users, award references and service accounts.": {
@@ -911,6 +1087,38 @@
     "fr": "Digital",
     "ja": "Digital",
     "ko": "Digital"
+   }
+  },
+  "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.": {
+   "translations": {
+    "de": "Doppelklicken Sie auf einen Eintrag oder wählen Sie ihn und dann In Neues QSO übernehmen. Grünes NEW: ein Park, der nicht in Ihren Logs ist; blau: diese Station heute auf diesem Band gearbeitet.",
+    "es": "Haz doble clic en uno, o selecciónalo y pulsa Usar en Nuevo QSO. NEW en verde: un parque que no está en tus logs; azul: esa estación trabajada hoy en esa banda.",
+    "fr": "Double-cliquez sur un spot, ou sélectionnez-le puis Utiliser dans Nouveau QSO. NEW en vert : un parc absent de vos journaux ; bleu : station contactée aujourd'hui sur cette bande.",
+    "ja": "ダブルクリックするか、選んで「新規 QSO で使う」を押します。緑の NEW: ログにない公園。青: 今日そのバンドで交信済みの局。",
+    "ko": "두 번 클릭하거나, 선택한 뒤 새 QSO에서 사용을 누르세요. 초록 NEW: 내 로그에 없는 공원, 파랑: 그 국과 오늘 그 밴드에서 교신함."
+   },
+   "after": {
+    "de": "Double-click a QSO to go to it in the log.",
+    "es": "Double-click a QSO to go to it in the log.",
+    "fr": "Double-click a QSO to go to it in the log.",
+    "ja": "Double-click a QSO to go to it in the log.",
+    "ko": "Double-click a QSO to go to it in the log."
+   }
+  },
+  "Double-click one, or select it and Use in New QSO. Green NEW: a reference not in your logs; blue: that station worked today on that band.": {
+   "translations": {
+    "de": "Doppelklicken Sie auf einen Eintrag oder wählen Sie ihn und dann In Neues QSO übernehmen. Grünes NEW: eine Referenz, die nicht in Ihren Logs ist; blau: diese Station heute auf diesem Band gearbeitet.",
+    "es": "Haz doble clic en uno, o selecciónalo y pulsa Usar en Nuevo QSO. NEW en verde: una referencia que no está en tus logs; azul: esa estación trabajada hoy en esa banda.",
+    "fr": "Double-cliquez sur un spot, ou sélectionnez-le puis Utiliser dans Nouveau QSO. NEW en vert : une référence absente de vos journaux ; bleu : station contactée aujourd'hui sur cette bande.",
+    "ja": "ダブルクリックするか、選んで「新規 QSO で使う」を押します。緑の NEW: ログにないリファレンス。青: 今日そのバンドで交信済みの局。",
+    "ko": "두 번 클릭하거나, 선택한 뒤 새 QSO에서 사용을 누르세요. 초록 NEW: 내 로그에 없는 레퍼런스, 파랑: 그 국과 오늘 그 밴드에서 교신함."
+   },
+   "after": {
+    "de": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.",
+    "es": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.",
+    "fr": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.",
+    "ja": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.",
+    "ko": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band."
    }
   },
   "Download POTA's park list first: Settings, POTA Parks.": {
@@ -1233,6 +1441,70 @@
     "ko": "Every POTA activator spotted"
    }
   },
+  "Every POTA activator at a park you haven't worked (New POTA parks)": {
+   "translations": {
+    "de": "Alle POTA-Aktivierer in noch nicht gearbeiteten Parks (Neue POTA-Parks)",
+    "es": "Todos los activadores POTA en parques no trabajados (Parques POTA nuevos)",
+    "fr": "Tous les activateurs POTA d'un parc pas encore contacté (Nouveaux parcs POTA)",
+    "ja": "未交信の公園のすべてのPOTAアクティベーター(新しいPOTA公園)",
+    "ko": "교신하지 않은 공원의 모든 POTA 액티베이터(새 POTA 공원)"
+   },
+   "after": {
+    "de": "Every IOTA group's box, dashed",
+    "es": "Every IOTA group's box, dashed",
+    "fr": "Every IOTA group's box, dashed",
+    "ja": "Every IOTA group's box, dashed",
+    "ko": "Every IOTA group's box, dashed"
+   }
+  },
+  "Every POTA activator spotted": {
+   "translations": {
+    "de": "Jeder gespottete POTA-Aktivierer",
+    "es": "Cada activador POTA anunciado",
+    "fr": "Chaque activateur POTA signalé",
+    "ja": "スポットされたすべてのPOTAアクティベーター",
+    "ko": "스팟된 모든 POTA 액티베이터"
+   },
+   "after": {
+    "de": "Every POTA activator at a park you haven't worked (New POTA parks)",
+    "es": "Every POTA activator at a park you haven't worked (New POTA parks)",
+    "fr": "Every POTA activator at a park you haven't worked (New POTA parks)",
+    "ja": "Every POTA activator at a park you haven't worked (New POTA parks)",
+    "ko": "Every POTA activator at a park you haven't worked (New POTA parks)"
+   }
+  },
+  "Every spot of a new DXCC entity (New DXCC)": {
+   "translations": {
+    "de": "Alle Spots eines neuen DXCC-Gebiets (Neues DXCC)",
+    "es": "Todos los spots de una entidad DXCC nueva (DXCC nuevo)",
+    "fr": "Tous les spots d'une nouvelle entité DXCC (Nouveau DXCC)",
+    "ja": "新しいDXCCエンティティのすべてのスポット(新DXCC)",
+    "ko": "새 DXCC 엔티티의 모든 스팟(새 DXCC)"
+   },
+   "after": {
+    "de": "Every country outlined, coasts and borders (Natural Earth, public domain)",
+    "es": "Every country outlined, coasts and borders (Natural Earth, public domain)",
+    "fr": "Every country outlined, coasts and borders (Natural Earth, public domain)",
+    "ja": "Every country outlined, coasts and borders (Natural Earth, public domain)",
+    "ko": "Every country outlined, coasts and borders (Natural Earth, public domain)"
+   }
+  },
+  "Every station spotted now, as the spots' own filters allow": {
+   "translations": {
+    "de": "Jede jetzt gespottete Station, soweit die Spot-Filter es zulassen",
+    "es": "Cada estación anunciada ahora, según los filtros de los spots",
+    "fr": "Chaque station signalée maintenant, selon les filtres des spots",
+    "ja": "今スポットされているすべての局 (スポットのフィルタの範囲で)",
+    "ko": "지금 스팟된 모든 국 (스팟 자체 필터에 따라)"
+   },
+   "after": {
+    "de": "Every spot of a new DXCC entity (New DXCC)",
+    "es": "Every spot of a new DXCC entity (New DXCC)",
+    "fr": "Every spot of a new DXCC entity (New DXCC)",
+    "ja": "Every spot of a new DXCC entity (New DXCC)",
+    "ko": "Every spot of a new DXCC entity (New DXCC)"
+   }
+  },
   "Every tool window and Settings centered at its first size: where you left them forgotten. They belong to no layout.": {
    "translations": {
     "de": "Alle Werkzeugfenster und die Einstellungen zentriert in ihrer ursprünglichen Größe: Ihre letzte Position wird vergessen. Sie gehören zu keiner Anordnung.",
@@ -1329,6 +1601,22 @@
     "ko": "Export Logs…"
    }
   },
+  "FT4": {
+   "translations": {
+    "de": "FT4",
+    "es": "FT4",
+    "fr": "FT4",
+    "ja": "FT4",
+    "ko": "FT4"
+   },
+   "after": {
+    "de": "FIELDID must be a positive integer (§IV.B.3).",
+    "es": "FIELDID must be a positive integer (§IV.B.3).",
+    "fr": "FIELDID must be a positive integer (§IV.B.3).",
+    "ja": "FIELDID must be a positive integer (§IV.B.3).",
+    "ko": "FIELDID must be a positive integer (§IV.B.3)."
+   }
+  },
   "Fetching spots from {site}...": {
    "translations": {
     "de": "Spots werden von {site} abgerufen...",
@@ -1336,6 +1624,22 @@
     "fr": "Récupération des spots depuis {site}...",
     "ja": "{site} からスポットを取得中...",
     "ko": "{site}에서 스팟을 가져오는 중..."
+   },
+   "after": {
+    "de": "Faint, in the spot's colour",
+    "es": "Faint, in the spot's colour",
+    "fr": "Faint, in the spot's colour",
+    "ja": "Faint, in the spot's colour",
+    "ko": "Faint, in the spot's colour"
+   }
+  },
+  "Fetching spots from {site}…": {
+   "translations": {
+    "de": "Spots werden von {site} abgerufen…",
+    "es": "Obteniendo spots de {site}…",
+    "fr": "Récupération des spots depuis {site}…",
+    "ja": "{site} からスポットを取得中…",
+    "ko": "{site}에서 스팟을 가져오는 중…"
    },
    "after": {
     "de": "Faint, in the spot's colour",
@@ -1464,6 +1768,22 @@
     "fr": "Filtre : indicatif, parc, État...",
     "ja": "フィルタ: コールサイン、公園、州...",
     "ko": "필터: 호출부호, 공원, 주..."
+   },
+   "after": {
+    "de": "Filter: call, park, mode…",
+    "es": "Filter: call, park, mode…",
+    "fr": "Filter: call, park, mode…",
+    "ja": "Filter: call, park, mode…",
+    "ko": "Filter: call, park, mode…"
+   }
+  },
+  "Filter: call, park, state…": {
+   "translations": {
+    "de": "Filter: Rufzeichen, Park, Bundesstaat…",
+    "es": "Filtro: indicativo, parque, estado…",
+    "fr": "Filtre : indicatif, parc, État…",
+    "ja": "フィルタ: コールサイン、公園、州…",
+    "ko": "필터: 호출부호, 공원, 주…"
    },
    "after": {
     "de": "Filter: call, park, mode…",
@@ -2449,6 +2769,54 @@
     "ko": "More Filters (%zu)…"
    }
   },
+  "More programs (Spothole)": {
+   "translations": {
+    "de": "Weitere Programme (Spothole)",
+    "es": "Más programas (Spothole)",
+    "fr": "Autres programmes (Spothole)",
+    "ja": "その他のプログラム (Spothole)",
+    "ko": "기타 프로그램(Spothole)"
+   },
+   "after": {
+    "de": "More Filters…",
+    "es": "More Filters…",
+    "fr": "More Filters…",
+    "ja": "More Filters…",
+    "ko": "More Filters…"
+   }
+  },
+  "My watch list": {
+   "translations": {
+    "de": "Meine Beobachtungsliste",
+    "es": "Mi lista de vigilancia",
+    "fr": "Ma liste de surveillance",
+    "ja": "マイ注目リスト",
+    "ko": "내 관심 목록"
+   },
+   "after": {
+    "de": "My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears (WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, and who heard them, so there is something to see when you aren't on the air. My ARRL section's region and My state: reports with a station in that state, or in the states of the section's ARRL division (PSKReporter can't be asked by state, so the live feed is asked for the squares over it and the reports are kept to it)",
+    "es": "My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears (WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, and who heard them, so there is something to see when you aren't on the air. My ARRL section's region and My state: reports with a station in that state, or in the states of the section's ARRL division (PSKReporter can't be asked by state, so the live feed is asked for the squares over it and the reports are kept to it)",
+    "fr": "My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears (WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, and who heard them, so there is something to see when you aren't on the air. My ARRL section's region and My state: reports with a station in that state, or in the states of the section's ARRL division (PSKReporter can't be asked by state, so the live feed is asked for the squares over it and the reports are kept to it)",
+    "ja": "My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears (WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, and who heard them, so there is something to see when you aren't on the air. My ARRL section's region and My state: reports with a station in that state, or in the states of the section's ARRL division (PSKReporter can't be asked by state, so the live feed is asked for the squares over it and the reports are kept to it)",
+    "ko": "My callsign: the stations that heard you, and the ones your station heard if your program uploads what it hears (WSJT-X: Enable PSK Reporter Spotting). Around my grid square: what stations in your 4-character square heard, and who heard them, so there is something to see when you aren't on the air. My ARRL section's region and My state: reports with a station in that state, or in the states of the section's ARRL division (PSKReporter can't be asked by state, so the live feed is asked for the squares over it and the reports are kept to it)"
+   }
+  },
+  "NEW": {
+   "translations": {
+    "de": "NEW",
+    "es": "NEW",
+    "fr": "NEW",
+    "ja": "NEW",
+    "ko": "NEW"
+   },
+   "after": {
+    "de": "NCDXF beacons sending now",
+    "es": "NCDXF beacons sending now",
+    "fr": "NCDXF beacons sending now",
+    "ja": "NCDXF beacons sending now",
+    "ko": "NCDXF beacons sending now"
+   }
+  },
   "NOAA SWPC: asking...": {
    "translations": {
     "de": "NOAA SWPC: wird abgefragt...",
@@ -2465,6 +2833,38 @@
     "ko": "NOAA SWPC was asked less than a minute ago"
    }
   },
+  "Needed on its band": {
+   "translations": {
+    "de": "Auf seinem Band gesucht",
+    "es": "Necesario en su banda",
+    "fr": "Utile sur sa bande",
+    "ja": "そのバンドで必要",
+    "ko": "그 밴드에서 필요"
+   },
+   "after": {
+    "de": "Needed",
+    "es": "Needed",
+    "fr": "Needed",
+    "ja": "Needed",
+    "ko": "Needed"
+   }
+  },
+  "Needed on its band: the DXCC entities and bands you need. Click a spot for why, then New QSO (⌘↩); the grey line shows where openings are likely. Scroll or pinch to zoom, drag to move.": {
+   "translations": {
+    "de": "Auf seinem Band gesucht: die DXCC-Gebiete und Bänder, die Ihnen fehlen. Klicken Sie auf einen Spot für das Warum, dann Neues QSO (⌘↩); die Graulinie zeigt, wo Öffnungen wahrscheinlich sind. Scrollen oder mit zwei Fingern zoomen, ziehen zum Verschieben.",
+    "es": "Necesario en su banda: las entidades DXCC y las bandas que necesitas. Haz clic en un spot para ver por qué y luego Nuevo QSO (⌘↩); la línea gris muestra dónde son probables las aperturas. Desplázate o pellizca para hacer zoom y arrastra para moverte.",
+    "fr": "Utile sur sa bande : les entités DXCC et les bandes qu'il vous faut. Cliquez sur un spot pour savoir pourquoi, puis Nouveau QSO (⌘↩) ; la ligne grise montre où les ouvertures sont probables. Faites défiler ou pincez pour zoomer, faites glisser pour vous déplacer.",
+    "ja": "そのバンドで必要: 必要なDXCCエンティティとバンド。スポットをクリックして理由を見て、新規QSO(⌘↩)へ。グレーラインは開けそうな場所を示します。スクロールかピンチでズーム、ドラッグで移動。",
+    "ko": "그 밴드에서 필요: 필요한 DXCC 엔티티와 밴드. 스팟을 클릭해 이유를 보고 새 QSO(⌘↩)를 엽니다. 그레이 라인은 열림이 일어나기 쉬운 곳을 보여 줍니다. 스크롤하거나 핀치하여 확대/축소하고 드래그하여 이동합니다."
+   },
+   "after": {
+    "de": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Only spots of shows all of one station's spots",
+    "es": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Only spots of shows all of one station's spots",
+    "fr": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Only spots of shows all of one station's spots",
+    "ja": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Only spots of shows all of one station's spots",
+    "ko": "Leave out the stations in your own DXCC entity: the one your grid is in (Settings, Your Station), else your callsign's. Only spots of shows all of one station's spots"
+   }
+  },
   "New File...": {
    "translations": {
     "de": "Neue Datei...",
@@ -2479,6 +2879,38 @@
     "fr": "{distance} at {bearing}°",
     "ja": "{distance} at {bearing}°",
     "ko": "{distance} at {bearing}°"
+   }
+  },
+  "New POTA parks": {
+   "translations": {
+    "de": "Neue POTA-Parks",
+    "es": "Parques POTA nuevos",
+    "fr": "Nouveaux parcs POTA",
+    "ja": "新しいPOTA公園",
+    "ko": "새 POTA 공원"
+   },
+   "after": {
+    "de": "New England Division",
+    "es": "New England Division",
+    "fr": "New England Division",
+    "ja": "New England Division",
+    "ko": "New England Division"
+   }
+  },
+  "New band": {
+   "translations": {
+    "de": "Neues Band",
+    "es": "Banda nueva",
+    "fr": "Nouvelle bande",
+    "ja": "新バンド",
+    "ko": "새 밴드"
+   },
+   "after": {
+    "de": "New QSO...",
+    "es": "New QSO...",
+    "fr": "New QSO...",
+    "ja": "New QSO...",
+    "ko": "New QSO..."
    }
   },
   "Night Mode (red, for your night vision)": {
@@ -3105,6 +3537,22 @@
     "ko": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them."
    }
   },
+  "Other": {
+   "translations": {
+    "de": "Andere",
+    "es": "Otro",
+    "fr": "Autre",
+    "ja": "その他",
+    "ko": "기타"
+   },
+   "after": {
+    "de": "Organize Log…",
+    "es": "Organize Log…",
+    "fr": "Organize Log…",
+    "ja": "Organize Log…",
+    "ko": "Organize Log…"
+   }
+  },
   "Other areas:": {
    "translations": {
     "de": "Andere Gebiete:",
@@ -3169,6 +3617,54 @@
     "ko": "POTA"
    }
   },
+  "POTA activators": {
+   "translations": {
+    "de": "POTA-Aktivierer",
+    "es": "Activadores POTA",
+    "fr": "Activateurs POTA",
+    "ja": "POTAアクティベーター",
+    "ko": "POTA 액티베이터"
+   },
+   "after": {
+    "de": "POTA",
+    "es": "POTA",
+    "fr": "POTA",
+    "ja": "POTA",
+    "ko": "POTA"
+   }
+  },
+  "POTA activators at parks you haven't worked": {
+   "translations": {
+    "de": "POTA-Aktivierer in Parks, die Sie nicht gearbeitet haben",
+    "es": "Activadores POTA en parques que no has trabajado",
+    "fr": "Activateurs POTA dans des parcs pas encore contactés",
+    "ja": "未交信の公園にいるPOTAアクティベーター",
+    "ko": "교신하지 않은 공원의 POTA 액티베이터"
+   },
+   "after": {
+    "de": "POTA activators",
+    "es": "POTA activators",
+    "fr": "POTA activators",
+    "ja": "POTA activators",
+    "ko": "POTA activators"
+   }
+  },
+  "POTA only": {
+   "translations": {
+    "de": "Nur POTA",
+    "es": "Solo POTA",
+    "fr": "POTA seulement",
+    "ja": "POTAのみ",
+    "ko": "POTA만"
+   },
+   "after": {
+    "de": "POTA needs STATION_CALLSIGN or OPERATOR in each record of an activation log.",
+    "es": "POTA needs STATION_CALLSIGN or OPERATOR in each record of an activation log.",
+    "fr": "POTA needs STATION_CALLSIGN or OPERATOR in each record of an activation log.",
+    "ja": "POTA needs STATION_CALLSIGN or OPERATOR in each record of an activation log.",
+    "ko": "POTA needs STATION_CALLSIGN or OPERATOR in each record of an activation log."
+   }
+  },
   "POTA parks and their outlines for the Map.": {
    "translations": {
     "de": "POTA-Parks und ihre Umrisse für die Karte.",
@@ -3199,6 +3695,22 @@
     "fr": "Operating style options",
     "ja": "Operating style options",
     "ko": "Operating style options"
+   }
+  },
+  "POTA's spots: all of them with the rest, only POTA's, only parks you haven't worked, or none (plain DX spots, no program); as Sources and Filters' program": {
+   "translations": {
+    "de": "POTAs Spots: alle mit den übrigen, nur POTAs, nur Parks, die Ihnen fehlen, oder keine (normale DX-Spots, ohne Programm); wie das Programm in Quellen und Filter",
+    "es": "Los spots de POTA: todos con el resto, solo los de POTA, solo parques no trabajados, o ninguno (spots DX normales, sin programa); como el programa de Fuentes y filtros",
+    "fr": "Les spots POTA : tous avec le reste, seulement ceux de POTA, seulement les parcs pas encore contactés, ou aucun (spots DX ordinaires, sans programme) ; comme le programme de Sources et filtres",
+    "ja": "POTAのスポット: 他と一緒にすべて、POTAのみ、未交信の公園のみ、またはなし(プログラムのない通常のDXスポット)。ソースとフィルターのプログラムと同じ",
+    "ko": "POTA 스팟: 나머지와 함께 모두, POTA만, 교신하지 않은 공원만, 또는 없음(프로그램 없는 일반 DX 스팟). 소스와 필터의 프로그램과 같습니다"
+   },
+   "after": {
+    "de": "POTA {ref} {name} ({location}, inactive): {what}.",
+    "es": "POTA {ref} {name} ({location}, inactive): {what}.",
+    "fr": "POTA {ref} {name} ({location}, inactive): {what}.",
+    "ja": "POTA {ref} {name} ({location}, inactive): {what}.",
+    "ko": "POTA {ref} {name} ({location}, inactive): {what}."
    }
   },
   "POTA: Live for the parks: the POTA activators spotted, every park with those you worked, no DXCC shading. It keeps its own settings": {
@@ -3343,6 +3855,38 @@
     "fr": "Places",
     "ja": "Places",
     "ko": "Places"
+   }
+  },
+  "Plain DX only": {
+   "translations": {
+    "de": "Nur normales DX",
+    "es": "Solo DX normal",
+    "fr": "DX ordinaire seulement",
+    "ja": "通常のDXのみ",
+    "ko": "일반 DX만"
+   },
+   "after": {
+    "de": "Places",
+    "es": "Places",
+    "fr": "Places",
+    "ja": "Places",
+    "ko": "Places"
+   }
+  },
+  "Plain DX spots": {
+   "translations": {
+    "de": "Normale DX-Spots",
+    "es": "Spots DX normales",
+    "fr": "Spots DX ordinaires",
+    "ja": "通常の DX スポット",
+    "ko": "일반 DX 스팟"
+   },
+   "after": {
+    "de": "Plain DX only",
+    "es": "Plain DX only",
+    "fr": "Plain DX only",
+    "ja": "Plain DX only",
+    "ko": "Plain DX only"
    }
   },
   "Portable: New QSO over Operating Aids, with the Map over the log beside them": {
@@ -3727,6 +4271,22 @@
     "fr": "Run Fix Field Lengths first.",
     "ja": "Run Fix Field Lengths first.",
     "ko": "Run Fix Field Lengths first."
+   }
+  },
+  "SSB": {
+   "translations": {
+    "de": "SSB",
+    "es": "SSB",
+    "fr": "SSB",
+    "ja": "SSB",
+    "ko": "SSB"
+   },
+   "after": {
+    "de": "SOTA: one QSO activates a summit; four different stations score its points (from SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a row to go to its first record.",
+    "es": "SOTA: one QSO activates a summit; four different stations score its points (from SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a row to go to its first record.",
+    "fr": "SOTA: one QSO activates a summit; four different stations score its points (from SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a row to go to its first record.",
+    "ja": "SOTA: one QSO activates a summit; four different stations score its points (from SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a row to go to its first record.",
+    "ko": "SOTA: one QSO activates a summit; four different stations score its points (from SOTA guides: check sota.org.uk). The QSOs column counts stations. Double-click a row to go to its first record."
    }
   },
   "STANDARD LAYOUTS": {
@@ -4129,6 +4689,22 @@
     "ko": "Show All"
    }
   },
+  "Show one program's spots": {
+   "translations": {
+    "de": "Spots eines Programms zeigen",
+    "es": "Mostrar los spots de un programa",
+    "fr": "Afficher les spots d'un programme",
+    "ja": "1 つのプログラムのスポットを表示",
+    "ko": "한 프로그램의 스팟만 표시"
+   },
+   "after": {
+    "de": "Show in the legend: {entry}",
+    "es": "Show in the legend: {entry}",
+    "fr": "Show in the legend: {entry}",
+    "ja": "Show in the legend: {entry}",
+    "ko": "Show in the legend: {entry}"
+   }
+  },
   "Show the Earth as a globe, centered on your station when available.": {
    "translations": {
     "de": "Die Erde als Globus zeigen, wenn möglich auf Ihre Station zentriert.",
@@ -4305,6 +4881,38 @@
     "ko": "Spots on the left, QSO and log on the right"
    }
   },
+  "Spothole lists no programs to show.": {
+   "translations": {
+    "de": "Spothole führt keine Programme zum Anzeigen.",
+    "es": "Spothole no lista ningún programa que mostrar.",
+    "fr": "Spothole ne liste aucun programme à afficher.",
+    "ja": "Spothole には表示するプログラムがありません。",
+    "ko": "Spothole에 표시할 프로그램이 없습니다."
+   },
+   "after": {
+    "de": "Spot yourself once New QSO is open.",
+    "es": "Spot yourself once New QSO is open.",
+    "fr": "Spot yourself once New QSO is open.",
+    "ja": "Spot yourself once New QSO is open.",
+    "ko": "Spot yourself once New QSO is open."
+   }
+  },
+  "Spothole was asked less than 2 minutes ago; its spots come with the next refresh.": {
+   "translations": {
+    "de": "Spothole wurde vor weniger als 2 Minuten gefragt; seine Spots kommen mit der nächsten Aktualisierung.",
+    "es": "Se consultó Spothole hace menos de 2 minutos; sus spots llegarán con la próxima actualización.",
+    "fr": "Spothole a été interrogé il y a moins de 2 minutes ; ses spots viendront à la prochaine actualisation.",
+    "ja": "Spothole への問い合わせから 2 分たっていません。スポットは次の更新で届きます。",
+    "ko": "Spothole에 물어본 지 2분이 안 됐습니다. 스팟은 다음 새로 고침 때 옵니다."
+   },
+   "after": {
+    "de": "Spothole sent something other than its list of programs",
+    "es": "Spothole sent something other than its list of programs",
+    "fr": "Spothole sent something other than its list of programs",
+    "ja": "Spothole sent something other than its list of programs",
+    "ko": "Spothole sent something other than its list of programs"
+   }
+  },
   "Spots are off: Live shows them": {
    "translations": {
     "de": "Spots aus: Live zeigt sie",
@@ -4351,6 +4959,22 @@
     "fr": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
     "ja": "Spots older than 10 minutes fainter, down to half at the Spots filter's age",
     "ko": "Spots older than 10 minutes fainter, down to half at the Spots filter's age"
+   }
+  },
+  "Spots:": {
+   "translations": {
+    "de": "Spots:",
+    "es": "Spots:",
+    "fr": "Spots :",
+    "ja": "スポット:",
+    "ko": "스팟:"
+   },
+   "after": {
+    "de": "Spots…",
+    "es": "Spots…",
+    "fr": "Spots…",
+    "ja": "Spots…",
+    "ko": "Spots…"
    }
   },
   "Spots: Live shows who is on the air now, and which of them you need.": {
@@ -4463,6 +5087,86 @@
     "fr": "Spot Sources",
     "ja": "Spot Sources",
     "ko": "Spot Sources"
+   }
+  },
+  "Stations in a DXCC entity you haven't worked": {
+   "translations": {
+    "de": "Stationen in einem DXCC-Gebiet, das Sie nicht gearbeitet haben",
+    "es": "Estaciones en una entidad DXCC que no has trabajado",
+    "fr": "Stations d'une entité DXCC pas encore contactée",
+    "ja": "未交信のDXCCエンティティの局",
+    "ko": "교신하지 않은 DXCC 엔티티의 국"
+   },
+   "after": {
+    "de": "Station:",
+    "es": "Station:",
+    "fr": "Station:",
+    "ja": "Station:",
+    "ko": "Station:"
+   }
+  },
+  "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band": {
+   "translations": {
+    "de": "Stationen in einem DXCC-Gebiet, das auf ihrem Band noch nicht gearbeitet ist: ein neues DXCC oder ein neues Band",
+    "es": "Estaciones de una entidad DXCC no trabajada en su banda: un DXCC nuevo o una banda nueva",
+    "fr": "Les stations d'une entité DXCC pas encore contactée sur leur bande : un nouveau DXCC ou une nouvelle bande",
+    "ja": "そのバンドで未交信のDXCCエンティティの局: 新DXCCまたは新バンド",
+    "ko": "그 밴드에서 교신하지 않은 DXCC 엔티티의 국: 새 DXCC 또는 새 밴드"
+   },
+   "after": {
+    "de": "Stations in a DXCC entity you haven't worked",
+    "es": "Stations in a DXCC entity you haven't worked",
+    "fr": "Stations in a DXCC entity you haven't worked",
+    "ja": "Stations in a DXCC entity you haven't worked",
+    "ko": "Stations in a DXCC entity you haven't worked"
+   }
+  },
+  "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)": {
+   "translations": {
+    "de": "Stationen in einem Gebiet, das Sie auf diesem Band gearbeitet haben, aber nicht in diesem Modus (CW, Phonie oder Daten)",
+    "es": "Estaciones en una entidad trabajada en esta banda, pero no en este modo (CW, fonía o datos)",
+    "fr": "Stations d'une entité contactée sur cette bande, mais pas dans ce mode (CW, phonie ou données)",
+    "ja": "このバンドで交信済みだがこのモード (CW、電話、データ) では未交信のエンティティの局",
+    "ko": "이 밴드에서 교신했지만 이 모드(CW, 음성, 데이터)로는 아닌 엔티티의 국"
+   },
+   "after": {
+    "de": "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band",
+    "es": "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band",
+    "fr": "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band",
+    "ja": "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band",
+    "ko": "Stations in a DXCC entity you haven't worked on their band: a new DXCC or a new band"
+   }
+  },
+  "Stations in an entity you worked, but not on this band": {
+   "translations": {
+    "de": "Stationen in einem gearbeiteten Gebiet, aber nicht auf diesem Band",
+    "es": "Estaciones en una entidad trabajada, pero no en esta banda",
+    "fr": "Stations d'une entité contactée, mais pas sur cette bande",
+    "ja": "交信済みだがこのバンドでは未交信のエンティティの局",
+    "ko": "교신했지만 이 밴드에서는 아닌 엔티티의 국"
+   },
+   "after": {
+    "de": "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)",
+    "es": "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)",
+    "fr": "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)",
+    "ja": "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)",
+    "ko": "Stations in an entity you worked on this band, but not in this mode (CW, phone or data)"
+   }
+  },
+  "Stations whose entity you worked on this band and mode already": {
+   "translations": {
+    "de": "Stationen, deren Gebiet Sie auf diesem Band und in diesem Modus schon gearbeitet haben",
+    "es": "Estaciones cuya entidad ya trabajaste en esta banda y modo",
+    "fr": "Stations dont l'entité est déjà contactée sur cette bande et dans ce mode",
+    "ja": "このバンドとモードで交信済みのエンティティの局",
+    "ko": "이 밴드와 모드에서 이미 교신한 엔티티의 국"
+   },
+   "after": {
+    "de": "Stations in an entity you worked, but not on this band",
+    "es": "Stations in an entity you worked, but not on this band",
+    "fr": "Stations in an entity you worked, but not on this band",
+    "ja": "Stations in an entity you worked, but not on this band",
+    "ko": "Stations in an entity you worked, but not on this band"
    }
   },
   "Streets, buildings, land use, water and place names on the Map when you zoom in, for the regions you choose. They are OpenStreetMap's (© OpenStreetMap contributors, ODbL: openstreetmap.org/copyright), cut from Protomaps' newest daily build (protomaps.com) and kept on this Mac; the Map draws only from what is kept here. Check Size reads the build's index for the region and says what it would take (a city is about 10 MB with streets and buildings, a state hundreds); Download fetches it.": {
@@ -4664,6 +5368,22 @@
     "fr": "Les indicatifs, références et entités DXCC que vous surveillez, quand ils sont spottés (Liste de surveillance... dans Spots)",
     "ja": "注目しているコールサイン、リファレンス、DXCCエンティティのスポット(スポットの「注目リスト...」)",
     "ko": "지켜보는 호출부호, 참조 번호, DXCC 엔티티가 스팟되었을 때(스팟의 관심 목록...)"
+   },
+   "after": {
+    "de": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "es": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "fr": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "ja": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
+    "ko": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell"
+   }
+  },
+  "The calls, references and DXCC entities you watch, when spotted (Watch List… in Spots)": {
+   "translations": {
+    "de": "Die beobachteten Rufzeichen, Referenzen und DXCC-Gebiete, wenn sie gespottet sind (Beobachtungsliste… unter Spots)",
+    "es": "Los indicativos, referencias y entidades DXCC que vigilas, cuando se spotean (Lista de vigilancia… en Spots)",
+    "fr": "Les indicatifs, références et entités DXCC que vous surveillez, quand ils sont spottés (Liste de surveillance… dans Spots)",
+    "ja": "注目しているコールサイン、リファレンス、DXCCエンティティのスポット(スポットの「注目リスト…」)",
+    "ko": "지켜보는 호출부호, 참조 번호, DXCC 엔티티가 스팟되었을 때(스팟의 관심 목록…)"
    },
    "after": {
     "de": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell",
@@ -4927,6 +5647,22 @@
     "fr": "The records that don't match: not is, not contains, not between…",
     "ja": "The records that don't match: not is, not contains, not between…",
     "ko": "The records that don't match: not is, not contains, not between…"
+   }
+  },
+  "The spots by what they mean for your DXCC (the Quick Views have them too)": {
+   "translations": {
+    "de": "Die Spots nach dem, was sie für Ihr DXCC bedeuten (auch in den Schnellansichten)",
+    "es": "Los spots según lo que suponen para tu DXCC (también en las vistas rápidas)",
+    "fr": "Les spots selon ce qu'ils apportent à votre DXCC (les vues rapides les ont aussi)",
+    "ja": "DXCCにとっての意味で分けたスポット(クイックビューにもあります)",
+    "ko": "DXCC에 대한 의미로 본 스팟(빠른 보기에도 있음)"
+   },
+   "after": {
+    "de": "The server sent a different length than asked for.",
+    "es": "The server sent a different length than asked for.",
+    "fr": "The server sent a different length than asked for.",
+    "ja": "The server sent a different length than asked for.",
+    "ko": "The server sent a different length than asked for."
    }
   },
   "The spots the Spots layer shows. Where they come from is set in Settings (Spots); the Map's band, mode and place filters apply to them too.": {
@@ -5535,6 +6271,38 @@
     "fr": "none",
     "ja": "none",
     "ko": "none"
+   }
+  },
+  "{count} at {time} UTC (refreshed every minute).": {
+   "translations": {
+    "de": "{count} um {time} UTC (jede Minute aktualisiert).",
+    "es": "{count} a las {time} UTC (se actualiza cada minuto).",
+    "fr": "{count} à {time} UTC (actualisé chaque minute).",
+    "ja": "{time} UTC 時点で {count} (毎分更新)。",
+    "ko": "{time} UTC 기준 {count}(매분 새로 고침)."
+   },
+   "after": {
+    "de": "{country} (DXCC {code})",
+    "es": "{country} (DXCC {code})",
+    "fr": "{country} (DXCC {code})",
+    "ja": "{country} (DXCC {code})",
+    "ko": "{country} (DXCC {code})"
+   }
+  },
+  "{count} at {time} UTC from Spothole (spothole.app; refreshed every 2 minutes; SOTA left out).": {
+   "translations": {
+    "de": "{count} um {time} UTC von Spothole (spothole.app; alle 2 Minuten aktualisiert; SOTA ausgelassen).",
+    "es": "{count} a las {time} UTC de Spothole (spothole.app; se actualiza cada 2 minutos; sin SOTA).",
+    "fr": "{count} à {time} UTC depuis Spothole (spothole.app ; actualisé toutes les 2 minutes ; SOTA exclu).",
+    "ja": "{time} UTC 時点の Spothole の {count} (spothole.app。2 分ごとに更新。SOTA は除外)。",
+    "ko": "{time} UTC 기준 Spothole의 {count}(spothole.app, 2분마다 새로 고침, SOTA 제외)."
+   },
+   "after": {
+    "de": "{count} at {time} UTC (refreshed every minute).",
+    "es": "{count} at {time} UTC (refreshed every minute).",
+    "fr": "{count} at {time} UTC (refreshed every minute).",
+    "ja": "{count} at {time} UTC (refreshed every minute).",
+    "ko": "{count} at {time} UTC (refreshed every minute)."
    }
   },
   "{have} of {n} park has an outline ({from}).": {

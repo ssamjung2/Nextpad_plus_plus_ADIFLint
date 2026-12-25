@@ -436,7 +436,8 @@ Two corrections to earlier boards and to the stencil plan, found while checking 
 
 - **The Spots panel lists activators only** (POTA, WWFF, Spothole's programs, ClubsOTA). DX
   cluster spots are in the Interactive Map's own list. The Chasing and Contest boards drew DX spots
-  in this panel, which it cannot show today. A new backlog item proposes adding them.
+  in this panel, which it cannot show today. A new backlog item proposes adding them. (Since bv-14 the panel is the
+  hunt: the DX cluster's spots are listed with the activators.)
 - **Sync Activity's ports and watched files moved to Settings → Applications.** It now has five
   option rows, a headline and a status line above its table, about 200 points, and its columns are
   about 830 wide. The earlier figure came from an older screenshot.

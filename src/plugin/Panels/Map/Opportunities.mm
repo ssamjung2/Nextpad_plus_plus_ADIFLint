@@ -28,11 +28,11 @@
 
 namespace map {
 
-// Hunting's order (adif_chase.h: every need a spot meets, weighed); in the parks' Quick Views (New POTA parks, POTA activators) your
-// watch list, the parks you haven't hunted, then the other activators, then the rest. Your own signal (heardMe) last.
+// Hunting's order (adif_chase.h: every need a spot meets, weighed); hunting the parks (POTA, Park-to-Park ticked) your watch list,
+// the parks you haven't hunted, then the other activators, then the rest. Your own signal (heardMe) last.
 int opportunity(const ADIFMapSpot &ms) {
     if (ms.spot.heardMe) return 99;
-    if (onAir() && (mw.spotLens == 5 || mw.spotLens == 6))
+    if (onAir() && (hunt::current().ticks & (adif::hunt::kPota | adif::hunt::kParkToPark)))
         return !ms.watched.empty() ? -1 : ms.status.newPark ? 0 : mapview::potaSpot(ms.spot) ? 1 : 2 + adif::spotPriority(ms.status);
     return ms.rank ? (int)ms.rank - 100000 : 0;
 }

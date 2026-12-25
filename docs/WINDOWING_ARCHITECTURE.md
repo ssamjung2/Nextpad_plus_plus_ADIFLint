@@ -290,7 +290,8 @@ Every control is bound to it, not to the panels:
   Layout Options' own menu, named for the layout in force; its panel buttons, at its trailing edge since 2026-12-24, call
   `toggle(id)` and are lit from the controller on its notification and as the toolbar validates, keeping no state of their own.
 - **Activation view's toolbar** (bv-13, 2026-12-24, the same file), the activator's: the mode (`activation.toolbar.mode`,
-  CW, Phone, Data), Spot Myself (`activation.toolbar.spotmyself`), Offline and Night (`activation.toolbar.switches`, the
+  CW, Phone, Data), Spot Myself (`activation.toolbar.spotmyself`), Park-to-Park (`activation.toolbar.p2p`, bv-14: the hunt's
+  tick, `Services/Hunt`, available while an activation runs), Offline and Night (`activation.toolbar.switches`, the
   settings' own switches) and its own panel buttons (an `NSToolbarItem` belongs to one toolbar: a group for each,
   `_panelButtons` by toolbar). The console names no panel, so the shell gives it New QSO's calls
   (`console::setActivationCalls`: `newqso::setModeGroup`, `canSetMode`, `spotMyself`, `spotMyselfBlocked`). Its frames

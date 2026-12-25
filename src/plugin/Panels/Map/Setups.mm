@@ -116,7 +116,6 @@ void chooseAgain(const ChosenThing &c) {
 void controlsFollow() {
     if (!mw.host) return;  // not made yet: it reads the settings as it is
     syncControls();
-    fillDxccPotaBars();
     applyLook();
     fillLook();
     fillPrograms();

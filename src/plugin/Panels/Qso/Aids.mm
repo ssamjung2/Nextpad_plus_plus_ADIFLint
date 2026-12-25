@@ -9,6 +9,7 @@
 
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"
+#import "Services/Hunt.h"
 #import "Services/Opportunities.h"
 #import "Services/RunningContest.h"
 #import "Services/Station.h"
@@ -47,6 +48,7 @@ aids::Activity aidsActivity() {
     const std::string call = gNewQso.qso ? qsoValue("CALL") : "";
     if (call.empty()) return aids::Activity::Everyday;
     if (!gNewQso.spotCall.empty() && adif::lookupCall(call) == gNewQso.spotCall) return aids::Activity::Hunting;
+    if (hunt::shows(call)) return aids::Activity::Hunting;  // one the Spots panel or the Map shows from the hunt
     return opportunities::spotInfoFor(call, 1).empty() ? aids::Activity::Everyday : aids::Activity::Hunting;
 }
 

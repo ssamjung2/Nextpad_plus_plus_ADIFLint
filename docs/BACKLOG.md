@@ -174,7 +174,7 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
 
 ### Spots Panel
 
-The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (program, activity, filter, band and mode), a sortable 10-column table (UTC, Activator, kHz, Mode, Reference, Name, Area / Program, Worked, LoTW, Comments), and the buttons Refresh, Use in New QSO and Close.
+The panel is `src/plugin/Panels/Spots/ActivationsSpots.mm`. Since bv-14 (2026-12-25) it is the hunt: a row of ticks (DX, POTA, WWFF, Grids, Park-to-Park, Watch List) with All, Needed first or Needed only, a band strip, a mode pop-up and a search field, a sortable 10-column table (Age, Call, kHz, Mode, What, Needed, Distance, Bearing, Source, Comments), and the buttons Refresh, Close and Use in New QSO.
 
 - [ ] Add a right-click option to switch between vertical and horizontal orientation.
   - Vertical: frequency, callsign, mode, and spot time.
@@ -187,14 +187,16 @@ The window is `cmdPotaSpots` in `src/plugin/LogTools.mm`. It has an option row (
   - **Decide:** what "description heading" refers to (the log's name line, or the status line). Whether hiding the program popup also hides the source choice, which Settings → Spot Sources also sets. Keep Use in New QSO reachable when its button is hidden: double-click and Return already work.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, Rows only. Takes "description heading" as the status line. Proposes naming the filters in force in the frame's header, where a click opens them.
 - [ ] Add a frequency/band display option with markers showing where spots are located.
-  - **Today:** no graphic. Spots are listed by frequency in kHz. The Map has a band table and a spot heat map, but this window does not.
+  - **Today:** no graphic. Spots are listed by frequency in kHz, and a band strip (bv-14) counts the hunt's spots on each band; a click shows only that band. The Map has a band table and a spot heat map, but this panel has no display within a band.
   - **Decide:** the span (the chosen band, or all HF bands), the marker colours (the Map's "By confirmation" meanings, or mode), and whether clicking a marker selects its row.
   - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, The band display. Proposes one band (the radio's, else the filter's), marks by what Worked says, a click choosing the row; a strip above the table in a wide frame, the whole panel in a tall narrow one.
 - [ ] If hamlib or another integration provides frequency, show a current-tuned-frequency marker (can be turned off).
   - **Today:** the radio is read by `src/plugin/Radio.mm` through `radio::state()`. rigctld (Hamlib) is asked once a second, and N1MM Logger+ and MacLoggerDX broadcast their radio data. The app never sends commands to the radio. `adif::RadioState` (`src/core/adif_apps.h`) gives the receive frequency in hertz (`hz`), or zero when unknown.
   - **Decide:** what the marker shows when no radio is connected or the reading is stale (hide it rather than show an old frequency), and where the marker appears (the band display above, the list header, or both).
   - **Design:** docs/PANEL_PRESENTATIONS.md, Spots, The band display. Proposes hiding it when no radio is connected or the reading is stale, and showing it in the band display only.
-- [ ] Add the DX spots the Map's feeds have as a source, ranked as the Map's list ranks them. *(Added 2026-11-18.)*
+- [x] Add the DX spots the Map's feeds have as a source, ranked as the Map's list ranks them. *(Added 2026-11-18.)*
+  - **Done 2026-12-25** (bv-14, the hunt): the panel lists the feeds' spots (the DX cluster, PSKReporter, Spothole, ClubsOTA,
+    WSJT-X) with POTA's and WWFF's activators in one table, with a Needed mark and the needed first (`adif::hunt::order`).
   - **Today:** the program menu has POTA, WWFF, More programs (Spothole) and ClubsOTA (`src/plugin/Panels/Spots/ActivationsSpots.mm`): activators only. DX cluster, RBN and PSKReporter spots show on the Interactive Map and in its own list (the Spots tab, with Why it matters), not here.
   - **Build:** a DX spots choice that reads the spots the Map already holds, with the list's columns (call, country, kHz, band, mode, spotter, age, Why it matters) and its order.
   - **Decide:** whether to build it. Without it, a layout that wants a ranked list of DX spots in a slot of its own (Chasing, Contest) has to use the Map's list.
@@ -767,7 +769,8 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **One per-call index for the Aids and QSO Details.** *(From P19, M.)*
   - **Today:** the Aids' own scans (`sameContactAs`, `timesWorkedAs`) and QSO Details' second index each read the log.
   - **Build:** one per-call index, shared.
-- [ ] **One Spothole reader.** *(P24, S.)*
+- [x] **One Spothole reader.** *(P24, S.)*
+  - **Done 2026-12-25** (bv-14): the panel no longer asks Spothole; its spots come from `spotfeeds::`.
   - **Today:** the Spots panel and `Services/Spots.mm` each parse Spothole's spots and ask its programs, and they
     already differ (the time field, `location`, the spotter's case).
   - **Build:** the panel maps `ADIFSpotholeSpot`, and the programs list is asked once in `spotfeeds::`.
@@ -780,7 +783,8 @@ the review's: S (a day or less), M (a few days), L (a week or more).
 - [ ] **How often the Spots panel says a failed fetch.** *(From P15, S.)*
   - **Today:** each failed fetch is said to VoiceOver; while offline that is every two minutes.
   - **Decide:** whether to say only failures after the user's own choice.
-- [ ] **The Spots panel asks Spothole no sooner than its limit.** *(From the guide's check, S.)*
+- [x] **The Spots panel asks Spothole no sooner than its limit.** *(From the guide's check, S.)*
+  - **Done 2026-12-25** (bv-14): the panel reads `spotfeeds::`, which keeps the limit; it asks only pota.app and spots.wwff.co.
   - **Today:** Refresh and the panel's opening ask Spothole at once (`ActivationsSpots.mm`), skipping the two-minute
     check the Map's spots keep.
   - **Build:** both go through the same limit, Refresh saying when the next ask can go.

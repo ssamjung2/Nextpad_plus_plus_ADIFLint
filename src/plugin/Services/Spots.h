@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The spot feeds behind the Map's Spots layer: Spothole, DX cluster nodes (any number, each its own connection), PSKReporter
-// and ClubsOTA, with WSJT-X's decodes on this Mac, in one list. Each runs only while the layer shows and only if it is turned
-// on in Settings → Spot Sources; none runs in offline mode.
+// The spot feeds behind the Map's Spots layer and the Spots panel: Spothole, DX cluster nodes (any number, each its own
+// connection), PSKReporter and ClubsOTA, with WSJT-X's decodes on this Mac, in one list. Each runs only while the layer or the
+// panel shows and only if it is turned on in Settings → Spot Sources; none runs in offline mode.
 //
 // Settings:      Spot Sources' spots… keys, each node's spotsCluster.<id>.… keys, and spotsPskLast (adif_settings.h).
 // Notifications: ADIFSpotsChangedNotification, half a second after a change (once for the changes made meanwhile).
@@ -26,8 +26,11 @@ extern NSString *const ADIFSpotsChangedNotification;
 
 namespace spotfeeds {
 
-/// The Map's Spots layer turned on or off (or the Map closed): the feeds turned on in Settings start or stop.
+/// The Map's Spots layer turned on or off (or the Map closed): the feeds turned on in Settings start or stop, unless the Spots
+/// panel still wants them.
 void setWanted(bool wanted);
+/// The Spots panel shown or not, which lists the feeds' spots too: as setWanted, for the panel.
+void setPanelWanted(bool wanted);
 /// The Map's home grid (Settings, else the log's most used MY_GRIDSQUARE), for PSKReporter's Around my grid square when
 /// Settings has no grid.
 void setHomeGrid(const std::string &grid);
@@ -49,7 +52,7 @@ std::string clusterCall();
 /// said: its echo of the spot, a refusal ("Sorry..."), or nothing within 10 s (sent, unconfirmed: ok). Fails at once when the
 /// node isn't connected; a post still waiting is told false when a newer one replaces it.
 void clusterPost(const std::string &command, const std::string &call, void (^done)(bool ok, const std::string &said));
-/// Whether the Map's Spots layer wants the feeds (setWanted).
+/// Whether the Map's Spots layer or the Spots panel wants the feeds (setWanted, setPanelWanted).
 bool wanted();
 /// Every spot the feeds have now, newest first (at most 5,000, none older than a day). Main thread.
 const adif::SpotList &spots();

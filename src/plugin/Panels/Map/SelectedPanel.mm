@@ -308,7 +308,7 @@ void showChosenFacts(const ADIFMapHit &h) {
                 if (!r.heading && (r.label == tr("Continent") || r.label == tr("Zones") || r.label == tr("Distance") || r.label == tr("Comment")))
                     facts.push_back({symbolFor(r.label), r.label, r.value});
             if (sp.heardMe) break;
-            // Each reason that can show more has an arrow: the Quick View or list that has it.
+            // Each reason that can show more has an arrow: the hunt or list that has it.
             int dxcc = st.dxcc;
             auto inDxcc = [&](NSString *symbol, const std::string &text) {
                 int entity = dxcc;  // a copy: a block would keep the lambda's reference to it
@@ -320,8 +320,8 @@ void showChosenFacts(const ADIFMapHit &h) {
             switch (st.need) {
                 case adif::SpotNeed::NewDxcc:
                     why.push_back({@"star.circle.fill", trf("New DXCC entity ({entity})", {{"entity", st.entity}}),
-                                   tr("Every spot of a new DXCC entity (New DXCC)"),
-                                   ^{ chooseQuickView(2); }});
+                                   tr("Hunt only what you need (Needed only)"),
+                                   ^{ hunt::setNeeded(adif::hunt::Needed::Only); }});
                     break;
                 case adif::SpotNeed::NewBand:
                     inDxcc(@"plus.circle.fill", trf("Needed on {band}: {entity} not worked there", {{"band", sp.band}, {"entity", st.entity}}));
@@ -339,7 +339,10 @@ void showChosenFacts(const ADIFMapHit &h) {
             }
             if (st.newPark && !sp.reference.empty())
                 why.push_back({@"leaf.fill", trf("{program} {ref}: a park you haven't worked", {{"program", sp.program}, {"ref", sp.reference}}),
-                               tr("Every POTA activator at a park you haven't worked (New POTA parks)"), ^{ chooseQuickView(5); }});
+                               tr("Hunt POTA's parks you haven't worked (POTA, Needed only)"), ^{
+                                   hunt::setTicks(adif::hunt::kPota);
+                                   hunt::setNeeded(adif::hunt::Needed::Only);
+                               }});
             if (std::string lotw = ADIFLotwNote(sp.activator); !lotw.empty()) why.push_back({@"checkmark.seal", lotw});
             double hlat, hlon;
             if (!mw.home.empty() && adif::gridToLatLon(mw.home, &hlat, &hlon)) {
@@ -970,6 +973,10 @@ void showListRow(const ADIFMapHit &h);
 
 #pragma mark - Something chosen
 
+static void (^gStationChosen)(const std::string &call, const std::string &band) = nil;  // setStationChosenHandler's
+
+void setStationChosenHandler(void (^handler)(const std::string &call, const std::string &band)) { gStationChosen = handler; }
+
 void selected(const ADIFMapHit &h) {
     if (h.kind != mw.markedFor.kind || h.index != mw.markedFor.index) mw.markedDxcc = 0;  // something else chosen: its own row
     std::vector<size_t> qsos;
@@ -1002,6 +1009,8 @@ void selected(const ADIFMapHit &h) {
     mw.chosenHit = h;
     showContact(h, mw.chosen.empty() ? idleStatus() : mw.chosen);
     showListRow(h);
+    if (h.kind == ADIFMapHit::Spot && !mw.choosingStation && gStationChosen && h.index < mw.view.spots.size())
+        gStationChosen(mw.view.spots[h.index].spot.activator, mw.view.spots[h.index].spot.band);  // the Spots panel chooses it too
 }
 
 #pragma mark - Awards and the situation

@@ -205,7 +205,12 @@ std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &ord
     const unsigned bit = activityBit(c.activity, c.contest);
     const bool before = c.call.empty();  // no contact yet
     const std::vector<Prompt> &all = library();
-    for (size_t i : order.empty() ? libraryOrder() : order) {
+    std::vector<size_t> turn = order.empty() ? libraryOrder() : order;
+    if (c.parkToPark) {  // log both parks: the reminder first
+        auto at = std::find_if(turn.begin(), turn.end(), [&](size_t i) { return std::string_view(all[i].id) == "pota-p2p"; });
+        if (at != turn.end()) std::rotate(turn.begin(), at, at + 1);
+    }
+    for (size_t i : turn) {
         if (out.size() >= n) break;
         const Prompt &p = all[i];
         if (!(p.activities & bit) || p.before != before || c.dismissed.count(p.id) || c.off.count(std::string(categoryId(p.category))))

@@ -63,6 +63,7 @@
 #include "adif_scripts.h"
 #include "adif_layout.h"
 #include "adif_chase.h"
+#include "adif_hunt.h"
 #include "adif_settings.h"
 
 #include <algorithm>
@@ -5259,6 +5260,123 @@ static void testI18n() {
 // MARK: - Spots and DX clusters
 
 // Spots: times, places, filters, the running list.
+// The hunt (adif_hunt.h): its stored ticks and Needed, each spot's mark and ticks, what it keeps, its order, the sources made one.
+static void testHunt() {
+    using namespace adif::hunt;
+    CHECK(readTicks("dx, POTA,wwff,Grids,p2p,WATCH,SOTA,") == (kDx | kPota | kWwff | kGrids | kParkToPark | kWatch) &&
+              readTicks("") == 0 && ticksText(kWatch | kDx | kPota) == "DX,POTA,WATCH" && ticksText(0).empty() &&
+              readTicks(ticksText(kGrids | kWwff)) == (kGrids | kWwff),
+          "the ticks as stored, in their order; an unknown word (SOTA) skipped");
+    CHECK(readNeeded("first") == Needed::First && readNeeded("ONLY") == Needed::Only && readNeeded("") == Needed::All &&
+              readNeeded("x") == Needed::All && std::string(neededText(Needed::First)) == "first" &&
+              std::string(tickName(kParkToPark)) == "Park-to-Park",
+          "Needed as stored; a tick's name");
+    CountryTable ct;
+    ct.load("DL,Fed. Rep. of Germany,230,EU,14,28,51.00,-10.00,-1.0,DA DB DC DD DE DF DG DH DI DJ DK DL DM DN DO DP DQ DR;\n"
+            "JA,Japan,339,AS,25,45,36.40,-138.38,-9.0,JA JE JF JG JH JI JJ JK JL JM JN JO JP JQ JR JS;\n"
+            "K,United States,291,NA,5,8,37.60,91.87,5.0,AA AB AC AD AE AF AG AI AJ AK K N W;\n");
+    auto qso = [](const char *call, const char *band, const char *mode, const char *grid = "") {
+        MapQso q;
+        q.call = call, q.band = band, q.mode = mode, q.modeGroup = modeGroup(mode), q.date8 = "20240101", q.grid = grid;
+        return q;
+    };
+    std::vector<MapQso> log = {qso("DL1ABC", "20m", "CW", "JO62"), qso("K1AAA", "20m", "SSB", "FN42"), qso("K2BBB", "40m", "FT8")};
+    log[1].potaHunted = {"US-0001"};
+    WorkedIndex w = workedIndex(log, &ct);
+    std::set<std::string> refs = {"DLFF-0001"};
+    Context c;
+    c.worked = &w, c.refsWorked = &refs, c.countries = &ct, c.home = 291;
+    c.workedToday = {chase::todayKey("K2BBB", "40m", "FT8")};
+    auto spot = [](const char *call, const char *band, const char *mode, long long epoch, const char *program = "", const char *ref = "") {
+        Spot s;
+        s.activator = call, s.band = band, s.mode = mode, s.epoch = epoch, s.program = program, s.reference = ref;
+        if (*ref) s.refs = {ref};
+        return s;
+    };
+    Spot ja = spot("JA1XYZ", "20m", "CW", 100), dlBand = spot("DL9AAA", "17m", "CW", 110), dlMode = spot("DL9AAA", "20m", "SSB", 120),
+         dlWorked = spot("DL1ABC", "20m", "CW", 130), potaNew = spot("K9ABC", "40m", "SSB", 140, "POTA", "US-1234"),
+         potaHunted = spot("K8ABC", "20m", "SSB", 150, "POTA", "US-0001"), wwffNew = spot("DL2FF", "40m", "CW", 160, "WWFF", "DLFF-0002"),
+         wwffWorked = spot("DL3FF", "20m", "CW", 170, "WWFF", "DLFF-0001"), today = spot("K2BBB", "40m", "FT4", 180),
+         usPlain = spot("K5ZZZ", "20m", "SSB", 190), gridNew = spot("K6GGG", "20m", "SSB", 200), mine = spot("K1ME", "20m", "CW", 210);
+    gridNew.grid = "DM79", usPlain.grid = "FN42aa", mine.heardMe = true;
+    auto markOf = [&](const Spot &s) { return mark(s, spotStatus(w, s, &ct), c); };
+    CHECK(markOf(ja).kind == Mark::NewDxcc && markOf(potaNew).kind == Mark::NewPark && markOf(wwffNew).kind == Mark::NewPark &&
+              markOf(gridNew).kind == Mark::NewGrid && markOf(dlBand).kind == Mark::NewBand && markOf(dlMode).kind == Mark::NewMode &&
+              markOf(today).kind == Mark::Today && markOf(dlWorked).kind == Mark::Worked && markOf(potaHunted).kind == Mark::Worked &&
+              markOf(wwffWorked).kind == Mark::Worked && markOf(usPlain).kind == Mark::Worked,
+          "the marks: a new DXCC, park (POTA's by the index, WWFF's by the references worked), grid, band, mode; today (FT4 is FT8's "
+          "group); worked");
+    CHECK(markOf(ja).rank == 0 && markOf(dlBand).rank == 1 && markOf(dlMode).rank == 2 && markOf(dlWorked).rank == 3 &&
+              markOf(today).rank == 4 &&
+              markOf(ja).needed() && !markOf(dlWorked).needed() && markText(markOf(ja), ja) == "NEW DXCC" &&
+              markText(markOf(potaNew), potaNew) == "NEW park" && markText(markOf(dlBand), dlBand) == "new band",
+          "the ranks, what is needed, and the marks said");
+    Spot gma = spot("DL4GG", "20m", "CW", 220, "GMA", "DL/AL-001");
+    CHECK(markText(markOf(gma), gma) == "NEW reference", "another program's reference: NEW reference");
+    auto ticks = [&](const Spot &s, bool watched = false) { return ticksOf(s, spotStatus(w, s, &ct), c, watched); };
+    CHECK(ticks(ja) == kDx && ticks(usPlain) == 0 && ticks(potaNew) == kPota && ticks(wwffNew) == kWwff && ticks(gridNew) == kGrids &&
+              ticks(dlWorked, true) == (kDx | kWatch) && ticks(mine, true) == 0,
+          "the ticks a spot answers: DX outside your entity, POTA, WWFF, a grid not worked (theirs inside it), watched; never your signal");
+    Hunt h;
+    std::vector<Spot> all = {ja, dlBand, dlMode, dlWorked, potaNew, potaHunted, wwffNew, wwffWorked, today, usPlain, gridNew, mine};
+    auto kept = [&](const Hunt &hunt) {
+        std::string out;
+        for (const Spot &s : all)
+            if (keeps(hunt, s, spotStatus(w, s, &ct), c, s.activator == "DL1ABC")) out += s.activator + " ";
+        return out;
+    };
+    CHECK(kept(h) == "JA1XYZ DL9AAA DL9AAA DL1ABC K9ABC K8ABC DL2FF DL3FF K2BBB K5ZZZ K6GGG K1ME ",
+          "no tick: every spot, your own signal's report too (who heard you, on the Map) (%s)", kept(h).c_str());
+    h.needed = Needed::Only;
+    CHECK(kept(h).find("K1ME") == std::string::npos, "Needed only: not your own signal's report (%s)", kept(h).c_str());
+    h.needed = Needed::All;
+    h.ticks = kPota | kParkToPark;
+    CHECK(kept(h) == "K9ABC K8ABC ", "POTA ticked; Park-to-Park not in force without an activation (%s)", kept(h).c_str());
+    c.activating = true;
+    CHECK(kept(h) == "K9ABC K8ABC DL2FF DL3FF " && ticksInForce(h, c) == (kPota | kParkToPark), "while activating, every park (%s)",
+          kept(h).c_str());
+    h.needed = Needed::Only;
+    CHECK(kept(h) == "K9ABC DL2FF ", "Needed only: the parks not hunted (%s)", kept(h).c_str());
+    c.activating = false;
+    h.ticks = kParkToPark;
+    h.needed = Needed::All;
+    CHECK(kept(h) == kept(Hunt()), "only Park-to-Park ticked, no activation: no tick in force, every spot");
+    h.ticks = kWatch | kGrids;
+    CHECK(kept(h) == "DL1ABC K6GGG ", "the watch list and the grids (%s)", kept(h).c_str());
+    {
+        std::vector<Spot> some = {dlWorked, dlMode, ja, dlBand, potaNew, potaHunted};
+        std::vector<Mark> marks;
+        for (const Spot &s : some) marks.push_back(markOf(s));
+        auto said = [&](const Hunt &hunt) {
+            std::string out;
+            for (size_t i : order(hunt, c, some, marks)) out += std::to_string(i);
+            return out;
+        };
+        Hunt first;
+        first.needed = Needed::First;
+        CHECK(said(Hunt()) == "540132" && said(first) == "423150", "newest first; Needed first by rank, then the newest (%s, %s)",
+              said(Hunt()).c_str(), said(first).c_str());
+        Hunt p2p;
+        p2p.ticks = kParkToPark;
+        c.activating = true;
+        CHECK(said(p2p) == "450132", "Park-to-Park while activating: the parks not hunted first (%s)", said(p2p).c_str());
+        c.activating = false;
+        CHECK(said(p2p) == "540132", "and without an activation, as without it (%s)", said(p2p).c_str());
+    }
+    {
+        Spot a = spot("K9ABC/P", "40m", "SSB", 300), b = spot("K9ABC", "40m", "SSB", 200, "POTA", "US-1234"),
+             d = spot("K9ABC", "20m", "SSB", 100), e = spot("JA1XYZ", "20m", "CW", 50), f = spot("JA1XYZ", "20m", "CW", 60);
+        e.source = SpotSource::Cluster, f.source = SpotSource::PskReporter;
+        std::vector<Spot> one = merged({a, b, d, e, f});
+        CHECK(one.size() == 3 && one[0].program == "POTA" && one[1].band == "20m" && one[2].source == SpotSource::PskReporter,
+              "one spot each station and band: the one with a program first, else the newest (%zu)", one.size());
+        std::vector<std::pair<std::string, size_t>> bands = bandCounts({a, d, e, spot("X1", "160m", "CW", 1)});
+        CHECK(bands.size() == 3 && bands[0].first == "160m" && bands[1] == std::make_pair(std::string("40m"), size_t(1)) &&
+                  bands[2] == std::make_pair(std::string("20m"), size_t(2)),
+              "the band strip: each band's spots, in band order");
+    }
+}
+
 static void testSpotsCore() {
     CHECK(spotEpoch("2026-10-07T21:11:57") == 1791407517 && spotEpoch("2026-10-07 21:11:57") == 1791407517 &&
               spotEpoch("2026-10-07T21:11:57+00:00") == 1791407517 && spotEpoch("2026-10-07T21:11:57Z") == 1791407517 &&
@@ -6961,6 +7079,17 @@ static void testOperatingAids() {
     c.off.insert("station");
     CHECK(std::string(suggest(c)[0].prompt->id) == "conditions", "aids: nor does a topic turned off");
     c.off.clear();
+    {  // hunting park to park during an activation: log both parks, first
+        Context p2p = c;
+        p2p.activity = Activity::Activating;
+        std::string first = suggest(p2p).empty() ? "" : suggest(p2p)[0].prompt->id;
+        p2p.parkToPark = true;
+        std::vector<Suggestion> park = suggest(p2p);
+        CHECK(!park.empty() && std::string(park[0].prompt->id) == "pota-p2p" && first != "pota-p2p",
+              "aids: hunting park to park, its reminder comes first (%s before)", first.c_str());
+        p2p.dismissed.insert("pota-p2p");
+        CHECK(suggest(p2p).empty() || std::string(suggest(p2p)[0].prompt->id) != "pota-p2p", "aids: and stays away dismissed");
+    }
     bool sensitive = false;
     Suggester turns;
     for (int k = 0; k < 40; ++k) {
@@ -7673,13 +7802,15 @@ static void testSettingsFollow() {
     // of earlier versions set) and what a Quick View keeps besides its workflow's, each pinned.
     const std::vector<std::string> kWorkflowWas = {
         "mapContacts",      "mapPaths",        "mapMine",         "mapColorBy",    "mapListKind",     "mapQuickView",     "mapGreyLine",
-        "mapDayNight",      "mapSpotsProgram", "mapSpotsDxOnly",  "mapSquares",    "mapGrid",         "mapLabels",        "mapDxcc",
+        "mapDayNight",      "mapSpotsDxOnly",  "mapSquares",    "mapGrid",         "mapLabels",        "mapDxcc",
         "mapCountries",     "mapCountryLabels", "mapShowStates",  "mapUsStates",   "mapStateLabels",  "mapShowCounties",  "mapCounties",
         "mapCountyLabels",  "mapShowCq",       "mapCqZones",      "mapCqLabels",   "mapShowItu",      "mapItuZones",      "mapItuLabels",
         "mapShowPota",      "mapPota",         "mapPotaLabels",   "mapShowIota",   "mapIota",         "mapIotaLabels",    "mapCities",
         "mapCityLabels",    "mapShowSpots",    "mapSpotLines",    "mapSpotLabels"};
     std::vector<std::string> workflow = keysOf(st::inGroup(st::kKeptByWorkflow));
-    CHECK(sorted(workflow) == sorted(kWorkflowWas), "settings: the declarations a workflow keeps are base40's workflowKeys (%zu)", workflow.size());
+    CHECK(sorted(workflow) == sorted(kWorkflowWas),
+          "settings: the declarations a workflow keeps are base40's workflowKeys, less mapSpotsProgram (bv-14: the hunt) (%zu)",
+          workflow.size());
     std::set<std::string> ownedWas(kWorkflowWas.begin(), kWorkflowWas.end());
     // and the styles' defaults named, as earlier versions had them.
     for (const char *k : {"mapWorkflow", "mapPalette", "mapSolar", "mapAurora", "mapBeacons", "mapTextSize", "mapRings"})
@@ -7884,8 +8015,10 @@ static void testSettingsPinned() {
         {"tableHidden", "", "", "separator \",\""},
         {"tableLotw", "", "off", ""},
         {"tableSort", "", "", ""},
-        {"spotsProgram", "", "", "POTA|WWFF|SPOTHOLE|CLUBSOTA"},
-        {"spotsSpotholeProgram", "", "", ""},
+        {"spotsProgram", "", "", "the program the Spots panel listed"},
+        {"spotsSpotholeProgram", "", "", "Spothole's program the Spots panel showed"},
+        {"huntTicks", "", "", "separator \",\""},
+        {"huntNeeded", "", "all", "all|first|only"},
         {"clockZones", "", "UTC,local", "separator \",\""},
         {"clockLooks", "", "", ""},
         {"consoleLayout", "", "", ""},
@@ -7909,7 +8042,7 @@ static void testSettingsPinned() {
         {"mapSetup", "Saved", "off", ""},
         {"mapSetupInForce", "", "0", "0...1"},
         {"mapSetupStyle", "", "", "the operating style the Operating set-up was set up for"},
-        {"mapOperatingStyle", "", "", "the operating style chosen"},
+        {"mapOperatingStyle", "", "", "social|chasing|contest|portable"},
         {"mapStyle", "", "", ""},
         {"mapColorBy", "", "0", "0...4"},
         {"mapListKind", "", "0", "0...6"},
@@ -8238,6 +8371,7 @@ int main(int argc, char **argv) {
     testMvt();
     testI18n();
     testSpotsCore();
+    testHunt();
     testCluster();
     testJson();
     testOutlines();

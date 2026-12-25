@@ -158,21 +158,34 @@ void showWatchList(NSView *anchor) {
     [watchEditor.popover showRelativeToRect:anchorFor(anchor).bounds ofView:anchorFor(anchor) preferredEdge:NSRectEdgeMaxY];
 }
 
-// On the Air first; when the Quick View in force hides the spot, My watch list (kWatchView), then a second look.
+// A station's spot on a band chosen on the map and shown there; false when the map has none.
+static bool selectSpot(const std::string &call, const std::string &band) {
+    const std::vector<ADIFMapSpot> &spots = mw.view.spots;
+    for (size_t k = 0; k < spots.size(); ++k)
+        if (adif::sameStation(spots[k].spot.activator, call) && adif::equalsNoCase(spots[k].spot.band, band)) {
+            ADIFMapHit h;
+            h.kind = ADIFMapHit::Spot, h.index = k, h.square = adif::squareAt(spots[k].lon, spots[k].lat);
+            [mw.view selectHit:h];
+            centerChosen();
+            return true;
+        }
+    return false;
+}
+
+// On the Air first; when the hunt hides the spot, the Watch List ticked, then a second look.
 void chooseSpot(const std::string &call, const std::string &band) {
     if (!onAir()) switchWorkflow(1);
-    for (int pass = 0; pass < 2; ++pass) {
-        const std::vector<ADIFMapSpot> &spots = mw.view.spots;
-        for (size_t k = 0; k < spots.size(); ++k)
-            if (spots[k].spot.activator == call && spots[k].spot.band == band) {
-                ADIFMapHit h;
-                h.kind = ADIFMapHit::Spot, h.index = k, h.square = adif::squareAt(spots[k].lon, spots[k].lat);
-                [mw.view selectHit:h];
-                centerChosen();
-                return;
-            }
-        if (pass == 0) chooseQuickView(kWatchView);
-    }
+    if (selectSpot(call, band)) return;
+    hunt::setTicks(hunt::current().ticks | adif::hunt::kWatch);
+    refreshSpots();
+    selectSpot(call, band);
+}
+
+void chooseStation(const std::string &call, const std::string &band) {
+    if (!mw.host || !mapShown() || !onAir()) return;
+    mw.choosingStation = true;
+    selectSpot(call, band);
+    mw.choosingStation = false;
 }
 
 #pragma mark - The bell

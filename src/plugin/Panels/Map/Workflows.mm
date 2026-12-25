@@ -74,7 +74,7 @@ void switchWorkflow(int to) {
 
 void workflowBars(int wf) {
     mw.dates.hidden = mw.confirmed.hidden = wf >= 1;  // the spots don't follow them (a tag says when they're on)
-    mw.spotAgeBar.hidden = mw.spotSourceBar.hidden = mw.dxccBar.hidden = mw.potaBar.hidden = wf < 1;
+    mw.spotAgeBar.hidden = mw.spotSourceBar.hidden = wf < 1;
 }
 
 void syncControls() {
@@ -96,8 +96,6 @@ void syncControls() {
     mw.workflow.selectedSegment = wf;
     mw.spotsSection.hidden = wf < 1;
     workflowBars(wf);
-
-    mw.spotLens = wf >= 1 ? lensOfView(quickView()) : 0;
     applyViewFilters();
     refresh();       // the data and the look, the Quick Views' counts
     refreshSpots();  // the feeds start or stop with the Spots layer
@@ -108,33 +106,41 @@ void syncControls() {
 namespace {
 
 // An earlier version's workflows 2 and 3, each On the Air with values of its own: their names, the Quick View each opened on (Needed
-// on its band, POTA activators), and what each kept to itself (plain DX spots and only DX; POTA's spots only).
+// on its band, POTA activators), and what each kept to itself (plain DX spots and only DX; POTA's spots only, now the hunt's POTA).
 constexpr int kDxChase = 2, kPota = 3;
 const char *const kOldNames[] = {"", "", N_("DX Chase"), N_("POTA")};
 const int kOldFirstView[] = {0, 0, 1, 6};
 
-// One of yours, named for the workflow, from its values (`value` reads a key it kept): the keys a workflow keeps and which spots
-// show, as Save View… keeps them; what the workflow kept to itself said outright, as it no longer is.
+// The hunt an old workflow's Quick View asks for (`lens`), POTA's with its POTA spots.
+adif::hunt::Hunt oldHunt(int wf, int lens) {
+    adif::hunt::Hunt h = huntOfLens(lens);
+    if (wf == kPota) h.ticks |= adif::hunt::kPota;
+    return h;
+}
+
+// One of yours, named for the workflow, from its values (`value` reads a key it kept): the keys a workflow keeps and the hunt, as
+// Save View… keeps them; what the workflow kept to itself said outright, as it no longer is.
 NSDictionary *viewOf(int wf, const std::function<std::string(const std::string &key)> &value) {
     NSMutableDictionary *values = [NSMutableDictionary dictionary];
     for (const std::string &k : workflowKeys())
         if (k != settings::mapQuickView.key()) values[ADIFString(k)] = ADIFString(value(k));
     if (wf == kDxChase && value(settings::mapSpotsDxOnly.key()).empty()) values[ADIFString(settings::mapSpotsDxOnly.key())] = @"1";
-    if (wf == kPota) values[ADIFString(settings::mapSpotsProgram.key())] = @"POTA";
     int lens = std::atoi(value(settings::mapQuickView.key()).c_str());
-    if (value(settings::mapQuickView.key()).empty() || lens < 0 || (size_t)lens >= kOnAirViewCount) lens = kOldFirstView[wf];
+    if (value(settings::mapQuickView.key()).empty() || lens < 0 || lens >= kOnAirFirstOwn) lens = kOldFirstView[wf];
+    adif::hunt::Hunt h = oldHunt(wf, lens);
     return @{
-        @"name" : T(ADIFString(kOldNames[wf])), @"wf" : @1, @"lens" : @(lens), @"values" : values, @"band" : @"", @"mode" : @"",
-        @"dates" : @0, @"year" : @"", @"confirmed" : @0
+        @"name" : T(ADIFString(kOldNames[wf])), @"wf" : @1, @"hunt" : ADIFString(adif::hunt::ticksText(h.ticks)),
+        @"needed" : @(adif::hunt::neededText(h.needed)), @"values" : values, @"band" : @"", @"mode" : @"", @"dates" : @0, @"year" : @"",
+        @"confirmed" : @0
     };
 }
 
 }  // namespace
 
 // The World Map's keys hold an earlier version's set-up (no other set-up was kept then): DX Chase or POTA in force becomes On the
-// Air on its Quick View, and the values of each, in force or kept, a Quick View of yours named for it; your Quick Views saved in
-// either are listed with On the Air's, after those it had; a style's saved values that chose either choose On the Air. Each step
-// leaves nothing to do again, so it is safe at each start.
+// Air with the hunt its Quick View asked for, and the values of each, in force or kept, a Quick View of yours named for it; your
+// Quick Views saved in either are listed with On the Air's, after those it had; a style's saved values that chose either choose On
+// the Air. Each step leaves nothing to do again, so it is safe at each start.
 void mergeOldWorkflows() {
     std::vector<NSDictionary *> views;
     const int inForce = std::atoi(settings::textOf(settings::mapWorkflow.spec).c_str());
@@ -168,7 +174,10 @@ void mergeOldWorkflows() {
         bool saved = settings::mapWfSaved.get("1");
         for (const std::string &k : workflowKeys())
             settings::setTextNamed(k, saved ? settings::mapWf.text("1" + k) : workflowDefault(k, 1));
-        settings::mapQuickView.set(kOldFirstView[inForce]);
+        settings::mapQuickView.set(0);  // the hunt alone, as the workflow's Quick View asked
+        adif::hunt::Hunt h = oldHunt(inForce, kOldFirstView[inForce]);
+        hunt::setTicks(h.ticks);
+        hunt::setNeeded(h.needed);
         settings::mapWorkflow.set(1);
     }
 }

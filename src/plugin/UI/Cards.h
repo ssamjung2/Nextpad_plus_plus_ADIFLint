@@ -31,6 +31,8 @@
 @property(nonatomic, copy) NSString *summary;
 /// The title's label.
 @property(nonatomic, readonly) NSTextField *titleField;
+/// Names it anew: `title` English, translated here, as the label and what VoiceOver hears.
+- (void)rename:(NSString *)title;
 /// A hairline above it (level 1: on at first).
 @property(nonatomic) BOOL rule;
 /// Called with the new state when the header is toggled: a click, Space or Return, an arrow key, VoiceOver's press, or toggle.

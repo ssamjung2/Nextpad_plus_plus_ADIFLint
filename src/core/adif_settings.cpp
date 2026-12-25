@@ -458,7 +458,7 @@ const std::vector<const Spec *> &all() {
         // Log Table
         &tableHidden.spec, &tableLotw.spec, &tableSort.spec,
         // Spots
-        &spotsProgram.spec, &spotsSpotholeProgram.spec,
+        &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec,
         // Clocks
         &clockZones.spec, &clockLooks.spec,
         // Operating view

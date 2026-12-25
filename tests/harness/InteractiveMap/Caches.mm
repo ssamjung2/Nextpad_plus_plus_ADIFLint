@@ -231,7 +231,16 @@ void caches() {
     if (colourWas) pick(colour, colourWas);
     if (projWas) pick(proj, projWas);
     segment(@"map.palette", paletteWas);
-    if (workflowWas != 0) follows("the workflow (back)", [&] { segment(@"map.workflow", workflowWas); });
+    if (workflowWas != 0) {  // the clock's layers off for its two pictures, as On the Air's above (the sun moves between them); put back
+        std::vector<std::pair<NSButton *, NSControlStateValue>> liveWas;
+        follows("the workflow (back)", [&] {
+            segment(@"map.workflow", workflowWas);
+            for (NSString *ident in @[ @"map.greyline", @"map.daynight", @"map.labels.spots" ])
+                if (NSButton *b = (NSButton *)viewWithIdentifier(mapw.contentView, ident))
+                    liveWas.emplace_back(b, b.state), setBox(b, false);
+        });
+        for (const auto &[b, state] : liveWas) setBox(b, state == NSControlStateValue(NSControlStateValueOn));
+    }
     [findButton(mapw.contentView, @"World") performClick:nil];
 }
 

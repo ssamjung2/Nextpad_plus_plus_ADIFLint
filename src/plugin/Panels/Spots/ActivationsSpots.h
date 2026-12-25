@@ -1,14 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Spots panel: the activators spotted now (POTA, WWFF, other programs through Spothole, ClubsOTA's board) as a
-// table, filtered by band, mode and text and marked against the logs (the station worked today on the band, the reference worked);
-// a spot used goes to New QSO. Its window made when it first opens.
+// The Spots panel: the hunt (Services/Hunt.h). Every station on the air it keeps, from POTA's and WWFF's sites and the spot feeds
+// (Services/Spots.h), in one table, a row a station and band, marked by what it brings your log. Above it the hunt's ticks, Needed,
+// the mode and the band strip, which the Map's On the Air shares; a spot chosen here is chosen on the Map, and the other way round.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window): its filters are typed in.
-// Settings:  spotsProgram, spotsSpotholeProgram (stored keys: never renamed).
-// Network:   as it opens, then every minute while it shows (Spothole every 2 minutes, as it asks): api.pota.app, spots.wwff.co,
-//            spothole.app or clubsota.app, through Services/Lookup.h.
+// Settings:  huntTicks and huntNeeded through Services/Hunt.h; spotsProgram and spotsSpotholeProgram no longer read (stored keys).
+// Network:   as it opens, then every minute while it shows: api.pota.app and spots.wwff.co through Services/Lookup.h; and the spot
+//            feeds turned on in Settings → Spot Sources while it shows (spotfeeds::setPanelWanted).
 // See:       docs/USER_GUIDE.md, "Spots".
 #pragma once
 
@@ -18,17 +18,21 @@
 
 namespace activationsspots {
 
-/// Shows the panel, made the first time, fetches the chosen program's spots, and has the panels told it shows
-/// (ADIFPanelShownChanged).
+/// Shows the panel, made the first time, fetches the sites' spots, and has the panels told it shows (ADIFPanelShownChanged).
 void open();
 /// Whether the panel shows, in its own window or in a console frame.
 bool shown();
 /// Opens the panel, or closes it when it shows. The panel table's close calls it, only when the panel shows (PanelTable.mm).
 void toggle();
-/// The handler a spot used goes to (double-clicked, or Use in New QSO), with its New QSO fields: CALL, FREQ, BAND, MODE and SUBMODE;
-/// SIG and SIG_INFO with POTA_REF or WWFF_REF for a POTA or WWFF spot (adif::programSpotFields); for a Spothole spot, SIG and
-/// SIG_INFO, IOTA, and GRIDSQUARE where Spothole knows it (adif::spotholeSpotFields). The shell sets it to New QSO's.
+/// The handler a spot used goes to (double-clicked, or Use in New QSO), with its New QSO fields (adif::spotQsoFields: CALL, FREQ,
+/// BAND, MODE and SUBMODE; a program's SIG and SIG_INFO with POTA_REF or WWFF_REF; GRIDSQUARE where a plain spot says it). The
+/// shell sets it to New QSO's.
 void setSpotHandler(void (^handler)(const std::vector<std::pair<std::string, std::string>> &fields));
+/// The handler a spot chosen goes to (one row chosen by you, not by chooseStation), with its call and band: the shell has the Map
+/// choose it.
+void setChooseHandler(void (^handler)(const std::string &call, const std::string &band));
+/// Chooses the row of a station on a band (the Map chose it), if the panel shows it; nothing goes back to the choose handler.
+void chooseStation(const std::string &call, const std::string &band);
 /// The active document changed: the spots are marked again while it shows (the shell calls it with the log tools, a quarter of a
 /// second after the last change).
 void documentChanged();

@@ -100,6 +100,7 @@ add_library(adif_core STATIC
     src/core/adif_beacons.cpp
     src/core/adif_flags.cpp
     src/core/adif_needs.cpp
+    src/core/adif_hunt.cpp
     src/core/adif_worked.cpp
     src/core/adif_reference.cpp
     src/core/adif_regions.cpp
@@ -293,6 +294,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Capture.mm
         src/plugin/Services/Country.mm
         src/plugin/Services/CurrentQso.mm
+        src/plugin/Services/Hunt.mm
         src/plugin/Services/Integrations.mm
         src/plugin/Services/IotaGroups.mm
         src/plugin/Services/LocalDB.mm

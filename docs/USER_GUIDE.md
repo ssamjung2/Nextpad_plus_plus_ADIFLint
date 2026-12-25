@@ -50,7 +50,7 @@ describe every window and option.
 **Contents**
 
 - [Step by step](#step-by-step): [log a contact](#log-a-contact),
-  [arrange the Operating view](#arrange-the-operating-view-your-way), [chase DX](#chase-dx),
+  [arrange the Operating view](#arrange-the-operating-view-your-way), [hunt DX](#hunt-dx),
   [hunt parks](#hunt-parks-pota), [activate a park](#activate-a-park),
   [see who hears you](#see-who-hears-you), [keep time](#keep-time-in-several-places),
   [“Elmer” Operating Aids](#use-elmer-operating-aids-in-a-ragchew)
@@ -128,37 +128,35 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 
 See [Frames, tabs and regions](#frames-tabs-and-regions).
 
-### Chase DX
+### Hunt DX
 
-1. On the Map, choose **On the Air** and its Quick View **Needed on its band**. The spots show the DXCC
-   entities and bands you need first.
-2. To leave out the stations in your own country, tick **Only DX** in the Map's **Sources and Filters…** (the tag
-   **Only DX** under the toolbar says so; click it to see them all again). Your country is the DXCC entity your
-   grid is in, or your callsign's when Your Station has no grid.
-3. Press **⌥⌘G** (**Next Opportunity**) to step through the opportunities, best first, each
-   chosen on the map with why it's worth working; **⌥⇧⌘G** steps back.
-4. Choose a spot to see its information in the order you work it: what to tune, why, its park,
-   how fresh, where to point. **New QSO** (⌘↩) copies it into the QSO panel.
-5. The **Static Map** shows the station and you, and its spot's card. Log it: the Map moves on to the next
-   opportunity. “Elmer” Operating Aids are for **Hunting** while the call is a spotted station's.
+1. Choose **Spots & Hunting...**: the Operating view's Spots Focus layout, with the **Spots** panel and the Map.
+2. In the Spots panel's **Hunt** row, tick **DX** (the DX cluster's spots of stations outside your DXCC entity) and
+   choose **Needed first**: the stations that bring your log a new DXCC entity, then a new band, then a new mode, come
+   first, marked in the **Needed** column. **Needed only** leaves out the rest.
+3. Click a band in the band strip to see only it; the Map's band filter follows, and the Map's **On the Air** shows the
+   same hunt, its sidebar's **Hunt** card ticked the same.
+4. Choose a station in the table: the Map chooses it too and shows it, with why it's worth working. **⌥⌘G** (**Next
+   Opportunity**) on the Map steps through the opportunities, best first.
+5. Double-click it, or **Use in New QSO**, to copy it into the QSO panel. The **Static Map** shows the station and
+   you. “Elmer” Operating Aids are for **Hunting** while the call is one the hunt shows.
 
-![On the Air: 1A0KM, needed on its band, the grey line, and the tags Needed on its band and Only DX](images/map-chasing.png)
+![Spots & Hunting: the Spots panel's Hunt row with All, Needed first and Needed only, its band strip and Needed column, under the Map's On the Air with the same hunt in its Hunt card](images/hunting.png)
 
-See [Opportunities](#opportunities) and [Spots on the map](#spots-on-the-map).
+See [Spots](#spots), [Opportunities](#opportunities) and [Spots on the map](#spots-on-the-map).
 
 ### Hunt parks (POTA)
 
-1. On the Map, choose **On the Air** and its Quick View **POTA activators**: the POTA activators spotted now, at
-   their parks, those at parks you haven't hunted first (**New POTA parks** shows only those).
-2. Their badges say what each park is for you: **light blue** a park you haven't hunted,
-   **green** one you have. The rings say what the station is for your DXCC (two rings a new DXCC,
-   dashed a new band or mode).
-3. Point at a spot: its ring turns, and the status line names it. Click it for its park, how
-   fresh the spot is, and the spotter's comment.
-4. **New QSO** copies the activator, frequency, mode and park (POTA_REF, SIG and SIG_INFO) into
-   the QSO panel; the lookup says whether the park is new to you.
-5. **Spots & Hunting...** lists the same activators as a table in the **Spots** panel, with NEW for parks
-   you haven't hunted.
+1. In the Spots panel (or the Map's **Hunt** card, On the Air), tick **POTA**: the POTA activators on the air now,
+   from pota.app. **WWFF** adds World Wide Flora & Fauna's, from spots.wwff.co.
+2. The **Needed** column says **NEW park** (or **NEW reference** for WWFF) for one you haven't hunted, and **Needed
+   first** puts those first; **Needed only** keeps only them.
+3. On the Map their badges say what each park is for you: **light blue** a park you haven't hunted, **green** one you
+   have. Click one for its park, how fresh the spot is, and the spotter's comment.
+4. **Use in New QSO** (or **New QSO** on the Map) copies the activator, frequency, mode and park (POTA_REF, SIG and
+   SIG_INFO) into the QSO panel; the lookup says whether the park is new to you.
+5. Activating yourself? Tick **Park-to-Park** (or its button in the Activation view's toolbar): other parks'
+   activators, the parks you haven't hunted first. It is there only while your activation runs.
 
 See [Spots](#spots) and [Activations: POTA, WWFF and SOTA](#activations-pota-wwff-and-sota).
 
@@ -518,7 +516,7 @@ The aids follow what is going on; there is nothing to choose:
 | Activity | When | Its colour |
 |---|---|---|
 | **Everyday** | Nothing else is going on: a QSO for its own sake, a ragchew | Purple |
-| **Hunting** | The call in the QSO panel came from the hunt: a spot you used (in the Spots panel or on the Map), or a station the Map has spotted | Orange |
+| **Hunting** | The call in the QSO panel came from the hunt: a spot you used (in the Spots panel or on the Map), a station either shows from the hunt, or one the Map has spotted | Orange |
 | **Activating** | An activation is running (Start Activation), or a contest (Start Contest…) | Green |
 
 The first line of the aids' menu names the one in force ("For Hunting"). Each keeps its own choices in the menu:
@@ -842,7 +840,7 @@ menu under **Views**, or with **⌘1** to **⌘4** while the window is in front 
 | **World Map** | ⌘1 | The [Interactive Map](#interactive-map) alone, its controls in the toolbar. |
 | **Operating** | ⌘2 | [The panels you operate with](#the-operating-view), in the layout you choose. |
 | **Logbook** | ⌘3 | The [Log Table](#log-table-summary-and-worked-before) alone. |
-| **Activation** | ⌘4 | [The activator's view](#the-activation-view): the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots; the mode, Spot Myself, Offline and Night in its toolbar. |
+| **Activation** | ⌘4 | [The activator's view](#the-activation-view): the QSO panel the whole height on the left; on the right QSO Details beside the Static Map, then the log, then the spots; the mode, Spot Myself, Park-to-Park, Offline and Night in its toolbar. |
 
 World Map and Logbook keep their panels: nothing in them is closed or moved by a slip. The Operating view and Activation
 are the ones you arrange. Going from view to view keeps what you were doing: a half-typed QSO, the Operating
@@ -868,6 +866,9 @@ right QSO Details beside the Static Map, then the log, then the spots. Its toolb
   band and mode within 10 minutes). It works during a POTA activation (Start Activation, or MY_POTA_REF in the QSO
   panel) once the QSO panel has your frequency; until then it is dimmed, and its tooltip says why. Not during a
   contest, and nothing in Offline Mode.
+- **Park-to-Park**: hunts other parks' activators while your activation runs, those at parks you haven't hunted first.
+  It is the same switch as the Park-to-Park tick in the [Spots panel](#spots) and on the map; lit while on, dimmed
+  when no activation runs.
 - **Offline** and **Night**, at the right: [Offline Mode](#offline-mode) (nothing fetched or sent, for when there is no
   signal) and [Night Mode](#night-mode) (red, for your night vision), lit while on. They are the same switches as in
   Settings → General and the ADIF Lint menu.
@@ -896,9 +897,8 @@ them, the panel buttons move into the toolbar's overflow menu (») at its right,
 ### Opening it
 
 - **Start Logging** opens it for everyday logging (the Map Focus layout): the Map, the QSO panel beside it. The Map is
-  set for operating each time: **On the Air**, spots from the **last 5 minutes**,
-  **plain DX only** (no POTA parks or activators; the Map's **Spots** pop-up menu brings them back)
-  and zoomed to **2.5×** about your Home View, or about where the map was (your station while
+  set for operating each time: **On the Air**, spots from the **last 5 minutes**, the hunt as you ticked it (see
+  [Spots](#spots)), and zoomed to **2.5×** about your Home View, or about where the map was (your station while
   that can't be told yet).
 - **Start Activation...** opens the Activation view and then the Start Activation window: the QSO panel the
   whole height on the left, so Log QSO is always in sight; on the right, QSO Details beside the
@@ -1420,48 +1420,61 @@ macOS may ask whether Nextpad++ may accept incoming connections.
 
 ## Spots
 
-**Spots & Hunting...** opens the Operating view in its Spots Focus layout, with the **Spots** panel (**Spots…** in the QSO panel
-opens the panel alone), which lists the activators spotted now, with band and mode filters and a search box. It is an operating panel: a window of its own, or a frame of the
-Operating view, and in the Panels menu. (The Map can also show spots, from Spothole, a
-DX cluster and PSKReporter: see [Spots on the map](#spots-on-the-map).) The pop-up menu at
-the top chooses where from:
+**Spots & Hunting...** opens the Operating view in its Spots Focus layout, with the **Spots** panel beside the Map
+(**Spots…** in the QSO panel opens the panel alone). The panel is where you hunt: every station on the air that your
+hunt keeps, in one table. It is an operating panel: a window of its own, or a frame of the Operating view, and in the
+Panels menu. Its spots come from:
 
-- **POTA** (`api.pota.app`) or **WWFF** (`spots.wwff.co`), refreshed every minute while the
-  panel shows.
-- **More programs (Spothole)**: spots from [Spothole](https://spothole.app), which gathers
-  them from dozens of programs: GMA, WWBOTA (bunkers), ZLOTA, IOTA, HEMA, SiOTA, castles,
-  lighthouses, beaches, mills, WAB and WAI, and more. A second pop-up menu shows one program at a
-  time. ADIF Lint asks for every program with references except POTA and WWFF (read from
-  their own sites above) and SOTA, whose terms don't allow software like this to use its
-  data without approval. It asks once every 2 minutes, as Spothole asks of the programs
-  that use it, identifies itself, and never sends a login. Spothole is a volunteer's free
-  service, so it may sometimes be down.
-- **ClubsOTA**: the spot board of [ClubsOTA](https://clubsota.app/), an independent club
-  awards programme, refreshed every minute while the panel shows it. It holds ClubsOTA's
-  own spots (with the club, when one is named), the RBN's and POTA's, one of each activation
-  ([its API](https://clubsota.app/api/docs), read 2026-11-07). It needs no token. The
-  **Area / Program** column adds where each spot came from (ClubsOTA, POTA); QRT spots are left out.
-  Its park references are POTA's, so **Use in New QSO** fills them as a POTA spot's. Park data
-  is provided by Parks on the Air®; ClubsOTA is not affiliated with it.
+- **POTA** (`api.pota.app`) and **WWFF** (`spots.wwff.co`), asked as it opens and every minute while it shows;
+- the **spot sources** turned on in Settings → Spot Sources (Spothole, DX cluster nodes, PSKReporter, ClubsOTA, and
+  what WSJT-X decodes while Sync Activity listens), their spots of the last 30 minutes, while the panel shows. Spothole
+  brings GMA, WWBOTA, ZLOTA, IOTA and many more programs; SOTA's terms don't allow software like this to use its
+  data without approval, so it is left out.
 
-![POTA spots: activator, frequency, mode, park and its name, with NEW for parks not in your logs](images/spots.png)
+A station spotted on a band is one row, its newest spot (a program's spot before a plain one); a station is never
+listed for your own signal or for what it heard.
 
-- Double-click a spot (or select it and press **Use in New QSO**) to fill CALL, FREQ,
-  BAND, MODE and the reference: SIG (POTA or WWFF) and SIG_INFO, plus POTA_REF or
-  WWFF_REF. A Spothole spot gives SIG the program (GMA, WWBOTA...) and SIG_INFO its
-  references, IOTA for an IOTA spot, and GRIDSQUARE when the window shows it and Spothole
-  knows where the reference is. SSB gets SUBMODE LSB below 10 MHz (except 60 m) and USB above;
-  FT4 becomes MFSK with SUBMODE FT4; Spothole's DV becomes DIGITALVOICE, and its PHONE
-  leaves MODE for you to choose. The status line says what was copied to New QSO, or why the
-  spots couldn't be fetched.
-- If the QSO panel shows none of SIG_INFO, POTA_REF and WWFF_REF, SIG and SIG_INFO rows are
-  added so the reference is logged.
-- The **Worked** column says **NEW** (green) for a park or reference that isn't in this
-  log or your logs folder, **worked** for one that is, and **today** (blue) for a station
-  already worked today on that band. "Log:" above the table names the log it is worked out from:
-  the document in front. References logged in SIG_INFO for any program, and
-  in IOTA, count as worked, and show on the Map's Other programs layer where the QSO has a grid.
-- **Refresh** fetches the spots again now.
+**The hunt**, in the row at the top, is what you are looking for. Tick any number; a spot shows if it matches one:
+
+- **DX**: the DX cluster's spots (and the other feeds' plain ones) of stations outside your DXCC entity (Settings →
+  Your Station).
+- **POTA** and **WWFF**: those programs' activators.
+- **Grids**: stations in a grid square you haven't worked, where the spot gives the grid.
+- **Park-to-Park**: other parks' activators, the parks you haven't hunted first; there only while your activation
+  runs (it is the Activation view's **Park-to-Park** button too).
+- **Watch List**: the calls, references and DXCC entities on your [watch list](#the-watch-list).
+
+With nothing ticked, every spot shows. Beside it, **All**, **Needed first** or **Needed only**: Needed first puts what
+your log needs first (a new DXCC entity, park or grid, then a new band, then a new mode); Needed only keeps only those.
+The hunt is one everywhere: the Map's **On the Air** shows the same spots, its sidebar's **Hunt** card ticked the same,
+and it is kept for next time.
+
+**The band strip** under it counts the hunt's spots on each band ("20m 12"): click a band to show only it, **All** for
+every band. It is the Map's band filter too. The **mode** pop-up keeps one mode group (CW, Phone or Data); the
+Activation view's mode buttons set it as well. The search field filters by call, park or country.
+
+![The Spots panel: the hunt's ticks, All, Needed first and Needed only, the band strip, and the table with each station's Needed mark](images/spots.png)
+
+The table's columns: **Age** (minutes since the spot, or its UTC time when older than an hour), **Call**, **kHz**,
+**Mode**, **What** (the park or reference and its name, else the station's DXCC entity), **Needed**, **Distance** and
+**Bearing** from your grid (to the park, where pota.app or spots.wwff.co says where it is; ≈ when only the country is
+known), **Source** and **Comments**. Click a heading to sort.
+
+- **Needed** says what the station brings your log: **NEW DXCC**, **NEW park** (**NEW reference** for WWFF and the other
+  programs), **NEW grid**, **new band**, **new mode** (in green), **today** (blue: already worked today on that band),
+  **confirmed** or **worked**. It reads the log in front (named by "Log:" above the table) and, for parks and
+  references, your logs folder too. References logged in SIG_INFO for any program, and in IOTA, count as worked.
+- **Choose a row**: the Map chooses that station too and shows it (On the Air); choose a station on the Map and the
+  panel chooses its row.
+- **Double-click** a spot (or select it and press **Use in New QSO**) to fill CALL, FREQ, BAND, MODE and the reference:
+  SIG (POTA or WWFF) and SIG_INFO, plus POTA_REF or WWFF_REF. A Spothole spot gives SIG the program (GMA, WWBOTA...)
+  and SIG_INFO its references, IOTA for an IOTA spot, and GRIDSQUARE when the QSO panel shows it and Spothole knows
+  where the reference is. SSB gets SUBMODE LSB below 10 MHz (except 60 m) and USB above; FT4 becomes MFSK with SUBMODE
+  FT4; Spothole's DV becomes DIGITALVOICE, and its PHONE leaves MODE for you to choose. The status line says what was
+  copied to New QSO, or which site didn't answer.
+- If the QSO panel shows none of SIG_INFO, POTA_REF and WWFF_REF, SIG and SIG_INFO rows are added so the reference is
+  logged.
+- **Refresh** asks POTA and WWFF again now.
 
 ![QSO filled from a POTA spot: the call, frequency, band and mode, and the park in SIG and SIG_INFO](images/qso-from-spot.png)
 
@@ -1566,17 +1579,16 @@ The Map has two ways of working, chosen at the left of its toolbar:
   states and counties, zones, POTA parks, IOTA groups), confirmed or not, for looking back
   and planning.
 - **On the Air** shows the stations spotted now, and which of them your log needs: a new DXCC,
-  a new band or mode for an entity, a new park. Its Quick Views choose which spots show:
-  **Needed on its band** puts the DXCC entities and bands you need first, and **POTA
-  activators** and **New POTA parks** put the parks you haven't hunted first.
+  a new band or mode for an entity, a new park. The **hunt** chooses which spots show: the same
+  ticks and **Needed** as the [Spots](#spots) panel, one hunt everywhere, in the sidebar's **Hunt** card.
 
-Each keeps its own layers, colours, list, Quick View and spot program: switch and come back,
+Each keeps its own layers, colours, list and Quick View: switch and come back,
 and each is as you left it. The first time, On the Air shows the spots and their list, with the
 countries and parks you worked shaded and the grey line on.
 
-(An earlier version had **DX Chase** and **POTA** workflows too. Each is now On the Air with a
-Quick View: what you had set up in either is kept as a Quick View of your own, named “DX Chase”
-or “POTA”, under On the Air's.)
+(An earlier version had **DX Chase** and **POTA** workflows too. Each is now On the Air with the
+hunt it showed: what you had set up in either is kept as a Quick View of your own, named “DX Chase”
+or “POTA”, under On the Air's Hunt card.)
 
 **Two set-ups.** The Map keeps one set-up in the **World Map** view, for exploring, and another
 in the **Operating** view, for operating. Each has its own workflow, Quick
@@ -1598,7 +1610,8 @@ itself.
 (Earlier versions had four operating styles, Social, Chasing, Contest and Portable, which set the Map up. They are
 gone: the Map is as you set it, “Elmer” Operating Aids follow [what you are doing](#what-you-are-doing), and Portable's
 lighter network is Offline Mode, or Slow Network Connection in Settings → General. What a style had set stays as it
-was, and a layout kept with a style's Save is one of your own layouts, named after it: “Social (yours)”.)
+was (Chasing becomes the [hunt](#spots)'s DX tick with Needed first), and a layout kept with a style's Save is one of
+your own layouts, named after it: “Social (yours)”.)
 
 The World Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
 
@@ -1632,14 +1645,14 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     frame's own **⋯**), which also lists what the frame is too narrow to show.
 - **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
-  dates and confirmation; On the Air **DXCC** (which spots by what they mean for your DXCC, as
-  the Quick Views), **Spots** (any program, POTA only, new POTA parks, or plain DX only), how
-  new the spots are and from which source, as in Sources and Filters; and the continent),
+  dates and confirmation; On the Air how new the spots are and from which source, as in
+  Sources and Filters; and the continent; the band is the Spots panel's band strip too),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
   tooltip. A filter the
   filter bar can't show (a line of More Filters in use, such as its places, the distance or
   the records, but not the continents; On the Air, the dates and confirmation, which spots don't
-  follow, and the Quick View) is a tag beside it: click the tag to remove that filter.
+  follow) is a tag beside it: click the tag to remove that filter. **Clear** leaves the hunt as it is
+  ticked.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
   close or open it; its chevron points right when it is closed and down when it is open.
   Closing a card or a group hides only its controls: what is ticked or chosen in it stays
@@ -1649,12 +1662,11 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     among all of it; **All QSOs** goes back to squares, countries and parks. **Needs
     confirmation** keeps the QSOs not yet confirmed by card, LoTW or eQSL (it sets the
     toolbar's confirmation menu to **Not confirmed**, and another Quick View sets it back).
-    On the Air, the spots by what they mean: **All spots**, **Needed on its band** (a new DXCC
-    or a new band: an entity you haven't worked on the spot's band), **New DXCC**, **New
-    band**, **New mode**, **New POTA parks**, **POTA activators**, **My watch list**,
-    **Worked before**, each with its count; choosing one shows only those, on the map and in
-    the list. **Save View…** under them keeps the layers, colours and filters as they are
-    (and On the Air which spots show) as a Quick View of your own in that workflow, after the
+    On the Air the card is the **Hunt**: the Spots panel's ticks (**DX**, **POTA**, **WWFF**,
+    **Grids**, **Park-to-Park** while your activation runs, **Watch List**) and **All**, **Needed
+    first** or **Needed only**, the same everywhere: tick one here and the Spots panel ticks it too.
+    Nothing ticked shows every spot. **Save View…** under them keeps the layers, colours and filters
+    as they are (and On the Air the hunt) as a Quick View of your own in that workflow, after the
     others; right-click one of yours to remove it.
   - **Spots** (On the Air): **Heat map** (see [Space weather and
     propagation](#space-weather-and-propagation)), **Lines from the spotters** (see
@@ -1879,8 +1891,7 @@ row has nothing under Worked. The sidebar's **Spots** card (On the Air) holds **
 - **Newer than:** from 1 minute to 24 hours; 30 minutes at first.
 - **From:** Spothole, DX cluster (every node), PSKReporter and ClubsOTA; the ones turned off
   in Settings are greyed out.
-- **Program:** all programs, plain DX spots only (no program reference), or one program
-  (POTA, WWFF, GMA…) among the spots now.
+- Which programs show is the hunt's: its ticks, in the sidebar's **Hunt** card (see [Spots](#spots)).
 - **Only DX: not** *your country* leaves out the stations in your own DXCC entity, from their
   callsigns. Yours is the entity whose land holds your grid (Settings → Your Station, else
   the log's most used MY_GRIDSQUARE), else your callsign's; the box names it. Alaska, Hawaii
@@ -1997,7 +2008,7 @@ every palette; by Night it is red.
 - **After Log QSO** the marker goes, and the QSO is on the map like any other contact. If the Map's
   filters hide that QSO (another band, say), nothing stands in for it.
 - **To turn it off,** untick **New QSO** under **Places** in the Layers card. It is on at first, and no
-  workflow, Quick View or style turns it on or off. While it is off, the map never moves for a contact.
+  workflow, Quick View or hunt turns it on or off. While it is off, the map never moves for a contact.
 
 ### Overlays
 
@@ -2325,7 +2336,7 @@ The panel on the right shows what you clicked (pointing only describes it, in th
   worked; whether the station uses LoTW (with the LoTW users list
   on, in Settings); how many of the stations that heard it are within 1,500 km of you; and
   your QSOs with the call (on which bands, since when, confirmed or not). A reason with an
-  arrow shows more: a new DXCC or a new park its Quick View; a band or mode the entity's
+  arrow shows more: a new DXCC the hunt's Needed only, a new park POTA's with Needed only; a band or mode the entity's
   row in the list's DXCC (the spot stays chosen); the stations near you Band conditions;
   your QSOs with the call the list's Selected; your watch list its editor.
 - **Details** (closed at first): who heard the spot (how long ago, how strong, how far from
@@ -2434,7 +2445,7 @@ selected panel or **Watch** in a row's right-click menu, or edit the whole list 
 List…** in the sidebar's Spots card (the entities' names are completed as you type). When one is
 spotted:
 
-- it shows in On the Air's **My watch list** Quick View, with the others;
+- it shows when the hunt's **Watch List** is ticked, with the others;
 - its call has a star on the map, its row a star in the list (the **★** column), and it comes
   first under **Sort: Best opportunity**; **Why it matters** begins with **Watched**, and the
   selected panel says **On your watch list**;
@@ -3277,11 +3288,11 @@ none), adds a DX cluster node or ClubsOTA.
   **Stop**, on the row, stops either. Each region you have is a card: its outline, its detail, **Installed** in
   its heading, its size along the bottom, and **Remove** at the lower right. The row's **i** gives the credits and
   licence.
-- **Spot Sources:** where the Map's Spots layer and Spots & Hunting get their spots, and where New
-  QSO posts yours (see [Spots on the map](#spots-on-the-map)); nothing is fetched until you tick **All**
-  on the Spots row of the Map's Layers card (the Map's Spots layer). Each card's pill says what it is doing: **Ready** (it
-  starts when the Map shows spots), **Connecting** or **Asking**, **Connected** or **Receiving**, **Not answering**,
-  or **Off**.
+- **Spot Sources:** where the Map's Spots layer and the Spots panel get their spots, and where New
+  QSO posts yours (see [Spots on the map](#spots-on-the-map) and [Spots](#spots)); nothing is fetched until you tick
+  **All** on the Spots row of the Map's Layers card (the Map's Spots layer), or the Spots panel shows. Each card's pill
+  says what it is doing: **Ready** (it starts when the Map shows spots or the Spots panel shows), **Connecting** or
+  **Asking**, **Connected** or **Receiving**, **Not answering**, or **Off**.
 
   *How spotting works*, for those new to it. A spot says a station is on the air now: its call
   and frequency, posted by someone who heard it.

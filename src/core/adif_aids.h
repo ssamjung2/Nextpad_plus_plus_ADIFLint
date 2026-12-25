@@ -99,6 +99,7 @@ struct Context {
     std::vector<std::string> noteWords;              ///< each prompt's Note words as shown (translated), by library index
     Level level = Level::Standard;                   ///< how many show
     unsigned modes = 0;                              ///< the QSO's mode group (scripts::modeBit); 0 not known: any
+    bool parkToPark = false;  ///< hunting park to park during an activation: its reminder (log both parks) first while it shows
 };
 
 /// A prompt chosen, with why it shows.
@@ -110,7 +111,7 @@ struct Suggestion {
 /// empty: the library's order, a QSO's): without a call, only those for before a contact (listening first); with one, name and
 /// QTH while either is empty, the report while one is, no topic the notes (this QSO's or earlier ones') already mention; only
 /// those for the activity (activityBit), and for the mode when it is known. Neither dismissed prompts nor topics turned off; as many
-/// as the level shows.
+/// as the level shows. Hunting park to park, its reminder (pota-p2p) first, wherever `order` has it.
 std::vector<Suggestion> suggest(const Context &c, const std::vector<size_t> &order = {});
 
 /// Whether there is nothing to suggest because of what you dismissed: bringing it back would bring a suggestion. (The others may be

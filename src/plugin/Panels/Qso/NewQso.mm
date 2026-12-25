@@ -13,6 +13,7 @@
 #import <Cocoa/Cocoa.h>
 
 #import "Panels/Qso/AidsInternal.h"
+#import "Services/Hunt.h"
 #import "Services/Integrations.h"
 #import "Foundation/L10n.h"
 #import "Services/LogsFolder.h"
@@ -508,10 +509,12 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         gNewQso.qso.onLog = ^{ logQso(); };
-        // The spots changed: whether the contact is one the Map has spotted (Hunting), and Hunting's facts, follow them.
-        ui::observe(ADIFOpportunitiesChangedNotification, nil, nil, ^(NSNotification *) {
-            if (!qsoValue("CALL").empty()) aidspanel::updateAids(false, false);
-        });
+        // The spots changed: whether the contact is one the Map has spotted or the hunt shows (Hunting), and Hunting's facts,
+        // follow them.
+        for (NSString *name in @[ ADIFOpportunitiesChangedNotification, ADIFHuntShownNotification ])
+            ui::observe(name, nil, nil, ^(NSNotification *) {
+                if (!qsoValue("CALL").empty()) aidspanel::updateAids(false, false);
+            });
         // Offline Mode: Activating says so.
         settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });
         // The call settled (its lookup answered, or a field left): the aids for it, at the moment the Map moves to the contact.

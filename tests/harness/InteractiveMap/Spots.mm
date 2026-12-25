@@ -3,8 +3,8 @@
 
 // The Interactive Map's checks on spots: Settings' Spot Sources and a node added; On the Air, its find, the spots' popover and filters, a
 // spot described, read by VoiceOver (VoiceOver.mm) and used in New QSO; the list of spots, spotters, the feeds' limits, Night Mode,
-// Who hears, Spot when logging and HRDLog.net On Air; then off and on again, On the Air's Quick Views and presets, the watch list, offline,
-// Only DX.
+// Who hears, Spot when logging and HRDLog.net On Air; then off and on again, On the Air's hunt (the Spots panel's ticks, Needed and band,
+// and the spot chosen, in step with the panel), the watch list, offline, Only DX.
 //
 // Needs:    Activations' station profiles (New QSO's first row says the station's), and the console as Field Day's checks leave it.
 // Never:    the network: Spothole and PSKReporter answer from fixtures written at the run's time (their times matter), a DX cluster
@@ -77,6 +77,13 @@ void spots() {
         @"senderCallsign=\"K9TST\" senderLocator=\"EN52\" frequency=\"14074123\" flowStartSeconds=\"%lld\" mode=\"FT8\" sNR=\"-15\" />"
         @"</receptionReports>", now - 200];
     [psk writeToFile:[spotDir stringByAppendingPathComponent:@"pskreporter/query.xml"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    // The Spots panel hidden, if a layout left it showing (Panes: Spots Focus, All-in-One): it wants the spot feeds while it shows
+    // (the hunt, bv-14), and here the Map alone asks for them. Docked, the Operating view closed, which keeps its layouts as they are.
+    if (NSWindow *panel = windowTitled(@"Spots"); panel && panelShown(panel)) {
+        NSWindow *console = consoleOf(panel);
+        [console ?: panel performClose:nil];
+        pump(0.3);
+    }
     fixtures = getenv("ADIFLINT_FAKE_LOOKUP_DIR") ?: "";
     setenv("ADIFLINT_FAKE_LOOKUP_DIR", spotDir.UTF8String, 1);
     spotLog = [spotDir stringByAppendingPathComponent:@"uploads.log"];
@@ -310,11 +317,14 @@ void spots() {
     [setw.contentView layoutSubtreeIfNeeded];
     CHECK(overlaps(setw.contentView) == 0, "Settings with Spots does not overlap");
     doneWithSettings();
-    CHECK(requests().empty(), "nothing is fetched before the Spots layer shows");
+    NSWindow *spotsPanel = windowTitled(@"Spots");
+    CHECK(requests().empty(), "nothing is fetched before the Spots layer shows (the Spots panel %s; asked: %s)",
+          spotsPanel && panelShown(spotsPanel) ? "shows" : "hidden", requests().c_str());
 
     // On the Air: the spots layer shows (its first time, with the spots' list and the countries worked, no squares);
-    // the three feeds start.
-    feedsStart = (long long)time(nullptr);
+    // the three feeds start. Their clock starts 150 seconds past the system's: a layout earlier (Panes: Spots Focus) showed the Spots
+    // panel, whose feeds asked Spothole by the system's clock, and Spothole's two minutes are past for this first ask.
+    feedsStart = (long long)time(nullptr) + 150;
     feedsClockAt(0);  // the feeds first asked now, by their clock
     [mapw makeKeyAndOrderFront:nil];
     NSSegmentedControl *liveSwitch = (NSSegmentedControl *)mapControl(@"map.workflow");
@@ -379,20 +389,20 @@ void spots() {
         snapshot(pv.window, "map-spots-popover");
     }
 
-    // The popover's filters: a source unticked, a program chosen.
+    // The popover's filters: a source unticked. Which programs show is the hunt's (no program pop-up since bv-14).
     NSButton *fromSpothole = (NSButton *)popoverView(@"map.spots.source.0");
     setBox(fromSpothole, false);
     CHECK([spotStatus.stringValue hasPrefix:@"2 stations on the map"], "Spothole's spots hidden: %s", spotStatus.stringValue.UTF8String);
     setBox(fromSpothole, true);
-    NSPopUpButton *programPop = (NSPopUpButton *)popoverView(@"map.spots.program");
-    [programPop selectItemWithTitle:@"POTA"];
-    [programPop sendAction:programPop.action to:programPop.target];
-    CHECK([spotStatus.stringValue hasPrefix:@"1 station on the map"], "only POTA spots: %s", spotStatus.stringValue.UTF8String);
-    [programPop selectItemWithTitle:@"Plain DX spots"];
-    [programPop sendAction:programPop.action to:programPop.target];
-    CHECK([spotStatus.stringValue hasPrefix:@"4 stations on the map"], "only plain DX spots: %s", spotStatus.stringValue.UTF8String);
-    [programPop selectItemAtIndex:0];
-    [programPop sendAction:programPop.action to:programPop.target];
+    CHECK(!popoverView(@"map.spots.program"), "Sources and Filters has no program pop-up: the hunt chooses");
+    NSButton *potaTick = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.hunt.pota");
+    const bool potaWas = potaTick.state == NSControlStateValueOn;
+    setBox(potaTick, true);
+    CHECK(potaTick && [spotStatus.stringValue hasPrefix:@"1 station on the map"], "the hunt's POTA tick: only POTA spots: %s",
+          spotStatus.stringValue.UTF8String);
+    setBox(potaTick, potaWas);
+    CHECK([spotStatus.stringValue hasPrefix:@"5 stations on the map"], "nothing ticked: every spot again: %s",
+          spotStatus.stringValue.UTF8String);
     for (NSWindow *w in [NSApp.windows copy])
         if (viewWithIdentifier(w.contentView, @"map.spots")) [w orderOut:nil];
 
@@ -897,7 +907,78 @@ void spots() {
     [findButton(panelView(qwLog), @"Close") performClick:nil];  // in the console (it is open): its frame closed
 }
 
-#pragma mark - Off and on again, Quick Views, offline, Only DX
+#pragma mark - Off and on again, the hunt, offline, Only DX
+
+// The Spots panel and the Map in step (Services/Hunt): one hunt, its ticks in both; one band, the panel's strip and the Map's band
+// filter; a spot chosen in one chosen in the other. The panel opened from the Panels menu and closed from it again, so that the feeds
+// are no longer wanted for it.
+static void huntInStep(NSTableView *mapList, const std::function<void()> &allSpots, const std::function<std::string()> &listedCalls) {
+    openPanel(@"spots");
+    pump(0.3);
+    NSWindow *spw = windowTitled(@"Spots");
+    NSTableView *spt = spw ? findTable(spw.contentView) : nil;
+    auto rows = [](NSTableView *t) { return t ? [t.dataSource numberOfRowsInTableView:t] : 0; };
+    auto rowOf = [&](NSTableView *t, NSString *column, NSString *call) -> NSInteger {
+        for (NSInteger r = 0; r < rows(t); ++r)
+            if ([cell(t, r, column) isEqualToString:call]) return r;
+        return -1;
+    };
+    waitUntil([&] { return rowOf(spt, @"1", @"1A0KM") >= 0 && rowOf(spt, @"1", @"K9ABC") >= 0; });
+    const bool both = spt && rowOf(spt, @"1", @"1A0KM") >= 0 && rowOf(spt, @"1", @"K9ABC") >= 0;
+    if (!NEED(both, "the Spots panel lists the feeds' 1A0KM and K9ABC")) return;
+    // The ticks: POTA ticked in the panel is ticked on the Map, which lists POTA's activator; unticked there, unticked in the panel.
+    NSButton *panelPota = (NSButton *)viewWithIdentifier(spw.contentView, @"spots.hunt.pota"),
+             *mapPota = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.hunt.pota");
+    setBox(panelPota, true);
+    const bool mapTicked = mapPota.state == NSControlStateValueOn;
+    const std::string mapCalls = listedCalls();
+    setBox(mapPota, false);
+    pump(0.2);
+    const bool panelUnticked = panelPota.state == NSControlStateValueOff;
+    // The band: 40m from the panel's strip is the Map's band filter; All there is every band on the Map.
+    NSSegmentedControl *strip = (NSSegmentedControl *)viewWithIdentifier(spw.contentView, @"spots.bands");
+    NSPopUpButton *bandMenu = findPopupWith(mapw.contentView, @"All bands");
+    NSInteger forty = -1;
+    for (NSInteger i = 0; i < strip.segmentCount; ++i)
+        if ([[strip labelForSegment:i] hasPrefix:@"40m "]) forty = i;
+    strip.selectedSegment = forty;
+    [strip sendAction:strip.action to:strip.target];
+    listedCalls();
+    const bool mapForty = forty > 0 && [bandMenu.titleOfSelectedItem isEqualToString:@"40m"];
+    strip.selectedSegment = 0;
+    [strip sendAction:strip.action to:strip.target];
+    listedCalls();
+    const bool mapAll = bandMenu.indexOfSelectedItem == 0;
+    // Chosen in the panel: chosen and shown on the Map. Chosen in the Map's list: chosen in the panel.
+    [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)rowOf(spt, @"1", @"1A0KM")] byExtendingSelection:NO];
+    pump(0.3);
+    NSString *mapChosen = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.contact.title")).stringValue ?: @"";
+    NSInteger k9 = rowOf(mapList, @"call", @"K9ABC");
+    if (k9 >= 0) {
+        [mapList selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)k9] byExtendingSelection:NO];
+        [mapList.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                     object:mapList]];
+        pump(0.3);
+    }
+    NSString *panelChosen = spt.selectedRow >= 0 ? cell(spt, spt.selectedRow, @"1") : @"";
+    CHECK(mapTicked && mapCalls == "K9ABC" && panelUnticked && mapForty && mapAll && [mapChosen hasPrefix:@"1A0KM"] && k9 >= 0 &&
+              [panelChosen isEqualToString:@"K9ABC"],
+          "the Spots panel and the Map in step: POTA ticked in the panel, ticked on the Map (%d, listing %s), unticked there, unticked in "
+          "the panel (%d); 40m from the strip the Map's band (%d), All every band (%d); 1A0KM chosen in the panel, chosen on the Map (%s); "
+          "K9ABC chosen on the Map, chosen in the panel (%s)",
+          mapTicked, mapCalls.c_str(), panelUnticked, mapForty, mapAll, mapChosen.UTF8String, panelChosen.UTF8String);
+    NSMenuItem *hide = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.panels.spots"]) hide = mi;
+            if (mi.submenu) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    if (hide && panelShown(spw)) [hide.menu performActionForItemAtIndex:[hide.menu indexOfItem:hide]];
+    pump(0.2);
+    allSpots();
+}
 
 void spotsAgain() {
     // Off and on again: PSKReporter isn't asked again within five minutes; the cluster closes and reconnects.
@@ -911,7 +992,7 @@ void spotsAgain() {
     CHECK(count(req, "PSKREPORTER ") == 1 && count(req, "SPOTHOLE ") == 1,
           "shown again: PSKReporter not asked again within five minutes, nor Spothole within two");
 
-    // On the Air's Quick Views: the spots by what they mean for the log. Each workflow is as it was left when
+    // On the Air's hunt: the spots by what you are looking for and what they mean for the log. Each workflow is as it was left when
     // you come back to it.
     {
         NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
@@ -924,41 +1005,72 @@ void spotsAgain() {
             pump(0.3);
         };
         auto isOn = [&](NSString *kind, NSString *layer) { return mapBox(kind, layer).state == NSControlStateValueOn; };
-        auto viewCount = [&](NSInteger row) -> NSString * {
-            NSView *c = [views.delegate tableView:views viewForTableColumn:views.tableColumns.firstObject row:row];
-            for (NSView *v in c.subviews)
-                if ([v.identifier isEqualToString:@"count"]) return ((NSTextField *)v).stringValue;
-            return @"";
+        auto rowsNow = [&]() { return [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; };
+        auto listedCalls = [&]() {  // the spots' list, its calls in order
+            pump(0.3);
+            queuedAfter(0.25);  // the list follows a sixth of a second later
+            std::string calls;
+            for (NSInteger k = 0; k < rowsNow(); ++k)
+                calls += std::string(calls.empty() ? "" : " ") + cell(rowsTable, k, @"call").UTF8String;
+            return calls;
+        };
+        auto huntBox = [&](NSString *tick) {
+            return (NSButton *)viewWithIdentifier(mapw.contentView, [@"map.hunt." stringByAppendingString:tick]);
+        };
+        NSSegmentedControl *neededBar = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.hunt.needed");
+        auto needed = [&](NSInteger i) {
+            neededBar.selectedSegment = i;
+            [neededBar sendAction:neededBar.action to:neededBar.target];
+            listedCalls();
+        };
+        NSPopUpButton *bandMenu = findPopupWith(mapw.contentView, @"All bands");
+        auto chooseBand = [&](NSString *band) {  // the Map's band filter, the hunt's band too
+            if (band.length && ![bandMenu itemWithTitle:band]) [bandMenu addItemWithTitle:band];
+            if (band.length) [bandMenu selectItemWithTitle:band];
+            else [bandMenu selectItemAtIndex:0];
+            [bandMenu sendAction:bandMenu.action to:bandMenu.target];
+            listedCalls();
+        };
+        auto allSpots = [&]() {  // nothing ticked, every band: every spot
+            for (NSString *t in @[ @"dx", @"pota", @"wwff", @"grids", @"p2p", @"watch" ])
+                if (huntBox(t).state == NSControlStateValueOn) setBox(huntBox(t), false);
+            needed(0);
+            chooseBand(@"");
+        };
+        auto newBand = [&]() {  // Needed only, every band: 1A0KM (40m, new for the SMOM) among the stations you need. Not the Map's
+            // band filter: with it the Map works out what the spots mean from that band's QSOs alone (bv14-notes.md, the question).
+            allSpots();
+            needed(2);
+        };
+        auto rowOfCall = [&](NSString *call) -> NSInteger {  // its row in the list, -1 none
+            for (NSInteger k = 0; k < rowsNow(); ++k)
+                if ([cell(rowsTable, k, @"call") isEqualToString:call]) return k;
+            return (NSInteger)-1;
+        };
+        auto chooseRow = [&](NSInteger row) {  // chosen in the list, as a click does
+            if (row < 0) return;
+            [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
+                                                                                            object:rowsTable]];
         };
         listKind.selectedSegment = 3;  // the spots' list
         [listKind sendAction:listKind.action to:listKind.target];
-        {  // On the Air's filter bar: its DXCC menu chooses the Quick View; its program menu keeps POTA's spots, or none.
-            NSPopUpButton *dxccMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.dxccneed");
-            NSPopUpButton *potaMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.pota");
-            [dxccMenu selectItemWithTitle:@"New band"];
-            [dxccMenu sendAction:dxccMenu.action to:dxccMenu.target];
-            pump(0.3);
-            queuedAfter(0.25);  // the list follows a sixth of a second later
-            bool newBand = views.selectedRow == 3 && [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1;
-            std::string nbRows = std::to_string((long)views.selectedRow) + ":";
-            for (NSInteger r = 0; r < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++r)
-                nbRows += std::string(" ") + cell(rowsTable, r, @"call").UTF8String;
-            [dxccMenu selectItemAtIndex:0];
-            [dxccMenu sendAction:dxccMenu.action to:dxccMenu.target];
-            [potaMenu selectItemWithTitle:@"POTA only"];
-            [potaMenu sendAction:potaMenu.action to:potaMenu.target];
-            pump(0.3);
-            queuedAfter(0.25);
-            bool potaOnly = [rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1 && [cell(rowsTable, 0, @"call") isEqualToString:@"K9ABC"];
+        {  // On the Air's hunt (Services/Hunt, the Spots panel's): POTA ticked keeps POTA's activators, kept in the settings and not one of
+           // the filters Clear counts; Needed only keeps the stations you need.
+            setBox(huntBox(@"pota"), true);
+            const std::string pota = listedCalls();
+            const bool potaKept = iniValue("huntTicks") == "POTA";
             NSString *clearTitle = ((NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear")).title;
-            [potaMenu selectItemAtIndex:0];
-            [potaMenu sendAction:potaMenu.action to:potaMenu.target];
-            pump(0.3);
-            queuedAfter(0.25);
-            CHECK(!dxccMenu.hidden && newBand && potaOnly && [clearTitle isEqualToString:@"Clear (1)"] && views.selectedRow == 0 &&
-                      [rowsTable.dataSource numberOfRowsInTableView:rowsTable] > 1,
-                  "On the Air's DXCC menu (New band: %d [%s]) and program menu (POTA only: %d; %s)", newBand, nbRows.c_str(), potaOnly,
-                  clearTitle.UTF8String);
+            setBox(huntBox(@"pota"), false);
+            const NSInteger all = (listedCalls(), rowsNow());
+            needed(2);
+            const std::string need = listedCalls();
+            const NSInteger needRows = rowsNow();
+            needed(0);
+            CHECK(pota == "K9ABC" && potaKept && ![clearTitle containsString:@"("] && need.find("1A0KM") != std::string::npos &&
+                      needRows < all && rowsNow() == all && iniValue("huntNeeded") == "all",
+                  "On the Air's hunt: POTA ticked lists %s (kept: %d; %s), Needed only %s (%ld of %ld)", pota.c_str(), potaKept,
+                  clearTitle.UTF8String, need.c_str(), (long)needRows, (long)all);
         }
         {  // On the Air's filters: how new and from which source; the status bar says when the feeds last brought spots.
             NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age");
@@ -986,20 +1098,19 @@ void spotsAgain() {
                       ([said isEqualToString:@"Spot sources: up to date"] || [said isEqualToString:@"Spot sources: late or not answering"]),
                   "On the Air's line: the feeds' state a symbol before it, named for VoiceOver (%s)", said.UTF8String);
         }
-        CHECK(wf.selectedSegment == 1 && [views.dataSource numberOfRowsInTableView:views] == 9 && [viewCount(3) isEqualToString:@"1"] &&
-                  viewCount(1).integerValue == viewCount(2).integerValue + 1 && [viewCount(7) isEqualToString:@"0"],
-              "On the Air's Quick Views: Needed on its band %s (New DXCC %s), New band %s, My watch list %s", viewCount(1).UTF8String,
-              viewCount(2).UTF8String, viewCount(3).UTF8String, viewCount(7).UTF8String);
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];  // New band: 1A0KM (40m, new for the SMOM)
-        pump(0.2);
-        CHECK([rowsTable.dataSource numberOfRowsInTableView:rowsTable] == 1 && [cell(rowsTable, 0, @"call") isEqualToString:@"1A0KM"] &&
-                  [cell(rowsTable, 0, @"need") isEqualToString:@"New on 40m"],
-              "New band: only 1A0KM on the map and in the list, new on 40m (%ld, %s)", (long)[rowsTable.dataSource numberOfRowsInTableView:rowsTable],
-              cell(rowsTable, 0, @"need").UTF8String);
+        NSString *cardName = viewWithIdentifier(mapw.contentView, @"map.section.views").accessibilityLabel ?: @"";
+        CHECK(wf.selectedSegment == 1 && [views.dataSource numberOfRowsInTableView:views] == 0 && [cardName hasPrefix:@"Hunt"] &&
+                  huntBox(@"dx") && huntBox(@"watch") && huntBox(@"p2p") && !huntBox(@"p2p").enabled && neededBar.segmentCount == 3,
+              "On the Air's sidebar: the Hunt card (%s), its ticks (Park-to-Park only in an activation) and Needed; no Quick Views of its "
+              "own until one is saved (%ld)",
+              cardName.UTF8String, (long)[views.dataSource numberOfRowsInTableView:views]);
+        newBand();
+        const NSInteger km = rowOfCall(@"1A0KM");
+        CHECK(km >= 0 && [cell(rowsTable, km, @"need") isEqualToString:@"New on 40m"],
+              "Needed only: 1A0KM on the map and in the list, new on 40m (%s; row %ld of %ld)",
+              km >= 0 ? cell(rowsTable, km, @"need").UTF8String : "", (long)km, (long)rowsNow());
         // The selected panel's facts for the spot, and the row's own menu.
-        [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
-                                                                                        object:rowsTable]];
+        chooseRow(km);
         NSMutableArray *factLabels = [NSMutableArray array];
         collect(viewWithIdentifier(mapw.contentView, @"map.chosen.facts"), NSTextField.class, factLabels);
         NSMutableArray *factTexts = [NSMutableArray array];
@@ -1039,19 +1150,20 @@ void spotsAgain() {
         for (NSMenuItem *i in rowMenu.itemArray) [menuTitles addObject:i.title];
         CHECK([[menuTitles componentsJoinedByString:@","] isEqualToString:@"New QSO,Center,Zoom to It,Watch 1A0KM"], "a spot's own menu: %s",
               [menuTitles componentsJoinedByString:@","].UTF8String);
-        // Watch: the station on your watch list; a star in the list, first among the spots, in My watch
-        // list and under the bell, whose menu chooses it.
+        // Watch: the station on your watch list; a star in the list, first among the spots, the hunt's Watch List, and under the bell,
+        // whose menu chooses it.
         NSButton *watch = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.watch");
         NSButton *bell = (NSButton *)mapControl(@"map.bell");
         CHECK(watch && !watch.hidden && [watch.title isEqualToString:@"Watch"] && bell && bell.title.length == 0, "Watch shown for the spot (%s)",
               watch.title.UTF8String);
         [watch performClick:nil];
         pump(0.2);
-        CHECK([watch.title isEqualToString:@"Watching"] && [bell.title isEqualToString:@"1"] && [viewCount(7) isEqualToString:@"1"] &&
-                  [cell(rowsTable, 0, @"watch") isEqualToString:@"\u2605"] && [cell(rowsTable, 0, @"need") hasPrefix:@"Watched + New on 40m"] &&
+        const NSInteger kw = rowOfCall(@"1A0KM");
+        NSString *watchedNeed = kw >= 0 ? cell(rowsTable, kw, @"need") : @"";
+        CHECK([watch.title isEqualToString:@"Watching"] && [bell.title isEqualToString:@"1"] && kw >= 0 &&
+                  [cell(rowsTable, kw, @"watch") isEqualToString:@"\u2605"] && [watchedNeed hasPrefix:@"Watched + New on 40m"] &&
                   labelContaining(viewWithIdentifier(mapw.contentView, @"map.selected"), @"On your watch list (1A0KM)"),
-              "watched: %s, bell %s, My watch list %s, %s", watch.title.UTF8String, bell.title.UTF8String, viewCount(7).UTF8String,
-              cell(rowsTable, 0, @"need").UTF8String);
+              "watched: %s, bell %s, %s", watch.title.UTF8String, bell.title.UTF8String, watchedNeed.UTF8String);
         NSMenu *bellMenu = bell.menu;  // also its right-click menu
         [bellMenu.delegate menuNeedsUpdate:bellMenu];
         NSInteger bellSpot = -1;
@@ -1061,10 +1173,14 @@ void spotsAgain() {
                   [[bellMenu itemAtIndex:bellMenu.numberOfItems - 1].title isEqualToString:@"Edit Watch List…"],
               "the bell's menu: %s, %s", [bellMenu itemAtIndex:0].title.UTF8String,
               bellMenu.numberOfItems > 1 ? [bellMenu itemAtIndex:1].title.UTF8String : "");
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];  // All spots: the watched one first, best opportunity
-        pump(0.2);
-        CHECK([cell(rowsTable, 0, @"call") isEqualToString:@"1A0KM"], "the watched station first among all the spots (%s)",
-              cell(rowsTable, 0, @"call").UTF8String);
+        allSpots();  // every spot: the watched one first, best opportunity
+        const std::string firstCall = rowsNow() ? cell(rowsTable, 0, @"call").UTF8String : "";
+        setBox(huntBox(@"watch"), true);
+        const std::string watchedOnly = listedCalls();
+        setBox(huntBox(@"watch"), false);
+        listedCalls();
+        CHECK(firstCall == "1A0KM" && watchedOnly == "1A0KM", "the watched station first among all the spots (%s); the hunt's Watch List "
+              "alone lists it (%s)", firstCall.c_str(), watchedOnly.c_str());
         [rowsTable deselectAll:nil];
         if (bellSpot >= 0) [bellMenu performActionForItemAtIndex:bellSpot];
         pump(0.2);
@@ -1081,15 +1197,17 @@ void spotsAgain() {
         tokens.objectValue = @[];
         [tokens sendAction:tokens.action to:tokens.target];
         pump(0.2);
-        CHECK([watch.title isEqualToString:@"Watch"] && bell.title.length == 0 && [viewCount(7) isEqualToString:@"0"],
-              "emptied: nothing watched (%s, bell %s)", watch.title.UTF8String, bell.title.UTF8String);
+        setBox(huntBox(@"watch"), true);
+        const std::string nobody = listedCalls();
+        setBox(huntBox(@"watch"), false);
+        listedCalls();
+        CHECK([watch.title isEqualToString:@"Watch"] && bell.title.length == 0 && nobody.empty(),
+              "emptied: nothing watched (%s, bell %s; the Watch List hunts %s)", watch.title.UTF8String, bell.title.UTF8String,
+              nobody.empty() ? "nobody" : nobody.c_str());
         for (NSWindow *w in [NSApp.windows copy])
             if (viewWithIdentifier(w.contentView, @"map.watch.tokens")) [w orderOut:nil];
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:3] byExtendingSelection:NO];  // New band again, for the picture
-        pump(0.2);
-        [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
-                                                                                        object:rowsTable]];
+        newBand();  // 1A0KM again, for the picture
+        chooseRow(rowOfCall(@"1A0KM"));
         {  // The path from your station to the chosen spot: dashed in the accent colour, its distance and bearing in a tag
            // at its middle (EN52WA to the SMOM's centre, over the Atlantic); none with nothing chosen.
             [findButton(mapw.contentView, @"World") performClick:nil];
@@ -1115,9 +1233,7 @@ void spotsAgain() {
             bool without = tagNear();
             CHECK(withPath && !without, "the chosen spot's path from your station, its distance in a tag at the middle (%d, then %d)", withPath,
                   without);
-            [rowsTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-            [rowsTable.delegate tableViewSelectionDidChange:[NSNotification notificationWithName:NSTableViewSelectionDidChangeNotification
-                                                                                            object:rowsTable]];
+            chooseRow(rowOfCall(@"1A0KM"));
         }
         snapshot(mapw, "map-live");
         {  // The reasons' arrows: Needed on 40m shows the entity in the list's DXCC (the spot stays chosen); Details says who
@@ -1144,9 +1260,7 @@ void spotsAgain() {
         }
         {  // The legend, top right: a click on "new band or mode" hides 1A0KM (new on 40m) from the map and the list, and
            // another shows it again.
-            [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-            pump(0.2);
-            queuedAfter(0.25);  // the list follows a sixth of a second later
+            allSpots();
             NSRect legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
             auto listed = [&]() {
                 for (NSInteger k = 0; k < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++k)
@@ -1202,8 +1316,7 @@ void spotsAgain() {
         }
         {  // The keyboard: ⌥⌘] the next row (chosen on the map), ] with the map focused the same; ⌘D watch it and again stop;
            // ⌘F the search.
-            [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-            pump(0.2);
+            allSpots();
             [rowsTable deselectAll:nil];
             auto key = [&](NSString *k, NSEventModifierFlags mods) {
                 return [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods timestamp:0
@@ -1234,9 +1347,8 @@ void spotsAgain() {
                   chosenTitle.UTF8String, (long)second, watching.UTF8String, findFocused);
             [mapw makeFirstResponder:mapView];
         }
-        // All spots again: Sort by nearest puts K9TST (90 km) first; Recent spots: the newest, a link to each.
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-        pump(0.2);
+        // Every spot again: Sort by nearest puts K9TST (90 km) first; Recent spots: the newest, a link to each.
+        allSpots();
         NSPopUpButton *sortMenu = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.list.sort");
         bool bestFirst = [sortMenu.titleOfSelectedItem isEqualToString:@"Sort: Best opportunity"];
         [sortMenu selectItemWithTitle:@"Sort: Nearest"];
@@ -1265,31 +1377,24 @@ void spotsAgain() {
         CHECK(wf.selectedSegment == 0 && !shown(@"map.group.spots") && [views.dataSource numberOfRowsInTableView:views] == 11,
               "History: its own Quick Views, no Spots section");
         toWorkflow(1);
-        CHECK(!isOn(@"labels", @"spots") && views.selectedRow == 0 && listKind.selectedSegment == 3 && shown(@"map.group.spots"),
-              "On the Air again as it was left: spot labels off, All spots chosen, the spots' list");
-        {  // On the Air's Quick Views for what DX Chase and POTA were: Needed on its band (the entities and bands you need) and
-           // POTA activators (those at parks you haven't hunted first); two workflows, and On the Air as it was after them.
-            auto listedCalls = [&]() {
-                pump(0.3);
-                std::string calls;
-                for (NSInteger k = 0; k < [rowsTable.dataSource numberOfRowsInTableView:rowsTable]; ++k)
-                    calls += std::string(calls.empty() ? "" : " ") + cell(rowsTable, k, @"call").UTF8String;
-                return calls;
-            };
-            auto quickView = [&](NSInteger row) {
-                [views selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
-                return listedCalls();
-            };
-            std::string needed = quickView(1), pota = quickView(6);
-            quickView(0);
+        CHECK(!isOn(@"labels", @"spots") && shown(@"map.hunt") && listKind.selectedSegment == 3 && shown(@"map.group.spots") &&
+                  rowsNow() > 1,
+              "On the Air again as it was left: spot labels off, the hunt shown, the spots' list (%ld)", (long)rowsNow());
+        {  // The hunt for what DX Chase and POTA were: Needed only (the entities and bands you need) and POTA ticked with Needed first
+           // (those at parks you haven't hunted first); two workflows, and On the Air as it was after them.
+            needed(2);
+            const std::string need = listedCalls();
+            needed(1);
+            setBox(huntBox(@"pota"), true);
+            const std::string pota = listedCalls();
+            allSpots();
             CHECK(wf.segmentCount == 2 && [[wf labelForSegment:1] isEqualToString:@"On the Air"] &&
-                      needed.find("1A0KM") != std::string::npos && pota == "K9ABC" && views.selectedRow == 0 &&
-                      isOn(@"show", @"countries"),
-                  "two workflows, History and On the Air; Needed on its band lists %s, POTA activators %s; All spots again",
-                  needed.c_str(), pota.c_str());
+                      need.find("1A0KM") != std::string::npos && pota == "K9ABC" && rowsNow() > 1 && isOn(@"show", @"countries"),
+                  "two workflows, History and On the Air; Needed only lists %s, POTA %s; every spot again", need.c_str(), pota.c_str());
         }
+        huntInStep(rowsTable, allSpots, listedCalls);
         setBox(mapBox(@"labels", @"spots"), true);
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        allSpots();
     }
 
     // Offline: the feeds stop and say why.
@@ -1313,7 +1418,6 @@ void spotsAgain() {
        // there, its land is Italy's, and 1A0KM is yours. Still offline: the spots stay as they were, and no feed runs while
        // Settings is open.
         NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
-        NSTableView *views = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
         NSTableView *rowsTable = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
         auto toWorkflow = [&](NSInteger w) {
             wf.selectedSegment = w;
@@ -1346,7 +1450,6 @@ void spotsAgain() {
         NSString *home = setHome(@"JN61");  // "" here: home is the log's MY_GRIDSQUARE
         toWorkflow(0);
         toWorkflow(1);  // the Map again, from Rome
-        [views selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
         std::string before = listedCalls();
         bool tagless = dxTag() == nil;
         [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];

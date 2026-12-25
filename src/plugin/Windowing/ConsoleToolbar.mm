@@ -12,11 +12,13 @@
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
 #import "Services/CurrentQso.h"
+#import "Services/Hunt.h"
 #import "UI/Night.h"
 #import "Windowing/Console.h"
 #import "Windowing/Panels.h"
 #import "Windowing/ViewSwitcher.h"
 #include "adif_enrich.h"
+#include "adif_hunt.h"
 #include "adif_layout.h"
 
 #include <algorithm>
@@ -31,6 +33,7 @@ NSToolbarItemIdentifier const kPanels = @"console.toolbar.panels";
 NSToolbarIdentifier const kActivationToolbar = @"views.toolbar.activation";
 NSToolbarItemIdentifier const kMode = @"activation.toolbar.mode";
 NSToolbarItemIdentifier const kSpotMyself = @"activation.toolbar.spotmyself";
+NSToolbarItemIdentifier const kParkToPark = @"activation.toolbar.p2p";
 NSToolbarItemIdentifier const kSwitches = @"activation.toolbar.switches";
 
 // The mode toggle's three, in adif::modeGroup's order (0 CW, 1 phone, 2 data): each its name, its item's id and its tooltip.
@@ -89,7 +92,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     ADIFConsoleLayoutItem *_layoutItem;
     // The panel buttons of each toolbar that has them, by its identifier: an item is in one toolbar only.
     NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_panelButtons;
-    NSToolbarItemGroup *_mode, *_switches;  // the Activation view's mode toggle, and its Offline and Night switches
+    NSToolbarItemGroup *_mode, *_switches, *_parkToPark;  // the Activation view's mode toggle, Offline and Night, Park-to-Park
     NSToolbarItem *_spotMyself;
     NSString *_layoutName, *_layoutTip;
 }
@@ -108,6 +111,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     });
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *) { [me followMode]; });
     settings::observe({&settings::offline.spec, &settings::nightMode.spec}, self, ^(NSNotification *) { [me followSwitches]; });
+    ui::observe(ADIFHuntChangedNotification, nil, self, ^(NSNotification *) { [me followParkToPark]; });
     return self;
 }
 
@@ -143,7 +147,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 // The group an item is, or is a button of; nil for any other.
 - (NSToolbarItemGroup *)groupOf:(NSToolbarItem *)item {
     NSMutableArray *groups = [_panelButtons.allValues mutableCopy];
-    for (NSToolbarItemGroup *g : {_mode, _switches})
+    for (NSToolbarItemGroup *g : {_mode, _switches, _parkToPark})
         if (g) [groups addObject:g];
     for (NSToolbarItemGroup *g in groups)
         if ([g isKindOfClass:NSToolbarItemGroup.class] && (item == g || [g.subitems containsObject:item])) return g;
@@ -153,12 +157,14 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 // As the toolbar validates its items (at a window update): a button validates by the group's action, its target this (AppKit's
 // NSToolbarItemGroup.h: "Subitems will inherit the group's action ... and will validate based on that action"); a class of the
 // group's own would be no use, as its constructor makes a plain NSToolbarItemGroup (macOS 27.2). Every button from what it shows
-// again; each enabled, but the mode toggle without a QSO in hand and Spot Myself when it can't spot.
+// again; each enabled, but the mode toggle without a QSO in hand, Spot Myself when it can't spot and Park-to-Park outside an
+// activation.
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item {
     NSToolbarItemGroup *group = [self groupOf:item];
     const console::ActivationCalls &calls = console::activationCalls();
     if (group == _mode) return [self followMode], calls.canSetMode && calls.canSetMode();
     if (group == _switches) return [self followSwitches], YES;
+    if (group == _parkToPark) return [self followParkToPark], settings::activationActive.get();
     if (group) return [self followPanels], YES;
     if (item == _spotMyself) {
         NSString *blocked = calls.spotMyselfBlocked ? calls.spotMyselfBlocked() : T(@"Spot Myself");
@@ -169,10 +175,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    // The Activation view's: what the activator does (the mode, Spot Myself), then where they are (Offline, Night), then the panel
-    // buttons at the trailing edge. The other views' (the Logbook's): the switcher alone.
+    // The Activation view's: what the activator does (the mode, Spot Myself, Park-to-Park), then where they are (Offline, Night),
+    // then the panel buttons at the trailing edge. The other views' (the Logbook's): the switcher alone.
     if ([toolbar.identifier isEqualToString:kActivationToolbar])
-        return @[ ADIFViewSwitcherItem, kMode, kSpotMyself, NSToolbarFlexibleSpaceItemIdentifier, kSwitches, kPanels ];
+        return @[ ADIFViewSwitcherItem, kMode, kSpotMyself, kParkToPark, NSToolbarFlexibleSpaceItemIdentifier, kSwitches, kPanels ];
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
     // The Operating view's: the switcher and the layout menu leading, the panel buttons at the trailing edge.
     return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels ];
@@ -190,6 +196,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:kMode]) return [self modeItem];
     if ([identifier isEqualToString:kSpotMyself]) return [self spotMyselfItem];
     if ([identifier isEqualToString:kSwitches]) return [self switchesItem];
+    if ([identifier isEqualToString:kParkToPark]) return [self parkToParkItem];
     return nil;
 }
 
@@ -322,6 +329,38 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if (console::activationCalls().spotMyself) console::activationCalls().spotMyself();
 }
 
+// Park-to-Park: the hunt's tick (the Spots panel's and the Map's, Services/Hunt.h), lit while it is ticked; a click ticks it or
+// unticks it. Available while your activation runs (validateToolbarItem:).
+- (NSToolbarItem *)parkToParkItem {
+    if (_parkToPark) return _parkToPark;
+    NSImage *image = [NSImage imageWithSystemSymbolName:@"arrow.left.arrow.right" accessibilityDescription:nil];
+    _parkToPark = [NSToolbarItemGroup groupWithItemIdentifier:kParkToPark images:@[ image ]
+                                                selectionMode:NSToolbarItemGroupSelectionModeSelectAny labels:@[ T(@"Park-to-Park") ]
+                                                       target:self action:@selector(parkToParkClicked:)];
+    NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:@"activation.toolbar.p2p.button"];
+    item.image = image;
+    item.label = T(@"Park-to-Park");
+    _parkToPark.subitems = @[ item ];
+    _parkToPark.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    _parkToPark.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // as the switches: never a blank capsule
+    [self retitle];
+    [self followParkToPark];
+    return _parkToPark;
+}
+
+- (void)followParkToPark {
+    if (!_parkToPark || _parkToPark.subitems.count == 0) return;
+    const BOOL on = (hunt::current().ticks & adif::hunt::kParkToPark) != 0;
+    if ([_parkToPark isSelectedAtIndex:0] != on) [_parkToPark setSelected:on atIndex:0];
+}
+
+- (void)parkToParkClicked:(id)sender {
+    ADIF_ASSERT_MAIN("the Activation view's Park-to-Park clicked");
+    const unsigned ticks = hunt::current().ticks;
+    if ([_parkToPark isSelectedAtIndex:0] != ((ticks & adif::hunt::kParkToPark) != 0)) hunt::setTicks(ticks ^ adif::hunt::kParkToPark);
+    [self followParkToPark];
+}
+
 // Offline and Night: each lit while it is on (the settings', whoever changed them); a click turns it the other way, as the menu's
 // command does.
 - (NSToolbarItem *)switchesItem {
@@ -412,6 +451,16 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
         _spotMyself.paletteLabel = _spotMyself.label;
         _spotMyself.toolTip = [self spotMyselfTip];
         _spotMyself.image.accessibilityDescription = _spotMyself.label;
+    }
+    if (_parkToPark) {
+        _parkToPark.label = T(@"Park-to-Park");
+        _parkToPark.paletteLabel = _parkToPark.label;
+        for (NSToolbarItem *item in _parkToPark.subitems) {
+            item.label = _parkToPark.label;
+            item.toolTip = T(@"Other parks' activators, the parks you haven't hunted first: while your activation runs (Start "
+                             @"Activation…)");
+            item.image.accessibilityDescription = item.label;
+        }
     }
     if (_switches) {
         _switches.label = T(@"Offline and Night");

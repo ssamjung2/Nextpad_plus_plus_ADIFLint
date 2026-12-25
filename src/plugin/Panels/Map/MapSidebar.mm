@@ -111,8 +111,49 @@ NSView *quickViewsCardBody() {
     mw.viewsMenu = [[NSMenu alloc] init];
     mw.viewsMenu.delegate = mw.listRows;  // which fills it (fillViewsMenu)
     mw.quickTable.menu = mw.viewsMenu;
-    NSStackView *viewsBody = controlRows(@[ quickScroll, saveView ], 4);
+    // On the Air, the hunt first: the Spots panel's ticks and Needed, one hunt everywhere (Services/Hunt.h).
+    NSMutableArray<NSView *> *huntRows = [NSMutableArray array];
+    static NSString *const kHuntIds[] = {@"map.hunt.dx", @"map.hunt.pota", @"map.hunt.wwff", @"map.hunt.grids", @"map.hunt.p2p",
+                                         @"map.hunt.watch"};
+    NSDictionary<NSNumber *, NSString *> *tips = @{  // as the Spots panel's
+        @(adif::hunt::kDx) : T(@"DX cluster spots of stations outside your DXCC entity (Settings, Your Station)"),
+        @(adif::hunt::kPota) : T(@"Parks on the Air activators"),
+        @(adif::hunt::kWwff) : T(@"World Wide Flora & Fauna activators"),
+        @(adif::hunt::kGrids) : T(@"Stations in a grid square you haven't worked, where the spot says the grid"),
+        @(adif::hunt::kParkToPark) : T(@"Other parks' activators, the parks you haven't hunted first: while your activation runs (Start "
+                                       @"Activation…)"),
+        @(adif::hunt::kWatch) : T(@"The calls, references and DXCC entities on your watch list (Watch List… in the Map's Spots)"),
+    };
+    size_t k = 0;
+    for (unsigned tick : adif::hunt::kTicks) {
+        NSButton *box = ADIFCheckbox(@(adif::hunt::tickName(tick)), NO);
+        box.identifier = kHuntIds[k++];
+        box.toolTip = tips[@(tick)];
+        ADIFOnAction(box, ^{
+            unsigned ticks = 0;
+            for (auto &[t, b] : mw.huntTicks)
+                if (b.state == NSControlStateValueOn) ticks |= t;
+            hunt::setTicks(ticks);
+        });
+        mw.huntTicks.emplace_back(tick, box);
+        [huntRows addObject:box];
+    }
+    mw.huntNeeded = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"All"), T(@"Needed first"), T(@"Needed only") ]
+                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                            target:nil
+                                                            action:nil];
+    mw.huntNeeded.identifier = @"map.hunt.needed";
+    mw.huntNeeded.controlSize = NSControlSizeSmall;
+    mw.huntNeeded.font = theme::small();
+    mw.huntNeeded.toolTip = T(@"Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, "
+                              @"then a new mode); or only those");
+    ADIFOnAction(mw.huntNeeded, ^{ hunt::setNeeded((adif::hunt::Needed)std::clamp<NSInteger>(mw.huntNeeded.selectedSegment, 0, 2)); });
+    [huntRows addObject:mw.huntNeeded];
+    mw.huntBox = controlRows(huntRows, 2);
+    mw.huntBox.identifier = @"map.hunt";
+    NSStackView *viewsBody = controlRows(@[ mw.huntBox, quickScroll, saveView ], 4);
     [quickScroll.widthAnchor constraintEqualToAnchor:viewsBody.widthAnchor].active = YES;
+    fillHunt();
     return viewsBody;
 }
 

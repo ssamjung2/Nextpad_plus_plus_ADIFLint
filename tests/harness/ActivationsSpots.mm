@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Spots' checks: POTA, WWFF, Spothole and ClubsOTA spots, the selection kept through a refresh, the band and program
-// filters, the Worked column, a spot used in New QSO (its fields, its lookup line, its program's reference); a change of program
-// while a fetch is under way; the header naming the active log.
+// Spots' checks: POTA's and WWFF's spots listed together, the selection kept through a refresh, a site that doesn't answer, a
+// spot used in New QSO (its fields, its lookup line, its program's reference); the hunt (its ticks, Needed, kept in the settings),
+// the band strip, the mode, the Needed column; the header naming the active log.
 //
 // Never:    the network: the lookup fixtures answer (ADIFLINT_FAKE_LOOKUP_DIR; one check points it at a copy in the run's folder,
 //           then back).
@@ -13,7 +13,34 @@
 
 namespace activationsspots {
 
-#pragma mark - Spots from each program
+static NSInteger rowsOf(NSTableView *t) { return t ? [t.dataSource numberOfRowsInTableView:t] : -1; }
+
+static NSInteger rowOf(NSTableView *t, NSString *call) {
+    for (NSInteger r = 0; r < rowsOf(t); ++r)
+        if ([cell(t, r, @"1") isEqualToString:call]) return r;
+    return -1;
+}
+
+static std::string neededOf(NSTableView *t, NSString *call) {  // its Needed column ("NEW park", "today")
+    NSInteger r = rowOf(t, call);
+    return r < 0 ? "" : cell(t, r, @"5").UTF8String;
+}
+
+static void tick(NSButton *box, bool on) {
+    if (!box) return;
+    box.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    [box sendAction:box.action to:box.target];
+    pump(0.1);
+}
+
+static void segment(NSSegmentedControl *c, NSInteger i) {
+    if (!c) return;
+    c.selectedSegment = i;
+    [c sendAction:c.action to:c.target];
+    pump(0.1);
+}
+
+#pragma mark - Spots and the hunt
 
 void spots() {
     // New QSO with an SSB entry, so a CW spot must clear its SUBMODE.
@@ -26,24 +53,41 @@ void spots() {
         CHECK(overlaps(qw3.contentView) == 0, "New QSO does not overlap (%d)", overlaps(qw3.contentView));
     }
 
-    // POTA spots (fixture): the malformed spot is dropped; one fills New QSO.
+    // POTA's and WWFF's spots (fixtures), nothing ticked: every one, the malformed spot dropped; one fills New QSO.
     openPanel(@"spots");
     NSWindow *spw = windowTitled(@"Spots");
     NSTableView *spt = spw ? findTable(spw.contentView) : nil;
-    waitUntil([&] { return !spt || [spt.dataSource numberOfRowsInTableView:spt] != 0; });
-    CHECK(spt && [spt.dataSource numberOfRowsInTableView:spt] == 3, "3 usable spots (%ld)",
-          spt ? (long)[spt.dataSource numberOfRowsInTableView:spt] : -1L);
+    waitUntil([&] { return !spt || rowsOf(spt) >= 5; });
+    CHECK(spt && rowsOf(spt) == 5, "5 usable spots, POTA's 3 and WWFF's 2 (%ld)", (long)rowsOf(spt));
     if (spt) {
-        NSInteger wg = -1;
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
-            if ([cell(spt, r, @"1") isEqualToString:@"WG0Y"]) wg = r;
-        CHECK(wg >= 0 && [cell(spt, wg, @"4") isEqualToString:@"US-12593"] && [cell(spt, wg, @"2") isEqualToString:@"14059.1"],
-              "WG0Y spot row");
+        NSInteger wg = rowOf(spt, @"WG0Y");
+        CHECK(wg >= 0 && [cell(spt, wg, @"4") hasPrefix:@"US-12593"] && [cell(spt, wg, @"2") isEqualToString:@"14059.1"] &&
+                  [cell(spt, wg, @"3") isEqualToString:@"CW"] && [cell(spt, wg, @"8") isEqualToString:@"POTA"],
+              "WG0Y spot row: %s", wg >= 0 ? cell(spt, wg, @"4").UTF8String : "none");
+        {  // Distance from the parks' own places (pota.app's latitude and longitude, spots.wwff.co's), not the country's centre (≈):
+           // a home grid for it from a QSO's MY_GRIDSQUARE, the log put back after.
+            const std::string was = H.doc;
+            H.doc += "<QSO_DATE:8>20200101 <TIME_ON:4>1200 <CALL:4>N0GR <BAND:3>20m <MODE:2>CW <MY_GRIDSQUARE:6>EN52wa <EOR>\n";
+            notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+            auto km = [&](NSString *call) {
+                NSInteger r = rowOf(spt, call);
+                return r >= 0 ? cell(spt, r, @"6") : @"";
+            };
+            waitUntil([&] { return km(@"WG0Y").length > 0; }, 5);
+            NSString *wgKm = km(@"WG0Y"), *mtoKm = km(@"K3MTO");
+            H.doc = was;
+            notify(SCN_MODIFIED, 0, 0, SC_MOD_DELETETEXT);
+            waitUntil([&] { return km(@"WG0Y").length == 0; }, 5);
+            CHECK(wgKm.length && mtoKm.length && ![wgKm hasPrefix:@"\u2248"] && ![mtoKm hasPrefix:@"\u2248"] &&
+                      ![wgKm isEqualToString:mtoKm],
+                  "the parks' own places: WG0Y %s, K3MTO %s", wgKm.UTF8String, mtoKm.UTF8String);
+        }
         [spw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(spw.contentView) == 0, "Spots controls do not overlap (%d)", overlaps(spw.contentView));
         snapshot(spw, "pota-spots");
         [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)wg] byExtendingSelection:NO];
-        // A refresh that brings a newer spot keeps WG0Y selected (the rows move down one).
+        // A refresh that brings a newer spot keeps WG0Y selected (the rows move); spots.wwff.co not answering, WWFF's spots stay
+        // and the status says so.
         NSString *more = [tmp stringByAppendingPathComponent:@"spots2"];
         [[NSFileManager defaultManager] createDirectoryAtPath:[more stringByAppendingPathComponent:@"pota"]
                                   withIntermediateDirectories:YES
@@ -65,9 +109,11 @@ void spots() {
         [findButton(spw.contentView, @"Refresh") performClick:nil];
         pump(0.3);
         setenv("ADIFLINT_FAKE_LOOKUP_DIR", argv[2], 1);
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 4 && spt.selectedRow == wg + 1 &&
-                  [cell(spt, spt.selectedRow, @"1") isEqualToString:@"WG0Y"],
-              "refresh keeps WG0Y selected (%ld)", (long)spt.selectedRow);
+        CHECK(rowsOf(spt) == 6 && spt.selectedRow >= 0 && [cell(spt, spt.selectedRow, @"1") isEqualToString:@"WG0Y"] &&
+                  rowOf(spt, @"N9NEW") >= 0 && rowOf(spt, @"K3MTO") >= 0,
+              "refresh keeps WG0Y selected (%ld of %ld)", (long)spt.selectedRow, (long)rowsOf(spt));
+        CHECK([labelWithLines(spw.contentView, 4) containsString:@"spots.wwff.co did not answer"],
+              "a site that doesn't answer is named: %s", labelWithLines(spw.contentView, 4).UTF8String);
         [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
         pump(0.3);
         NSWindow *qw4 = qsoWindow();
@@ -115,38 +161,39 @@ void spots() {
             qsoControl(qw4, @"CALL").stringValue = @"";
             qsoControl(qw4, @"SIG_INFO").stringValue = @"";
         }
-        // Band filter.
-        NSMutableArray *pops = [NSMutableArray array];
-        collect(spw.contentView, NSPopUpButton.class, pops);
-        NSPopUpButton *programPop = nil, *bandPop = nil;
-        for (NSPopUpButton *pb in pops) {
-            if ([pb indexOfItemWithTitle:@"WWFF"] >= 0) programPop = pb;
-            if ([pb indexOfItemWithTitle:@"40m"] >= 0) bandPop = pb;
-        }
-        [bandPop selectItemWithTitle:@"40m"];
-        [bandPop sendAction:bandPop.action to:bandPop.target];
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 1 && [cell(spt, 0, @"1") isEqualToString:@"K1AE"],
-              "40m filter: K1AE only");
-        [bandPop selectItemAtIndex:0];
-        [bandPop sendAction:bandPop.action to:bandPop.target];
-        // The station just logged shows as worked today; a park not in any log is NEW.
+        // The band strip: a segment each band, with its count; one chosen shows only it.
+        NSSegmentedControl *bands = (NSSegmentedControl *)viewWithIdentifier(spw.contentView, @"spots.bands");
+        NSInteger forty = -1;
+        for (NSInteger i = 0; bands && i < bands.segmentCount; ++i)
+            if ([[bands labelForSegment:i] hasPrefix:@"40m "]) forty = i;
+        CHECK(bands && [[bands labelForSegment:0] hasPrefix:@"All "] && forty > 0 &&
+                  [[bands labelForSegment:forty] isEqualToString:@"40m 2"],
+              "the band strip: All, then each band with its count (40m: %s)",
+              forty > 0 ? [bands labelForSegment:forty].UTF8String : "none");
+        if (forty > 0) segment(bands, forty);
+        bool fortyOnly = rowsOf(spt) == 2;
+        for (NSInteger r = 0; r < rowsOf(spt); ++r)
+            fortyOnly = fortyOnly && ([cell(spt, r, @"1") isEqualToString:@"K1AE"] || [cell(spt, r, @"1") isEqualToString:@"VE3XYZ"]);
+        CHECK(fortyOnly, "40m chosen: K1AE and VE3XYZ only (%ld)", (long)rowsOf(spt));
+        segment(bands, 0);
+        // The station just logged shows as worked today; a park not in any log is needed.
         [findButton(spw.contentView, @"Refresh") performClick:nil];
-        waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 3; });  // the fixture's 3, where the 4 before showed
-        std::map<std::string, std::string> workedCol;
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
-            workedCol[cell(spt, r, @"1").UTF8String] = cell(spt, r, @"7").UTF8String;
-        CHECK(workedCol["WG0Y"] == "today" && workedCol["K1AE"] == "NEW", "Worked column: WG0Y %s, K1AE %s",
-              workedCol["WG0Y"].c_str(), workedCol["K1AE"].c_str());
-        // WWFF spots from spots.wwff.co (fixture).
-        [programPop selectItemWithTitle:@"WWFF"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        waitUntil([&] { return [cell(spt, 0, @"4") hasSuffix:@"FF-5255"] || [cell(spt, 0, @"4") hasSuffix:@"FF-0100"]; });
-        NSInteger k3 = -1;
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
-            if ([cell(spt, r, @"1") isEqualToString:@"K3MTO"]) k3 = r;
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 2 && k3 >= 0 && [cell(spt, k3, @"4") isEqualToString:@"KFF-5255"] &&
-                  [cell(spt, k3, @"2") isEqualToString:@"14025"] && [cell(spt, k3, @"7") isEqualToString:@"NEW"],
-              "WWFF spots: %ld rows", (long)[spt.dataSource numberOfRowsInTableView:spt]);
+        waitUntil([&] { return rowsOf(spt) == 5; });  // the fixtures' 5, where the 6 before showed
+        CHECK(rowsOf(spt) == 5 && neededOf(spt, @"WG0Y") == "today" && neededOf(spt, @"K1AE").rfind("NEW", 0) == 0,
+              "Needed column: WG0Y %s, K1AE %s (%ld rows)", neededOf(spt, @"WG0Y").c_str(), neededOf(spt, @"K1AE").c_str(),
+              (long)rowsOf(spt));
+        // The hunt: WWFF ticked alone, WWFF's activators only, kept in the settings.
+        NSButton *wwffTick = (NSButton *)viewWithIdentifier(spw.contentView, @"spots.hunt.wwff"),
+                 *potaTick = (NSButton *)viewWithIdentifier(spw.contentView, @"spots.hunt.pota"),
+                 *p2pTick = (NSButton *)viewWithIdentifier(spw.contentView, @"spots.hunt.p2p");
+        CHECK(wwffTick && potaTick && p2pTick && !p2pTick.enabled, "the hunt's ticks; Park-to-Park only while an activation runs");
+        tick(wwffTick, true);
+        NSInteger k3 = rowOf(spt, @"K3MTO");
+        bool allWwff = rowsOf(spt) == 2;
+        for (NSInteger r = 0; r < rowsOf(spt); ++r) allWwff = allWwff && [cell(spt, r, @"8") isEqualToString:@"WWFF"];
+        CHECK(allWwff && k3 >= 0 && [cell(spt, k3, @"4") hasPrefix:@"KFF-5255"] && [cell(spt, k3, @"2") isEqualToString:@"14025"] &&
+                  [cell(spt, k3, @"5") hasPrefix:@"NEW"] && iniValue("huntTicks") == "WWFF",
+              "WWFF ticked: WWFF's spots, %ld rows; huntTicks=%s", (long)rowsOf(spt), iniValue("huntTicks").c_str());
         if (k3 >= 0) {
             [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)k3] byExtendingSelection:NO];
             [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
@@ -172,124 +219,40 @@ void spots() {
                 [qw5 orderOut:nil];
             }
         }
-        // More programs, from Spothole (fixtures): its programs without SOTA, POTA or WWFF, and a program filter.
-        [programPop selectItemWithTitle:@"More programs (Spothole)"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        waitUntil([&] { return [cell(spt, 0, @"6") isEqualToString:@"GMA"]; });
-        NSInteger gma = -1;
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
-            if ([cell(spt, r, @"1") isEqualToString:@"DL1ABC/P"]) gma = r;
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 3 && gma >= 0 && [cell(spt, gma, @"2") isEqualToString:@"7032.5"] &&
-                  [cell(spt, gma, @"4") isEqualToString:@"DA/NI-001"] && [cell(spt, gma, @"6") isEqualToString:@"GMA"] &&
-                  [cell(spt, gma, @"7") isEqualToString:@"NEW"],
-              "Spothole spots: %ld rows", (long)[spt.dataSource numberOfRowsInTableView:spt]);
-        NSMutableArray *pops2 = [NSMutableArray array];
-        collect(spw.contentView, NSPopUpButton.class, pops2);
-        NSPopUpButton *programs = nil;
-        for (NSPopUpButton *pb in pops2)
-            if ([pb indexOfItemWithTitle:@"All programs"] >= 0) programs = pb;
-        CHECK(programs && !programs.hidden && [programs indexOfItemWithTitle:@"WWBOTA"] >= 0 && [programs indexOfItemWithTitle:@"ZLOTA"] >= 0 &&
-                  [programs indexOfItemWithTitle:@"SOTA"] < 0 && [programs indexOfItemWithTitle:@"POTA"] < 0 &&
-                  [programs indexOfItemWithTitle:@"WWFF"] < 0 && [programs indexOfItemWithTitle:@"JOTA"] < 0,
-              "Spothole's programs: outdoor ones with references, never SOTA (%ld)", (long)programs.numberOfItems);
-        [programs selectItemWithTitle:@"WWBOTA"];
-        [programs sendAction:programs.action to:programs.target];
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 1 && [cell(spt, 0, @"1") isEqualToString:@"M1DDD/P"], "the program filter");
-        [programs selectItemAtIndex:0];
-        [programs sendAction:programs.action to:programs.target];
-        CHECK([labelWithLines(spw.contentView, 4) containsString:@"from Spothole (spothole.app; refreshed every 2 minutes; SOTA left out)"],
-              "the status names Spothole: %s", labelWithLines(spw.contentView, 4).UTF8String);
+        // POTA ticked too: both; Needed only leaves out the station worked today, Needed first puts it last.
+        tick(potaTick, true);
+        CHECK(rowsOf(spt) == 5 && iniValue("huntTicks") == "POTA,WWFF", "POTA and WWFF ticked: %ld rows; huntTicks=%s", (long)rowsOf(spt),
+              iniValue("huntTicks").c_str());
+        NSSegmentedControl *needed = (NSSegmentedControl *)viewWithIdentifier(spw.contentView, @"spots.hunt.needed");
+        segment(needed, 2);
+        CHECK(rowsOf(spt) == 4 && rowOf(spt, @"WG0Y") < 0 && iniValue("huntNeeded") == "only",
+              "Needed only: WG0Y (worked today) left out, %ld rows; huntNeeded=%s", (long)rowsOf(spt), iniValue("huntNeeded").c_str());
+        segment(needed, 1);
+        CHECK(rowsOf(spt) == 5 && rowOf(spt, @"WG0Y") == 4 && iniValue("huntNeeded") == "first",
+              "Needed first: WG0Y last (row %ld)", (long)rowOf(spt, @"WG0Y"));
+        segment(needed, 0);
+        // The mode: CW only.
+        NSPopUpButton *mode = (NSPopUpButton *)viewWithIdentifier(spw.contentView, @"spots.mode");
+        [mode selectItemWithTitle:@"CW"];
+        [mode sendAction:mode.action to:mode.target];
+        pump(0.1);
+        bool cwOnly = rowsOf(spt) == 3;
+        for (NSInteger r = 0; r < rowsOf(spt); ++r) cwOnly = cwOnly && [cell(spt, r, @"3") isEqualToString:@"CW"];
+        CHECK(cwOnly, "CW chosen: the CW spots only (%ld)", (long)rowsOf(spt));
+        [mode selectItemAtIndex:0];
+        [mode sendAction:mode.action to:mode.target];
+        // Nothing ticked: every spot again.
+        tick(potaTick, false);
+        tick(wwffTick, false);
+        CHECK(rowsOf(spt) == 5 && iniValue("huntTicks").empty(), "nothing ticked: every spot (%ld)", (long)rowsOf(spt));
+        CHECK([labelWithLines(spw.contentView, 4) containsString:@"from pota.app, spots.wwff.co and the spot sources turned on"],
+              "the status names the sources: %s", labelWithLines(spw.contentView, 4).UTF8String);
         if (spw) {
             [spw.contentView layoutSubtreeIfNeeded];
-            CHECK(overlaps(spw.contentView) == 0, "Spots with Spothole does not overlap");
-            snapshot(spw, "spots-spothole");
+            CHECK(overlaps(spw.contentView) == 0, "Spots with the hunt's controls does not overlap (%d)", overlaps(spw.contentView));
         }
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r)
-            if ([cell(spt, r, @"1") isEqualToString:@"DL1ABC/P"]) gma = r;
-        if (gma >= 0) {
-            [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)gma] byExtendingSelection:NO];
-            [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
-            pump(0.3);
-            NSWindow *qw6 = qsoWindow();
-            CHECK(qw6 && [qsoControl(qw6, @"CALL").stringValue isEqualToString:@"DL1ABC/P"] &&
-                      [qsoControl(qw6, @"FREQ").stringValue isEqualToString:@"7.0325"] &&
-                      [qsoControl(qw6, @"SIG").stringValue isEqualToString:@"GMA"] &&
-                      [qsoControl(qw6, @"SIG_INFO").stringValue isEqualToString:@"DA/NI-001"],
-                  "a GMA spot from Spothole copied to New QSO");
-            if (qw6) {
-                qsoControl(qw6, @"CALL").stringValue = @"";
-                qsoControl(qw6, @"SIG").stringValue = @"";
-                qsoControl(qw6, @"SIG_INFO").stringValue = @"";
-                [qw6 orderOut:nil];
-            }
-        }
-        // ClubsOTA's board (fixture): its own spots and POTA's, a QRT one left out; MHz shown as kHz, the club in the comments.
-        [programPop selectItemWithTitle:@"ClubsOTA"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 2; });
-        NSInteger club = -1, pota = -1;
-        for (NSInteger r = 0; r < [spt.dataSource numberOfRowsInTableView:spt]; ++r) {
-            if ([cell(spt, r, @"1") isEqualToString:@"K9COT"]) club = r;
-            if ([cell(spt, r, @"1") isEqualToString:@"AA4SS"]) pota = r;
-        }
-        CHECK([spt.dataSource numberOfRowsInTableView:spt] == 2 && club >= 0 && pota >= 0 && [cell(spt, club, @"2") isEqualToString:@"7038.5"] &&
-                  [cell(spt, club, @"4") isEqualToString:@"US-1234"] && [cell(spt, club, @"6") isEqualToString:@"US-WI · ClubsOTA"] &&
-                  [cell(spt, club, @"9") isEqualToString:@"QRV for the club · club: Badger Parks Club"] &&
-                  [cell(spt, pota, @"2") isEqualToString:@"14074"] && [cell(spt, pota, @"0") isEqualToString:@"16:48"] &&
-                  [labelWithLines(spw.contentView, 4) containsString:@"from ClubsOTA's board"] &&
-                  [labelWithLines(spw.contentView, 4) containsString:@"Parks on the Air®"] &&
-                  [@(::ini().c_str()) containsString:@"spotsProgram=CLUBSOTA"],
-              "ClubsOTA spots: %ld rows; %s", (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
-        if (club >= 0) {
-            [spt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)club] byExtendingSelection:NO];
-            [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
-            pump(0.3);
-            NSWindow *qw7 = qsoWindow();
-            CHECK(qw7 && [qsoControl(qw7, @"CALL").stringValue isEqualToString:@"K9COT"] &&
-                      [qsoControl(qw7, @"FREQ").stringValue isEqualToString:@"7.0385"],
-                  "a ClubsOTA spot copied to New QSO");
-            if (qw7) {
-                qsoControl(qw7, @"CALL").stringValue = @"";
-                qsoControl(qw7, @"SIG").stringValue = @"";
-                qsoControl(qw7, @"SIG_INFO").stringValue = @"";
-                qsoControl(qw7, @"POTA_REF").stringValue = @"";
-                [qw7 orderOut:nil];
-            }
-        }
-        if (spw) {
-            [spw.contentView layoutSubtreeIfNeeded];
-            snapshot(spw, "spots-clubsota");
-        }
-        [programPop selectItemWithTitle:@"POTA"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        waitUntil([&] { return [spt.dataSource numberOfRowsInTableView:spt] == 3; });
 
-        // A change of program while a fetch is in flight: the answer for the program left is dropped, and the one chosen is fetched
-        // and shown. (The fixtures answer on the main queue, after the turn that asked.)
-        auto refsAre = [&](bool wwff, NSInteger count) {  // `count` rows, every reference WWFF's (KFF-5255) or none, and nothing fetching
-            NSInteger rows = [spt.dataSource numberOfRowsInTableView:spt];
-            bool all = rows == count;
-            for (NSInteger r = 0; all && r < rows; ++r) all = ([cell(spt, r, @"4") rangeOfString:@"FF-"].location != NSNotFound) == wwff;
-            return all && ![labelWithLines(spw.contentView, 4) containsString:@"Fetching"];
-        };
-        NSButton *refresh = findButton(spw.contentView, @"Refresh");
-        [refresh sendAction:refresh.action to:refresh.target];  // POTA asked
-        [programPop selectItemWithTitle:@"WWFF"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        bool wwffShown = waitUntil([&] { return refsAre(true, 2); }, 5);
-        pump(0.3);  // and stays so: nothing else is asked
-        CHECK(wwffShown && refsAre(true, 2), "Spots: WWFF chosen while POTA's spots were being fetched: WWFF's spots, not POTA's (%ld rows, %s): %s",
-              (long)[spt.dataSource numberOfRowsInTableView:spt], cell(spt, 0, @"4").UTF8String, labelWithLines(spw.contentView, 4).UTF8String);
-        [programPop selectItemWithTitle:@"ClubsOTA"];
-        [programPop sendAction:programPop.action to:programPop.target];  // ClubsOTA asked
-        [programPop selectItemWithTitle:@"POTA"];
-        [programPop sendAction:programPop.action to:programPop.target];
-        bool potaBack = waitUntil([&] { return refsAre(false, 3); }, 5);
-        pump(0.3);
-        CHECK(potaBack && refsAre(false, 3), "Spots: POTA chosen while ClubsOTA's board was being fetched: POTA's spots, fetched (%ld rows): %s",
-              (long)[spt.dataSource numberOfRowsInTableView:spt], labelWithLines(spw.contentView, 4).UTF8String);
-
-        // Another log made active: the header names the log the Worked column is worked out from, the one active now.
+        // Another log made active: the header names the log the Needed column is worked out from, the one active now.
         const intptr_t wasBuffer = H.bufferId;
         const std::string wasPath = H.path;
         H.bufferId = wasBuffer + 13;
@@ -302,7 +265,8 @@ void spots() {
         H.path = wasPath;
         notify(NPPN_BUFFERACTIVATED);
         waitUntil([&] { return labelContaining(spw.contentView, @"other-hunt.adi") == nil; }, 5);
-        [spw orderOut:nil];
+        [spw performClose:nil];  // closed, not only ordered out: the panel stops wanting the spot feeds (its host tells it)
+        pump(0.2);
         if (qw4) [qw4 orderOut:nil];
     }
 }
