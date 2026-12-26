@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The hunt: what you are looking for on the air, chosen in the Spots panel and followed by the Map's On the Air. Ticks, any
-// number (DX, POTA, WWFF, Grids, Park-to-Park while an activation runs, the Watch List; none ticked, every spot), and Needed
-// (All, Needed first, Needed only). What each spot means to the hunt (its mark: a new DXCC entity, park or grid, a new band or
-// mode, worked today), which spots it keeps and in what order, and the spots of several sources made one list. SOTA has no tick:
+// number (DX, POTA, WWFF, Grids, CQ and ITU zones, Park-to-Park while an activation runs, the Watch List; none ticked, every
+// spot), and Needed (All, Needed first, Needed only). What each spot means to the hunt (its mark: a new DXCC entity, zone, park or
+// grid, a new band or mode, worked today), which spots it keeps and in what order, and the sources' spots made one list. SOTA has no tick:
 // its terms keep AI-written software off its data without approval (adif_programs.h), so no source here has its spots.
 //
 // See:       docs/USER_GUIDE.md, "Spots".
@@ -28,10 +28,12 @@ enum Tick : unsigned {
     kWwff = 1u << 2,        ///< WWFF's activators
     kGrids = 1u << 3,       ///< stations in a grid square you haven't worked, where the spot says the grid
     kParkToPark = 1u << 4,  ///< other parks' activators (POTA, WWFF), only while your activation runs
-    kWatch = 1u << 5        ///< what your watch list names
+    kWatch = 1u << 5,       ///< what your watch list names
+    kCqZones = 1u << 6,     ///< stations in a CQ zone you haven't worked, where its zone is known (zonesOf)
+    kItuZones = 1u << 7     ///< stations in an ITU zone you haven't worked, where its zone is known
 };
 /// Every tick, in the order they show.
-inline constexpr unsigned kTicks[] = {kDx, kPota, kWwff, kGrids, kParkToPark, kWatch};
+inline constexpr unsigned kTicks[] = {kDx, kPota, kWwff, kGrids, kCqZones, kItuZones, kParkToPark, kWatch};
 
 /// What the hunt does with what you need: shows everything, puts the needed first, or shows only the needed.
 enum class Needed { All, First, Only };
@@ -41,8 +43,8 @@ struct Hunt {
     unsigned ticks = 0;
     Needed needed = Needed::All;
 };
-/// The ticks as stored (huntTicks): words among DX, POTA, WWFF, GRIDS, P2P and WATCH, comma-separated, any case and order; any
-/// other word skipped.
+/// The ticks as stored (huntTicks): words among DX, POTA, WWFF, GRIDS, CQZONES, ITUZONES, P2P and WATCH, comma-separated, any case
+/// and order; any other word skipped.
 unsigned readTicks(std::string_view text);
 /// The ticks as stored, in kTicks' order: "DX,POTA".
 std::string ticksText(unsigned ticks);
@@ -50,7 +52,8 @@ std::string ticksText(unsigned ticks);
 Needed readNeeded(std::string_view text);
 /// Needed as stored: "all", "first" or "only".
 const char *neededText(Needed n);
-/// A tick's name as shown: "DX", "POTA", "WWFF", "Grids", "Park-to-Park", "Watch List" (English keys, for tr).
+/// A tick's name as shown: "DX", "POTA", "WWFF", "Grids", "CQ zones", "ITU zones", "Park-to-Park", "Watch List" (English keys,
+/// for tr).
 const char *tickName(unsigned tick);
 
 /// What the hunt reads besides the spots.
@@ -61,26 +64,41 @@ struct Context {
     int home = 0;                                      ///< your DXCC entity, which DX leaves out; 0 unknown (every plain spot is DX)
     bool activating = false;                           ///< an activation runs: Park-to-Park counts
     std::set<std::string> workedToday;                 ///< chase::todayKey()s of today's QSOs (UTC): a spot of one is worked today
+    /// The hunt's ticks in force (ticksInForce): a new CQ or ITU zone is marked, and answers its tick, only while its tick is on, as
+    /// finding a spot's zone takes a lookup (zonesOf).
+    unsigned hunted = 0;
 };
+
+/// A spot's zones: where it is (its exact place, else its grid square's middle) in the Map's zone outlines, else its entity's from
+/// the country data. `sure` unless that entity spans several zones and the spot says no place (CountryInfo::cqGuess).
+struct Zones {
+    int cq = 0, itu = 0;  ///< 0 unknown
+    bool cqSure = false, ituSure = false;
+};
+/// A spot's zones (see Zones). The zone outlines are indexed on first use: the main thread's (adif_worked.h, Threading).
+Zones zonesOf(const Spot &s, const CountryTable *countries);
 
 /// What a spot means to the hunt: the most valuable of what it brings, and how it ranks.
 struct Mark {
-    /// What it brings: a new DXCC entity, park (or other reference) or 4-character grid square; a new band or mode for its entity;
-    /// that station worked today on its band and mode group; its entity worked or confirmed there; nothing known.
-    enum Kind { NewDxcc, NewPark, NewGrid, NewBand, NewMode, Today, Confirmed, Worked, Unknown } kind = Unknown;
-    /// 0 a new entity, park or grid; 1 a new band; 2 a new mode; 3 the rest; 4 worked today (a duplicate).
+    /// What it brings: a new DXCC entity, CQ or ITU zone (while hunted: Context::hunted), park (or other reference) or 4-character
+    /// grid square; a new band or mode for its entity; that station worked today on its band and mode group; its entity worked or
+    /// confirmed there; nothing known.
+    enum Kind { NewDxcc, NewCqZone, NewItuZone, NewPark, NewGrid, NewBand, NewMode, Today, Confirmed, Worked, Unknown } kind = Unknown;
+    /// 0 a new entity, zone, park or grid; 1 a new band; 2 a new mode; 3 the rest; 4 worked today (a duplicate).
     int rank = 3;
+    int zone = 0;  ///< the zone a NewCqZone or NewItuZone brings
     /// A new entity, park, grid, band or mode.
     bool needed() const { return rank < 3; }
 };
 /// What a spot means to the hunt, from its status (spotStatus against the context's index).
 Mark mark(const Spot &s, const SpotStatus &st, const Context &c);
-/// A mark as the Spots panel's Needed column says it: "NEW DXCC", "NEW park", "NEW grid", "new band", "new mode", "today",
-/// "confirmed", "worked" (translated); "" Unknown. A reference of another program than POTA or WWFF is "NEW reference".
+/// A mark as the Spots panel's Needed column says it: "NEW DXCC", "NEW CQ 25", "NEW ITU 45", "NEW park", "NEW grid", "new band",
+/// "new mode", "today", "confirmed", "worked" (translated); "" Unknown. A reference of another program than POTA or WWFF is "NEW
+/// reference".
 std::string markText(const Mark &m, const Spot &s);
 
-/// The ticks a spot answers (Tick bits), Park-to-Park only while activating; `watched`: your watch list names it. Your own signal
-/// (Spot::heardMe) and a station heard turned around (Spot::hearer) answer none.
+/// The ticks a spot answers (Tick bits), Park-to-Park only while activating, the zones only while hunted (Context::hunted);
+/// `watched`: your watch list names it. Your own signal (Spot::heardMe) and a station heard turned around (Spot::hearer) answer none.
 unsigned ticksOf(const Spot &s, const SpotStatus &st, const Context &c, bool watched);
 /// Whether the hunt keeps a spot: with no tick in force (Park-to-Park counts only while activating) every spot, else one that answers
 /// a tick; and with Needed only, a needed one. A report of your own signal (Spot::heardMe: who heard you) is no station to hunt: kept

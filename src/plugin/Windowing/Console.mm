@@ -35,6 +35,12 @@ namespace {
 
 const CGFloat kStatusHeight = 22;
 std::string gStatus;
+// Each panel's section of the status bar (console::setSection), by its id: shown while the panel is in front in a frame.
+struct StatusSection {
+    std::string brief, full;
+    int severity = -1;
+};
+std::map<std::string, StatusSection> gSections;
 
 namespace layout = adif::layout;
 
@@ -145,6 +151,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (void)presetChosen:(NSMenuItem *)sender;
 - (BOOL)shows:(NSString *)panel;
 - (void)setStatus:(NSString *)text;
+- (void)showSections;
 - (BOOL)apart:(NSString *)panel;
 @end
 
@@ -164,6 +171,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     NSView *_treeHolder, *_status;
     NSLayoutConstraint *_treeOverStatus, *_treeToFoot;  // one at a time: the status bar shown, or not (enter:)
     NSTextField *_statusText, *_statusClock;
+    NSStackView *_sections;  // the status bar's sections, one for each panel in front that has one (showSections)
     id<ADIFTicking> _clock;  // the status bar's clock on the clocks' shared tick (ui::onTheSecond) while the console is open
     layout::View _view;           // the view the window is in, or was last in
     layout::Arrangement _layout;  // the Operating view's, whichever view shows; its panes and its panels' own windows are every view's
@@ -504,7 +512,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     NSView *root = _host.contentView;
     _treeHolder = [[NSView alloc] initWithFrame:NSZeroRect];
     _treeHolder.translatesAutoresizingMaskIntoConstraints = NO;
-    // The status bar: the log and what was last done on the left, the UTC time on the right.
+    // The status bar: the log and what was last done on the left, then the sections of the panels shown (showSections), the UTC
+    // time on the right.
     NSView *status = _status = [[NSView alloc] initWithFrame:NSZeroRect];
     status.translatesAutoresizingMaskIntoConstraints = NO;
     NSBox *statusRule = [[NSBox alloc] initWithFrame:NSZeroRect];
@@ -517,6 +526,12 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     _statusText.identifier = @"console.status";
     _statusText.translatesAutoresizingMaskIntoConstraints = NO;
     [_statusText setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [_statusText setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _sections = [NSStackView stackViewWithViews:@[]];
+    _sections.spacing = 16;
+    _sections.identifier = @"console.sections";
+    _sections.translatesAutoresizingMaskIntoConstraints = NO;
+    [_sections setContentHuggingPriority:NSLayoutPriorityDefaultHigh forOrientation:NSLayoutConstraintOrientationHorizontal];
     _statusClock = [NSTextField labelWithString:@""];
     _statusClock.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
     _statusClock.textColor = theme::faint();
@@ -524,7 +539,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     _statusClock.translatesAutoresizingMaskIntoConstraints = NO;
     [_statusClock setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     [_statusClock setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-    for (NSView *v in @[ statusRule, _statusText, _statusClock ]) [status addSubview:v];
+    for (NSView *v in @[ statusRule, _statusText, _sections, _statusClock ]) [status addSubview:v];
     [root addSubview:_treeHolder];
     [root addSubview:status];
     _treeOverStatus = [_treeHolder.bottomAnchor constraintEqualToAnchor:status.topAnchor constant:-theme::kMargin];
@@ -543,7 +558,9 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
         [statusRule.trailingAnchor constraintEqualToAnchor:status.trailingAnchor],
         [_statusText.leadingAnchor constraintEqualToAnchor:status.leadingAnchor constant:theme::kMargin],
         [_statusText.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
-        [_statusClock.leadingAnchor constraintEqualToAnchor:_statusText.trailingAnchor constant:theme::kSpacing],
+        [_sections.leadingAnchor constraintEqualToAnchor:_statusText.trailingAnchor constant:16],
+        [_sections.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
+        [_statusClock.leadingAnchor constraintGreaterThanOrEqualToAnchor:_sections.trailingAnchor constant:theme::kSpacing],
         [_statusClock.trailingAnchor constraintEqualToAnchor:status.trailingAnchor constant:-theme::kMargin],
         [_statusClock.centerYAnchor constraintEqualToAnchor:status.centerYAnchor],
     ]];
@@ -810,6 +827,48 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 
 - (void)setStatus:(NSString *)text {
     _statusText.stringValue = text ?: @"";
+}
+
+// The sections of the panels in front in the frames, in the frames' order: status only, never a command (HIG, Windows: no critical
+// actions in a bottom bar). Each says its panel's summary; pointing at it shows the whole, and a click shows it in a popover.
+- (void)showSections {
+    if (!_sections) return;
+    for (NSView *v in _sections.arrangedSubviews) [v removeFromSuperview];
+    for (ADIFConsoleFrame *f in _frames) {
+        NSString *front = f.front;
+        if (!front || !_content[front]) continue;  // not yet opened, or none in front
+        auto it = gSections.find(ADIFStd(front));
+        if (it == gSections.end() || it->second.brief.empty()) continue;
+        NSButton *b = [NSButton buttonWithTitle:@"" target:self action:@selector(sectionClicked:)];
+        b.bordered = NO;
+        NSColor *colour = it->second.severity < 0 ? theme::faint() : theme::severity(it->second.severity);
+        NSDictionary *look = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : colour};
+        b.attributedTitle = [[NSAttributedString alloc] initWithString:ADIFString(it->second.brief) attributes:look];
+        b.toolTip = ADIFString(it->second.full.empty() ? it->second.brief : it->second.full);
+        b.identifier = [@"console.status." stringByAppendingString:front];
+        ((NSButtonCell *)b.cell).lineBreakMode = NSLineBreakByTruncatingTail;
+        [b setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow - 10 forOrientation:NSLayoutConstraintOrientationHorizontal];
+        [_sections addArrangedSubview:b];
+    }
+}
+
+// A section's whole text in a popover above it (closed by a click elsewhere).
+- (void)sectionClicked:(NSButton *)sender {
+    NSTextField *text = [NSTextField wrappingLabelWithString:sender.toolTip ?: @""];
+    text.font = theme::small();
+    text.selectable = YES;
+    text.translatesAutoresizingMaskIntoConstraints = NO;
+    [text.widthAnchor constraintLessThanOrEqualToConstant:360].active = YES;
+    NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
+    [view addSubview:text];
+    [NSLayoutConstraint activateConstraints:@[
+        [text.topAnchor constraintEqualToAnchor:view.topAnchor constant:12],
+        [text.bottomAnchor constraintEqualToAnchor:view.bottomAnchor constant:-12],
+        [text.leadingAnchor constraintEqualToAnchor:view.leadingAnchor constant:14],
+        [text.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-14],
+    ]];
+    [view setFrameSize:view.fittingSize];
+    [ui::popover(NSPopoverBehaviorTransient, view) showRelativeToRect:sender.bounds ofView:sender preferredEdge:NSRectEdgeMaxY];
 }
 
 - (void)closeLayout {
@@ -1705,6 +1764,7 @@ static double weightOf(NSView *v, bool width) {
     if (gSetListSuppressed) gSetListSuppressed(listBeside);
     for (ADIFPanelHost *h in _hosts.objectEnumerator) h.closable = ![self keepsPanels];
     [self placeToolbar];  // its panel taken in since the view was entered
+    [self showSections];
     [self tellLayoutChanged];
     _rebuilding = NO;
     [ADIFPanelHost contentsPlaced:_hosts.objectEnumerator.allObjects];  // the keyboard one asked for while it had no window
@@ -1802,6 +1862,13 @@ void retitleMenu() { [ADIFConsole.shared retitleMenu]; }
 void setStatus(const std::string &text) {
     gStatus = text;
     [ADIFConsole.shared setStatus:ADIFString(text)];
+}
+
+void setSection(const std::string &panel, const std::string &brief, const std::string &full, int severity) {
+    StatusSection &s = gSections[panel];
+    if (s.brief == brief && s.full == full && s.severity == severity) return;
+    s = {brief, full, severity};
+    [ADIFConsole.shared showSections];
 }
 
 void setApplyPanesHandler(void (^handler)(void)) { gApplyPanes = handler; }

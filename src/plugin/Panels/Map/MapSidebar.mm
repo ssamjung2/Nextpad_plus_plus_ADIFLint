@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <set>
 
 using namespace adifhost;
@@ -113,13 +114,18 @@ NSView *quickViewsCardBody() {
     mw.quickTable.menu = mw.viewsMenu;
     // On the Air, the hunt first: the Spots panel's ticks and Needed, one hunt everywhere (Services/Hunt.h).
     NSMutableArray<NSView *> *huntRows = [NSMutableArray array];
-    static NSString *const kHuntIds[] = {@"map.hunt.dx", @"map.hunt.pota", @"map.hunt.wwff", @"map.hunt.grids", @"map.hunt.p2p",
-                                         @"map.hunt.watch"};
+    static NSString *const kHuntIds[] = {@"map.hunt.dx",      @"map.hunt.pota",     @"map.hunt.wwff", @"map.hunt.grids",
+                                         @"map.hunt.cqzones", @"map.hunt.ituzones", @"map.hunt.p2p",  @"map.hunt.watch"};
+    static_assert(std::size(kHuntIds) == std::size(adif::hunt::kTicks), "an id for each tick");
     NSDictionary<NSNumber *, NSString *> *tips = @{  // as the Spots panel's
         @(adif::hunt::kDx) : T(@"DX cluster spots of stations outside your DXCC entity (Settings, Your Station)"),
         @(adif::hunt::kPota) : T(@"Parks on the Air activators"),
         @(adif::hunt::kWwff) : T(@"World Wide Flora & Fauna activators"),
         @(adif::hunt::kGrids) : T(@"Stations in a grid square you haven't worked, where the spot says the grid"),
+        @(adif::hunt::kCqZones) : T(@"Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an "
+                                    @"entity that spans several zones counts only with a grid)"),
+        @(adif::hunt::kItuZones) : T(@"Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an "
+                                     @"entity that spans several zones counts only with a grid)"),
         @(adif::hunt::kParkToPark) : T(@"Other parks' activators, the parks you haven't hunted first: while your activation runs (Start "
                                        @"Activation…)"),
         @(adif::hunt::kWatch) : T(@"The calls, references and DXCC entities on your watch list (Watch List… in the Map's Spots)"),
@@ -145,8 +151,8 @@ NSView *quickViewsCardBody() {
     mw.huntNeeded.identifier = @"map.hunt.needed";
     mw.huntNeeded.controlSize = NSControlSizeSmall;
     mw.huntNeeded.font = theme::small();
-    mw.huntNeeded.toolTip = T(@"Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, "
-                              @"then a new mode); or only those");
+    mw.huntNeeded.toolTip = T(@"Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new "
+                              @"band, then a new mode); or only those");
     ADIFOnAction(mw.huntNeeded, ^{ hunt::setNeeded((adif::hunt::Needed)std::clamp<NSInteger>(mw.huntNeeded.selectedSegment, 0, 2)); });
     [huntRows addObject:mw.huntNeeded];
     mw.huntBox = controlRows(huntRows, 2);

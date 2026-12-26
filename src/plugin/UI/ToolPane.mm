@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The tool pane: see ToolPane.h. Its parts: VoiceOver's announcements, the aligned form (an NSGridView), the tool pane's layout
-// and its rows, buttons and lines, the text report, and closing.
+// and its rows, buttons and lines, the text report, a panel's summary, help, filters and buttons, and closing.
 #import "UI/ToolPane.h"
+#import "UI/Pills.h"
 #import "UI/Theme.h"
 #import "UI/WrapRow.h"
 
@@ -129,6 +130,13 @@ static BOOL isRowLabel(NSView *v) {
     NSScrollView *_scroll;  // the table's, showing the table, the text report or a view of the caller's own
     NSTextView *_textView;
     NSMutableArray *_actions;       // button blocks, by tag
+    // The table under the status line, or under what is above it while the line is empty; over the buttons, or the foot while
+    // they are hidden. One of each pair active.
+    NSLayoutConstraint *_scrollUnderStatus, *_scrollUnderAbove, *_scrollOverButtons, *_scrollOverFoot;
+    NSString *_result;  // the status line's result or problem (setStatus:), shown in place of the summary
+    int _resultSeverity;
+    ADIFInfoButton *_help;
+    NSButton *_filters;
 }
 
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline {
@@ -163,6 +171,20 @@ static BOOL isRowLabel(NSView *v) {
     _table = [[ADIFRecordsTable alloc] init];
     _scroll = _table.view;
 
+    _help = [ADIFInfoButton infoWithDetails:@""];
+    _help.identifier = @"pane.help";
+    _help.hidden = YES;
+    NSImage *funnel = [NSImage imageWithSystemSymbolName:@"line.3.horizontal.decrease.circle" accessibilityDescription:nil];
+    _filters = [NSButton buttonWithTitle:T(@"Filters") image:funnel target:self action:@selector(filtersPressed:)];
+    [_filters setButtonType:NSButtonTypePushOnPushOff];
+    _filters.imagePosition = NSImageLeading;
+    _filters.identifier = @"pane.filters";
+    _filters.toolTip = T(@"Show or hide the filters (the search stays); while they are hidden, the number says how many are on");
+    _filters.hidden = YES;  // until it has rows to hide
+    _filtersShown = _buttonsShown = YES;
+    _filters.state = NSControlStateValueOn;
+    _result = @"";
+
     _bottom = [ADIFWrapRow buttonRow];
     _closeButton = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
     _closeButton.keyEquivalent = @"\033";
@@ -177,7 +199,7 @@ static BOOL isRowLabel(NSView *v) {
     }
     const CGFloat m = theme::kMargin;
     NSMutableArray *c = [NSMutableArray array];
-    NSView *above = nil;
+    NSView *above = nil, *overStatus = nil;
     for (NSView *v in views) {
         [c addObject:[v.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m]];
         [c addObject:[v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m]];
@@ -188,16 +210,24 @@ static BOOL isRowLabel(NSView *v) {
             _targetGap = [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:10];
             [c addObject:_targetGap];
         } else {
-            [c addObject:above ? [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:v == _scroll ? 6 : 10]
-                              : [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m]];
+            NSLayoutConstraint *top = above ? [v.topAnchor constraintEqualToAnchor:above.bottomAnchor constant:v == _scroll ? 6 : 10]
+                                            : [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m];
+            if (v == _scroll) _scrollUnderStatus = top;
+            else if (v == _bottom) _scrollOverButtons = top;
+            else [c addObject:top];
         }
+        if (v == _status) overStatus = above;
         above = v;
     }
+    _scrollUnderAbove = [_scroll.topAnchor constraintEqualToAnchor:overStatus.bottomAnchor constant:10];
+    _scrollOverFoot = [_scroll.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-m];
+    [c addObject:_scrollOverButtons];
     _targetHeight = [_target.heightAnchor constraintEqualToConstant:0];
     [c addObject:_targetHeight];
     [c addObject:[_bottom.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-m]];
     [c addObject:[_scroll.heightAnchor constraintGreaterThanOrEqualToConstant:120]];
     [NSLayoutConstraint activateConstraints:c];
+    [self showStatusLine];
     return self;
 }
 
@@ -256,8 +286,23 @@ static BOOL isRowLabel(NSView *v) {
 }
 
 - (void)setStatus:(NSString *)text severity:(int)severity {
-    _status.stringValue = T(text);
+    _result = text.length ? T(text) : @"";
+    _resultSeverity = severity;
+    [self showStatusLine];
+}
+
+// The status line: the result or problem, else the summary while it isn't shown elsewhere; empty, it takes no room.
+- (void)showStatusLine {
+    BOOL result = _result.length > 0;
+    NSString *text = result ? _result : !_summaryElsewhere && _summaryFull.length ? _summaryFull : @"";
+    int severity = result ? _resultSeverity : _summarySeverity;
+    _status.stringValue = text;
     _status.textColor = severity < 0 ? theme::faint() : theme::severity(severity);
+    BOOL empty = text.length == 0;
+    _status.hidden = empty;
+    NSLayoutConstraint *off = empty ? _scrollUnderStatus : _scrollUnderAbove, *on = empty ? _scrollUnderAbove : _scrollUnderStatus;
+    off.active = NO;  // first: both at once would contradict each other
+    on.active = YES;
 }
 
 - (void)setNotWritten:(NSString *)text {
@@ -304,7 +349,101 @@ static BOOL isRowLabel(NSView *v) {
     _scroll.documentView = view;
 }
 
+#pragma mark - A panel's summary, help, filters and buttons
+
+- (void)setSummary:(NSString *)brief full:(NSString *)full severity:(int)severity {
+    brief = brief ?: @"", full = full ?: @"";
+    BOOL same = [brief isEqualToString:_summaryBrief ?: @""] && [full isEqualToString:_summaryFull ?: @""] && severity == _summarySeverity;
+    _summaryBrief = [brief copy], _summaryFull = [full copy], _summarySeverity = severity;
+    [self showStatusLine];
+    if (!same && self.onSummaryChanged) self.onSummaryChanged();
+}
+
+- (void)setSummaryElsewhere:(BOOL)elsewhere {
+    _summaryElsewhere = elsewhere;
+    [self showStatusLine];
+}
+
+- (NSButton *)helpButton {
+    return _help;
+}
+
+- (void)setHelp:(NSString *)help {
+    _help.details = help ?: @"";
+    _help.hidden = _help.details.length == 0;
+}
+
+- (NSButton *)filtersButton {
+    return _filters;
+}
+
+- (void)setFilterRows:(NSArray<NSView *> *)rows {
+    _filterRows = [rows copy];
+    _filters.hidden = _filterRows.count == 0;
+    self.filtersShown = _filtersShown;
+}
+
+- (void)setFiltersShown:(BOOL)shown {
+    _filtersShown = shown;
+    for (NSView *row in _filterRows) row.hidden = !shown;
+    _filters.state = shown ? NSControlStateValueOn : NSControlStateValueOff;
+    [self titleFilters];
+}
+
+- (void)setFiltersOn:(NSInteger)on {
+    _filtersOn = on;
+    [self titleFilters];
+}
+
+// "Filters", and while they are hidden with some on, how many: "Filters (2)".
+- (void)titleFilters {
+    _filters.title = !_filtersShown && _filtersOn > 0 ? TF(@"Filters ({n})", @{@"n" : [NSString stringWithFormat:@"%ld", (long)_filtersOn]})
+                                                      : T(@"Filters");
+}
+
+- (void)filtersPressed:(id)sender {
+    self.filtersShown = !_filtersShown;
+    if (self.onFiltersShown) self.onFiltersShown(_filtersShown);
+}
+
+- (void)setButtonsShown:(BOOL)shown {
+    _buttonsShown = shown;
+    _bottom.hidden = !shown;
+    NSLayoutConstraint *off = shown ? _scrollOverFoot : _scrollOverButtons, *on = shown ? _scrollOverButtons : _scrollOverFoot;
+    off.active = NO;
+    on.active = YES;
+}
+
+- (void)buttonsChosen:(id)sender {
+    self.buttonsShown = !_buttonsShown;
+    if (self.onButtonsShown) self.onButtonsShown(_buttonsShown);
+}
+
+- (NSMenuItem *)buttonsMenuItem {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:_buttonsShown ? T(@"Hide Buttons") : T(@"Show Buttons")
+                                                  action:@selector(buttonsChosen:)
+                                           keyEquivalent:@""];
+    item.target = self;
+    item.identifier = @"pane.buttons";
+    return item;
+}
+
+- (NSMenuItem *)filtersMenuItem {
+    if (!_filterRows.count) return nil;
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:_filtersShown ? T(@"Hide Filters") : T(@"Show Filters")
+                                                  action:@selector(filtersPressed:)
+                                           keyEquivalent:@""];
+    item.target = self;
+    item.identifier = @"pane.filters.item";
+    return item;
+}
+
 #pragma mark - Closing
+
+// Esc with the buttons hidden, Close among them: closes as Close would (its key equivalent goes with it).
+- (void)cancelOperation:(id)sender {
+    if (!_buttonsShown && !_closeButton.hidden) [self closePressed:sender];
+}
 
 - (void)closePressed:(id)sender {
     if (self.onClosePressed) return self.onClosePressed();

@@ -3,7 +3,8 @@
 
 // Spots' checks: POTA's and WWFF's spots listed together, the selection kept through a refresh, a site that doesn't answer, a
 // spot used in New QSO (its fields, its lookup line, its program's reference); the hunt (its ticks, Needed, kept in the settings),
-// the band strip, the mode, the Needed column; the header naming the active log.
+// the band strip, the mode, the Needed column; the header naming the active log; the filters and buttons hidden, the ⓘ, the
+// columns menu, Submode, the zone ticks.
 //
 // Never:    the network: the lookup fixtures answer (ADIFLINT_FAKE_LOOKUP_DIR; one check points it at a copy in the run's folder,
 //           then back).
@@ -38,6 +39,145 @@ static void segment(NSSegmentedControl *c, NSInteger i) {
     c.selectedSegment = i;
     [c sendAction:c.action to:c.target];
     pump(0.1);
+}
+
+#pragma mark - The table's parts
+
+static NSMenuItem *menuItemWith(NSMenu *menu, NSString *ident) {
+    for (NSMenuItem *mi in menu.itemArray)
+        if ([mi.identifier isEqualToString:ident]) return mi;
+    return nil;
+}
+
+static void choose(NSMenuItem *mi) {
+    if (mi.menu) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    pump(0.2);
+}
+
+static NSMenu *headerMenu(NSTableView *t) {  // as it opens
+    NSMenu *m = t.headerView.menu;
+    [m.delegate menuNeedsUpdate:m];
+    return m;
+}
+
+static NSMenu *rowMenu(NSTableView *t) {  // as it opens from the keyboard, on the selection (VoiceOver's Show Menu)
+    NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                windowNumber:t.window.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@""
+                                   isARepeat:NO keyCode:0];
+    [t willOpenMenu:t.menu withEvent:key];
+    return t.menu;
+}
+
+static NSString *columnTitled(NSTableView *t, NSString *title) {  // its identifier; nil while it isn't shown
+    for (NSTableColumn *c in t.tableColumns)
+        if ([c.title isEqualToString:title]) return c.identifier;
+    return nil;
+}
+
+static bool seen(NSView *v) { return v && !v.isHiddenOrHasHiddenAncestor; }
+
+// The filters behind a button that counts those on while they are hidden (the search stays); the buttons behind Hide Buttons, in
+// both menus; the ⓘ; the headings' menu choosing the columns, kept, and Reset Columns; Submode; the zone ticks and their columns.
+static void tableParts(NSWindow *spw, NSTableView *spt) {
+    NSView *v = spw.contentView;
+    NSButton *filters = (NSButton *)viewWithIdentifier(v, @"spots.filters");
+    NSView *help = viewWithIdentifier(v, @"spots.help");  // an ADIFInfoButton, its text read by key
+    NSString *helpText = [help respondsToSelector:NSSelectorFromString(@"details")] ? [help valueForKey:@"details"] : @"";
+    NSButton *pota = (NSButton *)viewWithIdentifier(v, @"spots.hunt.pota");
+    std::function<NSSearchField *(NSView *)> searchIn = [&](NSView *in) -> NSSearchField * {
+        if ([in isKindOfClass:NSSearchField.class]) return (NSSearchField *)in;
+        for (NSView *s in in.subviews)
+            if (NSSearchField *f = searchIn(s)) return f;
+        return nil;
+    };
+    NSSearchField *search = searchIn(v);
+    CHECK(filters && seen(pota) && [filters.title isEqualToString:@"Filters"] &&
+              [NSStringFromClass(help.class) isEqualToString:@"ADIFInfoButton"] &&
+              [helpText containsString:@"Double-click one"] && [helpText containsString:@"zone"],
+          "Spots: the Filters button, the filters shown, and the info button holds the help (%s)", helpText.UTF8String);
+    [filters performClick:nil];
+    pump(0.2);
+    CHECK(!seen(pota) && seen(search) && iniValue("spotsFiltersHidden") == "1", "Filters pressed: the filters hidden, the search kept (%s)",
+          iniValue("spotsFiltersHidden").c_str());
+    tick(pota, true);
+    CHECK([filters.title isEqualToString:@"Filters (1)"], "the filters hidden: the button counts those on (%s)", filters.title.UTF8String);
+    tick(pota, false);
+    CHECK([filters.title isEqualToString:@"Filters"], "none on: no count (%s)", filters.title.UTF8String);
+    NSMenuItem *showFilters = menuItemWith(rowMenu(spt), @"pane.filters.item");
+    CHECK(showFilters && [showFilters.title isEqualToString:@"Show Filters"], "the rows' menu offers Show Filters (%s)",
+          showFilters.title.UTF8String);
+    choose(showFilters);
+    CHECK(seen(pota) && iniValue("spotsFiltersHidden") != "1", "Show Filters: shown again");
+
+    // The buttons: Hide Buttons in the headings' menu; their commands stay in the rows' menu.
+    NSButton *use = findButton(v, @"Use in New QSO");
+    NSMenuItem *hide = menuItemWith(headerMenu(spt), @"pane.buttons");
+    CHECK(seen(use) && hide && [hide.title isEqualToString:@"Hide Buttons"], "the headings' menu offers Hide Buttons");
+    choose(hide);
+    NSMenu *rows = rowMenu(spt);
+    CHECK(!seen(use) && iniValue("spotsButtonsHidden") == "1" && menuItemWith(rows, @"spots.row.use") &&
+              menuItemWith(rows, @"spots.row.refresh") &&
+              [menuItemWith(rows, @"pane.buttons").title isEqualToString:@"Show Buttons"],
+          "Hide Buttons: the buttons hidden, Use in New QSO and Refresh in the rows' menu, Show Buttons offered");
+    choose(menuItemWith(rows, @"pane.buttons"));
+    CHECK(seen(use) && iniValue("spotsButtonsHidden") != "1", "Show Buttons: shown again");
+
+    // The columns: CQ Zone and Submode ticked in the headings' menu, kept in the settings; the Spots' own order dragged; Reset Columns.
+    NSMenu *heads = headerMenu(spt);
+    NSMenuItem *cq = menuItemWith(heads, @"spots.columns.cq"), *call = menuItemWith(heads, @"spots.columns.call");
+    CHECK(cq && cq.state == NSControlStateValueOff && call && call.state == NSControlStateValueOn &&
+              menuItemWith(heads, @"spots.columns.reset"),
+          "the headings' menu: a tick for each column (Call on, CQ Zone off) and Reset Columns");
+    choose(cq);
+    choose(menuItemWith(headerMenu(spt), @"spots.columns.submode"));
+    NSString *cqCol = columnTitled(spt, @"CQ Zone"), *subCol = columnTitled(spt, @"Submode");
+    NSInteger k1 = rowOf(spt, @"K1AE");
+    CHECK(cqCol && subCol && iniValue("spotsColumns").find("cq") != std::string::npos &&
+              iniValue("spotsColumns").find("submode") != std::string::npos && k1 >= 0 && [cell(spt, k1, cqCol) isEqualToString:@"5"],
+          "CQ Zone and Submode shown and kept (%s); K1AE (FN54) in CQ zone %s", iniValue("spotsColumns").c_str(),
+          k1 >= 0 && cqCol ? cell(spt, k1, cqCol).UTF8String : "?");
+    choose(menuItemWith(headerMenu(spt), @"spots.columns.reset"));
+    CHECK(!columnTitled(spt, @"CQ Zone") && !columnTitled(spt, @"Submode") && iniValue("spotsColumns").empty() &&
+              rowOf(spt, @"K1AE") >= 0 &&
+              [cell(spt, rowOf(spt, @"K1AE"), @"1") isEqualToString:@"K1AE"],
+          "Reset Columns: the first columns again (%s)", iniValue("spotsColumns").c_str());
+
+    // Submode: dimmed under All modes; Phone chosen, SSB among its modes, with its count; SSB chosen, the SSB spots only.
+    NSPopUpButton *mode = (NSPopUpButton *)viewWithIdentifier(v, @"spots.mode");
+    NSPopUpButton *sub = (NSPopUpButton *)viewWithIdentifier(v, @"spots.submode");
+    CHECK(sub && !sub.enabled && [sub.titleOfSelectedItem isEqualToString:@"Any"], "Submode: Any, dimmed under All modes");
+    [mode selectItemWithTitle:@"Phone"];
+    [mode sendAction:mode.action to:mode.target];
+    pump(0.1);
+    NSInteger ssb = -1;
+    for (NSInteger i = 0; sub && i < sub.numberOfItems; ++i)
+        if ([[sub itemTitleAtIndex:i] hasPrefix:@"SSB"]) ssb = i;
+    CHECK(sub.enabled && ssb > 0 && [[sub itemTitleAtIndex:ssb] isEqualToString:@"SSB (1)"], "Phone: Submode lists its modes (%s)",
+          ssb > 0 ? [sub itemTitleAtIndex:ssb].UTF8String : "no SSB");
+    if (ssb > 0) {
+        [sub selectItemAtIndex:ssb];
+        [sub sendAction:sub.action to:sub.target];
+        pump(0.1);
+    }
+    CHECK(rowsOf(spt) == 1 && rowOf(spt, @"K1AE") == 0, "SSB chosen: K1AE only (%ld)", (long)rowsOf(spt));
+    [mode selectItemAtIndex:0];
+    [mode sendAction:mode.action to:mode.target];
+    pump(0.1);
+    CHECK(!sub.enabled && [sub.titleOfSelectedItem isEqualToString:@"Any"] && rowsOf(spt) == 5, "All modes: Submode back to Any (%ld rows)",
+          (long)rowsOf(spt));
+
+    // The zone ticks: their own, kept; a spot in a zone the log hasn't worked, marked NEW ITU (or NEW DXCC, which comes first).
+    NSButton *cqTick = (NSButton *)viewWithIdentifier(v, @"spots.hunt.cqzones");
+    NSButton *ituTick = (NSButton *)viewWithIdentifier(v, @"spots.hunt.ituzones");
+    CHECK(cqTick.toolTip.length && ituTick.toolTip.length, "the hunt's CQ and ITU zone ticks");
+    tick(ituTick, true);
+    bool allNew = rowsOf(spt) > 0;
+    for (NSInteger r = 0; r < rowsOf(spt); ++r)
+        allNew = allNew && ([cell(spt, r, @"5") hasPrefix:@"NEW ITU "] || [cell(spt, r, @"5") isEqualToString:@"NEW DXCC"]);
+    CHECK(allNew && iniValue("huntTicks") == "ITUZONES", "ITU zones ticked: the spots in a zone not worked, marked so (%ld rows; %s)",
+          (long)rowsOf(spt), rowsOf(spt) > 0 ? cell(spt, 0, @"5").UTF8String : "none");
+    tick(ituTick, false);
+    CHECK(rowsOf(spt) == 5 && iniValue("huntTicks").empty(), "nothing ticked again (%ld)", (long)rowsOf(spt));
 }
 
 #pragma mark - Spots and the hunt
@@ -251,6 +391,7 @@ void spots() {
             [spw.contentView layoutSubtreeIfNeeded];
             CHECK(overlaps(spw.contentView) == 0, "Spots with the hunt's controls does not overlap (%d)", overlaps(spw.contentView));
         }
+        tableParts(spw, spt);
 
         // Another log made active: the header names the log the Needed column is worked out from, the one active now.
         const intptr_t wasBuffer = H.bufferId;

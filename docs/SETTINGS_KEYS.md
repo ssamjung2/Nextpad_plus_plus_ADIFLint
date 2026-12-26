@@ -68,10 +68,14 @@ The columns:
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |
+| `tableButtonsHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `spotsProgram` | internal | text |  | the program the Spots panel listed | Spots |  |  |  |  | stored |
 | `spotsSpotholeProgram` | internal | text |  | Spothole's program the Spots panel showed | Spots |  |  |  |  | stored |
 | `huntTicks` | setting | list |  | separator "," | Spots |  | spots |  |  |  |
 | `huntNeeded` | setting | choice | all | all\|first\|only | Spots |  | spots |  |  |  |
+| `spotsFiltersHidden` | view state | flag | off |  | Spots |  | spots |  |  |  |
+| `spotsButtonsHidden` | view state | flag | off |  | Spots |  | spots |  |  |  |
+| `spotsColumns` | view state | list |  | separator "," | Spots |  | spots |  |  |  |
 | `clockZones` | setting | list | UTC,local | separator "," | Clocks |  | clocks |  |  |  |
 | `clockLooks` | setting | text |  |  | Clocks |  | clocks |  |  |  |
 | `consoleLayout` | view state | JSON |  |  | Operating view |  | Operating view |  |  |  |
@@ -225,6 +229,7 @@ The columns:
 | `monitorAutoStart` | setting | flag | off |  | Sync Activity | sync | activity |  |  |  |
 | `monitorRemote` | setting | flag | off |  | Sync Activity | applications |  |  |  |  |
 | `monitorTarget` | setting | text |  |  | Sync Activity |  | activity |  |  |  |
+| `activityButtonsHidden` | view state | flag | off |  | Sync Activity |  | activity |  |  |  |
 | `monitorFileOffsets` | internal | list |  | separator "\|" | Sync Activity |  |  |  |  |  |
 | `monitorWsjtx` | setting | flag | on |  | Applications |  |  |  |  | moved |
 | `monitorWsjtxPort` | setting | number | 0 |  | Applications |  |  |  |  | moved |

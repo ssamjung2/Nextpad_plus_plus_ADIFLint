@@ -920,8 +920,9 @@ runs, a **Contest** menu (a checkered flag) sits before the panel buttons: the c
 
 Start Logging and Start Contest need an ADIF log open, as the QSO panel does: on anything else they say why and leave
 everything as it was. Start Activation can start a new log file instead. Each keeps what you have typed in the QSO
-panel, and gives its call field the keyboard. The status bar along the window's bottom shows the log, the last action and
-the UTC date and time.
+panel, and gives its call field the keyboard. The status bar along the window's bottom shows the log, the last action, a
+short summary from each panel that has one (the Spots panel's count, the Log Table's, Sync Activity's state: hover one
+for the whole sentence, or click it to keep it open) and the UTC date and time.
 
 ### The panels
 
@@ -1237,7 +1238,9 @@ touched: the QSOs wait in the queue until it's repaired. A message without a cal
 time, mode, or band or frequency is listed as **Not logged** and left out.
 
 **Start** listens and **Stop** stops; **Start when Nextpad++ starts** (here, or its switch in
-Settings → Sync) starts it every time.
+Settings → Sync) starts it every time. In a view, the status bar says whether it listens and how many QSOs wait
+("Sync: listening to 2 sources · 3 queued"). Right-click the list for the buttons' commands (Add Queued QSOs, Copy as
+ADIF, Clear List, Start or Stop) and **Hide Buttons**; the commands stay in that menu while the buttons are hidden.
 The headline says what it listens to, and the table lists every QSO that arrived and what
 became of it. Double-click one added to the open log to go to its record; **Copy as ADIF**
 copies the selected ones, and **Clear List** empties the list.
@@ -1448,31 +1451,46 @@ listed for your own signal or for what it heard.
   Your Station).
 - **POTA** and **WWFF**: those programs' activators.
 - **Grids**: stations in a grid square you haven't worked, where the spot gives the grid.
+- **CQ zones** and **ITU zones**: stations in a zone you haven't worked, from the spot's grid (or the park's place),
+  else from its DXCC entity. An entity that spans several zones (the USA, Canada, Russia...) counts only when the spot
+  gives a grid.
 - **Park-to-Park**: other parks' activators, the parks you haven't hunted first; there only while your activation
   runs (it is the Activation view's **Park-to-Park** button too).
 - **Watch List**: the calls, references and DXCC entities on your [watch list](#the-watch-list).
 
 With nothing ticked, every spot shows. Beside it, **All**, **Needed first** or **Needed only**: Needed first puts what
-your log needs first (a new DXCC entity, park or grid, then a new band, then a new mode); Needed only keeps only those.
+your log needs first (a new DXCC entity, zone, park or grid, then a new band, then a new mode); Needed only keeps only
+those.
 The hunt is one everywhere: the Map's **On the Air** shows the same spots, its sidebar's **Hunt** card ticked the same,
 and it is kept for next time.
 
 **The band strip** under it counts the hunt's spots on each band, in brackets ("20m (12)", "All (48)"): click a band to
 show only it, **All** for every band. It is the Map's band filter too. The **mode** pop-up keeps one mode group (CW, Phone
 or Data, a submode with its mode: USB is Phone, FT4 Data) or every mode; the Activation view's mode buttons set it as
-well. The search field filters by call, park or country.
+well. **Submode** then keeps one of the group's modes (SSB, FT8, FT4...), each listed with how many spots it has now; it
+is dimmed under All modes. The search field filters by call, park or country.
+
+**Filters**, beside the search field, hides the hunt's ticks, the mode and the band strip, and the search field stays;
+while they are hidden the button counts those that are on ("Filters (2)"). The **ⓘ** beside it says what the colours
+mean: hover over it, or click it to keep it open. How many spots there are, and when they came, is under the table in
+the panel's own window, and in the status bar of ADIF Lint's window when the panel is in a view ("Spots: 536 of 1165 ·
+02:13 UTC"; hover over it for the whole sentence and the sources).
 
 ![The Spots panel: the hunt's ticks, All, Needed first and Needed only, the band strip, and the table with each station's Needed mark](images/spots.png)
 
 The table's columns: **Age** (minutes since the spot, or its UTC time when older than an hour), **Call**, **kHz**,
 **Mode**, **What** (the park or reference and its name, else the station's DXCC entity), **Needed**, **Distance** and
 **Bearing** from your grid (to the park, where pota.app or spots.wwff.co says where it is; ≈ when only the country is
-known), **Source** and **Comments**. Click a heading to sort.
+known), **Source** and **Comments**. Click a heading to sort. Right-click the headings to choose the columns: besides
+those, **Submode**, **Country**, **Grid**, **CQ Zone**, **ITU Zone** and **Spotter** (≈ before a zone taken from a
+country that spans several). Drag a heading to move its column; **Reset Columns** puts back the first ones. Both the
+headings' menu and the rows' menu have **Hide Filters** and **Hide Buttons** (or Show); with the buttons hidden, the
+rows' menu still has **Use in New QSO** and **Refresh**.
 
 - **Needed** says what the station brings your log: **NEW DXCC**, **NEW park** (**NEW reference** for WWFF and the other
-  programs), **NEW grid**, **new band**, **new mode** (in green), **today** (blue: already worked today on that band),
-  **confirmed** or **worked**. It reads the log in front (named by "Log:" above the table) and, for parks and
-  references, your logs folder too. References logged in SIG_INFO for any program, and in IOTA, count as worked.
+  programs), **NEW grid**, **NEW CQ 5** and **NEW ITU 8** (while those ticks are on), **new band**, **new mode** (in
+  green), **today** (blue: already worked today on that band), **confirmed** or **worked**. It reads the log in front
+  (named by "Log:" above the table in the panel's own window) and, for parks and references, your logs folder too. References logged in SIG_INFO for any program, and in IOTA, count as worked.
 - **Choose a row**: the Map chooses that station too and shows it (On the Air); choose a station on the Map and the
   panel chooses its row.
 - **Double-click** a spot (or select it and press **Use in New QSO**) to fill CALL, FREQ, BAND, MODE and the reference:
@@ -1489,8 +1507,9 @@ known), **Source** and **Comments**. Click a heading to sort.
 
 ## Log Table, Summary and Worked Before
 
-**Log Table...** opens the **Logbook** view (⌘3), which shows every record in a table with a filter box and a count of the records shown, and
-edits like a spreadsheet. It is an operating panel too: a frame of the Operating view, or a window of its own.
+**Log Table...** opens the **Logbook** view (⌘3), which shows every record in a table with a filter box, and
+edits like a spreadsheet. How many records it shows ("Log: 1204 QSOs", "Log: 12 of 1204 shown" while filtered) is in
+the status bar, or under the table in its own window; the **ⓘ** beside the filter box says how to edit. It is an operating panel too: a frame of the Operating view, or a window of its own.
 Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
@@ -1501,7 +1520,8 @@ editor), each field with its length, and an uploaded QSO whose data changes beco
 - Click a heading to sort; the sort is remembered. Bands sort by frequency (160m before
   20m), dates and times in time order, numbers by value, and empty cells last.
 - Selecting a row shows that record in the editor; double-clicking the # goes there.
-- Right-click the headings to choose the columns shown; drag a heading to move a column.
+- Right-click the headings to choose the columns shown; drag a heading to move a column. The headings' and rows'
+  menus, and a frame's ⋯ menu, have **Hide Buttons** (or Show), for more rows.
   With the LoTW users list downloaded, **LoTW (last upload)** adds a read-only column with
   the date each station last uploaded to LoTW (empty when not on ARRL's list).
 

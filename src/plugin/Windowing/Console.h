@@ -72,6 +72,10 @@ void retitleMenu();
 /// The status bar's text (the log, what was last done); the UTC time sits beside it (not in the World Map view, whose footer the Map has).
 /// Kept for a window not yet made.
 void setStatus(const std::string &text);
+/// A panel's section of the status bar, after its text: `brief` ("Spots: 536 of 1,165 · 02:13 UTC"), coloured by severity (Theme.h's;
+/// below 0, faint), shown while the panel is in front in a frame; `full`, its tooltip and the popover a click opens. Empty `brief`:
+/// none. The panel host passes its tool pane's summary here (UI/ToolPane.h).
+void setSection(const std::string &panel, const std::string &brief, const std::string &full, int severity);
 /// The Map's calls (the console names no panel), set by the shell (ADIFLint.mm) before the console arranges anything: its panes as
 /// the arrangement has them (map::applyPanes). Called where the console needs it, and not while unset.
 void setApplyPanesHandler(void (^handler)(void));

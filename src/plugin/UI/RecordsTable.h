@@ -84,6 +84,8 @@ struct ADIFRecordsColumn {
 - (void)setHeaderMenu:(NSMenu *)menu;
 /// The columns as shown, left to right (headings can be dragged), by their index in setColumns.
 - (std::vector<size_t>)columnOrder;
+/// A heading dragged to another place (never for the columns setColumns places): to keep the order (columnOrder).
+@property(nonatomic, copy) void (^onColumnsMoved)(void);
 
 #pragma mark - Spreadsheet mode (the Log Table)
 

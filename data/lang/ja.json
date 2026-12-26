@@ -3611,8 +3611,6 @@
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at} ({khz} kHz {mode}) を新規 QSO にコピーしました。",
   "DX": "DX",
   "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)": "自局の DXCC エンティティ外の局の DX クラスタースポット (設定、自局)",
-  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.": "ダブルクリックするか、選んで「新規 QSO で使う」を押します。選ぶとマップに表示されます。緑: 必要なもの (新しい DXCC エンティティ、公園、グリッド、バンド、モード)。青: 今日そのバンドで交信済み。",
-  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, then a new mode); or only those": "ハントが残すすべてのスポット。必要なものを先に (新しい DXCC エンティティ、公園、グリッド、次に新バンド、次に新モード)。またはそれだけ",
   "Fetching spots…": "スポットを取得中…",
   "Filter: call, park, country…": "フィルタ: コールサイン、公園、国…",
   "Grids": "グリッド",
@@ -3663,6 +3661,40 @@
   "5,000 spots": "5,000 件",
   "The most spots kept, the newest (none older than 24 hours either way), for Newer than to show. No limit keeps every spot the sources bring; a number spares memory on a busy day": "保持するスポットの上限。新しいものから残します（どの場合も 24 時間より古いものは残しません）。「次より新しい」はその中から表示します。制限なしはソースから届いたスポットをすべて保持し、数を選ぶと混み合う日にメモリを節約できます",
   "Sources:": "ソース:",
-  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "どのソースのスポットを表示するか: チェックしたもの。どれもチェックしていなければすべてのソース（設定の「スポットソース」でオンにします）"
+  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "どのソースのスポットを表示するか: チェックしたもの。どれもチェックしていなければすべてのソース（設定の「スポットソース」でオンにします）",
+  "Any##submode": "すべて",
+  "CQ Zone": "CQ ゾーン",
+  "ITU Zone": "ITU ゾーン",
+  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, zone, park, grid, band or mode); blue: worked today on its band.": "ダブルクリックするか、選んで「新規 QSO で使う」を押します。選ぶとマップに表示されます。緑: 必要なもの (新しい DXCC エンティティ、ゾーン、公園、グリッド、バンド、モード)。青: 今日そのバンドで交信済み。",
+  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new band, then a new mode); or only those": "ハントが残すすべてのスポット。必要なものを先に (新しい DXCC エンティティ、ゾーン、公園、グリッド、次に新バンド、次に新モード)。またはそれだけ",
+  "Hide Buttons": "ボタンを隠す",
+  "Show Buttons": "ボタンを表示",
+  "Hide Filters": "フィルタを隠す",
+  "Show Filters": "フィルタを表示",
+  "Log: {n} QSO|Log: {n} QSOs": {
+   "other": "ログ: QSO {n} 件"
+  },
+  "Log: {shown} of {all} shown": "ログ: {all} 件中 {shown} 件を表示",
+  "NEW CQ {zone}": "NEW CQ {zone}",
+  "NEW ITU {zone}": "NEW ITU {zone}",
+  "One mode of the group: the modes its spots carry now, with how many (dimmed under All modes)": "グループ内の1つのモード: 今そのスポットにあるモードと件数 (すべてのモードでは淡色)",
+  "Show or hide the filters (the search stays); while they are hidden, the number says how many are on": "フィルタを表示または隠します (検索欄は残ります)。隠している間は、有効なフィルタの数を表示します",
+  "Spots: fetching…": "スポット: 取得中…",
+  "Spots: {n} · {time} UTC": "スポット: {n} 件 · {time} UTC",
+  "Spots: {shown} of {all} · {time} UTC": "スポット: {all} 件中 {shown} 件 · {time} UTC",
+  "Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "未交信の CQ ゾーンの局: スポットのグリッドから、なければその DXCC エンティティのゾーン (複数のゾーンにまたがるエンティティはグリッドがあるときだけ)",
+  "Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "未交信の ITU ゾーンの局: スポットのグリッドから、なければその DXCC エンティティのゾーン (複数のゾーンにまたがるエンティティはグリッドがあるときだけ)",
+  "Submode": "サブモード",
+  "Sync: listening to {n} source|Sync: listening to {n} sources": {
+   "other": "同期: {n} 件を受信中"
+  },
+  "Sync: not listening": "同期: 受信していません",
+  "Sync: stopped": "同期: 停止",
+  "the Log Table": "ログ表",
+  "the Spots panel": "「スポット」パネル",
+  "{n} queued|{n} queued": {
+   "other": "待機中 {n} 件"
+  },
+  "{site} did not answer": "{site} から応答がありません"
  }
 }

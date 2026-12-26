@@ -320,6 +320,19 @@ void activation() {
     CHECK([identifiers(t) isEqualToArray:want] && unnamed.empty(),
           "the Activation view's toolbar: %s; each item and button named, each button explained (not:%s)",
           str([identifiers(t) componentsJoinedByString:@" "]).c_str(), unnamed.empty() ? " none" : unnamed.c_str());
+    {  // The status bar: a section each for the Spots panel and the Log Table, their full text on hover; their panes say nothing
+       // of it themselves (Log: only in the Spots panel's own window).
+        pump(0.5);
+        NSButton *spotsSection = (NSButton *)viewWithIdentifier(window().contentView, @"console.status.spots");
+        NSButton *tableSection = (NSButton *)viewWithIdentifier(window().contentView, @"console.status.logtable");
+        NSView *spotsPane = panelView(windowTitled(@"Spots")), *tablePane = panelView(windowTitled(@"Log Table"));
+        const bool quiet = spotsPane && tablePane && ![labelWithLines(spotsPane, 4) hasPrefix:@"Spots: "] &&
+                           ![labelWithLines(tablePane, 4) hasPrefix:@"Log: "] && !labelContaining(spotsPane, @"Log: ");
+        CHECK([spotsSection.title hasPrefix:@"Spots: "] && spotsSection.toolTip.length && [tableSection.title hasPrefix:@"Log: "] &&
+                  tableSection.toolTip.length && inSight(spotsSection) && inSight(tableSection) && quiet,
+              "the Activation view's status bar: the Spots panel's section (%s) and the Log Table's (%s), not in their panes (%s)",
+              str(spotsSection.title).c_str(), str(tableSection.title).c_str(), quiet ? "so" : "said there too");
+    }
     {  // The panel buttons, Offline and Night, and Park-to-Park as buttons or not at all: short of room they go into the » menu whole,
        // never AppKit's collapsed pop-up, a blank capsule for buttons that can each be on (as the trail's pictures show it, 900 points
        // wide).

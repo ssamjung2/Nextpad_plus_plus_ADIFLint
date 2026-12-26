@@ -118,8 +118,10 @@ const adif::hunt::Context &context() {
     const std::string date = adifhost::utcNow("%Y%m%d"), call = settings::stationCall.get();
     const bool activating = settings::activationActive.get();
     if (s.buffer == adifhost::buffer() && s.edits == adifhost::editCount() && s.date == date && s.folder == logsfolder::idx.folder &&
-        s.indexed == logsfolder::idx.builtAt && s.logs == logsfolder::idx.logs.size() && s.activating == activating && s.call == call)
+        s.indexed == logsfolder::idx.builtAt && s.logs == logsfolder::idx.logs.size() && s.activating == activating && s.call == call) {
+        s.context.hunted = adif::hunt::ticksInForce(current(), s.context);  // the ticks change without the log: asked each time
         return s.context;
+    }
     s.worked = {};
     s.refs.clear();
     std::set<std::string> today;
@@ -155,6 +157,7 @@ const adif::hunt::Context &context() {
     s.context.home = !call.empty() && ADIFCountries().lookup(call, &info) ? info.dxcc : 0;
     s.context.activating = activating;
     s.context.workedToday = std::move(today);
+    s.context.hunted = adif::hunt::ticksInForce(current(), s.context);
     s.buffer = adifhost::buffer(), s.edits = adifhost::editCount(), s.date = date, s.folder = logsfolder::idx.folder;
     s.indexed = logsfolder::idx.builtAt, s.logs = logsfolder::idx.logs.size(), s.activating = activating, s.call = call;
     return s.context;

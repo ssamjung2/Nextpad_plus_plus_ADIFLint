@@ -1,14 +1,15 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Log Table panel: see LogTable.h. Its parts: the table filled from the active log (its columns, the headings' menu and the
-// status line), Organize Log opened from it, and the calls LogTable.h declares, open() making the panel. Its editing is in
-// LogTableEditing.mm; what the two share, in LogTableInternal.h.
+// The Log Table panel: see LogTable.h. Its parts: the table filled from the active log (its columns, the headings' menu, its
+// summary and status line), Organize Log opened from it, and the calls LogTable.h declares, open() making the panel. Its editing is
+// in LogTableEditing.mm; what the two share, in LogTableInternal.h.
 #import "Panels/LogTable/LogTable.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
 #import "Services/LotwUsers.h"
 #import "Panels/LogTable/LogTableInternal.h"
+#import "UI/Pills.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
@@ -64,12 +65,16 @@ static bool isTimeField(const std::string &f) {
 
 bool tableVisible() { return table.host.shown; }
 
+// Its summary: how many records, or how many of them the search shows; in the one window's status bar ("Log: 257 QSOs"), else
+// its status line.
 static void tableUpdateCount() {
     if (!table.w) return;
-    size_t shown = [table.w.table shownRows].size();
-    table.count.stringValue = shown == table.recs.size()
-                                  ? ADIFString(plural(table.recs.size(), "record"))
-                                  : [NSString stringWithFormat:T(@"%zu of %@"), shown, ADIFString(plural(table.recs.size(), "record"))];
+    const size_t shown = [table.w.table shownRows].size(), all = table.recs.size();
+    NSString *full = shown == all ? ADIFString(plural(all, "record"))
+                                  : [NSString stringWithFormat:T(@"%zu of %@"), shown, ADIFString(plural(all, "record"))];
+    NSString *brief = shown == all ? TP(@"Log: {n} QSO", @"Log: {n} QSOs", (long long)all)
+                                   : TF(@"Log: {shown} of {all} shown", @{@"shown" : @(shown), @"all" : @(all)});
+    [table.w setSummary:brief full:full severity:-1];
 }
 
 void tableRefresh() {
@@ -165,15 +170,22 @@ void tableRefresh() {
             [table.w setStatus:@"The log has structural errors, so some records may be shown wrongly. Fix Field Lengths may help."
                       severity:1];
         else
-            [table.w setStatus:@"Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and "
-                               @"Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete "
-                               @"clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the "
-                               @"record. Click a heading to sort; right-click the headings to choose, add or remove columns."
-                      severity:-1];
+            [table.w setStatus:@"" severity:-1];  // the summary; the help is in the ⓘ
         tableUpdateCount();
         table.shown = adifhost::version(h);
     } catch (...) {
     }
+}
+
+// A menu's last item Show Buttons or Hide Buttons, as the buttons are as it opens (after a separator).
+static void showButtonsItem(NSMenu *menu) {
+    if (!menu) return;
+    NSInteger at = -1;
+    for (NSInteger i = 0; i < menu.numberOfItems; ++i)
+        if ([[menu itemAtIndex:i].identifier isEqualToString:@"pane.buttons"]) at = i;
+    if (at >= 0) [menu removeItemAtIndex:at];
+    else [menu addItem:NSMenuItem.separatorItem];
+    [menu addItem:[table.w buttonsMenuItem]];
 }
 
 // From the Log Table: its sort and its columns as shown (hidden ones after).
@@ -224,9 +236,13 @@ void open() {
         table.search.placeholderString = T(@"Filter: call, park, mode…");
         table.search.sendsSearchStringImmediately = YES;
         [table.search.widthAnchor constraintEqualToConstant:260].active = YES;
-        table.count = ADIFLabel(@"");
-        table.count.textColor = theme::faint();
-        [w addOptionRow:@[ table.search, table.count ]];
+        w.helpButton.identifier = @"table.help";
+        ((ADIFInfoButton *)w.helpButton).about = T(@"the Log Table");
+        [w setHelp:T(@"Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and "
+                     @"Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete "
+                     @"clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the "
+                     @"record. Click a heading to sort; right-click the headings to choose, add or remove columns.")];
+        [w addOptionRow:@[ table.search, w.helpButton ]];
         ADIFOnAction(table.search, ^{
             [table.w.table setFilter:table.search.stringValue];
             tableUpdateCount();
@@ -251,8 +267,12 @@ void open() {
             table.menuField = tableField(column);
             table.removeItem.title = tableRemoveTitle(table.menuField);
             table.removeItem.enabled = !table.menuField.empty();
+            showButtonsItem(table.menu);
         };
-        w.table.onRowMenuOpen = ^(NSInteger column) { tableRowMenuOpens(column); };
+        w.table.onRowMenuOpen = ^(NSInteger column) {
+            tableRowMenuOpens(column);
+            showButtonsItem(table.w.table.view.documentView.menu);
+        };
         w.table.onRowMenuClose = ^{ table.rowMenu.closed = true; };
         table.addName = ADIFComboBox(@[], 200);
         table.addName.placeholderString = T(@"e.g. RST_SENT");
@@ -314,6 +334,9 @@ void open() {
             ADIFToolPane *pane = table.w;
             saveCsv(shown, table.columns, pane.view.window, ^(NSString *text, int severity) { [pane setStatus:text severity:severity]; });
         }];
+        // Its buttons hidden or shown as you left them: their commands stay in the ADIF Lint menu and the rows' menu.
+        w.buttonsShown = !settings::tableButtonsHidden.get();
+        w.onButtonsShown = ^(BOOL on) { settings::tableButtonsHidden.set(!on); };
     }
     table.columns.clear();
     tableRefresh();
@@ -331,6 +354,10 @@ void toggle() {
 
 void documentChanged() {
     if (tableVisible() && !adifhost::current(scintilla(), table.shown)) tableRefresh();
+}
+
+void addCommands(NSMenu *menu, bool inFrame) {
+    if (table.w && inFrame) [menu addItem:[table.w buttonsMenuItem]];
 }
 
 }  // namespace logtable

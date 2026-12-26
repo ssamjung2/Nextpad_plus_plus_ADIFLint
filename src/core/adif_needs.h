@@ -43,6 +43,7 @@ struct WorkedIndex {
     std::set<std::string> parks;        ///< POTA parks hunted, as POTA's list writes them.
     std::set<std::string> grids;        ///< 4-character squares, upper case.
     std::set<std::string> iota;         ///< IOTA groups worked ("EU-005").
+    std::set<int> cqZones, ituZones;    ///< The zones worked, as the Map's zone layers count them (MapQso::areas).
 };
 /// The index of what these QSOs worked; the country data places the calls whose records give no DXCC.
 WorkedIndex workedIndex(const std::vector<MapQso> &qsos, const CountryTable *countries);

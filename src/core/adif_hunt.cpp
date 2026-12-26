@@ -1,18 +1,21 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The hunt: see adif_hunt.h. Its parts: the stored ticks and Needed, a spot's mark, the ticks it answers and whether the hunt
-// keeps it, the order, and the sources' spots made one list.
+// The hunt: see adif_hunt.h. Its parts: the stored ticks and Needed, a spot's zones, its mark, the ticks it answers and whether
+// the hunt keeps it, the order, and the sources' spots made one list.
 #include "adif_hunt.h"
 
 #include "adif_chase.h"
 #include "adif_enrich.h"
+#include "adif_geo.h"
 #include "adif_i18n.h"
 #include "adif_palette.h"
 #include "adif_parks.h"
+#include "adif_worked.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <map>
 
 namespace adif::hunt {
@@ -32,6 +35,8 @@ constexpr Word kWords[] = {{kDx, "DX", N_("DX")},
                            {kPota, "POTA", N_("POTA")},
                            {kWwff, "WWFF", N_("WWFF")},
                            {kGrids, "GRIDS", N_("Grids")},
+                           {kCqZones, "CQZONES", N_("CQ zones")},
+                           {kItuZones, "ITUZONES", N_("ITU zones")},
                            {kParkToPark, "P2P", N_("Park-to-Park")},
                            {kWatch, "WATCH", N_("Watch List")}};
 
@@ -63,6 +68,61 @@ bool newReference(const Spot &s, const Context &c) {
 bool newGrid(const Spot &s, const Context &c) {
     if (s.grid.size() < 4 || !std::isalpha((unsigned char)s.grid[0]) || !std::isdigit((unsigned char)s.grid[2])) return false;
     return !c.worked || !c.worked->grids.count(upper(s.grid.substr(0, 4)));
+}
+
+// A zone outline's number ("25"); 0 for any other name.
+int zoneNumber(const std::string &name) {
+    if (name.empty() || name.size() > 2 || !std::all_of(name.begin(), name.end(), [](char ch) { return ch >= '0' && ch <= '9'; }))
+        return 0;
+    return std::stoi(name);
+}
+
+// The new zones a spot brings, of those hunted (kCqZones, kItuZones bits): a zone known for sure and not among those worked.
+unsigned newZones(const Spot &s, const Context &c, unsigned hunted, Zones *out = nullptr) {
+    if (!(hunted & (kCqZones | kItuZones))) return 0;
+    Zones z = zonesOf(s, c.countries);
+    if (out) *out = z;
+    unsigned ticks = 0;
+    if ((hunted & kCqZones) && z.cq && z.cqSure && (!c.worked || !c.worked->cqZones.count(z.cq))) ticks |= kCqZones;
+    if ((hunted & kItuZones) && z.itu && z.ituSure && (!c.worked || !c.worked->ituZones.count(z.itu))) ticks |= kItuZones;
+    return ticks;
+}
+
+// The mark, the zones as `hunted` says (Context::hunted, or the ticks in force as keeps() asks).
+Mark markOf(const Spot &s, const SpotStatus &st, const Context &c, unsigned hunted) {
+    Mark m;
+    auto is = [&](Mark::Kind k, int rank) {
+        m.kind = k, m.rank = rank;
+        return m;
+    };
+    if (c.workedToday.count(chase::todayKey(s.activator, s.band, s.mode))) return is(Mark::Today, 4);
+    if (st.need == SpotNeed::NewDxcc) return is(Mark::NewDxcc, 0);
+    Zones z;
+    if (unsigned zones = newZones(s, c, hunted, &z)) {
+        m.zone = (zones & kCqZones) ? z.cq : z.itu;
+        return is((zones & kCqZones) ? Mark::NewCqZone : Mark::NewItuZone, 0);
+    }
+    if (newReference(s, c)) return is(Mark::NewPark, 0);
+    if (newGrid(s, c)) return is(Mark::NewGrid, 0);
+    if (st.need == SpotNeed::NewBand) return is(Mark::NewBand, 1);
+    if (st.need == SpotNeed::NewMode) return is(Mark::NewMode, 2);
+    if (st.need == SpotNeed::Confirmed) return is(Mark::Confirmed, 3);
+    if (st.need == SpotNeed::Worked) return is(Mark::Worked, 3);
+    return m;
+}
+
+// The ticks a spot answers, the zones as `hunted` says.
+unsigned ticksWith(const Spot &s, const SpotStatus &st, const Context &c, bool watched, unsigned hunted) {
+    if (s.heardMe || s.hearer) return 0;
+    unsigned out = 0;
+    if (s.program.empty() && (c.home == 0 || st.dxcc == 0 || st.dxcc != c.home)) out |= kDx;
+    if (s.program == "POTA") out |= kPota;
+    if (s.program == "WWFF") out |= kWwff;
+    if (newGrid(s, c)) out |= kGrids;
+    out |= newZones(s, c, hunted);
+    if (c.activating && parkSpot(s)) out |= kParkToPark;
+    if (watched) out |= kWatch;
+    return out;
 }
 
 }  // namespace
@@ -103,26 +163,37 @@ const char *tickName(unsigned tick) {
     return "";
 }
 
-Mark mark(const Spot &s, const SpotStatus &st, const Context &c) {
-    Mark m;
-    auto is = [&](Mark::Kind k, int rank) {
-        m.kind = k, m.rank = rank;
-        return m;
-    };
-    if (c.workedToday.count(chase::todayKey(s.activator, s.band, s.mode))) return is(Mark::Today, 4);
-    if (st.need == SpotNeed::NewDxcc) return is(Mark::NewDxcc, 0);
-    if (newReference(s, c)) return is(Mark::NewPark, 0);
-    if (newGrid(s, c)) return is(Mark::NewGrid, 0);
-    if (st.need == SpotNeed::NewBand) return is(Mark::NewBand, 1);
-    if (st.need == SpotNeed::NewMode) return is(Mark::NewMode, 2);
-    if (st.need == SpotNeed::Confirmed) return is(Mark::Confirmed, 3);
-    if (st.need == SpotNeed::Worked) return is(Mark::Worked, 3);
-    return m;
+Zones zonesOf(const Spot &s, const CountryTable *countries) {
+    Zones z;
+    double lat = 0, lon = 0;
+    std::string grid = upper(s.grid);
+    bool placed = s.placeGiven && s.placeExact && std::fabs(s.lat) <= 90 && std::fabs(s.lon) <= 180 && !isPlaceholderPlace(s.lat, s.lon);
+    if (placed) lat = s.lat, lon = s.lon;
+    else placed = grid.size() >= 4 && !isPlaceholderGrid(grid) && gridToLatLon(grid, &lat, &lon);
+    if (placed) {
+        auto at = [&](Overlay o) {
+            const AreaIndex &zones = areaIndex(o);
+            size_t i = zones.at(lon, lat);
+            return i == AreaIndex::npos ? 0 : zoneNumber(zones.area(i).name);
+        };
+        if ((z.cq = at(Overlay::CqZones))) z.cqSure = true;
+        if ((z.itu = at(Overlay::ItuZones))) z.ituSure = true;
+    }
+    CountryInfo e;
+    if ((!z.cq || !z.itu) && countries && countries->lookup(s.activator, &e)) {
+        if (!z.cq && e.cq > 0 && e.cq <= 40) z.cq = e.cq, z.cqSure = !e.cqGuess;
+        if (!z.itu && e.itu > 0 && e.itu <= 90) z.itu = e.itu, z.ituSure = !e.ituGuess;
+    }
+    return z;
 }
+
+Mark mark(const Spot &s, const SpotStatus &st, const Context &c) { return markOf(s, st, c, c.hunted); }
 
 std::string markText(const Mark &m, const Spot &s) {
     switch (m.kind) {
         case Mark::NewDxcc: return i18n::tr("NEW DXCC");
+        case Mark::NewCqZone: return i18n::trf("NEW CQ {zone}", {{"zone", std::to_string(m.zone)}});
+        case Mark::NewItuZone: return i18n::trf("NEW ITU {zone}", {{"zone", std::to_string(m.zone)}});
         case Mark::NewPark: return parkSpot(s) ? i18n::tr("NEW park") : i18n::tr("NEW reference");
         case Mark::NewGrid: return i18n::tr("NEW grid");
         case Mark::NewBand: return i18n::tr("new band");
@@ -134,25 +205,15 @@ std::string markText(const Mark &m, const Spot &s) {
     }
 }
 
-unsigned ticksOf(const Spot &s, const SpotStatus &st, const Context &c, bool watched) {
-    if (s.heardMe || s.hearer) return 0;
-    unsigned out = 0;
-    if (s.program.empty() && (c.home == 0 || st.dxcc == 0 || st.dxcc != c.home)) out |= kDx;
-    if (s.program == "POTA") out |= kPota;
-    if (s.program == "WWFF") out |= kWwff;
-    if (newGrid(s, c)) out |= kGrids;
-    if (c.activating && parkSpot(s)) out |= kParkToPark;
-    if (watched) out |= kWatch;
-    return out;
-}
+unsigned ticksOf(const Spot &s, const SpotStatus &st, const Context &c, bool watched) { return ticksWith(s, st, c, watched, c.hunted); }
 
 unsigned ticksInForce(const Hunt &h, const Context &c) { return c.activating ? h.ticks : h.ticks & ~unsigned(kParkToPark); }
 
 bool keeps(const Hunt &h, const Spot &s, const SpotStatus &st, const Context &c, bool watched) {
     unsigned ticks = ticksInForce(h, c);
     if (s.heardMe) return !ticks && h.needed != Needed::Only;
-    if (ticks && !(ticksOf(s, st, c, watched) & ticks)) return false;
-    return h.needed != Needed::Only || mark(s, st, c).needed();
+    if (ticks && !(ticksWith(s, st, c, watched, ticks) & ticks)) return false;
+    return h.needed != Needed::Only || markOf(s, st, c, ticks).needed();
 }
 
 std::vector<size_t> order(const Hunt &h, const Context &c, const std::vector<Spot> &spots, const std::vector<Mark> &marks) {

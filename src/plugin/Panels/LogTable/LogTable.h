@@ -5,7 +5,7 @@
 // rows added and deleted; fields added and removed), each change one undo step; its window made when it first opens.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window): its cells are typed in.
-// Settings:  tableHidden, tableLotw, tableSort (stored keys: never renamed).
+// Settings:  tableHidden, tableLotw, tableSort, tableButtonsHidden (stored keys: never renamed).
 // See:       docs/USER_GUIDE.md, "Log Table, Summary and Worked Before".
 #pragma once
 
@@ -38,5 +38,9 @@ void documentChanged();
 /// Table (through the shell): each found in the log as it is now (the table follows it a moment late), -1 for one that went or
 /// can't be told from another. False when the table doesn't show, shows another log, or has no row selected.
 bool selection(std::vector<int> *groups);
+#ifdef __OBJC__
+/// Its own commands for its frame's ⋯ menu (`inFrame`; the panel table's, Windowing/Panels.h): Show or Hide Buttons.
+void addCommands(NSMenu *menu, bool inFrame);
+#endif
 
 }  // namespace logtable

@@ -3611,8 +3611,6 @@
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at}({khz} kHz {mode})을(를) 새 QSO에 복사했습니다.",
   "DX": "DX",
   "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)": "내 DXCC 엔티티 밖의 국의 DX 클러스터 스팟 (설정, 내 국)",
-  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.": "두 번 클릭하거나, 선택한 뒤 새 QSO에서 사용을 누르세요. 선택하면 지도에 보입니다. 초록: 필요한 것(새 DXCC 엔티티, 공원, 그리드, 밴드, 모드), 파랑: 오늘 그 밴드에서 교신함.",
-  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, then a new mode); or only those": "헌트가 남기는 모든 스팟, 필요한 것 먼저(새 DXCC 엔티티, 공원, 그리드, 다음 새 밴드, 다음 새 모드), 또는 그것만",
   "Fetching spots…": "스팟을 가져오는 중…",
   "Filter: call, park, country…": "필터: 호출부호, 공원, 나라…",
   "Grids": "그리드",
@@ -3663,6 +3661,40 @@
   "5,000 spots": "5,000개",
   "The most spots kept, the newest (none older than 24 hours either way), for Newer than to show. No limit keeps every spot the sources bring; a number spares memory on a busy day": "보관할 스팟의 최대 개수로, 가장 최근 것부터 남깁니다(어느 경우든 24시간보다 오래된 것은 남기지 않음). ‘다음보다 최근’은 그 안에서 보여 줍니다. 제한 없음은 소스가 보내는 모든 스팟을 보관하고, 개수를 고르면 바쁜 날 메모리를 아낍니다",
   "Sources:": "소스:",
-  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "어느 소스의 스팟을 보여 줄지: 체크한 소스, 아무것도 체크하지 않으면 모든 소스(설정의 ‘스팟 소스’에서 켭니다)"
+  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "어느 소스의 스팟을 보여 줄지: 체크한 소스, 아무것도 체크하지 않으면 모든 소스(설정의 ‘스팟 소스’에서 켭니다)",
+  "Any##submode": "모두",
+  "CQ Zone": "CQ 존",
+  "ITU Zone": "ITU 존",
+  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, zone, park, grid, band or mode); blue: worked today on its band.": "두 번 클릭하거나, 선택한 뒤 새 QSO에서 사용을 누르세요. 선택하면 지도에 보입니다. 초록: 필요한 것(새 DXCC 엔티티, 존, 공원, 그리드, 밴드, 모드), 파랑: 오늘 그 밴드에서 교신함.",
+  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new band, then a new mode); or only those": "헌트가 남기는 모든 스팟, 필요한 것 먼저(새 DXCC 엔티티, 존, 공원, 그리드, 다음 새 밴드, 다음 새 모드), 또는 그것만",
+  "Hide Buttons": "버튼 숨기기",
+  "Show Buttons": "버튼 보기",
+  "Hide Filters": "필터 숨기기",
+  "Show Filters": "필터 보기",
+  "Log: {n} QSO|Log: {n} QSOs": {
+   "other": "로그: QSO {n}건"
+  },
+  "Log: {shown} of {all} shown": "로그: {all}건 중 {shown}건 표시",
+  "NEW CQ {zone}": "NEW CQ {zone}",
+  "NEW ITU {zone}": "NEW ITU {zone}",
+  "One mode of the group: the modes its spots carry now, with how many (dimmed under All modes)": "그룹의 한 모드: 지금 스팟에 있는 모드와 개수(모든 모드에서는 흐리게)",
+  "Show or hide the filters (the search stays); while they are hidden, the number says how many are on": "필터를 보이거나 숨깁니다(검색은 남습니다). 숨긴 동안에는 켜진 필터 수를 표시합니다",
+  "Spots: fetching…": "스팟: 가져오는 중…",
+  "Spots: {n} · {time} UTC": "스팟: {n}개 · {time} UTC",
+  "Spots: {shown} of {all} · {time} UTC": "스팟: {all}개 중 {shown}개 · {time} UTC",
+  "Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "교신하지 않은 CQ 존의 국: 스팟의 그리드로, 없으면 그 DXCC 엔티티의 존(여러 존에 걸친 엔티티는 그리드가 있을 때만)",
+  "Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "교신하지 않은 ITU 존의 국: 스팟의 그리드로, 없으면 그 DXCC 엔티티의 존(여러 존에 걸친 엔티티는 그리드가 있을 때만)",
+  "Submode": "서브모드",
+  "Sync: listening to {n} source|Sync: listening to {n} sources": {
+   "other": "동기화: {n}곳 듣는 중"
+  },
+  "Sync: not listening": "동기화: 듣지 않음",
+  "Sync: stopped": "동기화: 중지됨",
+  "the Log Table": "로그 표",
+  "the Spots panel": "스팟 패널",
+  "{n} queued|{n} queued": {
+   "other": "대기 {n}건"
+  },
+  "{site} did not answer": "{site}이(가) 응답하지 않았습니다"
  }
 }

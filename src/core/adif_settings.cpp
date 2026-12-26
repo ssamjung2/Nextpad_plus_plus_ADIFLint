@@ -456,9 +456,10 @@ const std::vector<const Spec *> &all() {
         // Static Map
         &contactMapSpotInfo.spec,
         // Log Table
-        &tableHidden.spec, &tableLotw.spec, &tableSort.spec,
+        &tableHidden.spec, &tableLotw.spec, &tableSort.spec, &tableButtonsHidden.spec,
         // Spots
-        &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec,
+        &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec, &spotsFiltersHidden.spec,
+        &spotsButtonsHidden.spec, &spotsColumns.spec,
         // Clocks
         &clockZones.spec, &clockLooks.spec,
         // Operating view
@@ -494,7 +495,8 @@ const std::vector<const Spec *> &all() {
         &mapLegend.spec, &mapLegendLayout.spec,
         &mapTextSize.spec, &mapFlags.spec, &mapSpotlight.spec, &mapRings.spec, &mapStyleGroupsOpen.spec,
         // Sync Activity and capture (Applications, Sync)
-        &monitorAutoStart.spec, &monitorRemote.spec, &monitorTarget.spec, &monitorFileOffsets.spec, &monitorWsjtx.spec, &monitorWsjtxPort.spec,
+        &monitorAutoStart.spec, &monitorRemote.spec, &monitorTarget.spec, &activityButtonsHidden.spec, &monitorFileOffsets.spec,
+        &monitorWsjtx.spec, &monitorWsjtxPort.spec,
         &monitorAdif.spec, &monitorAdifPort.spec, &monitorN1mm.spec, &monitorN1mmPort.spec, &monitorTcp.spec, &monitorTcpPort.spec,
         &monitorMaclogger.spec, &monitorMacloggerPort.spec, &monitorFiles.spec, &monitorMulticast.spec, &applications.spec, &application.spec,
         &applicationsMoved.spec, &syncPipelines.spec, &syncPipeline.spec,

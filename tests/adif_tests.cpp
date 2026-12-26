@@ -5381,6 +5381,63 @@ static void testHunt() {
                   bands[2] == std::make_pair(std::string("20m"), size_t(2)),
               "the band strip: each band's spots, in band order");
     }
+    {  // The zones (bv-16): a spot's from its grid, else its entity's, a guess where the entity spans several; their ticks and marks.
+        CHECK(readTicks("cqzones,ItuZones") == (kCqZones | kItuZones) &&
+                  ticksText(kItuZones | kCqZones | kGrids) == "GRIDS,CQZONES,ITUZONES" && std::string(tickName(kCqZones)) == "CQ zones" &&
+                  std::string(tickName(kItuZones)) == "ITU zones",
+              "the zone ticks as stored and named");
+        CountryTable zt;
+        zt.load("DL,Fed. Rep. of Germany,230,EU,14,28,51.00,-10.00,-1.0,DA DB DC DD DE DF DG DH DI DJ DK DL DM DN DO DP DQ DR;\n"
+                "K,United States,291,NA,5,8,37.60,91.87,5.0,AA K N W W6(3)[6] =K6EXACT(3)[6];\n");
+        CountryInfo us, w6, exact, dl;
+        CHECK(zt.lookup("K1ABC", &us) && us.cqGuess && us.ituGuess && zt.lookup("W6XYZ", &w6) && w6.cq == 3 && w6.cqGuess &&
+                  zt.lookup("K6EXACT", &exact) && exact.cq == 3 && !exact.cqGuess && !exact.ituGuess && zt.lookup("DL1ABC", &dl) &&
+                  !dl.cqGuess && !dl.ituGuess,
+              "the country data's zone a guess for an entity that spans several (a prefix's too), not an exact call's or a one-zone "
+              "entity's");
+        auto at = [](const char *call, const char *grid = "") {
+            Spot s;
+            s.activator = call, s.band = "20m", s.mode = "CW", s.grid = grid, s.epoch = 1;
+            return s;
+        };
+        Spot dlNone = at("DL2XX"), usNone = at("K1ABC"), usGrid = at("K1ABC", "FN42"), colorado = at("K0ABC", "DM79"), w6None = at("W6XYZ"),
+             exactNone = at("K6EXACT");
+        Zones zd = zonesOf(dlNone, &zt), zu = zonesOf(usNone, &zt), zg = zonesOf(usGrid, &zt), zc = zonesOf(colorado, &zt);
+        CHECK(zd.cq == 14 && zd.cqSure && zd.itu == 28 && zd.ituSure && zu.cq == 5 && !zu.cqSure && !zu.ituSure && zg.cq == 5 &&
+                  zg.cqSure && zg.itu == 8 && zg.ituSure && zc.cq == 4 && zc.itu == 7 && zc.cqSure && zc.ituSure,
+              "zones: Germany's one zone without a grid; the US's a guess without one; FN42 in CQ 5, ITU 8; DM79 in CQ 4, ITU 7 "
+              "(%d %d, %d %d)", zc.cq, zc.itu, zg.cq, zg.itu);
+        std::vector<MapQso> zlog = {qso("DL1ABC", "20m", "CW", "JO62"), qso("K1AAA", "20m", "CW", "FN42")};
+        for (MapQso &q : zlog) q.areas = resolveAreas(placeFacts(q, &zt));
+        WorkedIndex zw = workedIndex(zlog, &zt);
+        CHECK(zw.cqZones == std::set<int>({5, 14}) && zw.ituZones == std::set<int>({8, 28}), "the zones worked, as the Map counts them");
+        Context zc0;
+        zc0.worked = &zw, zc0.countries = &zt, zc0.home = 291;
+        auto zmark = [&](const Spot &s) { return mark(s, spotStatus(zw, s, &zt), zc0); };
+        auto zticks = [&](const Spot &s) { return ticksOf(s, spotStatus(zw, s, &zt), zc0, false); };
+        CHECK(zmark(colorado).kind == Mark::NewGrid && !(zticks(colorado) & kCqZones),
+              "a new zone not marked, nor answering its tick, while no zone is hunted (Context::hunted)");
+        zc0.hunted = kCqZones;
+        Mark cm = zmark(colorado);
+        CHECK(cm.kind == Mark::NewCqZone && cm.zone == 4 && cm.rank == 0 && markText(cm, colorado) == "NEW CQ 4" &&
+                  (zticks(colorado) & kCqZones) && zmark(w6None).kind == Mark::Worked && !(zticks(w6None) & kCqZones) &&
+                  zmark(exactNone).kind == Mark::NewCqZone && zmark(exactNone).zone == 3 && zmark(usGrid).kind == Mark::Worked,
+              "CQ zones hunted: DM79's zone 4 new (rank 0); W6's guess not counted; an exact call's own zone counted; FN42's zone worked");
+        zc0.hunted = kItuZones;
+        Mark im = zmark(colorado);
+        CHECK(im.kind == Mark::NewItuZone && im.zone == 7 && markText(im, colorado) == "NEW ITU 7", "ITU zones hunted: zone 7 new");
+        zc0.hunted = 0;
+        Hunt zh;
+        zh.ticks = kCqZones;
+        auto zkept = [&](const Hunt &hunt) {
+            std::string out;
+            for (const Spot &s : {dlNone, usNone, usGrid, colorado, w6None, exactNone})
+                if (keeps(hunt, s, spotStatus(zw, s, &zt), zc0, false)) out += s.activator + " ";
+            return out;
+        };
+        CHECK(zkept(zh) == "K0ABC K6EXACT ", "the CQ zones tick keeps the stations in a zone not worked, as the hunt says (%s)",
+              zkept(zh).c_str());
+    }
 }
 
 static void testSpotsCore() {
@@ -8038,10 +8095,14 @@ static void testSettingsPinned() {
         {"tableHidden", "", "", "separator \",\""},
         {"tableLotw", "", "off", ""},
         {"tableSort", "", "", ""},
+        {"tableButtonsHidden", "", "off", ""},
         {"spotsProgram", "", "", "the program the Spots panel listed"},
         {"spotsSpotholeProgram", "", "", "Spothole's program the Spots panel showed"},
         {"huntTicks", "", "", "separator \",\""},
         {"huntNeeded", "", "all", "all|first|only"},
+        {"spotsFiltersHidden", "", "off", ""},
+        {"spotsButtonsHidden", "", "off", ""},
+        {"spotsColumns", "", "", "separator \",\""},
         {"clockZones", "", "UTC,local", "separator \",\""},
         {"clockLooks", "", "", ""},
         {"consoleLayout", "", "", ""},
@@ -8195,6 +8256,7 @@ static void testSettingsPinned() {
         {"monitorAutoStart", "", "off", ""},
         {"monitorRemote", "", "off", ""},
         {"monitorTarget", "", "", ""},
+        {"activityButtonsHidden", "", "off", ""},
         {"monitorFileOffsets", "", "", "separator \"|\""},
         {"monitorWsjtx", "", "on", ""},
         {"monitorWsjtxPort", "", "0", ""},

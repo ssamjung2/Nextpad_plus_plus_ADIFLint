@@ -3716,8 +3716,6 @@
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "Se copió {call}{at} ({khz} kHz {mode}) a Nuevo QSO.",
   "DX": "DX",
   "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)": "Spots del DX cluster de estaciones fuera de tu entidad DXCC (Ajustes, Tu estación)",
-  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.": "Haz doble clic en uno, o selecciónalo y pulsa Usar en Nuevo QSO; al elegirlo se muestra en el mapa. Verde: algo que necesitas (una entidad DXCC, parque, cuadrícula, banda o modo nuevos); azul: trabajado hoy en su banda.",
-  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, then a new mode); or only those": "Todos los spots que guarda la caza; primero los que necesitas (una entidad DXCC, parque o cuadrícula nuevos, luego una banda nueva, luego un modo nuevo); o solo esos",
   "Fetching spots…": "Obteniendo spots…",
   "Filter: call, park, country…": "Filtro: indicativo, parque, país…",
   "Grids": "Cuadrículas",
@@ -3769,6 +3767,43 @@
   "5,000 spots": "5000 spots",
   "The most spots kept, the newest (none older than 24 hours either way), for Newer than to show. No limit keeps every spot the sources bring; a number spares memory on a busy day": "Cuántos spots se guardan como máximo, los más recientes (ninguno de más de 24 horas), para que «Más recientes que» los muestre. Sin límite guarda cada spot que traen las fuentes; un número ahorra memoria en un día de mucha actividad",
   "Sources:": "Fuentes:",
-  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "Qué fuentes muestran sus spots: las marcadas, o todas cuando no hay ninguna marcada (Ajustes, Fuentes de spots, las activa)"
+  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "Qué fuentes muestran sus spots: las marcadas, o todas cuando no hay ninguna marcada (Ajustes, Fuentes de spots, las activa)",
+  "Any##submode": "Todos",
+  "CQ Zone": "Zona CQ",
+  "ITU Zone": "Zona ITU",
+  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, zone, park, grid, band or mode); blue: worked today on its band.": "Haz doble clic en uno, o selecciónalo y pulsa Usar en Nuevo QSO; al elegirlo se muestra en el mapa. Verde: algo que necesitas (una entidad DXCC, zona, parque, cuadrícula, banda o modo nuevos); azul: trabajado hoy en su banda.",
+  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new band, then a new mode); or only those": "Todos los spots que guarda la caza; primero los que necesitas (una entidad DXCC, zona, parque o cuadrícula nuevos, luego una banda nueva, luego un modo nuevo); o solo esos",
+  "Hide Buttons": "Ocultar los botones",
+  "Show Buttons": "Mostrar los botones",
+  "Hide Filters": "Ocultar los filtros",
+  "Show Filters": "Mostrar los filtros",
+  "Log: {n} QSO|Log: {n} QSOs": {
+   "one": "Log: {n} QSO",
+   "other": "Log: {n} QSO"
+  },
+  "Log: {shown} of {all} shown": "Log: {shown} de {all} mostrados",
+  "NEW CQ {zone}": "NEW CQ {zone}",
+  "NEW ITU {zone}": "NEW ITU {zone}",
+  "One mode of the group: the modes its spots carry now, with how many (dimmed under All modes)": "Un modo del grupo: los modos que traen ahora sus spots, con cuántos (atenuado con Todos los modos)",
+  "Show or hide the filters (the search stays); while they are hidden, the number says how many are on": "Mostrar u ocultar los filtros (la búsqueda se queda); mientras están ocultos, el número dice cuántos están activos",
+  "Spots: fetching…": "Spots: obteniendo…",
+  "Spots: {n} · {time} UTC": "Spots: {n} · {time} UTC",
+  "Spots: {shown} of {all} · {time} UTC": "Spots: {shown} de {all} · {time} UTC",
+  "Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "Estaciones en una zona CQ que no has trabajado: por la cuadrícula del spot, si no la zona de su entidad DXCC (una entidad que abarca varias zonas solo cuenta con cuadrícula)",
+  "Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "Estaciones en una zona ITU que no has trabajado: por la cuadrícula del spot, si no la zona de su entidad DXCC (una entidad que abarca varias zonas solo cuenta con cuadrícula)",
+  "Submode": "Submodo",
+  "Sync: listening to {n} source|Sync: listening to {n} sources": {
+   "one": "Sincronización: escuchando {n} fuente",
+   "other": "Sincronización: escuchando {n} fuentes"
+  },
+  "Sync: not listening": "Sincronización: sin escuchar",
+  "Sync: stopped": "Sincronización: detenida",
+  "the Log Table": "la tabla del log",
+  "the Spots panel": "el panel Spots",
+  "{n} queued|{n} queued": {
+   "one": "{n} en espera",
+   "other": "{n} en espera"
+  },
+  "{site} did not answer": "{site} no respondió"
  }
 }

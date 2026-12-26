@@ -54,6 +54,8 @@ std::string parseAlias(std::string_view tok, int *cq, int *itu, std::string *con
 
 bool CountryTable::load(std::string_view csv, std::string *error) {
     entities_.clear();
+    cqVaries_.clear();
+    ituVaries_.clear();
     exact_.clear();
     prefix_.clear();
     longest_ = 0;
@@ -83,6 +85,8 @@ bool CountryTable::load(std::string_view csv, std::string *error) {
         if (e.dxcc <= 0 || e.name.empty()) continue;
         size_t index = entities_.size();
         entities_.push_back(e);
+        cqVaries_.push_back(0);
+        ituVaries_.push_back(0);
         std::string_view aliases = line.substr(at);
         size_t semi = aliases.find(';');
         if (semi != std::string_view::npos) aliases = aliases.substr(0, semi);
@@ -98,6 +102,8 @@ bool CountryTable::load(std::string_view csv, std::string *error) {
                 Alias a;
                 a.entity = index;
                 std::string pre = upper(parseAlias(tok, &a.cq, &a.itu, &a.continent, &a.hasLatLon, &a.lat, &a.lon));
+                if (a.cq > 0 && a.cq != e.cq) cqVaries_[index] = 1;
+                if (a.itu > 0 && a.itu != e.itu) ituVaries_[index] = 1;
                 if (!pre.empty()) {
                     auto &map = exactCall ? exact_ : prefix_;
                     map.emplace(pre, a);  // the file's first entry wins
@@ -111,10 +117,13 @@ bool CountryTable::load(std::string_view csv, std::string *error) {
     return !entities_.empty();
 }
 
-bool CountryTable::resolve(const Alias &a, CountryInfo *out) const {
+bool CountryTable::resolve(const Alias &a, bool exact, CountryInfo *out) const {
     CountryInfo e = entities_[a.entity];
     if (a.cq > 0) e.cq = a.cq;
     if (a.itu > 0) e.itu = a.itu;
+    // An exact call's own zone is its own; else the entity's, or its prefix's, is a guess where the entity spans several.
+    e.cqGuess = cqVaries_[a.entity] && !(exact && a.cq > 0);
+    e.ituGuess = ituVaries_[a.entity] && !(exact && a.itu > 0);
     if (!a.continent.empty()) e.continent = upper(a.continent);
     if (a.hasLatLon) e.lat = a.lat, e.lon = a.lon;
     if (out) *out = e;
@@ -125,7 +134,7 @@ bool CountryTable::lookup(std::string_view callIn, CountryInfo *out) const {
     std::string call = upper(callIn);
     if (call.empty() || entities_.empty()) return false;
     auto ex = exact_.find(call);
-    if (ex != exact_.end()) return resolve(ex->second, out);
+    if (ex != exact_.end()) return resolve(ex->second, true, out);
     std::string base = call;
     if (call.find('/') != std::string::npos) {
         std::vector<std::string> parts;
@@ -150,7 +159,7 @@ bool CountryTable::lookup(std::string_view callIn, CountryInfo *out) const {
     }
     for (size_t n = std::min(base.size(), longest_); n > 0; --n) {
         auto it = prefix_.find(base.substr(0, n));
-        if (it != prefix_.end()) return resolve(it->second, out);
+        if (it != prefix_.end()) return resolve(it->second, false, out);
     }
     return false;
 }

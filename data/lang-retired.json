@@ -1121,6 +1121,22 @@
     "ko": "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band."
    }
   },
+  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.": {
+   "translations": {
+    "de": "Doppelklicken Sie auf einen Eintrag oder wählen Sie ihn und dann In Neues QSO übernehmen; ein gewählter erscheint auf der Karte. Grün: etwas, das Sie brauchen (ein neues DXCC-Gebiet, ein neuer Park, Locator, ein neues Band oder ein neuer Modus); blau: heute auf seinem Band gearbeitet.",
+    "es": "Haz doble clic en uno, o selecciónalo y pulsa Usar en Nuevo QSO; al elegirlo se muestra en el mapa. Verde: algo que necesitas (una entidad DXCC, parque, cuadrícula, banda o modo nuevos); azul: trabajado hoy en su banda.",
+    "fr": "Double-cliquez sur un spot, ou sélectionnez-le puis Utiliser dans Nouveau QSO ; le choisir l'affiche sur la carte. Vert : ce qu'il vous faut (une nouvelle entité DXCC, un nouveau parc, locator, une nouvelle bande ou un nouveau mode) ; bleu : contacté aujourd'hui sur sa bande.",
+    "ja": "ダブルクリックするか、選んで「新規 QSO で使う」を押します。選ぶとマップに表示されます。緑: 必要なもの (新しい DXCC エンティティ、公園、グリッド、バンド、モード)。青: 今日そのバンドで交信済み。",
+    "ko": "두 번 클릭하거나, 선택한 뒤 새 QSO에서 사용을 누르세요. 선택하면 지도에 보입니다. 초록: 필요한 것(새 DXCC 엔티티, 공원, 그리드, 밴드, 모드), 파랑: 오늘 그 밴드에서 교신함."
+   },
+   "after": {
+    "de": "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)",
+    "es": "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)",
+    "fr": "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)",
+    "ja": "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)",
+    "ko": "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)"
+   }
+  },
   "Download POTA's park list first: Settings, POTA Parks.": {
    "translations": {
     "de": "Laden Sie zuerst die POTA-Parkliste herunter: Einstellungen, POTA-Parks.",
@@ -1487,6 +1503,22 @@
     "fr": "Every country outlined, coasts and borders (Natural Earth, public domain)",
     "ja": "Every country outlined, coasts and borders (Natural Earth, public domain)",
     "ko": "Every country outlined, coasts and borders (Natural Earth, public domain)"
+   }
+  },
+  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, then a new mode); or only those": {
+   "translations": {
+    "de": "Jeder Spot, den die Jagd behält; die benötigten zuerst (ein neues DXCC-Gebiet, ein neuer Park oder Locator, dann ein neues Band, dann ein neuer Modus); oder nur diese",
+    "es": "Todos los spots que guarda la caza; primero los que necesitas (una entidad DXCC, parque o cuadrícula nuevos, luego una banda nueva, luego un modo nuevo); o solo esos",
+    "fr": "Chaque spot que garde la chasse ; ceux qu'il vous faut d'abord (une nouvelle entité DXCC, un nouveau parc ou locator, puis une nouvelle bande, puis un nouveau mode) ; ou seulement ceux-là",
+    "ja": "ハントが残すすべてのスポット。必要なものを先に (新しい DXCC エンティティ、公園、グリッド、次に新バンド、次に新モード)。またはそれだけ",
+    "ko": "헌트가 남기는 모든 스팟, 필요한 것 먼저(새 DXCC 엔티티, 공원, 그리드, 다음 새 밴드, 다음 새 모드), 또는 그것만"
+   },
+   "after": {
+    "de": "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.",
+    "es": "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.",
+    "fr": "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.",
+    "ja": "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.",
+    "ko": "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band."
    }
   },
   "Every station spotted now, as the spots' own filters allow": {

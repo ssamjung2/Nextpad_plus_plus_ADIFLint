@@ -3,7 +3,8 @@
 
 // The Log Table's checks: readable dates and times, edits written back, columns chosen, the sort remembered; a spreadsheet's copy,
 // paste and fill; an edit going into the record edited, or into none, and New File... and Open File... as sheets (editChecks); the
-// row actions and Remove FIELD just after a change, into the records chosen or into none.
+// row actions and Remove FIELD just after a change, into the records chosen or into none; the summary in the status line, the
+// info button, Hide Buttons.
 //
 // Shares:   editChecks (PanelHosts.mm runs it in a console frame in the containment mode, ADIFLINT_TEST_CONTAINMENT).
 // Needs:    the sort the log tools saved and the imports' features log; for the spreadsheet, the table as Sort and Organize leaves it
@@ -380,6 +381,34 @@ void features() {
             shown = false;
             for (NSTableColumn *c in t.tableColumns) shown |= [c.title isEqualToString:@"GRIDSQUARE"];
             CHECK(shown, "and shown again");
+        }
+        // The summary in the status line while nothing else is said (its own window; the status bar's in a console), the help
+        // behind the info button; Hide Buttons in the headings' menu, kept, the buttons' commands still in the rows' menu.
+        {
+            NSView *help = viewWithIdentifier(tw.contentView, @"table.help");
+            NSString *helpText = [help respondsToSelector:NSSelectorFromString(@"details")] ? [help valueForKey:@"details"] : @"";
+            const std::string line = status(tw);
+            CHECK(!viewWithIdentifier(tw.contentView, @"table.count") && helpText.length && line.find(" record") != std::string::npos,
+                  "the Log Table: no summary above it; its status line says %s; the info button: %s", line.c_str(), helpText.UTF8String);
+            NSButton *exportButton = findButton(tw.contentView, @"Export CSV…");
+            [menu.delegate menuNeedsUpdate:menu];  // as it opens
+            NSMenuItem *hide = nil;
+            for (NSMenuItem *mi in menu.itemArray)
+                if ([mi.identifier isEqualToString:@"pane.buttons"]) hide = mi;
+            CHECK(exportButton && !exportButton.isHiddenOrHasHiddenAncestor && [hide.title isEqualToString:@"Hide Buttons"],
+                  "the headings' menu offers Hide Buttons (%s)", hide.title.UTF8String);
+            if (hide) [menu performActionForItemAtIndex:[menu indexOfItem:hide]];
+            pump(0.2);
+            CHECK(exportButton.isHiddenOrHasHiddenAncestor && iniValue("tableButtonsHidden") == "1", "Hide Buttons: hidden and kept (%s)",
+                  iniValue("tableButtonsHidden").c_str());
+            [menu.delegate menuNeedsUpdate:menu];
+            hide = nil;
+            for (NSMenuItem *mi in menu.itemArray)
+                if ([mi.identifier isEqualToString:@"pane.buttons"]) hide = mi;
+            CHECK([hide.title isEqualToString:@"Show Buttons"], "then Show Buttons (%s)", hide.title.UTF8String);
+            if (hide) [menu performActionForItemAtIndex:[menu indexOfItem:hide]];
+            pump(0.2);
+            CHECK(!exportButton.isHiddenOrHasHiddenAncestor && iniValue("tableButtonsHidden") != "1", "Show Buttons: shown again");
         }
         // Export CSV…: the rows shown saved as a CSV file named after the log (the save dialog replaced by ADIFLINT_TEST_SAVE_DIR),
         // what came of it in the table's own status line.

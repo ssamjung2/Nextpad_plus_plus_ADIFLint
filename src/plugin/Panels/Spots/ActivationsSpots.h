@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Spots panel: the hunt (Services/Hunt.h). Every station on the air it keeps, from POTA's and WWFF's sites and the spot feeds
-// (Services/Spots.h), in one table, a row a station and band, marked by what it brings your log. Above it the hunt's ticks, Needed,
-// the mode and the band strip, which the Map's On the Air shares; a spot chosen here is chosen on the Map, and the other way round.
+// (Services/Spots.h), a row a station and band in the columns you choose, marked by what it brings your log; above it the search and,
+// behind its Filters button, the hunt's ticks, Needed, the mode, Submode and band strip, which the Map's On the Air shares. A spot
+// chosen here is chosen on the Map, and the other way round.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window): its filters are typed in.
-// Settings:  huntTicks and huntNeeded through Services/Hunt.h; spotsProgram and spotsSpotholeProgram no longer read (stored keys).
+// Settings:  huntTicks, huntNeeded, spotsFiltersHidden, spotsButtonsHidden, spotsColumns; spotsProgram, spotsSpotholeProgram unread.
 // Network:   as it opens, then every minute while it shows: api.pota.app and spots.wwff.co through Services/Lookup.h; and the spot
 //            feeds turned on in Settings → Spot Sources while it shows (spotfeeds::setPanelWanted).
 // See:       docs/USER_GUIDE.md, "Spots".
 #pragma once
+
+#import <Cocoa/Cocoa.h>
 
 #include <string>
 #include <utility>
@@ -36,5 +39,7 @@ void chooseStation(const std::string &call, const std::string &band);
 /// The active document changed: the spots are marked again while it shows (the shell calls it with the log tools, a quarter of a
 /// second after the last change).
 void documentChanged();
+/// Its own commands for its frame's ⋯ menu (`inFrame`; the panel table's, Windowing/Panels.h): Show or Hide Filters and Buttons.
+void addCommands(NSMenu *menu, bool inFrame);
 
 }  // namespace activationsspots

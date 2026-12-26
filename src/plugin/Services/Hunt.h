@@ -46,7 +46,7 @@ int modeGroup();
 void setModeGroup(int group);
 
 /// What the hunt reads about the log, for the active document: built again when it, the UTC day, the Worked Before folder's index or
-/// the activation changes, otherwise kept.
+/// the activation changes, otherwise kept; its ticks in force (Context::hunted) as the hunt is now.
 const adif::hunt::Context &context();
 /// The log's worked index the context points at.
 const adif::WorkedIndex &worked();

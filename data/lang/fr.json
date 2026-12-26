@@ -3716,8 +3716,6 @@
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at} ({khz} kHz {mode}) copié dans Nouveau QSO.",
   "DX": "DX",
   "DX cluster spots of stations outside your DXCC entity (Settings, Your Station)": "Spots du DX cluster des stations hors de votre entité DXCC (Réglages, Votre station)",
-  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, park, grid, band or mode); blue: worked today on its band.": "Double-cliquez sur un spot, ou sélectionnez-le puis Utiliser dans Nouveau QSO ; le choisir l'affiche sur la carte. Vert : ce qu'il vous faut (une nouvelle entité DXCC, un nouveau parc, locator, une nouvelle bande ou un nouveau mode) ; bleu : contacté aujourd'hui sur sa bande.",
-  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, then a new mode); or only those": "Chaque spot que garde la chasse ; ceux qu'il vous faut d'abord (une nouvelle entité DXCC, un nouveau parc ou locator, puis une nouvelle bande, puis un nouveau mode) ; ou seulement ceux-là",
   "Fetching spots…": "Récupération des spots…",
   "Filter: call, park, country…": "Filtre : indicatif, parc, pays…",
   "Grids": "Locators",
@@ -3769,6 +3767,43 @@
   "5,000 spots": "5 000 spots",
   "The most spots kept, the newest (none older than 24 hours either way), for Newer than to show. No limit keeps every spot the sources bring; a number spares memory on a busy day": "Le nombre maximal de spots conservés, les plus récents (aucun de plus de 24 heures), pour que « Plus récents que » les montre. Sans limite conserve chaque spot qu’apportent les sources ; un nombre économise la mémoire un jour chargé",
   "Sources:": "Sources :",
-  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "Les sources dont les spots s’affichent : celles cochées, ou toutes quand aucune ne l’est (Réglages, Sources de spots, les active)"
+  "Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them on)": "Les sources dont les spots s’affichent : celles cochées, ou toutes quand aucune ne l’est (Réglages, Sources de spots, les active)",
+  "Any##submode": "Tous",
+  "CQ Zone": "Zone CQ",
+  "ITU Zone": "Zone ITU",
+  "Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new DXCC entity, zone, park, grid, band or mode); blue: worked today on its band.": "Double-cliquez sur un spot, ou sélectionnez-le puis Utiliser dans Nouveau QSO ; le choisir l'affiche sur la carte. Vert : ce qu'il vous faut (une nouvelle entité DXCC, une nouvelle zone, un nouveau parc, locator, une nouvelle bande ou un nouveau mode) ; bleu : contacté aujourd'hui sur sa bande.",
+  "Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new band, then a new mode); or only those": "Chaque spot que garde la chasse ; ceux qu'il vous faut d'abord (une nouvelle entité DXCC, une nouvelle zone, un nouveau parc ou locator, puis une nouvelle bande, puis un nouveau mode) ; ou seulement ceux-là",
+  "Hide Buttons": "Masquer les boutons",
+  "Show Buttons": "Afficher les boutons",
+  "Hide Filters": "Masquer les filtres",
+  "Show Filters": "Afficher les filtres",
+  "Log: {n} QSO|Log: {n} QSOs": {
+   "one": "Journal : {n} QSO",
+   "other": "Journal : {n} QSO"
+  },
+  "Log: {shown} of {all} shown": "Journal : {shown} sur {all} affichés",
+  "NEW CQ {zone}": "NEW CQ {zone}",
+  "NEW ITU {zone}": "NEW ITU {zone}",
+  "One mode of the group: the modes its spots carry now, with how many (dimmed under All modes)": "Un mode du groupe : les modes de ses spots en ce moment, avec leur nombre (grisé sous Tous les modes)",
+  "Show or hide the filters (the search stays); while they are hidden, the number says how many are on": "Afficher ou masquer les filtres (la recherche reste) ; tant qu'ils sont masqués, le nombre indique combien sont actifs",
+  "Spots: fetching…": "Spots : récupération…",
+  "Spots: {n} · {time} UTC": "Spots : {n} · {time} UTC",
+  "Spots: {shown} of {all} · {time} UTC": "Spots : {shown} sur {all} · {time} UTC",
+  "Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "Stations dans une zone CQ jamais contactée : d'après le locator du spot, sinon la zone de son entité DXCC (une entité sur plusieurs zones ne compte qu'avec un locator)",
+  "Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone (an entity that spans several zones counts only with a grid)": "Stations dans une zone ITU jamais contactée : d'après le locator du spot, sinon la zone de son entité DXCC (une entité sur plusieurs zones ne compte qu'avec un locator)",
+  "Submode": "Sous-mode",
+  "Sync: listening to {n} source|Sync: listening to {n} sources": {
+   "one": "Synchronisation : à l'écoute de {n} source",
+   "other": "Synchronisation : à l'écoute de {n} sources"
+  },
+  "Sync: not listening": "Synchronisation : à l'arrêt",
+  "Sync: stopped": "Synchronisation : arrêtée",
+  "the Log Table": "le tableau du journal",
+  "the Spots panel": "le panneau Spots",
+  "{n} queued|{n} queued": {
+   "one": "{n} en attente",
+   "other": "{n} en attente"
+  },
+  "{site} did not answer": "{site} n'a pas répondu"
  }
 }

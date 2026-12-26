@@ -36,7 +36,6 @@ struct Table {
     ADIFToolPane *w = nil;                        ///< the panel's content: its search row, table, buttons and status line
     ADIFPanelHost *host = nil;                    ///< w in a panel host, shown through it (in its window or a console frame)
     NSSearchField *search = nil;                  ///< the filter
-    NSTextField *count = nil;                     ///< the records, or those shown of them while filtered
     intptr_t buffer = 0;                          ///< the Nextpad++ buffer of the log shown
     adifhost::Version shown;                      ///< the log as the table last showed it: a change it wrote and showed isn't shown again
     std::vector<adif::Record> recs;               ///< per model row

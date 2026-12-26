@@ -562,6 +562,8 @@ inline constexpr Text tableHidden{"tableHidden", kList, "", ",", kView, Owner::l
 inline constexpr Flag tableLotw{"tableLotw", kOff, kView, Owner::logTable, page::none, panel::logTable};
 /// The sort: "FIELD:a" or "FIELD:d"; empty the log's order.
 inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTable, page::none, panel::logTable};
+/// Its buttons hidden (Hide Buttons, in its frame's ⋯ menu and its right-click menus).
+inline constexpr Flag tableButtonsHidden{"tableButtonsHidden", kOff, kView, Owner::logTable, page::none, panel::logTable};
 
 // MARK: - Spots
 
@@ -576,6 +578,13 @@ inline constexpr Text huntTicks{"huntTicks", kList, "", ",", kSetting, Owner::ac
 /// The hunt's Needed: all, first (the needed first) or only (only the needed).
 inline constexpr Text huntNeeded{"huntNeeded", kChoice, "all", "all|first|only", kSetting, Owner::activationsSpots, page::none,
                                  panel::activationsSpots};
+/// The Spots panel's filters hidden (its Filters button): the hunt's ticks, Needed, the mode and Submode, the band strip.
+inline constexpr Flag spotsFiltersHidden{"spotsFiltersHidden", kOff, kView, Owner::activationsSpots, page::none, panel::activationsSpots};
+/// The Spots panel's buttons hidden (Hide Buttons).
+inline constexpr Flag spotsButtonsHidden{"spotsButtonsHidden", kOff, kView, Owner::activationsSpots, page::none, panel::activationsSpots};
+/// The Spots panel's columns shown, in order, by id (age, call, khz, mode, submode, what, needed, dist, brg, country, grid, cq, itu,
+/// spotter, source, comments); empty, its first ten as they came (Reset Columns).
+inline constexpr Text spotsColumns{"spotsColumns", kList, "", ",", kView, Owner::activationsSpots, page::none, panel::activationsSpots};
 
 // MARK: - Clocks
 
@@ -967,6 +976,8 @@ inline constexpr Flag monitorAutoStart{"monitorAutoStart", kOff, kSetting, Owner
 inline constexpr Flag monitorRemote{"monitorRemote", kOff, kSetting, Owner::syncActivity, page::applications, panel::none};
 /// The log captured QSOs go to (its path).
 inline constexpr Text monitorTarget{"monitorTarget", kText, "", "", kSetting, Owner::syncActivity, page::none, panel::syncActivity};
+/// Sync Activity's buttons hidden (Hide Buttons).
+inline constexpr Flag activityButtonsHidden{"activityButtonsHidden", kOff, kView, Owner::syncActivity, page::none, panel::syncActivity};
 /// How far each watched file was read: its inode and offset, "inode:offset", "|" between.
 inline constexpr Text monitorFileOffsets{"monitorFileOffsets", kList, "", "|", kInternal, Owner::syncActivity, page::none, panel::none};
 // What Sync Activity listened to in 1.10 and earlier, before Settings → Applications (when it was Monitor): read once by

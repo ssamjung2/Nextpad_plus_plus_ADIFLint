@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Spots panel: see ActivationsSpots.h. Its parts: the state of the panel, POTA's and WWFF's spots read, the hunt's controls
-// kept in step, the band strip, the table and its status line, fetching, a spot used or chosen, and the calls ActivationsSpots.h
-// declares, open() making the panel.
+// kept in step, the band strip and the Submode, the columns, the table and its summary, fetching, a spot used or chosen, the menus,
+// and the calls ActivationsSpots.h declares, open() making the panel.
 #import "Panels/Spots/ActivationsSpots.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -15,7 +15,9 @@
 #import "Services/Lookup.h"
 #import "Services/Spots.h"
 #import "UI/Controls.h"
+#import "UI/Pills.h"
 #import "UI/RecordsTable.h"
+#import "Windowing/Console.h"
 #import "UI/ToolPane.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
@@ -31,6 +33,8 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <iterator>
+#include <map>
 
 using namespace adifhost;
 
@@ -55,12 +59,18 @@ struct Spots {
     ADIFToolPane *w = nil;      // the panel's content: the hunt's controls, the table, buttons and status line
     ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in its own window or a console frame), which has the window
     NSSearchField *search = nil;
-    NSPopUpButton *mode = nil;
+    NSPopUpButton *mode = nil, *submode = nil;
     NSSegmentedControl *needed = nil, *bands = nil;
+    std::string submodeChosen;          // the Submode chosen, upper case ("" Any), in the mode group it was chosen in
+    int submodeGroup = -1;
+    std::vector<std::string> submodes;  // the Submode pop-up's modes, in its order ("" the first: Any)
+    std::vector<std::string> columns;   // the columns as given to the table (its model's order), by id
+    NSMenu *headerMenu = nil, *rowMenu = nil;
     std::vector<std::pair<unsigned, NSButton *>> ticks;  // each hunt tick's box
     NSButton *use = nil;
     Site pota, wwff;
     std::string fetched;            // UTC time of the last good fetch
+    std::string brief;              // the summary's short line as last set: when it changes, what was said before goes
     std::vector<Spot> rows;         // the spots shown, a row each
     std::vector<std::string> strip; // the band strip's bands, in its order ("" the first: every band)
     NSTimer *timer = nil;
@@ -166,6 +176,19 @@ static std::vector<Spot> wwffSpots(NSArray<NSDictionary *> *list) {
 
 #pragma mark - The hunt's controls, kept in step
 
+// How many filters are on, for the Filters button while they are hidden: each tick in force, Needed, the mode, the Submode, the band.
+static NSInteger filtersOn() {
+    adif::hunt::Hunt h = hunt::current();
+    unsigned ticks = adif::hunt::ticksInForce(h, hunt::context());
+    NSInteger n = 0;
+    for (unsigned t : adif::hunt::kTicks) n += (ticks & t) ? 1 : 0;
+    n += h.needed != adif::hunt::Needed::All;
+    n += hunt::modeGroup() >= 0;
+    n += !spots.submodeChosen.empty();
+    n += !hunt::band().empty();
+    return n;
+}
+
 // The controls as the hunt is (it changes here, on the Map, or from the Activation view's toolbar): the ticks, Park-to-Park only
 // while an activation runs, Needed and the mode.
 static void syncControls() {
@@ -178,6 +201,7 @@ static void syncControls() {
     }
     spots.needed.selectedSegment = (NSInteger)h.needed;
     [spots.mode selectItemAtIndex:hunt::modeGroup() + 1];
+    spots.w.filtersOn = filtersOn();
 }
 
 static void ticked() {
@@ -211,13 +235,94 @@ static void fillBands(const std::vector<std::pair<std::string, size_t>> &counts,
     spots.strip = bands;
 }
 
-#pragma mark - The table and its status line
+// The Submode: "Any", then each mode the group's spots on the band carry, with how many ("FT8 (12)"); the one chosen kept there with
+// none. Dimmed under All modes, where it isn't applied.
+static void fillSubmodes(const std::map<std::string, size_t> &counts, bool group) {
+    std::vector<std::string> modes = {""};
+    NSMutableArray<NSString *> *titles = [NSMutableArray arrayWithObject:T(@"Any##submode")];
+    bool has = spots.submodeChosen.empty();
+    for (const auto &[mode, n] : counts) {
+        modes.push_back(mode);
+        [titles addObject:ADIFString(mode + " (" + std::to_string(n) + ")")];
+        has = has || mode == spots.submodeChosen;
+    }
+    if (!has) modes.push_back(spots.submodeChosen), [titles addObject:ADIFString(spots.submodeChosen + " (0)")];
+    NSPopUpButton *p = spots.submode;
+    if (modes != spots.submodes || p.numberOfItems != (NSInteger)titles.count) {
+        [p removeAllItems];
+        for (NSString *t in titles) [p.menu addItemWithTitle:t action:nil keyEquivalent:@""];
+    } else {
+        for (NSInteger i = 0; i < (NSInteger)titles.count; ++i) [p itemAtIndex:i].title = titles[(NSUInteger)i];
+    }
+    spots.submodes = modes;
+    auto at = std::find(modes.begin(), modes.end(), spots.submodeChosen);
+    [p selectItemAtIndex:at == modes.end() ? 0 : (NSInteger)(at - modes.begin())];
+    p.enabled = group;
+}
+
+#pragma mark - The columns
+
+// Every column the panel has, in the columns menu's order.
+static const std::vector<ADIFRecordsColumn> &allColumns() {
+    static const std::vector<ADIFRecordsColumn> all = {
+        {"age", "Age", 60},         {"call", "Call", 90},          {"khz", "kHz", 70},       {"mode", "Mode", 50},
+        {"submode", "Submode", 64}, {"what", "What", 240},         {"needed", "Needed", 84}, {"dist", "Distance", 76},
+        {"brg", "Bearing", 56},     {"country", "Country", 130},   {"grid", "Grid", 60},     {"cq", "CQ Zone", 60},
+        {"itu", "ITU Zone", 60},    {"spotter", "Spotter", 90},    {"source", "Source", 86}, {"comments", "Comments", 200}};
+    return all;
+}
+// The columns shown until you choose others (Reset Columns brings them back).
+static const std::vector<std::string> kFirstColumns = {"age", "call", "khz", "mode", "what", "needed", "dist", "brg", "source", "comments"};
+
+// The columns shown, by id, in their order as you left them (spotsColumns; an id this version lacks skipped), else the first ones.
+static std::vector<std::string> shownColumns() {
+    std::vector<std::string> out;
+    const std::string list = settings::spotsColumns.get();
+    for (size_t i = 0; i < list.size();) {
+        size_t comma = list.find(',', i);
+        std::string id = list.substr(i, comma == std::string::npos ? std::string::npos : comma - i);
+        bool known = std::any_of(allColumns().begin(), allColumns().end(), [&](const ADIFRecordsColumn &c) { return c.ident == id; });
+        if (known && std::find(out.begin(), out.end(), id) == out.end()) out.push_back(id);
+        if (comma == std::string::npos) break;
+        i = comma + 1;
+    }
+    return out.empty() ? kFirstColumns : out;
+}
+
+// The columns kept, in order: nothing kept while they are the first ones.
+static void keepColumns(const std::vector<std::string> &ids) {
+    std::string list;
+    for (const std::string &id : ids) list += (list.empty() ? "" : ",") + id;
+    settings::spotsColumns.set(ids == kFirstColumns ? "" : list);
+}
+
+// The table's columns as kept; its rows come with the next spotsShow.
+static void applyColumns() {
+    spots.columns = shownColumns();
+    std::vector<ADIFRecordsColumn> cols;
+    for (const std::string &id : spots.columns)
+        for (const ADIFRecordsColumn &c : allColumns())
+            if (c.ident == id) cols.push_back(c);
+    [spots.w.table setColumns:cols checkboxes:NO sortable:YES];
+}
+
+#pragma mark - The table and its summary
 
 // What a spot is: its reference and the reference's name, else its station's DXCC entity.
 static std::string whatOf(const Spot &sp, const adif::SpotStatus &st) {
     if (!sp.reference.empty()) return sp.reference + (sp.park.empty() ? "" : " " + sp.park);
     return st.entity;
 }
+
+// The SUBMODE Use in New QSO would write (USB or LSB for SSB, FT4 under MFSK); "" for a mode with none.
+static std::string submodeOf(const Spot &sp) {
+    for (const auto &[field, value] : adif::spotQsoFields(sp))
+        if (field == "SUBMODE") return value;
+    return "";
+}
+
+// A zone as its column says it: "≈ 5" for the country data's guess (an entity that spans several zones); "" unknown.
+static std::string zoneText(int zone, bool sure) { return zone ? std::string(sure ? "" : "\u2248 ") + std::to_string(zone) : ""; }
 
 void spotsShow() {
     if (!spots.w) return;
@@ -244,6 +349,8 @@ void spotsShow() {
     fillBands(adif::hunt::bandCounts(hunted), hunted.size());
     const std::string band = hunt::band();
     const int group = hunt::modeGroup();
+    if (group != spots.submodeGroup) spots.submodeChosen.clear(), spots.submodeGroup = group;  // another group: Any again
+    std::map<std::string, size_t> submodes;  // the modes the group's spots on the band carry
     std::vector<Spot> shown;
     std::vector<adif::SpotStatus> shownStatus;
     std::vector<adif::hunt::Mark> marks;
@@ -251,6 +358,9 @@ void spotsShow() {
         const Spot &sp = hunted[i];
         if (!band.empty() && !adif::equalsNoCase(sp.band, band)) continue;
         if (group >= 0 && (sp.mode.empty() || adif::modeGroup(sp.mode) != group)) continue;
+        const std::string mode = upper(sp.mode);
+        if (group >= 0 && !mode.empty()) ++submodes[mode];
+        if (group >= 0 && !spots.submodeChosen.empty() && mode != spots.submodeChosen) continue;
         marks.push_back(adif::hunt::mark(sp, status[i], c));
         shown.push_back(sp);
         shownStatus.push_back(status[i]);
@@ -260,10 +370,13 @@ void spotsShow() {
     std::string home = hunt::homeGrid();
     bool hasHome = !home.empty() && adif::gridToLatLon(home, &hlat, &hlon);
     bool miles = settings::mapListUnits.get() == "mi";
+    fillSubmodes(submodes, group >= 0);
     std::vector<std::vector<std::string>> rows;
     std::vector<int> sev;
     std::vector<std::string> keys, calls;
     spots.rows.clear();
+    const bool zones =
+        std::any_of(spots.columns.begin(), spots.columns.end(), [](const std::string &id) { return id == "cq" || id == "itu"; });
     for (size_t i : adif::hunt::order(h, c, shown, marks)) {
         const Spot &sp = shown[i];
         const adif::hunt::Mark &m = marks[i];
@@ -276,8 +389,27 @@ void spotsShow() {
             brg = b;
         }
         std::string age = sp.epoch > 0 && now - sp.epoch < 3600 ? adif::spotAge(sp.epoch, now) : sp.time;
-        rows.push_back({age, sp.activator, sp.khz, sp.mode, whatOf(sp, shownStatus[i]), adif::hunt::markText(m, sp), dist, brg,
-                        tr(adif::spotSourceName(sp.source)), sp.comments});
+        const adif::hunt::Zones z = zones ? adif::hunt::zonesOf(sp, c.countries) : adif::hunt::Zones();
+        std::vector<std::string> row;
+        for (const std::string &id : spots.columns)
+            row.push_back(id == "age"       ? age
+                          : id == "call"    ? sp.activator
+                          : id == "khz"     ? sp.khz
+                          : id == "mode"    ? sp.mode
+                          : id == "submode" ? submodeOf(sp)
+                          : id == "what"    ? whatOf(sp, shownStatus[i])
+                          : id == "needed"  ? adif::hunt::markText(m, sp)
+                          : id == "dist"    ? dist
+                          : id == "brg"     ? brg
+                          : id == "country" ? shownStatus[i].entity
+                          : id == "grid"    ? sp.grid
+                          : id == "cq"      ? zoneText(z.cq, z.cqSure)
+                          : id == "itu"     ? zoneText(z.itu, z.ituSure)
+                          : id == "spotter" ? sp.spotter
+                          : id == "source"  ? tr(adif::spotSourceName(sp.source))
+                          : id == "comments" ? sp.comments
+                                             : "");
+        rows.push_back(std::move(row));
         sev.push_back(m.needed() ? 3 : m.kind == adif::hunt::Mark::Today ? 0 : -1);
         keys.push_back(adif::lookupCall(sp.activator) + "|" + sp.band);
         calls.push_back(sp.activator);
@@ -288,28 +420,35 @@ void spotsShow() {
     spots.choosing = false;
     spots.use.enabled = [spots.w.table selectedRows].size() == 1;
     hunt::setShown("spots", calls);
-    // The status line: how many, from when; then what failed.
-    std::string text;
+    spots.w.filtersOn = filtersOn();
+    // The summary: how many, from when; then what failed. In the one window's status bar, condensed, the whole on pointing at it or
+    // clicking it; in its own window, its status line.
+    std::string brief, full;
     bool loading = spots.pota.loading || spots.wwff.loading;
-    if (spots.fetched.empty() && loading) text = tr("Fetching spots…");
+    if (spots.fetched.empty() && loading) brief = tr("Spots: fetching…"), full = tr("Fetching spots…");
     else if (!spots.fetched.empty()) {
         std::string count = rows.size() == all.size() ? plural(rows.size(), "spot")
                                                       : trf("{spots} of {all}", {{"spots", plural(rows.size(), "spot")},
                                                                                 {"all", std::to_string(all.size())}});
-        text = trf("{count} at {time} UTC, from pota.app, spots.wwff.co and the spot sources turned on in Settings (refreshed every "
+        brief = rows.size() == all.size()
+                    ? trf("Spots: {n} · {time} UTC", {{"n", std::to_string(rows.size())}, {"time", spots.fetched}})
+                    : trf("Spots: {shown} of {all} · {time} UTC",
+                          {{"shown", std::to_string(rows.size())}, {"all", std::to_string(all.size())}, {"time", spots.fetched}});
+        full = trf("{count} at {time} UTC, from pota.app, spots.wwff.co and the spot sources turned on in Settings (refreshed every "
                    "minute).",
-                   {{"count", count}, {"time", spots.fetched}}) +
-               " " +
-               tr("Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a new "
-                  "DXCC entity, park, grid, band or mode); blue: worked today on its band.");
+                   {{"count", count}, {"time", spots.fetched}});
     }
     int severity = -1;
     for (const auto &[site, s] : {std::make_pair("pota.app", &spots.pota), std::make_pair("spots.wwff.co", &spots.wwff)})
         if (!s->error.empty()) {
-            text += (text.empty() ? "" : " ") + trf("{site} did not answer: {why}", {{"site", site}, {"why", s->error}});
+            full += (full.empty() ? "" : " ") + trf("{site} did not answer: {why}", {{"site", site}, {"why", s->error}});
+            if (severity < 2) brief += (brief.empty() ? "" : " · ") + trf("{site} did not answer", {{"site", site}});
             severity = 2;
         }
-    if (!text.empty()) [spots.w setStatus:ADIFString(text) severity:severity];
+    // Newer news than what the status line says (a spot copied, a site not answering): the summary in its place, as before.
+    if (brief != spots.brief) [spots.w setStatus:@"" severity:-1];
+    spots.brief = brief;
+    [spots.w setSummary:ADIFString(brief) full:ADIFString(full) severity:severity];
 }
 
 #pragma mark - Fetching
@@ -368,11 +507,82 @@ static void chosen() {
     spots.chooser(sp.activator, sp.band);
 }
 
+// Its "Log:" line: in its own window only, as the one window's status bar names the log.
+static void showTarget() { [spots.w setTarget:spots.host.place == ADIFPanelPlaceConsole ? @"" : logLine()]; }
+
 // Shown or hidden: the feeds wanted while it shows, and the stations it shows told while it does.
 static void shownChanged() {
     bool on = spots.host.shown;
     spotfeeds::setPanelWanted(on);
     if (!on) hunt::setShown("spots", {});
+    showTarget();
+}
+
+#pragma mark - The menus
+
+// The headings' menu, as it opens: a tick for each column (at least one stays), Reset Columns, and the filters and buttons shown.
+static void fillHeaderMenu() {
+    NSMenu *menu = spots.headerMenu;
+    [menu removeAllItems];
+    const std::vector<std::string> shown = shownColumns();
+    for (const ADIFRecordsColumn &c : allColumns()) {
+        NSMenuItem *item = [menu addItemWithTitle:T(ADIFString(c.title)) action:nil keyEquivalent:@""];
+        item.identifier = [@"spots.columns." stringByAppendingString:ADIFString(c.ident)];
+        item.state = std::find(shown.begin(), shown.end(), c.ident) != shown.end() ? NSControlStateValueOn : NSControlStateValueOff;
+        const std::string id = c.ident;
+        ADIFBlockMenuItem(item, ^{
+            std::vector<std::string> now = shownColumns();
+            auto it = std::find(now.begin(), now.end(), id);
+            if (it != now.end()) {
+                if (now.size() > 1) now.erase(it);
+            } else {
+                // After the nearest column shown that comes before it in the menu, else first.
+                size_t at = 0;
+                for (const ADIFRecordsColumn &before : allColumns()) {
+                    if (before.ident == id) break;
+                    auto b = std::find(now.begin(), now.end(), before.ident);
+                    if (b != now.end()) at = (size_t)(b - now.begin()) + 1;
+                }
+                now.insert(now.begin() + (std::ptrdiff_t)at, id);
+            }
+            keepColumns(now);
+            applyColumns();
+            spotsShow();
+        });
+    }
+    [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *reset = [menu addItemWithTitle:T(@"Reset Columns") action:nil keyEquivalent:@""];
+    reset.identifier = @"spots.columns.reset";
+    ADIFBlockMenuItem(reset, ^{
+        settings::spotsColumns.set("");
+        [spots.w.table setColumns:{} checkboxes:NO sortable:YES];  // the order dragged forgotten too, and the widths
+        applyColumns();
+        spotsShow();
+    });
+    [menu addItem:NSMenuItem.separatorItem];
+    [menu addItem:[spots.w filtersMenuItem]];
+    [menu addItem:[spots.w buttonsMenuItem]];
+}
+
+// The rows' menu, as it opens: Use in New QSO for the row chosen, Refresh, and the filters and buttons shown (the buttons' commands
+// stay here while they are hidden).
+static void fillRowMenu() {
+    NSMenu *menu = spots.rowMenu;
+    [menu removeAllItems];
+    std::vector<NSInteger> sel = [spots.w.table selectedRows];
+    NSMenuItem *use = [menu addItemWithTitle:T(@"Use in New QSO") action:nil keyEquivalent:@""];
+    use.identifier = @"spots.row.use";
+    ADIFBlockMenuItem(use, ^{
+        std::vector<NSInteger> now = [spots.w.table selectedRows];
+        if (now.size() == 1) spotsUse(now[0]);
+    });
+    use.enabled = sel.size() == 1;
+    NSMenuItem *refresh = [menu addItemWithTitle:T(@"Refresh") action:nil keyEquivalent:@""];
+    refresh.identifier = @"spots.row.refresh";
+    ADIFBlockMenuItem(refresh, ^{ spotsFetch(); });
+    [menu addItem:NSMenuItem.separatorItem];
+    [menu addItem:[spots.w filtersMenuItem]];
+    [menu addItem:[spots.w buttonsMenuItem]];
 }
 
 }  // namespace activationsspots::internal
@@ -396,6 +606,18 @@ void open() {
         w.onClosePressed = ^{ [spots.host hide]; };  // in the console, its frame closes
         spots.host.closeButton = w.closeButton;
         spots.w = w;
+        // The search first, which always shows; the Filters button beside it hides or shows the rows under it; the ⓘ holds the help.
+        spots.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+        spots.search.placeholderString = T(@"Filter: call, park, country…");
+        spots.search.sendsSearchStringImmediately = YES;
+        [spots.search.widthAnchor constraintEqualToConstant:200].active = YES;
+        ADIFOnAction(spots.search, ^{ [spots.w.table setFilter:spots.search.stringValue]; });
+        w.filtersButton.identifier = @"spots.filters";
+        w.helpButton.identifier = @"spots.help";
+        ((ADIFInfoButton *)w.helpButton).about = T(@"the Spots panel");
+        [w setHelp:T(@"Double-click one, or select it and Use in New QSO; choosing one shows it on the Map. Green: something you need (a "
+                     @"new DXCC entity, zone, park, grid, band or mode); blue: worked today on its band.")];
+        [w addOptionRow:@[ spots.search, w.filtersButton, w.helpButton ]];
         // The hunt: a box each tick.
         NSTextField *huntLabel = [NSTextField labelWithString:T(@"Hunt:")];
         NSMutableArray<NSView *> *huntRow = [NSMutableArray arrayWithObject:huntLabel];
@@ -404,12 +626,17 @@ void open() {
             @(adif::hunt::kPota) : T(@"Parks on the Air activators"),
             @(adif::hunt::kWwff) : T(@"World Wide Flora & Fauna activators"),
             @(adif::hunt::kGrids) : T(@"Stations in a grid square you haven't worked, where the spot says the grid"),
+            @(adif::hunt::kCqZones) : T(@"Stations in a CQ zone you haven't worked: from the spot's grid, else its DXCC entity's zone "
+                                        @"(an entity that spans several zones counts only with a grid)"),
+            @(adif::hunt::kItuZones) : T(@"Stations in an ITU zone you haven't worked: from the spot's grid, else its DXCC entity's zone "
+                                         @"(an entity that spans several zones counts only with a grid)"),
             @(adif::hunt::kParkToPark) :
                 T(@"Other parks' activators, the parks you haven't hunted first: while your activation runs (Start Activation…)"),
             @(adif::hunt::kWatch) : T(@"The calls, references and DXCC entities on your watch list (Watch List… in the Map's Spots)"),
         };
-        static NSString *const kIds[] = {@"spots.hunt.dx", @"spots.hunt.pota", @"spots.hunt.wwff", @"spots.hunt.grids", @"spots.hunt.p2p",
-                                         @"spots.hunt.watch"};
+        static NSString *const kIds[] = {@"spots.hunt.dx",       @"spots.hunt.pota",     @"spots.hunt.wwff", @"spots.hunt.grids",
+                                         @"spots.hunt.cqzones",  @"spots.hunt.ituzones", @"spots.hunt.p2p",  @"spots.hunt.watch"};
+        static_assert(std::size(kIds) == std::size(adif::hunt::kTicks), "an id for each tick");
         size_t k = 0;
         for (unsigned tick : adif::hunt::kTicks) {
             NSButton *box = ADIFCheckbox(@(adif::hunt::tickName(tick)), NO);
@@ -421,26 +648,30 @@ void open() {
         }
         huntLabel.toolTip = T(@"What you are looking for: any number ticked, a spot shows if it matches one; none ticked, every spot. "
                               @"The Map's On the Air shows the same");
-        [w addOptionRow:huntRow];
-        // Needed, the text filter and the mode.
+        NSView *huntFilters = [w addOptionRow:huntRow];
+        // Needed, the mode and the Submode.
         spots.needed = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"All"), T(@"Needed first"), T(@"Needed only") ]
                                                          trackingMode:NSSegmentSwitchTrackingSelectOne
                                                                target:nil
                                                                action:nil];
         spots.needed.identifier = @"spots.hunt.needed";
-        spots.needed.toolTip = T(@"Every spot the hunt keeps; the ones you need first (a new DXCC entity, park or grid, then a new band, "
-                                 @"then a new mode); or only those");
+        spots.needed.toolTip = T(@"Every spot the hunt keeps; the ones you need first (a new DXCC entity, zone, park or grid, then a new "
+                                 @"band, then a new mode); or only those");
         ADIFOnAction(spots.needed, ^{ hunt::setNeeded((adif::hunt::Needed)std::clamp<NSInteger>(spots.needed.selectedSegment, 0, 2)); });
-        spots.search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-        spots.search.placeholderString = T(@"Filter: call, park, country…");
-        spots.search.sendsSearchStringImmediately = YES;
-        [spots.search.widthAnchor constraintEqualToConstant:200].active = YES;
-        ADIFOnAction(spots.search, ^{ [spots.w.table setFilter:spots.search.stringValue]; });
         spots.mode = ADIFPopup(@[ @"All modes", @"CW", @"Phone", @"Data" ]);
         spots.mode.identifier = @"spots.mode";
         spots.mode.toolTip = T(@"The spots in one mode group; the Activation view's CW, Phone and Data set it too");
         ADIFOnAction(spots.mode, ^{ hunt::setModeGroup((int)spots.mode.indexOfSelectedItem - 1); });
-        [w addOptionRow:@[ spots.needed, spots.search, spots.mode ]];
+        spots.submode = ADIFPopup(@[ @"Any##submode" ]);
+        spots.submode.identifier = @"spots.submode";
+        spots.submode.toolTip = T(@"One mode of the group: the modes its spots carry now, with how many (dimmed under All modes)");
+        spots.submode.enabled = NO;
+        ADIFOnAction(spots.submode, ^{
+            NSInteger i = spots.submode.indexOfSelectedItem;
+            spots.submodeChosen = i > 0 && (size_t)i < spots.submodes.size() ? spots.submodes[(size_t)i] : "";
+            spotsShow();
+        });
+        NSView *modeFilters = [w addOptionRow:@[ spots.needed, spots.mode, spots.submode ]];
         // The band strip.
         spots.bands = [NSSegmentedControl segmentedControlWithLabels:@[ @"" ]
                                                         trackingMode:NSSegmentSwitchTrackingSelectOne
@@ -453,12 +684,26 @@ void open() {
             NSInteger i = spots.bands.selectedSegment;
             if (i >= 0 && (size_t)i < spots.strip.size()) hunt::setBand(spots.strip[(size_t)i]);
         });
-        [w addOptionRow:@[ spots.bands ]];
-        const std::vector<ADIFRecordsColumn> columns = {{"age", "Age", 60},        {"call", "Call", 90},        {"khz", "kHz", 70},
-                                                        {"mode", "Mode", 50},      {"what", "What", 240},       {"needed", "Needed", 84},
-                                                        {"dist", "Distance", 76},  {"brg", "Bearing", 56},      {"source", "Source", 86},
-                                                        {"comments", "Comments", 200}};
-        [w.table setColumns:columns checkboxes:NO sortable:YES];
+        NSView *bandFilters = [w addOptionRow:@[ spots.bands ]];
+        w.filterRows = @[ huntFilters, modeFilters, bandFilters ];
+        w.filtersShown = !settings::spotsFiltersHidden.get();
+        w.onFiltersShown = ^(BOOL on) { settings::spotsFiltersHidden.set(!on); };
+        applyColumns();
+        // A heading dragged: the order kept as it shows (the rows keep the order the table was given, until the next applyColumns).
+        w.table.onColumnsMoved = ^{
+            std::vector<std::string> now;
+            for (size_t i : [spots.w.table columnOrder])
+                if (i < spots.columns.size()) now.push_back(spots.columns[i]);
+            keepColumns(now);
+        };
+        spots.headerMenu = [[NSMenu alloc] initWithTitle:T(@"Columns")];
+        spots.headerMenu.autoenablesItems = NO;
+        [w.table setHeaderMenu:spots.headerMenu];
+        w.table.onHeaderMenuOpen = ^(NSInteger) { fillHeaderMenu(); };
+        spots.rowMenu = [[NSMenu alloc] initWithTitle:T(@"Spots")];
+        spots.rowMenu.autoenablesItems = NO;
+        [w.table setRowMenu:spots.rowMenu];
+        w.table.onRowMenuOpen = ^(NSInteger) { fillRowMenu(); };
         w.table.onActivateRow = ^(NSInteger row) { spotsUse(row); };
         w.table.onSelectionChanged = ^{ chosen(); };
         [w addButton:@"Refresh" trailing:NO action:^{ spotsFetch(); }];
@@ -468,6 +713,8 @@ void open() {
         }];
         spots.use.enabled = NO;
         [w setDefaultButton:spots.use];
+        w.buttonsShown = !settings::spotsButtonsHidden.get();
+        w.onButtonsShown = ^(BOOL on) { settings::spotsButtonsHidden.set(!on); };
         spots.timer = ui::every(60, nil, ^(NSTimer *t) {
             if (shown()) spotsFetch();  // in the console too: asked through its host
         }, ui::TimerModes::Common);
@@ -487,7 +734,6 @@ void open() {
                               if (shown()) spotsShow();
                           });
     }
-    [spots.w setTarget:logLine()];
     [spots.host show];
     syncControls();
     shownChanged();
@@ -523,8 +769,14 @@ void toggle() {
 
 void documentChanged() {
     if (!shown()) return;  // in the console too: asked through its host
-    [spots.w setTarget:logLine()];  // the log the marks are worked out from
+    showTarget();  // the log the marks are worked out from
     spotsShow();
+}
+
+void addCommands(NSMenu *menu, bool inFrame) {
+    if (!spots.w || !inFrame) return;
+    if (NSMenuItem *filters = [spots.w filtersMenuItem]) [menu addItem:filters];
+    [menu addItem:[spots.w buttonsMenuItem]];
 }
 
 }  // namespace activationsspots

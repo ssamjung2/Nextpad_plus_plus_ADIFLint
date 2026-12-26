@@ -511,6 +511,39 @@ void capture() {
     pump(0.1);
     CHECK([labelWithLines(mw.contentView, 2) isEqualToString:@"Stopped"], "Sync Activity stops");
     sourceLook("stopped", "Ready", @"a1");
+    // The rows' menu: the buttons' commands as they are (Start now) and Hide Buttons, kept; the commands stay in it while hidden.
+    {
+        NSTableView *at = findTable(mw.contentView);
+        auto opened = [&]() {  // as it opens from the keyboard, on the selection
+            NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                        windowNumber:at.window.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@""
+                                           isARepeat:NO keyCode:0];
+            [at willOpenMenu:at.menu withEvent:key];
+            return at.menu;
+        };
+        auto menuItemWith = [](NSMenu *menu, NSString *ident) -> NSMenuItem * {
+            for (NSMenuItem *mi in menu.itemArray)
+                if ([mi.identifier isEqualToString:ident]) return mi;
+            return nil;
+        };
+        auto choose = [](NSMenuItem *mi) {
+            if (mi.menu) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+            pump(0.2);
+        };
+        NSButton *startButton = findButton(mw.contentView, @"Start");
+        NSMenu *menu = opened();
+        CHECK([menuItemWith(menu, @"activity.row.start").title isEqualToString:@"Start"] && menuItemWith(menu, @"activity.row.flush") &&
+                  [menuItemWith(menu, @"pane.buttons").title isEqualToString:@"Hide Buttons"],
+              "Sync Activity's rows' menu: Start, Add Queued QSOs, Hide Buttons");
+        choose(menuItemWith(menu, @"pane.buttons"));
+        menu = opened();
+        CHECK(startButton.isHiddenOrHasHiddenAncestor && iniValue("activityButtonsHidden") == "1" &&
+                  menuItemWith(menu, @"activity.row.start") &&
+                  [menuItemWith(menu, @"pane.buttons").title isEqualToString:@"Show Buttons"],
+              "Hide Buttons: hidden and kept (%s), Start still in the menu", iniValue("activityButtonsHidden").c_str());
+        choose(menuItemWith(menu, @"pane.buttons"));
+        CHECK(!startButton.isHiddenOrHasHiddenAncestor && iniValue("activityButtonsHidden") != "1", "Show Buttons: shown again");
+    }
     int blocker = socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in a{};
     a.sin_len = sizeof a;

@@ -63,6 +63,8 @@ WorkedIndex workedIndex(const std::vector<MapQso> &qsos, const CountryTable *cou
         }
         for (const std::string &p : q.potaHunted) w.parks.insert(p);
         if (!q.iota.empty()) w.iota.insert(q.iota);
+        if (q.areas.cq > 0) w.cqZones.insert(q.areas.cq);
+        if (q.areas.itu > 0) w.ituZones.insert(q.areas.itu);
         if (q.grid.size() >= 4) {
             std::string g = q.grid.substr(0, 4);
             for (char &ch : g) ch = (char)toupper((unsigned char)ch);

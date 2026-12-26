@@ -3,7 +3,7 @@
 
 // The Sync Activity panel: see SyncActivity.h. Its parts: a view that says when the panel is put in a window, the state of the
 // panel, its actions (the log chosen, rows copied, a record gone to), the sources above the list, the window filled from Capture
-// and Sync, and the calls SyncActivity.h declares, cmdSyncActivity making the panel.
+// and Sync (its summary too), the rows' menu, and the calls SyncActivity.h declares, cmdSyncActivity making the panel.
 #import "Panels/SyncActivity/SyncActivity.h"
 #import "Services/Applications.h"
 #import "Services/Capture.h"
@@ -69,6 +69,7 @@ struct State {
     NSButton *autoStart = nil, *startStop = nil, *flush = nil;
     NSTextField *syncLine = nil;  // what Sync's online logbooks are doing
     NSButton *syncSend = nil;
+    NSMenu *rowMenu = nil;  // the bottom buttons' commands, and Show or Hide Buttons
 } m;
 
 #pragma mark - The actions of the window
@@ -264,11 +265,11 @@ void refresh() {
     for (const std::string &w : capture::watchStatus()) on.push_back(trf("file {status}", {{"status", w}}));
     if (capture::running() && on.empty() && problems.empty())
         problems.push_back(tr("nothing to listen to: add the programs in Settings, Applications"));
-    if (capture::running())
-        [m.w setHeadline:ADIFString(on.empty() ? tr("Not listening") : trf("Listening: {list}", {{"list", ADIFJoined(on, " · ")}}))
-                severity:on.empty() ? 2 : 3];
-    else
-        [m.w setHeadline:@"Stopped" severity:-1];
+    std::string headline = !capture::running() ? tr("Stopped")
+                           : on.empty()        ? tr("Not listening")
+                                               : trf("Listening: {list}", {{"list", ADIFJoined(on, " · ")}});
+    if (capture::running()) [m.w setHeadline:ADIFString(headline) severity:on.empty() ? 2 : 3];
+    else [m.w setHeadline:@"Stopped" severity:-1];
     std::string status = ADIFJoined(problems, "; ");
     int severity = problems.empty() ? capture::noteSeverity() : 2;
     if (!capture::note().empty()) status += (status.empty() ? "" : ". ") + capture::note();
@@ -279,6 +280,14 @@ void refresh() {
                      : tr("Choose the log captured QSOs go into, add the programs in Settings, Applications, then Start. It only listens on "
                           "this Mac unless you allow other computers there; it never sends anything.");
     [m.w setStatus:ADIFString(status) severity:severity];
+    // Its summary, for the one window's status bar: listening or not, and what waits.
+    std::string brief = !capture::running() ? tr("Sync: stopped")
+                        : on.empty()        ? tr("Sync: not listening")
+                                            : trp("Sync: listening to {n} source", "Sync: listening to {n} sources", (long long)on.size());
+    if (queued) brief += " · " + trp("{n} queued", "{n} queued", (long long)queued);
+    [m.w setSummary:ADIFString(brief)
+               full:ADIFString(headline + (status.empty() ? "" : ". " + status))
+           severity:!problems.empty() || (capture::running() && on.empty()) ? 2 : -1];
 
     std::vector<std::vector<std::string>> rows;
     std::vector<int> severities;
@@ -293,6 +302,38 @@ void refresh() {
         keys.push_back(std::to_string(capture::rows().size() - i) + r.when);
     }
     [m.w.table setRows:rows severities:severities keys:keys ticks:std::vector<bool>() keepTicks:NO];
+}
+
+#pragma mark - The rows' menu
+
+// The bottom buttons' commands, as they are as it opens (theirs stay here while the buttons are hidden), and Show or Hide Buttons.
+void fillRowMenu() {
+    NSMenu *menu = m.rowMenu;
+    [menu removeAllItems];
+    NSMenuItem *flush = [menu addItemWithTitle:m.flush.title action:nil keyEquivalent:@""];
+    flush.identifier = @"activity.row.flush";
+    ADIFBlockMenuItem(flush, ^{
+        capture::clearNote();
+        capture::flush();
+        capture::refresh();
+    });
+    flush.enabled = m.flush.enabled;
+    NSMenuItem *copy = [menu addItemWithTitle:T(@"Copy as ADIF") action:nil keyEquivalent:@""];
+    ADIFBlockMenuItem(copy, ^{ copyRows(); });
+    NSMenuItem *clear = [menu addItemWithTitle:T(@"Clear List") action:nil keyEquivalent:@""];
+    ADIFBlockMenuItem(clear, ^{
+        capture::clearRows();
+        capture::clearNote();
+        capture::refresh();
+    });
+    NSMenuItem *start = [menu addItemWithTitle:m.startStop.title action:nil keyEquivalent:@""];
+    start.identifier = @"activity.row.start";
+    ADIFBlockMenuItem(start, ^{
+        if (capture::running()) capture::stop();
+        else capture::start();
+    });
+    [menu addItem:NSMenuItem.separatorItem];
+    [menu addItem:[m.w buttonsMenuItem]];
 }
 
 }  // namespace
@@ -410,6 +451,12 @@ void cmdSyncActivity() {
             else capture::start();
         }];
         [w setDefaultButton:m.startStop];
+        w.buttonsShown = !settings::activityButtonsHidden.get();
+        w.onButtonsShown = ^(BOOL on) { settings::activityButtonsHidden.set(!on); };
+        m.rowMenu = [[NSMenu alloc] initWithTitle:T(@"Sync Activity")];
+        m.rowMenu.autoenablesItems = NO;
+        [w.table setRowMenu:m.rowMenu];
+        w.table.onRowMenuOpen = ^(NSInteger) { fillRowMenu(); };
     }
     [m.host show];
     capture::refresh();
@@ -419,6 +466,10 @@ void cmdSyncActivity() {
 bool shown() { return m.host.shown; }
 void closePanel() {
     if (shown()) [m.host hide];  // in the console, its frame closes
+}
+
+void addCommands(NSMenu *menu, bool inFrame) {
+    if (m.w && inFrame) [menu addItem:[m.w buttonsMenuItem]];
 }
 
 }  // namespace syncactivity

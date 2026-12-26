@@ -446,6 +446,11 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     return f;
 }
 
+// A heading dragged: told, but not while setColumns puts the columns in their order (quiet).
+- (void)tableViewColumnDidMove:(NSNotification *)notification {
+    if (!_quiet && self.onColumnsMoved) self.onColumnsMoved();
+}
+
 - (void)tableView:(NSTableView *)tableView sortDescriptorsDidChange:(NSArray<NSSortDescriptor *> *)oldDescriptors {
     [self rebuild];
     if (_quiet) return;

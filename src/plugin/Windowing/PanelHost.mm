@@ -1,13 +1,16 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The panel host: see PanelHost.h. Its parts: the host (its title from its entry, showing and hiding through the console, the
-// keyboard kept while its content has no window, its content moved between its window and the console), and hostContent.
+// The panel host: see PanelHost.h. Its parts: the host (its title from its entry, a tool pane's summary passed to the status bar,
+// showing and hiding through the console, the keyboard kept while its content has no window, its content moved between its window
+// and the console), and hostContent.
 #import "Windowing/PanelHost.h"
 
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
+#import "Foundation/Strings.h"
 #import "UI/Theme.h"
+#import "UI/ToolPane.h"
 #import "Windowing/Console.h"
 #import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
@@ -42,6 +45,16 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
         NSString *english = spec->title;
         self.title = T(english);
         ui::observe(ADIFLanguageChangedNotification, nil, self, ^(NSNotification *) { me.title = T(english); });
+    }
+    // A tool pane's summary (the Log Table's, the Spots panel's, Sync Activity's) in its section of the one window's status bar,
+    // which shows it while its frame does; the pane's own status line then leaves it out (movedToConsole).
+    if (ADIFToolPane *pane = [content isKindOfClass:ADIFToolPane.class] ? (ADIFToolPane *)content : nil; pane && _window.panelId) {
+        const std::string panel = ADIFStd(_window.panelId);
+        __weak ADIFToolPane *weakPane = pane;
+        pane.onSummaryChanged = ^{
+            ADIFToolPane *p = weakPane;
+            console::setSection(panel, ADIFStd(p.summaryBrief), ADIFStd(p.summaryFull), p.summarySeverity);
+        };
     }
     return self;
 }
@@ -154,10 +167,12 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
     _window.contentView = nil;  // no content of its own (AppKit leaves an empty view in a window once shown): none standing in for the frame
     _content.view.contentFilters = @[];  // under the console's night filter only (UI/Night.mm tints a window's content view)
     _contained = YES;
+    if ([_content isKindOfClass:ADIFToolPane.class]) ((ADIFToolPane *)_content).summaryElsewhere = YES;  // in the status bar
 }
 
 - (void)movedToWindow {
     _contained = NO;
+    if ([_content isKindOfClass:ADIFToolPane.class]) ((ADIFToolPane *)_content).summaryElsewhere = NO;  // its status line again
     _awaitingWindow = nil;
     self.closable = YES;
     [self putInWindow];

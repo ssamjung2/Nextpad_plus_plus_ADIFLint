@@ -28,6 +28,9 @@ struct CountryInfo {
     /// (hours west, like its longitudes): no daylight saving time, and one zone for a country that spans several.
     double utcOffset = 0;
     bool hasUtcOffset = false;  ///< the file gives its UTC offset
+    /// The zone is a guess for this call: its entity spans several zones (its aliases give others), and no exact "=CALL" entry
+    /// gave this one. A prefix's zone (W6's CQ 3) is a guess too: a call moves with its holder.
+    bool cqGuess = false, ituGuess = false;
 };
 
 /// The country data, read from cty.csv.
@@ -55,8 +58,9 @@ private:
         bool hasLatLon = false;
         double lat = 0, lon = 0;
     };
-    bool resolve(const Alias &a, CountryInfo *out) const;
+    bool resolve(const Alias &a, bool exact, CountryInfo *out) const;
     std::vector<CountryInfo> entities_;
+    std::vector<char> cqVaries_, ituVaries_;  // by entity: an alias gives another CQ, ITU zone
     std::unordered_map<std::string, Alias> exact_, prefix_;
     size_t longest_ = 0;
 };

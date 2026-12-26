@@ -4,7 +4,8 @@
 // The tool pane (ADIFToolPane): a "Log:" line, rows of options, an optional headline, a status line, a records table, a read-only
 // text report or a view of the caller's own, and a row of buttons, as the view of a task window (Tools/TaskWindow.h) or of an
 // operating panel's window (the Log Table, the Spots panel, Sync Activity). A task window's option rows are an aligned form
-// (ADIFFormView). AppKit only: the task windows and panels build on it and do the ADIF work.
+// (ADIFFormView). A panel's pane also has a summary for the one window's status bar, an ⓘ for its help, a Filters button that hides
+// its filter rows, and buttons that can be hidden. AppKit only: the task windows and panels build on it and do the ADIF work.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -55,7 +56,8 @@
 
 /// The headline's text (translated) and its colour by severity (Theme.h's severity); a pane made without a headline has none.
 - (void)setHeadline:(NSString *)text severity:(int)severity;
-/// The status line's text (translated) and its colour by severity (Theme.h's severity; below 0, faint).
+/// The status line's text (translated) and its colour by severity (Theme.h's severity; below 0, faint): a result or a problem, in
+/// place of the summary until the next; empty, the summary again (or no status line, which then leaves no gap).
 - (void)setStatus:(NSString *)text severity:(int)severity;
 /// A write refused or left undone ("Not written: …"): the status line, as an error, and VoiceOver told it at once.
 - (void)setNotWritten:(NSString *)text;
@@ -68,6 +70,46 @@
 - (void)setDocumentView:(NSView *)view;
 /// The report's text, or "" when none was set.
 - (NSString *)text;
+
+#pragma mark - A panel's summary, help, filters and buttons
+
+/// Its summary, as given (translated by its owner): `brief` for a section of the one window's status bar ("Spots: 536 of 1,165 ·
+/// 02:13 UTC"), `full` for that section's tooltip and popover and, while the summary isn't shown elsewhere, the status line (where a
+/// result takes its place until the next, setStatus:). Told to onSummaryChanged when it changes.
+- (void)setSummary:(NSString *)brief full:(NSString *)full severity:(int)severity;
+@property(nonatomic, readonly) NSString *summaryBrief, *summaryFull;
+@property(nonatomic, readonly) int summarySeverity;
+/// Told when the summary changes: its owner passes it to the status bar (Windowing/Console.h, console::setSection).
+@property(nonatomic, copy) void (^onSummaryChanged)(void);
+/// The summary is shown elsewhere (its panel is in a frame of the one window, whose status bar has it): not in the status line.
+@property(nonatomic) BOOL summaryElsewhere;
+
+/// The ⓘ, for the search's row (UI/Pills.h's info button): the help as its details, on pointing and in a popover on a click;
+/// hidden while there is none.
+@property(nonatomic, readonly) NSButton *helpButton;
+/// The help the ⓘ holds (translated); empty hides it.
+- (void)setHelp:(NSString *)help;
+
+/// The Filters button, for the search's row: hides or shows `filterRows` (option rows, as addOptionRow: returned them); while they
+/// are hidden it says how many are still on ("Filters (2)"). Its owner keeps the choice (onFiltersShown).
+@property(nonatomic, readonly) NSButton *filtersButton;
+/// The rows the Filters button hides or shows; nil, none (the button hidden).
+@property(nonatomic, copy) NSArray<NSView *> *filterRows;
+/// Whether the filter rows show (YES at first). Set, nothing is told.
+@property(nonatomic) BOOL filtersShown;
+/// How many filters are on, which the Filters button says while they are hidden.
+@property(nonatomic) NSInteger filtersOn;
+/// The filters shown or hidden by you (the button, or the menus' item): to keep the choice.
+@property(nonatomic, copy) void (^onFiltersShown)(BOOL shown);
+
+/// Whether the bottom row of buttons shows (YES at first); hidden, Esc still closes. Set, nothing is told.
+@property(nonatomic) BOOL buttonsShown;
+/// The buttons shown or hidden by you (the menus' item): to keep the choice.
+@property(nonatomic, copy) void (^onButtonsShown)(BOOL shown);
+/// Show Buttons or Hide Buttons, as they are now, for a menu (the frame's ⋯, the table's right-click), which toggles them.
+- (NSMenuItem *)buttonsMenuItem;
+/// Show Filters or Hide Filters, as they are now, for a menu, which toggles them; nil for a pane without filter rows.
+- (NSMenuItem *)filtersMenuItem;
 
 @end
 

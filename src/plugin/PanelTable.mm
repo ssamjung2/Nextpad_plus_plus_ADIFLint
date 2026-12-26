@@ -56,7 +56,7 @@ const std::vector<Spec> &all() {
          {420, 300}, NSZeroSize, {420, 260}, adifhost::newQsoShown, newqso::openPanel, closeNewQso, nil, "station", false},
         {adif::layout::kLogTable, N(@"Log Table"), @"tablecells",
          N(@"The log as a table: sort, search and edit its QSOs (on while it shows; click again to close it)"), 1, true,
-         {380, 240}, NSZeroSize, {520, 320}, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false},
+         {380, 240}, NSZeroSize, {520, 320}, logtable::shown, logtable::open, closeLogTable, nil, nullptr, false, logtable::addCommands},
         // Room under its filter bar (its groups wrap below this width), header and footer for the zoom
         // buttons; and for its list under the map when that shows. Its window titled by its module, with its log's name.
         {adif::layout::kMap, N(@"Interactive Map"), @"map", nil, 4, false,
@@ -64,7 +64,8 @@ const std::vector<Spec> &all() {
          map::addCommands},
         {adif::layout::kSpots, N(@"Spots"), @"antenna.radiowaves.left.and.right",
          N(@"Spots: the activators and stations spotted now, as a table (on while it shows; click again to close it)"), 2, true,
-         {400, 220}, NSZeroSize, {520, 320}, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false},
+         {400, 220}, NSZeroSize, {520, 320}, activationsspots::shown, activationsspots::open, closeSpots, nil, "spot-sources", false,
+         activationsspots::addCommands},
         {adif::layout::kStaticMap, N(@"Static Map"), @"mappin.and.ellipse",
          N(@"Static Map: where the QSO panel's contact is, from your station (on while it shows; click again to close it)"), 3, true,
          {240, 200}, NSZeroSize, {240, 160}, staticmap::shown, staticmap::open, closeStaticMap, nil, nullptr, false},
@@ -79,7 +80,7 @@ const std::vector<Spec> &all() {
          {300, 90}, NSZeroSize, {300, 90}, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, 2, false,
          {460, 240}, NSZeroSize, {520, 320},  // its sources, its headline and a few rows
-         syncactivity::shown, syncactivity::cmdSyncActivity, syncactivity::closePanel, nil, "sync", false},
+         syncactivity::shown, syncactivity::cmdSyncActivity, syncactivity::closePanel, nil, "sync", false, syncactivity::addCommands},
         {adif::layout::kClocks, N(@"Clocks"), @"clock",
          N(@"Clocks: UTC, your local time and the time zones you choose (on while it shows; click again to close it)"), 6, true,
          {220, 100}, NSZeroSize, {220, 90}, clocks::shown, clocks::open, clocks::close, nil, nullptr, false},

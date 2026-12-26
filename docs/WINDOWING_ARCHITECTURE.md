@@ -314,6 +314,16 @@ Every control is bound to it, not to the panels:
   `NSAccessibilityLayoutChangedNotification` on the window, once, the frames changed as
   `NSAccessibilityUIElementsKey`. A frame's set-once texts are `retitle`'s (its names, tooltips, tabs), run again
   for every frame on a language change (`retitleMenu`); its title is its window's, which `console::retitle` follows.
+- **The status bar's sections** (bv-16, 2026-12-26): a panel built on `ADIFToolPane` gives a summary
+  (`setSummary:full:severity:`, a short line and its whole sentence). In its own window the pane's status line shows it
+  while nothing else is said (`setStatus:`'s result first); adopted by the console, its panel host sets
+  `summaryElsewhere` (`movedToConsole`, `movedToWindow`) and passes each change on (`onSummaryChanged` to
+  `console::setSection(panel, brief, full, severity)`). The console shows a section for each frame's panel in front
+  that has one (`console.status.<panel>`, between the status text and the clock), its full text as the tooltip and, on
+  a click, in a transient popover; the status line collapses while it has nothing to say. The pane's Filters button
+  (`pane.filters`), its ⓘ (`pane.help`, `ADIFInfoButton`) and Show or Hide Buttons (`pane.buttons`, the rows' and
+  headings' menus and the frame's ⋯ through the panel table's `commands`) are `ADIFToolPane`'s, each panel keeping
+  its own choice (`spotsFiltersHidden`, `spotsButtonsHidden`, `tableButtonsHidden`, `activityButtonsHidden`).
 - **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
   `shortcut.<command>` and applied at every start (`Services/Shortcuts.mm`).
 
