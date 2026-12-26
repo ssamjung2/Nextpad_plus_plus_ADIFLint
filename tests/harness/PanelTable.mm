@@ -2047,13 +2047,14 @@ void commands() {
     tick("clocks");
     mapButtons(", the console open");
     // The console's toolbar buttons, each on and off: a click shows or hides its panel, as its Panels menu item does. The buttons are
-    // the panels the Map's More ▸ Panels lists (the panel table's toolbar flag), in the Panels menu's order.
+    // the panels the Map's More ▸ Panels lists (the panel table's toolbar flag), in the Panels menu's order, but the Static Map in the
+    // Operating view's toolbar (it is the Activation view's).
     {
         std::string unlike, consoleIds, mapIds;
         int clicks = 0;
         for (const auto &[id, mi] : list) {
             for (NSMenuItem *mi in mapPanelsMenu().itemArray)
-                if ([mi.representedObject isEqual:@(id.c_str())]) mapIds += " " + id;
+                if ([mi.representedObject isEqual:@(id.c_str())] && id != "contactmap") mapIds += " " + id;
             int was = consoleState(id);
             if (was < 0) continue;
             consoleIds += " " + id;

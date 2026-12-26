@@ -529,6 +529,32 @@ void activation() {
           "Offline: on from its button, lit (%d), off from the menu, not lit (%d); Night the same (%d, %d)", offlineOn, offlineOff, nightOn,
           nightOff);
 
+    // The Operating view's own mode toggle and Offline and Night, the same as these and each following the other; no Static Map
+    // button there.
+    choose(kConsole);
+    NSToolbarItemGroup *opModes = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.mode");
+    const NSInteger opAll = opModes ? opModes.selectedIndex : -1;
+    clickToolbarItem(window(), @"console.toolbar.mode.phone");
+    waitUntil([&] { return modeNow() == "SSB"; }, 2);
+    const std::string opPhone = modeNow();
+    NSToolbarItemGroup *opSwitches = nil;
+    NSInteger opOfflineAt = -1;
+    toolbarItem(window(), @"console.toolbar.offline", &opSwitches, &opOfflineAt);
+    clickToolbarItem(window(), @"console.toolbar.offline");
+    pump(0.3);
+    const bool opOffline = iniValue("offline") == "1" && opSwitches && opOfflineAt >= 0 && [opSwitches isSelectedAtIndex:opOfflineAt];
+    run("Offline Mode");
+    const bool opBack = iniValue("offline") != "1" && ![opSwitches isSelectedAtIndex:opOfflineAt];
+    const bool noStaticMap = !toolbarItem(window(), @"console.toolbar.contactmap") && toolbarItem(window(), @"console.toolbar.qsodetails");
+    choose(kActivation);
+    const NSInteger followed = modes.selectedIndex;
+    clickToolbarItem(window(), @"activation.toolbar.mode.all");  // the hunt's every mode again, as the parts after expect
+    pump(0.3);
+    CHECK(opAll == 3 && opPhone == "SSB" && followed == 1 && opOffline && opBack && noStaticMap,
+          "the Operating view: its own mode toggle (All lit, %ld; Phone puts %s in New QSO, the Activation view's toggle then on Phone, "
+          "%ld), its Offline (on and lit %d, off from the menu %d), and no Static Map button (%d)",
+          (long)opAll, opPhone.c_str(), (long)followed, opOffline, opBack, noStaticMap);
+
     // The frames: the Log Table's button closes its frame; kept so in another view and in the ini; Restore Default Layout's five.
     const std::string five = panels();
     clickToolbarItem(window(), @"console.toolbar.logtable");
@@ -661,7 +687,8 @@ void views() {
     choose(kConsole);
 
     // What each view shows.
-    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.panels";
+    const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.mode console.toolbar.switches "
+                                     "console.toolbar.panels";
     const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.solar map.bell map.find "
                                  "map.list.toggle map.selected.toggle map.more";
     const struct {
@@ -685,7 +712,8 @@ void views() {
         CHECK(shows() == v.is && NSEqualRects(window().frame, frame), "the view switcher, segment %d: %s; the window where it was (%s)",
               v.view, shows().c_str(), NSStringFromRect(window().frame).UTF8String);
     }
-    {  // The Operating view's panel buttons at its toolbar's trailing edge, after a flexible space; nothing centred.
+    {  // The Operating view's panel buttons at its toolbar's trailing edge, after a flexible space and Offline and Night; nothing
+       // centred.
         NSToolbar *t = window().toolbar;
         NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
         NSView *control = buttons.view;
@@ -702,10 +730,11 @@ void views() {
         bool centred = false;
         if (@available(macOS 13.0, *)) centred = t.centeredItemIdentifiers.count > 0;
         NSArray<NSString *> *ids = [t.items valueForKey:@"itemIdentifier"];
-        CHECK(control && !centred && ids.count >= 2 && [ids.lastObject isEqualToString:@"console.toolbar.panels"] &&
-                  [ids[ids.count - 2] isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] && gap >= 0 && gap < 40,
-              "the Operating view's toolbar: its panel buttons at its trailing edge (%.0f points from it), after a flexible space, nothing "
-              "centred (%d)",
+        CHECK(control && !centred && ids.count >= 3 && [ids.lastObject isEqualToString:@"console.toolbar.panels"] &&
+                  [ids[ids.count - 2] isEqualToString:@"console.toolbar.switches"] &&
+                  [ids[ids.count - 3] isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] && gap >= 0 && gap < 40,
+              "the Operating view's toolbar: its panel buttons at its trailing edge (%.0f points from it), after a flexible space and "
+              "Offline and Night, nothing centred (%d)",
               gap, centred);
     }
     // Command-1 to Command-4, the keypad's digits and a French keyboard's (Shift) among them; no other key of theirs.

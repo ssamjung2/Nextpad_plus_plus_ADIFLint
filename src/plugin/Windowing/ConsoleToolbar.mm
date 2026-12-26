@@ -25,6 +25,7 @@
 #include "adif_layout.h"
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -39,25 +40,29 @@ NSToolbarItemIdentifier const kSpotMyself = @"activation.toolbar.spotmyself";
 NSToolbarItemIdentifier const kParkToPark = @"activation.toolbar.p2p";
 NSToolbarItemIdentifier const kSwitches = @"activation.toolbar.switches";
 NSToolbarItemIdentifier const kContest = @"console.toolbar.contest";  // the Operating and Activation views', while a contest runs
+NSToolbarItemIdentifier const kOperatingMode = @"console.toolbar.mode";          // the Operating view's mode toggle
+NSToolbarItemIdentifier const kOperatingSwitches = @"console.toolbar.switches";  // and its Offline and Night
 
 // The mode toggle's four: three in adif::modeGroup's order (0 CW, 1 phone, 2 data), then All (the hunt's every mode); each its name,
-// its item's id and its tooltip.
+// its item's id after its toolbar's prefix (activation.toolbar.mode., console.toolbar.mode.), and its tooltip.
 struct ModeSegment {
     NSString *name, *ident, *tip;
 };
 const ModeSegment kModes[] = {
-    {N(@"CW"), @"activation.toolbar.mode.cw", N(@"CW: New QSO's mode")},
-    {N(@"Phone"), @"activation.toolbar.mode.phone", N(@"Phone: New QSO's mode SSB, or the phone mode of the last phone QSO in the log")},
-    {N(@"Data"), @"activation.toolbar.mode.data", N(@"Data: New QSO's mode FT8, or the data mode of the last data QSO in the log")},
-    {N(@"All"), @"activation.toolbar.mode.all", N(@"All: the Spots panel lists every mode; New QSO's mode stays as it is")},
+    {N(@"CW"), @"cw", N(@"CW: New QSO's mode")},
+    {N(@"Phone"), @"phone", N(@"Phone: New QSO's mode SSB, or the phone mode of the last phone QSO in the log")},
+    {N(@"Data"), @"data", N(@"Data: New QSO's mode FT8, or the data mode of the last data QSO in the log")},
+    {N(@"All"), @"all", N(@"All: the Spots panel lists every mode; New QSO's mode stays as it is")},
 };
 constexpr NSInteger kModeAll = 3;  // the segment after the three groups
 
-// The panels with a button (the panel table's toolbar flag), in the table's order, the Panels menu's.
-std::vector<const panels::Spec *> buttoned() {
+// The panels with a button in a toolbar (the panel table's toolbar flag), in the table's order, the Panels menu's: the Operating
+// view's without the Static Map (its place is the Activation view, the Panels menu and the layouts).
+std::vector<const panels::Spec *> buttoned(NSToolbarIdentifier toolbar) {
     std::vector<const panels::Spec *> out;
+    const bool operating = [toolbar isEqualToString:kToolbar];
     for (const panels::Spec &s : panels::all())
-        if (s.toolbar) out.push_back(&s);
+        if (s.toolbar && !(operating && !std::strcmp(s.id, adif::layout::kStaticMap))) out.push_back(&s);
     return out;
 }
 
@@ -100,7 +105,9 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     // The panel buttons of each toolbar that has them, by its identifier: an item is in one toolbar only.
     NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_panelButtons;
     NSMutableDictionary<NSToolbarIdentifier, NSMenuToolbarItem *> *_contests;  // each toolbar's Contest menu, as the panel buttons
-    NSToolbarItemGroup *_mode, *_switches, *_parkToPark;  // the Activation view's mode toggle, Offline and Night, Park-to-Park
+    // The mode toggle and Offline and Night of each toolbar that has them (the Activation and Operating views'), by its identifier.
+    NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_modes, *_switches;
+    NSToolbarItemGroup *_parkToPark;  // the Activation view's Park-to-Park
     NSToolbarItem *_spotMyself;
     NSString *_layoutName, *_layoutTip;
 }
@@ -113,6 +120,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     _toolbars = [NSMutableDictionary dictionary];
     _panelButtons = [NSMutableDictionary dictionary];
     _contests = [NSMutableDictionary dictionary];
+    _modes = [NSMutableDictionary dictionary];
+    _switches = [NSMutableDictionary dictionary];
     __weak ADIFConsoleToolbar *me = self;
     // After the change that posted it has taken (a window closes after its notification).
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
@@ -151,19 +160,22 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 // click is the Panels menu's command, panels::toggle.
 - (void)followPanels {
     ADIF_ASSERT_MAIN("the console's panel buttons followed the panels");
-    std::vector<const panels::Spec *> list = buttoned();
-    for (NSToolbarItemGroup *group in _panelButtons.objectEnumerator)
+    for (NSToolbarIdentifier toolbar in _panelButtons) {
+        NSToolbarItemGroup *group = _panelButtons[toolbar];
+        std::vector<const panels::Spec *> list = buttoned(toolbar);
         for (NSInteger i = 0; i < (NSInteger)list.size() && i < (NSInteger)group.subitems.count; ++i) {
             bool on = panels::shown(list[(size_t)i]->id);
             if ([group isSelectedAtIndex:i] != on) [group setSelected:on atIndex:i];
         }
+    }
 }
 
 // The group an item is, or is a button of; nil for any other.
 - (NSToolbarItemGroup *)groupOf:(NSToolbarItem *)item {
     NSMutableArray *groups = [_panelButtons.allValues mutableCopy];
-    for (NSToolbarItemGroup *g : {_mode, _switches, _parkToPark})
-        if (g) [groups addObject:g];
+    [groups addObjectsFromArray:_modes.allValues];
+    [groups addObjectsFromArray:_switches.allValues];
+    if (_parkToPark) [groups addObject:_parkToPark];
     for (NSToolbarItemGroup *g in groups)
         if ([g isKindOfClass:NSToolbarItemGroup.class] && (item == g || [g.subitems containsObject:item])) return g;
     return nil;
@@ -176,8 +188,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item {
     NSToolbarItemGroup *group = [self groupOf:item];
     const console::ActivationCalls &calls = console::activationCalls();
-    if (group == _mode) return [self followMode], YES;  // a group sets the hunt's mode even with no QSO in hand
-    if (group == _switches) return [self followSwitches], YES;
+    if ([_modes.allValues containsObject:group]) return [self followMode], YES;  // it sets the hunt's mode even with no QSO in hand
+    if ([_switches.allValues containsObject:group]) return [self followSwitches], YES;
     if (group == _parkToPark) return [self followParkToPark], settings::activationActive.get();
     if (group) return [self followPanels], YES;
     if (item == _spotMyself) {
@@ -197,9 +209,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
         return [[@[ ADIFViewSwitcherItem, kMode, kSpotMyself, kParkToPark ] arrayByAddingObjectsFromArray:contest]
             arrayByAddingObjectsFromArray:@[ NSToolbarFlexibleSpaceItemIdentifier, kSwitches, kPanels ]];
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
-    // The Operating view's: the switcher and the layout menu leading, the panel buttons at the trailing edge.
-    return [[@[ ADIFViewSwitcherItem, kLayout ] arrayByAddingObjectsFromArray:contest]
-        arrayByAddingObjectsFromArray:@[ NSToolbarFlexibleSpaceItemIdentifier, kPanels ]];
+    // The Operating view's: the switcher, the layout menu and the mode leading; Offline and Night, then the panel buttons, at the
+    // trailing edge.
+    return [[@[ ADIFViewSwitcherItem, kLayout, kOperatingMode ] arrayByAddingObjectsFromArray:contest]
+        arrayByAddingObjectsFromArray:@[ NSToolbarFlexibleSpaceItemIdentifier, kOperatingSwitches, kPanels ]];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
@@ -213,9 +226,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:ADIFViewSwitcherItem]) return [ADIFViewSwitcher newItem];
     if ([identifier isEqualToString:kLayout]) return [self layoutItem];
     if ([identifier isEqualToString:kPanels]) return [self panelButtonsFor:toolbar.identifier];
-    if ([identifier isEqualToString:kMode]) return [self modeItem];
+    if ([identifier isEqualToString:kMode] || [identifier isEqualToString:kOperatingMode]) return [self modeItemFor:toolbar.identifier];
     if ([identifier isEqualToString:kSpotMyself]) return [self spotMyselfItem];
-    if ([identifier isEqualToString:kSwitches]) return [self switchesItem];
+    if ([identifier isEqualToString:kSwitches] || [identifier isEqualToString:kOperatingSwitches])
+        return [self switchesItemFor:toolbar.identifier];
     if ([identifier isEqualToString:kParkToPark]) return [self parkToParkItem];
     if ([identifier isEqualToString:kContest]) return [self contestItemFor:toolbar.identifier];
     return nil;
@@ -307,7 +321,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 // each).
 - (NSToolbarItem *)panelButtonsFor:(NSToolbarIdentifier)toolbar {
     if (NSToolbarItemGroup *made = _panelButtons[toolbar]) return made;
-    std::vector<const panels::Spec *> list = buttoned();
+    std::vector<const panels::Spec *> list = buttoned(toolbar);
     NSMutableArray<NSImage *> *images = [NSMutableArray array];
     NSMutableArray<NSString *> *labels = [NSMutableArray array];
     for (const panels::Spec *s : list) {
@@ -346,42 +360,48 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 #pragma mark - The activator's controls
 
 // The mode toggle: All lit while the hunt keeps every mode, else the group New QSO's MODE is in (the hunt's group while New QSO has
-// no mode). A group's click sets New QSO's mode and the hunt's (console::activationCalls); All sets only the hunt's.
-- (NSToolbarItem *)modeItem {
-    if (_mode) return _mode;
+// no mode). A group's click sets New QSO's mode and the hunt's (console::activationCalls); All sets only the hunt's. The Activation
+// view's and the Operating view's are each their own (an item is in one toolbar only), the same in all else.
+- (NSToolbarItem *)modeItemFor:(NSToolbarIdentifier)toolbar {
+    if (NSToolbarItemGroup *made = _modes[toolbar]) return made;
+    const bool operating = [toolbar isEqualToString:kToolbar];
+    NSString *prefix = operating ? @"console.toolbar.mode." : @"activation.toolbar.mode.";
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (const ModeSegment &m : kModes) [names addObject:T(m.name)];
-    _mode = [NSToolbarItemGroup groupWithItemIdentifier:kMode titles:names selectionMode:NSToolbarItemGroupSelectionModeSelectOne
-                                                 labels:names target:self action:@selector(modeClicked:)];
+    NSToolbarItemGroup *mode = [NSToolbarItemGroup groupWithItemIdentifier:operating ? kOperatingMode : kMode titles:names
+                                                             selectionMode:NSToolbarItemGroupSelectionModeSelectOne labels:names
+                                                                    target:self action:@selector(modeClicked:)];
     NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
     for (const ModeSegment &m : kModes) {
-        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:m.ident];
+        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:[prefix stringByAppendingString:m.ident]];
         item.title = T(m.name);
         item.label = item.title;
         [items addObject:item];
     }
-    _mode.subitems = items;
-    _mode.selectionMode = NSToolbarItemGroupSelectionModeSelectOne;
-    _mode.visibilityPriority = NSToolbarItemVisibilityPriorityHigh;
+    mode.subitems = items;
+    mode.selectionMode = NSToolbarItemGroupSelectionModeSelectOne;
+    mode.visibilityPriority = operating ? NSToolbarItemVisibilityPriorityStandard : NSToolbarItemVisibilityPriorityHigh;
+    _modes[toolbar] = mode;
     [self retitle];
     [self followMode];
-    return _mode;
+    return mode;
 }
 
 - (void)followMode {
-    if (!_mode) return;
     std::string mode;
     for (const auto &f : currentqso::fields())
         if (f.first == "MODE") mode = f.second;
     const int hunted = hunt::modeGroup();
     const NSInteger group = hunted < 0 ? kModeAll : mode.empty() ? hunted : adif::modeGroup(mode);
-    if (_mode.selectedIndex != group) _mode.selectedIndex = group;
+    for (NSToolbarItemGroup *toggle in _modes.objectEnumerator)
+        if (toggle.selectedIndex != group) toggle.selectedIndex = group;
 }
 
 - (void)modeClicked:(id)sender {
-    ADIF_ASSERT_MAIN("the Activation view's mode toggle clicked");
-    const NSInteger chosen = _mode.selectedIndex;
-    if (console::activationCalls().setModeGroup && chosen >= 0 && chosen < (NSInteger)std::size(kModes))
+    ADIF_ASSERT_MAIN("a view's mode toggle clicked");
+    NSToolbarItemGroup *toggle = [self groupOf:sender];
+    const NSInteger chosen = toggle.selectedIndex;
+    if (toggle && console::activationCalls().setModeGroup && chosen >= 0 && chosen < (NSInteger)std::size(kModes))
         console::activationCalls().setModeGroup(chosen == kModeAll ? -1 : (int)chosen);
     [self followMode];
 }
@@ -444,43 +464,49 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 // Offline and Night: each lit while it is on (the settings', whoever changed them); a click turns it the other way, as the menu's
-// command does.
-- (NSToolbarItem *)switchesItem {
-    if (_switches) return _switches;
+// command does. The Activation view's and the Operating view's are each their own.
+- (NSToolbarItem *)switchesItemFor:(NSToolbarIdentifier)toolbar {
+    if (NSToolbarItemGroup *made = _switches[toolbar]) return made;
+    const bool operating = [toolbar isEqualToString:kToolbar];
     NSArray<NSImage *> *images = @[
         [NSImage imageWithSystemSymbolName:@"wifi.slash" accessibilityDescription:nil],
         [NSImage imageWithSystemSymbolName:@"moon.stars" accessibilityDescription:nil]
     ];
     NSArray<NSString *> *labels = @[ T(@"Offline"), T(@"Night") ];
-    _switches = [NSToolbarItemGroup groupWithItemIdentifier:kSwitches images:images selectionMode:NSToolbarItemGroupSelectionModeSelectAny
-                                                     labels:labels target:self action:@selector(switchClicked:)];
+    NSToolbarItemGroup *switches = [NSToolbarItemGroup groupWithItemIdentifier:operating ? kOperatingSwitches : kSwitches images:images
+                                                                 selectionMode:NSToolbarItemGroupSelectionModeSelectAny labels:labels
+                                                                        target:self action:@selector(switchClicked:)];
     NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
-    for (NSString *ident in @[ @"activation.toolbar.offline", @"activation.toolbar.night" ]) {
-        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:ident];
+    NSString *prefix = operating ? @"console.toolbar." : @"activation.toolbar.";
+    for (NSString *name in @[ @"offline", @"night" ]) {
+        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:[prefix stringByAppendingString:name]];
         item.image = images[items.count];
         item.label = labels[items.count];
         [items addObject:item];
     }
-    _switches.subitems = items;
-    _switches.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
-    _switches.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // as the panel buttons: never a blank capsule
+    switches.subitems = items;
+    switches.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    switches.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // as the panel buttons: never a blank capsule
+    _switches[toolbar] = switches;
     [self retitle];
     [self followSwitches];
-    return _switches;
+    return switches;
 }
 
 - (void)followSwitches {
-    if (!_switches) return;
     const BOOL on[] = {ADIFOffline(), ADIFNightMode()};
-    for (NSInteger i = 0; i < 2 && i < (NSInteger)_switches.subitems.count; ++i)
-        if ([_switches isSelectedAtIndex:i] != on[i]) [_switches setSelected:on[i] atIndex:i];
+    for (NSToolbarItemGroup *switches in _switches.objectEnumerator)
+        for (NSInteger i = 0; i < 2 && i < (NSInteger)switches.subitems.count; ++i)
+            if ([switches isSelectedAtIndex:i] != on[i]) [switches setSelected:on[i] atIndex:i];
 }
 
 // The one clicked is the one that no longer says what its switch is.
 - (void)switchClicked:(id)sender {
-    ADIF_ASSERT_MAIN("the Activation view's Offline or Night clicked");
-    if ([_switches isSelectedAtIndex:0] != ADIFOffline()) ADIFSetOffline(!ADIFOffline());
-    else if ([_switches isSelectedAtIndex:1] != ADIFNightMode()) ADIFSetNightMode(!ADIFNightMode());
+    ADIF_ASSERT_MAIN("a view's Offline or Night clicked");
+    NSToolbarItemGroup *switches = [self groupOf:sender];
+    if (!switches) return;
+    if ([switches isSelectedAtIndex:0] != ADIFOffline()) ADIFSetOffline(!ADIFOffline());
+    else if ([switches isSelectedAtIndex:1] != ADIFNightMode()) ADIFSetNightMode(!ADIFNightMode());
     [self followSwitches];
 }
 
@@ -492,7 +518,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     ADIF_ASSERT_MAIN("a console panel button clicked");
     NSToolbarItemGroup *group = [self groupOf:sender];
     if (!group) return;
-    std::vector<const panels::Spec *> list = buttoned();
+    std::vector<const panels::Spec *> list = buttoned([_panelButtons allKeysForObject:group].firstObject);
     const NSInteger count = std::min((NSInteger)list.size(), (NSInteger)group.subitems.count);
     auto turned = [&](NSInteger i) { return i >= 0 && i < count && [group isSelectedAtIndex:i] != panels::shown(list[(size_t)i]->id); };
     NSInteger clicked = sender == group ? group.selectedIndex : -1;
@@ -503,8 +529,9 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (void)retitle {
-    std::vector<const panels::Spec *> list = buttoned();
-    for (NSToolbarItemGroup *group in _panelButtons.objectEnumerator) {
+    for (NSToolbarIdentifier toolbar in _panelButtons) {
+        NSToolbarItemGroup *group = _panelButtons[toolbar];
+        std::vector<const panels::Spec *> list = buttoned(toolbar);
         group.label = T(@"Panels");
         group.paletteLabel = group.label;
         group.menuFormRepresentation.title = group.label;
@@ -518,11 +545,11 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
         }
     }
     [self showLayout:_layoutName tip:_layoutTip];
-    if (_mode) {
-        _mode.label = T(@"Mode");
-        _mode.paletteLabel = _mode.label;
-        for (NSUInteger i = 0; i < std::size(kModes) && i < _mode.subitems.count; ++i) {
-            NSToolbarItem *item = _mode.subitems[i];
+    for (NSToolbarItemGroup *mode in _modes.objectEnumerator) {
+        mode.label = T(@"Mode");
+        mode.paletteLabel = mode.label;
+        for (NSUInteger i = 0; i < std::size(kModes) && i < mode.subitems.count; ++i) {
+            NSToolbarItem *item = mode.subitems[i];
             item.title = T(kModes[i].name);
             item.label = item.title;
             item.toolTip = T(kModes[i].tip);
@@ -544,16 +571,16 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
             item.image.accessibilityDescription = item.label;
         }
     }
-    if (_switches) {
-        _switches.label = T(@"Offline and Night");
-        _switches.paletteLabel = _switches.label;
+    for (NSToolbarItemGroup *switches in _switches.objectEnumerator) {
+        switches.label = T(@"Offline and Night");
+        switches.paletteLabel = switches.label;
         NSString *const names[] = {T(@"Offline"), T(@"Night")};
         NSString *const tips[] = {T(@"Offline Mode: nothing fetched or sent, for when there is no signal (on while lit)"),
                                   T(@"Night Mode: red, for your night vision (on while lit)")};
-        for (NSUInteger i = 0; i < 2 && i < _switches.subitems.count; ++i) {
-            _switches.subitems[i].label = names[i];
-            _switches.subitems[i].toolTip = tips[i];
-            _switches.subitems[i].image.accessibilityDescription = names[i];
+        for (NSUInteger i = 0; i < 2 && i < switches.subitems.count; ++i) {
+            switches.subitems[i].label = names[i];
+            switches.subitems[i].toolTip = tips[i];
+            switches.subitems[i].image.accessibilityDescription = names[i];
         }
     }
 }

@@ -910,11 +910,18 @@ the arrangement for next time.
 
 Its toolbar has two parts. At the left, after the views, is the **layout menu**, named for the
 layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…): click it for Layout Options, the same menu
-as in the ADIF Lint menu. At the right is a **button for each panel** (QSO, Log Table, Spots,
-Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
-shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
+as in the ADIF Lint menu. Beside it is the **mode**, as in the Activation view's toolbar: **CW**, **Phone** or **Data** puts
+that mode in the QSO panel (Phone SSB or the phone mode you last logged, Data FT8 or the data mode you last logged) and
+lists only its spots; **All** lists every mode's spots and leaves the QSO panel's mode as it is. The two toolbars' mode
+buttons are one setting: change it in one view and the other follows.
+
+At the right are **Offline** (nothing fetched or sent, for when there is no signal) and **Night** (the red look that keeps
+your night vision; the Mac's own appearance stays as you set it), each lit while it is on, then a **button for each panel**
+(QSO, Log Table, Spots, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
+shows: click one to show or hide its panel, as its Panels item does. The Static Map has no button here (it is the
+Activation view's; Panels shows it in the Operating view as before). When the window is too narrow for
 them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items. While a contest
-runs, a **Contest** menu (a checkered flag) sits before the panel buttons: the contest's name, **End Contest**, and
+runs, a **Contest** menu (a checkered flag) sits before Offline and Night: the contest's name, **End Contest**, and
 **Contest…** to open its window.
 
 ![The Operating view on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
