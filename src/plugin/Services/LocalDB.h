@@ -70,6 +70,20 @@ bool backupTo(const std::string &file, std::string *error);
 /// replaced: false, and `*error` says why.
 bool restoreFrom(const std::string &file, std::string *error);
 
+// Local logbooks opened in Nextpad++ (the Logbook's Log pop-up): read-only copies written from the database.
+
+/// The logbooks, by name; none, and no database made, when its file isn't there yet.
+std::vector<adif::db::Logbook> logbooks();
+/// The copies' folder: <config>/Local Logbooks; "" with no config folder.
+std::string copiesFolder();
+/// Whether `path` is a logbook's copy (in copiesFolder()): the shell keeps it read-only whenever it is the active document.
+bool isCopy(const std::string &path);
+/// Where a logbook's copy goes: its name's file in copiesFolder() ("Field Day 2026.adi"); "" with no config folder.
+std::string copyPath(const adif::db::Logbook &logbook);
+/// A logbook's copy written from the database now as ADIF (at copyPath), made read-only on disk: false with `*error` set when it
+/// couldn't be written.
+bool writeCopy(const adif::db::Logbook &logbook, std::string *error);
+
 /// At NPPN_READY: records spots as set, and schedules the hourly chore (old spots removed, the daily backup), the first run a
 /// minute after.
 void startIfWanted();

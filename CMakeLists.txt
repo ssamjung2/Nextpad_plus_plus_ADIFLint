@@ -241,6 +241,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Clocks/Clocks.mm
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
+        src/plugin/Panels/LogTable/LogbookToolbar.mm
         src/plugin/Panels/Map/ContactInHand.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm

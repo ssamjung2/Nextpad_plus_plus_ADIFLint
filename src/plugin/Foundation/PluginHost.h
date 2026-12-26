@@ -157,6 +157,15 @@ void openEditScripts();
 void openBulkEdit(bool shift, bool fromTable);
 /// Opens Sort and Organize, seeded (`seeded`) with a sort and a field order (the Log Table's).
 void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const std::vector<std::string> &seedFields);
+/// Check Log..., Remove Duplicates... and Compare and Merge Logs..., as their menu items open them: the Logbook's Log Tools.
+void openCheckLog();
+void openRemoveDuplicates();
+void openCompareLogs();
+/// The Import (`exports` false) or Export family's windows (Tools/Families.h): their names in its popup's order, English, marked
+/// for translation. The Logbook's Import and Export menus list them.
+std::vector<NSString *> familyNames(bool exports);
+/// Opens a window of the Import or Export family by its place in familyNames(), as the family's popup does.
+void openFamily(bool exports, long member);
 /// Records saved as a CSV file where the user chooses, the outcome given to `said` for the caller's status line: Export CSV's save
 /// (logtools::saveCsv), for the Log Table. The shell defines it.
 void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::string> &columns, NSWindow *window,

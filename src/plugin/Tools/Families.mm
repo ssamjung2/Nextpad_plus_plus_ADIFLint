@@ -115,6 +115,16 @@ NSPopUpButton *popup(Family f, NSInteger current) {
     return p;
 }
 
+NSArray<NSString *> *names(Family f) {
+    size_t n = 0;
+    const Member *m = members(f, &n);
+    NSMutableArray *out = [NSMutableArray array];
+    for (size_t i = 0; i < n; ++i) [out addObject:m[i].label];
+    return out;
+}
+
+void openMember(Family f, NSInteger member) { open(f, member, nil); }
+
 void cmdImport() { openLast(kImport); }
 void cmdExport() { openLast(kExport); }
 

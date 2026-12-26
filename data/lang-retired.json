@@ -417,6 +417,22 @@
     "ko": "Bulk Edit"
    }
   },
+  "Bulk Edit Selected…": {
+   "translations": {
+    "de": "Auswahl gemeinsam bearbeiten…",
+    "es": "Edición en bloque de la selección…",
+    "fr": "Modification groupée de la sélection…",
+    "ja": "選択項目を一括編集…",
+    "ko": "선택 항목 일괄 편집…"
+   },
+   "after": {
+    "de": "Bulk Edit",
+    "es": "Bulk Edit",
+    "fr": "Bulk Edit",
+    "ja": "Bulk Edit",
+    "ko": "Bulk Edit"
+   }
+  },
   "By layer: dots, triangles, diamonds": {
    "translations": {
     "de": "Je Ebene: Punkt, Dreieck, Raute",
@@ -1608,6 +1624,22 @@
     "fr": "Exporter en CSV...",
     "ja": "CSV をエクスポート...",
     "ko": "CSV 내보내기..."
+   },
+   "after": {
+    "de": "Export CSV",
+    "es": "Export CSV",
+    "fr": "Export CSV",
+    "ja": "Export CSV",
+    "ko": "Export CSV"
+   }
+  },
+  "Export CSV…": {
+   "translations": {
+    "de": "CSV exportieren…",
+    "es": "Exportar CSV…",
+    "fr": "Exporter en CSV…",
+    "ja": "CSV をエクスポート…",
+    "ko": "CSV 내보내기…"
    },
    "after": {
     "de": "Export CSV",
@@ -2961,6 +2993,22 @@
     "ko": "{distance} at {bearing}°"
    }
   },
+  "New File…": {
+   "translations": {
+    "de": "Neue Datei…",
+    "es": "Nuevo archivo…",
+    "fr": "Nouveau fichier…",
+    "ja": "新規ファイル…",
+    "ko": "새 파일…"
+   },
+   "after": {
+    "de": "{distance} at {bearing}°",
+    "es": "{distance} at {bearing}°",
+    "fr": "{distance} at {bearing}°",
+    "ja": "{distance} at {bearing}°",
+    "ko": "{distance} at {bearing}°"
+   }
+  },
   "New POTA parks": {
    "translations": {
     "de": "Neue POTA-Parks",
@@ -3425,6 +3473,22 @@
     "ko": "New File…"
    }
   },
+  "Open File…": {
+   "translations": {
+    "de": "Datei öffnen…",
+    "es": "Abrir archivo…",
+    "fr": "Ouvrir un fichier…",
+    "ja": "ファイルを開く…",
+    "ko": "파일 열기…"
+   },
+   "after": {
+    "de": "New File…",
+    "es": "New File…",
+    "fr": "New File…",
+    "ja": "New File…",
+    "ko": "New File…"
+   }
+  },
   "Operating Aids ({style})": {
    "translations": {
     "de": "Betriebshilfen ({style})",
@@ -3624,6 +3688,22 @@
     "fr": "Organiser le journal...",
     "ja": "ログを整理...",
     "ko": "로그 정리..."
+   },
+   "after": {
+    "de": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "es": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "fr": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "ja": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",
+    "ko": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them."
+   }
+  },
+  "Organize Log…": {
+   "translations": {
+    "de": "Log ordnen…",
+    "es": "Organizar el log…",
+    "fr": "Organiser le journal…",
+    "ja": "ログを整理…",
+    "ko": "로그 정리…"
    },
    "after": {
     "de": "Orange rows lack CALL, a valid date and time, BAND or FREQ, or MODE: the validator will mark them.",

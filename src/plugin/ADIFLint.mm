@@ -664,6 +664,15 @@ void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::strin
              void (^said)(NSString *text, int severity)) {
     logtools::saveCsv(recs, columns, window, said);
 }
+void openCheckLog() { checklog::cmdCheckLog(); }
+void openRemoveDuplicates() { logtools::cmdRemoveDuplicates(); }
+void openCompareLogs() { logtools::cmdCompareLogs(); }
+std::vector<NSString *> familyNames(bool exports) {
+    std::vector<NSString *> out;
+    for (NSString *name in families::names(exports ? families::kExport : families::kImport)) out.push_back(name);
+    return out;
+}
+void openFamily(bool exports, long member) { families::openMember(exports ? families::kExport : families::kImport, member); }
 
 // What PluginHost.h's calls reach in the editor, Settings and New QSO: their owners' own functions.
 const adif::LintResult &lint(NppHandle h) { return editor::freshLint(h); }
@@ -943,6 +952,9 @@ extern "C" NPP_EXPORT void beNotified(SCNotification *n) {
                     newqso::cmdNewQso();
                 }
                 enrichlog::documentActivated();
+                // A local logbook's copy (the Logbook's Log pop-up) is read-only whenever it is the active document: Nextpad++ may set
+                // a document's read-only state afresh as it activates it.
+                if (localdb::isCopy(adifhost::path())) adifhost::sci(adifhost::scintilla(), SCI_SETREADONLY, 1);
                 followDocument();
                 capture::documentActivated();
                 // A file's first activation is its opening: Check Log opens for an ADI file, when Settings asks for it.

@@ -528,7 +528,7 @@ void sort() {
         for (NSTableColumn *c in tt.tableColumns)
             if ([c.title isEqualToString:@"TIME_ON"]) timeCol = c.identifier.integerValue;
         tt.sortDescriptors = @[ [NSSortDescriptor sortDescriptorWithKey:[NSString stringWithFormat:@"%ld", (long)timeCol] ascending:NO] ];
-        [findButton(tw2.contentView, @"Organize Log…") performClick:nil];
+        logbookCommand(tw2.contentView, @"tools", @"log.tools.organize");
         NSWindow *ow2 = windowTitled(@"Sort and Organize");
         NSMutableArray *combos = [NSMutableArray array], *pops = [NSMutableArray array];
         if (ow2) {

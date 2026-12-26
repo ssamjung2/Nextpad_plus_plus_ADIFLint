@@ -68,10 +68,16 @@ bool tableVisible();
 /// menu and the status line; the sort kept (tableSort) when the columns are made again. The rows the rows' menu took follow their
 /// records (tableRowMenuFollows).
 void tableRefresh();
+/// Sort and Organize from the table: seeded with its sort and its columns as shown (hidden ones after).
+void tableOrganize();
+/// The rows shown saved as a CSV file, in the columns shown, where the user chooses; what came of it in the status line.
+void tableExportCsv();
 
 // In LogTableEditing.mm. An action on rows finds their records in the log as it is now (the table follows the log a moment after
 // it changes) and writes nothing when one went or can't be told from another: the status line says so, and VoiceOver.
 
+/// The status line, said to VoiceOver too: an action's result or refusal comes where VoiceOver may not be looking.
+void tableSay(NSString *text, int severity);
 /// The field of a table column (0 is "#"), or "".
 std::string tableField(NSInteger column);
 /// The Remove item's title, naming the field when there is one.
@@ -125,5 +131,15 @@ void tableAddField();
 /// Removes `field` from every record that has it in the log as it is now (one undo step); when none has it, the status line says
 /// so.
 void tableRemoveField(const std::string &field);
+
+// In LogbookToolbar.mm.
+
+/// A toolbar of the Log Table's: the Logbook view's (`own` false; after the view switcher, changed by Customize Toolbar… and kept)
+/// or its own window's: the Log pop-up, Import, Export and Log Tools, each its symbol over its name (Icon and Text).
+NSToolbar *logbookToolbar(bool own);
+/// The toolbar's menus in the table's frame's ⋯ menu, in the Operating and Activation views: Log, Import, Export, Log Tools.
+void addLogbookMenus(NSMenu *menu);
+/// The log the table shows, followed: the Log pop-up's name, and Recent's first (tableRecent).
+void followLog();
 
 }  // namespace logtable::internal

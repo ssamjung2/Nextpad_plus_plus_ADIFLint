@@ -81,6 +81,7 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
                     H.doc = data ? std::string((const char *)data.bytes, data.length) : std::string();
                     H.path = file;
                     H.pos = 0;
+                    H.readOnly = false;  // another document, editable until something says otherwise
                     notify(NPPN_BUFFERACTIVATED);
                     notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
                 });
@@ -126,6 +127,7 @@ intptr_t sendMessage(uintptr_t handle, uint32_t msg, uintptr_t w, intptr_t l) {
             case SCI_ENSUREVISIBLEENFORCEPOLICY: return 0;
             case SCI_GRABFOCUS: return 0;
             case SCI_GETREADONLY: return H.readOnly;
+            case SCI_SETREADONLY: H.readOnly = w != 0; return 0;
             case SCI_BEGINUNDOACTION: ++H.undoDepth; ++H.undoActions; return 0;
             case SCI_ENDUNDOACTION: --H.undoDepth; return 0;
             case SCI_SETTARGETRANGE: H.targetStart = (intptr_t)w; H.targetEnd = l; return 0;

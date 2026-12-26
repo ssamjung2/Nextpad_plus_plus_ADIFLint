@@ -8101,6 +8101,7 @@ static void testSettingsPinned() {
         {"tableLotw", "", "off", ""},
         {"tableSort", "", "", ""},
         {"tableButtonsHidden", "", "off", ""},
+        {"tableRecent", "", "", "separator \"|\""},
         {"spotsProgram", "", "", "the program the Spots panel listed"},
         {"spotsSpotholeProgram", "", "", "Spothole's program the Spots panel showed"},
         {"huntTicks", "", "", "separator \",\""},

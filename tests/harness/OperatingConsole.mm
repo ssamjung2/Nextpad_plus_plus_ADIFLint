@@ -160,14 +160,38 @@ void layouts() {
               NSMaxX(nr), NSHeight(nr));
         note.stringValue = was;
     }
-    // The Log Table's New File... and Open File..., before Bulk Edit Selected...
-    NSButton *newFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.newfile") : nil;
-    NSButton *openFile = tw ? (NSButton *)viewWithIdentifier(panelView(tw), @"table.openfile") : nil;
-    NSButton *bulk = tw ? findButton(panelView(tw), @"Bulk Edit Selected…") : nil;
-    CHECK(newFile && openFile && bulk &&
-              [newFile convertRect:newFile.bounds toView:nil].origin.x < [openFile convertRect:openFile.bounds toView:nil].origin.x &&
-              [openFile convertRect:openFile.bounds toView:nil].origin.x < [bulk convertRect:bulk.bounds toView:nil].origin.x,
-          "Log Table: New File... and Open File... before Bulk Edit Selected...");
+    // The Log Table in a frame: Add Row under it, alone; its other commands in its frame's ⋯ menu (Log, Import, Export, Log Tools), the
+    // menus the Logbook view's toolbar has.
+    {
+        NSView *tablePane = tw ? panelView(tw) : nil;
+        NSView *frame = tablePane;
+        while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
+        // A frame's ⋯ menu is its front panel's: the Log Table's tab brought to the front first, the other put back after.
+        NSSegmentedControl *tabs = frame ? (NSSegmentedControl *)viewWithIdentifier(frame, @"frame.tabs") : nil;
+        const NSInteger frontWas = tabs.hidden ? -1 : tabs.selectedSegment;
+        auto showTab = [&](NSInteger at) {
+            if (at < 0 || at >= tabs.segmentCount || at == tabs.selectedSegment) return;
+            tabs.selectedSegment = at;
+            [tabs sendAction:tabs.action to:tabs.target];
+            pump(0.3);
+        };
+        for (NSInteger i = 0; !tabs.hidden && i < tabs.segmentCount; ++i)
+            if ([[tabs labelForSegment:i] isEqualToString:@"Log Table"]) showTab(i);
+        NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
+        [more.menu.delegate menuNeedsUpdate:more.menu];  // as it opens
+        std::string menus;
+        for (NSMenuItem *mi in more.menu.itemArray)
+            if ([mi.identifier hasPrefix:@"log.menu."] && mi.submenu) menus += (menus.empty() ? "" : " ") + str(mi.identifier);
+        NSMutableArray *buttons = [NSMutableArray array];
+        if (tablePane) collect(tablePane, NSButton.class, buttons);
+        std::string titled;
+        for (NSButton *b in buttons)
+            if ([b.title hasSuffix:@"…"] || [b.title isEqualToString:@"Add Row"]) titled += (titled.empty() ? "" : ", ") + str(b.title);
+        CHECK(viewWithIdentifier(tablePane, @"table.addrow") && titled == "Add Row" &&
+                  menus == "log.menu.log log.menu.import log.menu.export log.menu.tools",
+              "Log Table in a frame: Add Row under it, alone (%s); its ⋯ menu's %s", titled.c_str(), menus.c_str());
+        showTab(frontWas);
+    }
     // The layouts: Layout Options' items (the menu bar's Logging & Operating).
     NSMutableArray<NSMenuItem *> *layouts = [NSMutableArray array];
     std::function<void(NSMenu *)> findLayouts = [&](NSMenu *m) {

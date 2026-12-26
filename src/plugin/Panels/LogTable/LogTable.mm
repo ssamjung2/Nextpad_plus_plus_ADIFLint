@@ -174,6 +174,7 @@ void tableRefresh() {
             [table.w setStatus:@"" severity:-1];  // the summary; the help is in the ⓘ
         tableUpdateCount();
         table.shown = adifhost::version(h);
+        followLog();
     } catch (...) {
     }
 }
@@ -189,8 +190,7 @@ static void showButtonsItem(NSMenu *menu) {
     [menu addItem:[table.w buttonsMenuItem]];
 }
 
-// From the Log Table: its sort and its columns as shown (hidden ones after).
-static void openOrganizeFromTable() {
+void tableOrganize() {
     std::vector<adif::SortKey> keys;
     std::string sort = settings::tableSort.get();
     size_t colon = sort.find(':');
@@ -202,6 +202,14 @@ static void openOrganizeFromTable() {
     for (const std::string &f : table.all)
         if (std::find(fields.begin(), fields.end(), f) == fields.end()) fields.push_back(f);
     adifhost::openOrganize(true, keys, fields);
+}
+
+void tableExportCsv() {
+    std::vector<adif::Record> shown;
+    for (NSInteger row : [table.w.table shownRows])
+        if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);
+    ADIFToolPane *pane = table.w;
+    saveCsv(shown, table.columns, pane.view.window, ^(NSString *text, int severity) { [pane setStatus:text severity:severity]; });
 }
 
 }  // namespace logtable::internal
@@ -338,19 +346,15 @@ void open() {
         table.menu = [[NSMenu alloc] initWithTitle:@"Columns"];
         table.menu.autoenablesItems = NO;  // the Remove item is enabled for a column's heading only
         [w.table setHeaderMenu:table.menu];
-        [w addButton:@"New File…" trailing:NO action:^{ tableNewFile(); }].identifier = @"table.newfile";
-        [w addButton:@"Open File…" trailing:NO action:^{ tableOpenFile(); }].identifier = @"table.openfile";
-        [w addButton:@"Bulk Edit Selected…" trailing:NO action:^{ adifhost::openBulkEdit(false, true); }];
-        [w addButton:@"Organize Log…" trailing:NO action:^{ openOrganizeFromTable(); }];
-        [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }];
-        [w addButton:@"Export CSV…" trailing:NO action:^{
-            std::vector<adif::Record> shown;
-            for (NSInteger row : [table.w.table shownRows])
-                if ((size_t)row < table.recs.size()) shown.push_back(table.recs[(size_t)row]);
-            ADIFToolPane *pane = table.w;
-            saveCsv(shown, table.columns, pane.view.window, ^(NSString *text, int severity) { [pane setStatus:text severity:severity]; });
-        }];
-        // Its buttons hidden or shown as you left them: their commands stay in the ADIF Lint menu and the rows' menu.
+        // Add Row under the table; the other commands in the toolbar's menus (the Logbook view's and its own window's) and, in a
+        // console frame, in its ⋯ menu.
+        [w addButton:@"Add Row" trailing:NO action:^{ tableAddRow(); }].identifier = @"table.addrow";
+        table.host.viewToolbar = ^NSToolbar * { return logbookToolbar(false); };
+        const NSRect was = window.frame;
+        window.toolbarStyle = NSWindowToolbarStyleUnified;
+        window.toolbar = logbookToolbar(true);
+        [window setFrame:was display:NO];  // a toolbar may move a window's edge
+        // Its button hidden or shown as you left it: Add Row stays in the rows' menu.
         w.buttonsShown = !settings::tableButtonsHidden.get();
         w.onButtonsShown = ^(BOOL on) { settings::tableButtonsHidden.set(!on); };
     }
@@ -373,7 +377,9 @@ void documentChanged() {
 }
 
 void addCommands(NSMenu *menu, bool inFrame) {
-    if (table.w && inFrame) [menu addItem:[table.w buttonsMenuItem]];
+    if (!table.w || !inFrame) return;
+    addLogbookMenus(menu);
+    [menu addItem:[table.w buttonsMenuItem]];
 }
 
 }  // namespace logtable

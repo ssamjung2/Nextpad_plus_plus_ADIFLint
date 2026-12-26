@@ -153,6 +153,28 @@ bool frameAction(NSWindow *w, NSString *action) {
     return false;
 }
 
+bool logbookCommand(NSView *pane, NSString *menu, NSString *item) {
+    NSMenu *m = nil;
+    for (NSToolbarItem *t in pane.window.toolbar.items)
+        if ([t.itemIdentifier isEqualToString:[@"log.toolbar." stringByAppendingString:menu]])
+            m = [t isKindOfClass:NSMenuToolbarItem.class] ? ((NSMenuToolbarItem *)t).menu : t.menuFormRepresentation.submenu;
+    if (!m) {
+        NSView *frame = pane;
+        while (frame && ![NSStringFromClass(frame.class) isEqualToString:@"ADIFConsoleFrame"]) frame = frame.superview;
+        NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
+        [more.menu.delegate menuNeedsUpdate:more.menu];  // as when it opens
+        for (NSMenuItem *mi in more.menu.itemArray)
+            if ([mi.identifier isEqualToString:[@"log.menu." stringByAppendingString:menu]]) m = mi.submenu;
+    }
+    [m.delegate menuNeedsUpdate:m];
+    for (NSMenuItem *mi in m.itemArray)
+        if ([mi.identifier isEqualToString:item] && mi.enabled) {
+            [m performActionForItemAtIndex:[m indexOfItem:mi]];
+            return true;
+        }
+    return false;
+}
+
 bool openInNewWindow(NSWindow *w) { return frameAction(w, @"frame.actions.newwindow") && w.visible && !consoleOf(w); }
 
 #pragma mark - The key window and the window asked in front

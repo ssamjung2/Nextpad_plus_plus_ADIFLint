@@ -5,7 +5,8 @@
 // rows added and deleted; fields added and removed), each change one undo step; its window made when it first opens.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window): its cells are typed in.
-// Settings:  tableHidden, tableLotw, tableSort, tableButtonsHidden (stored keys: never renamed).
+// Settings:  tableHidden, tableLotw, tableSort, tableButtonsHidden, tableRecent (stored keys: never renamed).
+// Toolbars:  the Logbook view's and its own window's (LogbookToolbar.mm): the Log pop-up, Import, Export, Log Tools.
 // See:       docs/USER_GUIDE.md, "Log Table, Summary and Worked Before".
 #pragma once
 
@@ -39,7 +40,8 @@ void documentChanged();
 /// can't be told from another. False when the table doesn't show, shows another log, or has no row selected.
 bool selection(std::vector<int> *groups);
 #ifdef __OBJC__
-/// Its own commands for its frame's ⋯ menu (`inFrame`; the panel table's, Windowing/Panels.h): Show or Hide Buttons.
+/// Its own commands for its frame's ⋯ menu (`inFrame`; the panel table's, Windowing/Panels.h): its toolbar's menus (Log, Import,
+/// Export, Log Tools), then Show or Hide Buttons.
 void addCommands(NSMenu *menu, bool inFrame);
 #endif
 

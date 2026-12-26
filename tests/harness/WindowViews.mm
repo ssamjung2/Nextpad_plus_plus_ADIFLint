@@ -11,6 +11,7 @@
 
 #import "Harness.h"
 #import "Parts.h"
+#include "adif_db.h"
 
 // The map's Show the Whole World (MapView.h), called through the runtime.
 @protocol MapShowsWorld
@@ -867,7 +868,8 @@ void views() {
         std::string is;
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
-        {kLog, "Logbook — views.adi | logtable | views.switcher | status bar | none | 2"},
+        {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.tools | "
+               "status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
                       "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
                       "status bar | menu | 3"},
@@ -1371,6 +1373,151 @@ void placing() {
           str(found).c_str(), clicked, dragged.c_str(), noClick);
 
     choose(layoutCommand(@"reset"));
+    [window() performClose:nil];
+    pump(0.3);
+}
+
+#pragma mark - The Logbook's toolbar
+
+// A menu's items as it opens, by identifier.
+static NSArray<NSMenuItem *> *itemsOf(NSMenu *menu) {
+    [menu.delegate menuNeedsUpdate:menu];
+    return menu.itemArray;
+}
+
+static NSMenuItem *itemIn(NSMenu *menu, NSString *ident, NSString *title = nil) {
+    for (NSMenuItem *mi in itemsOf(menu))
+        if ([mi.identifier isEqualToString:ident] && (!title || [mi.title isEqualToString:title])) return mi;
+    return nil;
+}
+
+static void chooseIn(NSMenu *menu, NSMenuItem *mi) {
+    if (mi) [menu performActionForItemAtIndex:[menu indexOfItem:mi]];
+    pump(0.5);
+}
+
+void logbook() {
+    LogOpen open;
+    const std::vector<std::string> openWas = H.openFiles;
+    if (!window().visible) run("Start Logging");
+    pump(0.4);
+    choose(kLog);
+
+    // Its items: the view switcher, the Log pop-up, Import, Export, Log Tools, each its symbol over its name; the person's to arrange.
+    NSToolbar *t = window().toolbar;
+    std::string labels;
+    for (NSToolbarItem *item in t.items)
+        if (item.label.length && ![item.itemIdentifier isEqualToString:@"views.switcher"])
+            labels += (labels.empty() ? "" : ", ") + str(item.label);
+    CHECK([t.identifier isEqualToString:@"log.view.toolbar"] && t.displayMode == NSToolbarDisplayModeIconAndLabel &&
+              t.allowsUserCustomization && labels == "Log, Import, Export, Log Tools",
+          "the Logbook's toolbar (%s): Icon and Text (%ld), customisable (%d): %s", str(t.identifier).c_str(), (long)t.displayMode,
+          t.allowsUserCustomization, labels.c_str());
+
+    // The Log pop-up names the log; it lists the open logs (not other files), the log shown ticked; choosing one brings it to the front.
+    NSString *other = [tmp stringByAppendingPathComponent:@"other.adi"];
+    [@"other\n<EOH>\n<CALL:4>K1AB<QSO_DATE:8>20261002<TIME_ON:4>1300<EOR>\n" writeToFile:other atomically:YES encoding:NSUTF8StringEncoding
+                                                                                   error:nil];
+    H.openFiles = {str(other), "/tmp/notes.txt"};
+    NSPopUpButton *pop = (NSPopUpButton *)toolbarItem(window(), @"log.toolbar.log").view;
+    {  // Recent Logs emptied of the logs the parts before showed
+        NSMenu *recentWas = itemIn(pop.menu, @"log.log.recent").submenu;
+        for (NSMenuItem *mi in recentWas.itemArray)
+            if ([mi.identifier isEqualToString:@"log.log.recent.clear"] && mi.enabled)
+                [recentWas performActionForItemAtIndex:[recentWas indexOfItem:mi]];
+    }
+    std::string openLogs;
+    for (NSMenuItem *mi in itemsOf(pop.menu))
+        if ([mi.identifier isEqualToString:@"log.log.open"])
+            openLogs += (openLogs.empty() ? "" : ", ") + str(mi.title) + (mi.state == NSControlStateValueOn ? " (ticked)" : "");
+    const std::string named = str([pop itemAtIndex:0].title);
+    chooseIn(pop.menu, itemIn(pop.menu, @"log.log.open", @"other.adi"));
+    CHECK(named == "views.adi" && openLogs == "views.adi (ticked), other.adi" && !H.opened.empty() && H.opened.back() == str(other),
+          "the Log pop-up names the log (%s), lists the open logs (%s), and brings one to the front (%s)", named.c_str(),
+          openLogs.c_str(), H.opened.empty() ? "none" : H.opened.back().c_str());
+
+    // Recent: a log the table showed that isn't open now; Clear Menu empties it.
+    H.path = "/tmp/views.adi";
+    H.openFiles = {};
+    LogOpen::follow();
+    NSMenuItem *recent = itemIn(pop.menu, @"log.log.recent");
+    std::string recents;
+    for (NSMenuItem *mi in recent.submenu.itemArray)
+        if ([mi.identifier isEqualToString:@"log.log.recent.file"]) recents += (recents.empty() ? "" : ", ") + str(mi.title);
+    NSMenuItem *clear = nil;
+    for (NSMenuItem *mi in recent.submenu.itemArray)
+        if ([mi.identifier isEqualToString:@"log.log.recent.clear"]) clear = mi;
+    if (clear) [recent.submenu performActionForItemAtIndex:[recent.submenu indexOfItem:clear]];
+    pump(0.2);
+    CHECK(recent.enabled && recents == "other.adi" && clear && iniValue("tableRecent").empty(),
+          "the Log pop-up's Recent Logs: %s; Clear Menu empties it (%s)", recents.c_str(), iniValue("tableRecent").c_str());
+
+    // A local logbook: listed with its QSOs, opened as a read-only copy, and named as one.
+    NSString *dbFile = [tmp stringByAppendingPathComponent:@"ADIFLint.sqlite"];
+    adif::db::Database db;
+    std::string error;
+    long long book = db.open(dbFile.UTF8String, &error) ? db.createLogbook("Field Day", "W9BEN", "2026-12-26T00:00:00Z", &error) : -1;
+    if (book > 0)
+        db.addQsos(book, {{{"CALL", "K9XX"}, {"QSO_DATE", "20261226"}, {"TIME_ON", "1500"}, {"BAND", "40m"}, {"MODE", "SSB"}}}, "test",
+                   "2026-12-26T00:00:00Z", &error);
+    db.close();
+    [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFDatabaseChanged" object:nil];
+    NSMenuItem *local = itemIn(pop.menu, @"log.log.local");
+    const std::string localTitle = str(local.title);
+    chooseIn(pop.menu, local);
+    pump(0.4);
+    NSString *copy = [[tmp stringByAppendingPathComponent:@"Local Logbooks"] stringByAppendingPathComponent:@"Field Day.adi"];
+    NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:copy error:nil];
+    const bool readOnly = H.readOnly && [attrs[NSFilePosixPermissions] integerValue] == 0444;
+    const std::string namedNow = str([pop itemAtIndex:0].title);
+    CHECK(book > 0 && localTitle == "Field Day (1 QSO)" && H.path == str(copy) && H.doc.find("<CALL:4>K9XX") != std::string::npos &&
+              readOnly && namedNow == "Local: Field Day",
+          "a local logbook (%s): opened as its copy (%s), read-only (%d), named %s", localTitle.c_str(), H.path.c_str(), readOnly,
+          namedNow.c_str());
+    if (db.open(dbFile.UTF8String, &error)) db.deleteLogbook(book, &error);
+    db.close();
+    [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFDatabaseChanged" object:nil];
+    H.readOnly = false;
+    [NSFileManager.defaultManager removeItemAtPath:copy error:nil];
+    H.path = "/tmp/views.adi";
+    H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+            "<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n";
+    LogOpen::follow();
+
+    // Log Tools: Bulk Edit names the rows chosen, else the whole log's; Import and Export list their windows, Export the QSOs shown
+    // first.
+    NSMenu *tools = ((NSMenuToolbarItem *)toolbarItem(window(), @"log.toolbar.tools")).menu;
+    NSTableView *lt = findTable(frameOf(@"logtable"));
+    [lt selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    pump(0.2);
+    const std::string one = str(itemIn(tools, @"log.tools.bulk").title);
+    [lt deselectAll:nil];
+    pump(0.2);
+    const std::string none = str(itemIn(tools, @"log.tools.bulk").title);
+    std::string toolIds;
+    for (NSMenuItem *mi in itemsOf(tools))
+        if ([mi.identifier hasPrefix:@"log.tools."]) toolIds += (toolIds.empty() ? "" : " ") + str([mi.identifier substringFromIndex:10]);
+    NSMenu *imports = ((NSMenuToolbarItem *)toolbarItem(window(), @"log.toolbar.import")).menu;
+    NSMenu *exports = ((NSMenuToolbarItem *)toolbarItem(window(), @"log.toolbar.export")).menu;
+    NSInteger importCount = 0, exportCount = 0;
+    for (NSMenuItem *mi in itemsOf(imports)) importCount += [mi.identifier hasPrefix:@"log.import."];
+    for (NSMenuItem *mi in itemsOf(exports)) exportCount += [mi.identifier hasPrefix:@"log.export."];
+    CHECK(one == "Bulk Edit 1 Row…" && none == "Bulk Edit…" && toolIds == "check bulk shift dupes organize merge uploads lengths" &&
+              importCount == 7 && exportCount == 5 && [exports.itemArray.firstObject.identifier isEqualToString:@"log.export.shown.csv"],
+          "Log Tools: %s, then %s (%s); Import lists %ld, Export %ld (first %s)", one.c_str(), none.c_str(), toolIds.c_str(),
+          (long)importCount, (long)exportCount, str(exports.itemArray.firstObject.identifier).c_str());
+
+    // Its own window has the same items, without the view switcher, as they come.
+    NSWindow *own = windowTitled(@"Log Table");
+    NSArray *ownItems = [own.toolbar.items valueForKey:@"itemIdentifier"];
+    CHECK([own.toolbar.identifier isEqualToString:@"log.window.toolbar"] && !own.toolbar.allowsUserCustomization &&
+              ![ownItems containsObject:@"views.switcher"] && [ownItems containsObject:@"log.toolbar.tools"],
+          "the Log Table's own window: its toolbar (%s) without the view switcher (%s)", str(own.toolbar.identifier).c_str(),
+          str([ownItems componentsJoinedByString:@" "]).c_str());
+
+    H.openFiles = openWas;
+    [NSFileManager.defaultManager removeItemAtPath:other error:nil];
+    choose(kConsole);
     [window() performClose:nil];
     pump(0.3);
 }

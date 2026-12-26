@@ -1622,15 +1622,25 @@ Editing:
   changes nothing. If the log changes while you choose rows or type, nothing is written and
   the status line says so ("Not written: …").
 
-Buttons:
+The toolbar, in the Logbook view and in the table's own window, names each item under its symbol; right-click it for
+**Customize Toolbar…**, to arrange it or show the symbols only. In a frame of the Operating or Activation view, the frame's ⋯
+menu has the same menus.
 
-- **New File…** creates a new, empty log (a header only) where you choose (the panel slides down from the table's
-  own window, or ADIF Lint's when the table is in it) and opens it;
-  **Open File…** opens a log you have. The table then shows that log.
-- **Organize Log…** opens [Sort and Organize](#sort-and-organize) with the table's sort
-  and its columns as shown, so the file can take the order you see.
-- **Bulk Edit Selected…** edits the selected rows, and **Export CSV…** saves the rows
-  shown. The table follows your edits, in the table or in the editor.
+- **Log**, at its left, names the log the table shows. Its menu lists the logs open in Nextpad++ (choose one to bring it to
+  the front), **Recent Logs** (those the table showed that aren't open now; **Clear Menu** empties it), and your **Local
+  Logbooks** (Settings → Database): choosing one opens a copy of it, read-only, named "Local: Field Day". Its QSOs stay in the
+  database; close the copy and choose the logbook again to see what was added since. **New Log…** creates a new, empty log (a
+  header only) where you choose (the panel slides down from the window) and opens it; **Open Log…** opens a log you have. The
+  table then shows that log.
+- **Import** opens an import: from LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO, a CSV file, or WSJT-X's log.
+- **Export** saves the **QSOs Shown as CSV…** (the rows shown, in the columns shown), or opens an export: activation logs,
+  CSV, Cabrillo or QSL labels.
+- **Log Tools** has **Check Log…**, **Bulk Edit…** (named for the rows chosen: **Bulk Edit 3 Rows…** edits only those),
+  **Shift QSO Times…** (the rows chosen too), **Remove Duplicates…**, **Sort & Organize…** (with the table's sort and its
+  columns as shown, so the file can take the order you see), **Compare and Merge Logs…**, **Uploads & Confirmations…** and
+  **Fix Field Lengths**. The table follows your edits, in the table or in the editor.
+
+**Add Row** stays under the table.
 
 **Log Summary...** reports records, calls, date range, QSOs per band, mode and UTC day,
 DXCC entities, states, grids, parks activated and parks worked (a hunter's tally), and how

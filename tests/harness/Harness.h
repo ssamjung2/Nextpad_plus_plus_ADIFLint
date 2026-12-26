@@ -334,6 +334,10 @@ NSWindow *consoleOf(NSWindow *w);
 /// An action of the ⋯ menu ("frame.actions.close"…) of the console's frame in which the panel of `w` shows, as a person chooses it:
 /// false when it shows in no frame, or the action is off.
 bool frameAction(NSWindow *w, NSString *action);
+/// A command of the Log Table's menus ("log", "import", "export", "tools"; an item's identifier, "log.tools.bulk"…) for the table in
+/// `pane`, as a person chooses it: from its window's toolbar (the Logbook view's, or its own window's), else from its console frame's
+/// ⋯ menu. False when the menu or an enabled item isn't there.
+bool logbookCommand(NSView *pane, NSString *menu, NSString *item);
 /// A panel moved from its console frame into a window of its own (its frame's ⋯ ▸ Open in New Window), the console's layout as it
 /// was: false when it isn't in one after.
 bool openInNewWindow(NSWindow *w);

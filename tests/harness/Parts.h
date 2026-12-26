@@ -477,6 +477,9 @@ void mapDisplay();
 /// Placing a panel: its toolbar button dropped on a frame (beside it, a tab in it, refused onto itself), Place ▸ in the Panels menu
 /// and in a button's menu, and a press on a button (a click as before, a drag the panel's).
 void placing();
+/// The Logbook's toolbar: its labelled items, the Log pop-up (the open logs, Recent Logs, a local logbook opened read-only), Log
+/// Tools naming the rows chosen, Import and Export; the table's own window's toolbar.
+void logbook();
 }  // namespace windowviews
 
 #pragma mark - PanelHosts

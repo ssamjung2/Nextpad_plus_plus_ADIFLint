@@ -427,6 +427,12 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   own More (`chevron.down.circle`, beside the frame's ⋯), letting go what the frame can't show; a toolbar without the controls
   holds likenesses meanwhile (a view has one superview). The map's right-click away from a marker (`menuForEvent:`, bv-18) has the
   layers and display, each also in the Interactive Map menu (HIG Context menus).
+- The **Logbook's toolbar** is the Log Table's, as the World Map's is the Map's (bv-19, `LogbookToolbar.mm`): through its host's
+  `viewToolbar`, `log.view.toolbar` (the view switcher first and immovable, then the Log pop-up, Import, Export and Log Tools),
+  Icon and Text (the owner's choice for the Logbook, whose items are few), customisable and kept by AppKit in the host's
+  defaults; its own window has `log.window.toolbar`, the same items without the switcher, as they come. In a console frame the
+  same menus are in the frame's ⋯ menu (`addCommands`). Each menu is filled as it opens. A local logbook opens as a read-only copy
+  in `<config>/Local Logbooks` (`localdb::writeCopy`), the shell setting it read-only whenever it is the active document.
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

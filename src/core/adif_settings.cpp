@@ -457,7 +457,7 @@ const std::vector<const Spec *> &all() {
         &contactMapSpotInfo.spec, &staticMapSize.spec, &staticMapShow.spec, &staticMapOverlays.spec, &staticMapRegion.spec,
         &staticMapMyRegion.spec,
         // Log Table
-        &tableHidden.spec, &tableLotw.spec, &tableSort.spec, &tableButtonsHidden.spec,
+        &tableHidden.spec, &tableLotw.spec, &tableSort.spec, &tableButtonsHidden.spec, &tableRecent.spec,
         // Spots
         &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec, &spotsFiltersHidden.spec,
         &spotsButtonsHidden.spec, &spotsColumns.spec,

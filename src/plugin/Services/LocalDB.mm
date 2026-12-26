@@ -171,6 +171,57 @@ std::string backupFolder() {
     return dir.empty() ? std::string() : dir + "/Backups";
 }
 
+std::vector<adif::db::Logbook> logbooks() {
+    std::vector<adif::db::Logbook> out;
+    const std::string file = path();
+    if (file.empty() || ![NSFileManager.defaultManager fileExistsAtPath:ADIFString(file)]) return out;
+    with([&](adif::db::Database &d) { out = d.logbooks(); });
+    return out;
+}
+
+std::string copiesFolder() {
+    std::string dir = adifhost::configDir();
+    return dir.empty() ? std::string() : dir + "/Local Logbooks";
+}
+
+bool isCopy(const std::string &path) {
+    const std::string folder = copiesFolder();
+    return !folder.empty() && path.size() > folder.size() + 1 && path.compare(0, folder.size() + 1, folder + "/") == 0;
+}
+
+std::string copyPath(const adif::db::Logbook &logbook) {
+    const std::string folder = copiesFolder();
+    if (folder.empty()) return "";
+    // Its name as a file's: no folder separator, no colon (Finder shows a slash for it), no leading dot.
+    std::string name = logbook.name;
+    for (char &c : name)
+        if (c == '/' || c == ':') c = '-';
+    while (!name.empty() && name[0] == '.') name.erase(0, 1);
+    if (name.empty()) name = "Logbook " + std::to_string(logbook.id);
+    return folder + "/" + name + ".adi";
+}
+
+bool writeCopy(const adif::db::Logbook &logbook, std::string *error) {
+    const std::string file = copyPath(logbook);
+    if (file.empty()) {
+        *error = tr("Nextpad++ gave ADIF Lint no folder to keep a copy in.");
+        return false;
+    }
+    std::string text;
+    const std::string now = adifhost::utcNow("%Y%m%d %H%M%S");
+    with([&](adif::db::Database &d) { text = d.exportAdif(logbook.id, ADIFLINT_VERSION, now); });
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSError *failed = nil;
+    [fm createDirectoryAtPath:ADIFString(copiesFolder()) withIntermediateDirectories:YES attributes:nil error:nil];
+    // Written as a new file put in the old one's place, which a read-only file doesn't stop (the folder is writable).
+    if (![[NSData dataWithBytes:text.data() length:text.size()] writeToFile:ADIFString(file) options:NSDataWritingAtomic error:&failed]) {
+        *error = ADIFStd(failed.localizedDescription ?: T(@"The copy could not be written."));
+        return false;
+    }
+    [fm setAttributes:@{NSFilePosixPermissions : @0444} ofItemAtPath:ADIFString(file) error:nil];
+    return true;
+}
+
 bool autoBackup() { return settings::dbAutoBackup.get(); }
 void setAutoBackup(bool on) {
     settings::dbAutoBackup.set(on);

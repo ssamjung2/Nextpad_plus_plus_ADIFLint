@@ -30,6 +30,11 @@ enum { kUploadQrz, kUploadLotw, kUploadClubLog, kUploadEqsl, kUploadWrl, kUpload
 /// for the menu item, but for WSJT-X's log, whose window (Compare and Merge Logs) has no popup.
 NSPopUpButton *popup(Family f, NSInteger current);
 
+/// A family's members' names in its popup's order: English, marked for translation (T() shows them).
+NSArray<NSString *> *names(Family f);
+/// Opens a member of a family by its place in names(), as its popup does: kept as the one its menu item opens next.
+void openMember(Family f, NSInteger member);
+
 /// Import...: the Import family's member chosen last (LoTW the first time).
 void cmdImport();
 /// Export...: the Export family's member chosen last (Activation logs the first time).

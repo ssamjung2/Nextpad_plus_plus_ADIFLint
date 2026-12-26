@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Log Table's checks: readable dates and times, edits written back, columns chosen, the sort remembered; a spreadsheet's copy,
-// paste and fill; an edit going into the record edited, or into none, and New File... and Open File... as sheets (editChecks); the
+// paste and fill; an edit going into the record edited, or into none, and New Log... and Open Log... as sheets (editChecks); the
 // row actions and Remove FIELD just after a change, into the records chosen or into none; the summary in the status line, the
 // info button, Hide Buttons.
 //
@@ -103,7 +103,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     };
     const size_t top = head.size();
 
-    // New File... and Open File...: a save and an open panel, each a sheet on the window the table is in (its own; in a console frame,
+    // New Log... and Open Log...: a save and an open panel, each a sheet on the window the table is in (its own; in a console frame,
     // the console's), not app-modal (HIG Sheets: a sheet for "a scoped task", such as "choosing a location to save it"); each
     // cancelled, nothing made or opened. The tests' answers put away while each is pressed; a panel run app-modal is ended by a
     // timer that runs in its loop too.
@@ -118,14 +118,14 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
         std::string said;
         int sheets = 0;
         const std::string doc = H.doc;
-        for (NSString *ident in @[ @"table.newfile", @"table.openfile" ]) {
-            const char *answer = [ident isEqualToString:@"table.newfile"] ? "ADIFLINT_TEST_SAVE_DIR" : "ADIFLINT_TEST_OPEN_FILE";
+        for (NSString *ident in @[ @"log.log.new", @"log.log.openfile" ]) {
+            const char *answer = [ident isEqualToString:@"log.log.new"] ? "ADIFLINT_TEST_SAVE_DIR" : "ADIFLINT_TEST_OPEN_FILE";
             std::string kept = getenv(answer) ?: "";
             unsetenv(answer);
-            [(NSButton *)viewWithIdentifier(pane, ident) performClick:nil];
+            logbookCommand(pane, @"log", ident);
             waitUntil([&] { return window.attachedSheet != nil || modal; }, 10);
             NSWindow *sheet = window.attachedSheet;
-            bool ok = [sheet isKindOfClass:[ident isEqualToString:@"table.newfile"] ? NSSavePanel.class : NSOpenPanel.class] &&
+            bool ok = [sheet isKindOfClass:[ident isEqualToString:@"log.log.new"] ? NSSavePanel.class : NSOpenPanel.class] &&
                       sheet.sheetParent == window;
             sheets += ok;
             said += std::string(said.empty() ? "" : "; ") + ident.UTF8String + ": " +
@@ -137,7 +137,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
         }
         [watch invalidate];
         CHECK(sheets == 2 && !modal && !window.attachedSheet && H.doc == doc,
-              "Log Table %s: New File... and Open File... each a sheet on its window, cancelled with nothing made (%s)%s", where,
+              "Log Table %s: New Log... and Open Log... each a sheet on its window, cancelled with nothing made (%s)%s", where,
               said.c_str(), modal ? "; app-modal" : "");
     }
     const size_t belowIt = top + 2 * rec("K7TDX", "1000").size();  // just after K7AFS
@@ -194,11 +194,11 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     }
 
     // Its row's other actions while it is edited, a record having arrived above: they take the rows shown, which they find
-    // among the rows given last as the edit does. Bulk Edit Selected... sets BAND in K7AFS only; Delete Rows deletes it.
+    // among the rows given last as the edit does. Log Tools' Bulk Edit 1 Row... sets BAND in K7AFS only; Delete Rows deletes it.
     {
         bool started = edit(base, "K7AFS");
         std::string arrived = arrive(rec("K9NEW", "0900"), top);
-        [findButton(pane, @"Bulk Edit Selected…") performClick:nil];
+        logbookCommand(pane, @"tools", @"log.tools.bulk");
         pump(0.2);
         NSWindow *bw = windowTitled(@"Bulk Edit");
         NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
@@ -227,7 +227,7 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
         banded.replace(banded.find(line), line.size(), "<QSO_DATE:8>20261006 <TIME_ON:4>1010 <CALL:5>K7AFS <BAND:3>17m <MODE:2>CW <EOR>\n");
         follow(0, SC_MOD_INSERTTEXT);
         CHECK(started && H.doc == banded && editing() && editedCall() == "K7AFS",
-              "Log Table %s: Bulk Edit Selected... while a cell is edited, a record having arrived above: BAND set in the edited "
+              "Log Table %s: Log Tools' Bulk Edit 1 Row... while a cell is edited, a record having arrived above: BAND set in the edited "
               "record and nothing else (%s); the edit still open (%s)",
               where, H.doc == banded ? "so" : "not so", editedCall().c_str());
         H.doc = arrived;
@@ -383,14 +383,14 @@ void features() {
             CHECK(shown, "and shown again");
         }
         // The summary in the status line while nothing else is said (its own window; the status bar's in a console), the help
-        // behind the info button; Hide Buttons in the headings' menu, kept, the buttons' commands still in the rows' menu.
+        // behind the info button; Hide Buttons in the headings' menu, kept (Add Row, still in the rows' menu).
         {
             NSView *help = viewWithIdentifier(tw.contentView, @"table.help");
             NSString *helpText = [help respondsToSelector:NSSelectorFromString(@"details")] ? [help valueForKey:@"details"] : @"";
             const std::string line = status(tw);
             CHECK(!viewWithIdentifier(tw.contentView, @"table.count") && helpText.length && line.find(" record") != std::string::npos,
                   "the Log Table: no summary above it; its status line says %s; the info button: %s", line.c_str(), helpText.UTF8String);
-            NSButton *exportButton = findButton(tw.contentView, @"Export CSV…");
+            NSButton *exportButton = findButton(tw.contentView, @"Add Row");
             [menu.delegate menuNeedsUpdate:menu];  // as it opens
             NSMenuItem *hide = nil;
             for (NSMenuItem *mi in menu.itemArray)
@@ -410,15 +410,14 @@ void features() {
             pump(0.2);
             CHECK(!exportButton.isHiddenOrHasHiddenAncestor && iniValue("tableButtonsHidden") != "1", "Show Buttons: shown again");
         }
-        // Export CSV…: the rows shown saved as a CSV file named after the log (the save dialog replaced by ADIFLINT_TEST_SAVE_DIR),
-        // what came of it in the table's own status line.
+        // Export's QSOs Shown as CSV…: the rows shown saved as a CSV file named after the log (the save dialog replaced by
+        // ADIFLINT_TEST_SAVE_DIR), what came of it in the table's own status line.
         NSString *outDir = [tmp stringByAppendingPathComponent:@"table-csv"];
         [NSFileManager.defaultManager createDirectoryAtPath:outDir withIntermediateDirectories:YES attributes:nil error:nil];
         const char *saveDir = getenv("ADIFLINT_TEST_SAVE_DIR");
         const std::string saveDirWas = saveDir ? saveDir : "";  // the earlier parts' answer, put back for the parts after
         setenv("ADIFLINT_TEST_SAVE_DIR", outDir.UTF8String, 1);
-        NSButton *exportCsv = findButton(tw.contentView, @"Export CSV…");
-        [exportCsv performClick:nil];
+        const bool exportCsv = logbookCommand(tw.contentView, @"export", @"log.export.shown.csv");
         if (saveDir) setenv("ADIFLINT_TEST_SAVE_DIR", saveDirWas.c_str(), 1);
         else unsetenv("ADIFLINT_TEST_SAVE_DIR");
         NSString *name = [[@(H.path.c_str()) lastPathComponent].stringByDeletingPathExtension stringByAppendingPathExtension:@"csv"];
@@ -426,7 +425,7 @@ void features() {
                                                        error:nil];
         std::string said = status(tw);
         CHECK(exportCsv && [saved containsString:@"K1AD"] && said.find("Saved ") == 0 && said.find(name.UTF8String) != std::string::npos,
-              "the Log Table's Export CSV…: %s saved (%s), said in its status line: %s", name.UTF8String, saved.length ? "yes" : "no",
+              "Export's QSOs Shown as CSV…: %s saved (%s), said in its status line: %s", name.UTF8String, saved.length ? "yes" : "no",
               said.c_str());
         // On an empty log # is alone, the last column, which takes up the frame's width when the table is sized (here set as a
         // narrower frame's resizing left it); the log's fields back again bring # at its own width, not that stretch, so they show.
@@ -640,7 +639,7 @@ void edits() {
 
 #pragma mark - Just after a change, and across a column rebuild
 
-// The row actions, Bulk Edit Selected... and the headings' Remove FIELD from Every Record, the log having changed a moment before (the
+// The row actions, Bulk Edit 1 Row... and the headings' Remove FIELD from Every Record, the log having changed a moment before (the
 // table follows it a moment late, so its rows and columns may be a refresh behind): each writes into the records chosen, found in the
 // log as it is, or into none and says so; Remove FIELD removes the field the menu was opened over, by its name.
 void rows() {
@@ -757,11 +756,11 @@ void rows() {
           "Log Table, the row chosen gone a moment before: Delete Rows writes nothing (%s), and says so: %s",
           H.doc == gone ? "so" : "written", status().c_str());
 
-    // Bulk Edit Selected... just after a change: the record chosen, found in the log as it is.
+    // Log Tools' Bulk Edit 1 Row... just after a change: the record chosen, found in the log as it is.
     shown(base);
     chosen = select({"K7BKV"}, nil);
     arrived = arriveAbove();
-    press(findButton(pane, @"Bulk Edit Selected…"));
+    logbookCommand(pane, @"tools", @"log.tools.bulk");
     NSWindow *bw = windowTitled(@"Bulk Edit");
     NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array], *pops = [NSMutableArray array],
                    *boxes = [NSMutableArray array];
@@ -785,7 +784,7 @@ void rows() {
     press(findButton(bw.contentView, @"Apply 1 Change"));
     [bw orderOut:nil];
     CHECK(chosen && bw && onlyIn(H.doc, arrived, "K7BKV", "<BAND:3>17m", ""),
-          "Log Table, just after a change: Bulk Edit Selected... sets BAND in K7BKV, the row chosen, and nothing else:\n%s", H.doc.c_str());
+          "Log Table, just after a change: Bulk Edit 1 Row... sets BAND in K7BKV, the row chosen, and nothing else:\n%s", H.doc.c_str());
 
     // Remove FIELD from Every Record, the columns made again while its menu is open: a field arriving before COMMENT (NAME) moves
     // COMMENT's column; the field the menu opened over is removed, and no other. And the field gone meanwhile: removed from none.

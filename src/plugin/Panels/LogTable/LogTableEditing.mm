@@ -27,8 +27,7 @@ namespace logtable::internal {
 
 #pragma mark - The status line and the selection
 
-// The status line, said to VoiceOver too: an action's result or refusal comes where VoiceOver may not be looking.
-static void tableSay(NSString *text, int severity) {
+void tableSay(NSString *text, int severity) {
     [table.w setStatus:text severity:severity];
     [table.w announce:T(text)];
 }
