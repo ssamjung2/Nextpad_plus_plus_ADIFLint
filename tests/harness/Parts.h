@@ -192,6 +192,9 @@ void features();
 void spreadsheet();
 /// The edit checks, the Log Table on its own.
 void edits();
+/// The filter bar: each filter, together with the others and the search; Clear, Find Incomplete QSOs, the Filters button, More
+/// Filters… in a narrow window, Bulk Edit on the rows shown.
+void filters();
 /// The row actions, Bulk Edit Selected... and Remove FIELD from Every Record just after the log changed: into the records chosen, found
 /// in the log as it is, or into none and said; the field the headings' menu opened over, by its name.
 void rows();

@@ -60,6 +60,10 @@ struct ADIFRecordsColumn {
       keepTicks:(BOOL)keepTicks;
 /// Shows only the rows with a cell containing `text` (letters compared without case); empty shows them all.
 - (void)setFilter:(NSString *)text;
+/// Shows only the rows `allowed` lets through (by model row), with the text filter too; empty lets every row through.
+- (void)setAllowedRows:(const std::vector<bool> &)allowed;
+/// The same for the rows about to be given (setRows: shows them, once): what is shown now is left as it is.
+- (void)setAllowedRowsForNextRows:(const std::vector<bool> &)allowed;
 /// The model rows shown, in display order.
 - (std::vector<NSInteger>)shownRows;
 /// The model rows selected.

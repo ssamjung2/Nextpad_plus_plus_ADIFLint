@@ -576,6 +576,8 @@ inline constexpr Flag tableLotw{"tableLotw", kOff, kView, Owner::logTable, page:
 inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTable, page::none, panel::logTable};
 /// Its buttons hidden (Hide Buttons, in its frame's ⋯ menu and its right-click menus).
 inline constexpr Flag tableButtonsHidden{"tableButtonsHidden", kOff, kView, Owner::logTable, page::none, panel::logTable};
+/// The Log Table's filter bar hidden by its Filters button (its choices last the session; the search stays).
+inline constexpr Flag tableFiltersHidden{"tableFiltersHidden", kOff, kView, Owner::logTable, page::none, panel::logTable};
 /// The logs the Logbook showed last, newest first (its Log pop-up's Recent), by path; at most ten.
 inline constexpr Text tableRecent{"tableRecent", kList, "", "|", kInternal, Owner::logTable, page::none, panel::none};
 

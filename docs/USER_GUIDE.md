@@ -1580,6 +1580,25 @@ editor), each field with its length, and an uploaded QSO whose data changes beco
 
 ![Log Table: QSOs with readable dates and times, editable cells, and Bulk Edit, Organize Log, Add Row and Export CSV buttons](images/log-table.png)
 
+The filter bar, beside the filter box, narrows the rows further. Each filter keeps the QSOs it names, and they apply
+together, with the filter box too:
+
+- **Band** (the log's bands) and **Mode** (CW, Phone or Data, or one of the log's modes).
+- **Date**: today, the last 7 days, this month, this year, or **Custom Range…** (from one day to another, UTC).
+- **Confirmation**: confirmed (by LoTW, eQSL or card), confirmed by one of them, not confirmed, or not uploaded anywhere.
+- **Program**: QSOs with a station in POTA, SOTA, WWFF or IOTA. **Country**: one of the log's DXCC entities.
+- **Grid**: type a field or a square (EN, EN52). **Zone**: one of the log's CQ or ITU zones.
+- **Distance**: under 500 km, 500 to 3,000 km, over 3,000 km (in miles: 300 and 1,900), not known, or **Custom Range…**, in
+  km or miles as the Map's list shows them (the DISTANCE field, else from your grid to theirs).
+- **Power** (TX_PWR): QRP (5 W or less), 100 W or less, over 100 W, or not recorded.
+- **Problems**: the QSOs Check Log finds problems in, or the incomplete ones (no name, QTH or grid): the QSOs worth enriching.
+  **Log Tools ▸ Find Incomplete QSOs** chooses the second.
+
+**Clear** turns every filter off (the filter box stays). In a narrow window the filters from Program on move into **More
+Filters…**. **Filters** hides the bar, and says how many filters are still on ("Filters (2)"). The filters last until Nextpad++
+quits; whether the bar shows is remembered. With a filter on and no row chosen, Bulk Edit and Shift QSO Times act on the rows
+shown (**Bulk Edit 12 Rows Shown…**).
+
 - Click a heading to sort; the sort is remembered. Bands sort by frequency (160m before
   20m), dates and times in time order, numbers by value, and empty cells last.
 - Choosing a row shows its QSO in QSO Details and the Static Map (see [QSO Details](#qso-details)), and its record in the
@@ -1635,8 +1654,9 @@ menu has the same menus.
 - **Import** opens an import: from LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO, a CSV file, or WSJT-X's log.
 - **Export** saves the **QSOs Shown as CSV…** (the rows shown, in the columns shown), or opens an export: activation logs,
   CSV, Cabrillo or QSL labels.
-- **Log Tools** has **Check Log…**, **Bulk Edit…** (named for the rows chosen: **Bulk Edit 3 Rows…** edits only those),
-  **Shift QSO Times…** (the rows chosen too), **Remove Duplicates…**, **Sort & Organize…** (with the table's sort and its
+- **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Bulk Edit…** (named for the rows
+  chosen: **Bulk Edit 3 Rows…** edits only those; with none chosen, the rows shown), **Shift QSO Times…** (the same rows),
+  **Remove Duplicates…**, **Sort & Organize…** (with the table's sort and its
   columns as shown, so the file can take the order you see), **Compare and Merge Logs…**, **Uploads & Confirmations…** and
   **Fix Field Lengths**. The table follows your edits, in the table or in the editor.
 

@@ -92,6 +92,7 @@ add_library(adif_core STATIC
     src/core/adif_contest.cpp
     src/core/adif_labels.cpp
     src/core/adif_world.cpp
+    src/core/adif_logfilter.cpp
     src/core/adif_world_data.cpp
     src/core/adif_overlays_data.cpp
     src/core/adif_palette.cpp
@@ -242,6 +243,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogTable.mm
         src/plugin/Panels/LogTable/LogTableEditing.mm
         src/plugin/Panels/LogTable/LogbookToolbar.mm
+        src/plugin/Panels/LogTable/LogFilterBar.mm
         src/plugin/Panels/Map/ContactInHand.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm
@@ -474,6 +476,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/InteractiveMap/VoiceOver.mm
         tests/harness/LanguageReport.mm
         tests/harness/LogTable.mm
+        tests/harness/LogFilterBar.mm
         tests/harness/LogTools.mm
         tests/harness/Looks.mm
         tests/harness/main.mm

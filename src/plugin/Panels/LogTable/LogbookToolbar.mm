@@ -64,6 +64,20 @@ size_t chosenRows() {
     return [table.w.table selectedRows].size();
 }
 
+// With none chosen, the toolbar's menus act on the rows shown when the search or the filters hide some (hunt1): -1 when they hide
+// none (the whole log), else how many show.
+long shownOnly() {
+    if (!table.w || table.buffer != buffer() || chosenRows()) return -1;
+    const size_t n = [table.w.table shownRows].size();
+    return n < table.recs.size() ? (long)n : -1;
+}
+
+// Bulk Edit or Shift QSO Times on the chosen rows; with none chosen, on the rows shown (chosen first), else the whole log.
+void bulkEdit(bool shift) {
+    if (shownOnly() > 0) [(NSTableView *)table.w.table.view.documentView selectAll:nil];
+    openBulkEdit(shift, chosenRows() > 0);
+}
+
 void fill(Menu kind, NSMenu *menu);
 void fillLog(NSMenu *menu);
 
@@ -221,14 +235,18 @@ void fillExport(NSMenu *menu) {
 
 void fillTools(NSMenu *menu) {
     const size_t chosen = chosenRows();
+    const long shown = shownOnly();
     add(menu, T(@"Check Log…"), @"log.tools.check", ^{ openCheckLog(); });
+    add(menu, T(@"Find Incomplete QSOs"), @"log.tools.incomplete", ^{ findIncomplete(); });
     [menu addItem:NSMenuItem.separatorItem];
-    // Bulk Edit and Shift QSO Times take the chosen rows, else the whole log.
-    NSString *bulk = chosen == 1 ? T(@"Bulk Edit 1 Row…")
-                   : chosen     ? TF(@"Bulk Edit {n} Rows…", @{@"n" : [NSString stringWithFormat:@"%zu", chosen]})
-                                : T(@"Bulk Edit…");
-    add(menu, bulk, @"log.tools.bulk", ^{ openBulkEdit(false, chosenRows() > 0); });
-    add(menu, T(@"Shift QSO Times…"), @"log.tools.shift", ^{ openBulkEdit(true, chosenRows() > 0); });
+    // Bulk Edit and Shift QSO Times take the chosen rows, else the rows shown, else the whole log; none shown, nothing.
+    NSString *bulk = chosen == 1  ? T(@"Bulk Edit 1 Row…")
+                   : chosen       ? TF(@"Bulk Edit {n} Rows…", @{@"n" : [NSString stringWithFormat:@"%zu", chosen]})
+                   : shown == 1   ? T(@"Bulk Edit 1 Row Shown…")
+                   : shown > 1    ? TF(@"Bulk Edit {n} Rows Shown…", @{@"n" : [NSString stringWithFormat:@"%ld", shown]})
+                                  : T(@"Bulk Edit…");
+    add(menu, bulk, @"log.tools.bulk", ^{ bulkEdit(false); }).enabled = shown != 0;
+    add(menu, T(@"Shift QSO Times…"), @"log.tools.shift", ^{ bulkEdit(true); }).enabled = shown != 0;
     add(menu, T(@"Remove Duplicates…"), @"log.tools.dupes", ^{ openRemoveDuplicates(); });
     add(menu, T(@"Sort & Organize…"), @"log.tools.organize", ^{ tableOrganize(); });
     add(menu, T(@"Compare and Merge Logs…"), @"log.tools.merge", ^{ openCompareLogs(); });

@@ -1,13 +1,15 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Log Table's state, and the functions its two files share: LogTable.mm (the panel, its table filled from the active log) and
-// LogTableEditing.mm (its editing, as in a spreadsheet). The panel's interface is LogTable.h.
+// The Log Table's state, and the functions its files share: LogTable.mm (the panel, its table filled from the active log),
+// LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars) and LogFilterBar.mm (its filter bar). The
+// panel's interface is LogTable.h.
 #pragma once
 
 #import "UI/ToolPane.h"
 #import "Foundation/PluginHost.h"
 #import "Windowing/PanelHost.h"
+#include "adif_logfilter.h"
 #include "adif_tools.h"
 
 #include <set>
@@ -54,6 +56,7 @@ struct Table {
     NSView *addRow = nil;                         ///< the Add Field row: the name to add, Add Column and Cancel
     NSComboBox *addName = nil;                    ///< the field's name in it, typed or chosen
     bool lotwShown = false;                       ///< the LoTW column (each call's last LoTW upload) shows, after the fields
+    adif::logfilter::Filter filter;               ///< the filter bar's choices, applied with the search (for the session)
 };
 /// The Log Table's state (LogTable.mm).
 extern Table table;
@@ -68,6 +71,8 @@ bool tableVisible();
 /// menu and the status line; the sort kept (tableSort) when the columns are made again. The rows the rows' menu took follow their
 /// records (tableRowMenuFollows).
 void tableRefresh();
+/// Its summary: how many records, or how many of them the search and the filters show.
+void tableUpdateCount();
 /// Sort and Organize from the table: seeded with its sort and its columns as shown (hidden ones after).
 void tableOrganize();
 /// The rows shown saved as a CSV file, in the columns shown, where the user chooses; what came of it in the status line.
@@ -141,5 +146,23 @@ NSToolbar *logbookToolbar(bool own);
 void addLogbookMenus(NSMenu *menu);
 /// The log the table shows, followed: the Log pop-up's name, and Recent's first (tableRecent).
 void followLog();
+
+// In LogFilterBar.mm.
+
+/// The filter bar's controls, for the search's row: Band to Problems, More Filters… and Clear.
+NSArray<NSView *> *makeFilterBar();
+/// The bar is in `row` (the search's): from now on, when the row has no room for every filter on one line, those from Program on
+/// go into More Filters….
+void filterBarPlaced(NSView *row);
+/// The controls the Filters button hides and shows itself (the rest follow filtersShownChanged).
+NSArray<NSView *> *filterBarRows();
+/// The Filters button hid or showed the bar.
+void filtersShownChanged();
+/// The rows of the log as `r` reads `text` the bar's filters let through, by model row; empty when none is on (every row).
+std::vector<bool> filterRowsFor(std::string_view text, const adif::LintResult &r);
+/// Every filter off (the search stays).
+void clearFilters();
+/// Find Incomplete QSOs (Log Tools): the rows without a name, QTH or grid, the bar shown.
+void findIncomplete();
 
 }  // namespace logtable::internal

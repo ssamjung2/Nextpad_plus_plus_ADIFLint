@@ -109,6 +109,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     BOOL _pendingKeep;
     std::vector<NSInteger> _shown;  // display order -> model row
     std::string _filter;            // upper case
+    std::vector<bool> _allowed;     // by model row: the owner's own filter; empty, every row
     // What the rows showed as new columns came (setColumns), for the next setRows with keys: the rows chosen, the scroll.
     bool _carrying;
     std::set<std::string> _carriedKeys;
@@ -287,6 +288,16 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     [self rebuild];
 }
 
+- (void)setAllowedRows:(const std::vector<bool> &)allowed {
+    if (allowed == _allowed) return;
+    _allowed = allowed;
+    [self rebuild];
+}
+
+- (void)setAllowedRowsForNextRows:(const std::vector<bool> &)allowed {
+    _allowed = allowed;
+}
+
 // Recompute the shown rows (filter, then sort), keeping the selection.
 - (void)rebuild {
     [self rebuildSelecting:[self selectedShownRows]];
@@ -295,6 +306,7 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
 - (void)rebuildSelecting:(std::vector<NSInteger>)selected {
     _shown.clear();
     for (size_t r = 0; r < _rows.size(); ++r) {
+        if (!_allowed.empty() && (r >= _allowed.size() || !_allowed[r])) continue;
         bool keep = _filter.empty();
         for (size_t c = 0; !keep && c < _rows[r].size(); ++c) keep = containsNoCase(_rows[r][c], _filter);
         if (keep) _shown.push_back((NSInteger)r);

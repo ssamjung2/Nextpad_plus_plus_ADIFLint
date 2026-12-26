@@ -68,7 +68,7 @@ bool tableVisible() { return table.host.shown; }
 
 // Its summary: how many records, or how many of them the search shows; in the one window's status bar ("Log: 257 QSOs"), else
 // its status line.
-static void tableUpdateCount() {
+void tableUpdateCount() {
     if (!table.w) return;
     const size_t shown = [table.w.table shownRows].size(), all = table.recs.size();
     NSString *full = shown == all ? ADIFString(plural(all, "record"))
@@ -164,7 +164,9 @@ void tableRefresh() {
         }
         table.cells = rows;
         // Keys keep the selection on the same record when others are added, removed or reordered.
+        [table.w.table setAllowedRowsForNextRows:filterRowsFor(text, r)];  // the filter bar's, applied with the rows
         [table.w.table setRows:rows severities:ui::kNoSev keys:adif::recordKeys(table.recs) ticks:ui::kNoTicks keepTicks:NO];
+        table.w.filtersOn = table.filter.count();
         if (!hasRecords(r))
             [table.w setStatus:@"No records. Open an ADIF log (.adi), or add one with New QSO." severity:-1];
         else if (r.structuralErrors)
@@ -252,7 +254,20 @@ void open() {
                      @"clears, Command-Delete deletes rows; right-click for more. Choosing a row shows its QSO in QSO "
                      @"Details and the Static Map; double-click # to edit it in the QSO panel. Click a heading to sort; "
                      @"right-click the headings to choose, add or remove columns.")];
-        [w addOptionRow:@[ table.search, w.helpButton ]];
+        // The search, then the filter bar (LogFilterBar.mm), the Filters button that hides it (kept), and the ⓘ.
+        NSMutableArray<NSView *> *searchRow = [NSMutableArray arrayWithObject:table.search];
+        [searchRow addObjectsFromArray:makeFilterBar()];
+        [searchRow addObjectsFromArray:@[ w.filtersButton, w.helpButton ]];
+        w.filtersButton.controlSize = NSControlSizeSmall;
+        w.filtersButton.font = theme::small();
+        [w addOptionRow:searchRow];
+        w.filterRows = filterBarRows();
+        w.filtersShown = !settings::tableFiltersHidden.get();
+        w.onFiltersShown = ^(BOOL on) {
+            settings::tableFiltersHidden.set(!on);
+            filtersShownChanged();
+        };
+        filterBarPlaced(table.search.superview);
         ADIFOnAction(table.search, ^{
             [table.w.table setFilter:table.search.stringValue];
             tableUpdateCount();

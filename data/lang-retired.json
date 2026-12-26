@@ -321,22 +321,6 @@
     "ko": "Antenna"
    }
   },
-  "Any program": {
-   "translations": {
-    "de": "Alle Programme",
-    "es": "Cualquier programa",
-    "fr": "Tous programmes",
-    "ja": "すべてのプログラム",
-    "ko": "모든 프로그램"
-   },
-   "after": {
-    "de": "Any distance",
-    "es": "Any distance",
-    "fr": "Any distance",
-    "ja": "Any distance",
-    "ko": "Any distance"
-   }
-  },
   "Applications...": {
    "translations": {
     "de": "Anwendungen...",

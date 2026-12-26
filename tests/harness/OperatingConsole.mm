@@ -161,7 +161,7 @@ void layouts() {
         note.stringValue = was;
     }
     // The Log Table in a frame: Add Row under it, alone; its other commands in its frame's ⋯ menu (Log, Import, Export, Log Tools), the
-    // menus the Logbook view's toolbar has.
+    // menus the Logbook view's toolbar has (in its window, the toolbar's).
     {
         NSView *tablePane = tw ? panelView(tw) : nil;
         NSView *frame = tablePane;
@@ -177,19 +177,21 @@ void layouts() {
         };
         for (NSInteger i = 0; !tabs.hidden && i < tabs.segmentCount; ++i)
             if ([[tabs labelForSegment:i] isEqualToString:@"Log Table"]) showTab(i);
-        NSPopUpButton *more = frame ? (NSPopUpButton *)viewWithIdentifier(frame, @"frame.actions") : nil;
-        [more.menu.delegate menuNeedsUpdate:more.menu];  // as it opens
+        // Each menu by an item of it: the frame's ⋯ submenus, or the toolbar's when an earlier part left the table in its own window.
         std::string menus;
-        for (NSMenuItem *mi in more.menu.itemArray)
-            if ([mi.identifier hasPrefix:@"log.menu."] && mi.submenu) menus += (menus.empty() ? "" : " ") + str(mi.identifier);
+        for (NSString *item : {@"log.log.openfile", @"log.import.0", @"log.export.shown.csv", @"log.tools.check"})
+            if (NSMenuItem *mi = logbookItem(tablePane, [item componentsSeparatedByString:@"."][1], item))
+                menus += (menus.empty() ? "" : " ") + str(mi.identifier);
         NSMutableArray *buttons = [NSMutableArray array];
         if (tablePane) collect(tablePane, NSButton.class, buttons);
-        std::string titled;
+        std::string titled;  // the buttons under the table (the filter bar's More Filters… is above it)
         for (NSButton *b in buttons)
-            if ([b.title hasSuffix:@"…"] || [b.title isEqualToString:@"Add Row"]) titled += (titled.empty() ? "" : ", ") + str(b.title);
+            if (([b.title hasSuffix:@"…"] || [b.title isEqualToString:@"Add Row"]) && ![b.identifier hasPrefix:@"table.filter."])
+                titled += (titled.empty() ? "" : ", ") + str(b.title);
         CHECK(viewWithIdentifier(tablePane, @"table.addrow") && titled == "Add Row" &&
-                  menus == "log.menu.log log.menu.import log.menu.export log.menu.tools",
-              "Log Table in a frame: Add Row under it, alone (%s); its ⋯ menu's %s", titled.c_str(), menus.c_str());
+                  menus == "log.log.openfile log.import.0 log.export.shown.csv log.tools.check",
+              "Log Table %s: Add Row under it, alone (%s); its menus' %s", frame ? "in a frame" : "in its window", titled.c_str(),
+              menus.c_str());
         showTab(frontWas);
     }
     // The layouts: Layout Options' items (the menu bar's Logging & Operating).

@@ -48,6 +48,7 @@
 #include "adif_tools.h"
 #include "adif_upload.h"
 #include "adif_geo.h"
+#include "adif_logfilter.h"
 #include "adif_country.h"
 #include "adif_programs.h"
 #include "adif_formats.h"
@@ -4455,6 +4456,75 @@ static void testDetail(const char *path) {
           "a cut, padded or wrong file is refused");
 }
 
+// The Logbook's filter bar: each record's facts, and the filters applied together.
+static void testLogFilter() {
+    namespace lf = adif::logfilter;
+    const std::string log =
+        "log\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+        "<CALL:4>K1AB<QSO_DATE:8>20260105<BAND:3>20M<MODE:2>CW<GRIDSQUARE:6>FN42aa<MY_GRIDSQUARE:6>EN52wa<LOTW_QSL_RCVD:1>Y"
+        "<NAME:3>Bob<QTH:6>Boston<TX_PWR:1>5<POTA_REF:7>US-0001<EOR>\n"
+        "<CALL:5>DL1XX<QSO_DATE:8>20260610<BAND:3>40m<MODE:3>SSB<SUBMODE:3>USB<LOTW_QSL_SENT:1>Y<TX_PWR:3>400<CQZ:2>14<ITUZ:2>28"
+        "<DXCC:3>230<EOR>\n"
+        "<CALL:5>W7XYZ<QSO_DATE:8>20261201<BAND:3>20m<MODE:3>FT8<DISTANCE:4>2500<SOTA_REF:9>W7A/AW-01<QSL_RCVD:1>V"
+        "<NAME:3>Amy<QTH:7>Phoenix<GRIDSQUARE:4>DM33<EOR>\n";
+    adif::LintResult r = lintModel(log);
+    std::vector<lf::Facts> f = lf::facts(log, r, {}, "");
+    CHECK(f.size() == 3 && f[0].band == "20m" && f[0].modeGroup == 0 && f[1].submode == "USB" && f[1].modeGroup == 1 &&
+              f[2].modeGroup == 2 && f[0].byLotw && !f[0].uploaded && f[1].uploaded && f[2].byCard,
+          "logfilter: the bands, modes, groups and confirmations");
+    CHECK(f.size() == 3 && f[0].programs.count("POTA") && f[2].programs.count("SOTA") && f[1].dxcc == 230 && f[1].cq == 14 &&
+              f[1].itu == 28 && f[0].watts == 5 && f[1].watts == 400 && f[2].watts < 0 && !f[0].incomplete && f[1].incomplete,
+          "logfilter: programs, entity, zones, power, incomplete");
+    // Distance: DISTANCE as written; else from MY_GRIDSQUARE (EN52wa) to FN42aa, about 1,300 km; else from the home grid.
+    CHECK(f.size() == 3 && f[2].km == 2500 && f[0].km > 1200 && f[0].km < 1450 && f[1].km < 0, "logfilter: distances %.0f %.0f %.0f",
+          f.size() == 3 ? f[0].km : 0, f.size() == 3 ? f[1].km : 0, f.size() == 3 ? f[2].km : 0);
+    auto shown = [&](const lf::Filter &flt) {
+        std::string calls;
+        for (size_t i = 0; i < f.size(); ++i)
+            if (lf::matches(flt, f[i])) calls += std::to_string(i);
+        return calls;
+    };
+    lf::Filter any;
+    CHECK(shown(any) == "012" && any.count() == 0, "logfilter: no filter shows every QSO");
+    lf::Filter band;
+    band.band = "20M";
+    lf::Filter phone;
+    phone.modeGroup = 1;
+    lf::Filter usb;
+    usb.mode = "usb";
+    lf::Filter dates;
+    dates.from = "20260601";
+    lf::Filter until;
+    until.to = "20260610";
+    CHECK(shown(band) == "02" && shown(phone) == "1" && shown(usb) == "1" && shown(dates) == "12" && shown(until) == "01",
+          "logfilter: band, mode group, a mode by its submode, from and to");
+    lf::Filter conf, notConf, card, notUp;
+    conf.confirmation = lf::Confirmation::confirmed;
+    notConf.confirmation = lf::Confirmation::notConfirmed;
+    card.confirmation = lf::Confirmation::card;
+    notUp.confirmation = lf::Confirmation::notUploaded;
+    CHECK(shown(conf) == "02" && shown(notConf) == "1" && shown(card) == "2" && shown(notUp) == "02",
+          "logfilter: confirmed, not, by card, not uploaded");
+    lf::Filter pota, grid, zone, near, unknown, qrp, over, noPower, incomplete;
+    pota.program = "pota";
+    grid.grid = "fn";
+    zone.cq = 14;
+    near.kmTo = 2000;
+    unknown.distanceUnknown = true;
+    qrp.power = lf::Power::qrp;
+    over.power = lf::Power::over100;
+    noPower.power = lf::Power::notRecorded;
+    incomplete.problems = lf::Problems::incomplete;
+    CHECK(shown(pota) == "0" && shown(grid) == "0" && shown(zone) == "1" && shown(near) == "0" && shown(unknown) == "1" &&
+              shown(qrp) == "0" && shown(over) == "1" && shown(noPower) == "2" && shown(incomplete) == "1",
+          "logfilter: program, grid, zone, distance, unknown distance, power, incomplete");
+    lf::Filter both;
+    both.band = "20m";
+    both.confirmation = lf::Confirmation::card;
+    both.kmFrom = 2000;
+    CHECK(shown(both) == "2" && both.count() == 3, "logfilter: filters apply together, and are counted (%d)", both.count());
+}
+
 static void testWorld() {
     size_t rings = layerShapeCount(MapLayer::Land110), points = 0;
     double minLat = 90, maxLat = -90;
@@ -8101,6 +8171,7 @@ static void testSettingsPinned() {
         {"tableLotw", "", "off", ""},
         {"tableSort", "", "", ""},
         {"tableButtonsHidden", "", "off", ""},
+        {"tableFiltersHidden", "", "off", ""},
         {"tableRecent", "", "", "separator \"|\""},
         {"spotsProgram", "", "", "the program the Spots panel listed"},
         {"spotsSpotholeProgram", "", "", "Spothole's program the Spots panel showed"},
@@ -8458,6 +8529,7 @@ int main(int argc, char **argv) {
     testContestAndSpothole();
     testLabels();
     testWorld();
+    testLogFilter();
     testWorked();
     testRegionsAndSun();
     testPmtiles();

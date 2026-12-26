@@ -338,6 +338,8 @@ bool frameAction(NSWindow *w, NSString *action);
 /// `pane`, as a person chooses it: from its window's toolbar (the Logbook view's, or its own window's), else from its console frame's
 /// ⋯ menu. False when the menu or an enabled item isn't there.
 bool logbookCommand(NSView *pane, NSString *menu, NSString *item);
+/// The same item, filled as its menu opens, to read (its title, whether it is enabled); nil when it isn't there.
+NSMenuItem *logbookItem(NSView *pane, NSString *menu, NSString *item);
 /// A panel moved from its console frame into a window of its own (its frame's ⋯ ▸ Open in New Window), the console's layout as it
 /// was: false when it isn't in one after.
 bool openInNewWindow(NSWindow *w);

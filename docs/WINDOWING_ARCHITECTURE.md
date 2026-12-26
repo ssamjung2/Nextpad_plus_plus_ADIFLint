@@ -433,6 +433,11 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   defaults; its own window has `log.window.toolbar`, the same items without the switcher, as they come. In a console frame the
   same menus are in the frame's ⋯ menu (`addCommands`). Each menu is filled as it opens. A local logbook opens as a read-only copy
   in `<config>/Local Logbooks` (`localdb::writeCopy`), the shell setting it read-only whenever it is the active document.
+- The **Logbook's filter bar** (bv-19, `LogFilterBar.mm`) sits in the search's row: its facts per record come from
+  `adif::logfilter::facts` (core, over `mapData` and Check Log's problems), and `RecordsTable`'s row mask (`setAllowedRows:`)
+  applies them with the text search, set before `setRows:` on a refresh so the table is made once. Its choices last the session
+  (`table.filter`); `tableFiltersHidden` keeps whether it shows. A frame-width observer moves the filters from Program on into
+  More Filters… when the row can't hold them on one line (as the Map's bar).
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

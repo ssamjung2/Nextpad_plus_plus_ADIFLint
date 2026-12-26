@@ -153,7 +153,7 @@ bool frameAction(NSWindow *w, NSString *action) {
     return false;
 }
 
-bool logbookCommand(NSView *pane, NSString *menu, NSString *item) {
+NSMenuItem *logbookItem(NSView *pane, NSString *menu, NSString *item) {
     NSMenu *m = nil;
     for (NSToolbarItem *t in pane.window.toolbar.items)
         if ([t.itemIdentifier isEqualToString:[@"log.toolbar." stringByAppendingString:menu]])
@@ -168,11 +168,15 @@ bool logbookCommand(NSView *pane, NSString *menu, NSString *item) {
     }
     [m.delegate menuNeedsUpdate:m];
     for (NSMenuItem *mi in m.itemArray)
-        if ([mi.identifier isEqualToString:item] && mi.enabled) {
-            [m performActionForItemAtIndex:[m indexOfItem:mi]];
-            return true;
-        }
-    return false;
+        if ([mi.identifier isEqualToString:item]) return mi;
+    return nil;
+}
+
+bool logbookCommand(NSView *pane, NSString *menu, NSString *item) {
+    NSMenuItem *mi = logbookItem(pane, menu, item);
+    if (!mi.enabled) return false;
+    [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+    return true;
 }
 
 bool openInNewWindow(NSWindow *w) { return frameAction(w, @"frame.actions.newwindow") && w.visible && !consoleOf(w); }
