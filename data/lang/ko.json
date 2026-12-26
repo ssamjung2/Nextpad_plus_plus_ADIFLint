@@ -421,7 +421,6 @@
   "Choose a script to change it, or New Script for one of your own. Tick a script to show it in “Elmer” Operating Aids.": "바꿀 스크립트를 고르거나 '새 스크립트'로 직접 만드세요. 체크한 스크립트가 “Elmer” 운용 도움에 표시됩니다.",
   "Choose and order the fields this window asks for": "이 창에서 묻는 필드와 순서 선택",
   "Choose it on the map: the next opportunity (⌥⌘G in the Map)": "지도에서 선택: 다음 기회 (지도에서 ⌥⌘G)",
-  "Choose the ADIF log to compare with": "비교할 ADIF 로그 선택",
   "Choose the CSV file to add from": "추가할 CSV 파일 선택",
   "Choose the field for \"Only where\".": "\"다음인 경우만\"에 쓸 필드를 선택하세요.",
   "Choose the fields New QSO asks for, and their order. CALL, QSO_DATE, TIME_ON and MODE are always included, and BAND or FREQ. Descriptions are from the ADIF 3.1.8 specification; hover a row for the full text.": "새 QSO에서 묻는 필드와 그 순서를 고르세요. CALL, QSO_DATE, TIME_ON, MODE와 BAND 또는 FREQ는 항상 포함됩니다. 설명은 ADIF 3.1.8 규격에서 가져왔으며, 행에 포인터를 올리면 전체 내용이 보입니다.",
@@ -3927,6 +3926,46 @@
   },
   "{n} zone|{n} zones": {
    "other": "존 {n}개"
+  },
+  "A contest log's QSOs, through Compare and Merge Logs.": "콘테스트 로그의 QSO를 로그 비교 및 병합으로 가져옵니다.",
+  "ADIF or ADX File…": "ADIF 또는 ADX 파일…",
+  "Cabrillo File…": "Cabrillo 파일…",
+  "Choose the ADIF or ADX log to copy QSOs from": "QSO를 복사할 ADIF 또는 ADX 로그 선택",
+  "Choose the Cabrillo log to copy QSOs from": "QSO를 복사할 Cabrillo 로그 선택",
+  "Choose the log to compare with: an ADIF, ADX or Cabrillo file": "비교할 로그 선택: ADIF, ADX 또는 Cabrillo 파일",
+  "Import adds to the active log: make this log the active one first.": "가져오기는 활성 로그에 추가합니다: 먼저 이 로그를 활성 로그로 만드십시오.",
+  "Left out {fields}: ADX holds ADIF's fields, APP_ fields and the log's USERDEF fields only.": "{fields}을(를) 뺐습니다: ADX에는 ADIF 필드, APP_ 필드, 로그의 USERDEF 필드만 들어갑니다.",
+  "No QSOs are shown: clear the search or the filters first.": "표시된 QSO가 없습니다: 먼저 검색이나 필터를 지우십시오.",
+  "None of the QSOs shown has a place: a grid square, a park, or a call whose country is known.": "표시된 QSO 가운데 위치가 있는 것이 없습니다: 그리드 스퀘어, 공원, 국가를 알 수 있는 호출부호 중 하나가 필요합니다.",
+  "Placed by its country only": "국가로만 위치를 정함",
+  "QSOs Shown as ADIF…": "표시된 QSO를 ADIF로…",
+  "QSOs Shown as ADX…": "표시된 QSO를 ADX로…",
+  "QSOs Shown as KML…": "표시된 QSO를 KML로…",
+  "QSOs from another log, through Compare and Merge Logs: what it adds is shown first, and nothing is added twice.": "다른 로그의 QSO를 로그 비교 및 병합으로 가져옵니다: 추가될 내용을 먼저 보여 주며, 같은 QSO를 두 번 추가하지 않습니다.",
+  "Read as a Cabrillo log: {qsos}.": "Cabrillo 로그로 읽었습니다: {qsos}.",
+  "The rows the table shows as ADX, ADIF's XML form.": "표에 표시된 행을 ADIF의 XML 형식인 ADX로 저장합니다.",
+  "The rows the table shows as places for Google Earth: confirmed QSOs in green, the others in orange.": "표에 표시된 행을 Google Earth용 위치로 저장합니다: 확인된 QSO는 초록색, 나머지는 주황색입니다.",
+  "The rows the table shows, every field, as an ADIF file for another log or a QSL service.": "표에 표시된 행을 모든 필드와 함께 다른 로그나 QSL 서비스용 ADIF 파일로 저장합니다.",
+  "it is a Cabrillo log whose QSO: lines can't be read ({first})": "QSO: 줄을 읽을 수 없는 Cabrillo 로그입니다 ({first})",
+  "it is a Cabrillo log with no QSO: lines": "QSO: 줄이 없는 Cabrillo 로그입니다",
+  "it isn't well-formed ADX: Check Log on it says where": "올바른 형식의 ADX가 아닙니다: 로그 검사로 위치를 확인할 수 있습니다",
+  "its items can't be told apart (the two exchanges have different lengths, or a value has a space in it)": "항목을 구분할 수 없습니다 (두 교환의 길이가 다르거나 값에 공백이 있습니다)",
+  "line {n}: {why}": "{n}행: {why}",
+  "the date and time {date} {time} aren't yyyy-mm-dd and hhmm": "날짜와 시각 {date} {time}이(가) yyyy-mm-dd와 hhmm 형식이 아닙니다",
+  "{freq} is neither a band nor a frequency in kHz": "{freq}은(는) 밴드도 kHz 단위 주파수도 아닙니다",
+  "{item} isn't a call sign where the call worked should be": "교신 상대 호출부호 자리에 있는 {item}은(는) 호출부호가 아닙니다",
+  "{mode} isn't a Cabrillo mode (CW, PH, FM, RY or DG)": "{mode}은(는) Cabrillo 모드(CW, PH, FM, RY, DG)가 아닙니다",
+  "{n} QSO had no place to show and was left out.|{n} QSOs had no place to show and were left out.": {
+   "other": "위치가 없는 QSO {n}건을 뺐습니다."
+  },
+  "{n} QSO line not read: {first}.|{n} QSO lines not read; the first, {first}.": {
+   "other": "읽지 못한 QSO 줄 {n}개 (처음: {first})."
+  },
+  "{n} X-QSO line left out, as the log asks.|{n} X-QSO lines left out, as the log asks.": {
+   "other": "로그가 요청한 대로 X-QSO 줄 {n}개를 뺐습니다."
+  },
+  "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
+   "other": "DG QSO {n}건에는 MODE가 없습니다. Cabrillo가 어떤 디지털 모드인지 밝히지 않기 때문입니다. 나머지가 모두 같은 이 로그의 QSO와 짝을 짓습니다."
   }
  }
 }

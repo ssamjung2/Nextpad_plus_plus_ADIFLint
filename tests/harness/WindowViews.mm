@@ -1535,7 +1535,7 @@ void logbook() {
     for (NSMenuItem *mi in itemsOf(exports)) exportCount += [mi.identifier hasPrefix:@"log.export."];
     CHECK(one == "Bulk Edit 1 Row…" && none == "Bulk Edit…" &&
               toolIds == "check incomplete renumber bulk shift dupes organize merge uploads lengths" &&
-              importCount == 7 && exportCount == 5 && [exports.itemArray.firstObject.identifier isEqualToString:@"log.export.shown.csv"],
+              importCount == 9 && exportCount == 8 && [exports.itemArray.firstObject.identifier isEqualToString:@"log.export.shown.csv"],
           "Log Tools: %s, then %s (%s); Import lists %ld, Export %ld (first %s)", one.c_str(), none.c_str(), toolIds.c_str(),
           (long)importCount, (long)exportCount, str(exports.itemArray.firstObject.identifier).c_str());
 

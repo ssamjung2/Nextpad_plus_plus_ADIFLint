@@ -161,6 +161,8 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
 void openCheckLog();
 void openRemoveDuplicates();
 void openCompareLogs();
+/// Compare and Merge Logs with the log at `path` (ADIF, ADX or Cabrillo), what copying it in goes through: the Logbook's Import.
+void openCompareLogs(const std::string &path);
 /// Log Summary... and Awards..., as their menu items open them: the Log Table's rows' menu, where the Logbook's panels aren't.
 void openLogSummary();
 void openAwards();

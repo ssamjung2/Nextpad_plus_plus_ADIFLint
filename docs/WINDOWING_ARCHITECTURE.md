@@ -453,6 +453,11 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   and finds the rows again when it is answered (`adif::recordsFollowed`), since a refresh may come in between. **Show on World
   Map** is handed to the plugin (`chosenqso::showOnMap`, set in `ADIFLint.mm`): a panel can't call another panel's module, so
   the shell opens the World Map view and calls `map::showLogged` (History, the record chosen as `map::showRecord` chooses it).
+- The **Logbook's files** (bv-19, `LogbookFiles.mm`): Import's ADIF or ADX File… and Cabrillo File… don't add QSOs themselves.
+  They hand the file to Compare and Merge Logs (`adifhost::openCompareLogs(path)`, `logtools::cmdCompareWith`), which reads ADX
+  through `adif::adxToAdi` and Cabrillo through `adif::fromCabrillo`, so one list decides what is new and one Apply writes it.
+  Export's ADIF, ADX and KML take the rows shown, with the active log's USERDEF and APP_ fields from its model; KML's places are
+  `chosenqso::placeOf`'s, the Static Map's.
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

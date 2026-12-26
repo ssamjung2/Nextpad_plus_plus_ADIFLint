@@ -421,7 +421,6 @@
   "Choose a script to change it, or New Script for one of your own. Tick a script to show it in “Elmer” Operating Aids.": "変更するスクリプトを選ぶか、「新しいスクリプト」で自分のものを作ります。チェックしたスクリプトが「Elmer」運用サポートに表示されます。",
   "Choose and order the fields this window asks for": "このウインドウの入力フィールドと順序を選択",
   "Choose it on the map: the next opportunity (⌥⌘G in the Map)": "マップで選ぶ: 次のチャンス (マップでは ⌥⌘G)",
-  "Choose the ADIF log to compare with": "比較する ADIF ログを選択",
   "Choose the CSV file to add from": "追加元の CSV ファイルを選択",
   "Choose the field for \"Only where\".": "「条件」に使うフィールドを選んでください。",
   "Choose the fields New QSO asks for, and their order. CALL, QSO_DATE, TIME_ON and MODE are always included, and BAND or FREQ. Descriptions are from the ADIF 3.1.8 specification; hover a row for the full text.": "新規 QSO の入力フィールドと順序を選びます。CALL、QSO_DATE、TIME_ON、MODE と、BAND か FREQ は常に含まれます。説明は ADIF 3.1.8 仕様からのもので、行にポインタを合わせると全文が表示されます。",
@@ -3927,6 +3926,46 @@
   },
   "{n} zone|{n} zones": {
    "other": "{n} ゾーン"
+  },
+  "A contest log's QSOs, through Compare and Merge Logs.": "コンテストログの QSO を「ログの比較と統合」で取り込みます。",
+  "ADIF or ADX File…": "ADIF または ADX ファイル…",
+  "Cabrillo File…": "Cabrillo ファイル…",
+  "Choose the ADIF or ADX log to copy QSOs from": "QSO をコピーする ADIF または ADX ログを選択",
+  "Choose the Cabrillo log to copy QSOs from": "QSO をコピーする Cabrillo ログを選択",
+  "Choose the log to compare with: an ADIF, ADX or Cabrillo file": "比較するログを選択: ADIF、ADX、Cabrillo ファイル",
+  "Import adds to the active log: make this log the active one first.": "インポートはアクティブなログに追加します: 先にこのログをアクティブにしてください。",
+  "Left out {fields}: ADX holds ADIF's fields, APP_ fields and the log's USERDEF fields only.": "{fields} を省きました: ADX に入るのは ADIF のフィールド、APP_ フィールド、ログの USERDEF フィールドだけです。",
+  "No QSOs are shown: clear the search or the filters first.": "表示中の QSO がありません: 先に検索かフィルタを解除してください。",
+  "None of the QSOs shown has a place: a grid square, a park, or a call whose country is known.": "表示中の QSO に場所の分かるものがありません: グリッドスクエア、公園、国の分かるコールサインのいずれかが必要です。",
+  "Placed by its country only": "国だけで位置を決定",
+  "QSOs Shown as ADIF…": "表示中の QSO を ADIF で…",
+  "QSOs Shown as ADX…": "表示中の QSO を ADX で…",
+  "QSOs Shown as KML…": "表示中の QSO を KML で…",
+  "QSOs from another log, through Compare and Merge Logs: what it adds is shown first, and nothing is added twice.": "別のログの QSO を「ログの比較と統合」で取り込みます: 追加される内容を先に表示し、同じ QSO を二度追加することはありません。",
+  "Read as a Cabrillo log: {qsos}.": "Cabrillo ログとして読み込みました: {qsos}。",
+  "The rows the table shows as ADX, ADIF's XML form.": "表に表示中の行を、ADIF の XML 形式である ADX にします。",
+  "The rows the table shows as places for Google Earth: confirmed QSOs in green, the others in orange.": "表に表示中の行を Google Earth 用の地点にします: 確認済みの QSO は緑、それ以外はオレンジです。",
+  "The rows the table shows, every field, as an ADIF file for another log or a QSL service.": "表に表示中の行を、すべてのフィールドごと、別のログや QSL サービス用の ADIF ファイルにします。",
+  "it is a Cabrillo log whose QSO: lines can't be read ({first})": "QSO: 行を読み込めない Cabrillo ログです ({first})",
+  "it is a Cabrillo log with no QSO: lines": "QSO: 行のない Cabrillo ログです",
+  "it isn't well-formed ADX: Check Log on it says where": "整形式の ADX ではありません: 「ログをチェック」で場所が分かります",
+  "its items can't be told apart (the two exchanges have different lengths, or a value has a space in it)": "項目を区別できません (二つの交換の項目数が違うか、値に空白が含まれています)",
+  "line {n}: {why}": "{n} 行目: {why}",
+  "the date and time {date} {time} aren't yyyy-mm-dd and hhmm": "日付と時刻 {date} {time} が yyyy-mm-dd と hhmm の形ではありません",
+  "{freq} is neither a band nor a frequency in kHz": "{freq} はバンドでも kHz 単位の周波数でもありません",
+  "{item} isn't a call sign where the call worked should be": "交信相手のコールサインの位置にある {item} はコールサインではありません",
+  "{mode} isn't a Cabrillo mode (CW, PH, FM, RY or DG)": "{mode} は Cabrillo のモード (CW、PH、FM、RY、DG) ではありません",
+  "{n} QSO had no place to show and was left out.|{n} QSOs had no place to show and were left out.": {
+   "other": "場所のない QSO {n} 件を省きました。"
+  },
+  "{n} QSO line not read: {first}.|{n} QSO lines not read; the first, {first}.": {
+   "other": "読み込めなかった QSO 行 {n} 件 (最初: {first})。"
+  },
+  "{n} X-QSO line left out, as the log asks.|{n} X-QSO lines left out, as the log asks.": {
+   "other": "ログの指定どおり X-QSO 行 {n} 件を省きました。"
+  },
+  "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
+   "other": "DG の QSO {n} 件には MODE がありません。Cabrillo はどのデジタルモードかを示さないためです。それ以外が一致するこのログの QSO と対応付けます。"
   }
  }
 }

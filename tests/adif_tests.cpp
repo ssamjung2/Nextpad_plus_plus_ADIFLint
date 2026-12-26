@@ -2212,6 +2212,85 @@ static void testFormats() {
           "VHF band, PH, DG, missing parts as -:\n%s", cl.text.c_str());
     CHECK(cl.qsos == 3 && cl.incomplete == 2 && cl.skipped == 1 && cl.text.substr(cl.text.size() - 12) == "END-OF-LOG:\n",
           "counts and end");
+
+    // Reading Cabrillo: the sponsors' own example lines (cqww.com, cqwpx.com, arrl.org's tutorial, ncjweb.com's NAQP template).
+    auto readOne = [](const std::string &contest, const std::string &line) {
+        CabrilloImport ci = fromCabrillo("START-OF-LOG: 3.0\r\nCONTEST: " + contest + "\r\n" + line + "\r\nEND-OF-LOG:\r\n");
+        std::string got;
+        for (const Record &r : ci.records)
+            for (const auto &[k, v] : r.fields) got += (got.empty() ? "" : " ") + k + "=" + v;
+        for (const std::string &n : ci.notes) got += " NOTE " + n;
+        return got;
+    };
+    std::string got = readOne("CQ-WW-SSB", "QSO:  3799 PH 2000-11-26 0711 N6TW          59  03     JT1Z          59  23     0");
+    CHECK(got == "CALL=JT1Z QSO_DATE=20001126 TIME_ON=0711 BAND=80m FREQ=3.799 MODE=SSB STATION_CALLSIGN=N6TW CONTEST_ID=CQ-WW-SSB "
+                 "RST_SENT=59 STX_STRING=03 RST_RCVD=59 SRX_STRING=23",
+          "CQ WW: report and zone, the transmitter left out: %s", got.c_str());
+    got = readOne("CQ-WPX-CW", "QSO: 7005 CW 2009-05-30 0002 AA1ZZZ 599 1 S50A 599 4");
+    CHECK(got == "CALL=S50A QSO_DATE=20090530 TIME_ON=0002 BAND=40m FREQ=7.005 MODE=CW STATION_CALLSIGN=AA1ZZZ CONTEST_ID=CQ-WPX-CW "
+                 "RST_SENT=599 STX=1 RST_RCVD=599 SRX=4",
+          "CQ WPX: report and serial, unaligned: %s", got.c_str());
+    got = readOne("ARRL-SS-CW", "QSO: 14000 CW 2009-11-07 2100 W1AW          1 M 38 CT K8MM        1 Q 92 MI");
+    CHECK(got == "CALL=K8MM QSO_DATE=20091107 TIME_ON=2100 BAND=20m MODE=CW STATION_CALLSIGN=W1AW CONTEST_ID=ARRL-SS-CW "
+                 "STX=1 STX_STRING=M 38 CT SRX=1 SRX_STRING=Q 92 MI",
+          "Sweepstakes: the band, not a frequency; serial, then precedence, check and section: %s", got.c_str());
+    got = readOne("NAQP-CW", "QSO: 28048 CW 2014-01-11 1800 N5KO            TREY       CA  N4PN            PAUL       GA");
+    CHECK(got == "CALL=N4PN QSO_DATE=20140111 TIME_ON=1800 BAND=10m FREQ=28.048 MODE=CW STATION_CALLSIGN=N5KO CONTEST_ID=NAQP-CW "
+                 "STX_STRING=TREY CA SRX_STRING=PAUL GA",
+          "NAQP: name and location, no report: %s", got.c_str());
+    got = readOne("MY-VHF", "QSO:   144 FM 2026-10-06 2230 KW9D 59 12 K1AB 59 7");
+    CHECK(got == "CALL=K1AB QSO_DATE=20261006 TIME_ON=2230 BAND=2m MODE=FM STATION_CALLSIGN=KW9D CONTEST_ID=MY-VHF RST_SENT=59 STX=12 "
+                 "RST_RCVD=59 SRX=7",
+          "a contest not known: a report where it looks like one, then a number: %s", got.c_str());
+    got = readOne("", "QSO: 14025 CW 2026-10-06 2232 KW9D 599 1 2 K1AB 599");
+    CHECK(got == " NOTE line 3: 2 isn't a call sign where the call worked should be", "exchanges of different lengths: %s", got.c_str());
+    CabrilloImport mixed = fromCabrillo("\xEF\xBB\xBF\nSTART-OF-LOG: 2.0\nCALLSIGN: KW9D\nQSO: 1.2G DG 2026-10-06 2231 KW9D - K1AB -\n"
+                                        "X-QSO: 14025 CW 2026-10-06 2233 KW9D 599 1 W2XY 599 3\n"
+                                        "QSO: 14025 XX 2026-10-06 2234 KW9D 599 K1AB 599\n"
+                                        "QSO: 14025 CW 26-10-06 2234 KW9D 599 K1AB 599\nQSO: 5 CW 2026-10-06 2234 KW9D 599 K1AB 599\n"
+                                        "END-OF-LOG:\nQSO: 14025 CW 2026-10-06 2235 KW9D 599 K9ZZ 599\n");
+    CHECK(isCabrillo("\xEF\xBB\xBF\n  start-of-log: 3.0\n") && !isCabrillo("<ADIF_VER:5>3.1.8 START-OF-LOG:") && mixed.callsign == "KW9D" &&
+              mixed.records.size() == 1 && mixed.digital == 1 && mixed.ignored == 1 && mixed.records[0].get("BAND") == "23cm" &&
+              mixed.records[0].get("MODE").empty() && !mixed.records[0].has("RST_SENT") && mixed.notes.size() == 3,
+          "version 2, DG without a MODE, X-QSO left out, a bad mode, date and band noted, nothing after END-OF-LOG (%zu records, %zu "
+          "notes: %s)",
+          mixed.records.size(), mixed.notes.size(), mixed.notes.empty() ? "" : mixed.notes.back().c_str());
+    // What toCabrillo writes reads back.
+    CabrilloImport back2 = fromCabrillo(cl.text);
+    CHECK(back2.records.size() == 3 && back2.records[0].get("CALL") == "W1AW" && back2.records[0].get("FREQ") == "14.026" &&
+              back2.records[0].get("RST_SENT") == "599" && back2.records[0].get("STX") == "1" &&
+              back2.records[0].get("SRX_STRING") == "CT" &&
+              back2.records[1].get("BAND") == "2m" && back2.records[1].get("MODE") == "SSB" && back2.records[2].get("MODE").empty(),
+          "toCabrillo's log reads back (%zu records)", back2.records.size());
+
+    // KML 2.2: a Point's coordinates are longitude, latitude; a colour is aabbggrr; Feature's elements in the schema's order.
+    Record k1, k2;
+    k1.fields = {{"CALL", "K1AB&CO"}, {"QSO_DATE", "20261006"}, {"TIME_ON", "223015"}, {"BAND", "20m"},
+                 {"MODE", "SSB"},          {"SUBMODE", "USB"}};
+    k2.fields = {{"CALL", "DL1ABC"}, {"QSO_DATE", "20261007"}, {"MODE", "FT8"}};
+    KmlPlacemark m1 = kmlPlacemark(k1, 42.25, -71.5, false, true), m2 = kmlPlacemark(k2, 51.0, 10.0, true, false);
+    CHECK(m1.when == "2026-10-06T22:30:15Z" && m1.description == "2026-10-06 22:30 UTC \u00b7 20m USB \u00b7 Confirmed",
+          "placemark 1: %s | %s", m1.when.c_str(), m1.description.c_str());
+    CHECK(m2.when == "2026-10-07" && m2.description == "2026-10-07 \u00b7 FT8 \u00b7 Not confirmed \u00b7 Placed by its country only",
+          "placemark 2: %s | %s", m2.when.c_str(), m2.description.c_str());
+    std::string kml = toKml({m1, m2}, "Field <Day>");
+    CHECK(kml.rfind("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n  <Document>\n"
+                    "    <name>Field &lt;Day&gt;</name>\n",
+                    0) == 0 &&
+              kml.find("<Style id=\"confirmed\"><IconStyle><color>ff00b400</color></IconStyle></Style>") != std::string::npos,
+          "KML head:\n%s", kml.c_str());
+    CHECK(kml.find("    <Placemark>\n      <name>K1AB&amp;CO</name>\n      <description>2026-10-06 22:30 UTC \u00b7 20m USB \u00b7 "
+                   "Confirmed</description>\n      <TimeStamp><when>2026-10-06T22:30:15Z</when></TimeStamp>\n"
+                   "      <styleUrl>#confirmed</styleUrl>\n      <Point><coordinates>-71.500000,42.250000</coordinates></Point>\n") !=
+                  std::string::npos &&
+              kml.find("<styleUrl>#worked</styleUrl>\n      <Point><coordinates>10.000000,51.000000</coordinates>") != std::string::npos &&
+              kml.substr(kml.size() - 21) == "  </Document>\n</kml>\n",
+          "KML placemarks:\n%s", kml.c_str());
+    KmlPlacemark html;
+    html.name = "K1AB";
+    html.description = "<b>R&D</b>";
+    CHECK(toKml({html}, "x").find("<description>&amp;lt;b&amp;gt;R&amp;amp;D&amp;lt;/b&amp;gt;</description>") != std::string::npos,
+          "a description shows as written in Google Earth, which reads it as HTML");
 }
 
 static void testGridEdits() {
@@ -3976,6 +4055,24 @@ static void testCompareAndQsl() {
               "copied into the record:\n%s", copied.c_str());
         CHECK(copyChanges(rows[1], true).empty() && copyChanges(rows[3], true).empty(), "nothing to copy for the others");
     }
+    // A QSO of the other log without a MODE (a Cabrillo log's DG line) pairs with one here like it in every other way, not with one
+    // on another band; a QSO here without a MODE pairs with nothing by it.
+    std::string ft8 = std::string(kHeader) +
+                      "<CALL:4>K5IJ <QSO_DATE:8>20261009 <TIME_ON:6>123015 <BAND:3>20m <MODE:4>MFSK <SUBMODE:3>FT4 <EOR>\n"
+                      "<CALL:4>K6KL <QSO_DATE:8>20261009 <TIME_ON:4>1240 <BAND:3>20m <EOR>\n";
+    std::string dg = std::string(kHeader) + "<CALL:4>K5IJ <QSO_DATE:8>20261009 <TIME_ON:4>1231 <BAND:3>20m <EOR>\n"
+                     "<CALL:4>K5IJ <QSO_DATE:8>20261009 <TIME_ON:4>1230 <BAND:3>40m <EOR>\n"
+                     "<CALL:4>K6KL <QSO_DATE:8>20261009 <TIME_ON:4>1240 <BAND:3>20m <MODE:2>CW <EOR>\n";
+    LintResult fr = lintModel(ft8), dr = lintModel(dg);
+    std::vector<CompareRow> paired = compareLogs(ft8, fr.model, dg, dr.model, DupeOptions());
+    std::string kinds;
+    for (const CompareRow &c : paired)
+        kinds += std::to_string((int)c.kind) + ":" + std::to_string(c.here) + "/" + std::to_string(c.there) + " ";
+    CHECK(paired.size() == 4 && paired[0].kind == CompareKind::Differ && paired[0].there == (int)dr.model.groups.size() - 3 &&
+              paired[1].kind == CompareKind::OnlyHere && paired[2].kind == CompareKind::OnlyThere &&
+              paired[3].kind == CompareKind::OnlyThere &&
+              copyChanges(paired[0], false).empty(),
+          "compare: a QSO without a MODE pairs by the rest, nothing to copy: %s", kinds.c_str());
 
     // TQSL's station_data, as tqsl_location_to_xml writes it.
     std::string xml = "<StationDataFile>\n  <StationData name=\"Home &amp; QTH\">\n    <CALL>KW9D</CALL>\n    <DXCC>291</DXCC>\n"

@@ -247,6 +247,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogFilterBar.mm
         src/plugin/Panels/LogTable/LogbookPanels.mm
         src/plugin/Panels/LogTable/LogbookRows.mm
+        src/plugin/Panels/LogTable/LogbookFiles.mm
         src/plugin/Panels/Map/ContactInHand.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm
@@ -482,6 +483,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/LogFilterBar.mm
         tests/harness/LogbookPanels.mm
         tests/harness/LogbookRows.mm
+        tests/harness/LogbookFiles.mm
         tests/harness/LogTools.mm
         tests/harness/Looks.mm
         tests/harness/main.mm

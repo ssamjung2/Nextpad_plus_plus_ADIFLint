@@ -3,8 +3,8 @@
 
 // The Log Table's state, and the functions its files share: LogTable.mm (the panel, its table filled from the active log),
 // LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars), LogFilterBar.mm (its filter bar),
-// LogbookPanels.mm (the Logbook's panels) and LogbookRows.mm (the rows' menu, for managing QSOs). The panel's interface is
-// LogTable.h.
+// LogbookPanels.mm (the Logbook's panels), LogbookRows.mm (the rows' menu, for managing QSOs) and LogbookFiles.mm (Import's and
+// Export's files). The panel's interface is LogTable.h.
 #pragma once
 
 #import "UI/ToolPane.h"
@@ -221,5 +221,16 @@ void rowItemsFollow(const Chosen &chosen);
 /// Renumber Serials… (Log Tools): STX counting from 1 in time order, each contest's apart (adif::renumberSerials), for the chosen
 /// rows, else the rows shown; asked first, then one undo step.
 void tableRenumberSerials();
+
+// In LogbookFiles.mm.
+
+/// Import's ADIF or ADX File… (`cabrillo` false) and Cabrillo File…: a file chosen, then Compare and Merge Logs with it, which shows
+/// what it would add before it does and adds nothing twice. Refused unless the table shows the active log.
+void tableImportFile(bool cabrillo);
+/// What Export saves the rows shown as.
+enum class ExportKind { adif, adx, kml };
+/// Export's QSOs Shown as ADIF…, ADX… and KML…: the rows the table shows saved where the user chooses (KML: those with a place);
+/// how it went in the status line.
+void tableExportShown(ExportKind kind);
 
 }  // namespace logtable::internal

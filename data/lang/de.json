@@ -425,7 +425,6 @@
   "Choose a script to change it, or New Script for one of your own. Tick a script to show it in “Elmer” Operating Aids.": "Wählen Sie ein Skript, um es zu ändern, oder „Neues Skript“ für ein eigenes. Ein Häkchen zeigt das Skript in den „Elmer“-Betriebshilfen.",
   "Choose and order the fields this window asks for": "Die Felder wählen und ordnen, nach denen dieses Fenster fragt",
   "Choose it on the map: the next opportunity (⌥⌘G in the Map)": "Auf der Karte wählen: die nächste Gelegenheit (⌥⌘G in der Karte)",
-  "Choose the ADIF log to compare with": "Das ADIF-Log zum Vergleichen wählen",
   "Choose the CSV file to add from": "Die CSV-Datei wählen, aus der hinzugefügt wird",
   "Choose the field for \"Only where\".": "Wählen Sie das Feld für „Nur wo“.",
   "Choose the fields New QSO asks for, and their order. CALL, QSO_DATE, TIME_ON and MODE are always included, and BAND or FREQ. Descriptions are from the ADIF 3.1.8 specification; hover a row for the full text.": "Wählen Sie die Felder, nach denen Neues QSO fragt, und ihre Reihenfolge. CALL, QSO_DATE, TIME_ON und MODE sind immer dabei, dazu BAND oder FREQ. Die Beschreibungen stammen aus der ADIF-3.1.8-Spezifikation; zeigen Sie auf eine Zeile für den ganzen Text.",
@@ -4061,6 +4060,50 @@
   "{n} zone|{n} zones": {
    "one": "{n} Zone",
    "other": "{n} Zonen"
+  },
+  "A contest log's QSOs, through Compare and Merge Logs.": "Die QSOs eines Contest-Logs, über „Logs vergleichen und zusammenführen“.",
+  "ADIF or ADX File…": "ADIF- oder ADX-Datei…",
+  "Cabrillo File…": "Cabrillo-Datei…",
+  "Choose the ADIF or ADX log to copy QSOs from": "Das ADIF- oder ADX-Log wählen, aus dem QSOs übernommen werden",
+  "Choose the Cabrillo log to copy QSOs from": "Das Cabrillo-Log wählen, aus dem QSOs übernommen werden",
+  "Choose the log to compare with: an ADIF, ADX or Cabrillo file": "Das Log zum Vergleichen wählen: eine ADIF-, ADX- oder Cabrillo-Datei",
+  "Import adds to the active log: make this log the active one first.": "Importieren ergänzt das aktive Log: Machen Sie zuerst dieses Log zum aktiven.",
+  "Left out {fields}: ADX holds ADIF's fields, APP_ fields and the log's USERDEF fields only.": "{fields} ausgelassen: ADX enthält nur ADIF-Felder, APP_-Felder und die USERDEF-Felder des Logs.",
+  "No QSOs are shown: clear the search or the filters first.": "Es werden keine QSOs angezeigt: Leeren Sie zuerst die Suche oder die Filter.",
+  "None of the QSOs shown has a place: a grid square, a park, or a call whose country is known.": "Keines der angezeigten QSOs hat einen Ort: ein Locatorfeld, einen Park oder ein Rufzeichen, dessen Land bekannt ist.",
+  "Placed by its country only": "Nur nach seinem Land verortet",
+  "QSOs Shown as ADIF…": "Angezeigte QSOs als ADIF…",
+  "QSOs Shown as ADX…": "Angezeigte QSOs als ADX…",
+  "QSOs Shown as KML…": "Angezeigte QSOs als KML…",
+  "QSOs from another log, through Compare and Merge Logs: what it adds is shown first, and nothing is added twice.": "QSOs aus einem anderen Log, über „Logs vergleichen und zusammenführen“: Was hinzukommt, wird zuerst gezeigt, und nichts wird doppelt hinzugefügt.",
+  "Read as a Cabrillo log: {qsos}.": "Als Cabrillo-Log gelesen: {qsos}.",
+  "The rows the table shows as ADX, ADIF's XML form.": "Die Zeilen, die die Tabelle zeigt, als ADX, die XML-Form von ADIF.",
+  "The rows the table shows as places for Google Earth: confirmed QSOs in green, the others in orange.": "Die Zeilen, die die Tabelle zeigt, als Orte für Google Earth: bestätigte QSOs grün, die anderen orange.",
+  "The rows the table shows, every field, as an ADIF file for another log or a QSL service.": "Die Zeilen, die die Tabelle zeigt, mit allen Feldern, als ADIF-Datei für ein anderes Log oder einen QSL-Dienst.",
+  "it is a Cabrillo log whose QSO: lines can't be read ({first})": "es ist ein Cabrillo-Log, dessen QSO:-Zeilen nicht lesbar sind ({first})",
+  "it is a Cabrillo log with no QSO: lines": "es ist ein Cabrillo-Log ohne QSO:-Zeilen",
+  "it isn't well-formed ADX: Check Log on it says where": "es ist kein wohlgeformtes ADX: „Log prüfen“ zeigt, wo",
+  "its items can't be told apart (the two exchanges have different lengths, or a value has a space in it)": "seine Angaben lassen sich nicht trennen (die beiden Austausche sind unterschiedlich lang, oder ein Wert enthält ein Leerzeichen)",
+  "line {n}: {why}": "Zeile {n}: {why}",
+  "the date and time {date} {time} aren't yyyy-mm-dd and hhmm": "Datum und Uhrzeit {date} {time} sind nicht jjjj-mm-tt und hhmm",
+  "{freq} is neither a band nor a frequency in kHz": "{freq} ist weder ein Band noch eine Frequenz in kHz",
+  "{item} isn't a call sign where the call worked should be": "{item} ist kein Rufzeichen, wo das gearbeitete Rufzeichen stehen sollte",
+  "{mode} isn't a Cabrillo mode (CW, PH, FM, RY or DG)": "{mode} ist keine Cabrillo-Betriebsart (CW, PH, FM, RY oder DG)",
+  "{n} QSO had no place to show and was left out.|{n} QSOs had no place to show and were left out.": {
+   "one": "{n} QSO hatte keinen Ort zum Zeigen und wurde ausgelassen.",
+   "other": "{n} QSOs hatten keinen Ort zum Zeigen und wurden ausgelassen."
+  },
+  "{n} QSO line not read: {first}.|{n} QSO lines not read; the first, {first}.": {
+   "one": "{n} QSO-Zeile nicht gelesen: {first}.",
+   "other": "{n} QSO-Zeilen nicht gelesen; die erste, {first}."
+  },
+  "{n} X-QSO line left out, as the log asks.|{n} X-QSO lines left out, as the log asks.": {
+   "one": "{n} X-QSO-Zeile ausgelassen, wie das Log verlangt.",
+   "other": "{n} X-QSO-Zeilen ausgelassen, wie das Log verlangt."
+  },
+  "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
+   "one": "{n} DG-QSO hat keine MODE, da Cabrillo die digitale Betriebsart nicht nennt: Es wird einem QSO hier zugeordnet, das ihm sonst in allem gleicht.",
+   "other": "{n} DG-QSOs haben keine MODE, da Cabrillo die digitale Betriebsart nicht nennt: Jedes wird einem QSO hier zugeordnet, das ihm sonst in allem gleicht."
   }
  }
 }

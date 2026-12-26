@@ -9,11 +9,13 @@
 // both the schemas and lint() on ADI, whose verdicts must agree or differ only in
 // the ways docs/ADIF_CONFORMANCE.md lists.
 //
-// Its parts: the built-in schemas, the official file, XML, the schemas' findings, user- and
-// application-defined fields, versions, the CNTY_ALT rewrite, and the schemas against the ADI rules.
+// Its parts: the built-in schemas, the official file, XML, the schemas' findings, user- and application-defined
+// fields, versions, the CNTY_ALT rewrite, the schemas against the ADI rules, and writing ADX and reading it back.
 #include "adif_adx.h"
+#include "adif_formats.h"
 #include "adif_lint.h"
 #include "adif_spec.h"
+#include "adif_tools.h"
 
 #include <cstdio>
 #include <cstring>
@@ -612,6 +614,67 @@ static void testAgainstLint() {
     std::printf("\n");
 }
 
+// Writing ADX and reading it back (§IV.B): what toAdx writes checks clean against the schemas, every
+// field comes back as ADI with its value, and a field ADX can't carry is left out and named.
+static void testWriteAndRead() {
+    std::vector<Record> recs(2);
+    recs[0].fields = {{"CALL", "K1AB"},       {"QSO_DATE", "20261006"}, {"TIME_ON", "2230"},  {"BAND", "20m"},
+                      {"MODE", "SSB"},        {"COMMENT", "R&D <5W> \"QRP\""}, {"APP_N1MM_POINTS", "2"},
+                      {"SWEATERSIZE", "M"},   {"MYTOOL_X", "y"},         {"NAME", ""}};
+    recs[1].fields = {{"CALL", "N0CX"}, {"QSO_DATE", "20261007"}, {"TIME_ON", "0105"}, {"BAND", "40m"}, {"MODE", "CW"},
+                      {"NOTES", std::string("line one\nline two\x01")}};
+    LogExportOptions o;
+    o.programVersion = "1.10.0";
+    o.created = "20261226 120000";
+    o.userFields = {{"SweaterSize", 'E', {"S", "M", "L"}}};
+    o.appFields = {{"APP_N1MM_POINTS", 'N'}};
+    AdxLog a = toAdx(recs, o);
+    CHECK(a.text.rfind("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ADX>\n  <HEADER>\n", 0) == 0, "declaration and root:\n%s",
+          a.text.c_str());
+    CHECK(a.text.find("<USERDEF FIELDID=\"1\" TYPE=\"E\" ENUM=\"{S,M,L}\">SWEATERSIZE</USERDEF>") != std::string::npos &&
+              a.text.find("<PROGRAMID>ADIF Lint</PROGRAMID>") != std::string::npos &&
+              a.text.find("<CREATED_TIMESTAMP>20261226 120000</CREATED_TIMESTAMP>") != std::string::npos,
+          "header: the program and the USERDEF with its type and enumeration (§IV.B.3)");
+    CHECK(a.text.find("<APP PROGRAMID=\"N1MM\" FIELDNAME=\"POINTS\" TYPE=\"N\">2</APP>") != std::string::npos,
+          "APP_ field as an APP element (§IV.B.2)");
+    CHECK(a.text.find("<USERDEF FIELDNAME=\"SWEATERSIZE\">M</USERDEF>") != std::string::npos,
+          "user field as a USERDEF element, in upper case");
+    CHECK(a.text.find("<COMMENT>R&amp;D &lt;5W&gt; \"QRP\"</COMMENT>") != std::string::npos, "text escaped");
+    CHECK(a.text.find("<NOTES>line one\nline two</NOTES>") != std::string::npos, "a control character XML can't hold left out");
+    CHECK(a.text.find("<NAME>") == std::string::npos, "empty values left out");
+    CHECK(a.records == 2 && a.leftOut == std::vector<std::string>{"MYTOOL_X"}, "two records, MYTOOL_X left out (%zu)", a.leftOut.size());
+    expectClean("toAdx", a.text, lintAdx(a.text));
+
+    LintResult r;
+    std::string adi = adxToAdi(a.text, &r);
+    CHECK(r.errors == 0, "adxToAdi's findings: %zu errors\n%s", r.errors, dump(a.text, r).c_str());
+    LintOptions withModel;
+    withModel.buildModel = true;
+    LintResult back = lint(adi, withModel);
+    CHECK(back.errors == 0, "the ADI checks clean (%zu errors):\n%s", back.errors, adi.c_str());
+    std::vector<Record> got = records(adi, back.model);
+    CHECK(got.size() == 2, "two records read back (%zu)", got.size());
+    if (got.size() == 2) {
+        CHECK(got[0].get("CALL") == "K1AB" && got[0].get("COMMENT") == "R&D <5W> \"QRP\"" && got[0].get("APP_N1MM_POINTS") == "2" &&
+                  got[0].get("SweaterSize") == "M" && !got[0].has("MYTOOL_X"),
+              "record 1's fields and values come back");
+        CHECK(got[1].get("NOTES") == "line one\nline two" && got[1].get("MODE") == "CW", "record 2 comes back");
+    }
+    CHECK(adxToAdi("<ADX><HEADER></HEADER><RECORDS><RECORD><CALL>K1AB</RECORD></RECORDS></ADX>").empty() &&
+              adxToAdi("<?xml version=\"1.0\"?><NOTADX/>").empty(),
+          "not well-formed, or not ADX: nothing");
+
+    recs[1].fields.back().second = "line one\nline two";  // ADI keeps what it's given: no control character for its check
+    std::string plain = toAdi(recs, o, LengthUnit::Bytes, true);
+    LintResult pr = lint(plain);
+    CHECK(plain.find("<USERDEF1:19:E>SweaterSize,{S,M,L}") != std::string::npos, "USERDEF1 with its type and enumeration:\n%s",
+          plain.c_str());
+    CHECK(plain.find("<PROGRAMID:9>ADIF Lint") != std::string::npos && plain.find("<EOH>") != std::string::npos &&
+              plain.find("<CALL:4>K1AB") != std::string::npos,
+          "ADI header and records:\n%s", plain.c_str());
+    CHECK(pr.errors == 0, "toAdi checks clean (%zu errors)", pr.errors);
+}
+
 int main(int argc, char **argv) {
     testSchemas();
     testDetection();
@@ -621,6 +684,7 @@ int main(int argc, char **argv) {
     testVersions();
     testRewrite();
     testAgainstLint();
+    testWriteAndRead();
     if (argc > 1) testOfficialFile(argv[1]);
     else std::printf("note: official ADX test file not given; skipping\n");
     std::printf("%d/%d checks passed\n", gChecks - gFailures, gChecks);

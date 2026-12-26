@@ -425,7 +425,6 @@
   "Choose a script to change it, or New Script for one of your own. Tick a script to show it in “Elmer” Operating Aids.": "Elija un guion para cambiarlo, o «Nuevo guion» para uno propio. Marque un guion para mostrarlo en las Ayudas de operación «Elmer».",
   "Choose and order the fields this window asks for": "Elegir y ordenar los campos que pide esta ventana",
   "Choose it on the map: the next opportunity (⌥⌘G in the Map)": "Elegirlo en el mapa: la siguiente oportunidad (⌥⌘G en el mapa)",
-  "Choose the ADIF log to compare with": "Elegir el log ADIF con el que comparar",
   "Choose the CSV file to add from": "Elegir el archivo CSV del que añadir",
   "Choose the field for \"Only where\".": "Elige el campo de «Solo donde».",
   "Choose the fields New QSO asks for, and their order. CALL, QSO_DATE, TIME_ON and MODE are always included, and BAND or FREQ. Descriptions are from the ADIF 3.1.8 specification; hover a row for the full text.": "Elige los campos que pide Nuevo QSO y su orden. CALL, QSO_DATE, TIME_ON y MODE siempre se incluyen, y BAND o FREQ. Las descripciones son de la especificación ADIF 3.1.8; pasa el puntero por una fila para ver el texto completo.",
@@ -4061,6 +4060,50 @@
   "{n} zone|{n} zones": {
    "one": "{n} zona",
    "other": "{n} zonas"
+  },
+  "A contest log's QSOs, through Compare and Merge Logs.": "Los QSO de un log de concurso, mediante Comparar y combinar logs.",
+  "ADIF or ADX File…": "Archivo ADIF o ADX…",
+  "Cabrillo File…": "Archivo Cabrillo…",
+  "Choose the ADIF or ADX log to copy QSOs from": "Elegir el log ADIF o ADX del que copiar QSO",
+  "Choose the Cabrillo log to copy QSOs from": "Elegir el log Cabrillo del que copiar QSO",
+  "Choose the log to compare with: an ADIF, ADX or Cabrillo file": "Elegir el log con el que comparar: un archivo ADIF, ADX o Cabrillo",
+  "Import adds to the active log: make this log the active one first.": "Importar añade al log activo: primero haz que este log sea el activo.",
+  "Left out {fields}: ADX holds ADIF's fields, APP_ fields and the log's USERDEF fields only.": "Se omitieron {fields}: ADX solo admite campos de ADIF, campos APP_ y los campos USERDEF del log.",
+  "No QSOs are shown: clear the search or the filters first.": "No se muestra ningún QSO: primero borra la búsqueda o los filtros.",
+  "None of the QSOs shown has a place: a grid square, a park, or a call whose country is known.": "Ninguno de los QSO mostrados tiene lugar: un cuadrado de cuadrícula, un parque o un indicativo de país conocido.",
+  "Placed by its country only": "Situado solo por su país",
+  "QSOs Shown as ADIF…": "QSO mostrados como ADIF…",
+  "QSOs Shown as ADX…": "QSO mostrados como ADX…",
+  "QSOs Shown as KML…": "QSO mostrados como KML…",
+  "QSOs from another log, through Compare and Merge Logs: what it adds is shown first, and nothing is added twice.": "QSO de otro log, mediante Comparar y combinar logs: primero se muestra lo que añade, y nada se añade dos veces.",
+  "Read as a Cabrillo log: {qsos}.": "Leído como log Cabrillo: {qsos}.",
+  "The rows the table shows as ADX, ADIF's XML form.": "Las filas que muestra la tabla como ADX, la forma XML de ADIF.",
+  "The rows the table shows as places for Google Earth: confirmed QSOs in green, the others in orange.": "Las filas que muestra la tabla como lugares para Google Earth: los QSO confirmados en verde, los demás en naranja.",
+  "The rows the table shows, every field, as an ADIF file for another log or a QSL service.": "Las filas que muestra la tabla, con todos los campos, como archivo ADIF para otro log o un servicio de QSL.",
+  "it is a Cabrillo log whose QSO: lines can't be read ({first})": "es un log Cabrillo cuyas líneas QSO: no se pueden leer ({first})",
+  "it is a Cabrillo log with no QSO: lines": "es un log Cabrillo sin líneas QSO:",
+  "it isn't well-formed ADX: Check Log on it says where": "no es ADX bien formado: Comprobar el log indica dónde",
+  "its items can't be told apart (the two exchanges have different lengths, or a value has a space in it)": "sus elementos no se pueden separar (los dos intercambios tienen distinta longitud, o un valor contiene un espacio)",
+  "line {n}: {why}": "línea {n}: {why}",
+  "the date and time {date} {time} aren't yyyy-mm-dd and hhmm": "la fecha y la hora {date} {time} no son aaaa-mm-dd y hhmm",
+  "{freq} is neither a band nor a frequency in kHz": "{freq} no es una banda ni una frecuencia en kHz",
+  "{item} isn't a call sign where the call worked should be": "{item} no es un indicativo donde debería ir el indicativo trabajado",
+  "{mode} isn't a Cabrillo mode (CW, PH, FM, RY or DG)": "{mode} no es un modo Cabrillo (CW, PH, FM, RY o DG)",
+  "{n} QSO had no place to show and was left out.|{n} QSOs had no place to show and were left out.": {
+   "one": "{n} QSO no tenía lugar que mostrar y se omitió.",
+   "other": "{n} QSO no tenían lugar que mostrar y se omitieron."
+  },
+  "{n} QSO line not read: {first}.|{n} QSO lines not read; the first, {first}.": {
+   "one": "{n} línea QSO sin leer: {first}.",
+   "other": "{n} líneas QSO sin leer; la primera, {first}."
+  },
+  "{n} X-QSO line left out, as the log asks.|{n} X-QSO lines left out, as the log asks.": {
+   "one": "Se omitió {n} línea X-QSO, como pide el log.",
+   "other": "Se omitieron {n} líneas X-QSO, como pide el log."
+  },
+  "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
+   "one": "{n} QSO DG no tiene MODE, porque Cabrillo no dice qué modo digital: se empareja con un QSO de aquí igual en todo lo demás.",
+   "other": "{n} QSO DG no tienen MODE, porque Cabrillo no dice qué modo digital: cada uno se empareja con un QSO de aquí igual en todo lo demás."
   }
  }
 }

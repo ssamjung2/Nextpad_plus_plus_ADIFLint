@@ -31,10 +31,10 @@ struct CompareRow {
     std::vector<FieldDiff> diffs;  ///< Differ: each field whose values differ, or that one record lacks
 };
 
-/// Pairs the records of two logs as the same QSO (sameQso: CALL, band, mode, start within the window, no different station or
-/// park), the closest times first. Values are compared ignoring case and spaces around them, TIME_ON 1200 as 120000, and
-/// numbers (FREQ) by value. Rows: this log's records in order, each with its partner, then the other log's records nobody here
-/// matched.
+/// Pairs the records of two logs as the same QSO (sameQso: CALL, band, mode, start within the window, no different station or park; a
+/// record of the other log without a MODE, as a Cabrillo log's DG line has, by the rest), the closest times first. Values are compared
+/// ignoring case and spaces around them, TIME_ON 1200 as 120000, and numbers (FREQ) by value. Rows: this log's records in order, each with
+/// its partner, then the other log's records nobody here matched.
 std::vector<CompareRow> compareLogs(std::string_view here, const DocModel &hereModel, std::string_view there,
                                     const DocModel &thereModel, const DupeOptions &opt);
 

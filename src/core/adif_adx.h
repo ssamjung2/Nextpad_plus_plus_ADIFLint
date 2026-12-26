@@ -12,6 +12,7 @@
 #include "adif_lint.h"
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace adif {
@@ -42,6 +43,12 @@ const char *adxSchemaVersion(std::string_view version, std::string_view fallback
 /// restated in ADI. The version checked (LintOptions::specVersion or fileVersion) is the rules' and the schemas' both. ADX has no
 /// length fixes and no DocModel: `options.lengthUnit` and `options.buildModel` do not apply.
 LintResult lintAdx(std::string_view text, const LintOptions &options = {});
+
+/// An ADX document as ADI, for reading its QSOs (Compare and Merge Logs, the Logbook's Import): its header and records restated
+/// as lintAdx checks them, each field with its length in bytes; APP elements as APP_PROGRAMID_FIELDNAME, USERDEF elements by
+/// their FIELDNAME, the header's USERDEFs as USERDEFn. Empty when it isn't well-formed XML with an ADX element. `result`, when
+/// given, gets lintAdx's findings (with the newest ADIF version's rules).
+std::string adxToAdi(std::string_view text, LintResult *result = nullptr);
 
 /// Compiles a built-in schema, for the tests: empty when it compiles, else why not.
 std::string adxSchemaProblem(const AdxSchema &schema);

@@ -6,14 +6,17 @@
 #include "adif_formats.h"
 
 #include "adif_contest.h"
+#include "adif_edit.h"
 #include "adif_i18n.h"
 
 #include "adif_spec.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <set>
 
 namespace adif {
 using i18n::tr;
@@ -329,6 +332,353 @@ CabrilloLog toCabrillo(const std::vector<Record> &recs, const CabrilloOptions &o
     t += "END-OF-LOG:\n";
     out.text = t;
     return out;
+}
+
+// MARK: - Reading Cabrillo
+
+namespace {
+
+// A QSO: line's freq as BAND, and FREQ when it is a frequency (kHz); false when it is neither.
+bool cabrilloBand(const std::string &freq, Record &r) {
+    static const std::map<std::string, std::string> bands = {
+        // QSO Data's list, 50 MHz and up; then the names it had before (Change Log: 119G and 142G until 2016, 123G until 2021) and
+        // Cabrillo 2's 75 for 75 GHz (2004).
+        {"50", "6m"},     {"70", "4m"},     {"144", "2m"},     {"222", "1.25m"}, {"432", "70cm"},  {"902", "33cm"},  {"1.2G", "23cm"},
+        {"2.3G", "13cm"}, {"3.4G", "9cm"},  {"5.7G", "6cm"},   {"10G", "3cm"},   {"24G", "1.25cm"}, {"47G", "6mm"},  {"75G", "4mm"},
+        {"122G", "2.5mm"}, {"134G", "2mm"}, {"241G", "1mm"},   {"LIGHT", "submm"}, {"119G", "2.5mm"}, {"123G", "2.5mm"},
+        {"142G", "2mm"},  {"75", "4mm"},
+        // HF's bands, where a frequency may be given instead.
+        {"1800", "160m"}, {"3500", "80m"},  {"7000", "40m"},   {"14000", "20m"}, {"21000", "15m"}, {"28000", "10m"}};
+    auto b = bands.find(up(freq));
+    if (b != bands.end()) {
+        r.fields.emplace_back("BAND", b->second);
+        return true;
+    }
+    bool point = false;
+    for (char c : freq) {
+        if (c == '.' && !point) point = true;
+        else if (c < '0' || c > '9') return false;
+    }
+    double khz = std::atof(freq.c_str());
+    if (!(khz > 0)) return false;
+    char mhz[32];
+    std::snprintf(mhz, sizeof mhz, "%.6f", khz / 1000);
+    std::string v = mhz;
+    for (char &c : v)
+        if (c == ',') c = '.';
+    while (v.back() == '0') v.pop_back();
+    if (v.back() == '.') v.pop_back();
+    std::string band = bandForFrequency(v);
+    if (band.empty()) return false;
+    r.fields.emplace_back("BAND", band);
+    r.fields.emplace_back("FREQ", v);
+    return true;
+}
+
+// A report as Cabrillo's exchanges give one: 59 or 599 (readability 1–5, strength 1–9, tone 1–9).
+bool looksLikeReport(const std::string &w) {
+    return (w.size() == 2 || w.size() == 3) && digits(w) && w[0] >= '1' && w[0] <= '5' && w[1] >= '1' && (w.size() == 2 || w[2] >= '1');
+}
+
+// A call: only A-Z, 0-9 and / (QSO Data), with a letter and a digit, so that an exchange's number or word isn't taken for one.
+bool cabrilloCall(const std::string &w) {
+    bool letter = false, digit = false;
+    for (char c : w) {
+        if (c >= 'A' && c <= 'Z') letter = true;
+        else if (c >= '0' && c <= '9') digit = true;
+        else if (c != '/') return false;
+    }
+    return letter && digit;
+}
+
+// One side's exchange as fields, as toCabrillo writes it (see fromCabrillo).
+void cabrilloExchange(std::vector<std::string> words, const std::string &contest, const char *rst, const char *serial,
+                      const char *rest, Record &r) {
+    for (std::string &w : words)
+        if (w == "-") w.clear();
+    auto put = [&](const char *field, const std::string &v) {
+        if (!v.empty()) r.fields.emplace_back(field, v);
+    };
+    auto joined = [&](size_t from) {
+        std::string v;
+        for (size_t i = from; i < words.size(); ++i)
+            if (!words[i].empty()) v += (v.empty() ? "" : " ") + words[i];
+        return v;
+    };
+    if (contest == "ARRL-FIELD-DAY" || contest == "WFD") return put(rest, joined(0));
+    size_t at = 0;
+    if (const ContestDef *def = findContestDef(contest)) {
+        if (def->rst && at < words.size()) put(rst, words[at++]);
+        if (def->serial && at < words.size() && (words[at].empty() || digits(words[at]))) put(serial, words[at++]);
+        return put(rest, joined(at));
+    }
+    if (words.size() >= 2 && looksLikeReport(words[0])) put(rst, words[at++]);
+    if (words.size() == at + 1 && digits(words[at])) return put(serial, words[at]);
+    put(rest, joined(at));
+}
+
+}  // namespace
+
+bool isCabrillo(std::string_view text) {
+    size_t at = 0;
+    if (text.substr(0, 3) == "\xEF\xBB\xBF") at = 3;
+    while (at < text.size() && (text[at] == ' ' || text[at] == '\t' || text[at] == '\r' || text[at] == '\n')) ++at;
+    return up(text.substr(at, 13)) == "START-OF-LOG:";
+}
+
+CabrilloImport fromCabrillo(std::string_view text) {
+    CabrilloImport out;
+    // The QSO lines kept until the tags are all read: they may come in any order (Header).
+    std::vector<std::pair<size_t, std::vector<std::string>>> qsos;
+    size_t number = 0;
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string_view::npos) end = text.size();
+        std::string line = trim(text.substr(at, end - at));
+        at = end + 1;
+        ++number;
+        if (number == 1 && line.compare(0, 3, "\xEF\xBB\xBF") == 0) line = trim(line.substr(3));
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        const std::string tag = up(trim(line.substr(0, colon))), value = trim(line.substr(colon + 1));
+        if (tag == "CONTEST") out.contest = value;
+        else if (tag == "CALLSIGN") out.callsign = value;
+        else if (tag == "X-QSO") ++out.ignored;
+        else if (tag == "END-OF-LOG") break;
+        else if (tag == "QSO") {
+            std::vector<std::string> items;
+            for (size_t i = 0; i < value.size();) {
+                while (i < value.size() && (value[i] == ' ' || value[i] == '\t')) ++i;
+                size_t j = i;
+                while (j < value.size() && value[j] != ' ' && value[j] != '\t') ++j;
+                if (j > i) items.push_back(value.substr(i, j - i));
+                i = j;
+            }
+            qsos.emplace_back(number, std::move(items));
+        }
+    }
+    const std::string contest = up(out.contest);
+    for (auto &[line, t] : qsos) {
+        auto note = [&, line = line](const std::string &why) {
+            out.notes.push_back(trf("line {n}: {why}", {{"n", std::to_string(line)}, {"why", why}}));
+        };
+        std::vector<std::string> rest(t.size() > 4 ? t.begin() + 4 : t.end(), t.end());
+        if (rest.size() % 2 && rest.size() >= 3 && (rest.back() == "0" || rest.back() == "1")) rest.pop_back();  // the transmitter
+        if (rest.size() < 2 || rest.size() % 2) {
+            note(tr("its items can't be told apart (the two exchanges have different lengths, or a value has a space in it)"));
+            continue;
+        }
+        const size_t k = (rest.size() - 2) / 2;
+        const std::string call = up(rest[k + 1]), date = t[2], time = t[3];
+        if (!cabrilloCall(call)) {
+            note(trf("{item} isn't a call sign where the call worked should be", {{"item", rest[k + 1]}}));
+            continue;
+        }
+        if (date.size() != 10 || date[4] != '-' || date[7] != '-' || !digits(date.substr(0, 4) + date.substr(5, 2) + date.substr(8, 2)) ||
+            time.size() != 4 || !digits(time)) {
+            note(trf("the date and time {date} {time} aren't yyyy-mm-dd and hhmm", {{"date", date}, {"time", time}}));
+            continue;
+        }
+        Record r;
+        r.fields.emplace_back("CALL", call);
+        r.fields.emplace_back("QSO_DATE", date.substr(0, 4) + date.substr(5, 2) + date.substr(8, 2));
+        r.fields.emplace_back("TIME_ON", time);
+        if (!cabrilloBand(t[0], r)) {
+            note(trf("{freq} is neither a band nor a frequency in kHz", {{"freq", t[0]}}));
+            continue;
+        }
+        static const std::map<std::string, std::string> modes = {{"CW", "CW"}, {"PH", "SSB"}, {"FM", "FM"}, {"RY", "RTTY"}};
+        const std::string mo = up(t[1]);
+        if (auto m = modes.find(mo); m != modes.end()) r.fields.emplace_back("MODE", m->second);
+        else if (mo == "DG") ++out.digital;
+        else {
+            note(trf("{mode} isn't a Cabrillo mode (CW, PH, FM, RY or DG)", {{"mode", t[1]}}));
+            continue;
+        }
+        if (const std::string mine = up(rest[0]); mine != "-" && !mine.empty()) r.fields.emplace_back("STATION_CALLSIGN", mine);
+        if (!contest.empty()) r.fields.emplace_back("CONTEST_ID", contest);
+        cabrilloExchange({rest.begin() + 1, rest.begin() + 1 + (long)k}, contest, "RST_SENT", "STX", "STX_STRING", r);
+        cabrilloExchange({rest.begin() + 2 + (long)k, rest.end()}, contest, "RST_RCVD", "SRX", "SRX_STRING", r);
+        out.records.push_back(std::move(r));
+    }
+    return out;
+}
+
+// MARK: - ADI and ADX
+
+namespace {
+
+// A user field's USERDEFn value: its name, then its enumeration in braces when it has one (ADIF §III.C.2).
+std::string userDefValue(const UserFieldInfo &u) {
+    if (u.values.empty()) return u.name;
+    std::string v = u.name + ",{";
+    for (size_t i = 0; i < u.values.size(); ++i) v += (i ? "," : "") + u.values[i];
+    return v + "}";
+}
+
+std::string upperAscii(std::string_view s) {
+    std::string o(s);
+    for (char &c : o)
+        if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    return o;
+}
+
+// Text as XML holds it: & < > escaped (and " in an attribute); the control characters XML 1.0 can't hold left out.
+std::string xmlText(std::string_view v, bool attribute) {
+    std::string o;
+    o.reserve(v.size());
+    for (char ch : v) {
+        const unsigned char c = (unsigned char)ch;
+        if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') continue;
+        if (ch == '&') o += "&amp;";
+        else if (ch == '<') o += "&lt;";
+        else if (ch == '>') o += "&gt;";
+        else if (ch == '"' && attribute) o += "&quot;";
+        else o += ch;
+    }
+    return o;
+}
+
+}  // namespace
+
+std::string toAdi(const std::vector<Record> &recs, const LogExportOptions &o, LengthUnit unit, bool utf8) {
+    std::string header = newLogHeader(o.programVersion, o.created, "\n");
+    std::string userDefs;
+    for (size_t i = 0; i < o.userFields.size(); ++i)
+        userDefs += makeSpecifier("USERDEF" + std::to_string(i + 1), userDefValue(o.userFields[i]), unit, utf8,
+                                  o.userFields[i].indicator) +
+                    "\n";
+    header.insert(header.find("<EOH>"), userDefs);
+    std::string out = header;
+    for (const Record &r : recs) out += buildRecord(r.fields, Layout::RecordPerLine, "\n", unit, utf8).text;
+    return out;
+}
+
+AdxLog toAdx(const std::vector<Record> &recs, const LogExportOptions &o) {
+    AdxLog out;
+    std::map<std::string, char> apps;
+    for (const auto &[name, indicator] : o.appFields) apps[upperAscii(name)] = indicator;
+    std::set<std::string> users;  // upper case, as adx318generic.xsd wants them
+    for (const UserFieldInfo &u : o.userFields) users.insert(upperAscii(u.name));
+    std::string t = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ADX>\n  <HEADER>\n";
+    auto element = [&](std::string &to, const char *indent, std::string_view name, std::string_view value) {
+        to += indent;
+        ((((to += '<') += name) += '>') += xmlText(value, false)) += "</";
+        (to += name) += ">\n";
+    };
+    element(t, "    ", "ADIF_VER", specVersion());
+    if (!o.created.empty()) element(t, "    ", "CREATED_TIMESTAMP", o.created);
+    element(t, "    ", "PROGRAMID", "ADIF Lint");
+    if (!o.programVersion.empty()) element(t, "    ", "PROGRAMVERSION", o.programVersion);
+    for (size_t i = 0; i < o.userFields.size(); ++i) {
+        const UserFieldInfo &u = o.userFields[i];
+        t += "    <USERDEF FIELDID=\"" + std::to_string(i + 1) + "\" TYPE=\"" + std::string(1, u.indicator ? u.indicator : 'S') + "\"";
+        if (!u.values.empty()) {
+            std::string list;
+            for (size_t k = 0; k < u.values.size(); ++k) list += (k ? "," : "") + u.values[k];
+            t += " ENUM=\"{" + xmlText(list, true) + "}\"";
+        }
+        t += ">" + xmlText(upperAscii(u.name), false) + "</USERDEF>\n";
+    }
+    t += "  </HEADER>\n  <RECORDS>\n";
+    std::set<std::string> leftOut;
+    for (const Record &r : recs) {
+        t += "    <RECORD>\n";
+        for (const auto &[field, value] : r.fields) {
+            if (value.empty()) continue;
+            const std::string name = upperAscii(field);
+            if (name.rfind("APP_", 0) == 0) {
+                const size_t cut = name.find('_', 4);
+                if (cut == std::string::npos || cut == 4 || cut + 1 >= name.size()) {
+                    leftOut.insert(name);
+                    continue;
+                }
+                auto it = apps.find(name);
+                const char type = it == apps.end() ? 0 : it->second;
+                t += "      <APP PROGRAMID=\"" + xmlText(field.substr(4, cut - 4), true) + "\" FIELDNAME=\"" +
+                     xmlText(field.substr(cut + 1), true) + "\"";
+                if (type) t += " TYPE=\"" + std::string(1, type) + "\"";
+                t += ">" + xmlText(value, false) + "</APP>\n";
+            } else if (findField(name)) {
+                element(t, "      ", name, value);
+            } else if (users.count(name)) {
+                t += "      <USERDEF FIELDNAME=\"" + xmlText(name, true) + "\">" + xmlText(value, false) + "</USERDEF>\n";
+            } else {
+                leftOut.insert(name);
+            }
+        }
+        t += "    </RECORD>\n";
+        ++out.records;
+    }
+    t += "  </RECORDS>\n</ADX>\n";
+    out.text = std::move(t);
+    out.leftOut.assign(leftOut.begin(), leftOut.end());
+    return out;
+}
+
+// MARK: - KML
+
+namespace {
+
+// Degrees as KML writes them: a point for the decimal mark whatever the locale, six places (about 0.1 m).
+std::string kmlDegrees(double v) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.6f", v);
+    for (char *c = b; *c; ++c)
+        if (*c == ',') *c = '.';
+    return b;
+}
+
+bool allDigits(std::string_view s) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
+}
+
+}  // namespace
+
+KmlPlacemark kmlPlacemark(const Record &r, double lat, double lon, bool approximate, bool confirmed) {
+    KmlPlacemark m;
+    m.name = r.get("CALL");
+    m.lat = lat, m.lon = lon;
+    m.confirmed = confirmed;
+    const std::string &d = r.get("QSO_DATE"), &t = r.get("TIME_ON");
+    std::string said;
+    if (d.size() == 8 && allDigits(d)) {
+        const std::string date = d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2);
+        m.when = said = date;
+        if ((t.size() == 4 || t.size() == 6) && allDigits(t)) {
+            const std::string hm = t.substr(0, 2) + ":" + t.substr(2, 2);
+            m.when = date + "T" + hm + ":" + (t.size() == 6 ? t.substr(4, 2) : "00") + "Z";
+            said = date + " " + hm + " UTC";
+        }
+    }
+    std::vector<std::string> parts;
+    if (!said.empty()) parts.push_back(said);
+    std::string bandMode = r.get("BAND");
+    const std::string &mode = r.get("SUBMODE").empty() ? r.get("MODE") : r.get("SUBMODE");
+    if (!mode.empty()) bandMode += (bandMode.empty() ? "" : " ") + mode;
+    if (!bandMode.empty()) parts.push_back(bandMode);
+    parts.push_back(confirmed ? tr("Confirmed") : tr("Not confirmed"));
+    if (approximate) parts.push_back(tr("Placed by its country only"));
+    for (size_t i = 0; i < parts.size(); ++i) m.description += (i ? " \u00b7 " : "") + parts[i];
+    return m;
+}
+
+std::string toKml(const std::vector<KmlPlacemark> &marks, std::string_view name) {
+    // A colour is aabbggrr (kml:colorType): opaque green and orange.
+    std::string t = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n  <Document>\n";
+    t += "    <name>" + xmlText(name, false) + "</name>\n";
+    t += "    <Style id=\"confirmed\"><IconStyle><color>ff00b400</color></IconStyle></Style>\n";
+    t += "    <Style id=\"worked\"><IconStyle><color>ff0080ff</color></IconStyle></Style>\n";
+    for (const KmlPlacemark &m : marks) {
+        t += "    <Placemark>\n      <name>" + xmlText(m.name, false) + "</name>\n";
+        // Google Earth reads a description as HTML: the log's text escaped for that, then for XML, shows as written.
+        if (!m.description.empty()) t += "      <description>" + xmlText(xmlText(m.description, false), false) + "</description>\n";
+        if (!m.when.empty()) t += "      <TimeStamp><when>" + m.when + "</when></TimeStamp>\n";
+        t += std::string("      <styleUrl>#") + (m.confirmed ? "confirmed" : "worked") + "</styleUrl>\n";
+        t += "      <Point><coordinates>" + kmlDegrees(m.lon) + "," + kmlDegrees(m.lat) + "</coordinates></Point>\n    </Placemark>\n";
+    }
+    t += "  </Document>\n</kml>\n";
+    return t;
 }
 
 }  // namespace adif

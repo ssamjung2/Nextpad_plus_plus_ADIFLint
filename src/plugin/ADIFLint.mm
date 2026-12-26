@@ -671,6 +671,7 @@ void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::strin
 void openCheckLog() { checklog::cmdCheckLog(); }
 void openRemoveDuplicates() { logtools::cmdRemoveDuplicates(); }
 void openCompareLogs() { logtools::cmdCompareLogs(); }
+void openCompareLogs(const std::string &path) { logtools::cmdCompareWith(path); }
 void openLogSummary() { logtools::cmdSummary(); }
 void openAwards() { awards::cmdAwards(); }
 std::vector<NSString *> familyNames(bool exports) {

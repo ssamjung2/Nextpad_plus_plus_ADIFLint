@@ -1685,9 +1685,17 @@ menu has the same menus.
   database; close the copy and choose the logbook again to see what was added since. **New Log…** creates a new, empty log (a
   header only) where you choose (the panel slides down from the window) and opens it; **Open Log…** opens a log you have. The
   table then shows that log.
-- **Import** opens an import: from LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO, a CSV file, or WSJT-X's log.
-- **Export** saves the **QSOs Shown as CSV…** (the rows shown, in the columns shown), or opens an export: activation logs,
-  CSV, Cabrillo or QSL labels.
+- **Import** has **ADIF or ADX File…** and **Cabrillo File…**: choose a log, and Compare and Merge Logs opens with it,
+  listing its QSOs new to this log (and what the QSOs both have and this log lacks) before Apply adds them, so nothing is added
+  twice. A Cabrillo log's QSO lines come in with their band or frequency, mode, your call, the contest and both exchanges; a DG
+  line has no MODE, since Cabrillo doesn't say which digital mode, and pairs with the QSO here like it in every other way; X-QSO
+  lines are left out, as the log asks. Then the imports: from LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO, a CSV file, or
+  WSJT-X's log.
+- **Export** saves the rows shown as **QSOs Shown as CSV…** (in the columns shown), **QSOs Shown as ADIF…** or **QSOs Shown
+  as ADX…** (every field; the log's own USERDEF and APP_ fields declared, and in ADX any other field left out and named), or
+  **QSOs Shown as KML…** for Google Earth (each QSO with a place, at its grid square, park or country; confirmed ones green,
+  the others orange, with the date for Google Earth's time slider). Then the exports: activation logs, CSV, Cabrillo or QSL
+  labels.
 - **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Renumber Serials…** (for a
   contest log: STX, the serial number sent, counting from 1 in time order, each contest's QSOs apart by CONTEST_ID; on the rows
   chosen, else the rows shown; it asks first, and one undo step brings the old numbers back), **Bulk Edit…** (named for the rows
@@ -2849,9 +2857,10 @@ the window asks you to preview again first.
   SIG_INFO or POTA reference, so park-to-park lines repeated for each park of a two-fer
   stay. It keeps the record with the most fields and can copy fields only the removed one
   had. Untick any set before removing.
-- **Compare and Merge Logs...** compares this log with another file QSO by QSO: the same
-  call, band and mode starting within 2 minutes, with no different station or park, is the
-  same QSO. **Show** lists the differences (the default), the QSOs only in that log or only
+- **Compare and Merge Logs...** compares this log with another file QSO by QSO (an ADIF or
+  ADX file, or a Cabrillo log): the same call, band and mode starting within 2 minutes, with
+  no different station or park, is the same QSO; a QSO of that log without a mode (a
+  Cabrillo log's DG line) is the same as one here like it in every other way. **Show** lists the differences (the default), the QSOs only in that log or only
   in this one, those in both that differ, the same ones, or everything. The difference
   column reads `FIELD here | there` (`—` where a record lacks the field); values that differ
   only in case, a time written `1200` or `120000`, or a number's digits (`14.074` and

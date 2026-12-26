@@ -6,8 +6,9 @@
 // over its name (HIG Toolbars: a label under each item where they are few). In a console frame the same menus are in its ⋯ menu.
 // Every menu is filled as it opens, from the log and the table as they are then.
 //
-// Identifiers: log.view.toolbar, log.window.toolbar; log.toolbar.{log,import,export,tools}; their items log.log.*, log.import.N,
-//              log.export.*, log.tools.*; the panel buttons log.toolbar.panels, its log.toolbar.{details,map,summary,awards}.
+// Identifiers: log.view.toolbar, log.window.toolbar; log.toolbar.{log,import,export,tools}; their items log.log.*,
+//              log.import.{adif,cabrillo,N}, log.export.*, log.tools.*; the panel buttons log.toolbar.panels, its
+//              log.toolbar.{details,map,summary,awards}.
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -222,6 +223,14 @@ void fillLog(NSMenu *menu) {
 }
 
 void fillImport(NSMenu *menu) {
+    const bool active = table.buffer == buffer();
+    NSMenuItem *adif = add(menu, T(@"ADIF or ADX File…"), @"log.import.adif", ^{ tableImportFile(false); });
+    adif.toolTip = T(@"QSOs from another log, through Compare and Merge Logs: what it adds is shown first, and nothing is added twice.");
+    adif.enabled = active;
+    NSMenuItem *cabrillo = add(menu, T(@"Cabrillo File…"), @"log.import.cabrillo", ^{ tableImportFile(true); });
+    cabrillo.toolTip = T(@"A contest log's QSOs, through Compare and Merge Logs.");
+    cabrillo.enabled = active;
+    [menu addItem:NSMenuItem.separatorItem];
     std::vector<NSString *> names = familyNames(false);
     for (size_t i = 0; i < names.size(); ++i)
         add(menu, [T(names[i]) stringByAppendingString:@"…"], [NSString stringWithFormat:@"log.import.%zu", i], ^{ openFamily(false, (long)i); });
@@ -230,6 +239,12 @@ void fillImport(NSMenu *menu) {
 void fillExport(NSMenu *menu) {
     add(menu, T(@"QSOs Shown as CSV…"), @"log.export.shown.csv", ^{ tableExportCsv(); }).toolTip =
         T(@"The rows the table shows, in its columns, as a CSV file for Numbers or Excel.");
+    add(menu, T(@"QSOs Shown as ADIF…"), @"log.export.shown.adif", ^{ tableExportShown(ExportKind::adif); }).toolTip =
+        T(@"The rows the table shows, every field, as an ADIF file for another log or a QSL service.");
+    add(menu, T(@"QSOs Shown as ADX…"), @"log.export.shown.adx", ^{ tableExportShown(ExportKind::adx); }).toolTip =
+        T(@"The rows the table shows as ADX, ADIF's XML form.");
+    add(menu, T(@"QSOs Shown as KML…"), @"log.export.shown.kml", ^{ tableExportShown(ExportKind::kml); }).toolTip =
+        T(@"The rows the table shows as places for Google Earth: confirmed QSOs in green, the others in orange.");
     [menu addItem:NSMenuItem.separatorItem];
     std::vector<NSString *> names = familyNames(true);
     for (size_t i = 0; i < names.size(); ++i)

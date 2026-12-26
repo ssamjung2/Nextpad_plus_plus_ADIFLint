@@ -1,12 +1,12 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Compare and Merge Logs: a task window comparing the active log with another ADIF file (or WSJT-X's own log) QSO by QSO,
+// Compare and Merge Logs: a task window comparing the active log with another log (ADIF, ADX, Cabrillo; WSJT-X's own) QSO by QSO,
 // and copying across what is ticked: QSOs only that log has, and the fields this one lacks (or, when asked, has otherwise),
 // written as one undo step. Its parts: the other log, the table, the list and Apply, and the commands.
 //
-// Hosting:     logtools::cmdCompareLogs and cmdImportWsjtxLog (Tools/LogTools.h): the menu, and Import... → WSJT-X log
-//              file; what the log tools share is Tools/LogToolsInternal.h.
+// Hosting:     logtools::cmdCompareLogs, cmdCompareWith and cmdImportWsjtxLog (Tools/LogTools.h): the menu, the Logbook's
+//              Import, and Import... → WSJT-X log file; what the log tools share is Tools/LogToolsInternal.h.
 // Identifiers: compare.window
 // See:         docs/USER_GUIDE.md, "Editing the whole log".
 #import "Tools/LogTools.h"
@@ -17,8 +17,10 @@
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Tools/LogToolsInternal.h"
+#include "adif_adx.h"
 #include "adif_capture.h"
 #include "adif_compare.h"
+#include "adif_formats.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
@@ -48,6 +50,8 @@ static struct {
     long long readSeconds = 0, readNanoseconds = 0;
     std::vector<adif::CompareRow> rows;  // every QSO of both logs
     std::vector<size_t> shown;           // the table's rows: indexes into rows
+    std::string readNote;                // what reading a Cabrillo log found, for the status line ("" for ADIF and ADX)
+    bool readWarns = false;              // it left out lines it couldn't read
     std::string counts;                  // "15 only in that log, ..."
     intptr_t buffer = 0;
     adifhost::Version planned;           // the log the list was made from: Apply writes nothing into any other, or into it changed
@@ -64,12 +68,57 @@ static bool cmpOtherChanged() {
            (long long)st.st_mtimespec.tv_sec != cmp.readSeconds || (long long)st.st_mtimespec.tv_nsec != cmp.readNanoseconds;
 }
 
+// The other log's text as ADI, so that every kind of log compares alike: an ADX file restated (adxToAdi), a Cabrillo log's QSO
+// lines as records (fromCabrillo), and what reading it found kept for the status line.
+static bool cmpAsAdi(std::string *error) {
+    cmp.readNote.clear();
+    cmp.readWarns = false;
+    if (adif::isAdx(cmp.text)) {
+        std::string adi = adif::adxToAdi(cmp.text);
+        if (adi.empty()) {
+            *error = tr("it isn't well-formed ADX: Check Log on it says where");
+            return false;
+        }
+        cmp.text = std::move(adi);
+        return true;
+    }
+    if (!adif::isCabrillo(cmp.text)) return true;
+    adif::CabrilloImport read = adif::fromCabrillo(cmp.text);
+    if (read.records.empty()) {
+        *error = read.notes.empty() ? tr("it is a Cabrillo log with no QSO: lines")
+                                    : trf("it is a Cabrillo log whose QSO: lines can't be read ({first})", {{"first", read.notes[0]}});
+        return false;
+    }
+    adif::LogExportOptions o;
+    o.programVersion = ADIFLINT_VERSION;
+    o.created = utcNow("%Y%m%d %H%M%S");
+    cmp.text = adif::toAdi(read.records, o, adif::LengthUnit::Bytes, true);
+    std::string &note = cmp.readNote;
+    note = trf("Read as a Cabrillo log: {qsos}.", {{"qsos", plural(read.records.size(), "QSO")}});
+    if (read.digital)
+        note += " " + trp("{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in "
+                          "every other way.",
+                          "{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in "
+                          "every other way.",
+                          (long long)read.digital);
+    if (read.ignored)
+        note += " " + trp("{n} X-QSO line left out, as the log asks.", "{n} X-QSO lines left out, as the log asks.",
+                          (long long)read.ignored);
+    if (!read.notes.empty()) {
+        note += " " + trp("{n} QSO line not read: {first}.", "{n} QSO lines not read; the first, {first}.", (long long)read.notes.size(),
+                          {{"first", read.notes[0]}});
+        cmp.readWarns = true;
+    }
+    return true;
+}
+
 // The other log read from disk, and when, so that a list made again compares with the same text until the file changes.
 static bool cmpRead(std::string *error) {
     cmp.readPath.clear();
     struct stat st;
     bool stamped = stat(cmp.path.c_str(), &st) == 0;
     if (!readFile(cmp.path, kMaxLogBytes, &cmp.text, error)) return false;
+    if (!cmpAsAdi(error)) return false;
     cmp.other = lintText(cmp.text);
     if (stamped) {
         cmp.readPath = cmp.path;
@@ -218,6 +267,10 @@ static void cmpPlan(bool keepTicks) {
             for (const adif::UserFieldInfo &t : r.model.userFields) known |= adif::equalsNoCase(t.name, u.name);
             if (!known) undefinedFields += (undefinedFields.empty() ? "" : ", ") + u.name;
         }
+        if (!cmp.readNote.empty()) {
+            st += " " + cmp.readNote;
+            if (cmp.readWarns) s = 1;
+        }
         if (!undefinedFields.empty()) {
             st += " " + trf("That log defines user fields this one doesn't ({fields}): add their USERDEF lines to this log's header, or the "
                             "validator will flag them.",
@@ -339,12 +392,14 @@ void cmdCompareLogs() {
         [cmp.from.widthAnchor constraintLessThanOrEqualToConstant:520].active = YES;
         NSButton *choose = [NSButton buttonWithTitle:T(@"Choose…") target:nil action:nil];
         ADIFOnAction(choose, ^{
-            chooseOpen(cmp.w.window, @"Choose the ADIF log to compare with", false, nil, ^(const std::string &p) {
+            NSArray<NSString *> *kinds = @[ @"adi", @"adif", @"adx", @"log", @"cbr", @"txt" ];
+            void (^chosen)(const std::string &) = ^(const std::string &p) {
                 if (p.empty()) return;
                 cmp.path = p;
                 cmp.readPath.clear();  // chosen again: read again, changed or not
                 cmpPlan(false);
-            });
+            };
+            chooseOpen(cmp.w.window, @"Choose the log to compare with: an ADIF, ADX or Cabrillo file", false, kinds, chosen);
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"With:"), cmp.from, choose ]];
         cmp.show = ADIFPopup(@[ @"Differences", @"Only in that log", @"Only in this log", @"In both, different", @"The same", @"Everything" ]);
@@ -384,6 +439,12 @@ void cmdCompareLogs() {
     }
     cmpPlan(false);
     [cmp.w show];
+}
+
+void cmdCompareWith(const std::string &path) {
+    cmp.path = path;
+    cmp.readPath.clear();  // chosen again: read again, changed or not
+    cmdCompareLogs();
 }
 
 void cmdImportWsjtxLog() {

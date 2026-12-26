@@ -609,6 +609,22 @@
     "ko": "• You changed its settings: Reset gives its own back (the menu beside)"
    }
   },
+  "Choose the ADIF log to compare with": {
+   "translations": {
+    "de": "Das ADIF-Log zum Vergleichen wählen",
+    "es": "Elegir el log ADIF con el que comparar",
+    "fr": "Choisir le journal ADIF à comparer",
+    "ja": "比較する ADIF ログを選択",
+    "ko": "비교할 ADIF 로그 선택"
+   },
+   "after": {
+    "de": "Choose it on the map: the next opportunity (⌥⌘G in the Map)",
+    "es": "Choose it on the map: the next opportunity (⌥⌘G in the Map)",
+    "fr": "Choose it on the map: the next opportunity (⌥⌘G in the Map)",
+    "ja": "Choose it on the map: the next opportunity (⌥⌘G in the Map)",
+    "ko": "Choose it on the map: the next opportunity (⌥⌘G in the Map)"
+   }
+  },
   "Choose...": {
    "translations": {
     "de": "Wählen...",

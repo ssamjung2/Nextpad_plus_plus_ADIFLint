@@ -46,6 +46,8 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
 void cmdRemoveDuplicates();
 /// Compare and Merge Logs...: the active log against another, and what to copy across.
 void cmdCompareLogs();
+/// Compare and Merge Logs with the log at `path`, an ADIF, ADX or Cabrillo file: the Logbook's Import.
+void cmdCompareWith(const std::string &path);
 /// Compare and Merge Logs with WSJT-X's own log (wsjtx_log.adi), the Import family's "WSJT-X log file".
 void cmdImportWsjtxLog();
 /// Export CSV: the active log's records as a CSV file (the Export family's "CSV").

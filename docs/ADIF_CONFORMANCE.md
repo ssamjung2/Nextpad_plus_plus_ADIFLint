@@ -198,6 +198,18 @@ It found three ADI rules weaker than the specification, now fixed: SponsoredAwar
 checked only the sponsor, not the rest of `SPONSOR_PROGRAM_AWARD` (`ARRL_DXCC` passed);
 SOTARef took any number of digits; and VUCC_GRIDS mixing 4- and 6-character locators passed.
 
+### Writing ADX and reading it back (2026-12-26)
+
+The Logbook's **QSOs Shown as ADX…** writes §IV.B's layout (`adif::toAdx`): the XML
+declaration, then `ADX` with `HEADER` and `RECORDS`; each ADIF field an element of its name,
+each `APP_PROGRAM_FIELD` an `APP` element with `PROGRAMID`, `FIELDNAME` and the log's type
+indicator as `TYPE`, and each user field a `USERDEF` element, declared in the header with
+`FIELDID`, `TYPE` (S when the log gave none) and `ENUM`. User fields' names are upper case,
+as `adx318generic.xsd` wants them, and a field that is none of these is left out and named.
+`adx_tests` checks that what it writes passes the 3.1.8 schemas and ADIF Lint's rules with no
+error or warning, and that it reads back, field for field, through `adif::adxToAdi`, the
+restating the checks use, which Compare and Merge Logs reads ADX files with.
+
 ## Checks beyond the specification
 
 Notes and warnings for what services expect, labelled as such in their messages: BAND

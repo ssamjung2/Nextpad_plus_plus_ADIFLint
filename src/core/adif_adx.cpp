@@ -435,6 +435,8 @@ class Checker {
 public:
     Checker(std::string_view text, const LintOptions &options) : t_(text), opt_(options) {}
     LintResult run();
+    /// The header and records restated as ADI (restate), after run(); empty when the document wasn't ADX.
+    std::string &restated() { return restated_; }
 
 private:
     using Range = std::pair<size_t, size_t>;
@@ -468,6 +470,7 @@ private:
     LintResult finish();
 
     std::string_view t_;
+    std::string restated_;  // restate()'s ADI, kept for adxToAdi
     const LintOptions &opt_;
     LintResult r_;
     std::vector<Diagnostic> schema_, own_;  // the two checks' findings
@@ -961,6 +964,7 @@ void Checker::restate(const xmlNode *header, const xmlNode *records) {
         d.dropsData = false;
         own_.push_back(std::move(d));
     }
+    restated_ = std::move(adi);
 }
 
 LintResult Checker::run() {
@@ -1091,6 +1095,14 @@ const char *adxSchemaVersion(std::string_view declared, std::string_view fallbac
 LintResult lintAdx(std::string_view text, const LintOptions &options) {
     Checker c(text, options);
     return c.run();
+}
+
+std::string adxToAdi(std::string_view text, LintResult *result) {
+    const LintOptions options;  // the checker keeps a reference: it must outlive run()
+    Checker c(text, options);
+    LintResult r = c.run();
+    if (result) *result = std::move(r);
+    return std::move(c.restated());
 }
 
 std::string adxSchemaProblem(const AdxSchema &schema) {

@@ -47,6 +47,16 @@ bool sameValue(const std::string &field, const std::string &a, const std::string
 
 long minutesOf(const Record &r) { return qsoMinutes(trimmed(r.get("QSO_DATE")), trimmed(r.get("TIME_ON"))); }
 
+// The same QSO (sameQso); or, when the other log's record doesn't say its mode (a Cabrillo log's DG line), one like it in every
+// other way, so that it isn't added again.
+bool sameQsoOrModeUnsaid(const Record &here, const Record &there, const DupeOptions &opt) {
+    if (sameQso(here, there, opt)) return true;
+    if (!trimmed(there.get("MODE")).empty() || !trimmed(there.get("SUBMODE")).empty() || trimmed(here.get("MODE")).empty()) return false;
+    Record said = there;
+    said.fields.emplace_back("MODE", here.get("MODE"));
+    return sameQso(here, said, opt);
+}
+
 }  // namespace
 
 std::vector<CompareRow> compareLogs(std::string_view here, const DocModel &hereModel, std::string_view there,
@@ -65,7 +75,7 @@ std::vector<CompareRow> compareLogs(std::string_view here, const DocModel &hereM
         if (it == byCall.end()) continue;
         long am = minutesOf(a[i]);
         for (size_t j : it->second) {
-            if (!sameQso(a[i], b[j], opt)) continue;
+            if (!sameQsoOrModeUnsaid(a[i], b[j], opt)) continue;
             long bm = minutesOf(b[j]);
             candidates.push_back({i, j, am < 0 || bm < 0 ? 0 : std::labs(am - bm)});
         }
