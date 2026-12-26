@@ -16,8 +16,10 @@
 #import "Services/CurrentQso.h"
 #import "Services/Hunt.h"
 #import "Services/RunningContest.h"
+#import "UI/Controls.h"
 #import "UI/Night.h"
 #import "Windowing/Console.h"
+#import "Windowing/ConsoleFrame.h"
 #import "Windowing/Panels.h"
 #import "Windowing/ViewSwitcher.h"
 #include "adif_enrich.h"
@@ -25,6 +27,7 @@
 #include "adif_layout.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -95,7 +98,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 #pragma mark - The toolbar
 
-@interface ADIFConsoleToolbar () <NSToolbarDelegate, NSToolbarItemValidation>
+@interface ADIFConsoleToolbar () <NSToolbarDelegate, NSToolbarItemValidation, NSDraggingSource>
 @end
 
 @implementation ADIFConsoleToolbar {
@@ -233,6 +236,65 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:kParkToPark]) return [self parkToParkItem];
     if ([identifier isEqualToString:kContest]) return [self contestItemFor:toolbar.identifier];
     return nil;
+}
+
+#pragma mark - Placing a panel by its button
+
+// The panel buttons' group of the window's toolbar and the segment under a press in it: AppKit draws a group as a segmented control
+// (in the toolbar's own views), the subitems its segments in order, of equal width. Found by its toolbar (the window's, one of those
+// with panel buttons) and its segments (as many as the group's subitems, more than the mode's or the switches').
+- (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control {
+    NSWindow *w = event.window;
+    NSToolbarItemGroup *group = w.toolbar ? _panelButtons[w.toolbar.identifier] : nil;
+    NSView *root = w.contentView.superview;
+    if (!group || group.subitems.count <= std::size(kModes) || !root || w.toolbar.customizationPaletteIsRunning) return nil;
+    NSView *hit = [root hitTest:[root.superview ?: root convertPoint:event.locationInWindow fromView:nil]];
+    while (hit && ![hit isKindOfClass:NSSegmentedControl.class]) hit = hit.superview;
+    NSSegmentedControl *seg = (NSSegmentedControl *)hit;
+    if (!seg || seg.segmentCount != (NSInteger)group.subitems.count || [seg isDescendantOf:w.contentView]) return nil;
+    const CGFloat x = [seg convertPoint:event.locationInWindow fromView:nil].x;
+    const NSInteger at = (NSInteger)std::floor(x / std::max<CGFloat>(NSWidth(seg.bounds), 1) * (CGFloat)seg.segmentCount);
+    std::vector<const panels::Spec *> list = buttoned(w.toolbar.identifier);
+    if (at < 0 || at >= (NSInteger)list.size()) return nil;
+    if (control) *control = seg;
+    return @(list[(size_t)at]->id);
+}
+
+- (NSMenu *)menuForPanel:(NSString *)panel {
+    const panels::Spec *spec = panels::find(panel.UTF8String);
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+    if (!spec) return menu;
+    NSString *name = T(spec->title);
+    NSMenuItem *show = [menu addItemWithTitle:TF(panels::shown(spec->id) ? @"Hide {panel}" : @"Show {panel}", @{@"panel" : name})
+                                       action:nil
+                                keyEquivalent:@""];
+    show.identifier = [@"console.toolbar.menu.show." stringByAppendingString:panel];
+    ADIFBlockMenuItem(show, ^{ panels::toggle(panel.UTF8String); });
+    show.enabled = !console::keeps(spec->id);
+    [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *place = [menu addItemWithTitle:T(@"Place") action:nil keyEquivalent:@""];
+    place.identifier = [@"console.toolbar.menu.place." stringByAppendingString:panel];
+    place.submenu = console::placeMenu(spec->id);
+    return menu;
+}
+
+// The panel carried, its button's symbol under the pointer; Escape cancels (AppKit's), a drop on a frame places it there.
+- (void)dragPanel:(NSString *)panel from:(NSView *)control event:(NSEvent *)event {
+    const panels::Spec *spec = panels::find(panel.UTF8String);
+    if (!spec) return;
+    NSPasteboardItem *carried = [[NSPasteboardItem alloc] init];
+    [carried setString:panel forType:ADIFPanelPasteboardType];
+    NSDraggingItem *drag = [[NSDraggingItem alloc] initWithPasteboardWriter:carried];
+    NSImage *image = [NSImage imageWithSystemSymbolName:spec->symbol accessibilityDescription:T(spec->title)];
+    const NSPoint at = [control convertPoint:event.locationInWindow fromView:nil];
+    const NSSize size = image ? NSMakeSize(std::max<CGFloat>(image.size.width, 16) * 1.5, std::max<CGFloat>(image.size.height, 16) * 1.5)
+                              : NSMakeSize(24, 24);
+    [drag setDraggingFrame:NSMakeRect(at.x - size.width / 2, at.y - size.height / 2, size.width, size.height) contents:image];
+    [control beginDraggingSessionWithItems:@[ drag ] event:event source:self];
+}
+
+- (NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    return context == NSDraggingContextWithinApplication ? NSDragOperationMove : NSDragOperationNone;
 }
 
 #pragma mark - The running contest

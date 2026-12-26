@@ -114,5 +114,11 @@ void retitle(ADIFPanelHost *host);
 /// Whether a panel was opened in a window of its own from the one window (Open in New Window), until that window closes or a view
 /// that holds it brings it back.
 bool apart(const char *panel);
+/// Place ▸ for a panel (its toolbar button's menu, the Panels menu's Place): Left of, Right of, Above, Below and In a Tab with each
+/// frame of the view shown, filled as it opens; a dimmed line outside the Operating and Activation views.
+NSMenu *placeMenu(const char *panel);
+/// `panel` beside the frame whose front panel is `beside` (layout::Side's 0 to 3) or a tab in it (4), as Place ▸ does; false when
+/// panels can't be placed there.
+bool place(const char *panel, const char *beside, int side);
 
 }  // namespace console

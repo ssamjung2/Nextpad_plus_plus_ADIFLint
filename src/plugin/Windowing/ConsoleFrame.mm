@@ -48,6 +48,7 @@ NSSize leastOf(NSString *panel) {
 // menus do each from the keyboard and VoiceOver). Sides as layout::Side: 0 left, 1 right, 2 top,
 // 3 bottom.
 static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.frame";
+NSPasteboardType const ADIFPanelPasteboardType = @"org.nextpad.adiflint.panel";
 
 @interface ADIFConsoleHeader () <NSDraggingSource>
 @property(nonatomic) int index;
@@ -144,7 +145,7 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     ADIFConsoleHeader *header = [[ADIFConsoleHeader alloc] initWithFrame:NSZeroRect];
     header.translatesAutoresizingMaskIntoConstraints = NO;
     _header = header;
-    [self registerForDraggedTypes:@[ kFramePasteboardType ]];
+    [self registerForDraggedTypes:@[ kFramePasteboardType, ADIFPanelPasteboardType ]];
     _title = [NSTextField labelWithString:@""];
     _title.font = theme::small(NSFontWeightSemibold);
     _title.textColor = theme::faint();
@@ -567,10 +568,26 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 
 // Another frame dragged here by its header: over this one's header it would become a tab here;
 // near an edge of its body (its outer quarter) it would go beside it there; over the middle the
-// two would swap. Marked while it is over, then done on the drop.
+// two would swap. A panel's button dragged from the toolbar: beside it near an edge, else a tab
+// here (onSplitBeside, onAddTab, as the actions menu's). Marked while it is over, then done on the drop.
 - (int)draggedFrom:(id<NSDraggingInfo>)info {
     NSString *v = [info.draggingPasteboard stringForType:kFramePasteboardType];
     return v ? v.intValue : -1;
+}
+- (NSString *)draggedPanel:(id<NSDraggingInfo>)info {
+    return [info.draggingPasteboard stringForType:ADIFPanelPasteboardType];
+}
+// Whether what is dragged can drop here: not in a fixed frame; a frame other than this one; a panel not in front here.
+- (BOOL)takes:(id<NSDraggingInfo>)info {
+    if (_fixed) return NO;
+    if (NSString *panel = [self draggedPanel:info]) return ![panel isEqual:_front];
+    const int from = [self draggedFrom:info];
+    return from >= 0 && from != self.index;
+}
+// The drop's kind (dropKind:), a panel's middle a tab.
+- (int)kindFor:(id<NSDraggingInfo>)info {
+    const int kind = [self dropKind:info];
+    return [self draggedPanel:info] && kind == 1 ? 2 : kind;
 }
 - (BOOL)overHeader:(id<NSDraggingInfo>)info {
     return NSPointInRect([_header convertPoint:info.draggingLocation fromView:nil], _header.bounds);
@@ -599,9 +616,8 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
     else [self addSubview:_edgeMark positioned:NSWindowAbove relativeTo:nil];
 }
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info {
-    int from = [self draggedFrom:info];
-    BOOL ok = from >= 0 && from != self.index;
-    [self markDrop:ok ? [self dropKind:info] : 0];
+    const BOOL ok = [self takes:info];
+    [self markDrop:ok ? [self kindFor:info] : 0];
     return ok ? NSDragOperationMove : NSDragOperationNone;
 }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info {
@@ -612,8 +628,14 @@ static NSPasteboardType const kFramePasteboardType = @"org.nextpad.adiflint.fram
 }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info {
     [self markDrop:0];
+    if (![self takes:info]) return NO;
+    if (NSString *panel = [self draggedPanel:info]) {
+        const int kind = [self kindFor:info];
+        if (kind >= 3 && self.onSplitBeside) return self.onSplitBeside(self.index, panel, kind - 3), YES;
+        if (kind == 2 && self.onAddTab) return self.onAddTab(self.index, panel), YES;
+        return NO;
+    }
     int from = [self draggedFrom:info];
-    if (from < 0 || from == self.index) return NO;
     int kind = [self dropKind:info];
     if (kind >= 3) {
         if (!self.onMoveBeside) return NO;

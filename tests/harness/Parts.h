@@ -474,6 +474,9 @@ void chosenQso();
 /// The Map's filter bar in the Operating view and its Filters button, Show Filter Bar; the map's right-click away from a marker and
 /// the Interactive Map menu's display submenus; the toolbar's display items (Customize Toolbar's).
 void mapDisplay();
+/// Placing a panel: its toolbar button dropped on a frame (beside it, a tab in it, refused onto itself), Place ▸ in the Panels menu
+/// and in a button's menu, and a press on a button (a click as before, a drag the panel's).
+void placing();
 }  // namespace windowviews
 
 #pragma mark - PanelHosts

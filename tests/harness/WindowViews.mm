@@ -12,6 +12,11 @@
 #import "Harness.h"
 #import "Parts.h"
 
+// The map's Show the Whole World (MapView.h), called through the runtime.
+@protocol MapShowsWorld
+- (void)showWorld;
+@end
+
 namespace windowviews {
 
 enum { kMap, kConsole, kLog, kActivation };  // the switcher's segments
@@ -344,7 +349,7 @@ void mapDisplay() {
     };
     seek(frame);
     choose(command(@"map.command.focus"));
-    [(id)mapView performSelector:NSSelectorFromString(@"showWorld")];
+    [(id<MapShowsWorld>)mapView showWorld];
     pump(0.4);
     const NSPoint at = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
     NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:at modifierFlags:0 timestamp:0
@@ -1202,6 +1207,170 @@ void chosenQso() {
           "Size in a frame: Small and Medium move its divider (%.0f, %.0f), kept after another view (%.0f)", small, medium, back);
     choose(layoutCommand(@"reset"));
     field(@"CALL", @"");
+    [window() performClose:nil];
+    pump(0.3);
+}
+
+}  // namespace windowviews
+
+// What the toolbar's panel buttons answer the window (ConsoleToolbar.h's ADIFPanelButtons), asked through the runtime.
+@protocol PanelButtonsAsked
+- (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control;
+- (NSMenu *)menuForPanel:(NSString *)panel;
+- (void)dragPanel:(NSString *)panel from:(NSView *)control event:(NSEvent *)event;
+@end
+
+// The panel buttons as the window sees them, a drag only noted: what a press on a button does, without a real drag session (one
+// needs a mouse the window server tracks).
+@interface PanelButtonsSpy : NSObject <PanelButtonsAsked>
+@property(strong) id<PanelButtonsAsked> real;
+@property(copy) NSString *dragged;
+@end
+
+@implementation PanelButtonsSpy
+- (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control { return [self.real panelAt:event control:control]; }
+- (NSMenu *)menuForPanel:(NSString *)panel { return [self.real menuForPanel:panel]; }
+- (void)dragPanel:(NSString *)panel from:(NSView *)control event:(NSEvent *)event { self.dragged = panel; }
+@end
+
+namespace windowviews {
+
+// A panel's toolbar button dropped on a frame: near its bottom edge (below it) or in its middle (a tab there), as a frame's own drag;
+// whether it took the drop.
+static bool dropPanel(NSString *panel, NSView *onto, bool middle) {
+    if (!onto) return false;
+    FakeDrag *fake = [[FakeDrag alloc] init];
+    fake.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
+    [fake.draggingPasteboard clearContents];
+    [fake.draggingPasteboard setString:panel forType:@"org.nextpad.adiflint.panel"];
+    NSRect body = [onto convertRect:onto.bounds toView:nil];
+    fake.draggingLocation = middle ? NSMakePoint(NSMidX(body), NSMidY(body) - NSHeight(body) / 4)
+                                   : NSMakePoint(NSMidX(body), NSMinY(body) + 6);
+    id<NSDraggingInfo> info = (id<NSDraggingInfo>)(id)fake;
+    const NSDragOperation op = [(id<NSDraggingDestination>)onto draggingUpdated:info];
+    const bool took = op != NSDragOperationNone && [(id<NSDraggingDestination>)onto performDragOperation:info];
+    [fake.draggingPasteboard releaseGlobally];
+    pump(0.4);
+    return took;
+}
+
+// A frame's place in the window.
+static NSRect placed(NSString *panel) {
+    NSView *f = frameOf(panel);
+    return f ? [f convertRect:f.bounds toView:nil] : NSZeroRect;
+}
+
+// Place ▸'s item `ident` in a menu, filled as when it opens.
+static NSMenuItem *placeItem(NSMenu *place, NSString *ident) {
+    [place.delegate menuNeedsUpdate:place];
+    for (NSMenuItem *mi in place.itemArray)
+        if ([mi.identifier isEqualToString:ident]) return mi;
+    return nil;
+}
+
+// Placing a panel: its toolbar button dropped on a frame goes beside it or into a tab there, and a shown one moves; onto its own frame,
+// refused. Place ▸ in the Panels menu (Left of, Right of, Above, Below and In a Tab with each frame, dimmed in a view that keeps its
+// panels) and in a button's own menu with Show or Hide. A press on a button: a click as before, a drag of a few points the panel's.
+void placing() {
+    LogOpen log;
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(kActivation);
+    choose(layoutCommand(@"reset"));
+
+    // Dropped: Clocks below the Log Table; Elmer in a tab with Spots; Elmer onto its own frame, refused; Clocks moved below QSO Details.
+    const bool below = dropPanel(@"clocks", frameOf(@"logtable"), false);
+    const NSRect clocks = placed(@"clocks"), table = placed(@"logtable");
+    const bool underTable = NSMaxY(clocks) <= NSMinY(table) + 2 && NSMidX(clocks) > NSMinX(table) && NSMidX(clocks) < NSMaxX(table);
+    const NSUInteger six = frames().count;
+    const bool tabbed = dropPanel(@"aids", frameOf(@"spots"), true);
+    const bool asTab = frameOf(@"aids") && !frameOf(@"spots") && frames().count == six;
+    const bool onItself = dropPanel(@"aids", frameOf(@"aids"), true);
+    const bool moved = dropPanel(@"clocks", frameOf(@"qsodetails"), false);
+    const NSRect clocksNow = placed(@"clocks"), details = placed(@"qsodetails");
+    const bool underDetails = NSMaxY(clocksNow) <= NSMinY(details) + 2 && NSMidX(clocksNow) > NSMinX(details) &&
+                              NSMidX(clocksNow) < NSMaxX(details) && frames().count == six;
+    CHECK(below && underTable && six == 6 && tabbed && asTab && !onItself && moved && underDetails,
+          "a panel's button dropped: Clocks below the Log Table (%d, %d; %lu frames), Elmer in a tab with Spots (%d, %d), not onto its "
+          "own frame (%d), Clocks moved below QSO Details (%d, %d): %s",
+          below, underTable, (unsigned long)six, tabbed, asTab, onItself, moved, underDetails, panels().c_str());
+
+    // Place ▸ in the Panels menu: Your Station right of New QSO; an item a way for each frame, none for the panel itself.
+    NSMenu *place = command(@"org.nextpad.adiflint.place.station").submenu;
+    NSMenuItem *right = placeItem(place, @"console.place.right.newqso");
+    NSUInteger lefts = 0;
+    for (NSMenuItem *mi in place.itemArray) lefts += [mi.identifier hasPrefix:@"console.place.left."];
+    const std::string rightTitle = str(right.title);
+    const bool chose = choose(right);
+    const NSRect station = placed(@"station"), newQso = placed(@"newqso");
+    const bool besideQso = chose && NSMinX(station) >= NSMaxX(newQso) - 2 && frames().count == six + 1;
+    CHECK(lefts == six && rightTitle == "Right of QSO" && besideQso,
+          "Place ▸ in the Panels menu: a Left of for each frame (%lu of %lu), \"%s\" puts Your Station right of the QSO panel (%d): %s",
+          (unsigned long)lefts, (unsigned long)six, rightTitle.c_str(), besideQso, panels().c_str());
+
+    // A button's own menu: Hide Log Table hides it; Place ▸ In a Tab with Elmer puts it there.
+    id<PanelButtonsAsked> buttons = [window() valueForKey:@"panelButtons"];
+    NSMenu *menu = [buttons menuForPanel:@"logtable"];
+    NSMenuItem *hide = [menu itemWithTitle:@"Hide Log Table"];
+    const bool hidden = [hide.identifier isEqualToString:@"console.toolbar.menu.show.logtable"] && choose(hide) && !frameOf(@"logtable");
+    NSMenuItem *placeSub = nil;
+    for (NSMenuItem *mi in menu.itemArray)
+        if ([mi.identifier isEqualToString:@"console.toolbar.menu.place.logtable"]) placeSub = mi;
+    const bool inTab = choose(placeItem(placeSub.submenu, @"console.place.tab.aids")) && frameOf(@"logtable") && !frameOf(@"aids");
+    CHECK(hidden && placeSub && inTab, "a button's menu: Hide Log Table (%d), Place ▸ In a Tab with Elmer (%d): %s", hidden, inTab,
+          panels().c_str());
+
+    // In the World Map view, which keeps its panels: one dimmed line.
+    choose(kMap);
+    [place.delegate menuNeedsUpdate:place];
+    const bool dimmed = place.numberOfItems == 1 && !place.itemArray.firstObject.enabled;
+    choose(kActivation);
+    CHECK(dimmed, "Place ▸ in the World Map view: one dimmed line (%ld)", (long)place.numberOfItems);
+
+    // A press on QSO Details' button: given back as a click (its frame closes), a drag of 10 points the panel's (no click).
+    NSToolbarItemGroup *group = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
+    NSMutableArray *segs = [NSMutableArray array];
+    collect(window().contentView.superview, NSSegmentedControl.class, segs);
+    NSSegmentedControl *seg = nil;
+    for (NSSegmentedControl *s in segs)
+        if (s.segmentCount == (NSInteger)group.subitems.count && ![s isDescendantOf:window().contentView]) seg = s;
+    NSInteger at = -1;
+    for (NSInteger i = 0; i < (NSInteger)group.subitems.count; ++i)
+        if ([group.subitems[i].itemIdentifier isEqualToString:@"console.toolbar.qsodetails"]) at = i;
+    const NSPoint middle = seg ? NSMakePoint(NSWidth(seg.bounds) * (at + 0.5) / seg.segmentCount, NSMidY(seg.bounds)) : NSZeroPoint;
+    const NSPoint where = seg && at >= 0 ? [seg convertPoint:middle toView:nil] : NSZeroPoint;
+    auto mouse = [&](NSEventType type, NSPoint p) {
+        return [NSEvent mouseEventWithType:type location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                              windowNumber:window().windowNumber context:nil eventNumber:0 clickCount:1
+                                  pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+    };
+    NSView *control = nil;
+    NSString *found = [buttons panelAt:mouse(NSEventTypeLeftMouseDown, where) control:&control];
+    PanelButtonsSpy *spy = [[PanelButtonsSpy alloc] init];
+    spy.real = buttons;
+    [window() setValue:spy forKey:@"panelButtons"];
+    // The release given back for the button's own tracking: first in the queue, or taken by the button (its frame closed). The
+    // harness's window is not key, so the button doesn't track a press made here: a real click is tried by hand.
+    const bool shownBefore = frameOf(@"qsodetails") != nil;
+    [NSApp postEvent:mouse(NSEventTypeLeftMouseUp, where) atStart:NO];
+    [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
+    NSEvent *back = [NSApp nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged untilDate:nil
+                                          inMode:NSDefaultRunLoopMode dequeue:YES];
+    pump(0.2);
+    const bool clicked = shownBefore && !spy.dragged && (back.type == NSEventTypeLeftMouseUp || !frameOf(@"qsodetails"));
+    const bool shownNow = frameOf(@"qsodetails") != nil;
+    [NSApp postEvent:mouse(NSEventTypeLeftMouseDragged, NSMakePoint(where.x + 10, where.y - 3)) atStart:NO];
+    [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
+    pump(0.2);
+    const std::string dragged = str(spy.dragged);
+    const bool noClick = (frameOf(@"qsodetails") != nil) == shownNow;
+    [window() setValue:buttons forKey:@"panelButtons"];
+    CHECK(seg && [found isEqualToString:@"qsodetails"] && control == seg && clicked && dragged == "qsodetails" && noClick,
+          "a press on QSO Details' button: found (%s), a click given back to it (%d), a drag is the panel's (%s) and no click (%d)",
+          str(found).c_str(), clicked, dragged.c_str(), noClick);
+
+    choose(layoutCommand(@"reset"));
     [window() performClose:nil];
     pump(0.3);
 }

@@ -16,6 +16,13 @@
 @implementation ADIFPanelsMenu
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     for (NSMenuItem *item in menu.itemArray) {
+        if ([item.identifier isEqualToString:@"org.nextpad.adiflint.menu.place"]) {  // Place ▸ and its panels, in the language now
+            item.title = T(@"Place");
+            for (NSMenuItem *one in item.submenu.itemArray)
+                if (const panels::Spec *s = one.representedObject ? panels::find([one.representedObject UTF8String]) : nullptr)
+                    one.title = T(s->title);
+            continue;
+        }
         const panels::Spec *spec = item.representedObject ? panels::find([item.representedObject UTF8String]) : nullptr;
         if (!spec) continue;
         // HIG: the title says what it will do.
@@ -94,6 +101,19 @@ NSMenuItem *menuItem() {
     // Each item is identified by its panel's id (org.nextpad.adiflint.panels.<id>). org.nextpad.adiflint.panels.mapstyle is reserved,
     // never to be used again: an earlier version's Map Appearance panel had it (its settings are Settings' Map Display page).
     NSMenu *menu = panels::menu(every, @"org.nextpad.adiflint.panels.");
+    // Place ▸: each panel beside or in a tab with a frame of the view shown (console::placeMenu), for the keyboard and VoiceOver as a
+    // toolbar button's drag does it. Ids of its own: org.nextpad.adiflint.panels.<id> is a panel's Show or Hide.
+    [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *place = [menu addItemWithTitle:T(@"Place") action:nil keyEquivalent:@""];
+    place.identifier = @"org.nextpad.adiflint.menu.place";
+    place.submenu = [[NSMenu alloc] initWithTitle:T(@"Place")];
+    for (const Spec *s : every) {
+        NSMenuItem *one = [place.submenu addItemWithTitle:T(s->title) action:nil keyEquivalent:@""];
+        one.identifier = [@"org.nextpad.adiflint.place." stringByAppendingString:@(s->id)];
+        one.representedObject = @(s->id);
+        one.image = [NSImage imageWithSystemSymbolName:s->symbol accessibilityDescription:nil];
+        one.submenu = console::placeMenu(s->id);
+    }
     item = [[NSMenuItem alloc] initWithTitle:T(@"Panels") action:nil keyEquivalent:@""];
     item.identifier = @"org.nextpad.adiflint.menu.panels";
     item.submenu = menu;

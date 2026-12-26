@@ -3856,6 +3856,13 @@
   "Layers: each one on or off, as the sidebar's Layers card": "Capas: cada una activada o desactivada, como en la tarjeta Capas de la barra lateral",
   "Region: the whole world, or a continent": "Región: el mundo entero o un continente",
   "The legend on the map (lit while it shows)": "La leyenda en el mapa (resaltado mientras se muestra)",
-  "The spots' heat map (lit while it shows)": "El mapa de calor de los spots (resaltado mientras se muestra)"
+  "The spots' heat map (lit while it shows)": "El mapa de calor de los spots (resaltado mientras se muestra)",
+  "Place": "Colocar",
+  "Left of {frame}": "A la izquierda de {frame}",
+  "Right of {frame}": "A la derecha de {frame}",
+  "Above {frame}": "Encima de {frame}",
+  "Below {frame}": "Debajo de {frame}",
+  "In a Tab with {frame}": "En una pestaña con {frame}",
+  "Placing a panel needs the Operating or Activation view": "Para colocar un panel, usa la vista Operación o Activación"
  }
 }

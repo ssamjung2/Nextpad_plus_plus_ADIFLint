@@ -289,6 +289,13 @@ Every control is bound to it, not to the panels:
 - **Operating view's toolbar** (K1, 2026-12-01, `Windowing/ConsoleToolbar`; the Operating view's since the views): its layout menu is
   Layout Options' own menu, named for the layout in force; its panel buttons, at its trailing edge since 2026-12-24, call
   `toggle(id)` and are lit from the controller on its notification and as the toolbar validates, keeping no state of their own.
+  Placing a panel (bv-18d, 2026-12-26): a press on a panel button (the Operating and Activation views') goes first to
+  `ADIFConsoleWindow`'s `sendEvent:`, which tracks it: released, the press and its release are given back to the button (a click);
+  moved 4 points, the toolbar's `dragPanel:` starts a drag of `org.nextpad.adiflint.panel` (`ADIFPanelPasteboardType`), which a
+  frame takes onto the zones of a frame's own drag (an edge beside it, `onSplitBeside`; the header or middle a tab, `onAddTab`).
+  AppKit draws a toolbar item group as a segmented control in the toolbar's own views, so `panelAt:` finds the button by the
+  group's segments. Right-click: Show or Hide and Place ▸ (`console::placeMenu`), which the Panels menu also has for each panel;
+  outside an arranging view it is one dimmed line. Not while Customize Toolbar runs, nor with Command, Option or Shift held.
 - **Activation view's toolbar** (bv-13, 2026-12-24, the same file), the activator's: the mode (`activation.toolbar.mode`,
   CW, Phone, Data, and bv-15's All: the hunt's every mode, `hunt::setModeGroup(-1)`, New QSO's mode left), Spot Myself
   (`activation.toolbar.spotmyself`; while a contest runs New QSO asks on the clicked window, `ui::ask`), Park-to-Park (`activation.toolbar.p2p`, bv-14: the hunt's

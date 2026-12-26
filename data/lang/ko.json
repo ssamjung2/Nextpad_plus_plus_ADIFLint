@@ -3747,6 +3747,13 @@
   "Layers: each one on or off, as the sidebar's Layers card": "레이어: 사이드바의 레이어 카드처럼 각각 켜기 또는 끄기",
   "Region: the whole world, or a continent": "지역: 세계 전체 또는 대륙",
   "The legend on the map (lit while it shows)": "지도의 범례 (표시되는 동안 켜짐)",
-  "The spots' heat map (lit while it shows)": "스폿 히트맵 (표시되는 동안 켜짐)"
+  "The spots' heat map (lit while it shows)": "스폿 히트맵 (표시되는 동안 켜짐)",
+  "Place": "위치 지정",
+  "Left of {frame}": "{frame} 왼쪽",
+  "Right of {frame}": "{frame} 오른쪽",
+  "Above {frame}": "{frame} 위",
+  "Below {frame}": "{frame} 아래",
+  "In a Tab with {frame}": "{frame}의 탭으로",
+  "Placing a panel needs the Operating or Activation view": "패널 위치 지정은 운용 보기나 액티베이션 보기에서 할 수 있습니다"
  }
 }

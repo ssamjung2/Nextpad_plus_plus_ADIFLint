@@ -115,6 +115,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 
 @interface ADIFConsoleWindow : NSWindow
 @property(nonatomic, copy) BOOL (^keyEquivalent)(NSEvent *event);
+@property(nonatomic, weak) id<ADIFPanelButtons> panelButtons;  // the toolbar's panel buttons: their right-click and their drag
 @end
 
 @implementation ADIFConsoleWindow
@@ -122,11 +123,42 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (self.keyEquivalent && self.keyEquivalent(event)) return YES;
     return [super performKeyEquivalent:event];
 }
+// A press on a panel button of the toolbar: a click as the button's own (the press and its release given back to it), a drag of 4
+// points or more the panel's (ConsoleToolbar.mm's dragPanel:, dropped on a frame). Its own tracking until then, as AppKit's controls
+// track a press: the events taken from the queue while the button is held.
+- (BOOL)dragged:(NSString *)panel from:(NSView *)control after:(NSEvent *)down {
+    const NSPoint start = down.locationInWindow;
+    while (NSEvent *next = [self nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
+                                             untilDate:NSDate.distantFuture
+                                                inMode:NSEventTrackingRunLoopMode
+                                               dequeue:YES]) {
+        if (next.type == NSEventTypeLeftMouseUp) {
+            [NSApp postEvent:next atStart:YES];  // the button tracks the press and finds its release: a click
+            return NO;
+        }
+        if (std::hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) >= 4) {
+            [self.panelButtons dragPanel:panel from:control event:next];
+            return YES;
+        }
+    }
+    return NO;
+}
+
 // A right-click or Control-click anywhere on a frame's header shows the header's menu (its menuForEvent:), over its controls too:
-// left to them, a pop-up opens its own menu on a Control-click and a label or the tabs keep a right-click from the header.
+// left to them, a pop-up opens its own menu on a Control-click and a label or the tabs keep a right-click from the header. On a panel
+// button of the toolbar, that button's menu (Show or Hide, Place ▸); a press there may be a drag (dragged:from:after:).
 - (void)sendEvent:(NSEvent *)event {
     BOOL menuClick = event.type == NSEventTypeRightMouseDown ||
                      (event.type == NSEventTypeLeftMouseDown && (event.modifierFlags & NSEventModifierFlagControl));
+    if (self.panelButtons && (menuClick || event.type == NSEventTypeLeftMouseDown)) {
+        NSView *control = nil;
+        if (NSString *panel = [self.panelButtons panelAt:event control:&control]) {
+            if (menuClick) return (void)[NSMenu popUpContextMenu:[self.panelButtons menuForPanel:panel] withEvent:event forView:control];
+            const NSEventModifierFlags held = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption |
+                                                                     NSEventModifierFlagShift);
+            if (!held && [self dragged:panel from:control after:event]) return;
+        }
+    }
     NSView *content = self.contentView;
     if (menuClick && content.superview) {
         NSView *header = [content hitTest:[content.superview convertPoint:event.locationInWindow fromView:nil]];
@@ -153,6 +185,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (void)setStatus:(NSString *)text;
 - (void)showSections;
 - (BOOL)apart:(NSString *)panel;
+- (void)fillPlace:(NSMenu *)menu panel:(NSString *)panel target:(id)target action:(SEL)action;
+- (BOOL)place:(NSString *)panel beside:(NSString *)front side:(int)side;
 @end
 
 // The window in one of its views. The Operating view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from as
@@ -506,6 +540,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     theme::host(_host);  // the console themes its frames, once
     __weak ADIFConsole *me = self;
     _host.keyEquivalent = ^BOOL(NSEvent *e) { return [me keyEquivalent:e]; };
+    ((ADIFConsoleWindow *)_host).panelButtons = _toolbar;
     [_host setFrameUsingName:@"ADIFLoggingLayout"];  // on the screen it was last on, which it fills as it opens (fillScreen)
     [_host setFrameAutosaveName:@"ADIFLoggingLayout"];
 
@@ -1872,6 +1907,57 @@ static double weightOf(NSView *v, bool width) {
     return NO;
 }
 
+#pragma mark - Placing a panel
+
+// The frame whose front panel is `front`; -1 none.
+- (int)frameFronting:(NSString *)front {
+    for (NSUInteger i = 0; i < _frames.count; ++i)
+        if ([[self frontOf:(int)i] isEqual:front]) return (int)i;
+    return -1;
+}
+
+// Whether panels can be placed: the window open in a view whose frames are arranged (the Operating and Activation views).
+- (BOOL)places {
+    return _active && ![self keepsPanels] && _frames.count > 0;
+}
+
+// `panel` beside the frame `front` fronts (layout::Side's 0 left, 1 right, 2 top, 3 bottom) or, at 4, a tab in it: from another
+// frame or tab, or opened there (split:with:side:, addTab:to:, as a frame's actions menu and a dropped button do).
+- (BOOL)place:(NSString *)panel beside:(NSString *)front side:(int)side {
+    const int at = [self places] && ![panel isEqual:front] ? [self frameFronting:front] : -1;
+    if (at < 0) return NO;
+    if (side == 4) [self addTab:panel to:at];
+    else [self split:at with:panel side:side];
+    return YES;
+}
+
+// Place ▸ for `panel`: Left of, Right of, Above, Below and In a Tab with each frame (by its front panel), a group a way; one
+// dimmed line where panels can't be placed. Each item's target `target`, its represented object [panel, front, side].
+- (void)fillPlace:(NSMenu *)menu panel:(NSString *)panel target:(id)target action:(SEL)action {
+    [menu removeAllItems];
+    menu.autoenablesItems = NO;
+    if (![self places]) {
+        [menu addItemWithTitle:T(@"Placing a panel needs the Operating or Activation view") action:nil keyEquivalent:@""].enabled = NO;
+        return;
+    }
+    static const struct {
+        NSString *title, *key;
+    } kWays[] = {{N(@"Left of {frame}"), @"left"}, {N(@"Right of {frame}"), @"right"}, {N(@"Above {frame}"), @"above"},
+                 {N(@"Below {frame}"), @"below"}, {N(@"In a Tab with {frame}"), @"tab"}};
+    for (int side = 0; side < 5; ++side) {
+        if (menu.numberOfItems) [menu addItem:NSMenuItem.separatorItem];
+        for (NSUInteger i = 0; i < _frames.count; ++i) {
+            NSString *front = [self frontOf:(int)i];
+            const panels::Spec *spec = front ? panels::find(front.UTF8String) : nullptr;
+            if (!spec || [front isEqual:panel]) continue;
+            NSMenuItem *mi = [menu addItemWithTitle:TF(kWays[side].title, @{@"frame" : T(spec->title)}) action:action keyEquivalent:@""];
+            mi.target = target;
+            mi.identifier = [NSString stringWithFormat:@"console.place.%@.%@", kWays[side].key, front];
+            mi.representedObject = @[ panel, front, @(side) ];
+        }
+    }
+}
+
 #pragma mark - The interface for the tests
 
 // The harness reaches this through the runtime; no header names it. How many rebuilds have run, how many told VoiceOver of a layout
@@ -1882,6 +1968,23 @@ static double weightOf(NSView *v, bool width) {
              @"window" : c->_host ?: NSNull.null};
 }
 
+@end
+
+#pragma mark - Place ▸
+
+/// Place ▸'s menus (console::placeMenu): filled as each opens from the frames then, a choice placing the panel.
+@interface ADIFPlaceMenu : NSObject <NSMenuDelegate>
+@end
+
+@implementation ADIFPlaceMenu
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    NSString *panel = [menu.identifier substringFromIndex:@"console.place.".length];
+    [ADIFConsole.shared fillPlace:menu panel:panel target:self action:@selector(placeChosen:)];
+}
+- (void)placeChosen:(NSMenuItem *)item {
+    NSArray *what = item.representedObject;
+    [ADIFConsole.shared place:what[0] beside:what[1] side:[what[2] intValue]];
+}
 @end
 
 #pragma mark - What the hosts of the panels and the menu call
@@ -1931,6 +2034,16 @@ void setActivationCalls(const ActivationCalls &calls) { gActivationCalls = calls
 const ActivationCalls &activationCalls() { return gActivationCalls; }
 
 bool apart(const char *panel) { return [ADIFConsole.shared apart:@(panel)]; }
+
+NSMenu *placeMenu(const char *panel) {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Place")];
+    menu.identifier = [@"console.place." stringByAppendingString:@(panel)];
+    static ADIFPlaceMenu *filler = [[ADIFPlaceMenu alloc] init];
+    menu.delegate = filler;  // filled as it opens, from the frames then
+    return menu;
+}
+
+bool place(const char *panel, const char *beside, int side) { return [ADIFConsole.shared place:@(panel) beside:@(beside) side:side]; }
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 

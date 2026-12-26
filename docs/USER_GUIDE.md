@@ -114,8 +114,10 @@ See [Logging with the QSO panel](#logging-with-the-qso-panel) and [The Operating
 
 1. Choose a starting layout in **Layout Options**: say **All-in-One** (the Map over the log and the spots, the
    QSO panel on the right).
-2. Add a panel where you want it: in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO
-   Details under the QSO panel, the two sharing its room. **Split Right** puts it beside instead.
+2. Add a panel where you want it: drag its button from the toolbar onto a frame, as you drag a frame
+   (below). Or in the QSO panel's frame, **⋯ → Split Down ▸ QSO Details** puts QSO Details under the QSO
+   panel, the two sharing its room; **Split Right** puts it beside instead. From the keyboard, **Panels ▸
+   Place ▸ QSO Details ▸ Below QSO** does the same.
 3. Move frames by dragging their headers: onto another frame's **edge** to go beside it on that
    side, onto its **header** to become a tab there, onto its **middle** to swap. **⋯ → Move
    Frame** puts a frame along an edge of the window, the whole height or width.
@@ -953,7 +955,9 @@ for the whole sentence, or click it to keep it open) and the UTC date and time.
 **Panels** (in the ADIF Lint menu, beside Layout Options) shows or hides each one. Each
 item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The Operating view's toolbar has a button for
 the ones you use most, lit while it shows; in its own window, the Map's **More** menu has a **Panels** menu of the same
-ones. A panel opens in the Operating view when the view holds it, else in a window of its own.
+ones. A panel opens in the Operating view when the view holds it, else in a window of its own. **Place ▸**, at the end of
+**Panels**, puts a panel beside a frame or in a tab with it, in the Operating and Activation views; so does dragging its button
+from the toolbar onto a frame.
 
 A panel's window is titled with its name in the language ADIF Lint shows, and follows a change of language at once,
 with no restart, as its frame in ADIF Lint's window does (the Interactive Map's when it next reads the log). The Static Map, QSO Details and “Elmer” Operating Aids are panels
@@ -1053,6 +1057,14 @@ Drag a frame by its header onto another frame:
 - near one of its **edges** (the outer quarter): it goes **beside** that frame, on that side, the
   two sharing the frame's room (the half it would take is highlighted);
 - onto its **middle**: the two **swap** places (the frame is outlined).
+
+A panel's button in the toolbar drags the same way: drop it on a frame's edge to put the panel beside
+that frame, or on its header or middle to put it in a tab there (Escape cancels). A panel already
+showing moves there. A click on the button still shows or hides the panel. Right-click a panel's
+button for **Show** or **Hide** and **Place ▸**: **Left of…**, **Right of…**, **Above…**, **Below…**
+and **In a Tab with…** each frame. The menu bar has the same **Place ▸** under **Panels**, a submenu
+for each panel, for the keyboard and VoiceOver. The World Map and Logbook views hold their own panels,
+so Place works in the Operating and Activation views.
 
 Click a tab to bring its panel to the front; the panels behind their tabs stay open. Drag a
 divider between frames to resize them. A frame is never smaller than its panel needs: a panel put

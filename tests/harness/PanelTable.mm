@@ -1231,8 +1231,9 @@ void checkEveryPanel(const std::string &when) { agreeAfter(when); }
 
 #pragma mark - The panel table
 
-// The panel table (PanelTable.mm): the layouts' ids, the Panels menu and the console's frames agree, and each panel shows from its Panels
-// menu item and hides again. Last among the panels' checks, so what it opens and closes changes nothing a later check sees.
+// The panel table (PanelTable.mm): the layouts' ids, the Panels menu (and its Place ▸) and the console's frames agree, and each
+// panel shows from its Panels menu item and hides again. Last among the panels' checks, so what it opens and closes changes nothing
+// a later check sees.
 void panels() {
     NSMenu *menu = panelsMenu();
     const std::vector<std::string> &known = adif::layout::knownPanels();
@@ -1246,9 +1247,18 @@ void panels() {
         if (!contains(known, id.c_str())) bad += " " + id + ": not a layout id;";
         if (![mi.representedObject isEqual:@(id.c_str())]) bad += " " + id + ": its menu item stands for another;";
     }
-    CHECK(menu && bad.empty() && list.size() == known.size() && (NSInteger)list.size() == menu.numberOfItems,
-          "the panel table: one entry for each of the layouts' %zu panel ids, each with its Panels menu item (%zu items;%s)", known.size(),
-          list.size(), bad.c_str());
+    // Then Place ▸ (its own ids): a submenu for each panel, in the same order.
+    NSMenuItem *place = menu.itemArray.lastObject;
+    std::string placeOrder;
+    for (NSMenuItem *mi in place.submenu.itemArray) placeOrder += str(mi.representedObject) + " ";
+    std::string order;
+    for (const auto &[id, mi] : list) order += id + " ";
+    CHECK(menu && bad.empty() && list.size() == known.size() && (NSInteger)list.size() + 2 == menu.numberOfItems &&
+              [menu itemAtIndex:(NSInteger)list.size()].separatorItem &&
+              [place.identifier isEqualToString:@"org.nextpad.adiflint.menu.place"] && placeOrder == order,
+          "the panel table: one entry for each of the layouts' %zu panel ids, each with its Panels menu item, then Place ▸ with each "
+          "(%zu items;%s; Place: %s)",
+          known.size(), list.size(), bad.c_str(), placeOrder.c_str());
 
     // The console's frame menu lists each panel in the Panels menu's order, then Empty; each item stands for that panel's id again.
     run("Start Logging");

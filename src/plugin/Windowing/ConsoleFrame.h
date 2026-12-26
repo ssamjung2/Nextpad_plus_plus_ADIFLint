@@ -7,12 +7,16 @@
 // Hosting:       the console's window (Console.mm), a frame for each stack of its arrangement; a panel's content is its panel host's
 //                (PanelHost.h), adopted by the console.
 // Identifiers:   frame.name, frame.tabs, frame.actions and its items (frame.actions.addtab and the rest); none stored.
-// Drag and drop: a frame's header dragged within the console (org.nextpad.adiflint.frame, its index), onto another frame.
+// Drag and drop: a frame's header dragged within the console (org.nextpad.adiflint.frame, its index), onto another frame; a panel
+//                button dragged from the toolbar (org.nextpad.adiflint.panel, the panel's id), onto a frame (ConsoleToolbar.mm).
 // Threading:     the main thread.
 // See:           docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement"; HIG, Pull-down buttons, Menus.
 #pragma once
 
 #import <Cocoa/Cocoa.h>
+
+/// What a panel button dragged from the window's toolbar carries: the panel's id.
+extern NSPasteboardType const ADIFPanelPasteboardType;
 
 /// A frame's header: its menu (or its tabs), title and close button, and a handle to drag the frame by. The console's window brings a
 /// right-click or Control-click anywhere on it to its menuForEvent: (its frame's actions), over its controls too.

@@ -3747,6 +3747,13 @@
   "Layers: each one on or off, as the sidebar's Layers card": "レイヤー: サイドバーのレイヤーカードと同じく、それぞれのオン・オフ",
   "Region: the whole world, or a continent": "地域: 世界全体または大陸",
   "The legend on the map (lit while it shows)": "地図上の凡例 (表示中は点灯)",
-  "The spots' heat map (lit while it shows)": "スポットのヒートマップ (表示中は点灯)"
+  "The spots' heat map (lit while it shows)": "スポットのヒートマップ (表示中は点灯)",
+  "Place": "配置",
+  "Left of {frame}": "{frame} の左",
+  "Right of {frame}": "{frame} の右",
+  "Above {frame}": "{frame} の上",
+  "Below {frame}": "{frame} の下",
+  "In a Tab with {frame}": "{frame} のタブとして",
+  "Placing a panel needs the Operating or Activation view": "パネルは運用ビューかアクティベーションビューで配置できます"
  }
 }
