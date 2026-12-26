@@ -220,7 +220,8 @@ struct MapWindowState {
     NSTextField *spotsOnlyCall = nil;  ///< the station whose listeners Show who hears shows
     NSPopover *spotsPopover = nil;     ///< Sources and Filters' popover
     NSPopUpButton *spotAge = nil;  ///< its age
-    NSButton *spotSource[4] = {};  ///< as kSpotSources
+    NSButton *spotSource[5] = {};  ///< as kSpotSources
+    NSButton *moreSource[5] = {};  ///< More Filters' Sources, as kSpotSources
     NSButton *spotDxOnly = nil;  ///< Only DX: your own country's stations left out
     NSTextField *spotStatus = nil;  ///< Sources and Filters' status: the stations on the map, then the feeds' state
     // The list under the map: what it lists (the QSOs chosen; the contacts, parks or spots in
@@ -619,12 +620,22 @@ void showDateRange();
 // SpotsSection.mm
 /// The filter bar's spot ages: "Last 1 minute" to "Last 24 hours", as the spots' age choices (`mapSpotsAgeAt`).
 extern const char *const kSpotAgeBarTitles[10];
-/// The spot sources, in the order of their boxes and the filter bar's source menu: Spothole, the DX cluster, PSKReporter, ClubsOTA.
-extern const adif::SpotSource kSpotSources[4];
+/// The spot sources, in the order of their boxes and the filter bar's source menu: Spothole, the DX cluster, PSKReporter, ClubsOTA,
+/// WSJT-X.
+extern const adif::SpotSource kSpotSources[5];
 /// How many there are.
 extern const size_t kSpotSourceCount;
 /// Sources and Filters' popover's controls as the feeds and the filters are (nothing until it is made).
 void fillSpotsPopover();
+/// The sources whose spots show: those turned on in Settings and ticked (mapSpotsHidden); none ticked, or every one, means all
+/// (an empty set). WSJT-X counts as turned on: its decodes are there only while Sync Activity listens.
+std::set<adif::SpotSource> shownSources();
+/// Shows or hides one source's spots (kSpotSources[i]); every control naming the sources follows, and the spots refresh.
+void setSourceShown(size_t i, bool shown);
+/// A row of boxes, one per source (kSpotSources), made into `checks` and identified `prefix.N`: each calls setSourceShown.
+NSStackView *sourceBoxes(NSButton *__strong *checks, NSString *prefix);
+/// Those boxes as the sources are: each enabled while turned on, ticked while it shows.
+void fillSourceBoxes(NSButton *__strong *checks);
 /// The spots to mark: the feeds' list through the filters, one per station and band, where each is.
 void refreshSpots();
 /// Sources and Filters: the spots' own filters, in a popover (made when first shown).

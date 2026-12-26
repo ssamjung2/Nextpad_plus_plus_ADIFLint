@@ -166,8 +166,8 @@ void spots() {
         NSInteger forty = -1;
         for (NSInteger i = 0; bands && i < bands.segmentCount; ++i)
             if ([[bands labelForSegment:i] hasPrefix:@"40m "]) forty = i;
-        CHECK(bands && [[bands labelForSegment:0] hasPrefix:@"All "] && forty > 0 &&
-                  [[bands labelForSegment:forty] isEqualToString:@"40m 2"],
+        CHECK(bands && [[bands labelForSegment:0] hasPrefix:@"All ("] && forty > 0 &&
+                  [[bands labelForSegment:forty] isEqualToString:@"40m (2)"],
               "the band strip: All, then each band with its count (40m: %s)",
               forty > 0 ? [bands labelForSegment:forty].UTF8String : "none");
         if (forty > 0) segment(bands, forty);

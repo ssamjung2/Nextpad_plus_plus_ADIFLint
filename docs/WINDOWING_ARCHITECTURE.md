@@ -290,13 +290,16 @@ Every control is bound to it, not to the panels:
   Layout Options' own menu, named for the layout in force; its panel buttons, at its trailing edge since 2026-12-24, call
   `toggle(id)` and are lit from the controller on its notification and as the toolbar validates, keeping no state of their own.
 - **Activation view's toolbar** (bv-13, 2026-12-24, the same file), the activator's: the mode (`activation.toolbar.mode`,
-  CW, Phone, Data), Spot Myself (`activation.toolbar.spotmyself`), Park-to-Park (`activation.toolbar.p2p`, bv-14: the hunt's
+  CW, Phone, Data, and bv-15's All: the hunt's every mode, `hunt::setModeGroup(-1)`, New QSO's mode left), Spot Myself
+  (`activation.toolbar.spotmyself`; while a contest runs New QSO asks on the clicked window, `ui::ask`), Park-to-Park (`activation.toolbar.p2p`, bv-14: the hunt's
   tick, `Services/Hunt`, available while an activation runs), Offline and Night (`activation.toolbar.switches`, the
   settings' own switches) and its own panel buttons (an `NSToolbarItem` belongs to one toolbar: a group for each,
   `_panelButtons` by toolbar). The console names no panel, so the shell gives it New QSO's calls
   (`console::setActivationCalls`: `newqso::setModeGroup`, `canSetMode`, `spotMyself`, `spotMyselfBlocked`). Its frames
   are changed as the Operating view's are and kept by its id in `consoleLayoutsAdjusted` (`layout::asChanged`);
-  Restore Default Layout gives its five back (`restoreActivation`). The Map keeps a
+  Restore Default Layout gives its five back (`restoreActivation`). While a contest runs (bv-15) both views' toolbars
+  have `console.toolbar.contest`, an `NSMenuToolbarItem` before the flexible space: End Contest (`runningcontest::end`)
+  and Contest… (`adifhost::openContest`), put in and taken out as the contest settings change. The Map keeps a
   set-up for the World Map view and one for the Operating view (`Panels/Map/Setups.mm`), following
   `ADIFViewChangedNotification`; in its own window (`console::apart`) it keeps the one in force.
 - **The one window**: Layout Options and each frame's ⋯ menu, header popup, tabs and drags call the

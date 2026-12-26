@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The one window's toolbars, the view switcher first in each: the Operating view's, then the layout menu; the Activation view's: the
-// mode toggle (New QSO's), Spot Myself, Park-to-Park (the hunt's tick), Offline and Night. Both end with the panels' buttons (the
-// panel table's toolbar flag), lit while each shows. The World Map's and the Logbook's have the switcher alone.
+// mode toggle (New QSO's and the hunt's; All, the hunt's only), Spot Myself, Park-to-Park (the hunt's tick), Offline and Night. Both
+// have a running contest's menu and end with the panels' buttons, lit while each shows. The World Map's and Logbook's: the switcher.
 // Hosting:       the console's window (Console.mm), unified with its title bar; not customisable, and nothing of them is stored.
-// Identifiers:   views.toolbar.<view id> (the Operating view's console.toolbar), with console.toolbar.layout, .panels, .<panel id>,
-//                and .panels.<panel id> in the overflow menu; activation.toolbar.mode (.cw, .phone, .data), .spotmyself, .p2p
-//                (.p2p.button), .switches (.offline, .night).
-// Notifications: follows ADIFPanelShownNotification, ADIFCurrentQsoChangedNotification, ADIFHuntChangedNotification and the offline
-//                and nightMode settings.
+// Identifiers:   views.toolbar.<view id> (the Operating view's console.toolbar), with console.toolbar.layout, .contest, .panels,
+//                .<panel id>, and .panels.<panel id> in the overflow menu; activation.toolbar.mode (.cw, .phone, .data, .all),
+//                .spotmyself, .p2p (.p2p.button), .switches (.offline, .night).
+// Notifications: follows ADIFPanelShownNotification, ADIFCurrentQsoChangedNotification, ADIFHuntChangedNotification and the offline,
+//                nightMode and contest settings.
 // See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
 #pragma once
 

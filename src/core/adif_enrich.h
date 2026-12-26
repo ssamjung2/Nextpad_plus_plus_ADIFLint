@@ -44,7 +44,8 @@ std::string adifLocation(double degrees, bool latitude);
 
 /// QSO_DATE and TIME_ON as minutes since 1970, or -1 when either isn't all digits of the right length.
 long qsoMinutes(std::string_view date, std::string_view time);
-/// LoTW's mode groups: 0 CW, 1 phone (SSB, AM, FM, DIGITALVOICE), 2 everything else (data).
+/// LoTW's mode groups: 0 CW, 1 phone (SSB, AM, FM, DIGITALVOICE), 2 everything else (data). A submode goes with its mode (USB and
+/// LSB with SSB, DSTAR and C4FM with DIGITALVOICE, FT4 with MFSK), as spots and radios name them; "PHONE" is phone.
 int modeGroup(std::string_view mode);
 /// The MODE and SUBMODE (empty when it has none) of the log's last record whose MODE is in `group` (modeGroup's); both empty when
 /// no record's is. The Activation view's mode toggle: Phone gives the phone mode last logged, Data the data mode.

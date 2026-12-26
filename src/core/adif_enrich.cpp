@@ -168,9 +168,13 @@ long qsoMinutes(std::string_view date, std::string_view time) {
 }
 
 int modeGroup(std::string_view mode) {
-    if (equalsNoCase(mode, "CW")) return 0;
-    for (const char *p : {"SSB", "AM", "FM", "DIGITALVOICE"})
-        if (equalsNoCase(mode, p)) return 1;
+    std::string m = upper(trimmed(mode));
+    if (m == "CW" || m == "CWR" || m == "CW-R") return 0;
+    for (const char *p : {"SSB", "AM", "FM", "DIGITALVOICE", "PHONE"})
+        if (m == p) return 1;
+    // A submode (as a spot or a radio names its mode: USB, LSB, DSTAR, C4FM, FT4…) goes with its mode.
+    if (const EnumDef *subs = findEnum("Submode"))
+        if (const EnumValue *s = findEnumValue(*subs, m); s && s->scope && !equalsNoCase(s->scope, m)) return modeGroup(s->scope);
     return 2;
 }
 

@@ -178,13 +178,25 @@ std::vector<BandActivity> bandActivity(const std::vector<Spot> &spots, bool hasH
     return out;
 }
 
+Spot turnedAround(Spot s) {
+    std::swap(s.activator, s.spotter);
+    std::swap(s.grid, s.spotterGrid);
+    std::swap(s.lat, s.spotterLat);
+    std::swap(s.lon, s.spotterLon);
+    std::swap(s.placeGiven, s.spotterPlaceGiven);
+    s.placeExact = false, s.heardMe = false;
+    s.hearer = true;
+    s.key += "|rx";
+    return s;
+}
+
 bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const CountryTable *countries, const PotaParks *parks) {
     if (f.maxAge > 0 && s.epoch > 0 && now - s.epoch > f.maxAge) return false;
     if (!f.onlyCall.empty() && !sameStation(s.activator, f.onlyCall)) return false;
     auto anyOf = [](const std::vector<std::string> &calls, std::string_view call) {
         return std::any_of(calls.begin(), calls.end(), [&](const std::string &c) { return sameStation(call, c); });
     };
-    if (!f.stations.empty() && !anyOf(f.stations, s.activator)) return false;
+    if (!f.stations.empty() && f.onlyCall.empty() && !anyOf(f.stations, s.activator)) return false;
     if (!f.spotters.empty() && !anyOf(f.spotters, s.spotter)) return false;
     if (!f.sources.empty() && !f.sources.count(s.source)) return false;
     if (!f.programs.empty() && !f.programs.count(s.program)) return false;
@@ -195,7 +207,7 @@ bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const Countr
         if (countries && countries->lookup(s.activator, &info) && f.notDxcc.count(info.dxcc)) return false;
     }
     if (!f.map.any()) return true;
-    return placeMatches(f.map, spotQso(s, countries), parks);
+    return placeMatches(f.map, spotQso(f.onlyCall.empty() ? s : turnedAround(s), countries), parks);
 }
 
 // MARK: - The running list
@@ -229,7 +241,7 @@ void SpotList::clear(SpotSource source) {
 }
 
 void SpotList::trim() {
-    if (spots_.size() > limit_) spots_.resize(limit_);
+    if (limit_ && spots_.size() > limit_) spots_.resize(limit_);
 }
 
 // MARK: - Spots as QSO fields and as shown

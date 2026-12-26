@@ -1076,7 +1076,8 @@ void spotsAgain() {
             NSPopUpButton *age = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.age");
             NSPopUpButton *source = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.source");
             NSString *scopeNow = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue;
-            bool shownInLive = !age.hidden && !source.hidden && source.numberOfItems == 5;  // All, and Spothole, DX cluster, PSKReporter, ClubsOTA
+            // All, Spothole, DX cluster, PSKReporter, ClubsOTA, WSJT-X
+            bool shownInLive = !age.hidden && !source.hidden && source.numberOfItems == 6;
             [source selectItemAtIndex:1];  // Spothole only
             [source sendAction:source.action to:source.target];
             pump(0.2);

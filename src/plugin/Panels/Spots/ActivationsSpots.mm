@@ -189,17 +189,18 @@ static void ticked() {
 
 #pragma mark - The band strip
 
-// Every band the hunt has spots on, with how many, after "All" and its count; the band chosen kept there with none.
+// Every band the hunt has spots on, with how many in brackets ("40m (2)"), after "All" and its count; the band chosen kept there
+// with none.
 static void fillBands(const std::vector<std::pair<std::string, size_t>> &counts, size_t total) {
     std::string chosen = hunt::band();
-    std::vector<std::string> bands = {""}, labels = {trf("All {n}", {{"n", std::to_string(total)}})};
+    std::vector<std::string> bands = {""}, labels = {trf("All ({n})", {{"n", std::to_string(total)}})};
     bool has = chosen.empty();
     for (const auto &[band, n] : counts) {
         bands.push_back(band);
-        labels.push_back(band + " " + std::to_string(n));
+        labels.push_back(band + " (" + std::to_string(n) + ")");
         has = has || adif::equalsNoCase(band, chosen);
     }
-    if (!has) bands.push_back(chosen), labels.push_back(chosen + " 0");
+    if (!has) bands.push_back(chosen), labels.push_back(chosen + " (0)");
     NSSegmentedControl *g = spots.bands;
     if (g.segmentCount != (NSInteger)labels.size()) g.segmentCount = (NSInteger)labels.size();
     for (size_t i = 0; i < labels.size(); ++i) {

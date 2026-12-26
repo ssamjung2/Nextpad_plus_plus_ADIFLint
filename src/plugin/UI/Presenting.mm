@@ -29,6 +29,25 @@ bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse re
     return true;
 }
 
+void ask(NSWindow *window, NSString *ident, NSString *message, NSString *detail, NSArray<NSString *> *buttons,
+         void (^answered)(NSInteger index)) {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = message;
+    alert.informativeText = detail;
+    for (NSString *b in buttons) [alert addButtonWithTitle:b];
+    for (NSUInteger i = 0; i < alert.buttons.count; ++i)
+        alert.buttons[i].identifier = [NSString stringWithFormat:@"%@.%lu", ident, (unsigned long)i];
+    // Escape in every language: NSAlert gives it only to a button titled "Cancel" (AppKit's documentation), so the last one takes it.
+    if (alert.buttons.count > 1) alert.buttons.lastObject.keyEquivalent = @"\e";
+    alert.window.identifier = ident;
+    theme::host(alert.window);  // before it shows, as every sheet is
+    void (^done)(NSModalResponse) = ^(NSModalResponse r) {
+        if (answered) answered((NSInteger)(r - NSAlertFirstButtonReturn));
+    };
+    if (window) [alert beginSheetModalForWindow:window completionHandler:done];
+    else done([alert runModal]);
+}
+
 void tellNotOpened(NSWindow *window, NSString *why) {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = T(@"Offline mode is on");

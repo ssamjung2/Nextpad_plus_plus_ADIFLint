@@ -609,7 +609,7 @@ static void routeContentEvents() {
         hunt::setModeGroup(group);
     };
     activation.canSetMode = ^bool { return newqso::canSetMode(); };
-    activation.spotMyself = ^{ newqso::spotMyself(); };
+    activation.spotMyself = ^(NSWindow *window) { newqso::spotMyself(window); };
     activation.spotMyselfBlocked = ^NSString * {
         std::string why = newqso::spotMyselfBlocked();
         return why.empty() ? nil : ADIFString(why);

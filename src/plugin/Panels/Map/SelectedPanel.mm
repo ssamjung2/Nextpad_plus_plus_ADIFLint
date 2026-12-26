@@ -1170,7 +1170,7 @@ void showSituation() {
         b.contentTintColor = view >= 0 ? NSColor.linkColor : theme::faint();
         [b setContentCompressionResistancePriority:NSLayoutPriorityDefaultHigh + 1 forOrientation:NSLayoutConstraintOrientationHorizontal];
         b.identifier = [NSString stringWithFormat:@"map.stat.%ld", (long)stats.numberOfRows - 1];
-        b.toolTip = view >= 0 ? T(@"Show this layer in History") : mw.situation.stringValue;
+        b.toolTip = view >= 0 ? T(@"Show this layer in Log History") : mw.situation.stringValue;
         if (view >= 0) ADIFOnAction(b, ^{
             if (onAir()) switchWorkflow(0);
             chooseQuickView(view);

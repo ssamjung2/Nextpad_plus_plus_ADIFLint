@@ -697,6 +697,12 @@ static void testNewQso() {
                                   "<CALL:4>N0CW<MODE:2>CW<EOR>\n<CALL:4>K9FM<MODE:2>fm<EOR>\n";
         const DocModel mm = lintModel(modes).model;
         CHECK(lastModeIn(modes, mm, 1) == std::make_pair(std::string("FM"), std::string()), "last phone mode: the latest, upper case");
+        CHECK(modeGroup("usb") == 1 && modeGroup("LSB") == 1 && modeGroup("DSTAR") == 1 && modeGroup("C4FM") == 1 &&
+                  modeGroup("PHONE") == 1 && modeGroup(" SSB ") == 1,
+              "mode groups: a submode goes with its mode (USB and LSB phone, digital voice phone), as spots name them");
+        CHECK(modeGroup("FT4") == 2 && modeGroup("FT8") == 2 && modeGroup("PSK31") == 2 && modeGroup("RTTY") == 2 && modeGroup("CW") == 0 &&
+                  modeGroup("CWR") == 0,
+              "mode groups: data only data (FT4, FT8, PSK31, RTTY), CW alone");
         CHECK(lastModeIn(modes, mm, 2) == std::make_pair(std::string("MFSK"), std::string("FT4")), "last data mode, with its submode");
         CHECK(lastModeIn(modes, mm, 0).first == "CW" && lastModeIn("", lintModel("").model, 2).first.empty(),
               "last CW; none in an empty log");
@@ -5668,6 +5674,23 @@ static void testSpotsCore() {
         f.stations = {"JA1XYZ"};
         CHECK(spotted && by && !spotMatches(f, heard, now, &ct, nullptr), "spots of chosen stations, heard by chosen spotters, and both at once");
     }
+    {  // Who hears K9ABC: the place filters are the listeners' (the reports turned around); Stations spotted is left out
+        Spot inEurope = madison, inUsa = madison;
+        inEurope.source = inUsa.source = SpotSource::PskReporter;
+        inEurope.spotter = "DL0ABC", inEurope.spotterGrid = "JO62";
+        inUsa.spotter = "W9XYZ", inUsa.spotterGrid = "EN53";
+        f = SpotFilter();
+        f.onlyCall = "K9ABC";
+        f.map.continents = {"EU"};
+        bool listeners = spotMatches(f, inEurope, now, &ct, nullptr) && !spotMatches(f, inUsa, now, &ct, nullptr);
+        f.map.continents.clear();
+        f.stations = {"W1AW"};
+        bool named = spotMatches(f, inEurope, now, &ct, nullptr) && spotMatches(f, inUsa, now, &ct, nullptr);
+        Spot back = turnedAround(inEurope);
+        CHECK(listeners && named && back.activator == "DL0ABC" && back.spotter == "K9ABC" && back.grid == "JO62" && back.hearer &&
+                  !back.heardMe && back.key == inEurope.key + "|rx",
+              "Who hears: places are where the listeners are (EU keeps DL0ABC's report, not W9XYZ's); Stations spotted left out");
+    }
     MapQso mq = spotQso(madison, &ct);
     CHECK(mq.potaHunted.size() == 1 && mq.potaHunted[0] == "US-1234" && mq.areas.state == "WI" && mq.located, "a POTA spot as a QSO with a park");
 
@@ -7760,7 +7783,7 @@ static void testSettingsFollow() {
         "mapLineWidth",     "mapLineOpacity",  "mapArcs",          "mapLegend",        "mapLegendLayout",  "mapSpotRate",      "mapTextSize",
         "mapHatch",         "mapRings",        "mapDayNight",      "mapGreyLine",      "mapSunTime",       "mapSpotters",      "mapSpotterStyle",
         "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge", "mapSpotLabelTime", "mapSpotLabelSnr",  "mapSpotFade",
-        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags"};
+        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags",         "mapSpotsKept"};
     std::vector<std::string> missing, extra, was = sorted(kMapDisplayWas), now = sorted(emptied);
     std::set_difference(was.begin(), was.end(), now.begin(), now.end(), std::back_inserter(missing));
     std::set_difference(now.begin(), now.end(), was.begin(), was.end(), std::back_inserter(extra));
@@ -7771,8 +7794,8 @@ static void testSettingsFollow() {
     };
     CHECK(missing.empty() && extra.empty() && told.posts.size() == 1 && told.posts[0].size() == kMapDisplayWas.size() &&
               told.madeBy[0] == st::kResetByMapDisplay,
-          "settings: Map Display's Reset puts back exactly base40's 32 keys, told once as its Reset, the rest left (not put back:%s; put "
-          "back too:%s)",
+          "settings: Map Display's Reset puts back exactly base40's 32 keys and Spots kept (views 2), told once as its Reset, the rest "
+          "left (not put back:%s; put back too:%s)",
           joined(missing).c_str(), joined(extra).c_str());
     // The Map's Clear, More Filters' Clear These Filters (PlaceFilters.mm) and Reset Columns (MapList.mm): their keys, pinned.
     const std::vector<std::string> kPlaces = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
@@ -8157,6 +8180,7 @@ static void testSettingsPinned() {
         {"mapSpotLabelSnr", "", "on", ""},
         {"mapSpotFade", "", "on", ""},
         {"mapSpotRate", "", "off", ""},
+        {"mapSpotsKept", "", "0", "0...4"},
         {"mapSpotters", "", "0", "0...2"},
         {"mapParkOutlines", "", "0", "0...1"},
         {"mapSunTime", "", "0", "0...1"},

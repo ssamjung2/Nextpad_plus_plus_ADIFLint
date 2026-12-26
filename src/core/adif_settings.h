@@ -925,6 +925,9 @@ inline constexpr Flag mapSpotLabelSnr{"mapSpotLabelSnr", kOn, kSetting, Owner::m
 inline constexpr Flag mapSpotFade{"mapSpotFade", kOn, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
 /// The spot rate shown.
 inline constexpr Flag mapSpotRate{"mapSpotRate", kOff, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none, kResetByMapDisplay};
+/// The most spots kept for Last heard: 0 no limit, 1 100,000, 2 50,000, 3 20,000, 4 5,000 (adif::kSpotsKept); none older than a day.
+inline constexpr Number mapSpotsKept{"mapSpotsKept", 0, {0, 4}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                     kResetByMapDisplay};
 /// The spotters as versions before "Faint grey" kept them: 0 hidden, 1 markers, 2 with calls. Read as mapSpotterStyle's default,
 /// never written.
 inline constexpr Number mapSpotters{"mapSpotters", 0, {0, 2}, kSetting, Owner::mapDisplay, page::none, panel::none, kResetByMapDisplay,

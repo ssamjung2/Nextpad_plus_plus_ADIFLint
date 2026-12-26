@@ -13,6 +13,7 @@
 #import "Tools/TaskWindow.h"
 #import "UI/Controls.h"
 #import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -142,8 +143,7 @@ void refresh() {
 
 void startStop() {
     if (settings::contestActive.get()) {
-        settings::contestActive.set(false);
-        settings::contestStopped.set(true);  // New QSO empties the contest's rows once
+        runningcontest::end();
     } else {
         adif::ContestSetup s = chosen();
         if (!adif::sentProblem(s).empty()) return refresh();
@@ -153,8 +153,8 @@ void startStop() {
         else settings::contestId.set(s.contestId);
         settings::contestActive.set(true);
         openNewQso();
+        stationChanged();  // New QSO's rows follow
     }
-    stationChanged();  // New QSO's rows follow
     refresh();
 }
 
@@ -170,6 +170,10 @@ void cmdContest() {
     if (!cw.w) {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Contest" identifier:@"contest.window" size:NSMakeSize(660, 480) headline:NO];
         cw.w = w;
+        // A contest ended elsewhere (the toolbar's Contest menu, Spot Myself's question): Start again.
+        settings::observe({&settings::contestActive.spec}, w, ^(NSNotification *) {
+            if (cw.w.window.visible) refresh();
+        });
         // The Field Days and serial numbers, then the contests known by their rules.
         cw.preset = ADIFPopup(@[ @"ARRL Field Day", @"Winter Field Day", @"Serial numbers" ]);
         cw.preset.identifier = @"contest.preset";
@@ -199,7 +203,7 @@ void cmdContest() {
         cw.rules.identifier = @"contest.rules";
         [w.pane addOptionRow:@[ cw.rules ]];
         ADIFOnAction(cw.preset, ^{
-            if (settings::contestActive.get()) settings::contestActive.set(false), settings::contestStopped.set(true), stationChanged();
+            runningcontest::end();
             refresh();
         });
         for (NSTextField *f in @[ cw.sent, cw.contestId ])

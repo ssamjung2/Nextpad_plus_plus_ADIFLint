@@ -36,6 +36,7 @@
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
 #import "Foundation/Signposts.h"
+#import "UI/Presenting.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
 #include "adif_contest.h"
@@ -738,17 +739,31 @@ void setModeGroup(int group) {
     scheduleQsoCheck();
 }
 
+// A running contest doesn't block Spot Myself: spotMyself asks first (contests often limit spotting yourself).
 std::string spotMyselfBlocked() {
     if (!gNewQso.qso) return tr("Spot yourself once New QSO is open.");
-    return logspot::spotMyselfBlocked(spotFields([gNewQso.qso values]), contestRuns());
+    return logspot::spotMyselfBlocked(spotFields([gNewQso.qso values]), false);
 }
 
-void spotMyself() {
+// Spot Myself: at once, or, while a contest runs, after asking on `window` (the one clicked): End Contest and Spot, Spot Anyway,
+// or Cancel.
+void spotMyself(NSWindow *window) {
     if (!spotMyselfBlocked().empty()) return;
-    logspot::spotMyself(spotFields([gNewQso.qso values]), contestRuns(), ^(const std::string &said) {
-        [gNewQso.qso setSpotStatus:ADIFString(said)];
-        console::setStatus(said);
-    });
+    void (^spot)(void) = ^{
+        if (!gNewQso.qso || !spotMyselfBlocked().empty()) return;
+        logspot::spotMyself(spotFields([gNewQso.qso values]), false, ^(const std::string &said) {
+            [gNewQso.qso setSpotStatus:ADIFString(said)];
+            console::setStatus(said);
+        });
+    };
+    if (!contestRuns()) return spot();
+    ui::ask(window, @"spotmyself.contest",
+            TF(@"A contest is running: {name}", @{@"name" : ADIFString(runningcontest::label())}),
+            T(@"Contests often don't allow spotting yourself. End the contest and spot yourself, or spot yourself anyway?"),
+            @[ T(@"End Contest and Spot"), T(@"Spot Anyway"), T(@"Cancel") ], ^(NSInteger chosen) {
+                if (chosen == 0) runningcontest::end();
+                if (chosen == 0 || chosen == 1) spot();
+            });
 }
 
 #pragma mark - The calls for the shell

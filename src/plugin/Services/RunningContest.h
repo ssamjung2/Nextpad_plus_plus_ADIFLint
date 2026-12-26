@@ -20,6 +20,8 @@ adif::ContestSetup setup();
 /// What New QSO and Operating Aids call it: "ARRL Field Day, sending 1D IL"; Serial with its CONTEST_ID in brackets and no
 /// exchange; a QSO party with its id in brackets; "" when none is running.
 std::string label();
+/// Ends the running contest, as the Contest window's Stop does: New QSO empties the contest's rows once. Nothing when none runs.
+void end();
 /// The preset a contestPreset value names ("FD", "WFD", "SERIAL", "DEF"); None for any other. The Contest window uses it too.
 adif::ContestPreset presetFrom(const std::string &s);
 /// Whether a defined contest is a QSO party (CONTEST_ID QSO-PARTY, its party in partyId). The Contest window uses it too.

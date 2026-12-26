@@ -204,6 +204,8 @@ constexpr long long kPskEvery = 300;    // PSKReporter: "no more often than once
 constexpr long long kPskGridWindow = 1800;  // around a square: the last half hour (an hour can be 1,500 reports)
 constexpr long long kKeep = 86400;      // spots older than a day go (the longest the Map's age filter shows)
 constexpr long long kPskWindow = 3600;  // PSKReporter's callsign query: the last hour (the live feed brings the rest)
+// The most spots kept: Map Display's Spots kept (adif::kSpotsKept; 0, its default, no limit).
+size_t keptAtMost() { return adif::kSpotsKept[std::clamp(settings::mapSpotsKept.get(), 0, 4)]; }
 const int kRetry[] = {15, 30, 60, 120, 300, 600};  // seconds before reconnecting a cluster, one step each failure
 
 // The clock the feeds' asking intervals keep to (Spothole's two minutes and Refresh's minute, PSKReporter's five): the system's, or
@@ -241,10 +243,10 @@ using LinkRef = std::shared_ptr<Link>;  // the blocks keep it alive; its generat
 struct {
     bool wanted = false;                            // the Map's layer or the Spots panel wants them
     bool mapWanted = false, panelWanted = false;  // each one's claim
-    adif::SpotList list{5000};
+    adif::SpotList list{0};  // as many as Spots kept allows (keptAtMost)
     NSTimer *prune = nil;
     bool notifyQueued = false;
-    id offlineObserver = nil, slowObserver = nil;
+    id offlineObserver = nil, slowObserver = nil, keptObserver = nil;
     // Spothole
     NSTimer *spotholeTimer = nil;
     bool spotholeBusy = false;
@@ -282,6 +284,12 @@ struct {
     size_t wsjtxSpots = 0;
     long long wsjtxLast = 0;
 } f;
+
+// The first callsign query (the backfill) reaches back as far as Last heard shows (adif::kSpotAges; PSKReporter's queries reach a
+// minute to 24 hours), at least the hour; later ones, the hour.
+long long pskCallWindow() {
+    return f.pskBackfilled ? kPskWindow : std::max(kPskWindow, adif::kSpotAges[std::clamp(settings::mapSpotsAgeAt.get(), 0, 9)]);
+}
 
 void changed() {
     ADIF_ASSERT_MAIN("the spot feeds' change (spotfeeds' changed)");  // the feeds' state is the main queue's
@@ -611,8 +619,12 @@ void mqttStart();
 
 std::string homeGrid() { return upperText(settings::stationGrid.get().empty() ? f.homeGrid : settings::stationGrid.get()); }
 
+// What PSKReporter is asked about: the station Who hears names (focusCall), by its callsign whatever Settings chose; else Settings'
+// choice: 0 a callsign, 1 around your grid square, 2 an ARRL section's region, 3 a state.
+int pskMode(const Config &c) { return f.focusCall.empty() ? c.pskQuery : 0; }
+
 // Reports: 2 an ARRL section's region, 3 a state; what Settings names, else where Your Station's grid is.
-bool pskByArea(const Config &c) { return c.pskQuery >= 2; }
+bool pskByArea(const Config &c) { return pskMode(c) >= 2; }
 
 adif::PskArea pskAreaOf(const Config &c) {
     std::string named = upperText(c.pskArea), home = adif::pskStateOfGrid(homeGrid());
@@ -631,7 +643,7 @@ void pskFetch() {
     if (f.mqttUp && f.pskBackfilled) return;  // the live feed brings every report; the query only fills in what came before
     Config c = config();
     std::string call = pskCall(c);
-    bool byArea = pskByArea(c), around = c.pskQuery == 1 || byArea;
+    bool byArea = pskByArea(c), around = pskMode(c) == 1 || byArea;
     std::string square = homeGrid().substr(0, 4);
     if (byArea) {
         f.pskArea = pskAreaOf(c);
@@ -664,8 +676,9 @@ void pskFetch() {
     }
     settings::spotsPskLast.set(now);
     f.pskBusy = true;
+    const long long window = around ? kPskGridWindow : pskCallWindow();  // how far back it asks (the status says it)
     NSString *url = ADIFString(adif::pskQueryUrl(around ? square : call, around ? adif::PskQuery::Grid : adif::PskQuery::Callsign,
-                                                 around ? kPskGridWindow : kPskWindow, c.email));
+                                                 window, c.email));
     ADIFFetchPskReports(url, ^(NSData *xml, NSString *error) {
         f.pskBusy = false;
         if (!f.wanted) return;
@@ -693,12 +706,16 @@ void pskFetch() {
                     : around ? trp("PSKReporter: {n} report around {grid} in the last half hour, at {time} UTC (every 5 minutes)",
                                    "PSKReporter: {n} reports around {grid} in the last half hour, at {time} UTC (every 5 minutes)", (long long)n,
                                    {{"grid", square}, {"time", utcNow("%H:%M")}})
-                             : trp("PSKReporter: {n} report of {call} in the last hour, at {time} UTC (every 5 minutes)",
-                                   "PSKReporter: {n} reports of {call} in the last hour, at {time} UTC (every 5 minutes)", (long long)n,
-                                   {{"call", call}, {"time", utcNow("%H:%M")}});
+                    : window <= kPskWindow
+                        ? trp("PSKReporter: {n} report of {call} in the last hour, at {time} UTC (every 5 minutes)",
+                              "PSKReporter: {n} reports of {call} in the last hour, at {time} UTC (every 5 minutes)", (long long)n,
+                              {{"call", call}, {"time", utcNow("%H:%M")}})
+                        : trp("PSKReporter: {n} report of {call} since {since} UTC, at {time} UTC (every 5 minutes)",
+                              "PSKReporter: {n} reports of {call} since {since} UTC, at {time} UTC (every 5 minutes)", (long long)n,
+                              {{"call", call}, {"since", adif::spotTime((long long)time(nullptr) - window)}, {"time", utcNow("%H:%M")}});
         // None of your callsign: reports come from transmitting on a digital mode, or from a program
         // that uploads what it hears (WSJT-X User Guide 3.2.0, 6.5 Reporting).
-        if (n == 0 && c.pskQuery == 0)
+        if (n == 0 && pskMode(c) == 0)
             f.pskStatus += " " +
                            tr("Reports come when you transmit on a digital mode, or when your program uploads what it hears (WSJT-X: "
                               "Settings, Reporting, Enable PSK Reporter Spotting). Or choose Around my grid square in Settings (Spot Sources).");
@@ -747,7 +764,7 @@ std::vector<std::string> mqttTopics(const Config &c) {
         f.pskArea = pskAreaOf(c);
         return adif::pskTopicsForSquares(f.pskArea.squares);
     }
-    if (c.pskQuery == 1) return adif::pskTopicsForGrid(homeGrid());
+    if (pskMode(c) == 1) return adif::pskTopicsForGrid(homeGrid());
     return adif::pskTopicsForCall(pskCall(c));
 }
 
@@ -806,7 +823,7 @@ void mqttStart() {
     if (!f.wanted || !c.psk || ADIFOffline() || lowPower()) return;
     f.pskArea = adif::PskArea();
     if (mqttTopics(c).empty()) return;  // no callsign, grid or area yet: the query says so
-    f.mqttMe = c.pskQuery == 0 ? pskCall(c) : "";
+    f.mqttMe = pskMode(c) == 0 ? pskCall(c) : "";
     f.mqttIn = adif::MqttPackets(65536);
     int gen = f.mqttGeneration;
     f.mqttStatus = tr("PSKReporter: connecting to the live feed…");
@@ -849,6 +866,12 @@ void restart() {
         f.offlineObserver = settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { restart(); });
     if (!f.slowObserver)
         f.slowObserver = settings::observe({&settings::slowNetwork.spec}, nil, ^(NSNotification *) { restart(); });
+    if (!f.keptObserver)
+        f.keptObserver = settings::observe({&settings::mapSpotsKept.spec}, nil, ^(NSNotification *) {
+            f.list.setLimit(keptAtMost());
+            changed();
+        });
+    f.list.setLimit(keptAtMost());
     Config c = config();
     // What Spothole, PSKReporter and ClubsOTA said last still holds (their lists are kept); the nodes start again.
     f.lastStatus.clear();
@@ -948,10 +971,12 @@ void setFocusCall(const std::string &call) {
     std::string c = upperText(call);
     if (c == f.focusCall) return;
     Config cfg = config();
-    std::string was = pskCall(cfg);
+    const int wasMode = pskMode(cfg);
+    const std::string was = pskCall(cfg);
     f.focusCall = c;
-    if (cfg.pskQuery == 0 && pskCall(cfg) != was) {  // the reports were another station's
-        f.list.clear(adif::SpotSource::PskReporter);
+    if (pskMode(cfg) != wasMode || (pskMode(cfg) == 0 && pskCall(cfg) != was)) {  // asked about another station, or a place
+        // The reports already here stay: the filter chooses among them, so going back shows them at once, and PSKReporter's five
+        // minutes need not pass first. The query asks again, as soon as they have.
         f.pskStatus.clear();
         f.pskBackfilled = false;
         if (f.wanted && config().psk && !ADIFOffline()) {

@@ -2033,6 +2033,38 @@
     "ko": "Hide List"
    }
   },
+  "History": {
+   "translations": {
+    "de": "Verlauf",
+    "es": "Historial",
+    "fr": "Historique",
+    "ja": "履歴",
+    "ko": "기록"
+   },
+   "after": {
+    "de": "High contrast",
+    "es": "High contrast",
+    "fr": "High contrast",
+    "ja": "High contrast",
+    "ko": "High contrast"
+   }
+  },
+  "History: your log on the map, and what it reached on each layer (squares, countries, states, zones, parks), to look back and plan": {
+   "translations": {
+    "de": "Verlauf: Ihr Log auf der Karte und was es auf jeder Ebene erreicht hat (Felder, Länder, Staaten, Zonen, Parks), zum Zurückschauen und Planen",
+    "es": "Historial: tu log en el mapa y lo que ha alcanzado en cada capa (cuadrículas, países, estados, zonas, parques), para repasar y planificar",
+    "fr": "Historique : votre journal sur la carte, et ce qu'il a atteint sur chaque calque (carrés, pays, États, zones, parcs), pour faire le bilan et préparer la suite",
+    "ja": "履歴: マップ上のログと、各レイヤーで到達したもの (スクエア、国、州、ゾーン、公園)。振り返りと計画のために",
+    "ko": "기록: 지도 위의 내 로그와 각 레이어에서 도달한 것(스퀘어, 국가, 주, 존, 공원). 돌아보고 계획하기 위해"
+   },
+   "after": {
+    "de": "History",
+    "es": "History",
+    "fr": "History",
+    "ja": "History",
+    "ko": "History"
+   }
+  },
   "IOTA Groups": {
    "translations": {
     "de": "IOTA-Gruppen",
@@ -3295,6 +3327,22 @@
     "fr": "Downloaded",
     "ja": "Downloaded",
     "ko": "Downloaded"
+   }
+  },
+  "Only the spots of these stations: the stations on the air (a portable call is the same station)": {
+   "translations": {
+    "de": "Nur die Spots dieser Stationen: die Stationen in der Luft (ein Portabel-Rufzeichen ist dieselbe Station)",
+    "es": "Solo los spots de estas estaciones: las estaciones en el aire (un indicativo portátil es la misma estación)",
+    "fr": "Seulement les spots de ces stations : les stations en l’air (un indicatif portable est la même station)",
+    "ja": "これらの局のスポットのみ: 運用中の局 (移動運用のコールサインも同じ局とみなします)",
+    "ko": "이 국들의 스팟만: 운용 중인 국(이동 운용 호출부호도 같은 국으로 봅니다)"
+   },
+   "after": {
+    "de": "Move Right",
+    "es": "Move Right",
+    "fr": "Move Right",
+    "ja": "Move Right",
+    "ko": "Move Right"
    }
   },
   "Only while the Map has the Operating view's set-up, which it takes in the Operating view: it has the World Map's now": {
@@ -4719,6 +4767,22 @@
     "fr": "Show the Earth as a globe, centred on your station when available.",
     "ja": "Show the Earth as a globe, centred on your station when available.",
     "ko": "Show the Earth as a globe, centred on your station when available."
+   }
+  },
+  "Show this layer in History": {
+   "translations": {
+    "de": "Diese Ebene im Verlauf zeigen",
+    "es": "Mostrar esta capa en Historial",
+    "fr": "Afficher ce calque dans Historique",
+    "ja": "履歴でこのレイヤーを表示",
+    "ko": "기록에서 이 레이어 보기"
+   },
+   "after": {
+    "de": "Show other programs",
+    "es": "Show other programs",
+    "fr": "Show other programs",
+    "ja": "Show other programs",
+    "ko": "Show other programs"
    }
   },
   "Signing in...": {

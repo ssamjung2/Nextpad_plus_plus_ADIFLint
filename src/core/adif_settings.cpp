@@ -490,7 +490,8 @@ const std::vector<const Spec *> &all() {
         &mapPalette.spec, &mapMarkerSize.spec, &mapMarkerShape.spec, &mapContactMarker.spec, &mapSquareFill.spec, &mapAreaShade.spec,
         &mapHatch.spec, &mapLineStyle.spec, &mapLineWidth.spec, &mapLineOpacity.spec, &mapArcs.spec, &mapSpotterStyle.spec, &mapSpotLineStyle.spec,
         &mapSpotLabelMode.spec, &mapSpotLabelFreq.spec, &mapSpotLabelAge.spec, &mapSpotLabelTime.spec, &mapSpotLabelSnr.spec, &mapSpotFade.spec,
-        &mapSpotRate.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapReference.spec, &mapLegend.spec, &mapLegendLayout.spec,
+        &mapSpotRate.spec, &mapSpotsKept.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapReference.spec,
+        &mapLegend.spec, &mapLegendLayout.spec,
         &mapTextSize.spec, &mapFlags.spec, &mapSpotlight.spec, &mapRings.spec, &mapStyleGroupsOpen.spec,
         // Sync Activity and capture (Applications, Sync)
         &monitorAutoStart.spec, &monitorRemote.spec, &monitorTarget.spec, &monitorFileOffsets.spec, &monitorWsjtx.spec, &monitorWsjtxPort.spec,

@@ -33,8 +33,8 @@ void setModeGroup(int group);
 /// Spot Myself (the Activation view's toolbar), for New QSO's QSO and the station: empty when it can spot you, else why not.
 std::string spotMyselfBlocked();
 /// Spots you at your park on New QSO's frequency and mode (Services/LogSpot.h), saying what it did under the spot boxes and in the
-/// console's status line.
-void spotMyself();
+/// console's status line. While a contest runs it asks first, as a sheet on `window` (app-modal with none).
+void spotMyself(NSWindow *window);
 /// What it is logging to (the document, then the activation's or contest's state), in its window and the console's status line.
 void refreshQsoTarget();
 /// New QSO... on the active document: on text that isn't a log, a tip and nothing else; otherwise its rows made afresh, and the

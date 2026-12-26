@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Presenting: popovers and sheets (ui::popover, ui::sheet), made and hosted by the theme in one call, so none themes itself; the
-// open and save panels (ui::runPanel, ui::chooseOpen, ui::chooseSave), as sheets on their window; and why a web page didn't open,
-// as a sheet (ui::tellNotOpened).
+// Presenting: popovers and sheets (ui::popover, ui::sheet), made and hosted by the theme in one call, so none themes itself; a
+// question with its buttons (ui::ask); the open and save panels (ui::runPanel, ui::chooseOpen, ui::chooseSave), as sheets on their
+// window; and why a web page didn't open, as a sheet (ui::tellNotOpened).
 //
 // See: docs/WINDOWING_ARCHITECTURE.md, 10.2 (Transient; Sheet, alert).
 #pragma once
@@ -20,6 +20,11 @@ NSPopover *popover(NSPopoverBehavior behaviour, NSView *content);
 /// `sheet` hosted as a window is (Theme.h's host) and run on `parent` (beginSheet:completionHandler:); `handler`, if any, runs
 /// when it ends. With no parent it is only hosted, and the result is false: the caller shows it as a window of its own.
 bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse returnCode) = nil);
+/// A question: an alert saying `message`, `detail` under it, with `buttons` (translated; the first the default, the last the one
+/// Escape answers), hosted, run as a sheet on `window` so only that window waits (app-modal with none). The alert's window is named
+/// `ident` and each button `ident.N` (N from 0), for the harness. `answered` gets the index of the button chosen.
+void ask(NSWindow *window, NSString *ident, NSString *message, NSString *detail, NSArray<NSString *> *buttons,
+         void (^answered)(NSInteger index));
 /// Why a web page didn't open (ADIFOpenURL's `refused`, Offline Mode on), for a window with no status line of its own: an alert with
 /// OK, hosted, run as a sheet on `window` so only that window waits (HIG, Sheets; NSAlert's beginSheetModalForWindow:). With no
 /// window, app-modal (runModal).

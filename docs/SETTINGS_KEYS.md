@@ -210,6 +210,7 @@ The columns:
 | `mapSpotLabelSnr` | setting | flag | on |  | Map Display | map-display |  |  | Map Display |  |
 | `mapSpotFade` | setting | flag | on |  | Map Display | map-display |  |  | Map Display |  |
 | `mapSpotRate` | setting | flag | off |  | Map Display | map-display |  |  | Map Display |  |
+| `mapSpotsKept` | setting | number | 0 | 0...4 | Map Display | map-display |  |  | Map Display |  |
 | `mapSpotters` | setting | number | 0 | 0...2 | Map Display |  |  |  | Map Display | moved |
 | `mapParkOutlines` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
 | `mapSunTime` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |

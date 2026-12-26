@@ -116,6 +116,10 @@ std::vector<DisplayRow> displayRows() {
          N(@"Spots older than 10 minutes fainter, down to half at the Spots filter's age")});
     add({settings::mapSpotRate, @"settings.mapdisplay.spotrate", N(@"Show the spot rate"),
          N(@"The spots a minute, and the last five minutes' average, in the map's top right corner (the Spots filters apply)")});
+    add({settings::mapSpotsKept, @"settings.mapdisplay.spotskept",
+         @[ N(@"No limit##spots"), N(@"100,000 spots"), N(@"50,000 spots"), N(@"20,000 spots"), N(@"5,000 spots") ], N(@"Spots kept"),
+         N(@"The most spots kept, the newest (none older than 24 hours either way), for Newer than to show. No limit keeps every "
+         @"spot the sources bring; a number spares memory on a busy day")});
     group(@"parks", N(@"POTA parks"), @"leaf");
     add({settings::mapParkOutlines, @"settings.mapdisplay.parkoutlines", @[ N(@"Badge and outline"), N(@"Outline only") ],
          N(@"Parks with an outline"),

@@ -83,7 +83,7 @@ void setListSuppressedHandler(void (^handler)(bool on));
 struct ActivationCalls {
     void (^setModeGroup)(int group);       ///< New QSO's mode in this group: 0 CW, 1 phone, 2 data (adif::modeGroup's)
     bool (^canSetMode)(void);              ///< whether setModeGroup can now
-    void (^spotMyself)(void);              ///< you, spotted at your park on New QSO's frequency and mode
+    void (^spotMyself)(NSWindow *window);  ///< you, spotted at your park on New QSO's frequency and mode (a question on `window`)
     NSString *(^spotMyselfBlocked)(void);  ///< nil when spotMyself can spot now, else why not
 };
 void setActivationCalls(const ActivationCalls &calls);

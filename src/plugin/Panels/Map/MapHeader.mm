@@ -114,6 +114,7 @@ MapHeader makeHeader() {
             if ((NSInteger)k != i - 1) hidden += std::string(hidden.empty() ? "" : ",") + adif::spotSourceName(kSpotSources[k]);
         settings::mapSpotsHidden.set(hidden);
         fillSpotsPopover();
+        fillSourceBoxes(mw.moreSource);
         refreshSpots();
     });
     mw.dates = ADIFPopup(@[ @"All dates", @"Last 30 days", @"Last 12 months", @"This year" ]);
@@ -135,6 +136,7 @@ MapHeader makeHeader() {
     [mw.spotsOnlyCall.widthAnchor constraintEqualToConstant:110].active = YES;
     ADIFOnAction(mw.spotsOnly, ^{
         settings::mapSpotsOnly.set(mw.spotsOnly.state == NSControlStateValueOn);
+        mw.spottedTokens.enabled = !settings::mapSpotsOnly.get();  // Who hears names the station itself
         refreshSpots();
     });
     ADIFOnAction(mw.spotsOnlyCall, ^{
@@ -144,6 +146,7 @@ MapHeader makeHeader() {
         if (call.length && mw.spotsOnly.state != NSControlStateValueOn) {  // a callsign typed: ticked too
             mw.spotsOnly.state = NSControlStateValueOn;
             settings::mapSpotsOnly.set(true);
+            mw.spottedTokens.enabled = NO;
         }
         refreshSpots();
     });
@@ -184,13 +187,13 @@ MapHeader makeHeader() {
         b.controlSize = NSControlSizeRegular;
         b.bezelStyle = NSBezelStyleToolbar;
     };
-    // The workflows: History, the log; On the Air, the spots. Their names alone (HIG Segmented controls: text or images, not both).
-    mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"History"), T(@"On the Air") ]
+    // The workflows: Log History, the log; On the Air, the spots. Their names alone (HIG Segmented controls: text or images, not both).
+    mw.workflow = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"Log History"), T(@"On the Air") ]
                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
                                                            target:nil
                                                            action:nil];
-    [mw.workflow setToolTip:T(@"History: your log on the map, and what it reached on each layer (squares, countries, states, zones, parks), "
-                              @"to look back and plan")
+    [mw.workflow setToolTip:T(@"Log History: your log on the map, and what it reached on each layer (squares, countries, states, zones, "
+                              @"parks), to look back and plan")
                  forSegment:0];
     [mw.workflow setToolTip:T(@"On the Air: the stations spotted now, and which of them your log needs (a new DXCC, band, mode or park)")
                  forSegment:1];

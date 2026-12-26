@@ -37,7 +37,7 @@ namespace map {
 
 #pragma mark - Ages, sources and the filter
 
-const long long kSpotAges[] = {60, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400};
+using adif::kSpotAges;  // Last heard's ages (adif_spots.h), shared with the feeds
 const char *const kSpotAgeTitles[] = {N_("1 minute"), N_("5 minutes"), N_("10 minutes"), N_("15 minutes"), N_("30 minutes"),
                                       N_("1 hour"),   N_("3 hours"),   N_("6 hours"),    N_("12 hours"),   N_("24 hours")};
 const char *const kSpotAgeBarTitles[] = {N_("Last 1 minute"), N_("Last 5 minutes"), N_("Last 10 minutes"), N_("Last 15 minutes"),
@@ -49,8 +49,62 @@ constexpr int kSpotAgeDefault = 4;  // 30 minutes
 static_assert(kSpotAgeDefault == 4 && kSpotAgeCount == 10, "mapSpotsAgeAt's default and range (adif_settings.h)");
 static int spotAgeChoice() { return settings::mapSpotsAgeAt.get(); }
 const adif::SpotSource kSpotSources[] = {adif::SpotSource::Spothole, adif::SpotSource::Cluster, adif::SpotSource::PskReporter,
-                                         adif::SpotSource::ClubsOTA};
+                                         adif::SpotSource::ClubsOTA, adif::SpotSource::Wsjtx};
 constexpr size_t kSpotSourceCount = sizeof kSpotSources / sizeof kSpotSources[0];
+
+// Each source turned on in Settings, as kSpotSources (WSJT-X's decodes come only while Sync Activity listens: always on).
+static std::vector<bool> sourcesOn() {
+    spotfeeds::Config c = spotfeeds::config();
+    return {c.spothole, c.cluster(), c.psk, c.clubsota, true};
+}
+
+static bool sourceHidden(size_t i) {
+    return settings::mapSpotsHidden.get().find(adif::spotSourceName(kSpotSources[i])) != std::string::npos;
+}
+
+std::set<adif::SpotSource> shownSources() {
+    const std::vector<bool> on = sourcesOn();
+    std::set<adif::SpotSource> shown;
+    bool every = true;
+    for (size_t i = 0; i < kSpotSourceCount; ++i)
+        if (on[i] && !sourceHidden(i)) shown.insert(kSpotSources[i]);
+        else if (on[i]) every = false;
+    return every ? std::set<adif::SpotSource>() : shown;  // none ticked: every source, as none chosen means all
+}
+
+void setSourceShown(size_t i, bool shown) {
+    std::string hidden;
+    for (size_t k = 0; k < kSpotSourceCount; ++k)
+        if (k == i ? !shown : sourceHidden(k)) hidden += (hidden.empty() ? "" : ",") + std::string(adif::spotSourceName(kSpotSources[k]));
+    settings::mapSpotsHidden.set(hidden);
+    fillSpotsPopover();
+    fillSourceBoxes(mw.moreSource);
+    refreshSpots();
+}
+
+NSStackView *sourceBoxes(NSButton *__strong *checks, NSString *prefix) {
+    NSMutableArray *boxes = [NSMutableArray array];
+    for (size_t i = 0; i < kSpotSourceCount; ++i) {
+        NSButton *box = ADIFCheckbox(@(adif::spotSourceName(kSpotSources[i])), true);
+        box.identifier = [NSString stringWithFormat:@"%@.%zu", prefix, i];
+        ADIFOnAction(box, ^{ setSourceShown(i, box.state == NSControlStateValueOn); });
+        checks[i] = box;
+        [boxes addObject:box];
+    }
+    fillSourceBoxes(checks);
+    NSStackView *row = [NSStackView stackViewWithViews:boxes];
+    row.spacing = 12;
+    return row;
+}
+
+void fillSourceBoxes(NSButton *__strong *checks) {
+    const std::vector<bool> on = sourcesOn();
+    for (size_t i = 0; i < kSpotSourceCount; ++i) {
+        if (!checks[i]) continue;
+        checks[i].enabled = on[i];
+        checks[i].state = on[i] && !sourceHidden(i) ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
 
 // The Spots filter: the Map's band, mode and places, and the popover's age and sources (the hunt keeps the programs).
 static adif::SpotFilter spotFilter() {
@@ -62,10 +116,7 @@ static adif::SpotFilter spotFilter() {
     f.map.band = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
     f.map.mode = mw.mode.indexOfSelectedItem > 0 ? ADIFStd(mw.mode.titleOfSelectedItem) : "";
     f.maxAge = kSpotAges[spotAgeChoice()];
-    std::string hidden = settings::mapSpotsHidden.get();  // the sources unticked: "Cluster,PSKReporter"
-    for (adif::SpotSource src : kSpotSources)
-        if (hidden.find(adif::spotSourceName(src)) == std::string::npos) f.sources.insert(src);
-    if (!f.sources.empty()) f.sources.insert(adif::SpotSource::Wsjtx);  // what WSJT-X decodes here: there only while Sync Activity listens
+    f.sources = shownSources();  // the sources ticked (mapSpotsHidden names those unticked); none: all
     if (settings::mapSpotsOnly.get()) {  // one station's spots: who heard it
         std::string call = settings::mapSpotsOnlyCall.get();
         f.onlyCall = call.empty() ? settings::stationCall.get() : call;
@@ -79,13 +130,7 @@ static adif::SpotFilter spotFilter() {
 void fillSpotsPopover() {
     if (!mw.spotsPopover) return;
     spotfeeds::Config c = spotfeeds::config();
-    bool on[] = {c.spothole, c.cluster(), c.psk, c.clubsota};
-    std::string hidden = settings::mapSpotsHidden.get();
-    for (size_t i = 0; i < kSpotSourceCount; ++i) {
-        mw.spotSource[i].enabled = on[i];
-        mw.spotSource[i].state = on[i] && hidden.find(adif::spotSourceName(kSpotSources[i])) == std::string::npos ? NSControlStateValueOn
-                                                                                                                   : NSControlStateValueOff;
-    }
+    fillSourceBoxes(mw.spotSource);
     [mw.spotAge selectItemAtIndex:spotAgeChoice()];
     int home = homeEntity();
     mw.spotDxOnly.state = dxOnly() ? NSControlStateValueOn : NSControlStateValueOff;
@@ -195,16 +240,7 @@ void refreshSpots() {
         // the stations hearing it are the spots (markers, heat map) and the station itself is the one
         // spotter (the triangle) they all point to.
         if (!f.onlyCall.empty())
-            for (adif::Spot &sp : keep) {
-                std::swap(sp.activator, sp.spotter);
-                std::swap(sp.grid, sp.spotterGrid);
-                std::swap(sp.lat, sp.spotterLat);
-                std::swap(sp.lon, sp.spotterLon);
-                std::swap(sp.placeGiven, sp.spotterPlaceGiven);
-                sp.placeExact = false, sp.heardMe = false;
-                sp.hearer = true;  // said as "heard", never "spotted by"
-                sp.key += "|rx";
-            }
+            for (adif::Spot &sp : keep) sp = adif::turnedAround(sp);  // said as "heard", never "spotted by"
         // Every spot of a station on a band, newest first: who heard it.
         std::map<std::string, std::vector<const adif::Spot *>> byStation;
         for (const adif::Spot &sp : keep) byStation[adif::spotterCall(sp.activator) + "|" + sp.band].push_back(&sp);
@@ -314,13 +350,13 @@ void refreshSpots() {
                                      : nil;
         [mw.spotAgeBar selectItemAtIndex:spotAgeChoice()];
         {  // the source: all, one, or "2 sources"
-            std::string hidden = settings::mapSpotsHidden.get();
+            const std::set<adif::SpotSource> sources = shownSources();
             std::vector<NSInteger> shown;
             for (size_t k = 0; k < kSpotSourceCount; ++k)
-                if (hidden.find(adif::spotSourceName(kSpotSources[k])) == std::string::npos) shown.push_back((NSInteger)k + 1);
+                if (sources.count(kSpotSources[k])) shown.push_back((NSInteger)k + 1);
             const NSInteger summary = (NSInteger)kSpotSourceCount + 1;  // "2 sources", after All and each source
             while (mw.spotSourceBar.numberOfItems > summary) [mw.spotSourceBar removeItemAtIndex:summary];
-            if (shown.size() == kSpotSourceCount) [mw.spotSourceBar selectItemAtIndex:0];
+            if (shown.empty()) [mw.spotSourceBar selectItemAtIndex:0];
             else if (shown.size() == 1) [mw.spotSourceBar selectItemAtIndex:shown[0]];
             else {
                 [mw.spotSourceBar addItemWithTitle:TP(@"{n} source", @"{n} sources", (long long)shown.size())];
@@ -488,22 +524,7 @@ void showSpotsPopover() {
             settings::mapSpotsAgeAt.set(mw.spotAge.indexOfSelectedItem);
             refreshSpots();
         });
-        NSMutableArray *sources = [NSMutableArray array];
-        for (size_t i = 0; i < kSpotSourceCount; ++i) {
-            mw.spotSource[i] = ADIFCheckbox(@(adif::spotSourceName(kSpotSources[i])), true);
-            mw.spotSource[i].identifier = [NSString stringWithFormat:@"map.spots.source.%zu", i];
-            ADIFOnAction(mw.spotSource[i], ^{
-                std::string hidden;
-                for (size_t k = 0; k < kSpotSourceCount; ++k)
-                    if (mw.spotSource[k].enabled && mw.spotSource[k].state != NSControlStateValueOn)
-                        hidden += (hidden.empty() ? "" : ",") + std::string(adif::spotSourceName(kSpotSources[k]));
-                settings::mapSpotsHidden.set(hidden);
-                refreshSpots();
-            });
-            [sources addObject:mw.spotSource[i]];
-        }
-        NSStackView *sourceRow = [NSStackView stackViewWithViews:sources];
-        sourceRow.spacing = 12;
+        NSStackView *sourceRow = sourceBoxes(mw.spotSource, @"map.spots.source");
         mw.spotDxOnly = ADIFCheckbox(@"Only DX", dxOnly());
         mw.spotDxOnly.identifier = @"map.spots.dxonly";
         ADIFOnAction(mw.spotDxOnly, ^{

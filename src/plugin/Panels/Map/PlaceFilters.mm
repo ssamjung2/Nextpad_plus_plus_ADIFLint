@@ -310,6 +310,8 @@ void fillPlaceControls() {
     set(mw.countyTokens, settings::mapFilterCounties.items());
     set(mw.potaTokens, settings::mapFilterPota.items());
     set(mw.spottedTokens, settings::mapSpotsStations.items());
+    mw.spottedTokens.enabled = !settings::mapSpotsOnly.get();  // Who hears names the station itself
+    fillSourceBoxes(mw.moreSource);
     set(mw.heardByTokens, settings::mapSpotsSpotters.items());
     mw.spotsOnly.state = settings::mapSpotsOnly.get() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.spotsOnlyCall.stringValue = ADIFString(settings::mapSpotsOnlyCall.get());
@@ -410,7 +412,8 @@ void showMoreFilters() {
             updateFilterButton();
         };
         mw.spottedTokens = tokenField(@"map.filter.spotted", N(@"calls, e.g. 1A0KM, K9ABC"), onAir.array, @", ");
-        mw.spottedTokens.toolTip = T(@"Only the spots of these stations: the stations on the air (a portable call is the same station)");
+        mw.spottedTokens.toolTip = T(@"Only the spots of these stations: the stations on the air (a portable call is the same station). "
+                                     @"Not with Who hears, which names its station");
         ADIFOnAction(mw.spottedTokens, ^{ callsChanged(mw.spottedTokens, settings::mapSpotsStations); });
         mw.heardByTokens = tokenField(@"map.filter.heardby", N(@"spotters' calls, e.g. W3LPL, KM4IYW"), listening.array, @", ");
         mw.heardByTokens.toolTip = T(@"Only what these stations heard: the spots they made (a DX cluster spotter, a Reverse Beacon skimmer, a "
@@ -418,6 +421,9 @@ void showMoreFilters() {
         ADIFOnAction(mw.heardByTokens, ^{ callsChanged(mw.heardByTokens, settings::mapSpotsSpotters); });
         NSStackView *whoHears = [NSStackView stackViewWithViews:@[ mw.spotsOnly, mw.spotsOnlyCall ]];
         whoHears.spacing = 6;
+        NSStackView *sources = sourceBoxes(mw.moreSource, @"map.filter.sources");  // none ticked: every source
+        sources.toolTip = T(@"Which sources' spots show: those ticked, or every source when none is (Settings, Spot Sources, turns them "
+                            @"on)");
         NSMutableArray *conts = [NSMutableArray array];
         for (int i = 0; i < 7; ++i) {
             mw.continent[i] = ADIFCheckbox(@(kContinents[i]), false);
@@ -484,7 +490,7 @@ void showMoreFilters() {
             @[ ADIFLabel(@"POTA parks in:"), mw.parkPlacesButton ],
             @[ [NSGridCell emptyContentView], mw.parksToo ], @[ group(N(@"Spots")), [NSGridCell emptyContentView] ],
             @[ ADIFLabel(@"Stations spotted:"), mw.spottedTokens ], @[ ADIFLabel(@"Heard by:"), mw.heardByTokens ],
-            @[ ADIFLabel(@"Who hears:"), whoHears ],
+            @[ ADIFLabel(@"Who hears:"), whoHears ], @[ ADIFLabel(@"Sources:"), sources ],
             @[ group(N(@"Which records")), [NSGridCell emptyContentView] ],
             @[ ADIFLabel(@"Records:"), mw.recordsPopup ], @[ [NSGridCell emptyContentView], clear ]
         ];
@@ -493,7 +499,7 @@ void showMoreFilters() {
         grid.columnSpacing = 10;
         [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
         grid.rowAlignment = NSGridRowAlignmentFirstBaseline;
-        for (NSInteger r : {0, 7, 9, 13, 17}) {  // the headings, across both columns, at the left
+        for (NSInteger r : {0, 7, 9, 13, 18}) {  // the headings, across both columns, at the left
             [grid mergeCellsInHorizontalRange:NSMakeRange(0, 2) verticalRange:NSMakeRange(r, 1)];
             [grid cellAtColumnIndex:0 rowIndex:r].xPlacement = NSGridCellPlacementLeading;
             [grid rowAtIndex:r].topPadding = r ? 6 : 0;

@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The one window's toolbars: see ConsoleToolbar.h. Its parts: the layout menu, the toolbars, the panel buttons, the activator's
-// controls, and the delegate that makes them (AppKit's facts as read in Apple's documentation and the macOS 27.2 SDK's headers,
-// 2026-12-01).
+// controls, the running contest's menu, and the delegate that makes them (AppKit's facts as read in Apple's documentation and the
+// macOS 27.2 SDK's headers, 2026-12-01).
 #import "Windowing/ConsoleToolbar.h"
 
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Network.h"
 #import "Foundation/Observe.h"
+#import "Foundation/PluginHost.h"
 #import "Foundation/SettingChanged.h"
+#import "Foundation/Strings.h"
 #import "Services/CurrentQso.h"
 #import "Services/Hunt.h"
+#import "Services/RunningContest.h"
 #import "UI/Night.h"
 #import "Windowing/Console.h"
 #import "Windowing/Panels.h"
@@ -35,8 +38,10 @@ NSToolbarItemIdentifier const kMode = @"activation.toolbar.mode";
 NSToolbarItemIdentifier const kSpotMyself = @"activation.toolbar.spotmyself";
 NSToolbarItemIdentifier const kParkToPark = @"activation.toolbar.p2p";
 NSToolbarItemIdentifier const kSwitches = @"activation.toolbar.switches";
+NSToolbarItemIdentifier const kContest = @"console.toolbar.contest";  // the Operating and Activation views', while a contest runs
 
-// The mode toggle's three, in adif::modeGroup's order (0 CW, 1 phone, 2 data): each its name, its item's id and its tooltip.
+// The mode toggle's four: three in adif::modeGroup's order (0 CW, 1 phone, 2 data), then All (the hunt's every mode); each its name,
+// its item's id and its tooltip.
 struct ModeSegment {
     NSString *name, *ident, *tip;
 };
@@ -44,7 +49,9 @@ const ModeSegment kModes[] = {
     {N(@"CW"), @"activation.toolbar.mode.cw", N(@"CW: New QSO's mode")},
     {N(@"Phone"), @"activation.toolbar.mode.phone", N(@"Phone: New QSO's mode SSB, or the phone mode of the last phone QSO in the log")},
     {N(@"Data"), @"activation.toolbar.mode.data", N(@"Data: New QSO's mode FT8, or the data mode of the last data QSO in the log")},
+    {N(@"All"), @"activation.toolbar.mode.all", N(@"All: the Spots panel lists every mode; New QSO's mode stays as it is")},
 };
+constexpr NSInteger kModeAll = 3;  // the segment after the three groups
 
 // The panels with a button (the panel table's toolbar flag), in the table's order, the Panels menu's.
 std::vector<const panels::Spec *> buttoned() {
@@ -92,6 +99,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     ADIFConsoleLayoutItem *_layoutItem;
     // The panel buttons of each toolbar that has them, by its identifier: an item is in one toolbar only.
     NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_panelButtons;
+    NSMutableDictionary<NSToolbarIdentifier, NSMenuToolbarItem *> *_contests;  // each toolbar's Contest menu, as the panel buttons
     NSToolbarItemGroup *_mode, *_switches, *_parkToPark;  // the Activation view's mode toggle, Offline and Night, Park-to-Park
     NSToolbarItem *_spotMyself;
     NSString *_layoutName, *_layoutTip;
@@ -104,6 +112,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     _layoutTip = _layoutName;
     _toolbars = [NSMutableDictionary dictionary];
     _panelButtons = [NSMutableDictionary dictionary];
+    _contests = [NSMutableDictionary dictionary];
     __weak ADIFConsoleToolbar *me = self;
     // After the change that posted it has taken (a window closes after its notification).
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
@@ -111,7 +120,13 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     });
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *) { [me followMode]; });
     settings::observe({&settings::offline.spec, &settings::nightMode.spec}, self, ^(NSNotification *) { [me followSwitches]; });
-    ui::observe(ADIFHuntChangedNotification, nil, self, ^(NSNotification *) { [me followParkToPark]; });
+    ui::observe(ADIFHuntChangedNotification, nil, self, ^(NSNotification *) {
+        [me followParkToPark];
+        [me followMode];  // the hunt's every mode lights All
+    });
+    settings::observe({&settings::contestActive.spec, &settings::contestPreset.spec, &settings::contestSent.spec,
+                       &settings::contestDef.spec, &settings::contestId.spec, &settings::contestParty.spec},
+                      self, ^(NSNotification *) { [me followContest]; });
     return self;
 }
 
@@ -157,12 +172,11 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 // As the toolbar validates its items (at a window update): a button validates by the group's action, its target this (AppKit's
 // NSToolbarItemGroup.h: "Subitems will inherit the group's action ... and will validate based on that action"); a class of the
 // group's own would be no use, as its constructor makes a plain NSToolbarItemGroup (macOS 27.2). Every button from what it shows
-// again; each enabled, but the mode toggle without a QSO in hand, Spot Myself when it can't spot and Park-to-Park outside an
-// activation.
+// again; each enabled, but Spot Myself when it can't spot and Park-to-Park outside an activation.
 - (BOOL)validateToolbarItem:(NSToolbarItem *)item {
     NSToolbarItemGroup *group = [self groupOf:item];
     const console::ActivationCalls &calls = console::activationCalls();
-    if (group == _mode) return [self followMode], calls.canSetMode && calls.canSetMode();
+    if (group == _mode) return [self followMode], YES;  // a group sets the hunt's mode even with no QSO in hand
     if (group == _switches) return [self followSwitches], YES;
     if (group == _parkToPark) return [self followParkToPark], settings::activationActive.get();
     if (group) return [self followPanels], YES;
@@ -177,15 +191,21 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     // The Activation view's: what the activator does (the mode, Spot Myself, Park-to-Park), then where they are (Offline, Night),
     // then the panel buttons at the trailing edge. The other views' (the Logbook's): the switcher alone.
+    // A running contest's menu goes before the space in both (followContest adds and takes it as one starts and ends).
+    NSArray<NSToolbarItemIdentifier> *contest = runningcontest::setup().preset != adif::ContestPreset::None ? @[ kContest ] : @[];
     if ([toolbar.identifier isEqualToString:kActivationToolbar])
-        return @[ ADIFViewSwitcherItem, kMode, kSpotMyself, kParkToPark, NSToolbarFlexibleSpaceItemIdentifier, kSwitches, kPanels ];
+        return [[@[ ADIFViewSwitcherItem, kMode, kSpotMyself, kParkToPark ] arrayByAddingObjectsFromArray:contest]
+            arrayByAddingObjectsFromArray:@[ NSToolbarFlexibleSpaceItemIdentifier, kSwitches, kPanels ]];
     if (![toolbar.identifier isEqualToString:kToolbar]) return @[ ADIFViewSwitcherItem ];
     // The Operating view's: the switcher and the layout menu leading, the panel buttons at the trailing edge.
-    return @[ ADIFViewSwitcherItem, kLayout, NSToolbarFlexibleSpaceItemIdentifier, kPanels ];
+    return [[@[ ADIFViewSwitcherItem, kLayout ] arrayByAddingObjectsFromArray:contest]
+        arrayByAddingObjectsFromArray:@[ NSToolbarFlexibleSpaceItemIdentifier, kPanels ]];
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
-    return [self toolbarDefaultItemIdentifiers:toolbar];
+    NSArray<NSToolbarItemIdentifier> *items = [self toolbarDefaultItemIdentifiers:toolbar];
+    const bool views = [toolbar.identifier isEqualToString:kActivationToolbar] || [toolbar.identifier isEqualToString:kToolbar];
+    return views && ![items containsObject:kContest] ? [items arrayByAddingObject:kContest] : items;
 }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
@@ -197,7 +217,65 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:kSpotMyself]) return [self spotMyselfItem];
     if ([identifier isEqualToString:kSwitches]) return [self switchesItem];
     if ([identifier isEqualToString:kParkToPark]) return [self parkToParkItem];
+    if ([identifier isEqualToString:kContest]) return [self contestItemFor:toolbar.identifier];
     return nil;
+}
+
+#pragma mark - The running contest
+
+// A running contest (Services/RunningContest), shown in the Operating and Activation toolbars while one runs, where its effects are
+// (New QSO's contest rows, Spot Myself asking first): a menu naming it, with End Contest and Contest… (its setup).
+- (NSMenuToolbarItem *)contestItemFor:(NSToolbarIdentifier)toolbar {
+    if (NSMenuToolbarItem *made = _contests[toolbar]) return made;
+    NSMenuToolbarItem *item = [[NSMenuToolbarItem alloc] initWithItemIdentifier:kContest];
+    item.image = [NSImage imageWithSystemSymbolName:@"flag.checkered" accessibilityDescription:nil];
+    item.menu = [[NSMenu alloc] init];
+    item.visibilityPriority = NSToolbarItemVisibilityPriorityHigh;
+    _contests[toolbar] = item;
+    [self retitleContest:item];
+    return item;
+}
+
+- (void)retitleContest:(NSMenuToolbarItem *)item {
+    NSString *name = ADIFString(runningcontest::label());
+    item.label = T(@"Contest");
+    item.paletteLabel = item.label;
+    item.toolTip = TF(@"Contest running: {name}. End it here, or set it up in Contest…", @{@"name" : name});
+    [item.menu removeAllItems];
+    [item.menu addItemWithTitle:name action:nil keyEquivalent:@""];  // no action: shown, not chosen
+    [item.menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *end = [item.menu addItemWithTitle:T(@"End Contest") action:@selector(endContest:) keyEquivalent:@""];
+    end.target = self;
+    end.identifier = @"console.toolbar.contest.end";
+    NSMenuItem *open = [item.menu addItemWithTitle:T(@"Contest…") action:@selector(openContest:) keyEquivalent:@""];
+    open.target = self;
+    open.identifier = @"console.toolbar.contest.open";
+}
+
+// As a contest starts, changes or ends: each view's toolbar gains, renames or loses its Contest menu, before the space.
+- (void)followContest {
+    ADIF_ASSERT_MAIN("the console's toolbars followed the running contest");
+    const bool running = runningcontest::setup().preset != adif::ContestPreset::None;
+    for (NSToolbar *toolbar in _toolbars.objectEnumerator) {
+        if (![toolbar.identifier isEqualToString:kActivationToolbar] && ![toolbar.identifier isEqualToString:kToolbar]) continue;
+        NSInteger at = NSNotFound, space = (NSInteger)toolbar.items.count;
+        for (NSInteger i = 0; i < (NSInteger)toolbar.items.count; ++i) {
+            NSToolbarItemIdentifier ident = toolbar.items[(NSUInteger)i].itemIdentifier;
+            if ([ident isEqualToString:kContest]) at = i;
+            if ([ident isEqualToString:NSToolbarFlexibleSpaceItemIdentifier] && space == (NSInteger)toolbar.items.count) space = i;
+        }
+        if (running && at == NSNotFound) [toolbar insertItemWithItemIdentifier:kContest atIndex:space];
+        else if (!running && at != NSNotFound) [toolbar removeItemAtIndex:at];
+    }
+    for (NSMenuToolbarItem *item in _contests.objectEnumerator) [self retitleContest:item];
+}
+
+- (void)endContest:(id)sender {
+    runningcontest::end();
+}
+
+- (void)openContest:(id)sender {
+    adifhost::openContest();
 }
 
 // The layout menu: the layout in force as its title, a pull-down of Layout Options. It goes into the overflow menu after the
@@ -267,8 +345,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 #pragma mark - The activator's controls
 
-// The mode toggle: one of CW, Phone and Data lit, the group New QSO's MODE is in (none while New QSO has no QSO in hand or no mode);
-// a click sets New QSO's mode (console::activationCalls), the toggle then following New QSO.
+// The mode toggle: All lit while the hunt keeps every mode, else the group New QSO's MODE is in (the hunt's group while New QSO has
+// no mode). A group's click sets New QSO's mode and the hunt's (console::activationCalls); All sets only the hunt's.
 - (NSToolbarItem *)modeItem {
     if (_mode) return _mode;
     NSMutableArray<NSString *> *names = [NSMutableArray array];
@@ -295,7 +373,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     std::string mode;
     for (const auto &f : currentqso::fields())
         if (f.first == "MODE") mode = f.second;
-    const NSInteger group = mode.empty() ? -1 : adif::modeGroup(mode);
+    const int hunted = hunt::modeGroup();
+    const NSInteger group = hunted < 0 ? kModeAll : mode.empty() ? hunted : adif::modeGroup(mode);
     if (_mode.selectedIndex != group) _mode.selectedIndex = group;
 }
 
@@ -303,7 +382,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     ADIF_ASSERT_MAIN("the Activation view's mode toggle clicked");
     const NSInteger chosen = _mode.selectedIndex;
     if (console::activationCalls().setModeGroup && chosen >= 0 && chosen < (NSInteger)std::size(kModes))
-        console::activationCalls().setModeGroup((int)chosen);
+        console::activationCalls().setModeGroup(chosen == kModeAll ? -1 : (int)chosen);
     [self followMode];
 }
 
@@ -326,7 +405,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 - (void)spotMyself:(id)sender {
-    if (console::activationCalls().spotMyself) console::activationCalls().spotMyself();
+    NSWindow *clicked = nil;  // the window whose toolbar it is: a question goes on it
+    for (NSWindow *w in NSApp.windows)
+        if (w.toolbar && w.toolbar == _spotMyself.toolbar) clicked = w;
+    if (console::activationCalls().spotMyself) console::activationCalls().spotMyself(clicked);
 }
 
 // Park-to-Park: the hunt's tick (the Spots panel's and the Map's, Services/Hunt.h), lit while it is ticked; a click ticks it or

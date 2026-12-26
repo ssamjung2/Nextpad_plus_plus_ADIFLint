@@ -781,8 +781,8 @@ starts it:
 The rules were read on 2026-10-25 from the organisers' own pages (cqww.com, cqwpx.com,
 contests.arrl.org, ncjweb.com, ssbsprint.com); check the current rules before a contest.
 
-The window lists this log's contest QSOs per band and mode. **Stop** ends it, and the QSO panel
-stops carrying the contest's fields. **Export... → Cabrillo** writes Field Day QSO lines
+The window lists this log's contest QSOs per band and mode. **Stop** ends it, as **End Contest** does in the
+Contest menu of the Operating and Activation views' toolbars, and the QSO panel stops carrying the contest's fields. **Export... → Cabrillo** writes Field Day QSO lines
 without reports, class and section as separate words (`W1AW 2A CT K1ABC 3A EMA`), and a known
 contest's lines with its exchange's words in order: `KW9D 12 A 72 IL W1AW 34 B 85 EMA` for
 Sweepstakes (no reports), `KW9D 59 4 DL1ABC 59 14` for CQ WW.
@@ -858,14 +858,20 @@ The Activation view is for activating a park or summit: you are the one being ca
 sometimes with none. It opens with the QSO panel the whole height on the left, so **Log QSO** is always in sight; on the
 right QSO Details beside the Static Map, then the log, then the spots. Its toolbar, after the views:
 
-- **Mode**: **CW**, **Phone** and **Data**, the QSO panel's mode at a click. Phone puts in SSB, or the phone mode of the
-  last phone QSO in the log; Data puts in FT8, or the data mode of the last data QSO. The one lit is the QSO panel's mode,
-  however it got there. While the QSO panel follows a radio that gives the mode, the buttons wait: the radio says.
+- **Mode**: **CW**, **Phone**, **Data** and **All**. CW, Phone and Data put that mode in the QSO panel and keep the
+  [Spots panel](#spots) to it: Phone puts in SSB, or the phone mode of the last phone QSO in the log; Data puts in FT8, or
+  the data mode of the last data QSO. **All** lists every mode in the Spots panel and leaves the QSO panel's mode as it
+  is; it is lit at first, while the hunt keeps every mode. Otherwise the one lit is the QSO panel's mode, however it got
+  there. A submode counts with its mode: USB and LSB are Phone, as are D-STAR, C4FM and the other digital voice modes;
+  FT4, PSK31 and RTTY are Data. While the QSO panel follows a radio that gives the mode, the buttons wait: the radio says.
 - **Spot Myself**: spots you at your park on the QSO panel's frequency and mode. pota.app opens in your browser to spot
   you there (POTA lets no program post spots), and ClubsOTA gets your spot when you use it (not again for the same park,
   band and mode within 10 minutes). It works during a POTA activation (Start Activation, or MY_POTA_REF in the QSO
-  panel) once the QSO panel has your frequency; until then it is dimmed, and its tooltip says why. Not during a
-  contest, and nothing in Offline Mode.
+  panel) once the QSO panel has your frequency; until then it is dimmed, and its tooltip says why. While a contest runs
+  it asks first, as contests often don't allow spotting yourself: **End Contest and Spot**, **Spot Anyway** or
+  **Cancel**. Nothing in Offline Mode.
+- **Contest** (a checkered flag), while a contest runs: its name, **End Contest**, and **Contest…** to open its window.
+  The Operating view's toolbar has it too.
 - **Park-to-Park**: hunts other parks' activators while your activation runs, those at parks you haven't hunted first.
   It is the same switch as the Park-to-Park tick in the [Spots panel](#spots) and on the map; lit while on, dimmed
   when no activation runs.
@@ -890,7 +896,9 @@ layout in use (Map Focus, Log Focus, Spots Focus, All-in-One, one of your own…
 as in the ADIF Lint menu. At the right is a **button for each panel** (QSO, Log Table, Spots,
 Static Map, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
 shows: click one to show or hide its panel, as its Panels item does. When the window is too narrow for
-them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items.
+them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items. While a contest
+runs, a **Contest** menu (a checkered flag) sits before the panel buttons: the contest's name, **End Contest**, and
+**Contest…** to open its window.
 
 ![The Operating view on a sample log: the Interactive Map over the Log Table on the left; QSO, QSO Details and the Clocks on the right](images/operating-console.png)
 
@@ -1449,9 +1457,10 @@ your log needs first (a new DXCC entity, park or grid, then a new band, then a n
 The hunt is one everywhere: the Map's **On the Air** shows the same spots, its sidebar's **Hunt** card ticked the same,
 and it is kept for next time.
 
-**The band strip** under it counts the hunt's spots on each band ("20m 12"): click a band to show only it, **All** for
-every band. It is the Map's band filter too. The **mode** pop-up keeps one mode group (CW, Phone or Data); the
-Activation view's mode buttons set it as well. The search field filters by call, park or country.
+**The band strip** under it counts the hunt's spots on each band, in brackets ("20m (12)", "All (48)"): click a band to
+show only it, **All** for every band. It is the Map's band filter too. The **mode** pop-up keeps one mode group (CW, Phone
+or Data, a submode with its mode: USB is Phone, FT4 Data) or every mode; the Activation view's mode buttons set it as
+well. The search field filters by call, park or country.
 
 ![The Spots panel: the hunt's ticks, All, Needed first and Needed only, the band strip, and the table with each station's Needed mark](images/spots.png)
 
@@ -1571,11 +1580,11 @@ world, 1:50m zoomed in, and 1:10m from 12× down to city level): land, lakes, ri
 largest at first, smaller ones as you zoom in), country borders, state and province lines
 from 2.5×, and towns' built-up areas at 1:10m. Every choice is remembered.
 
-![The Interactive Map in History: the sidebar with Quick Views and layers on the left, US states worked on the map, the list under it, the selected panel on the right](images/map-history.png)
+![The Interactive Map in Log History: the sidebar with Quick Views and layers on the left, US states worked on the map, the list under it, the selected panel on the right](images/map-history.png)
 
 The Map has two ways of working, chosen at the left of its toolbar:
 
-- **History** reads the log: what you worked on each layer (grid squares, countries, US
+- **Log History** reads the log: what you worked on each layer (grid squares, countries, US
   states and counties, zones, POTA parks, IOTA groups), confirmed or not, for looking back
   and planning.
 - **On the Air** shows the stations spotted now, and which of them your log needs: a new DXCC,
@@ -1617,7 +1626,7 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
 
 - **The toolbar**, in the window's title bar, after the view switcher (in its own window, after the title, **Interactive
   Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
-  **History** or **On the Air**; at the right **Space weather** (see
+  **Log History** or **On the Air**; at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
   [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
   chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and On the Air
@@ -1641,10 +1650,10 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     window can be made as small as what it shows needs.
   - **In the Operating view**, the Map's frame has one row at its top in place of the toolbar: the same
     controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
-    are on: the filters in a popover) after **History** or **On the Air**, and its own **More** (a chevron in a circle, beside the
+    are on: the filters in a popover) after **Log History** or **On the Air**, and its own **More** (a chevron in a circle, beside the
     frame's own **⋯**), which also lists what the frame is too narrow to show.
 - **Under the toolbar**, the
-  filters (band and mode, which say **Band:** and **Mode:** while they filter; in History the
+  filters (band and mode, which say **Band:** and **Mode:** while they filter; in Log History the
   dates and confirmation; On the Air how new the spots are and from which source, as in
   Sources and Filters; and the continent; the band is the Spots panel's band strip too),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
@@ -1657,7 +1666,7 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   close or open it; its chevron points right when it is closed and down when it is open.
   Closing a card or a group hides only its controls: what is ticked or chosen in it stays
   as it is.
-  - **Quick Views**: in History, the whole log and each layer, with how many you worked
+  - **Quick Views**: in Log History, the whole log and each layer, with how many you worked
     (the tooltip adds how many are confirmed). Choosing one shows that layer's worked areas
     among all of it; **All QSOs** goes back to squares, countries and parks. **Needs
     confirmation** keeps the QSOs not yet confirmed by card, LoTW or eQSL (it sets the
@@ -1694,11 +1703,11 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   saying how many each has.
 - **On the right**, the selected panel, in cards as the sidebar is: **Selected** and
   **Situation** (see [the selected panel and the situation](#the-selected-panel-and-the-situation)),
-  **Awards** (in History; see the same section). The Map's display settings are in the Settings
+  **Awards** (in Log History; see the same section). The Map's display settings are in the Settings
   window, on its Map Display page (see [Map Display and export](#map-display-and-export) and
   [Settings](#settings)).
 - **The status bar**, under the map: what the map shows, then what is under the pointer (or a
-  hint for the workflow you're in). In History, the QSOs and the dates they span; On the Air, the
+  hint for the workflow you're in). In Log History, the QSOs and the dates they span; On the Air, the
   stations spotted and when a feed last brought spots. While the filters keep fewer, it says
   how many of how many, such as "40 of 257 QSOs on the map". On the Air a symbol before it says how
   fresh the spots are: a green tick when the newest is less than 15 minutes old and every source
@@ -1721,7 +1730,7 @@ the heading for **Move Up**, **Move Down**, **Move to Top** and **Move to Bottom
 **⌥↑** or **⌥↓** with the heading focused (Tab reaches it with macOS's keyboard navigation
 on); VoiceOver offers the same moves as actions on the heading and says the card's new place.
 **Reset Card Order**, in the same menu, puts the column back as it was. Each column's order
-is remembered. A card that isn't showing (Spots outside On the Air, Awards outside History) goes
+is remembered. A card that isn't showing (Spots outside On the Air, Awards outside Log History) goes
 with the card above it, and is where it was when it shows again.
 
 ### Layers: Worked, All and Labels
@@ -1888,9 +1897,13 @@ row has nothing under Worked. The sidebar's **Spots** card (On the Air) holds **
 
 **Sources and Filters…** chooses which spots show:
 
-- **Newer than:** from 1 minute to 24 hours; 30 minutes at first.
-- **From:** Spothole, DX cluster (every node), PSKReporter and ClubsOTA; the ones turned off
-  in Settings are greyed out.
+- **Newer than:** from 1 minute to 24 hours; 30 minutes at first. Every spot the sources have sent in that time shows,
+  up to **Spots kept** (Settings → Map Display; no limit at first). How far back a source reaches is its own: Spothole
+  sends the last 24 hours' spots when first asked (up to 1,000); PSKReporter, asked about a callsign (yours, or Who
+  hears'), reaches back as far as Newer than when first asked (at least an hour, at most 24), then asks for the newest
+  (asked around your grid square, the last half hour's); a DX cluster sends only what comes after it connects.
+- **From:** Spothole, DX cluster (every node), PSKReporter, ClubsOTA and WSJT-X's decodes; the ones turned off
+  in Settings are greyed out. With none ticked, or all, every source turned on shows.
 - Which programs show is the hunt's: its ticks, in the sidebar's **Hunt** card (see [Spots](#spots)).
 - **Only DX: not** *your country* leaves out the stations in your own DXCC entity, from their
   callsigns. Yours is the entity whose land holds your grid (Settings → Your Station, else
@@ -1911,14 +1924,18 @@ places apply to spots too; the dates and confirmation don't.
 until you clear it, each a tag under the toolbar while it is on:
 
 - **Stations spotted**: only the spots of these stations, the ones on the air (a portable
-  call, K1ABC/P, is the same station).
+  call, K1ABC/P, is the same station). Not with **Who hears**, which names its station: the field is dimmed while
+  it is on.
 - **Heard by**: only the spots these stations made, that is what they heard: a DX cluster
   spotter, a Reverse Beacon skimmer (W3LPL is W3LPL-#), a PSKReporter receiver. With
   **Stations spotted** too: those stations as these heard them.
 - **Who hears** (**Show who hears**, with a callsign; empty means yours, from Your Station)
   turns the spots around: the stations that heard it, each where it is with a line to it (up
-  to 100), as on PSKReporter's map: who is hearing you. While it is on, PSKReporter is asked
-  about that callsign. Typing a callsign turns it on.
+  to 100), as on PSKReporter's map: who is hearing you. The other filters apply to those stations: More Filters'
+  places (a continent, a country, a zone) keep the ones there, and Newer than, the sources, the band and the mode the
+  reports. While it is on, PSKReporter is asked about that callsign (the reports already in stay). Typing a callsign
+  turns it on.
+- **Sources**: the same boxes as Sources and Filters' **From:**, kept together.
 
 The round arrow beside **Sources and Filters…** refreshes them now, as far as each source allows:
 Spothole is asked again unless it was asked less than a minute ago, PSKReporter only once 5
@@ -2363,15 +2380,15 @@ focused, Option-Up Arrow and Option-Down Arrow move it too.
 **Situation** keeps watch under it:
 
 - **The log at a glance**: grid squares, DXCC entities, US states and POTA parks, worked and
-  confirmed (a click on a name shows that layer in History); today's QSOs; the QSOs without
+  confirmed (a click on a name shows that layer in Log History); today's QSOs; the QSOs without
   a grid. The tooltip on Today and No grid has the whole summary.
 - **Wanted now**: the best of the [opportunities](#opportunities),
   up to six, as links. Click one to choose that spot on the map (and in the list).
-- **On the air** (in History, with spots on): the busiest bands, by stations spotted. With
+- **On the air** (in Log History, with spots on): the busiest bands, by stations spotted. With
   your grid set, **the sun at your station**: how high it is, when it next rises or sets, and
   when the grey line is over you.
 
-**Awards**, a card of its own under Situation (in History, with a log in the Map), shows how far
+**Awards**, a card of its own under Situation (in Log History, with a log in the Map), shows how far
 the log, as the filters keep it, is toward awards whose rules were read from their sponsors on
 2026-10-24, each with its count and a bar (point at a row for its rule and source):
 
@@ -2386,7 +2403,7 @@ the log, as the filters keep it, is toward awards whose rules were read from the
   counties on its honour system); **Continents** with a confirmed QSO, of 6; **IOTA groups**
   confirmed, with IOTA's list downloaded; **POTA parks hunted**.
 
-A name shows its layer in History. The sponsors' rules have more (dates, bands, where you
+A name shows its layer in Log History. The sponsors' rules have more (dates, bands, where you
 operated from): check them before you apply.
 
 **Band conditions** (On the Air, closed and opened with its chevron) tells how the bands are doing, from
@@ -2540,7 +2557,8 @@ back, and the Map's toolbar as it came (the layers stay as they are).
   spotted**, **Last heard** (the time, UTC) and **Signal report**; **Fade older spots** (on at
   first: spots older than 10 minutes fainter, down to half at the Spots filter's age); and
   **Show the spot rate** (the spots a minute, and the last five minutes' average, in the map's
-  top right corner).
+  top right corner); **Spots kept** (no limit at first, or the newest 100,000, 50,000, 20,000 or 5,000: none
+  older than 24 hours either way; a number spares memory on a busy day).
 - **On the map**: **Reference layers** (strong, subtle or faint: how strongly the grid, the
   overlays' lines and names and the distance rings show, so your QSOs, parks and spots stand
   out from them; subtle at first); **Country flags** (on at first: a flag before each DXCC entity's name and station, see
@@ -3037,7 +3055,7 @@ patch:
 
 An award you have is in full colour; one you don't is muted, with a lock. Each site's awards are
 its own programme's: ClubsOTA's and eQSL.info's are not ARRL's, CQ's or Parks on the Air's. No
-organisation's logo is drawn. The Map's History also counts your log toward DXCC, WAS,
+organisation's logo is drawn. The Map's Log History also counts your log toward DXCC, WAS,
 WAZ and VUCC (its **Awards** card: see [The selected panel and the situation](#the-selected-panel-and-the-situation)).
 
 ## Enrich

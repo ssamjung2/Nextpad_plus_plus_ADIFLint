@@ -49,7 +49,7 @@ confirmations with LoTW, QRZ.com, Club Log, eQSL and more.
   up in Settings → Applications. **Sync** (Settings → Sync) adds what the QSOs lack and puts
   them into your log, a local logbook and your online logbooks, and **Sync Activity** shows
   what arrived and where it went.
-- **An operating map.** **History** maps what your log reached: the squares, countries, US
+- **An operating map.** **Log History** maps what your log reached: the squares, countries, US
   states and counties, CQ and ITU zones, POTA parks and IOTA groups you worked, with your
   progress toward DXCC, WAS, WAZ and VUCC. **On the Air** shows the
   stations spotted now that your hunt keeps and which your log needs (the needed first, POTA parks light blue until
@@ -163,9 +163,9 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 
 **The Interactive Map** (called "the Map" in this README)
 - Two ways of working, each keeping its own layers, colours, list and Quick View:
-  **History** (the log) and **On the Air** (the stations spotted now and which your log needs).
+  **Log History** (the log) and **On the Air** (the stations spotted now and which your log needs).
   The World Map view and the Operating view keep a set-up each.
-  History's **Quick Views** show one layer at a time; On the Air shows the **hunt**, the Spots panel's ticks; **Save
+  Log History's **Quick Views** show one layer at a time; On the Air shows the **hunt**, the Spots panel's ticks; **Save
   View** keeps your own.
 - A **globe** you turn by dragging, or Equirectangular, Mercator or Equal Earth; zoom in
   for detail, or jump to a continent with **Region**; **Find** a call, grid, DXCC entity or

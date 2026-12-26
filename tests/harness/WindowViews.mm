@@ -365,7 +365,15 @@ void activation() {
     NSToolbarItemGroup *modes = (NSToolbarItemGroup *)toolbarItem(window(), @"activation.toolbar.mode");
     auto modeNow = [&] { return str(qsoControl(qso, @"MODE").stringValue); };
     field(@"MODE", @"CW");
-    const NSInteger cw = modes.selectedIndex;
+    // All: the Spots panel's every mode, New QSO's left as it is; then CW lights CW, the panel's mode CW too.
+    NSPopUpButton *spotsMode = (NSPopUpButton *)viewWithIdentifier(window().contentView, @"spots.mode");
+    clickToolbarItem(window(), @"activation.toolbar.mode.all");
+    pump(0.3);
+    const NSInteger allShown = modes.selectedIndex, allSpots = spotsMode ? spotsMode.indexOfSelectedItem : -1;
+    const std::string allMode = modeNow();
+    clickToolbarItem(window(), @"activation.toolbar.mode.cw");
+    pump(0.3);
+    const NSInteger cw = modes.selectedIndex, cwSpots = spotsMode ? spotsMode.indexOfSelectedItem : -1;
     clickToolbarItem(window(), @"activation.toolbar.mode.phone");
     waitUntil([&] { return modeNow() != "CW"; }, 2);
     const std::string phone = modeNow();
@@ -381,6 +389,12 @@ void activation() {
           "the mode: CW shown for CW (%ld); Phone puts SSB in New QSO (%s, shown %ld), Data FT8 (%s); RTTY typed shows Data (%ld); CW "
           "again (%s)",
           (long)cw, phone.c_str(), (long)phoneShown, data.c_str(), (long)rtty, modeNow().c_str());
+    CHECK(allShown == 3 && allMode == "CW" && allSpots == 0 && cwSpots == 1,
+          "the mode's All: lit (%ld), the Spots panel's every mode (its pop-up at %ld), New QSO's mode left (%s); CW sets the panel's "
+          "CW (%ld)",
+          (long)allShown, (long)allSpots, allMode.c_str(), (long)cwSpots);
+    clickToolbarItem(window(), @"activation.toolbar.mode.all");  // the hunt's every mode again, as the parts after expect
+    pump(0.3);
 
     // Spot Myself: dimmed, saying why, until an activation runs and New QSO has a frequency; then pota.app opens; not in Offline Mode.
     NSToolbarItem *spot = toolbarItem(window(), @"activation.toolbar.spotmyself");
@@ -419,6 +433,51 @@ void activation() {
     pump(0.4);
     unsetenv("ADIFLINT_TEST_URL_LOG");
     NSString *opened = [NSString stringWithContentsOfFile:urlLog encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    {  // A contest running: its menu in the toolbar; Spot Myself still available, asking first. Cancel spots nothing; End Contest
+       // and Spot ends the contest, takes its menu away, and spots (on 40m: 20m's spot was just opened, and isn't again for 10 minutes).
+        [findButton(panelView(qso), @"Contest…") performClick:nil];
+        pump(0.3);
+        NSWindow *contestTask = windowTitled(@"Contest");
+        NSPopUpButton *preset = contestTask ? (NSPopUpButton *)viewWithIdentifier(contestTask.contentView, @"contest.preset") : nil;
+        [preset selectItemWithTitle:@"Serial numbers"];
+        [preset sendAction:preset.action to:preset.target];
+        [findButton(contestTask.contentView, @"Start") performClick:nil];
+        pump(0.5);
+        [contestTask orderOut:nil];
+        NSMenuToolbarItem *contestItem = (NSMenuToolbarItem *)toolbarItem(window(), @"console.toolbar.contest");
+        NSString *named = contestItem.menu.numberOfItems ? [contestItem.menu itemAtIndex:0].title : @"";
+        NSString *status = ((NSTextField *)viewWithIdentifier(window().contentView, @"console.status")).stringValue ?: @"";
+        const bool inStatus = named.length && [status containsString:named];  // the status bar names it too (New QSO's target)
+        field(@"FREQ", @"7.062");  // the contest's start empties New QSO
+        const bool menu = contestItem != nil;
+        const std::string during = spotNow();
+        NSString *log2 = [tmp stringByAppendingPathComponent:@"activation-urls-contest.txt"];
+        setenv("ADIFLINT_TEST_URL_LOG", log2.UTF8String, 1);
+        auto answer = [&](NSInteger button) {
+            clickToolbarItem(window(), @"activation.toolbar.spotmyself");
+            pump(0.4);
+            NSWindow *question = window().attachedSheet;
+            const bool asked = question && [question.identifier isEqualToString:@"spotmyself.contest"];
+            NSString *ident = [NSString stringWithFormat:@"spotmyself.contest.%ld", (long)button];
+            if (NSButton *b = question ? (NSButton *)viewWithIdentifier(question.contentView, ident) : nil) [b performClick:nil];
+            else if (question) [window() endSheet:question];
+            pump(0.5);
+            return asked;
+        };
+        const bool askedCancel = answer(2);
+        NSString *afterCancel = [NSString stringWithContentsOfFile:log2 encoding:NSUTF8StringEncoding error:nil] ?: @"";
+        const bool askedEnd = answer(0);
+        NSString *afterEnd = [NSString stringWithContentsOfFile:log2 encoding:NSUTF8StringEncoding error:nil] ?: @"";
+        unsetenv("ADIFLINT_TEST_URL_LOG");
+        const bool ended = iniValue("contestActive") != "1" && !toolbarItem(window(), @"console.toolbar.contest");
+        CHECK(menu && inStatus && during.rfind("on: ", 0) == 0 && askedCancel && !afterCancel.length && askedEnd &&
+                  [afterEnd hasPrefix:@"opened https://pota.app/"] && ended,
+              "a contest running: its toolbar menu (%d), named in the status bar (%s: %s); Spot Myself available (%s), asking first "
+              "(%d); Cancel spots nothing (%s); End Contest and Spot asked (%d), spots (%s), the contest ended and its menu gone (%d)",
+              menu, str(named).c_str(), str(status).c_str(), during.c_str(), askedCancel, str(afterCancel).c_str(), askedEnd,
+              str(afterEnd).c_str(), ended);
+        field(@"FREQ", @"14.062");
+    }
     run("Offline Mode");
     const std::string offline = spotNow();
     run("Offline Mode");

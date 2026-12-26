@@ -113,7 +113,16 @@ struct SpotFilter {
 /// A spot as the map's QSOs are, so the Map's place filters apply: its call, band, mode, its place when exact (the spot's
 /// own, or a grid of 6 or more), and its POTA parks.
 MapQso spotQso(const Spot &s, const CountryTable *countries);
-/// Whether the filter keeps the spot at `now` (Unix seconds); `parks` serves the place filters' parks.
+/// The ages the Map's Last heard offers, in seconds, as the mapSpotsAgeAt setting indexes them: 1, 5, 10, 15 and 30 minutes, 1, 3,
+/// 6, 12 and 24 hours.
+inline constexpr long long kSpotAges[] = {60, 300, 600, 900, 1800, 3600, 10800, 21600, 43200, 86400};
+/// The most spots the feeds keep for each mapSpotsKept choice: none (no limit), then 100,000, 50,000, 20,000 and 5,000.
+inline constexpr size_t kSpotsKept[] = {0, 100000, 50000, 20000, 5000};
+/// A report turned around, as Who hears shows it: the station that heard it (the spotter) is the station, and the one heard its
+/// one spotter; said as "heard", never "spotted by" (hearer); its key ends "|rx".
+Spot turnedAround(Spot s);
+/// Whether the filter keeps the spot at `now` (Unix seconds); `parks` serves the place filters' parks. With Who hears (onlyCall)
+/// the place filters test the stations that heard it (turnedAround), and Stations spotted, naming the station again, is left out.
 bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const CountryTable *countries, const PotaParks *parks);
 
 // MARK: - The running list
@@ -122,8 +131,13 @@ bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const Countr
 /// and the list keeps at most `limit`, the newest.
 class SpotList {
 public:
-    /// An empty list that keeps at most `limit` spots.
+    /// An empty list that keeps at most `limit` spots (0: no limit).
     explicit SpotList(size_t limit = 2000) : limit_(limit) {}
+    /// Keeps at most `limit` spots from now on, the newest (0: no limit); the oldest beyond it go at once.
+    void setLimit(size_t limit) {
+        limit_ = limit;
+        trim();
+    }
     /// Adds a spot in time order, replacing one from the same source with the same key.
     void add(Spot s);
     /// Replaces every spot from `source` (a feed that sends its whole list each time); each is marked with `source`.

@@ -18,6 +18,13 @@ adif::ContestPreset presetFrom(const std::string &s) {
                                                      : adif::ContestPreset::None;
 }
 
+void end() {
+    if (!settings::contestActive.get()) return;
+    settings::contestActive.set(false);
+    settings::contestStopped.set(true);  // New QSO empties the contest's rows once
+    stationChanged();                    // New QSO's rows follow
+}
+
 bool isParty(const adif::ContestSetup &s) { return s.preset == adif::ContestPreset::Defined && s.contestId == "QSO-PARTY"; }
 
 adif::ContestSetup setup() {
