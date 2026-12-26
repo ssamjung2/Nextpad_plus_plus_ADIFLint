@@ -553,6 +553,18 @@ inline constexpr Family<Text> aidsHistory{Text{"aidsHistory", kChoice, "", "0|1|
 
 /// The spot's line under the contact (its info).
 inline constexpr Flag contactMapSpotInfo{"contactMapSpotInfo", kOnUnless0, kSetting, Owner::staticMap, page::none, panel::staticMap};
+/// The map's height: the whole frame or window, or about 180, 280 or 420 points.
+inline constexpr Text staticMapSize{"staticMapSize", kChoice, "fill", "fill|small|medium|large", kView, Owner::staticMap, page::none,
+                                    panel::staticMap};
+/// What it shows: the contact (and your station), the hunt's spots, your log's QSOs.
+inline constexpr Text staticMapShow{"staticMapShow", kList, "contact", ",", kView, Owner::staticMap, page::none, panel::staticMap};
+/// The overlays drawn over it: grids, countries, states, cqzones, ituzones, daynight.
+inline constexpr Text staticMapOverlays{"staticMapOverlays", kList, "", ",", kView, Owner::staticMap, page::none, panel::staticMap};
+/// What part of the world it shows: "" following the contact, the whole world, a continent, or the region chosen (mine).
+inline constexpr Text staticMapRegion{"staticMapRegion", kChoice, "", "|world|na|sa|eu|af|as|oc|mine", kView, Owner::staticMap,
+                                      page::none, panel::staticMap};
+/// The region chosen by dragging a box: west,south,east,north in degrees (east past 180 when it crosses the date line).
+inline constexpr Text staticMapMyRegion{"staticMapMyRegion", kText, "", "", kView, Owner::staticMap, page::none, panel::staticMap};
 
 // MARK: - Log Table
 

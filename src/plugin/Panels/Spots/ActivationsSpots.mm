@@ -374,6 +374,7 @@ void spotsShow() {
     std::vector<std::vector<std::string>> rows;
     std::vector<int> sev;
     std::vector<std::string> keys, calls;
+    std::vector<hunt::Placed> placed;  // where each row's station is, for the Static Map
     spots.rows.clear();
     const bool zones =
         std::any_of(spots.columns.begin(), spots.columns.end(), [](const std::string &id) { return id == "cq" || id == "itu"; });
@@ -381,7 +382,9 @@ void spotsShow() {
         const Spot &sp = shown[i];
         const adif::hunt::Mark &m = marks[i];
         std::string dist, brg;
-        if (adif::SpotPlace at = adif::spotPlace(sp, c.countries); hasHome && at.ok) {
+        const adif::SpotPlace at = adif::spotPlace(sp, c.countries);
+        if (at.ok) placed.push_back({sp.activator, at.lat, at.lon, m.needed()});
+        if (hasHome && at.ok) {
             const double km = adif::greatCircleKm(hlat, hlon, at.lat, at.lon);
             dist = std::string(at.exact || !sp.grid.empty() ? "" : "\u2248 ") + adif::distanceText(km, miles);
             char b[16];
@@ -419,7 +422,7 @@ void spotsShow() {
     [spots.w.table setRows:rows severities:sev keys:keys ticks:ui::kNoTicks keepTicks:NO];
     spots.choosing = false;
     spots.use.enabled = [spots.w.table selectedRows].size() == 1;
-    hunt::setShown("spots", calls);
+    hunt::setShown("spots", calls, std::move(placed));
     spots.w.filtersOn = filtersOn();
     // The summary: how many, from when; then what failed. In the one window's status bar, condensed, the whole on pointing at it or
     // clicking it; in its own window, its status line.
@@ -502,6 +505,7 @@ static void spotsUse(NSInteger row) {
 static void chosen() {
     std::vector<NSInteger> sel = [spots.w.table selectedRows];
     spots.use.enabled = sel.size() == 1;
+    hunt::setChosen(sel.size() == 1 && (size_t)sel[0] < spots.rows.size() ? spots.rows[(size_t)sel[0]].activator : "");
     if (spots.choosing || sel.size() != 1 || (size_t)sel[0] >= spots.rows.size() || !spots.chooser) return;
     const Spot &sp = spots.rows[(size_t)sel[0]];
     spots.chooser(sp.activator, sp.band);
@@ -514,7 +518,7 @@ static void showTarget() { [spots.w setTarget:spots.host.place == ADIFPanelPlace
 static void shownChanged() {
     bool on = spots.host.shown;
     spotfeeds::setPanelWanted(on);
-    if (!on) hunt::setShown("spots", {});
+    if (!on) hunt::setShown("spots", {}), hunt::setChosen("");
     showTarget();
 }
 

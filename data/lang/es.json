@@ -3823,6 +3823,22 @@
   "Show the contact in New QSO again (typing a new one does too)": "Volver a mostrar el contacto de Nuevo QSO (escribir uno nuevo también lo hace)",
   "Stop editing the logged QSO without changing it; what you were typing before comes back": "Dejar de editar el QSO registrado sin cambiarlo; lo que escribías antes vuelve",
   "The QSO panel edits the active log: make this log the active one first.": "El panel QSO edita el log activo: primero haz que este log sea el activo.",
-  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "{call}, a medio escribir, espera: Guardar cambios o Cancelar lo recupera."
+  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "{call}, a medio escribir, espera: Guardar cambios o Cancelar lo recupera.",
+  "Overlays": "Capas",
+  "Follow the Contact": "Seguir el contacto",
+  "Whole World": "Todo el mundo",
+  "My Region": "Mi región",
+  "Drag a box round the region to show; Esc cancels.": "Arrastra un recuadro alrededor de la región que quieres ver; Esc cancela.",
+  "Right-click to choose what the map shows": "Clic derecho para elegir lo que muestra el mapa",
+  "Fill the Frame": "Llenar el marco",
+  "The Contact": "El contacto",
+  "Spots (the Hunt's)": "Spots (de la caza)",
+  "Log History (Your QSOs)": "Historial del log (tus QSO)",
+  "Grid Squares": "Cuadrículas",
+  "US States": "Estados de EE. UU.",
+  "CQ Zones": "Zonas CQ",
+  "ITU Zones": "Zonas ITU",
+  "Day and Night": "Día y noche",
+  "Choose Region…": "Elegir región…"
  }
 }

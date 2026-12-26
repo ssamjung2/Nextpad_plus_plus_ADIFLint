@@ -950,14 +950,14 @@ void chosenQso() {
         NSInteger i = [menu indexOfItemWithTitle:title];
         return i >= 0 ? [menu itemAtIndex:i] : nil;
     };
-    auto choose = [](NSMenuItem *mi) {
+    auto perform = [](NSMenuItem *mi) {
         if (mi.menu) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
         pump(0.4);
     };
     NSMenu *menu = rowsMenu();
     NSMenuItem *edit = item(menu, @"Edit in QSO Panel"), *goTo = item(menu, @"Go to Record in the Editor");
     CHECK(edit.enabled && goTo.enabled, "the rows' menu: Edit in QSO Panel and Go to Record in the Editor, one row chosen");
-    choose(edit);
+    perform(edit);
     NSButton *logButton = findButton(panelView(qso), @"Save Changes");
     NSButton *cancel = (NSButton *)viewWithIdentifier(panelView(qso), @"qso.edit.cancel");
     const std::string editing = str(labelContaining(panelView(qso), @"Editing logged QSO") ?: @"");
@@ -975,12 +975,37 @@ void chosenQso() {
           "Save Changes: BAND written in one undo step (%s, %d), K1ABD back, Log QSO again", written ? "so" : "not", H.undoActions - undo);
     const std::string before = H.doc;
     pick(@[ @"K7BKV" ]);
-    choose(item(rowsMenu(), @"Edit in QSO Panel"));
+    perform(item(rowsMenu(), @"Edit in QSO Panel"));
     field(@"BAND", @"17m");
     [cancel performClick:nil];
     pump(0.4);
     CHECK(H.doc == before && value(@"CALL") == "K1ABD" && cancel.hidden, "Cancel: nothing written, K1ABD back (%s)",
           value(@"CALL").c_str());
+
+    // The Static Map's menu in its frame's ⋯ menu; Size moves the frame's place in its stack, kept as a dragged divider is.
+    NSView *mapFrame = frameOf(@"contactmap");
+    NSMenu *acts = [mapFrame respondsToSelector:@selector(actionsMenu)] ? [mapFrame performSelector:@selector(actionsMenu)] : nil;
+    NSMenuItem *sizes = acts ? item(acts, @"Size") : nil;
+    auto sized = [&](NSString *ident) {
+        NSMenu *fresh = [mapFrame performSelector:@selector(actionsMenu)];
+        NSMenu *in = item(fresh, @"Size").submenu;
+        for (NSMenuItem *mi in in.itemArray)
+            if ([mi.identifier isEqualToString:ident]) [in performActionForItemAtIndex:[in indexOfItem:mi]];
+        pump(0.4);
+        return NSHeight(staticMap.bounds);
+    };
+    CHECK(sizes.submenu.numberOfItems == 4 && item(acts, @"Show").submenu && item(acts, @"Overlays").submenu &&
+              item(acts, @"Region").submenu && item(acts, @"Copy Map"),
+          "the Static Map's frame's ⋯ menu: Size, Show, Overlays, Region and Copy Map");
+    const CGFloat small = sized(@"staticmap.size.small"), medium = sized(@"staticmap.size.medium");
+    choose(kLog);
+    choose(kActivation);
+    const CGFloat back = NSHeight(staticMap.bounds);
+    sized(@"staticmap.size.fill");
+    // Small: 180, or as low as its row goes (QSO Details beside it is at least 200 high).
+    CHECK(small > 178 && small < 202 && std::abs(medium - 280) < 2 && std::abs(back - 280) < 3,
+          "Size in a frame: Small and Medium move its divider (%.0f, %.0f), kept after another view (%.0f)", small, medium, back);
+    choose(layoutCommand(@"reset"));
     field(@"CALL", @"");
     [window() performClose:nil];
     pump(0.3);

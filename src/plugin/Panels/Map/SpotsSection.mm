@@ -369,9 +369,13 @@ void refreshSpots() {
     mw.view.legendSpotBands = spotBands;
     {  // the stations shown from the hunt, for Operating Aids (Hunting)
         std::vector<std::string> calls;
+        std::vector<hunt::Placed> placed;  // and where, for the Static Map
         if (onAir() && mapShown() && f.onlyCall.empty())
-            for (const ADIFMapSpot &m : marks) calls.push_back(m.spot.activator);
-        hunt::setShown("map", calls);
+            for (const ADIFMapSpot &m : marks) {
+                calls.push_back(m.spot.activator);
+                placed.push_back({m.spot.activator, m.lat, m.lon, m.rank > 0});
+            }
+        hunt::setShown("map", calls, std::move(placed));
     }
     rankOpportunities(marks, now);
     [mw.view setSpots:marks now:now maxAge:f.maxAge];

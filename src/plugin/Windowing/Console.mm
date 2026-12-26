@@ -1805,9 +1805,14 @@ static double weightOf(NSView *v, bool width) {
 
 - (void)splitViewDidResizeSubviews:(NSNotification *)notification {
     NSSplitView *s = notification.object;
-    // Only a divider dragged (not the window resized, nor the frames' first sizes), and only while
-    // the tree shown is the whole arrangement (its paths then name the same nodes).
+    // Only a divider dragged (not the window resized, nor the frames' first sizes).
     if (_sizing || _batching || !_active || _host.inLiveResize || NSApp.currentEvent.type != NSEventTypeLeftMouseDragged) return;
+    [self keepShares:s];
+}
+
+// A split's sizes kept as its children's shares, as a divider dragged keeps them: only while the tree shown is the whole
+// arrangement (its paths then name the same nodes).
+- (void)keepShares:(NSSplitView *)s {
     layout::Arrangement *now = [self arranged];
     if (layout::shown([self shownLayout]) != layout::shown(*now)) return;
     layout::Node *n = nodeAt(now->console, s.identifier ?: @"");
@@ -1819,6 +1824,52 @@ static double weightOf(NSView *v, bool width) {
         n->children[i].share = (s.isVertical ? NSWidth(s.subviews[i].frame) : NSHeight(s.subviews[i].frame)) / total;
     if (_view != layout::View::Operating) [self keepFixed];
     [self queueSave];
+}
+
+// A panel's frame made taller by `by` points (shorter when negative) in the nearest stack of frames above it: growing, it takes the room
+// from the frames under it, then those above, nearest first, each kept at least its least size; shrinking, it gives it to the one
+// under it (above, for the last). Kept as a dragged divider is.
+- (BOOL)growFrameOf:(NSString *)panel by:(CGFloat)by {
+    if (!_active || _batching || std::abs(by) < 0.5) return NO;
+    ADIFConsoleFrame *frame = nil;
+    for (ADIFConsoleFrame *f in _frames)
+        if ([f.panels containsObject:panel]) frame = f;
+    NSView *child = frame;
+    for (NSView *up = child.superview; up && child; child = up, up = up.superview) {
+        if (![up isKindOfClass:NSSplitView.class]) continue;
+        NSSplitView *s = (NSSplitView *)up;
+        if (s.isVertical || s.subviews.count < 2) continue;  // side by side: the stack is further up
+        const NSUInteger n = s.subviews.count, i = [s.subviews indexOfObject:child];
+        std::vector<CGFloat> size(n), least(n);
+        for (NSUInteger k = 0; k < n; ++k) size[k] = NSHeight(s.subviews[k].frame), least[k] = minimumOf(s.subviews[k]).height;
+        if (by > 0) {
+            CGFloat need = by;
+            std::vector<NSUInteger> givers;
+            for (NSUInteger k = i + 1; k < n; ++k) givers.push_back(k);
+            for (NSUInteger k = i; k-- > 0;) givers.push_back(k);
+            for (NSUInteger k : givers) {
+                const CGFloat take = std::min(need, std::max<CGFloat>(0, size[k] - least[k]));
+                size[k] -= take, need -= take;
+            }
+            size[i] += by - need;
+        } else {
+            const CGFloat give = std::min(-by, std::max<CGFloat>(0, size[i] - least[i]));
+            size[i] -= give, size[i + 1 < n ? i + 1 : i - 1] += give;
+        }
+        BOOL was = _sizing;
+        _sizing = YES;
+        CGFloat at = 0;
+        for (NSUInteger k = 0; k + 1 < n; ++k) {  // a split is flipped: its first child at the top
+            at += size[k];
+            [s setPosition:std::round(at) ofDividerAtIndex:(NSInteger)k];
+            at += s.dividerThickness;
+        }
+        [s layoutSubtreeIfNeeded];
+        _sizing = was;
+        [self keepShares:s];
+        return YES;
+    }
+    return NO;
 }
 
 #pragma mark - The interface for the tests
@@ -1884,6 +1935,8 @@ bool apart(const char *panel) { return [ADIFConsole.shared apart:@(panel)]; }
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 
 NSRect panelFrame(const char *panel) { return [ADIFConsole.shared frameOfPanel:panel]; }
+
+bool growFrame(const char *panel, CGFloat by) { return [ADIFConsole.shared growFrameOf:@(panel) by:by]; }
 
 void keepPanelFrame(const char *panel, NSRect frame) { [ADIFConsole.shared keepFrame:frame ofPanel:panel]; }
 

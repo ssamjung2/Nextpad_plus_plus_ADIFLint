@@ -65,6 +65,11 @@ The columns:
 | `aidsTopicsOff…` (an activity (Social, Chasing or Portable)) | setting | list |  | separator "," | Operating Aids |  | aids |  |  |  |
 | `aidsHistory…` (an activity (Social, Chasing or Portable)) | setting | choice |  | 0\|1\|3\|10 | Operating Aids |  | aids |  |  |  |
 | `contactMapSpotInfo` | setting | flag | on unless 0 |  | Static Map |  | contactmap |  |  |  |
+| `staticMapSize` | view state | choice | fill | fill\|small\|medium\|large | Static Map |  | contactmap |  |  |  |
+| `staticMapShow` | view state | list | contact | separator "," | Static Map |  | contactmap |  |  |  |
+| `staticMapOverlays` | view state | list |  | separator "," | Static Map |  | contactmap |  |  |  |
+| `staticMapRegion` | view state | choice |  | \|world\|na\|sa\|eu\|af\|as\|oc\|mine | Static Map |  | contactmap |  |  |  |
+| `staticMapMyRegion` | view state | text |  |  | Static Map |  | contactmap |  |  |  |
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |

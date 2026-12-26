@@ -324,6 +324,12 @@ Every control is bound to it, not to the panels:
   (`pane.filters`), its ⓘ (`pane.help`, `ADIFInfoButton`) and Show or Hide Buttons (`pane.buttons`, the rows' and
   headings' menus and the frame's ⋯ through the panel table's `commands`) are `ADIFToolPane`'s, each panel keeping
   its own choice (`spotsFiltersHidden`, `spotsButtonsHidden`, `tableButtonsHidden`, `activityButtonsHidden`).
+- **A panel sized by its content** (bv-17, 2026-12-26): `ADIFPanelHost growContentBy:` makes a panel's content taller
+  or shorter wherever it is. In the console it calls `console::growFrame(panel, by)`: the nearest stack of frames
+  holding the panel's frame (a side-by-side split is passed through) moves its dividers. Growing takes the room from the
+  frames under it, then those above, nearest first, each kept at its least size; shrinking gives it to the one under it.
+  The new sizes are kept as the node's shares, as a dragged divider's are (`keepShares:`, which the divider's drag
+  calls too). In the panel's own window the window's bottom edge moves, the top kept. The Static Map's Size uses it.
 - **Shortcuts**: assigned to the commands in Settings' Keyboard Shortcuts, kept as
   `shortcut.<command>` and applied at every start (`Services/Shortcuts.mm`).
 

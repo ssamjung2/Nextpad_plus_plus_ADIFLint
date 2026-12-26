@@ -287,6 +287,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/QsoDetails/QsoDetailsView.mm
         src/plugin/Panels/Spots/ActivationsSpots.mm
         src/plugin/Panels/StaticMap/StaticMap.mm
+        src/plugin/Panels/StaticMap/StaticMapLayers.mm
         src/plugin/Panels/StaticMap/StaticMapView.mm
         src/plugin/Panels/SyncActivity/SyncActivity.mm
         src/plugin/PanelTable.mm

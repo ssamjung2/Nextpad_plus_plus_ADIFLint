@@ -3714,6 +3714,22 @@
   "Show the contact in New QSO again (typing a new one does too)": "새 QSO의 교신을 다시 표시합니다(새 교신을 입력해도 돌아갑니다)",
   "Stop editing the logged QSO without changing it; what you were typing before comes back": "기록된 QSO를 바꾸지 않고 편집을 멈춥니다. 전에 입력하던 내용이 돌아옵니다",
   "The QSO panel edits the active log: make this log the active one first.": "QSO 패널은 활성 로그를 편집합니다: 먼저 이 로그를 활성 로그로 만드십시오.",
-  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "입력하던 {call}은(는) 대기 중입니다: 변경 사항 저장 또는 취소로 돌아옵니다."
+  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "입력하던 {call}은(는) 대기 중입니다: 변경 사항 저장 또는 취소로 돌아옵니다.",
+  "Overlays": "오버레이",
+  "Follow the Contact": "교신 상대 따라가기",
+  "Whole World": "전 세계",
+  "My Region": "내 지역",
+  "Drag a box round the region to show; Esc cancels.": "보여 줄 지역을 둘러싸도록 상자를 드래그합니다. Esc로 취소합니다.",
+  "Right-click to choose what the map shows": "오른쪽 클릭으로 지도에 표시할 것을 고릅니다",
+  "Fill the Frame": "프레임 채우기",
+  "The Contact": "교신 상대",
+  "Spots (the Hunt's)": "스팟(헌트)",
+  "Log History (Your QSOs)": "로그 기록(내 QSO)",
+  "Grid Squares": "그리드 스퀘어",
+  "US States": "미국 주",
+  "CQ Zones": "CQ 존",
+  "ITU Zones": "ITU 존",
+  "Day and Night": "낮과 밤",
+  "Choose Region…": "지역 선택…"
  }
 }

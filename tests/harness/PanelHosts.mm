@@ -566,7 +566,7 @@ void panelHosts() {
     // drawing puts one back.
     hostedPanelChecks({"Static Map", @"org.nextpad.adiflint.panels.contactmap", [] { return windowTitled(@"Static Map"); },
                      [](NSWindow *w) { return viewWithIdentifier(w.contentView, @"contactmap.spotinfo").superview; }, NSViewController.class,
-                     {240, 200}, false,
+                     {240, 160}, false,
                      [&](NSView *panel) {
                          bool typed = typeCall(@"JA1XYZ");
                          [panel.window displayIfNeeded];

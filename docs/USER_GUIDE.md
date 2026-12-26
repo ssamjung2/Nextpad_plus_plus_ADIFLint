@@ -1102,6 +1102,24 @@ between them and the distance and bearing under it. Both are always in view.
   record's MY_LAT and MY_LON or MY_GRIDSQUARE, else your station), and the caption starts with the line naming the QSO. With
   several rows chosen, the others are small dots and the map fits them all. Typing in the QSO panel brings back its contact.
 
+Right-click the map for its menu; a frame's ⋯ menu has the same items. Each choice is kept:
+
+- **Size**: **Small**, **Medium** or **Large** makes the map about 180, 280 or 420 points high. In the Operating or
+  Activation view the frame's divider moves to fit, taking the room from the frames under it first. In its own window, the
+  window's height changes. **Fill the Frame** (at first) lets the map fill whatever room it has.
+- **Show**: **The Contact** (with your station and the way between, at first), **Spots (the Hunt's)** and **Log History (Your
+  QSOs)**, each a tick.
+  - Spots are the stations the Spots panel lists (else the Interactive Map's On the Air), as small dots. Those you need are
+    green, and the one chosen in the Spots panel is ringed.
+  - Log History draws your QSOs, each where its record says (LAT and LON, a grid square), else in its country. Confirmed
+    QSOs are solid dots, the others rings.
+  - With The Contact unticked, the caption names the region and what is shown.
+- **Overlays**: **Grid Squares** (fields across much of the world, squares closer in), **Countries**, **US States**,
+  **CQ Zones**, **ITU Zones** and **Day and Night** (where it is night now, shaded and drawn again each minute).
+- **Region**: **Follow the Contact** (at first: the contact and your station in view), **Whole World**, a continent, or
+  **Choose Region…**: drag a box on the map (Esc to stop). The box is kept as **My Region**, there to choose again.
+- **Copy Map** puts a picture of the map and its caption on the clipboard.
+
 ![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/static-map.png)
 
 ### Clocks

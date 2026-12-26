@@ -65,6 +65,9 @@ void setPane(const char *panel, const char *pane, bool shown);
 /// Where a panel's own window was left, in the layout in force (adif_layout.h, frameOf; all 0: nowhere), kept with it as its panes
 /// are: the window's keeper asks (WindowFrames.h).
 NSRect panelFrame(const char *panel);
+/// A panel's frame made `by` points taller (shorter when negative) in the stack of frames it is in: the others give the room (those
+/// under it first) or take it, each at least its least size; kept as a dragged divider is. False when no stack holds it.
+bool growFrame(const char *panel, CGFloat by);
 /// Keeps where a panel's own window was left, in the layout in force: the window's keeper tells (WindowFrames.h).
 void keepPanelFrame(const char *panel, NSRect frame);
 /// The window's title, toolbars and frames, and Layout Options, in the language now chosen.

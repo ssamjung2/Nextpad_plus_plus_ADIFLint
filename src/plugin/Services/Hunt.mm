@@ -33,6 +33,8 @@ struct State {
     std::string band;
     int modeGroup = -1;
     std::map<std::string, std::set<std::string>> shown;  // who -> calls
+    std::map<std::string, std::vector<hunt::Placed>> placed;  // who -> those placed
+    std::string chosen;
     // What the context was built from: the document and its edits, the UTC day, the folder's index, the activation, the callsign.
     intptr_t buffer = 0;
     uint64_t edits = UINT64_MAX;
@@ -174,14 +176,29 @@ std::string homeGrid() {
 
 #pragma mark - The stations shown
 
-void setShown(const char *who, const std::vector<std::string> &calls) {
+void setShown(const char *who, const std::vector<std::string> &calls, std::vector<Placed> placed) {
     std::set<std::string> now;
     for (const std::string &c : calls) now.insert(adif::lookupCall(c));
     std::set<std::string> &mine = st().shown[who];
-    if (now == mine) return;
+    std::vector<Placed> &where = st().placed[who];
+    if (now == mine && placed == where) return;
     mine = std::move(now);
+    where = std::move(placed);
     [NSNotificationCenter.defaultCenter postNotificationName:ADIFHuntShownNotification object:nil];
 }
+
+const std::vector<Placed> &placed() {
+    const std::vector<Placed> &spots = st().placed["spots"];
+    return !spots.empty() || !st().shown["spots"].empty() ? spots : st().placed["map"];
+}
+
+void setChosen(const std::string &call) {
+    if (call == st().chosen) return;
+    st().chosen = call;
+    [NSNotificationCenter.defaultCenter postNotificationName:ADIFHuntShownNotification object:nil];
+}
+
+std::string chosen() { return st().chosen; }
 
 bool shows(const std::string &call) {
     std::string key = adif::lookupCall(call);

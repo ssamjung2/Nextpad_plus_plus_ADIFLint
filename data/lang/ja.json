@@ -3714,6 +3714,22 @@
   "Show the contact in New QSO again (typing a new one does too)": "新規 QSO の交信を再び表示します (新しい交信を入力しても戻ります)",
   "Stop editing the logged QSO without changing it; what you were typing before comes back": "記録済み QSO を変更せずに編集をやめます。それまで入力していた内容が戻ります",
   "The QSO panel edits the active log: make this log the active one first.": "QSO パネルはアクティブなログを編集します: 先にこのログをアクティブにしてください。",
-  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "入力途中の {call} は待機中です: 「変更を保存」か「キャンセル」で戻ります。"
+  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "入力途中の {call} は待機中です: 「変更を保存」か「キャンセル」で戻ります。",
+  "Overlays": "オーバーレイ",
+  "Follow the Contact": "交信相手に合わせる",
+  "Whole World": "全世界",
+  "My Region": "自分の地域",
+  "Drag a box round the region to show; Esc cancels.": "表示する地域を囲むように枠をドラッグします。Esc でキャンセルします。",
+  "Right-click to choose what the map shows": "右クリックで地図に表示するものを選びます",
+  "Fill the Frame": "フレームいっぱい",
+  "The Contact": "交信相手",
+  "Spots (the Hunt's)": "スポット (ハント)",
+  "Log History (Your QSOs)": "ログ履歴 (自分の QSO)",
+  "Grid Squares": "グリッドスクエア",
+  "US States": "米国の州",
+  "CQ Zones": "CQ ゾーン",
+  "ITU Zones": "ITU ゾーン",
+  "Day and Night": "昼と夜",
+  "Choose Region…": "地域を選択…"
  }
 }

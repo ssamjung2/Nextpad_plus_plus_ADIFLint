@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Static Map panel: see StaticMap.h. Its parts: its view and host, kept once made; open, shown and toggle.
+// The Static Map panel: see StaticMap.h. Its parts: its view and host, kept once made; open, shown and toggle; its size and its
+// frame's menu.
 #import "Panels/StaticMap/StaticMap.h"
 
 #import "Panels/StaticMap/StaticMapView.h"
@@ -36,6 +37,14 @@ void toggle() {
     if (!shown()) return open();
     [gStaticMapHost hide];  // in the console, its frame closes
     ADIFPanelShownChanged();
+}
+
+void growContent(CGFloat by) { [gStaticMapHost growContentBy:by]; }
+
+void addCommands(NSMenu *menu, bool inFrame) {
+    if (!gStaticMapView || !inFrame) return;
+    [menu addItem:NSMenuItem.separatorItem];
+    [gStaticMapView addOptionsTo:menu compact:YES];
 }
 
 }  // namespace staticmap

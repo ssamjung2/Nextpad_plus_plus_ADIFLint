@@ -67,6 +67,9 @@ extern NSString *const ADIFPanelClosedNotification;
 - (void)keepResponder;
 /// Its panel's shortcuts (its window's keyEquivalent block), for the console while the content is in a frame; YES when one was used.
 - (BOOL)keyEquivalent:(NSEvent *)event;
+/// Its content made `by` points taller (shorter when negative): its frame's divider moved in the console (console::growFrame), its
+/// own window's bottom edge (the top kept), within its least size and the screen. NO when it can't (no stack holds its frame).
+- (BOOL)growContentBy:(CGFloat)by;
 
 /// The console's (Console.mm), as it adopts the content: out of its own window, which is put away with no content.
 - (void)movedToConsole;

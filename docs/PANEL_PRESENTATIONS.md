@@ -246,7 +246,8 @@ the name QSO Details now that it also describes parks, squares and entities.
 
 ## Static Map
 
-Slots: the context rail (380 × 309); under the form; least 240 × 200; a window of its own.
+Slots: the context rail (380 × 309); under the form; least 240 × 160 (since bv-17: its Small size, 180 high, fits); a window of
+its own.
 
 ### Today
 
@@ -267,7 +268,13 @@ map. Its only control is Spot Info. With no contact it shows your station alone.
 QSOs · 5 states · farthest 2,410 km"). In an activation this shows where the signal is landing. The
 worked layers, when on, show here.
 
-**Options** (control-click, and the ⋯ menu):
+**Built in part** (bv-17, 2026-12-26, as the owner approved for the views' round 2): a right-click and the frame's ⋯
+menu have Size (Small, Medium, Large at about 180, 280 and 420 points high, the frame's divider or the window moved to
+fit; or Fill the Frame), Show (the contact, the hunt's spots, your log's QSOs), Overlays (grid squares, countries, US
+states, CQ and ITU zones, day and night), Region (follow the contact, the world, a continent, a box dragged) and Copy
+Map (USER_GUIDE, The Static Map). The strips, the label, the projections and the clicks below are still to come.
+
+**Options** (control-click, and the ⋯ menu), as first designed:
 
 | Option | Choices | At first |
 |---|---|---|

@@ -5,7 +5,7 @@
 // or a LAT and LON typed), the same on every map that shows it, and kept, marked Logged, until the next call or another log; its
 // marker on the Interactive Map (Panels/Map/ContactInHand.mm): drawn alone as a key is typed, read by the pointer, a click and
 // VoiceOver, in every palette, gone when the QSO is logged; the Map moved to it, at its zoom, once its place has settled out of view;
-// the Map's line for today.
+// the Map's line for today; the Static Map's menu.
 //
 // Modes:    the contact mode alone (ADIFLINT_TEST_CONTACT_ON_MAP, the test host_harness_contact_on_map), its ini seeded (seedIni).
 // Never:    the network: W0TEST (made up) is at home in Denver in the lookup fixtures' stand-in QRZ.com; POTA's test parks are
@@ -182,6 +182,130 @@ void staticMap() {
           "the next call: both take it (%s, %s)", detailsCall().c_str(), staticMapSays(map).c_str());
     for (NSString *f in @[ @"GRIDSQUARE", @"CALL" ]) enter(f, @"");
     [details performClose:nil];
+    [map performClose:nil];
+    [qw performClose:nil];
+}
+
+// The Static Map's menu, in its own window: Size (its window's height), Show, Overlays and Region kept as chosen; Choose Region…
+// keeps a box dragged as My Region, Esc leaving it; Copy Map puts a picture on the clipboard.
+void staticMapMenu() {
+    openNewQso();
+    NSWindow *map = showPanel(@"contactmap", @"Static Map");
+    NSView *v = map.contentView;
+    CHECK(qw && map && [NSStringFromClass(v.class) isEqualToString:@"ADIFStaticMapView"], "the Static Map in its own window");
+    if (!qw || !map) return;
+    enter(@"GRIDSQUARE", @"EM28");
+    enter(@"CALL", @"W0TEST");
+    pump(0.4);
+    auto menu = [&] {
+        NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:NSMakePoint(40, 40) modifierFlags:0 timestamp:0
+                                        windowNumber:map.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+        return [v menuForEvent:click];
+    };
+    std::function<NSMenuItem *(NSMenu *, NSString *)> find = [&](NSMenu *m, NSString *ident) -> NSMenuItem * {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:ident]) return mi;
+            if (mi.submenu)
+                if (NSMenuItem *in = find(mi.submenu, ident)) return in;
+        }
+        return nil;
+    };
+    auto on = [&](NSString *ident) { return find(menu(), ident).state == NSControlStateValueOn; };
+    auto choose = [&](NSString *ident) {
+        NSMenu *held = menu();  // its items name their menu without keeping it
+        NSMenuItem *mi = find(held, ident);
+        if (mi) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+        pump(0.3);
+        return mi != nil;
+    };
+    NSMenu *m = menu();
+    bool all = true;
+    for (NSString *ident in @[ @"staticmap.size.small", @"staticmap.size.medium", @"staticmap.size.large", @"staticmap.size.fill",
+                               @"staticmap.show.contact", @"staticmap.show.spots", @"staticmap.show.history", @"staticmap.overlay.grids",
+                               @"staticmap.overlay.countries", @"staticmap.overlay.states", @"staticmap.overlay.cqzones",
+                               @"staticmap.overlay.ituzones", @"staticmap.overlay.daynight", @"staticmap.region.contact",
+                               @"staticmap.region.world", @"staticmap.region.eu", @"staticmap.region.oc", @"staticmap.region.choose",
+                               @"staticmap.copy" ])
+        all = all && find(m, ident);
+    CHECK(all && on(@"staticmap.size.fill") && on(@"staticmap.show.contact") && !on(@"staticmap.show.spots") &&
+              on(@"staticmap.region.contact") && !find(m, @"staticmap.region.mine"),
+          "a right-click: Size (Fill the Frame), Show (The Contact), Overlays, Region (Follow the Contact) and Copy Map");
+
+    // Show: each a tick, kept; with none, nothing but a hint.
+    choose(@"staticmap.show.spots");
+    choose(@"staticmap.show.history");
+    const std::string both = staticMapSays(map);
+    CHECK(on(@"staticmap.show.spots") && on(@"staticmap.show.history") && both.find("W0TEST · EM28") == 0 &&
+              both.find("spots") != std::string::npos && both.find("Log History") != std::string::npos,
+          "Spots and Log History ticked, kept, said with the contact: %s (%s)", both.c_str(), iniValue("staticMapShow").c_str());
+    for (NSString *what in @[ @"contact", @"spots", @"history" ]) choose([@"staticmap.show." stringByAppendingString:what]);
+    const std::string none = staticMapSays(map), kept = iniValue("staticMapShow");
+    choose(@"staticmap.show.contact");
+    CHECK(none == "Right-click to choose what the map shows" && kept == "none" && iniValue("staticMapShow") == "contact",
+          "nothing ticked: a hint (%s), kept as %s; The Contact again: %s", none.c_str(), kept.c_str(),
+          iniValue("staticMapShow").c_str());
+
+    // Overlays: each kept, each drawn.
+    for (NSString *o in @[ @"grids", @"countries", @"states", @"cqzones", @"ituzones", @"daynight" ])
+        choose([@"staticmap.overlay." stringByAppendingString:o]);
+    [v display];
+    const std::string overlays = iniValue("staticMapOverlays");
+    CHECK(overlays == "grids,countries,states,cqzones,ituzones,daynight" && on(@"staticmap.overlay.daynight"),
+          "every overlay ticked, kept and drawn: %s", overlays.c_str());
+    for (NSString *o in @[ @"grids", @"countries", @"states", @"cqzones", @"ituzones", @"daynight" ])
+        choose([@"staticmap.overlay." stringByAppendingString:o]);
+
+    // Region: a continent, named while the contact isn't shown; Choose Region… a box, Esc leaving it.
+    choose(@"staticmap.region.eu");
+    choose(@"staticmap.show.contact");
+    const std::string europe = staticMapSays(map);
+    choose(@"staticmap.show.contact");
+    CHECK(iniValue("staticMapRegion") == "eu" && on(@"staticmap.region.eu") && europe == "Europe",
+          "Region ▸ Europe: kept, named with the contact hidden: %s", europe.c_str());
+    choose(@"staticmap.region.choose");
+    const std::string asked = staticMapSays(map);
+    [v keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                            windowNumber:map.windowNumber context:nil characters:@"\033" charactersIgnoringModifiers:@"\033"
+                               isARepeat:NO keyCode:53]];
+    const std::string left = staticMapSays(map);
+    choose(@"staticmap.region.choose");
+    auto mouse = [&](NSEventType type, NSPoint at) {
+        NSPoint inWindow = [v convertPoint:at toView:nil];
+        return [NSEvent mouseEventWithType:type location:inWindow modifierFlags:0 timestamp:0 windowNumber:map.windowNumber context:nil
+                               eventNumber:0 clickCount:1 pressure:1];
+    };
+    const NSRect b = v.bounds;
+    [v mouseDown:mouse(NSEventTypeLeftMouseDown, NSMakePoint(NSMidX(b) - 40, NSMidY(b) - 20))];
+    [v mouseDragged:mouse(NSEventTypeLeftMouseDragged, NSMakePoint(NSMidX(b) + 10, NSMidY(b)))];
+    [v mouseUp:mouse(NSEventTypeLeftMouseUp, NSMakePoint(NSMidX(b) + 40, NSMidY(b) + 20))];
+    pump(0.2);
+    double w = 0, s = 0, e = 0, n = 0;
+    const std::string mine = iniValue("staticMapMyRegion");
+    const bool read = std::sscanf(mine.c_str(), "%lf,%lf,%lf,%lf", &w, &s, &e, &n) == 4;
+    CHECK(asked == "Drag a box round the region to show; Esc cancels." && left.find("W0TEST") == 0 && read && w < e && s < n &&
+              e - w < 40 && iniValue("staticMapRegion") == "mine" && on(@"staticmap.region.mine"),
+          "Choose Region…: asked (%s), Esc left it (%s); a box dragged kept as My Region (%s) and chosen", asked.c_str(), left.c_str(),
+          mine.c_str());
+    choose(@"staticmap.region.contact");
+
+    // Size: its window's height; Fill the Frame leaves it.
+    choose(@"staticmap.size.small");
+    const CGFloat small = NSHeight(v.bounds);
+    choose(@"staticmap.size.medium");
+    const CGFloat medium = NSHeight(v.bounds);
+    choose(@"staticmap.size.fill");
+    CHECK(std::abs(small - 180) < 1.5 && std::abs(medium - 280) < 1.5 && std::abs(NSHeight(v.bounds) - 280) < 1.5 &&
+              iniValue("staticMapSize") != "small" && iniValue("staticMapSize") != "medium" && on(@"staticmap.size.fill"),
+          "Size: Small and Medium make its window's map 180 and 280 high (%.0f, %.0f); Fill the Frame leaves it (%.0f)", small, medium,
+          NSHeight(v.bounds));
+
+    [gClipboard clearContents];
+    choose(@"staticmap.copy");
+    NSData *png = [gClipboard dataForType:NSPasteboardTypePNG];
+    NSImage *picture = png ? [[NSImage alloc] initWithData:png] : nil;
+    CHECK(picture && picture.size.width >= NSWidth(v.bounds) - 1, "Copy Map: a picture of the map on the clipboard (%.0f wide)",
+          picture.size.width);
+    for (NSString *f in @[ @"GRIDSQUARE", @"CALL" ]) enter(f, @"");
     [map performClose:nil];
     [qw performClose:nil];
 }

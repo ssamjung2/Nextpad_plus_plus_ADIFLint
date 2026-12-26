@@ -15,6 +15,9 @@
 #import "Windowing/Panels.h"
 #import "Windowing/WindowHost.h"
 
+#include <algorithm>
+#include <cmath>
+
 NSString *const ADIFPanelClosedNotification = @"ADIFPanelClosedNotification";
 
 static NSUInteger gAsked;  // how many responders have been kept: the order they were asked for in
@@ -89,6 +92,19 @@ static NSUInteger gAsked;  // how many responders have been kept: the order they
 - (void)hide {
     if (console::hide(self)) return;  // its frame closed
     [_window performClose:nil];
+}
+
+- (BOOL)growContentBy:(CGFloat)by {
+    if (self.place == ADIFPanelPlaceConsole) return console::growFrame(self.panelId.UTF8String, by);
+    NSWindow *w = self.window;
+    if (self.place != ADIFPanelPlaceWindow || !w.visible || std::abs(by) < 0.5) return NO;
+    NSRect frame = w.frame, room = w.screen.visibleFrame;
+    const CGFloat least = [w frameRectForContentRect:NSMakeRect(0, 0, 1, w.contentMinSize.height)].size.height;
+    const CGFloat height = std::clamp(NSHeight(frame) + by, least, std::max(least, NSMaxY(frame) - NSMinY(room)));
+    frame.origin.y = NSMaxY(frame) - height;  // the top edge kept
+    frame.size.height = height;
+    [w setFrame:frame display:YES];
+    return YES;
 }
 
 - (BOOL)makeFirstResponder:(NSResponder *)responder {

@@ -2,19 +2,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Static Map's content: see StaticMapView.h. Its parts: where your station and the contact are (New QSO's, or the QSOs chosen
-// in the Log Table), the caption, a country's bounds (kept), and ADIFStaticMapView (the map, VoiceOver, Spot Info's card).
+// in the Log Table), the caption, a country's bounds (kept), and ADIFStaticMapView (the map and its layers, VoiceOver, its menu,
+// Choose Region's box, Spot Info's card).
 #import "Panels/StaticMap/StaticMapView.h"
 
-#import "Services/ChosenQso.h"
-
-#import "Services/Country.h"
+#import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
-#import "Services/Opportunities.h"
-#import "Services/CurrentQso.h"
-#import "Foundation/PluginHost.h"
-#import "UI/Theme.h"
-#import "Foundation/Strings.h"
 #import "Foundation/Observe.h"
+#import "Foundation/PluginHost.h"
+#import "Foundation/SettingChanged.h"
+#import "Foundation/Strings.h"
+#import "Panels/StaticMap/StaticMap.h"
+#import "Panels/StaticMap/StaticMapInternal.h"
+#import "Services/ChosenQso.h"
+#import "Services/Country.h"
+#import "Services/CurrentQso.h"
+#import "Services/Hunt.h"
+#import "Services/Opportunities.h"
+#import "UI/Controls.h"
+#import "UI/Theme.h"
 #include "adif_geo.h"
 #include "adif_parks.h"
 #include "adif_world.h"
@@ -141,7 +147,22 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 
 #pragma mark - The view
 
-@implementation ADIFStaticMapView
+namespace {
+// The region's name in the menu and the caption, by its kept value.
+NSString *regionTitle(const std::string &id) {
+    return id == "world" ? T(@"Whole World") : id == "na" ? T(@"North America") : id == "sa" ? T(@"South America")
+           : id == "eu"  ? T(@"Europe")      : id == "af" ? T(@"Africa")        : id == "as" ? T(@"Asia")
+           : id == "oc"  ? T(@"Oceania")     : id == "mine" ? T(@"My Region")   : T(@"Follow the Contact");
+}
+}  // namespace
+
+@implementation ADIFStaticMapView {
+    staticmap::Projection _drawn;  // the map as last drawn: Choose Region's box read through it
+    BOOL _choosing;                // Choose Region…: a box being dragged
+    NSPoint _from, _to;
+    NSButton *_info;
+    NSTimer *_minute;  // Day and Night, drawn again each minute
+}
 - (instancetype)initWithFrame:(NSRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     NSButton *info = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"info.circle" accessibilityDescription:nil] target:self
@@ -158,12 +179,26 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     info.frame = NSMakeRect(NSWidth(frame) - 26, 3, 20, 20);
     info.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;  // top right (flipped)
     [self addSubview:info];
+    _info = info;
     __weak ADIFStaticMapView *me = self;  // a new spot of the station: its card again
     ui::observe(ADIFOpportunitiesChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *note) {  // New QSO's fields, or the lookup's grid: drawn again
         if (currentqso::partOf(note) != currentqso::Part::Details) [me setNeedsDisplay:YES];
     });
     ui::observe(ADIFChosenQsoChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
+    ui::observe(ADIFHuntShownNotification, nil, self, ^(NSNotification *) {  // the hunt's spots, or the one chosen
+        if (staticmap::showing("spots")) [me setNeedsDisplay:YES];
+    });
+    ui::observe(ADIFDocumentChangedNotification, nil, self, ^(NSNotification *) {  // your QSOs
+        if (staticmap::showing("history")) [me setNeedsDisplay:YES];
+    });
+    settings::observe({&settings::staticMapSize.spec, &settings::staticMapShow.spec, &settings::staticMapOverlays.spec,
+                       &settings::staticMapRegion.spec, &settings::staticMapMyRegion.spec},
+                      self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
+    _minute = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *timer) {
+        if (!me) return [timer invalidate];
+        if (me.window && staticmap::overlayOn("daynight")) [me setNeedsDisplay:YES];
+    }];
     return self;
 }
 - (void)spotInfoToggled:(NSButton *)sender {
@@ -177,20 +212,35 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 - (NSString *)accessibilityLabel {
     const Shown s = shownNow();
     const std::string &call = s.call;
-    NSString *said = captionOf(call, s.place, s.home, s.hlat, s.hlon, s.chosen);
-    const std::vector<std::pair<std::string, std::string>> rows = settings::contactMapSpotInfo.get() && !s.chosen
-                                                                      ? opportunities::spotInfoFor(call, 6)
-                                                                      : std::vector<std::pair<std::string, std::string>>();
+    NSString *said = [self captionFor:s];
+    const bool card = settings::contactMapSpotInfo.get() && !s.chosen && staticmap::showing("contact");
+    const std::vector<std::pair<std::string, std::string>> rows =
+        card ? opportunities::spotInfoFor(call, 6) : std::vector<std::pair<std::string, std::string>>();
     if (!rows.empty()) said = [said stringByAppendingFormat:@". %@", TF(@"{call} spotted", @{@"call" : ADIFString(call).uppercaseString})];
     for (const auto &[label, value] : rows) said = [said stringByAppendingFormat:@". %@: %@", ADIFString(label), ADIFString(value)];
     return said;
+}
+// What it says under the map: the contact (when The Contact is ticked), else the region and the layers' counts; while a region is
+// being chosen, how.
+- (NSString *)captionFor:(const Shown &)s {
+    if (_choosing) return T(@"Drag a box round the region to show; Esc cancels.");
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    if (staticmap::showing("contact")) [parts addObject:captionOf(s.call, s.place, s.home, s.hlat, s.hlon, s.chosen)];
+    else if (!settings::staticMapRegion.get().empty()) [parts addObject:regionTitle(settings::staticMapRegion.get())];
+    if (staticmap::showing("spots")) [parts addObject:TP(@"{n} spot", @"{n} spots", (long long)hunt::placed().size())];
+    if (staticmap::showing("history")) [parts addObject:T(@"Log History")];
+    return parts.count ? [parts componentsJoinedByString:@"  ·  "] : T(@"Right-click to choose what the map shows");
 }
 - (void)drawRect:(NSRect)dirtyRect {
     NSRect bounds = self.bounds;
     [[NSColor.controlBackgroundColor colorWithAlphaComponent:0.98] setFill];
     NSRectFill(bounds);
+    // Small, Medium or Large: the map that high at the top, however tall the frame or window is.
+    if (const double held = staticmap::sizeHeight(settings::staticMapSize.get()); held > 0)
+        bounds.size.height = std::min<CGFloat>(NSHeight(bounds), held);
 
     const Shown shown = shownNow();
+    const bool contact = staticmap::showing("contact");
     const std::string &call = shown.call;
     const adif::ContactPlace &place = shown.place;
     const bool located = (bool)place, approximate = place.approximate;
@@ -202,11 +252,13 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     map.origin.y += 22;
     map.size.height -= 22;
     double west = -180, south = -82, east = 180, north = 85;
-    // Placed roughly, the contact's whole country; else a little round it. Then your station too, the
-    // contact's side of the date line taken nearest to it, and room round both.
-    bool countryZoom = located && approximate && countryBounds(call, &west, &south, &east, &north);
-    if (located) {
-        if (!countryZoom) west = lon - 3, east = lon + 3, south = lat - 2, north = lat + 2;
+    if (staticmap::regionBox(&west, &south, &east, &north)) {
+        // A region chosen: as it is, whatever the contact.
+    } else if (located) {
+        // Placed roughly, the contact's whole country; else a little round it. Then your station too, the
+        // contact's side of the date line taken nearest to it, and room round both.
+        if (!(approximate && countryBounds(call, &west, &south, &east, &north)))
+            west = lon - 3, east = lon + 3, south = lat - 2, north = lat + 2;
         if (home) {
             double hl = hlon;
             while (hl - lon > 180) hl -= 360;
@@ -234,15 +286,13 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
         lonSpan = latSpan * aspect / cosLat;
     west = centerLon - lonSpan / 2; east = centerLon + lonSpan / 2;
     south = std::max(-85.0, centerLat - latSpan / 2); north = std::min(85.0, centerLat + latSpan / 2);
+    staticmap::Projection p;
+    p.map = map, p.west = west, p.south = south, p.east = east, p.north = north;
+    _drawn = p;
+    auto mapPoint = [&](double x, double y) { return p.point(x, y); };
 
-    auto mapPoint = [&](double x, double y) {
-        while (x - centerLon > 180) x -= 360;
-        while (x - centerLon < -180) x += 360;
-        return NSMakePoint(NSMinX(map) + (x - west) / std::max(1.0, east - west) * NSWidth(map),
-                            NSMinY(map) + (north - y) / std::max(1.0, north - south) * NSHeight(map));
-    };
     [[theme::fainter() colorWithAlphaComponent:0.25] setStroke];
-    for (int i = 1; i < 6; ++i) {
+    for (int i = 1; i < 6 && !staticmap::overlayOn("grids"); ++i) {  // a plain grid, unless the Maidenhead grid is drawn
         CGFloat x = NSMinX(map) + NSWidth(map) * i / 6.0;
         CGFloat y = NSMinY(map) + NSHeight(map) * i / 6.0;
         NSBezierPath *grid = [NSBezierPath bezierPath];
@@ -260,33 +310,20 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
         if (!(located && lat < -60) &&
             std::all_of(points.begin(), points.end(), [](const std::pair<double, double> &pt) { return pt.second < -60; }))
             continue;
-        NSBezierPath *land = [NSBezierPath bezierPath];
-        bool started = false;
-        double previous = 0;
-        for (const auto &point : points) {
-            // Broken where it crosses the map's seam (half the world from its middle), not drawn across the map.
-            double x = point.first;
-            while (x - centerLon > 180) x -= 360;
-            while (x - centerLon < -180) x += 360;
-            if (started && std::abs(x - previous) > 180) {
-                [land closePath]; started = false;
-            }
-            NSPoint p = mapPoint(point.first, point.second);
-            if (!started) [land moveToPoint:p], started = true;
-            else [land lineToPoint:p];
-            previous = x;
-        }
-        if (started) [land closePath];
+        NSBezierPath *land = p.path(points, true);
         [land fill];
         [[theme::separator() colorWithAlphaComponent:0.35] setStroke];
         [land stroke];
     }
-    if (home) {  // your station, and the way to the contact when both are in sight
-        NSPoint h = mapPoint(hlon, hlat), p = located ? mapPoint(lon, lat) : h;
+    staticmap::drawOverlays(p);
+    if (staticmap::showing("history")) staticmap::drawHistory(p);
+    if (staticmap::showing("spots")) staticmap::drawSpots(p);
+    if (contact && home) {  // your station, and the way to the contact when both are in sight
+        NSPoint h = mapPoint(hlon, hlat), at = located ? mapPoint(lon, lat) : h;
         if (NSPointInRect(h, map) && located) {
             NSBezierPath *line = [NSBezierPath bezierPath];
             [line moveToPoint:h];
-            [line lineToPoint:p];
+            [line lineToPoint:at];
             line.lineWidth = 1.5;
             CGFloat dash[] = {4, 3};
             [line setLineDash:dash count:2 phase:0];
@@ -298,29 +335,36 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
             [[NSBezierPath bezierPathWithRect:NSMakeRect(h.x - 3.5, h.y - 3.5, 7, 7)] fill];
         }
     }
-    for (const adif::ContactPlace &o : shown.others) {  // the other QSOs chosen: smaller, under the first
-        NSPoint p = mapPoint(o.lon, o.lat);
+    for (const adif::ContactPlace &o : contact ? shown.others : std::vector<adif::ContactPlace>()) {  // the other QSOs chosen
+        NSPoint at = mapPoint(o.lon, o.lat);
         [[theme::mapContact() colorWithAlphaComponent:0.7] setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 3.5, p.y - 3.5, 7, 7)] fill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at.x - 3.5, at.y - 3.5, 7, 7)] fill];
     }
-    if (located) {
-        NSPoint p = mapPoint(lon, lat);
+    if (contact && located) {
+        NSPoint at = mapPoint(lon, lat);
         [[NSColor.whiteColor colorWithAlphaComponent:0.95] setStroke];
-        NSBezierPath *halo = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 8, p.y - 8, 16, 16)];
+        NSBezierPath *halo = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at.x - 8, at.y - 8, 16, 16)];
         halo.lineWidth = 3; [halo stroke];
         [[theme::mapContact() colorWithAlphaComponent:0.95] setFill];
-        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 5.5, p.y - 5.5, 11, 11)] fill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(at.x - 5.5, at.y - 5.5, 11, 11)] fill];
         NSBezierPath *marker = [NSBezierPath bezierPath];
         marker.lineWidth = 1.5;
-        [marker appendBezierPathWithOvalInRect:NSMakeRect(p.x - 5.5, p.y - 5.5, 11, 11)];
+        [marker appendBezierPathWithOvalInRect:NSMakeRect(at.x - 5.5, at.y - 5.5, 11, 11)];
         [NSColor.whiteColor setStroke]; [marker stroke];
+    }
+    if (_choosing && !NSEqualPoints(_from, _to)) {  // Choose Region's box
+        NSBezierPath *box = [NSBezierPath bezierPathWithRect:NSIntersectionRect(map, [self boxRect])];
+        [[NSColor.controlAccentColor colorWithAlphaComponent:0.15] setFill];
+        [box fill];
+        [NSColor.controlAccentColor setStroke];
+        [box stroke];
     }
     [NSGraphicsContext restoreGraphicsState];
     std::vector<NSPoint> marked;  // the card keeps clear of them
     if (located) marked.push_back(mapPoint(lon, lat));
     if (home) marked.push_back(mapPoint(hlon, hlat));
-    if (!shown.chosen) [self drawSpotCardIn:map clearOf:marked];
-    NSString *caption = captionOf(call, place, home, hlat, hlon, shown.chosen);
+    if (!shown.chosen && contact) [self drawSpotCardIn:map clearOf:marked];
+    NSString *caption = [self captionFor:shown];
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;  // one line, ended with "..." in a narrow frame (its tooltip has it all)
     [caption drawInRect:NSMakeRect(theme::kMargin, 4, NSWidth(bounds) - 2 * theme::kMargin - 24, 18)
@@ -328,6 +372,153 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
                           NSForegroundColorAttributeName : theme::faint(),
                           NSParagraphStyleAttributeName : cut}];
     self.toolTip = caption;
+}
+
+#pragma mark - Its menu
+
+// The menu's items: Size and Show as ticked groups under their headings (right-click), or as submenus (`compact`, the frame's ⋯);
+// then Overlays and Region as submenus, and Copy Map. Each item's target is this view; its tick set as the menu is made.
+- (void)addOptionsTo:(NSMenu *)menu compact:(BOOL)compact {
+    auto item = [&](NSMenu *in, NSString *title, SEL action, NSString *ident, BOOL on, NSString *value) {
+        NSMenuItem *mi = [in addItemWithTitle:T(title) action:action keyEquivalent:@""];
+        mi.target = self;
+        mi.identifier = ident;
+        mi.representedObject = value;
+        mi.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+        return mi;
+    };
+    auto group = [&](NSString *heading) -> NSMenu * {
+        if (!compact) {
+            [menu addItem:ui::menuHeading(T(heading))];
+            return menu;
+        }
+        NSMenuItem *holder = [menu addItemWithTitle:T(heading) action:nil keyEquivalent:@""];
+        holder.submenu = [[NSMenu alloc] initWithTitle:T(heading)];
+        return holder.submenu;
+    };
+    const std::string size = settings::staticMapSize.get();
+    NSMenu *sizes = group(N(@"Size"));
+    for (NSString *s in @[ @"small", @"medium", @"large", @"fill" ])
+        item(sizes,
+             [s isEqualToString:@"small"]    ? N(@"Small")
+             : [s isEqualToString:@"medium"] ? N(@"Medium##size")
+             : [s isEqualToString:@"large"]  ? N(@"Large")
+                                             : N(@"Fill the Frame"),
+             @selector(sizeChosen:), [@"staticmap.size." stringByAppendingString:s], size == s.UTF8String, s);
+    NSMenu *show = group(N(@"Show"));
+    item(show, N(@"The Contact"), @selector(showToggled:), @"staticmap.show.contact", staticmap::showing("contact"), @"contact");
+    item(show, N(@"Spots (the Hunt's)"), @selector(showToggled:), @"staticmap.show.spots", staticmap::showing("spots"), @"spots");
+    item(show, N(@"Log History (Your QSOs)"), @selector(showToggled:), @"staticmap.show.history", staticmap::showing("history"),
+         @"history");
+    if (!compact) [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *overlays = [menu addItemWithTitle:T(@"Overlays") action:nil keyEquivalent:@""];
+    overlays.submenu = [[NSMenu alloc] initWithTitle:T(@"Overlays")];
+    const std::pair<const char *, NSString *> kOverlays[] = {{"grids", N(@"Grid Squares")}, {"countries", N(@"Countries")},
+                                                             {"states", N(@"US States")},    {"cqzones", N(@"CQ Zones")},
+                                                             {"ituzones", N(@"ITU Zones")},  {"daynight", N(@"Day and Night")}};
+    for (const auto &[key, title] : kOverlays)
+        item(overlays.submenu, title, @selector(overlayToggled:), [@"staticmap.overlay." stringByAppendingString:@(key)],
+             staticmap::overlayOn(key), @(key));
+    NSMenuItem *regions = [menu addItemWithTitle:T(@"Region") action:nil keyEquivalent:@""];
+    regions.submenu = [[NSMenu alloc] initWithTitle:T(@"Region")];
+    const std::string region = settings::staticMapRegion.get();
+    auto regionItem = [&](const char *key) {
+        item(regions.submenu, regionTitle(key), @selector(regionChosen:),
+             [@"staticmap.region." stringByAppendingString:@(*key ? key : "contact")], region == key, @(key));
+    };
+    regionItem("");
+    regionItem("world");
+    [regions.submenu addItem:NSMenuItem.separatorItem];
+    for (const char *key : {"na", "sa", "eu", "af", "as", "oc"}) regionItem(key);
+    [regions.submenu addItem:NSMenuItem.separatorItem];
+    if (!settings::staticMapMyRegion.get().empty()) regionItem("mine");
+    item(regions.submenu, N(@"Choose Region…"), @selector(chooseRegion:), @"staticmap.region.choose", NO, nil);
+    [menu addItem:NSMenuItem.separatorItem];
+    item(menu, N(@"Copy Map"), @selector(copyMap:), @"staticmap.copy", NO, nil);
+}
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:T(@"Static Map")];
+    [self addOptionsTo:menu compact:NO];
+    return menu;
+}
+- (void)sizeChosen:(NSMenuItem *)sender {
+    const std::string size = [sender.representedObject UTF8String];
+    settings::staticMapSize.set(size);
+    if (const double held = staticmap::sizeHeight(size); held > 0) staticmap::growContent(held - NSHeight(self.bounds));
+    self.needsDisplay = YES;
+}
+- (void)showToggled:(NSMenuItem *)sender {
+    staticmap::toggleShow([sender.representedObject UTF8String]);
+    self.needsDisplay = YES;
+}
+- (void)overlayToggled:(NSMenuItem *)sender {
+    staticmap::toggleOverlay([sender.representedObject UTF8String]);
+    self.needsDisplay = YES;
+}
+- (void)regionChosen:(NSMenuItem *)sender {
+    settings::staticMapRegion.set([sender.representedObject UTF8String]);
+    self.needsDisplay = YES;
+}
+- (void)copyMap:(id)sender {
+    _info.hidden = YES;  // the map and its caption, not the button
+    NSBitmapImageRep *picture = [self bitmapImageRepForCachingDisplayInRect:self.bounds];
+    [self cacheDisplayInRect:self.bounds toBitmapImageRep:picture];
+    _info.hidden = NO;
+    NSPasteboard *board = clipboard::pasteboard();
+    [board clearContents];
+    [board setData:[picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] forType:NSPasteboardTypePNG];
+    [board setData:picture.TIFFRepresentation forType:NSPasteboardTypeTIFF];
+}
+
+#pragma mark - Choose Region
+
+// Choose Region…: the next drag on the map draws a box, kept as My Region and shown; Esc, or a click without a drag, leaves it.
+- (void)chooseRegion:(id)sender {
+    _choosing = YES;
+    _from = _to = NSZeroPoint;
+    [self.window makeFirstResponder:self];
+    [self.window invalidateCursorRectsForView:self];
+    self.needsDisplay = YES;
+}
+- (BOOL)acceptsFirstResponder { return _choosing; }
+- (void)resetCursorRects {
+    if (_choosing) [self addCursorRect:self.bounds cursor:NSCursor.crosshairCursor];
+}
+- (NSRect)boxRect {
+    return NSMakeRect(std::min(_from.x, _to.x), std::min(_from.y, _to.y), std::abs(_to.x - _from.x), std::abs(_to.y - _from.y));
+}
+- (void)endChoosing {
+    _choosing = NO;
+    [self.window invalidateCursorRectsForView:self];
+    self.needsDisplay = YES;
+}
+- (void)mouseDown:(NSEvent *)event {
+    if (!_choosing) return [super mouseDown:event];
+    _from = _to = [self convertPoint:event.locationInWindow fromView:nil];
+}
+- (void)mouseDragged:(NSEvent *)event {
+    if (!_choosing) return [super mouseDragged:event];
+    _to = [self convertPoint:event.locationInWindow fromView:nil];
+    self.needsDisplay = YES;
+}
+- (void)mouseUp:(NSEvent *)event {
+    if (!_choosing) return [super mouseUp:event];
+    _to = [self convertPoint:event.locationInWindow fromView:nil];
+    [self keepBox:NSIntersectionRect(_drawn.map, [self boxRect])];
+}
+// The box, in the view's points, kept as My Region and shown: too small a box (a click) chooses nothing.
+- (void)keepBox:(NSRect)box {
+    [self endChoosing];
+    if (NSWidth(box) < 8 || NSHeight(box) < 8) return;
+    double w, n, e, s;
+    _drawn.place(box.origin, &w, &n);
+    _drawn.place(NSMakePoint(NSMaxX(box), NSMaxY(box)), &e, &s);
+    settings::staticMapMyRegion.set([NSString stringWithFormat:@"%.2f,%.2f,%.2f,%.2f", w, s, e, n].UTF8String);
+    settings::staticMapRegion.set("mine");
+}
+- (void)keyDown:(NSEvent *)event {
+    if (_choosing && event.keyCode == 53) return [self endChoosing];  // Esc
+    [super keyDown:event];
 }
 
 #pragma mark - Spot Info

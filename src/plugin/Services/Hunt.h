@@ -8,7 +8,7 @@
 // Air read and set it; neither imports the other.
 //
 // Settings:      huntTicks, huntNeeded; mapOperatingStyle and mapSpotsProgram read once (stored keys: never renamed).
-// Notifications: ADIFHuntChangedNotification, ADIFHuntShownNotification.
+// Notifications: ADIFHuntChangedNotification, ADIFHuntShownNotification (the stations shown, where, and the one chosen).
 // Threading:     the main thread.
 #pragma once
 
@@ -54,9 +54,23 @@ const adif::WorkedIndex &worked();
 /// MY_GRIDSQUARE (as the Map's home); "" when neither says.
 std::string homeGrid();
 
-/// The stations a part of the window shows from the hunt now (`who`: "spots", "map"), kept as lookupCall gives their calls.
-void setShown(const char *who, const std::vector<std::string> &calls);
+/// A station the hunt shows, where its spot places it: for the Static Map.
+struct Placed {
+    std::string call;
+    double lat = 0, lon = 0;
+    bool needed = false;  ///< something you need (the Spots panel's green), or an opportunity on the Map
+    bool operator==(const Placed &o) const { return call == o.call && lat == o.lat && lon == o.lon && needed == o.needed; }
+};
+
+/// The stations a part of the window shows from the hunt now (`who`: "spots", "map"), kept as lookupCall gives their calls, and
+/// those of them placed; ADIFHuntShownNotification when either changed.
+void setShown(const char *who, const std::vector<std::string> &calls, std::vector<Placed> placed = {});
 /// Whether any part shows this station from the hunt now (its portable parts left off).
 bool shows(const std::string &call);
+/// The stations the Spots panel lists, placed; else the Map's On the Air: the hunt's spots, for the Static Map.
+const std::vector<Placed> &placed();
+/// The station chosen in the Spots panel ("" when none, or several), told with ADIFHuntShownNotification.
+void setChosen(const std::string &call);
+std::string chosen();
 
 }  // namespace hunt
