@@ -267,6 +267,7 @@ void fillLook() {
     mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
     mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
     mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
+    followDisplayItems();  // the toolbar's Legend and Heat Map, where they are
     mw.paletteBar.selectedSegment = settings::mapPalette.get();  // the sidebar's and Map Display's the same
     mw.paletteBar.enabled = !ADIFNightMode();
     int terrain = settings::mapTerrain.get();  // Layers → Base map

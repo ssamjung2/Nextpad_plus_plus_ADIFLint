@@ -1714,7 +1714,9 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   browser). In a narrow window space weather and the bell go into the toolbar's **»** menu last.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
-    back. It is kept, one arrangement for the World Map view, the Map's own window and its frame in the Operating view;
+    back. Besides the default items it offers **Projection**, **Labels**, **Layers** and **Region** (each a menu, as in the map's
+    right-click), **Legend** and **Heat Map** (each lit while it shows; a click turns it off or on) and **Filter Bar** (as an
+    Operating frame's **Filters**); none of them is there at first. It is kept, one arrangement for the World Map view, the Map's own window and its frame in the Operating view;
     **Reset to Defaults** in Map Display puts it back as it came. In the Map's own window **Hide Toolbar** (⌥⌘T), in
     the ADIF Lint menu's **Interactive Map**, hides it, and everything it does is still in that menu.
   - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce

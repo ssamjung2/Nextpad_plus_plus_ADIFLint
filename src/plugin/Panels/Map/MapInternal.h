@@ -561,6 +561,13 @@ void fillLayersMenu(NSMenu *menu);
 void fillLabelsMenu(NSMenu *menu);
 void fillSunMenu(NSMenu *menu);
 void fillProjectionMenu(NSMenu *menu);
+/// The toolbar's display items, offered in Customize Toolbar and in no toolbar at first: the control of `ident` (map.display.*:
+/// Projection, Labels, Layers and Region pull-downs; Legend and Heat Map toggles), made once; nil for another identifier.
+NSView *displayControl(NSString *ident);
+/// A display item's form in the toolbar's overflow menu and the frame row's More: its submenu, or its toggle ticked while on.
+NSMenuItem *displayForm(NSString *ident);
+/// The Legend and Heat Map toggles lit as the map is (fillLook's).
+void followDisplayItems();
 /// The map's right-click at `hit`: on a marker none; elsewhere the layers, Labels, Sun and Propagation, Projection and Region, Show or
 /// Hide Filter Bar, and Map Display….
 NSMenu *displayMenu(const ADIFMapHit &hit);

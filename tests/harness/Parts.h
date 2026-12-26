@@ -472,7 +472,7 @@ void activation();
 /// A logged QSO chosen in the Log Table: shown in QSO Details and the Static Map, edited in the QSO panel (Save Changes, Cancel).
 void chosenQso();
 /// The Map's filter bar in the Operating view and its Filters button, Show Filter Bar; the map's right-click away from a marker and
-/// the Interactive Map menu's display submenus.
+/// the Interactive Map menu's display submenus; the toolbar's display items (Customize Toolbar's).
 void mapDisplay();
 }  // namespace windowviews
 

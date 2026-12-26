@@ -408,6 +408,56 @@ void mapDisplay() {
           notInMenuBar.empty() ? " none" : notInMenuBar.c_str(), (countriesBox.state == NSControlStateValueOn) == wasOn,
           iniValue("mapProjection").c_str());
     choose(command(@"map.command.focus"));
+
+    // The display items: offered in Customize Toolbar, none in the default set; added, each works in the World Map view's toolbar and
+    // the Operating view's row (Filter Bar there the row's own Filters, not twice); taken out again.
+    choose(kMap);
+    NSToolbar *t = window().toolbar;
+    NSArray<NSString *> *const display = @[ @"map.display.projection", @"map.display.labels", @"map.display.layers", @"map.display.legend",
+                                            @"map.filterbar", @"map.display.region", @"map.display.heatmap" ];
+    NSArray<NSString *> *allowed = [t.delegate toolbarAllowedItemIdentifiers:t], *defaults = [t.delegate toolbarDefaultItemIdentifiers:t];
+    std::string offer;
+    for (NSString *ident in display)
+        if (![allowed containsObject:ident] || [defaults containsObject:ident]) offer += " " + str(ident);
+    NSArray<NSString *> *const before = identifiers(t);
+    for (NSString *ident in @[ @"map.display.layers", @"map.display.legend", @"map.filterbar" ])
+        [t insertItemWithItemIdentifier:ident atIndex:(NSInteger)identifiers(t).count - 1];  // before More
+    pump(0.4);
+    NSPopUpButton *layers = (NSPopUpButton *)mapControl(@"map.display.layers");
+    [layers.menu.delegate menuNeedsUpdate:layers.menu];
+    const bool layersMenu = layers.window == window() && item(layers.menu, @"map.menu.layer.countries") != nil;
+    NSButton *legend = (NSButton *)mapControl(@"map.display.legend");
+    const std::string legendWas = iniValue("mapLegend");
+    const bool legendLit = legend.state == NSControlStateValueOn;
+    [legend performClick:nil];
+    pump(0.3);
+    const bool legendOff = iniValue("mapLegend") == "0" && legend.state == NSControlStateValueOff;
+    [legend performClick:nil];
+    pump(0.3);
+    const bool legendBack = iniValue("mapLegend") == (legendWas.empty() ? "1" : legendWas) && legend.state == NSControlStateValueOn;
+    NSButton *barButton = (NSButton *)mapControl(@"map.frame.filters");
+    const bool inToolbar = barButton.window == window() && ![barButton isDescendantOf:frameOf(@"map")] && ![barButton isDescendantOf:frame];
+    [barButton performClick:nil];
+    pump(0.4);
+    const bool barHidden = !inSight(mapControl(@"map.toolbar")) && iniValue("mapFilterBar") == "0";
+    [barButton performClick:nil];
+    pump(0.4);
+    const bool barBack = inSight(mapControl(@"map.toolbar")) && iniValue("mapFilterBar") != "0";
+    choose(kConsole);
+    NSStackView *mapRow = (NSStackView *)viewWithIdentifier(frameOf(@"map"), @"map.frame.bar");
+    int filtersInRow = 0;
+    for (NSView *v in mapRow.views) filtersInRow += [v.identifier isEqualToString:@"map.frame.filters"];
+    const bool inRow = [mapRow.views containsObject:mapControl(@"map.display.layers")] && filtersInRow == 1;
+    choose(kMap);
+    for (NSString *ident in @[ @"map.filterbar", @"map.display.legend", @"map.display.layers" ])
+        if (NSUInteger at = [identifiers(t) indexOfObject:ident]; at != NSNotFound) [t removeItemAtIndex:(NSInteger)at];
+    pump(0.4);
+    CHECK(offer.empty() && layersMenu && legendLit && legendOff && legendBack && inToolbar && barHidden && barBack && inRow &&
+              [identifiers(t) isEqualToArray:before],
+          "the display items: offered, not in the default set (wrong:%s); Layers' menu (%d); Legend lit, off and back (%d, %d, %d); "
+          "Filter Bar in the toolbar hides and shows the bar (%d, %d, %d); in the Operating view's row, Filters once (%d); taken out (%d)",
+          offer.empty() ? " none" : offer.c_str(), layersMenu, legendLit, legendOff, legendBack, inToolbar, barHidden, barBack, inRow,
+          [identifiers(t) isEqualToArray:before]);
     [window() performClose:nil];
     pump(0.3);
 }

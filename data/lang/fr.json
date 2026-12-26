@@ -3848,6 +3848,14 @@
   "Hide Filter Bar": "Masquer la barre de filtres",
   "Hide the filter bar (its filters stay as they are)": "Masquer la barre de filtres (ses filtres restent tels quels)",
   "Show the filter bar. Filters on: {which}": "Afficher la barre de filtres. Filtres actifs : {which}",
-  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "Afficher la barre de filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots"
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "Afficher la barre de filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots",
+  "Filter Bar": "Barre de filtres",
+  "Heat Map": "Carte de chaleur",
+  "Projection: Equirectangular, Mercator, Equal Earth or the globe": "Projection : équirectangulaire, Mercator, Equal Earth ou le globe",
+  "Labels: the names or numbers each layer writes on the map": "Étiquettes : les noms ou numéros que chaque couche écrit sur la carte",
+  "Layers: each one on or off, as the sidebar's Layers card": "Calques : chacun activé ou désactivé, comme dans la carte Calques de la barre latérale",
+  "Region: the whole world, or a continent": "Région : le monde entier ou un continent",
+  "The legend on the map (lit while it shows)": "La légende sur la carte (allumé tant qu'elle s'affiche)",
+  "The spots' heat map (lit while it shows)": "La carte de chaleur des spots (allumé tant qu'elle s'affiche)"
  }
 }

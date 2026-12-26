@@ -3,10 +3,12 @@
 
 // The Map's display menus: the layers ticked as the sidebar's Layers card ticks them, their labels, the sun and propagation, the
 // projection; the map's right-click away from a marker holds them, with Region, the filter bar and Map Display…; the Interactive Map
-// menu has each as a submenu (MapCommands.mm). An item acts through the sidebar's own box or pop-up, so the two never disagree.
+// menu has each as a submenu (MapCommands.mm), and Customize Toolbar offers them as items (Projection, Labels, Layers, Region, Legend,
+// Heat Map: displayControl). An item acts through the sidebar's own box or pop-up, so the two never disagree.
 //
 // Identifiers:  map.menu.layer.<layer>, map.menu.labels.<layer>, map.menu.sun.<daynight|greyline|aurora|beacons>,
-//               map.menu.projection.<0-3>, map.menu.region.<world|continent>, map.menu.filterbar, map.menu.display.
+//               map.menu.projection.<0-3>, map.menu.region.<world|continent>, map.menu.filterbar, map.menu.display; the toolbar's
+//               items map.display.<projection|labels|layers|region|legend|heatmap>, their forms <id>.form.
 // See:          HIG Context menus ("Always make context menu items available in the main interface, too"; read 2026-11-13).
 
 #import "Panels/Map/MapInternal.h"
@@ -14,6 +16,8 @@
 #import "Foundation/PluginHost.h"
 #import "Panels/Map/MapView.h"
 #import "UI/Controls.h"
+
+#import <objc/runtime.h>
 
 namespace map {
 namespace {
@@ -139,6 +143,144 @@ NSMenu *displayMenu(const ADIFMapHit &hit) {
     display.identifier = @"map.menu.display";
     ADIFBlockMenuItem(display, ^{ adifhost::openSettings(-7); });
     return menu;
+}
+
+#pragma mark - The toolbar's display items
+
+namespace {
+
+// A display item: its control's identifier, its title (English, for T()), its symbol, its tooltip, and the submenu it pulls down
+// (nullptr: a toggle, lit while on).
+struct DisplayItem {
+    NSString *ident, *title, *symbol, *tip;
+    void (*fill)(NSMenu *);
+};
+
+const DisplayItem kDisplayItems[] = {
+    {@"map.display.projection", N(@"Projection"), @"globe", N(@"Projection: Equirectangular, Mercator, Equal Earth or the globe"),
+     fillProjectionMenu},
+    {@"map.display.labels", N(@"Labels"), @"textformat", N(@"Labels: the names or numbers each layer writes on the map"), fillLabelsMenu},
+    {@"map.display.layers", N(@"Layers"), @"square.3.layers.3d", N(@"Layers: each one on or off, as the sidebar's Layers card"),
+     fillLayersMenu},
+    {@"map.display.region", N(@"Region"), @"map", N(@"Region: the whole world, or a continent"), fillRegionMenu},
+    {@"map.display.legend", N(@"Legend"), @"list.bullet.rectangle", N(@"The legend on the map (lit while it shows)"), nullptr},
+    {@"map.display.heatmap", N(@"Heat Map"), @"flame", N(@"The spots' heat map (lit while it shows)"), nullptr},
+};
+
+const DisplayItem *displayItem(NSString *ident) {
+    for (const DisplayItem &d : kDisplayItems)
+        if ([d.ident isEqualToString:ident]) return &d;
+    return nullptr;
+}
+
+NSMutableDictionary<NSString *, NSView *> *displayControls = nil;  // made once, as asked for
+int legendWas = 1;                                                 // where the legend was before Legend hid it (mapLegend's 1 to 4)
+
+// The toggles' acts: the legend hidden or back where it was; the heat map as the sidebar's box.
+void toggleDisplay(NSString *ident) {
+    if ([ident isEqualToString:@"map.display.legend"]) {
+        const int at = settings::mapLegend.get();
+        if (at > 0) legendWas = at;
+        settings::mapLegend.set(at > 0 ? 0 : legendWas);
+        applyLook();
+    } else if ([ident isEqualToString:@"map.display.heatmap"] && mw.heatBox) {
+        mw.heatBox.state = mw.heatBox.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+        [NSApp sendAction:mw.heatBox.action to:mw.heatBox.target from:mw.heatBox];
+    }
+    followDisplayItems();
+}
+
+// The items of `fill`, made now, in place of a menu's after its first (a pull-down's button).
+void refill(NSMenu *menu, void (*fill)(NSMenu *), bool button) {
+    while (menu.numberOfItems > (button ? 1 : 0)) [menu removeItemAtIndex:menu.numberOfItems - 1];
+    NSMenu *made = [[NSMenu alloc] initWithTitle:@""];
+    fill(made);
+    for (NSMenuItem *mi in made.itemArray.copy) {
+        [made removeItem:mi];
+        [menu addItem:mi];
+    }
+}
+
+}  // namespace
+}  // namespace map
+
+/// A display item's pull-down (or form's submenu), filled as it opens with the Map as it is then.
+@interface ADIFDisplayMenuFill : NSObject <NSMenuDelegate>
+@property(nonatomic) void (*fill)(NSMenu *);
+@property(nonatomic) BOOL button;  // its first item is a pull-down's button, kept
+@end
+
+@implementation ADIFDisplayMenuFill
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    map::refill(menu, self.fill, self.button);
+}
+@end
+
+namespace map {
+
+NSView *displayControl(NSString *ident) {
+    const DisplayItem *d = displayItem(ident);
+    if (!d) return nil;
+    if (!displayControls) displayControls = [NSMutableDictionary dictionary];
+    if (NSView *made = displayControls[ident]) return made;
+    NSImage *image = [NSImage imageWithSystemSymbolName:d->symbol accessibilityDescription:T(d->title)];
+    NSControl *control = nil;
+    if (d->fill) {  // a pull-down: the symbol and the name, the menu filled as it opens
+        NSPopUpButton *pull = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:YES];
+        pull.bezelStyle = NSBezelStyleToolbar;
+        pull.menu.autoenablesItems = NO;
+        [pull addItemWithTitle:T(d->title)];
+        pull.itemArray.firstObject.image = image;
+        ADIFDisplayMenuFill *filler = [[ADIFDisplayMenuFill alloc] init];
+        filler.fill = d->fill;
+        filler.button = YES;
+        pull.menu.delegate = filler;
+        objc_setAssociatedObject(pull, @selector(menuNeedsUpdate:), filler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // the menu holds it weakly
+        control = pull;
+    } else {  // a toggle, lit while on
+        NSButton *button = [NSButton buttonWithImage:image target:nil action:nil];
+        button.bezelStyle = NSBezelStyleToolbar;
+        [button setButtonType:NSButtonTypePushOnPushOff];
+        NSString *key = d->ident;
+        ADIFOnAction(button, ^{ toggleDisplay(key); });
+        control = button;
+    }
+    control.identifier = d->ident;
+    control.toolTip = T(d->tip);
+    control.accessibilityLabel = T(d->title);
+    displayControls[ident] = control;
+    followDisplayItems();
+    return control;
+}
+
+NSMenuItem *displayForm(NSString *ident) {
+    const DisplayItem *d = displayItem(ident);
+    if (!d) return nil;
+    NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:T(d->title) action:nil keyEquivalent:@""];
+    form.identifier = [ident stringByAppendingString:@".form"];
+    if (d->fill) {
+        form.submenu = [[NSMenu alloc] initWithTitle:form.title];
+        form.submenu.autoenablesItems = NO;
+        ADIFDisplayMenuFill *filler = [[ADIFDisplayMenuFill alloc] init];
+        filler.fill = d->fill;
+        form.submenu.delegate = filler;
+        objc_setAssociatedObject(form.submenu, @selector(menuNeedsUpdate:), filler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        refill(form.submenu, d->fill, false);
+    } else {
+        NSButton *button = (NSButton *)displayControl(ident);
+        form.state = button.state;
+        NSString *key = d->ident;
+        ADIFBlockMenuItem(form, ^{ toggleDisplay(key); });
+    }
+    return form;
+}
+
+void followDisplayItems() {
+    auto lit = [](NSString *ident, bool on) {
+        if (NSButton *b = (NSButton *)displayControls[ident]) b.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    };
+    lit(@"map.display.legend", settings::mapLegend.get() > 0);
+    lit(@"map.display.heatmap", mw.heatBox.state == NSControlStateValueOn);
 }
 
 }  // namespace map

@@ -361,12 +361,13 @@ void toolbarPanels() {
           ownSheet.empty() ? "so" : ownSheet.c_str());
 
     // Customisable: the person arranges it; AppKit keeps the arrangement in the host's defaults, not ADIFLint.ini. The palette
-    // offers every item and AppKit's space and flexible space; while it is open the controls stay in the toolbar (the palette has
-    // likenesses of them).
+    // offers every item, the display items (bv-18: in no toolbar at first) and AppKit's space and flexible space; while it is open the
+    // controls stay in the toolbar (the palette has likenesses of them).
     NSToolbar *t = mapw.toolbar;
     NSArray *allowed = [t.delegate toolbarAllowedItemIdentifiers:t];
     bool offered = [[NSSet setWithArray:allowed] isEqualToSet:[[NSSet setWithArray:want] setByAddingObjectsFromArray:@[
-                       NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier
+                       @"map.display.projection", @"map.display.labels", @"map.display.layers", @"map.display.legend", @"map.filterbar",
+                       @"map.display.region", @"map.display.heatmap", NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier
                    ]]];
     [t runCustomizationPalette:nil];
     pump(0.6);
@@ -379,7 +380,7 @@ void toolbarPanels() {
     CHECK(t.allowsUserCustomization && t.autosavesConfiguration && offered && running && stayed && !t.customizationPaletteIsRunning &&
               !mapw.attachedSheet,
           "the Map's toolbar is the person's to arrange, kept by AppKit (customisable %d, autosaved %d); Customize Toolbar offers every "
-          "item and the spaces (%d), the controls staying in the toolbar while it is open (%d, %d), Done closes it",
+          "item, the display items and the spaces (%d), the controls staying in the toolbar while it is open (%d, %d), Done closes it",
           t.allowsUserCustomization, t.autosavesConfiguration, offered, running, stayed);
 
     // The bell taken out (as the palette's drag does, through the toolbar's API): it stays out with the Map closed and opened again,

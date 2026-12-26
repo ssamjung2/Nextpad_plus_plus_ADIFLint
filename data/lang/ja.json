@@ -3739,6 +3739,14 @@
   "Hide Filter Bar": "フィルタバーを隠す",
   "Hide the filter bar (its filters stay as they are)": "フィルタバーを隠す (フィルタはそのまま)",
   "Show the filter bar. Filters on: {which}": "フィルタバーを表示。有効なフィルタ: {which}",
-  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "フィルタバーを表示: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも"
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "フィルタバーを表示: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも",
+  "Filter Bar": "フィルタバー",
+  "Heat Map": "ヒートマップ",
+  "Projection: Equirectangular, Mercator, Equal Earth or the globe": "図法: 正距円筒、メルカトル、Equal Earth、地球儀",
+  "Labels: the names or numbers each layer writes on the map": "ラベル: 各レイヤーが地図に書く名前や番号",
+  "Layers: each one on or off, as the sidebar's Layers card": "レイヤー: サイドバーのレイヤーカードと同じく、それぞれのオン・オフ",
+  "Region: the whole world, or a continent": "地域: 世界全体または大陸",
+  "The legend on the map (lit while it shows)": "地図上の凡例 (表示中は点灯)",
+  "The spots' heat map (lit while it shows)": "スポットのヒートマップ (表示中は点灯)"
  }
 }

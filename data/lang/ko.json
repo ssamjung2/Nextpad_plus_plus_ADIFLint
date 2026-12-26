@@ -3739,6 +3739,14 @@
   "Hide Filter Bar": "필터 막대 숨기기",
   "Hide the filter bar (its filters stay as they are)": "필터 막대 숨기기 (필터는 그대로 유지)",
   "Show the filter bar. Filters on: {which}": "필터 막대 보기. 켜진 필터: {which}",
-  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "필터 막대 보기: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도"
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "필터 막대 보기: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도",
+  "Filter Bar": "필터 막대",
+  "Heat Map": "히트맵",
+  "Projection: Equirectangular, Mercator, Equal Earth or the globe": "도법: 등장방형, 메르카토르, Equal Earth 또는 지구본",
+  "Labels: the names or numbers each layer writes on the map": "라벨: 각 레이어가 지도에 쓰는 이름이나 번호",
+  "Layers: each one on or off, as the sidebar's Layers card": "레이어: 사이드바의 레이어 카드처럼 각각 켜기 또는 끄기",
+  "Region: the whole world, or a continent": "지역: 세계 전체 또는 대륙",
+  "The legend on the map (lit while it shows)": "지도의 범례 (표시되는 동안 켜짐)",
+  "The spots' heat map (lit while it shows)": "스폿 히트맵 (표시되는 동안 켜짐)"
  }
 }
