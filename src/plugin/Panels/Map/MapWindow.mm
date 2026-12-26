@@ -68,6 +68,7 @@ void makeMapView() {
         showHover(d.empty() ? idleStatus() : d);
     };
     mw.view.onSelect = ^(const ADIFMapHit &h) { selected(h); };
+    mw.view.menuAt = ^NSMenu *(const ADIFMapHit &h) { return displayMenu(h); };
     mw.view.onStep = ^(int by) { stepList(by); };
     mw.view.onReturn = ^{  // a spot: New QSO; one QSO: its record
         ADIFMapHit h = mw.view.selectedHit;

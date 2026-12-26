@@ -3604,7 +3604,6 @@
   "Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)": "すべてのQSOを再表示: 全バンド、モード、日付、場所 (オンエアではすべてのスポット)",
   "Spots are off: On the Air shows them": "スポットはオフです: オンエアで表示されます",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "スポット: オンエアでは今スポットされている局と、そのうち必要な局を表示します。",
-  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "フィルタ: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも。タグと「消去」",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "ログのQSOにズーム (オンエアでは表示中のスポットに)",
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air the hunt.": "このワークフローの自分のクイックビュー: 今のレイヤー、色、フィルター、そしてオンエアではハント。",
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at} ({khz} kHz {mode}) を新規 QSO にコピーしました。",
@@ -3730,6 +3729,16 @@
   "CQ Zones": "CQ ゾーン",
   "ITU Zones": "ITU ゾーン",
   "Day and Night": "昼と夜",
-  "Choose Region…": "地域を選択…"
+  "Choose Region…": "地域を選択…",
+  "US Counties": "米国の郡",
+  "Grey Line": "グレイライン",
+  "NCDXF Beacons": "NCDXFビーコン",
+  "Sun and Propagation": "太陽と伝搬",
+  "Projection": "図法",
+  "Show Filter Bar": "フィルタバーを表示",
+  "Hide Filter Bar": "フィルタバーを隠す",
+  "Hide the filter bar (its filters stay as they are)": "フィルタバーを隠す (フィルタはそのまま)",
+  "Show the filter bar. Filters on: {which}": "フィルタバーを表示。有効なフィルタ: {which}",
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "フィルタバーを表示: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも"
  }
 }

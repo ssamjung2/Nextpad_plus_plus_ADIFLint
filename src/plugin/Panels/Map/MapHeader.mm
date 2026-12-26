@@ -310,7 +310,7 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &h) {
     // The frame's row (empty, no height, in the Map's own window, whose toolbar has its controls), then the filter bar, a rule under.
     NSBox *underToolbar = [[NSBox alloc] initWithFrame:NSZeroRect];
     underToolbar.boxType = NSBoxSeparator;
-    NSView *filters = filterSlot(h.toolbar);  // in a frame, the filter bar leaves it for Filters (n)'s popover
+    NSView *filters = filterSlot(h.toolbar);  // shown while the filter bar is on (Show Filter Bar, the frame row's Filters)
     for (NSView *v in @[ h.bar, filters, underToolbar ]) {
         v.translatesAutoresizingMaskIntoConstraints = NO;
         [root addSubview:v];

@@ -5521,6 +5521,22 @@
     "ko": "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Field Lengths corrects it."
    }
   },
+  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": {
+   "translations": {
+    "de": "Die Filter: Band, Betriebsart, Daten, Bestätigung und Orte, bei Auf Sendung auch die der Spots; ihre Marken und Löschen",
+    "es": "Los filtros: banda, modo, fechas, confirmación y lugares, y en En el aire los de los spots; sus etiquetas y Borrar",
+    "fr": "Les filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots ; leurs étiquettes et Effacer",
+    "ja": "フィルタ: バンド、モード、日付、確認、場所、オンエアではスポットのフィルタも。タグと「消去」",
+    "ko": "필터: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도; 태그와 지우기"
+   },
+   "after": {
+    "de": "Spots: On the Air shows the stations spotted now, and which of them you need.",
+    "es": "Spots: On the Air shows the stations spotted now, and which of them you need.",
+    "fr": "Spots: On the Air shows the stations spotted now, and which of them you need.",
+    "ja": "Spots: On the Air shows the stations spotted now, and which of them you need.",
+    "ko": "Spots: On the Air shows the stations spotted now, and which of them you need."
+   }
+  },
   "The filters: band, mode, dates, confirmation and places, and in Live the spots'; their tags and Clear": {
    "translations": {
     "de": "Die Filter: Band, Betriebsart, Daten, Bestätigung und Orte, in Live auch die der Spots; ihre Marken und Löschen",

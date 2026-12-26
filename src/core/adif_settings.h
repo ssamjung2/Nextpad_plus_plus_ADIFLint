@@ -728,6 +728,8 @@ inline constexpr Flag mapBandsClosed{"mapBandsClosed", kOff, kView, Owner::map, 
 inline constexpr Flag mapAwardsClosed{"mapAwardsClosed", kOff, kView, Owner::map, page::none, panel::map};
 /// The legend's entries hidden, by id.
 inline constexpr Text mapLegendHidden{"mapLegendHidden", kList, "", ",", kView, Owner::map, page::none, panel::map};
+/// The filter bar shown under the Map's toolbar, or its row in a frame (Show Filter Bar, the row's Filters button).
+inline constexpr Flag mapFilterBar{"mapFilterBar", kOn, kView, Owner::map, page::none, panel::map};
 /// Home: "lon,lat,zoom"; empty your station.
 inline constexpr Text mapHomeView{"mapHomeView", kList, "", ",", kSetting, Owner::map, page::none, panel::map};
 /// The watch list: calls, prefixes and references (adif_world's watchList).

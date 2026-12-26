@@ -296,6 +296,122 @@ void mapToolbars() {
     pump(0.3);
 }
 
+// The Map's filter bar and right-click in the Operating view: the bar under the frame's row, the row's Filters showing or hiding it (a
+// count while hidden with a filter on), Show Filter Bar in the menu bar; a right-click away from a marker: the layers ticked as the
+// sidebar's boxes, its submenus, each acting as the box or pop-up does; the Interactive Map menu's submenus the same.
+void mapDisplay() {
+    LogOpen log;
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(layoutCommand(@"reset"));
+    choose(kConsole);
+    NSView *frame = frameOf(@"map");
+    NSView *bar = viewWithIdentifier(frame, @"map.toolbar"), *row = viewWithIdentifier(frame, @"map.frame.bar");
+    NSButton *filters = (NSButton *)viewWithIdentifier(frame, @"map.frame.filters");
+    auto under = [&] {  // the bar in sight, just under the row
+        if (!inSight(bar) || !inSight(row) || NSIsEmptyRect(bar.visibleRect)) return false;
+        const NSRect b = [bar convertRect:bar.bounds toView:nil], r = [row convertRect:row.bounds toView:nil];
+        return NSMaxY(b) <= NSMinY(r) + 1 && NSMinY(r) - NSMaxY(b) < 20;
+    };
+    const bool first = under() && filters.state == NSControlStateValueOn && [filters.title isEqualToString:@"Filters"];
+    [filters performClick:nil];
+    pump(0.4);
+    const bool hidden = !inSight(bar) && iniValue("mapFilterBar") == "0" && filters.state == NSControlStateValueOff;
+    NSPopUpButton *continent = (NSPopUpButton *)viewWithIdentifier(frame, @"map.filter.continent");  // History's and On the Air's
+    [continent selectItemAtIndex:1];
+    [NSApp sendAction:continent.action to:continent.target from:continent];
+    pump(0.4);
+    const std::string counted = str(filters.title);
+    NSMenuItem *show = command(@"map.command.filterbar");
+    const std::string showTitle = str(show.title);
+    choose(show);
+    const bool back = under() && iniValue("mapFilterBar") != "0" && [filters.title isEqualToString:@"Filters"] &&
+                      str(command(@"map.command.filterbar").title) == "Hide Filter Bar";
+    [continent selectItemAtIndex:0];
+    [NSApp sendAction:continent.action to:continent.target from:continent];
+    pump(0.3);
+    CHECK(first && hidden && counted == "Filters (1)" && showTitle == "Show Filter Bar" && back,
+          "the Map's filter bar in the Operating view: under its row, Filters lit (%d); Filters hides it, kept (%d); hidden with a filter "
+          "on, \"%s\"; the menu bar's \"%s\" shows it again (%d)",
+          first, hidden, counted.c_str(), showTitle.c_str(), back);
+
+    // The right-click away from a marker (the map's top left, open sea at the whole world).
+    NSView *mapView = nil;
+    std::function<void(NSView *)> seek = [&](NSView *v) {
+        if (!mapView && [NSStringFromClass(v.class) isEqualToString:@"ADIFMapView"]) mapView = v;
+        for (NSView *k in v.subviews) seek(k);
+    };
+    seek(frame);
+    choose(command(@"map.command.focus"));
+    [(id)mapView performSelector:NSSelectorFromString(@"showWorld")];
+    pump(0.4);
+    const NSPoint at = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
+    NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:at modifierFlags:0 timestamp:0
+                                    windowNumber:window().windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    NSMenu *menu = [mapView menuForEvent:click];
+    auto item = [&](NSMenu *m, NSString *ident) -> NSMenuItem * {
+        for (NSMenuItem *mi in m.itemArray)
+            if ([mi.identifier isEqualToString:ident]) return mi;
+        return nil;
+    };
+    NSButton *countriesBox = (NSButton *)viewWithIdentifier(frame, @"map.show.countries");
+    NSMenuItem *countries = item(menu, @"map.menu.layer.countries");
+    std::string missing;
+    for (NSString *ident in @[ @"map.menu.layer.grid", @"map.menu.layer.spots", @"map.menu.labels", @"map.menu.sun", @"map.menu.projection",
+                               @"map.menu.region", @"map.menu.filterbar", @"map.menu.display" ])
+        if (!item(menu, ident)) missing += " " + str(ident);
+    const bool sameTick =
+        countries && countriesBox && (countries.state == NSControlStateValueOn) == (countriesBox.state == NSControlStateValueOn);
+    const bool wasOn = countriesBox.state == NSControlStateValueOn;
+    if (countries) [menu performActionForItemAtIndex:[menu indexOfItem:countries]];
+    pump(0.4);
+    const bool flipped = (countriesBox.state == NSControlStateValueOn) != wasOn && iniValue("mapDxcc") == (wasOn ? "0" : "1");
+    NSMenu *projections = item(menu, @"map.menu.projection").submenu;
+    NSMenuItem *mercator = item(projections, @"map.menu.projection.1");
+    const std::string projectionWas = iniValue("mapProjection");
+    if (mercator) [projections performActionForItemAtIndex:[projections indexOfItem:mercator]];
+    pump(0.4);
+    const std::string projected = iniValue("mapProjection");
+    NSMenu *regions = item(menu, @"map.menu.region").submenu;
+    NSMenuItem *europe = item(regions, @"map.menu.region.europe");
+    CHECK(menu && missing.empty() && sameTick && flipped && projected == "1" && europe && item(regions, @"map.menu.region.world") &&
+              str(item(menu, @"map.menu.filterbar").title) == "Hide Filter Bar",
+          "the map's right-click: the layers, Labels, Sun and Propagation, Projection, Region, the filter bar, Map Display (missing:%s); "
+          "Countries ticked as its box (%d), and turns it over (%d); Mercator chosen (%s)",
+          missing.empty() ? " none" : missing.c_str(), sameTick, flipped, projected.c_str());
+    // Each submenu also in the Interactive Map menu (HIG Context menus): the same items.
+    std::string notInMenuBar;
+    for (auto [command_, inside] :
+         {std::pair{@"map.command.layers", @"map.menu.layer.countries"}, std::pair{@"map.command.labels", @"map.menu.labels.grid"},
+          std::pair{@"map.command.sun", @"map.menu.sun.daynight"}, std::pair{@"map.command.projection", @"map.menu.projection.3"},
+          std::pair{@"map.command.region", @"map.menu.region.europe"}}) {
+        NSMenuItem *c = command(command_);
+        if (c.submenu.delegate) [c.submenu.delegate menuNeedsUpdate:c.submenu];
+        if (!c.submenu || !item(c.submenu, inside)) notInMenuBar += " " + str(command_);
+    }
+    NSMenuItem *again = command(@"map.command.layers");
+    if (again.submenu.delegate) [again.submenu.delegate menuNeedsUpdate:again.submenu];
+    NSMenuItem *countriesAgain = item(again.submenu, @"map.menu.layer.countries");
+    if (countriesAgain) [again.submenu performActionForItemAtIndex:[again.submenu indexOfItem:countriesAgain]];  // turned back
+    pump(0.4);
+    NSMenuItem *projectBack = command(@"map.command.projection");
+    if (projectBack.submenu.delegate) [projectBack.submenu.delegate menuNeedsUpdate:projectBack.submenu];
+    NSString *wasIdent = [@"map.menu.projection." stringByAppendingString:@(projectionWas.empty() ? "0" : projectionWas.c_str())];
+    NSMenuItem *was = item(projectBack.submenu, wasIdent);
+    if (was) [projectBack.submenu performActionForItemAtIndex:[projectBack.submenu indexOfItem:was]];
+    pump(0.4);
+    CHECK(notInMenuBar.empty() && (countriesBox.state == NSControlStateValueOn) == wasOn &&
+              iniValue("mapProjection") == (projectionWas.empty() ? "0" : projectionWas),
+          "the Interactive Map menu's Layers, Labels, Sun and Propagation, Projection and Region (not:%s); its Countries turns the box "
+          "back (%d), its projection back (%s)",
+          notInMenuBar.empty() ? " none" : notInMenuBar.c_str(), (countriesBox.state == NSControlStateValueOn) == wasOn,
+          iniValue("mapProjection").c_str());
+    choose(command(@"map.command.focus"));
+    [window() performClose:nil];
+    pump(0.3);
+}
+
 // The Activation view's toolbar, the activator's: the switcher, the mode, Spot Myself, Offline and Night, the panels' buttons at its
 // trailing edge, each named for VoiceOver; each following what it changes. Its frames changed by the panels' buttons, kept from view
 // to view, and its five again with Restore Default Layout.

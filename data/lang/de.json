@@ -3709,7 +3709,6 @@
   "Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)": "Wieder jedes QSO zeigen: alle Bänder, Modi, Daten und Orte (bei Auf Sendung jeden Spot)",
   "Spots are off: On the Air shows them": "Spots aus: Auf Sendung zeigt sie",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "Spots: Auf Sendung zeigt die jetzt gespotteten Stationen und welche davon Sie brauchen.",
-  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "Die Filter: Band, Betriebsart, Daten, Bestätigung und Orte, bei Auf Sendung auch die der Spots; ihre Marken und Löschen",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "Auf die QSOs des Logs zoomen (bei Auf Sendung auf die gezeigten Spots)",
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air the hunt.": "Eine eigene Schnellansicht in diesem Arbeitsbereich: die Ebenen, Farben und Filter, wie sie jetzt sind, und bei Auf Sendung die Jagd.",
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at} ({khz} kHz {mode}) nach Neues QSO kopiert.",
@@ -3839,6 +3838,16 @@
   "CQ Zones": "CQ-Zonen",
   "ITU Zones": "ITU-Zonen",
   "Day and Night": "Tag und Nacht",
-  "Choose Region…": "Region wählen…"
+  "Choose Region…": "Region wählen…",
+  "US Counties": "US-Countys",
+  "Grey Line": "Grey Line",
+  "NCDXF Beacons": "NCDXF-Baken",
+  "Sun and Propagation": "Sonne und Ausbreitung",
+  "Projection": "Projektion",
+  "Show Filter Bar": "Filterleiste einblenden",
+  "Hide Filter Bar": "Filterleiste ausblenden",
+  "Hide the filter bar (its filters stay as they are)": "Die Filterleiste ausblenden (ihre Filter bleiben, wie sie sind)",
+  "Show the filter bar. Filters on: {which}": "Die Filterleiste einblenden. Aktive Filter: {which}",
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "Die Filterleiste einblenden: Band, Betriebsart, Daten, Bestätigung und Orte, bei Auf Sendung auch die der Spots"
  }
 }

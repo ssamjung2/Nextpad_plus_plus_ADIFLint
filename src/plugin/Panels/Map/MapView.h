@@ -597,6 +597,8 @@ struct OsmCache;
 @property(nonatomic, copy) void (^onHover)(const ADIFMapHit &hit);
 /// Told what a click chose (or selectHit:); a hit of kind None: nothing chosen.
 @property(nonatomic, copy) void (^onSelect)(const ADIFMapHit &hit);
+/// The menu a right-click (or Control-click) shows at what it is on; nil, none.
+@property(nonatomic, copy) NSMenu * (^menuAt)(const ADIFMapHit &hit);
 /// Told after each change of the view, each step of a gesture included.
 @property(nonatomic, copy) void (^onViewChanged)(void);
 /// A gesture ended (MapGesture.mm): its steps' view changes are over and the map is being drawn sharp. What waits for the view to

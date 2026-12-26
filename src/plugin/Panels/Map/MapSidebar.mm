@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Interactive Map's sidebar: its cards and their wiring. Quick Views; Spots (On the Air's: its sources and filters, Refresh, the heat
-// map, the lines from the spotters, the watch list); Layers (each layer's boxes, in sub-cards); Map (presets, palette, Colour by,
-// projection, region). Its parts: a function a card, makeSidebar (interface in MapInternal.h); what a card shows, in its own file.
+// The Interactive Map's sidebar: its cards and their wiring. Quick Views; Spots (On the Air's: its sources and filters, Refresh, the
+// heat map, the spotters' lines, the watch list); Layers (each layer's boxes, in sub-cards); Map (presets, palette, Colour by,
+// projection, region). Its parts: a function a card, fillRegionMenu, makeSidebar (interface in MapInternal.h).
 //
 // Hosting:      the panes' first (MapPanes.mm), a column of cards the person rearranges, scrolling.
 // Settings:     mapSidebarOrder (the cards' order), mapLayerGroupsClosed; each box's and popup's own (stored keys: never renamed).
@@ -540,6 +540,21 @@ NSView *mapCardBody(NSArray<NSView *> *__autoreleasing *measured) {
 }
 
 }  // namespace
+
+void fillRegionMenu(NSMenu *menu) {
+    [menu removeAllItems];
+    NSMenuItem *world = [menu addItemWithTitle:T(@"Whole World") action:nil keyEquivalent:@""];
+    world.identifier = @"map.menu.region.world";
+    ADIFBlockMenuItem(world, ^{ [mw.view showWorld]; });
+    [menu addItem:NSMenuItem.separatorItem];
+    for (const MapRegion &r : kMapRegions) {
+        NSMenuItem *item = [menu addItemWithTitle:T(r.name) action:nil keyEquivalent:@""];
+        item.identifier = [@"map.menu.region." stringByAppendingString:[r.name.lowercaseString stringByReplacingOccurrencesOfString:@" "
+                                                                                                                         withString:@""]];
+        MapRegion chosen = r;
+        ADIFBlockMenuItem(item, ^{ [mw.view showWest:chosen.west south:chosen.south east:chosen.east north:chosen.north]; });
+    }
+}
 
 #pragma mark - The sidebar
 

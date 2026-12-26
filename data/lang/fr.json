@@ -3709,7 +3709,6 @@
   "Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)": "Afficher de nouveau tous les QSO : toutes les bandes, modes, dates et lieux (et À l'antenne, tous les spots)",
   "Spots are off: On the Air shows them": "Spots désactivés : À l'antenne les affiche",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "Spots : À l'antenne montre les stations signalées maintenant, et celles qu'il vous faut.",
-  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "Les filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots ; leurs étiquettes et Effacer",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "Zoomer sur les QSO du journal (À l'antenne, sur les spots affichés)",
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air the hunt.": "Une vue rapide à vous, dans ce mode de travail : les couches, couleurs et filtres tels qu'ils sont, et À l'antenne la chasse.",
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at} ({khz} kHz {mode}) copié dans Nouveau QSO.",
@@ -3839,6 +3838,16 @@
   "CQ Zones": "Zones CQ",
   "ITU Zones": "Zones ITU",
   "Day and Night": "Jour et nuit",
-  "Choose Region…": "Choisir une région…"
+  "Choose Region…": "Choisir une région…",
+  "US Counties": "Comtés américains",
+  "Grey Line": "Ligne grise",
+  "NCDXF Beacons": "Balises NCDXF",
+  "Sun and Propagation": "Soleil et propagation",
+  "Projection": "Projection",
+  "Show Filter Bar": "Afficher la barre de filtres",
+  "Hide Filter Bar": "Masquer la barre de filtres",
+  "Hide the filter bar (its filters stay as they are)": "Masquer la barre de filtres (ses filtres restent tels quels)",
+  "Show the filter bar. Filters on: {which}": "Afficher la barre de filtres. Filtres actifs : {which}",
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "Afficher la barre de filtres : bande, mode, dates, confirmation et lieux, et À l'antenne ceux des spots"
  }
 }

@@ -525,10 +525,13 @@ NSLayoutYAxisAnchor *placeHeader(NSView *root, const MapHeader &header);
 // MapToolbar.mm
 /// The Map's root view, which tells the toolbar when it moves (into its own window, or a console frame).
 NSView *makeRootView(NSRect frame);
-/// The filter bar's place under the toolbar (placeHeader's), which it leaves for a popover from the frame's row (Filters (n)).
+/// The filter bar's place under the toolbar, or under the frame's row (placeHeader's): shown while mapFilterBar is on.
 NSView *filterSlot(NSView *filters);
-/// The frame row's Filters button says how many filters are on (`on`), and which (`which`, Clear's tooltip).
+/// The frame row's Filters button says how many filters are on (`on`), and which (`which`, Clear's tooltip), while the bar is hidden.
 void showFilterCount(size_t on, NSString *which);
+/// Whether the filter bar shows (mapFilterBar); and shown or hidden, wherever the Map is (Show Filter Bar, the row's Filters).
+bool filterBarShown();
+void showFilterBar(bool on);
 /// The frame's row (`map.frame.bar`), empty until the Map is in a frame, made once after the header's controls; and the corner of
 /// `root` where a popover shows whose control is out of sight.
 NSView *makeFrameBar(NSView *root);
@@ -550,6 +553,21 @@ NSView *anchorFor(NSView *control);
 /// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, ends Needs confirmation's hold on the Confirmed menu
 /// when the person changes it, and draws the map again.
 void qsoFilterChanged(NSControl *c);
+
+// MapDisplayMenu.mm
+/// The display's submenus, each filled as it opens (the Interactive Map menu's) or once (the map's right-click): the layers ticked as
+/// the sidebar's boxes are, their labels, the sun and propagation, the projection. Choosing one acts as its box or pop-up does.
+void fillLayersMenu(NSMenu *menu);
+void fillLabelsMenu(NSMenu *menu);
+void fillSunMenu(NSMenu *menu);
+void fillProjectionMenu(NSMenu *menu);
+/// The map's right-click at `hit`: on a marker none; elsewhere the layers, Labels, Sun and Propagation, Projection and Region, Show or
+/// Hide Filter Bar, and Map Display….
+NSMenu *displayMenu(const ADIFMapHit &hit);
+
+// MapSidebar.mm (its region table)
+/// Region: the whole world, then each continent, as the sidebar's Region pull-down zooms to them.
+void fillRegionMenu(NSMenu *menu);
 
 // MapExport.mm
 /// Export PNG: the map as it is when chosen (legend included, at twice the screen's size), saved where the save panel says; the

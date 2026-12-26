@@ -3604,7 +3604,6 @@
   "Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)": "모든 QSO를 다시 표시: 모든 밴드, 모드, 날짜, 장소 (온에어에서는 모든 스팟)",
   "Spots are off: On the Air shows them": "스팟이 꺼져 있습니다: 온에어에서 표시됩니다",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "스팟: 온에어에서 지금 스팟된 국과 그중 필요한 국을 보여 줍니다.",
-  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "필터: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도; 태그와 지우기",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "로그의 QSO로 확대 (온에어에서는 표시된 스팟으로)",
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air the hunt.": "이 워크플로의 내 빠른 보기: 지금의 레이어, 색, 필터, 그리고 온에어에서는 헌트.",
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "{call}{at}({khz} kHz {mode})을(를) 새 QSO에 복사했습니다.",
@@ -3730,6 +3729,16 @@
   "CQ Zones": "CQ 존",
   "ITU Zones": "ITU 존",
   "Day and Night": "낮과 밤",
-  "Choose Region…": "지역 선택…"
+  "Choose Region…": "지역 선택…",
+  "US Counties": "미국 카운티",
+  "Grey Line": "그레이 라인",
+  "NCDXF Beacons": "NCDXF 비콘",
+  "Sun and Propagation": "태양과 전파",
+  "Projection": "도법",
+  "Show Filter Bar": "필터 막대 보기",
+  "Hide Filter Bar": "필터 막대 숨기기",
+  "Hide the filter bar (its filters stay as they are)": "필터 막대 숨기기 (필터는 그대로 유지)",
+  "Show the filter bar. Filters on: {which}": "필터 막대 보기. 켜진 필터: {which}",
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "필터 막대 보기: 밴드, 모드, 날짜, 확인, 장소, 온에어에서는 스폿 필터도"
  }
 }

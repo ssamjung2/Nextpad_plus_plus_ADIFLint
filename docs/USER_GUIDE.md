@@ -1722,15 +1722,21 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The
     window can be made as small as what it shows needs.
   - **In the Operating view**, the Map's frame has one row at its top in place of the toolbar: the same
-    controls in the toolbar's order, as you arranged it, with **Filters** (or **Filters (n)** while n filters
-    are on: the filters in a popover) after **Log History** or **On the Air**, and its own **More** (a chevron in a circle, beside the
-    frame's own **⋯**), which also lists what the frame is too narrow to show.
+    controls in the toolbar's order, as you arranged it, with **Filters** after **Log History** or **On the Air**, and its own
+    **More** (a chevron in a circle, beside the frame's own **⋯**), which also lists what the frame is too narrow to show. The
+    filter bar is under the row, as under the World Map view's toolbar. **Filters**, lit while the bar shows, hides or shows it;
+    hidden while filters are on, it says how many (**Filters (2)**) and its tooltip which.
+- **The map's right-click** (or Control-click) away from a marker: the **layers**, each ticked as the sidebar's **Layers**
+  card ticks it (choose one to turn it on or off); **Labels** ▸, the same for their names; **Sun and Propagation** ▸ (Day and
+  Night, Grey Line, Aurora, NCDXF Beacons); **Projection** ▸; **Region** ▸ (the whole world or a continent); **Show Filter Bar**
+  or **Hide Filter Bar**; and **Map Display…**. The ADIF Lint menu's **Interactive Map** has each of them too.
 - **Under the toolbar**, the
   filters (band and mode, which say **Band:** and **Mode:** while they filter; in Log History the
   dates and confirmation; On the Air how new the spots are and from which source, as in
   Sources and Filters; and the continent; the band is the Spots panel's band strip too),
   **More Filters…**, and **Clear**, which says how many filters are on and lists them in its
-  tooltip. A filter the
+  tooltip. **Hide Filter Bar** (in the Interactive Map menu, the map's right-click and an Operating frame's ⋯ menu) hides
+  it wherever the Map is, and **Show Filter Bar** brings it back; its filters stay as they are. A filter the
   filter bar can't show (a line of More Filters in use, such as its places, the distance or
   the records, but not the continents; On the Air, the dates and confirmation, which spots don't
   follow) is a tag beside it: click the tag to remove that filter. **Clear** leaves the hunt as it is

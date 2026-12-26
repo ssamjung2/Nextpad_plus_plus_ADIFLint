@@ -8155,6 +8155,7 @@ static void testSettingsPinned() {
         {"mapBandsClosed", "", "off", ""},
         {"mapAwardsClosed", "", "off", ""},
         {"mapLegendHidden", "", "", "separator \",\""},
+        {"mapFilterBar", "", "on", ""},
         {"mapHomeView", "", "", "separator \",\""},
         {"mapWatch", "", "", ""},
         {"mapProjection", "", "0", "0...3"},

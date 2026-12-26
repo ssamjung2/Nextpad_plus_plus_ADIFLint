@@ -3709,7 +3709,6 @@
   "Show every QSO again: all bands, modes, dates and places (and On the Air, every spot)": "Mostrar de nuevo todos los QSO: todas las bandas, modos, fechas y lugares (y en En el aire, todos los spots)",
   "Spots are off: On the Air shows them": "Spots desactivados: En el aire los muestra",
   "Spots: On the Air shows the stations spotted now, and which of them you need.": "Spots: En el aire muestra las estaciones anunciadas ahora y cuáles de ellas necesitas.",
-  "The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear": "Los filtros: banda, modo, fechas, confirmación y lugares, y en En el aire los de los spots; sus etiquetas y Borrar",
   "Zoom to the log's QSOs (On the Air, to the spots shown)": "Acercar a los QSO del log (en En el aire, a los spots mostrados)",
   "A Quick View of your own, in this workflow: the layers, colours and filters as they are now, and On the Air the hunt.": "Una vista rápida tuya, en este modo de trabajo: las capas, colores y filtros como están ahora, y en En el aire la caza.",
   "Copied {call}{at} ({khz} kHz {mode}) to New QSO.": "Se copió {call}{at} ({khz} kHz {mode}) a Nuevo QSO.",
@@ -3839,6 +3838,16 @@
   "CQ Zones": "Zonas CQ",
   "ITU Zones": "Zonas ITU",
   "Day and Night": "Día y noche",
-  "Choose Region…": "Elegir región…"
+  "Choose Region…": "Elegir región…",
+  "US Counties": "Condados de EE. UU.",
+  "Grey Line": "Línea gris",
+  "NCDXF Beacons": "Balizas NCDXF",
+  "Sun and Propagation": "Sol y propagación",
+  "Projection": "Proyección",
+  "Show Filter Bar": "Mostrar la barra de filtros",
+  "Hide Filter Bar": "Ocultar la barra de filtros",
+  "Hide the filter bar (its filters stay as they are)": "Ocultar la barra de filtros (sus filtros siguen como están)",
+  "Show the filter bar. Filters on: {which}": "Mostrar la barra de filtros. Filtros activos: {which}",
+  "Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'": "Mostrar la barra de filtros: banda, modo, fechas, confirmación y lugares, y en En el aire los de los spots"
  }
 }

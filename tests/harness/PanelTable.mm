@@ -1506,7 +1506,8 @@ void commands() {
             for (NSMenuItem *mi in headerOf(frame).actions.menu.itemArray)
                 if ([mi.identifier hasPrefix:@"map.command."])
                     ids += std::string(ids.empty() ? "" : " ") + mi.identifier.UTF8String + (mi.enabled ? "" : " (off)");
-            note(ids == "map.command.find map.command.focus map.command.saveview map.command.copy map.command.export",
+            note(ids == "map.command.find map.command.focus map.command.filterbar map.command.saveview map.command.copy "
+                         "map.command.export",
                  "the ⋯ menu's Map commands: " + ids);
         }
         for (NSView *in : menus) {

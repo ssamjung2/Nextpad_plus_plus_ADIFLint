@@ -2198,6 +2198,12 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     if (event.clickCount == 2 && !NSPointInRect(_down, _legendFrame)) [self zoomBy:2 at:_down];
 }
 
+// A right-click or Control-click: the menu for what is under the pointer (the Map's: its display away from a marker).
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    if (!self.menuAt) return nil;
+    return self.menuAt([self hitAt:[self convertPoint:event.locationInWindow fromView:nil]]);
+}
+
 - (void)mouseDragged:(NSEvent *)event {
     if (_legendPressed) {  // the legend is picked up, from a few points on, and follows the pointer
         NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];

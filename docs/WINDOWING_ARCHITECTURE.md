@@ -416,8 +416,10 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   not; in the World Map view (2026-12-20) the one window's toolbar is the Map's second (`map.view.toolbar`, given through its host's
   `viewToolbar`), the view switcher first and immovable, then the same items, either following a change in the other; in a
   console frame (no toolbar there) one row at the top of the Map's content holds the same controls in the toolbar's order, with
-  Filters (n) (the filter bar in a popover) and its own More (`chevron.down.circle`, beside the frame's ⋯),
-  letting go what the frame can't show; a toolbar without the controls holds likenesses meanwhile (a view has one superview).
+  Filters (showing or hiding the filter bar under the row, `mapFilterBar`, bv-18; a count while hidden with filters on) and its
+  own More (`chevron.down.circle`, beside the frame's ⋯), letting go what the frame can't show; a toolbar without the controls
+  holds likenesses meanwhile (a view has one superview). The map's right-click away from a marker (`menuForEvent:`, bv-18) has the
+  layers and display, each also in the Interactive Map menu (HIG Context menus).
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

@@ -142,8 +142,7 @@ void popUpHere(NSMenu *menu) { [menu popUpMenuPositioningItem:nil atLocation:NSE
 
 NSView *anchorView = nil;  // where a popover shows when its control is out of sight (anchorFor)
 NSView *rowMore = nil;     // the frame row's More (anchorFor)
-NSButton *filtersButton = nil;  // the frame row's Filters (n), map.frame.filters
-void showFilters();             // the filter bar in a popover under it
+NSButton *filtersButton = nil;  // the frame row's Filters (n), map.frame.filters: shows or hides the filter bar
 
 bool inSight(NSView *v) { return v.window && !v.hiddenOrHasHiddenAncestor && !NSIsEmptyRect(v.visibleRect); }
 
@@ -455,7 +454,7 @@ using namespace map;
         if ([i.ident isEqualToString:kWorkflow] && [out containsObject:filtersButton]) {  // Filters (n), after the workflows as in the row
             NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:filtersButton.title action:nil keyEquivalent:@""];
             form.identifier = @"map.frame.filters.form";
-            ADIFBlockMenuItem(form, ^{ showFilters(); });
+            ADIFBlockMenuItem(form, ^{ showFilterBar(!filterBarShown()); });
             form.tag = 7;
             [menu addItem:form];
         }
@@ -496,16 +495,15 @@ Place placeNow() {
 
 #pragma mark - The filter bar and the frame row
 
-// The filter bar: its home is a slot under the toolbar. In the Map's own window and the World Map view the slot shows it; in a frame the
-// slot is hidden and closed, and the bar goes to a popover from the row's Filters (n) only while that is open, so the row stays one
-// row. At home it stays in the Map's view tree wherever the Map is, so its controls are found by their map.filter.* identifiers in a
-// frame too.
+// The filter bar: its home is a slot under the toolbar (in a frame, under the row), shown while mapFilterBar is on; Show Filter Bar
+// and the row's Filters button turn it on and off. It stays in the Map's view tree wherever the Map is, so its controls are found by
+// their map.filter.* identifiers in a frame too.
 NSView *filterBar = nil, *slot = nil;
-NSLayoutConstraint *slotClosed = nil;  // the slot no height in a frame
-NSPopover *filtersPopover = nil;
-NSLayoutConstraint *filtersWidth = nil;  // the popover's width: its widest group of filters (they don't wrap within a group)
-NSPopover *findPopover = nil;            // the find field, while it has no place in sight (beginFind)
-bool findAway = false;                   // the find field in that popover, until it has closed
+NSLayoutConstraint *slotClosed = nil;  // the slot no height while the bar is hidden
+NSPopover *findPopover = nil;          // the find field, while it has no place in sight (beginFind)
+bool findAway = false;                 // the find field in that popover, until it has closed
+size_t filtersOn = 0;                  // how many filters are on, and which (showFilterCount): the Filters button's count while hidden
+NSString *filtersWhich = nil;
 
 // `v` in `into`, `across` points in from its sides and `down` from its top and bottom; the bottom gives way (below required) when
 // `into` is held shorter, as the closed slot is.
@@ -521,44 +519,25 @@ void pinInside(NSView *v, NSView *into, CGFloat across, CGFloat down) {
     ]];
 }
 
-// The filter bar back in its slot (the popover closed, or the Map back in its own window).
-void homeFilterBar() {
-    if (!filterBar || filterBar.superview == slot) return;
-    [filterBar removeFromSuperview];
-    pinInside(filterBar, slot, 12, 6);
+// The Filters button as the bar is: lit while it shows; hidden with filters on, it says how many (HIG: a hidden filter is never a
+// surprise), and its tooltip which.
+void showFiltersButton() {
+    if (!filtersButton) return;
+    const bool shown = filterBarShown();
+    filtersButton.state = shown ? NSControlStateValueOn : NSControlStateValueOff;
+    filtersButton.title = !shown && filtersOn ? TF(@"Filters ({n})", @{@"n" : @(filtersOn)}) : T(@"Filters");
+    filtersButton.toolTip = shown       ? T(@"Hide the filter bar (its filters stay as they are)")
+                            : filtersOn ? TF(@"Show the filter bar. Filters on: {which}", @{@"which" : filtersWhich ?: @""})
+                                        : T(@"Show the filter bar: band, mode, dates, confirmation and places, and On the Air the spots'");
 }
 
-// The filter bar in a popover under Filters (n), as wide as its widest group of filters (within the screen), as tall as it wraps to.
-void showFilters() {
-    if (!filtersPopover) {
-        filtersPopover = [[NSPopover alloc] init];
-        filtersPopover.behavior = NSPopoverBehaviorTransient;
-        NSViewController *vc = [[NSViewController alloc] initWithNibName:nil bundle:nil];
-        vc.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 80)];
-        filtersWidth = [vc.view.widthAnchor constraintEqualToConstant:620];
-        filtersWidth.active = YES;
-        filtersPopover.contentViewController = vc;
-        [NSNotificationCenter.defaultCenter addObserverForName:NSPopoverDidCloseNotification
-                                                        object:filtersPopover
-                                                         queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(NSNotification *) { homeFilterBar(); }];
-    }
-    NSView *content = filtersPopover.contentViewController.view;
-    if (filterBar.superview != content) {
-        [filterBar removeFromSuperview];
-        pinInside(filterBar, content, 12, 12);
-    }
-    NSView *at = anchorFor(filtersButton);
-    CGFloat widest = 0;
-    for (NSView *group in filterBar.subviews) widest = std::max(widest, group.fittingSize.width);
-    CGFloat screen = at.window.screen ? NSWidth(at.window.screen.visibleFrame) - 40 : 1200;
-    filtersWidth.constant = std::max<CGFloat>(480, std::min<CGFloat>(widest + 24, screen));
-    theme::hostPopover(filtersPopover);
-    // Twice: the bar wraps to the popover's width, then its height follows (WrapRow sets its height after a layout at a new width).
-    [content layoutSubtreeIfNeeded];
-    [content layoutSubtreeIfNeeded];
-    filtersPopover.contentSize = NSMakeSize(filtersWidth.constant, content.fittingSize.height);
-    [filtersPopover showRelativeToRect:at.bounds ofView:at preferredEdge:NSRectEdgeMaxY];
+// The slot shown or closed as mapFilterBar says, wherever the Map is.
+void applyFilterBar() {
+    if (!slot) return;
+    const bool shown = filterBarShown();
+    slot.hidden = !shown;
+    slotClosed.active = !shown;
+    showFiltersButton();
 }
 
 // NSStackView's priorities for the row, in the table's order: those that stay held, the rest as AppKit's toolbar ranks them.
@@ -634,7 +613,7 @@ void fillRow() {
         if ([ident isEqualToString:kFind] && findAway) continue;  // in Find's popover: back when it closes
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
     }
-    add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));  // the filter bar in a popover
+    add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));  // shows or hides the filter bar
     if (![ids containsObject:kMore]) add(toolbar.barMore, NSStackViewGravityTrailing, rowPriority(NSToolbarItemVisibilityPriorityUser));
 }
 
@@ -657,13 +636,11 @@ void watchClip() {
     capRowSoon();
 }
 
-// The row shown in a frame, the filter bar's slot closed.
+// The row shown in a frame, the filter bar under it while it is on.
 void showRow() {
     NSStackView *bar = toolbar.bar;
     fillRow();
-    homeFilterBar();
-    slot.hidden = YES;
-    slotClosed.active = YES;
+    applyFilterBar();
     toolbar.barClosed.active = NO;
     bar.hidden = NO;
     // The Map in a frame as wide as its panes at their sizes, the map at its least (panesKeptWidth; in its own window as narrow as
@@ -683,10 +660,7 @@ void emptyRow() {
     toolbar.rootLeast.active = NO;
     toolbar.bar.hidden = YES;
     toolbar.barClosed.active = YES;
-    [filtersPopover close];
-    homeFilterBar();
-    slot.hidden = NO;
-    slotClosed.active = NO;
+    applyFilterBar();
 }
 
 // The row's items that fit its width; the rest let go, the lowest priority first and among equals the trailing first (as AppKit's
@@ -773,9 +747,11 @@ NSView *makeFrameBar(NSView *root) {
     filtersButton.image = [NSImage imageWithSystemSymbolName:@"line.3.horizontal.decrease.circle" accessibilityDescription:nil];
     filtersButton.imagePosition = NSImageLeading;
     filtersButton.bezelStyle = NSBezelStyleToolbar;
+    [filtersButton setButtonType:NSButtonTypePushOnPushOff];  // lit while the bar shows
     filtersButton.identifier = @"map.frame.filters";
-    filtersButton.toolTip = T(@"The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear");
-    ADIFOnAction(filtersButton, ^{ showFilters(); });
+    // Its click has already turned its state over: the bar follows it.
+    ADIFOnAction(filtersButton, ^{ showFilterBar(filtersButton.state == NSControlStateValueOn); });
+    showFiltersButton();
     // Where a popover shows when its control is in the overflow menu or More: the top trailing corner of the Map's content.
     anchorView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1, 1)];
     anchorView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -796,14 +772,22 @@ NSView *filterSlot(NSView *filters) {
     slot = [[NSView alloc] initWithFrame:NSZeroRect];
     slotClosed = [slot.heightAnchor constraintEqualToConstant:0];
     pinInside(filters, slot, 12, 6);
+    applyFilterBar();
     return slot;
 }
 
 void showFilterCount(size_t on, NSString *which) {
-    if (!filtersButton) return;
-    filtersButton.title = on ? TF(@"Filters ({n})", @{@"n" : @(on)}) : T(@"Filters");
-    filtersButton.toolTip =
-        on ? which : T(@"The filters: band, mode, dates, confirmation and places, and On the Air the spots'; their tags and Clear");
+    filtersOn = on;
+    filtersWhich = which;
+    showFiltersButton();
+}
+
+bool filterBarShown() { return settings::mapFilterBar.get(); }
+
+void showFilterBar(bool on) {
+    ADIF_ASSERT_MAIN("the Map's filter bar shown or hidden");
+    if (on != filterBarShown()) settings::mapFilterBar.set(on);
+    applyFilterBar();
 }
 
 void placeToolbar() {

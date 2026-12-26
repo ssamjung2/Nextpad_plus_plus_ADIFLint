@@ -8,8 +8,8 @@
 //
 // Hosting:      the plugin's menu (ADIFLint.mm) and the Map's frame's ⋯ menu (Console.mm), through the panel table's `commands`.
 // Identifiers:  map.command.<name>, the same in both menus: find, nextopportunity, previousopportunity, nextrow, previousrow, center,
-//               watch, newqso, workflow, spaceweather, alerts, newwindow, toolbar, customizetoolbar, focus, sidebar, list, selected,
-//               saveview, copy, export, display; the workflow submenu's items map.command.workflow.<n>.
+//               watch, newqso, workflow (.workflow.<n>), spaceweather, alerts, newwindow, toolbar, customizetoolbar, focus, sidebar,
+//               list, selected, filterbar, layers, labels, sun, projection, region (MapDisplayMenu.mm's), saveview, copy, export, display.
 // See:          HIG Menus, Toolbars, Keyboards (developer.apple.com, read 2026-12-11).
 
 #import "Panels/Map/MapInternal.h"
@@ -93,6 +93,14 @@ const Command kCommands[] = {
     {@"map.command.list", N(@"Show List"), N(@"Hide List"), kMenuBar, nullptr, [] { return paneOn(1); }, [] { showPane(1, !paneOn(1)); }},
     {@"map.command.selected", N(@"Show Selected Panel"), N(@"Hide Selected Panel"), kMenuBar, nullptr, [] { return paneOn(2); },
      [] { showPane(2, !paneOn(2)); }},
+    {@"map.command.filterbar", N(@"Show Filter Bar"), N(@"Hide Filter Bar"), kMenuBar | kFrame, nullptr, filterBarShown,
+     [] { showFilterBar(!filterBarShown()); }},
+    {},
+    {@"map.command.layers", N(@"Layers"), nil, kMenuBar, nullptr, nullptr, nullptr, fillLayersMenu},
+    {@"map.command.labels", N(@"Labels"), nil, kMenuBar, nullptr, nullptr, nullptr, fillLabelsMenu},
+    {@"map.command.sun", N(@"Sun and Propagation"), nil, kMenuBar, nullptr, nullptr, nullptr, fillSunMenu},
+    {@"map.command.projection", N(@"Projection"), nil, kMenuBar, nullptr, nullptr, nullptr, fillProjectionMenu},
+    {@"map.command.region", N(@"Region"), nil, kMenuBar, nullptr, nullptr, nullptr, fillRegionMenu},
     {},
     {@"map.command.saveview", N(@"Save View…"), nil, kMenuBar | kFrame, nullptr, nullptr, [] { forward(); showSaveView(anchorFor(nil)); }},
     {@"map.command.copy", N(@"Copy Map"), nil, kMenuBar | kFrame, nullptr, nullptr, copyMap},
