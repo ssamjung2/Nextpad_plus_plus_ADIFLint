@@ -133,6 +133,16 @@ std::vector<std::pair<std::string, std::string>> contestFields(const ContestSetu
 /// 1 + the highest STX among records with this CONTEST_ID (any, when empty).
 int nextSerial(std::string_view text, const DocModel &m, std::string_view contestId);
 
+/// A serial number made again (Log Tools' Renumber Serials…): the QSO's place among those given, and the STX it gets.
+struct Renumbered {
+    size_t index = 0;
+    int serial = 0;
+};
+/// Serial numbers counting from 1 for `qsos`, each contest's apart (CONTEST_ID, case ignored; the QSOs without one count as one
+/// contest) and in time order (QSO_DATE, then TIME_ON; QSOs at the same time keep their order among `qsos`): only the QSOs whose
+/// STX changes (an STX of 007 is 7), in their order among `qsos`. `contests`, when given, gets how many contests they hold.
+std::vector<Renumbered> renumberSerials(const std::vector<Record> &qsos, size_t *contests = nullptr);
+
 /// The mode as the Field Days count it: "CW", "PH" (SSB, USB, LSB, AM, FM, DIGITALVOICE) or "DG" (anything else).
 std::string modeCategory(std::string_view mode);
 

@@ -194,7 +194,8 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
     }
 
     // Its row's other actions while it is edited, a record having arrived above: they take the rows shown, which they find
-    // among the rows given last as the edit does. Log Tools' Bulk Edit 1 Row... sets BAND in K7AFS only; Delete Rows deletes it.
+    // among the rows given last as the edit does. Log Tools' Bulk Edit 1 Row... sets BAND in K7AFS only; Delete 1 QSO…, answered,
+    // deletes it.
     {
         bool started = edit(base, "K7AFS");
         std::string arrived = arrive(rec("K9NEW", "0900"), top);
@@ -232,16 +233,17 @@ void editChecks(const char *where, std::function<NSView *()> paneOf, std::functi
               where, H.doc == banded ? "so" : "not so", editedCall().c_str());
         H.doc = arrived;
         follow(0, SC_MOD_DELETETEXT);
-        NSInteger del = [gt.menu indexOfItemWithTitle:@"Delete Rows"];
+        NSInteger del = [gt.menu indexOfItemWithTitle:@"Delete 1 QSO…"];
         if (del >= 0) [gt.menu performActionForItemAtIndex:del];
+        const SheetQuestion asked = answerSheet(pane.window, @"Delete", @"Delete");
         pump(0.2);
         std::string gone = arrived;
         gone.erase(gone.find(rec("K7AFS", "1010")), rec("K7AFS", "1010").size());
         bool deleted = H.doc == gone;
         press(@selector(cancelOperation:));
-        CHECK(started && del >= 0 && deleted && !editing() && calls() == "K9NEW K7TDX K7BKV K7CCC",
-              "Log Table %s: Delete Rows while a cell is edited, a record having arrived above: the edited record deleted, no other "
-              "(%s); Escape, then the rows: %s", where, deleted ? "so" : "not so", calls().c_str());
+        CHECK(started && del >= 0 && asked.ok && deleted && !editing() && calls() == "K9NEW K7TDX K7BKV K7CCC",
+              "Log Table %s: Delete 1 QSO… while a cell is edited, a record having arrived above, asked (%s): the edited record "
+              "deleted, no other (%s); Escape, then the rows: %s", where, asked.said.c_str(), deleted ? "so" : "not so", calls().c_str());
     }
 
     // Sort and Organize moves it while it is edited (by CALL, descending: K7AFS last).
@@ -382,13 +384,14 @@ void features() {
             for (NSTableColumn *c in t.tableColumns) shown |= [c.title isEqualToString:@"GRIDSQUARE"];
             CHECK(shown, "and shown again");
         }
-        // The summary in the status line while nothing else is said (its own window; the status bar's in a console), the help
-        // behind the info button; Hide Buttons in the headings' menu, kept (Add Row, still in the rows' menu).
+        // The summary in the status line while nothing else is said (its own window, the log's numbers after its QSOs; the status
+        // bar's in a console), the help behind the info button; Hide Buttons in the headings' menu, kept (Add Row, still in the
+        // rows' menu).
         {
             NSView *help = viewWithIdentifier(tw.contentView, @"table.help");
             NSString *helpText = [help respondsToSelector:NSSelectorFromString(@"details")] ? [help valueForKey:@"details"] : @"";
             const std::string line = status(tw);
-            CHECK(!viewWithIdentifier(tw.contentView, @"table.count") && helpText.length && line.find(" record") != std::string::npos,
+            CHECK(!viewWithIdentifier(tw.contentView, @"table.count") && helpText.length && line.find(" QSOs \u00b7 ") != std::string::npos,
                   "the Log Table: no summary above it; its status line says %s; the info button: %s", line.c_str(), helpText.UTF8String);
             NSButton *exportButton = findButton(tw.contentView, @"Add Row");
             [menu.delegate menuNeedsUpdate:menu];  // as it opens
@@ -715,7 +718,7 @@ void rows() {
     auto status = [&]() { return std::string(labelWithLines(pane, 4).UTF8String); };
     auto press = [](NSButton *b) { [b sendAction:b.action to:b.target]; };  // at once: performClick: runs the run loop, and the table follows
 
-    // Fill Down, Clear Cells, Paste and Delete Rows, a record having arrived above the rows chosen a moment before.
+    // Fill Down, Clear Cells, Paste and Delete 1 QSO… (answered), a record having arrived above the rows chosen a moment before.
     shown(base);
     bool chosen = select({"K7AFS", "K7CCC"}, @"COMMENT");
     std::string arrived = arriveAbove();
@@ -739,11 +742,11 @@ void rows() {
     shown(base);
     chosen = select({"K7BKV"}, nil);
     arrived = arriveAbove();
-    menu = menuItem(gt.menu, @"Delete Rows");
+    menu = menuItem(gt.menu, @"Delete 1 QSO") && answerSheet(lw, @"Delete", @"Delete").ok;
     std::string deleted = arrived;
     deleted.erase(deleted.find(lineOf(arrived, "K7BKV")), lineOf(arrived, "K7BKV").size());
-    CHECK(chosen && menu && H.doc == deleted, "Log Table, just after a change: Delete Rows deletes K7BKV, the row chosen, and no other:\n%s",
-          H.doc.c_str());
+    CHECK(chosen && menu && H.doc == deleted,
+          "Log Table, just after a change: Delete 1 QSO…, answered, deletes K7BKV, the row chosen, and no other:\n%s", H.doc.c_str());
 
     // The row chosen gone from the log a moment before (deleted in the editor, or by an undo): nothing written, and said.
     shown(base);
@@ -751,9 +754,9 @@ void rows() {
     H.doc.erase(H.doc.find(lineOf(base, "K7BKV")), lineOf(base, "K7BKV").size());
     notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_DELETETEXT);
     std::string gone = H.doc;
-    menu = menuItem(gt.menu, @"Delete Rows");
+    menu = menuItem(gt.menu, @"Delete 1 QSO") && answerSheet(lw, @"Delete", @"Delete").ok;
     CHECK(chosen && menu && H.doc == gone && status() == rowsNotWritten,
-          "Log Table, the row chosen gone a moment before: Delete Rows writes nothing (%s), and says so: %s",
+          "Log Table, the row chosen gone a moment before: Delete 1 QSO…, answered, writes nothing (%s), and says so: %s",
           H.doc == gone ? "so" : "written", status().c_str());
 
     // Log Tools' Bulk Edit 1 Row... just after a change: the record chosen, found in the log as it is.
@@ -860,16 +863,16 @@ void rows() {
     CHECK(chosen && clicked && menu && [title isEqualToString:@"Remove COMMENT from Every Record"] && enabled && H.doc == noComment,
           "Log Table, the rows' menu: CALL's cell clicked, then a right-click on K7BKV's COMMENT: \"%s\" (%s) removes COMMENT, and "
           "nothing else:\n%s", title.UTF8String, enabled ? "enabled" : "disabled", H.doc.c_str());
-    // Rows chosen, then a right-click on another: Delete Rows deletes the row right-clicked, which becomes the selection.
+    // Rows chosen, then a right-click on another: Delete 1 QSO…, answered, deletes the row right-clicked, which becomes the selection.
     shown(base);
     chosen = select({"K7TDX", "K7AFS"}, nil);
     clicked = rightClick("K7CCC", @"COMMENT");
     std::string selected = calls();
-    menu = choose(@"Delete Rows");
+    menu = choose(@"Delete 1 QSO") && answerSheet(lw, @"Delete", @"Delete").ok;
     deleted = base;
     deleted.erase(deleted.find(lineOf(base, "K7CCC")), lineOf(base, "K7CCC").size());
     CHECK(chosen && clicked && menu && selected == "K7CCC" && H.doc == deleted,
-          "Log Table, the rows' menu: K7TDX and K7AFS chosen, a right-click on K7CCC chooses it (%s), and Delete Rows deletes it "
+          "Log Table, the rows' menu: K7TDX and K7AFS chosen, a right-click on K7CCC chooses it (%s), and Delete 1 QSO… deletes it "
           "and no other:\n%s", selected.c_str(), H.doc.c_str());
     // The # column right-clicked: no field to remove, and the item says so.
     shown(base);

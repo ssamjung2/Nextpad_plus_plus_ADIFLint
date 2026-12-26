@@ -595,7 +595,6 @@
   "Date and Time": "日付と時刻",
   "Day and night": "昼と夜",
   "Days, hours and minutes must be whole numbers (negative moves earlier).": "日・時・分は整数にしてください (負の値で早めます)。",
-  "Delete Rows": "行を削除",
   "Deleted record {n}": "レコード {n} を削除",
   "Deleted {records} (one undo step: Command-Z brings them back).": "{records} を削除しました (Command-Z の 1 回で元に戻せます)。",
   "Delta Division": "Delta Division",
@@ -3840,6 +3839,94 @@
   "{n} of {of}": "{n} / {of}",
   "{what}, {n} placed": "{what}、位置あり {n}",
   "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "行を選んでください。その QSO の相手、価値のあった理由、すべてのフィールドがここに表示され、編集できます。",
-  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "「確認済み」は各主催者が認めるものだけを数えます。LoTW と QSL カード、WAZ では eQSL Authenticity Guaranteed も対象です。アワードにポインタを置くと規則が表示されます。"
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "「確認済み」は各主催者が認めるものだけを数えます。LoTW と QSL カード、WAZ では eQSL Authenticity Guaranteed も対象です。アワードにポインタを置くと規則が表示されます。",
+  "Added a copy of the QSO at the end, without its upload and QSL statuses. Command-Z takes it away.|Added copies of the {n} QSOs at the end, without their upload and QSL statuses. Command-Z takes them away.": {
+   "other": "{n} 件の QSO のコピーを末尾に追加しました (アップロードと QSL の状態は除きます)。Command-Z で取り消せます。"
+  },
+  "Copied {n} QSO as ADIF: paste it into a log.|Copied {n} QSOs as ADIF: paste them into a log.": {
+   "other": "QSO {n} 件を ADIF としてコピーしました: ログに貼り付けてください。"
+  },
+  "Copied {n} QSO as CSV, with a heading row of field names.|Copied {n} QSOs as CSV, with a heading row of field names.": {
+   "other": "QSO {n} 件を CSV としてコピーしました (フィールド名の見出し行付き)。"
+  },
+  "Copy as CSV": "CSV としてコピー",
+  "Delete": "削除",
+  "Delete {n} QSO?|Delete {n} QSOs?": {
+   "other": "QSO {n} 件を削除しますか?"
+  },
+  "Delete {n} QSO…|Delete {n} QSOs…": {
+   "other": "QSO {n} 件を削除…"
+  },
+  "Each of the {contests} contests (CONTEST_ID) counts from 1 in time order: {n} QSOs get new serial numbers. One undo step brings the old ones back.": "{contests} 件のコンテスト (CONTEST_ID) をそれぞれ時刻順に 1 から数えます: QSO {n} 件に新しいシリアル番号が付きます。1 回の取り消しで元の番号に戻ります。",
+  "Look Up (QRZ.com)": "調べる (QRZ.com)",
+  "Marked {n} QSO received, dated today.|Marked {n} QSOs received, dated today.": {
+   "other": "QSO {n} 件を受領済みにしました (今日の日付)。"
+  },
+  "Marked {n} QSO sent, dated today.|Marked {n} QSOs sent, dated today.": {
+   "other": "QSO {n} 件を送付済みにしました (今日の日付)。"
+  },
+  "Marked {n} QSO's card requested.|Marked {n} QSOs' cards requested.": {
+   "other": "QSO {n} 件のカードを請求済みにしました。"
+  },
+  "One undo step brings them back.": "1 回の取り消しで元に戻ります。",
+  "Received": "受領",
+  "Renumber": "番号を振り直す",
+  "Renumber Serials changes the active log: make this log the active one first.": "シリアル番号の振り直しはアクティブなログを変更します: 先にこのログをアクティブにしてください。",
+  "Renumber Serials…": "シリアル番号を振り直す…",
+  "Renumber the serials of {n} QSO?|Renumber the serials of {n} QSOs?": {
+   "other": "QSO {n} 件のシリアル番号を振り直しますか?"
+  },
+  "Renumbered {n} serial number (one undo step).|Renumbered {n} serial numbers (one undo step).": {
+   "other": "シリアル番号 {n} 件を振り直しました (1 回の取り消しで戻せます)。"
+  },
+  "Requested": "請求",
+  "STX counts from 1 in time order: {n} QSO gets a new serial number. One undo step brings the old ones back.|STX counts from 1 in time order: {n} QSOs get new serial numbers. One undo step brings the old ones back.": {
+   "other": "STX を時刻順に 1 から数えます: QSO {n} 件に新しいシリアル番号が付きます。1 回の取り消しで元の番号に戻ります。"
+  },
+  "Sent": "送付",
+  "Serial numbers (STX) counting from 1 in time order, each contest's apart: the chosen rows, else the rows shown.": "シリアル番号 (STX) をコンテストごとに時刻順で 1 から付けます: 選んだ行、なければ表示中の行。",
+  "Show in Details": "詳細に表示",
+  "Show on World Map": "世界地図に表示",
+  "The QSO was already marked received.|The {n} QSOs were already marked received.": {
+   "other": "QSO {n} 件はすでに受領済みでした。"
+  },
+  "The QSO was already marked sent.|The {n} QSOs were already marked sent.": {
+   "other": "QSO {n} 件はすでに送付済みでした。"
+  },
+  "The QSO's card was already requested or received.|The {n} QSOs' cards were already requested or received.": {
+   "other": "QSO {n} 件のカードはすでに請求済みか受領済みでした。"
+  },
+  "The World Map shows the active log: make this log the active one first.": "世界地図はアクティブなログを表示します: 先にこのログをアクティブにしてください。",
+  "The serial numbers already count 1, 2, 3… in time order.": "シリアル番号はすでに時刻順に 1、2、3… となっています。",
+  "Their card received: QSL_RCVD Y, QSLRDATE today.": "相手のカードを受領: QSL_RCVD Y、QSLRDATE は今日。",
+  "You asked for their card: QSL_RCVD R.": "相手のカードを請求: QSL_RCVD R。",
+  "Your card sent: QSL_SENT Y, QSLSDATE today.": "自分のカードを送付: QSL_SENT Y、QSLSDATE は今日。",
+  "{n} chosen|{n} chosen": {
+   "other": "選択 {n} 件"
+  },
+  "{n} shown|{n} shown": {
+   "other": "表示 {n} 件"
+  },
+  "{n} was already so.|{n} were already so.": {
+   "other": "{n} 件はすでにそうなっていました。"
+  },
+  "Duplicate {n} QSO|Duplicate {n} QSOs": {
+   "other": "QSO {n} 件を複製"
+  },
+  "{n} band|{n} bands": {
+   "other": "{n} バンド"
+  },
+  "{n} entity|{n} entities": {
+   "other": "{n} エンティティ"
+  },
+  "{n} mode|{n} modes": {
+   "other": "{n} モード"
+  },
+  "{n} state|{n} states": {
+   "other": "{n} 州"
+  },
+  "{n} zone|{n} zones": {
+   "other": "{n} ゾーン"
+  }
  }
 }

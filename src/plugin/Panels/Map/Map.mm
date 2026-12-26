@@ -802,6 +802,12 @@ void showRecord(int record) {
     if (chooseRecord(record)) gLogged = {record, adifhost::version(scintilla()), mw.chosenHit};
 }
 
+void showLogged(int record) {
+    if (!mapShown()) cmdMap();
+    if (workflow() != 0) switchWorkflow(0);  // History: the log's QSOs
+    showRecord(record);
+}
+
 void iotaGroupsChanged() {
     if (mw.view) [mw.view markChanges:mapview::kChangeDetail];
 }

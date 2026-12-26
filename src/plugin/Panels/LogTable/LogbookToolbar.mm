@@ -241,6 +241,10 @@ void fillTools(NSMenu *menu) {
     const long shown = shownOnly();
     add(menu, T(@"Check Log…"), @"log.tools.check", ^{ openCheckLog(); });
     add(menu, T(@"Find Incomplete QSOs"), @"log.tools.incomplete", ^{ findIncomplete(); });
+    NSMenuItem *renumber = add(menu, T(@"Renumber Serials…"), @"log.tools.renumber", ^{ tableRenumberSerials(); });
+    renumber.toolTip =
+        T(@"Serial numbers (STX) counting from 1 in time order, each contest's apart: the chosen rows, else the rows shown.");
+    renumber.enabled = shown != 0 && table.buffer == buffer();
     [menu addItem:NSMenuItem.separatorItem];
     // Bulk Edit and Shift QSO Times take the chosen rows, else the rows shown, else the whole log; none shown, nothing.
     NSString *bulk = chosen == 1  ? T(@"Bulk Edit 1 Row…")

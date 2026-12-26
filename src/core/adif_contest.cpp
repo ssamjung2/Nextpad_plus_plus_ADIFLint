@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
+#include <map>
 
 namespace adif {
 using i18n::tr;
@@ -457,6 +458,33 @@ int nextSerial(std::string_view text, const DocModel &m, std::string_view contes
         if (!stx.empty() && end && *end == '\0' && n > most) most = n;
     }
     return (int)most + 1;
+}
+
+std::vector<Renumbered> renumberSerials(const std::vector<Record> &qsos, size_t *contests) {
+    std::map<std::string, std::vector<size_t>> byContest;
+    std::vector<std::string> when(qsos.size());
+    for (size_t i = 0; i < qsos.size(); ++i) {
+        byContest[upper(trimmed(qsos[i].get("CONTEST_ID")))].push_back(i);
+        std::string time = trimmed(qsos[i].get("TIME_ON"));
+        if (time.size() == 4) time += "00";  // HHMM is HHMM00 (ADIF's Time)
+        when[i] = trimmed(qsos[i].get("QSO_DATE")) + time;
+    }
+    std::vector<Renumbered> out;
+    for (auto &entry : byContest) {
+        std::vector<size_t> &order = entry.second;
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return when[a] < when[b]; });
+        int serial = 0;
+        for (size_t i : order) {
+            ++serial;
+            const std::string stx = trimmed(qsos[i].get("STX"));
+            char *end = nullptr;
+            const long was = std::strtol(stx.c_str(), &end, 10);
+            if (stx.empty() || !end || *end != '\0' || was != serial) out.push_back({i, serial});
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const Renumbered &a, const Renumbered &b) { return a.index < b.index; });
+    if (contests) *contests = byContest.size();
+    return out;
 }
 
 std::string modeCategory(std::string_view mode) {

@@ -618,6 +618,10 @@ static void routeContentEvents() {
     console::setActivationCalls(activation);
     // The Log Table's Edit in QSO Panel: New QSO edits the record.
     chosenqso::setEditHandler(^(const adif::Record &record) { newqso::editLogged(record); });
+    chosenqso::setShowOnMapHandler(^(int record) {  // the Log Table's Show on World Map
+        console::showView(adif::layout::View::WorldMap);
+        map::showLogged(record);
+    });
     // Bulk Edit's "Records selected in the Log Table".
     logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.
@@ -667,6 +671,8 @@ void saveCsv(const std::vector<adif::Record> &recs, const std::vector<std::strin
 void openCheckLog() { checklog::cmdCheckLog(); }
 void openRemoveDuplicates() { logtools::cmdRemoveDuplicates(); }
 void openCompareLogs() { logtools::cmdCompareLogs(); }
+void openLogSummary() { logtools::cmdSummary(); }
+void openAwards() { awards::cmdAwards(); }
 std::vector<NSString *> familyNames(bool exports) {
     std::vector<NSString *> out;
     for (NSString *name in families::names(exports ? families::kExport : families::kImport)) out.push_back(name);

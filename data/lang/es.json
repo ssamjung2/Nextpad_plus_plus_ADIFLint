@@ -600,7 +600,6 @@
   "Date and Time": "Fecha y hora",
   "Day and night": "Día y noche",
   "Days, hours and minutes must be whole numbers (negative moves earlier).": "Los días, horas y minutos deben ser números enteros (negativo adelanta).",
-  "Delete Rows": "Eliminar filas",
   "Deleted record {n}": "Registro {n} eliminado",
   "Deleted {records} (one undo step: Command-Z brings them back).": "Se eliminaron {records} (un solo paso de deshacer: Comando-Z los recupera).",
   "Delta Division": "Delta Division",
@@ -3951,6 +3950,117 @@
   "{n} of {of}": "{n} de {of}",
   "{what}, {n} placed": "{what}, {n} ubicados",
   "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "Elija una fila: su QSO aparece aquí completo, quién era y por qué valía la pena, con cada campo para editar.",
-  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "Confirmados cuenta lo que acepta cada patrocinador: LoTW y tarjetas QSL, y para el WAZ también eQSL Authenticity Guaranteed. Señale un diploma para ver su regla."
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "Confirmados cuenta lo que acepta cada patrocinador: LoTW y tarjetas QSL, y para el WAZ también eQSL Authenticity Guaranteed. Señale un diploma para ver su regla.",
+  "Added a copy of the QSO at the end, without its upload and QSL statuses. Command-Z takes it away.|Added copies of the {n} QSOs at the end, without their upload and QSL statuses. Command-Z takes them away.": {
+   "one": "Se añadió {n} copia del QSO al final, sin sus estados de subida y QSL. Comando-Z la quita.",
+   "other": "Se añadieron copias de los {n} QSO al final, sin sus estados de subida y QSL. Comando-Z las quita."
+  },
+  "Copied {n} QSO as ADIF: paste it into a log.|Copied {n} QSOs as ADIF: paste them into a log.": {
+   "one": "Se copió {n} QSO como ADIF: pégalo en un log.",
+   "other": "Se copiaron {n} QSO como ADIF: pégalos en un log."
+  },
+  "Copied {n} QSO as CSV, with a heading row of field names.|Copied {n} QSOs as CSV, with a heading row of field names.": {
+   "one": "Se copió {n} QSO como CSV, con una fila de encabezado con los nombres de campo.",
+   "other": "Se copiaron {n} QSO como CSV, con una fila de encabezado con los nombres de campo."
+  },
+  "Copy as CSV": "Copiar como CSV",
+  "Delete": "Eliminar",
+  "Delete {n} QSO?|Delete {n} QSOs?": {
+   "one": "¿Eliminar {n} QSO?",
+   "other": "¿Eliminar {n} QSO?"
+  },
+  "Delete {n} QSO…|Delete {n} QSOs…": {
+   "one": "Eliminar {n} QSO…",
+   "other": "Eliminar {n} QSO…"
+  },
+  "Each of the {contests} contests (CONTEST_ID) counts from 1 in time order: {n} QSOs get new serial numbers. One undo step brings the old ones back.": "Cada uno de los {contests} concursos (CONTEST_ID) cuenta desde 1 en orden cronológico: {n} QSO reciben números de serie nuevos. Un solo paso de deshacer recupera los anteriores.",
+  "Look Up (QRZ.com)": "Buscar (QRZ.com)",
+  "Marked {n} QSO received, dated today.|Marked {n} QSOs received, dated today.": {
+   "one": "Se marcó {n} QSO como recibido, con la fecha de hoy.",
+   "other": "Se marcaron {n} QSO como recibidos, con la fecha de hoy."
+  },
+  "Marked {n} QSO sent, dated today.|Marked {n} QSOs sent, dated today.": {
+   "one": "Se marcó {n} QSO como enviado, con la fecha de hoy.",
+   "other": "Se marcaron {n} QSO como enviados, con la fecha de hoy."
+  },
+  "Marked {n} QSO's card requested.|Marked {n} QSOs' cards requested.": {
+   "one": "Se marcó la tarjeta de {n} QSO como solicitada.",
+   "other": "Se marcaron las tarjetas de {n} QSO como solicitadas."
+  },
+  "One undo step brings them back.": "Un solo paso de deshacer los recupera.",
+  "Received": "Recibida",
+  "Renumber": "Renumerar",
+  "Renumber Serials changes the active log: make this log the active one first.": "Renumerar números de serie cambia el log activo: primero haz que este log sea el activo.",
+  "Renumber Serials…": "Renumerar números de serie…",
+  "Renumber the serials of {n} QSO?|Renumber the serials of {n} QSOs?": {
+   "one": "¿Renumerar el número de serie de {n} QSO?",
+   "other": "¿Renumerar los números de serie de {n} QSO?"
+  },
+  "Renumbered {n} serial number (one undo step).|Renumbered {n} serial numbers (one undo step).": {
+   "one": "Se renumeró {n} número de serie (un solo paso de deshacer).",
+   "other": "Se renumeraron {n} números de serie (un solo paso de deshacer)."
+  },
+  "Requested": "Solicitada",
+  "STX counts from 1 in time order: {n} QSO gets a new serial number. One undo step brings the old ones back.|STX counts from 1 in time order: {n} QSOs get new serial numbers. One undo step brings the old ones back.": {
+   "one": "STX cuenta desde 1 en orden cronológico: {n} QSO recibe un número de serie nuevo. Un solo paso de deshacer recupera los anteriores.",
+   "other": "STX cuenta desde 1 en orden cronológico: {n} QSO reciben números de serie nuevos. Un solo paso de deshacer recupera los anteriores."
+  },
+  "Sent": "Enviada",
+  "Serial numbers (STX) counting from 1 in time order, each contest's apart: the chosen rows, else the rows shown.": "Números de serie (STX) desde 1 en orden cronológico, cada concurso por separado: las filas elegidas o, si no hay, las mostradas.",
+  "Show in Details": "Mostrar en Detalles",
+  "Show on World Map": "Mostrar en el mapa mundial",
+  "The QSO was already marked received.|The {n} QSOs were already marked received.": {
+   "one": "{n} QSO ya estaba marcado como recibido.",
+   "other": "Los {n} QSO ya estaban marcados como recibidos."
+  },
+  "The QSO was already marked sent.|The {n} QSOs were already marked sent.": {
+   "one": "{n} QSO ya estaba marcado como enviado.",
+   "other": "Los {n} QSO ya estaban marcados como enviados."
+  },
+  "The QSO's card was already requested or received.|The {n} QSOs' cards were already requested or received.": {
+   "one": "La tarjeta de {n} QSO ya estaba solicitada o recibida.",
+   "other": "Las tarjetas de los {n} QSO ya estaban solicitadas o recibidas."
+  },
+  "The World Map shows the active log: make this log the active one first.": "El mapa mundial muestra el log activo: primero haz que este log sea el activo.",
+  "The serial numbers already count 1, 2, 3… in time order.": "Los números de serie ya cuentan 1, 2, 3… en orden cronológico.",
+  "Their card received: QSL_RCVD Y, QSLRDATE today.": "Su tarjeta recibida: QSL_RCVD Y, QSLRDATE hoy.",
+  "You asked for their card: QSL_RCVD R.": "Pediste su tarjeta: QSL_RCVD R.",
+  "Your card sent: QSL_SENT Y, QSLSDATE today.": "Tu tarjeta enviada: QSL_SENT Y, QSLSDATE hoy.",
+  "{n} chosen|{n} chosen": {
+   "one": "{n} elegido",
+   "other": "{n} elegidos"
+  },
+  "{n} shown|{n} shown": {
+   "one": "{n} mostrado",
+   "other": "{n} mostrados"
+  },
+  "{n} was already so.|{n} were already so.": {
+   "one": "{n} ya lo estaba.",
+   "other": "{n} ya lo estaban."
+  },
+  "Duplicate {n} QSO|Duplicate {n} QSOs": {
+   "one": "Duplicar {n} QSO",
+   "other": "Duplicar {n} QSO"
+  },
+  "{n} band|{n} bands": {
+   "one": "{n} banda",
+   "other": "{n} bandas"
+  },
+  "{n} entity|{n} entities": {
+   "one": "{n} entidad",
+   "other": "{n} entidades"
+  },
+  "{n} mode|{n} modes": {
+   "one": "{n} modo",
+   "other": "{n} modos"
+  },
+  "{n} state|{n} states": {
+   "one": "{n} estado",
+   "other": "{n} estados"
+  },
+  "{n} zone|{n} zones": {
+   "one": "{n} zona",
+   "other": "{n} zonas"
+  }
  }
 }

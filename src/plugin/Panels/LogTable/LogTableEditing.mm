@@ -91,8 +91,7 @@ void tableRowMenuOpens(NSInteger column) {
     table.rowMenu = RowMenu{true, false, tableChosen(), tableField(column)};
     table.rowRemoveItem.title = tableRemoveTitle(table.rowMenu.clicked);
     table.rowRemoveItem.enabled = !table.rowMenu.clicked.empty();
-    const bool one = table.rowMenu.chosen.rows.size() == 1 && table.buffer == buffer();
-    table.rowEditItem.enabled = table.rowGoToItem.enabled = one;
+    rowItemsFollow(table.rowMenu.chosen);
 }
 
 void tableEditInQsoPanel(NSInteger row) {
@@ -114,15 +113,11 @@ void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog) {
 
 #pragma mark - Writing to the log
 
-// A row action refused: a row chosen in the table names no record in the log as it is now (the table follows the log a moment
-// late), or one it can't tell from another. The status line says so, and VoiceOver.
-static void tableRowsNotWritten() {
+void tableRowsNotWritten() {
     [table.w setNotWritten:ADIFString(tr("Not written: the table changed as you chose these rows. Find their records and choose them again."))];
 }
 
-// Apply cell changes, record removals and new records, worked out from the log at version `v` (their groups are its), as one
-// undo step. An uploaded QSO whose data changes becomes M. Then the table is redrawn at once.
-static bool tableChange(const Version &v, const std::vector<adif::CellChange> &changes, const std::vector<int> &removeGroups,
+bool tableChange(const Version &v, const std::vector<adif::CellChange> &changes, const std::vector<int> &removeGroups,
                         const std::vector<std::vector<std::pair<std::string, std::string>>> &newRecords) {
     NppHandle h = scintilla();
     adif::LintResult r = lint(h);  // a copy: the edit changes the document
@@ -174,10 +169,7 @@ static std::vector<adif::Record> logRecords(NppHandle h, const adif::LintResult 
     return table.buffer == buffer() && !r.structuralErrors ? adif::records(adifhost::text(h), r.model) : table.recs;
 }
 
-// The table's `rows` (model rows, as the table gives them) in the log as it is now, ready for an edit: each one's group in it,
-// found as recordNow finds a record, all at once, and the log's version; with `found`, each one's record as it is now. False,
-// nothing to write, when a row's record went or can't be told from another; the status line and VoiceOver say so.
-static bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, Version *v, std::vector<adif::Record> *found = nullptr) {
+bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, Version *v, std::vector<adif::Record> *found) {
     NppHandle h = scintilla();
     const adif::LintResult &r = lint(h);
     *v = version(h);

@@ -175,6 +175,8 @@ struct Panels {
     bool pending = false;                     // a follow asked for this turn
     bool countsStale = true;                  // Summary and Awards to count again: the log refreshed, a panel shown
     std::vector<bool> countedMask;            // the rows they counted
+    std::string numbers;                      // the status bar's numbers for the whole log (logNumbers)
+    bool numbersStale = true;                 // to work out again: the log refreshed
 };
 Panels panels;
 
@@ -584,11 +586,44 @@ void place() {
     if (panels.column.hidden != hideColumn) panels.column.hidden = hideColumn;
 }
 
+// The whole log's numbers for the status bar (logNumbers), from each record's facts: entities, states and zones worked, modes,
+// bands, the years it spans, its size. "" for another log than the active one (no facts).
+std::string countNumbers() {
+    const std::vector<lf::Facts> &qsos = tableFacts();
+    if (qsos.empty()) return "";
+    const lc::Summary s = lc::summarize(qsos, {});
+    const lc::Awards a = lc::awards(qsos, {});
+    std::vector<std::string> parts;
+    auto count = [&](size_t n, NSString *said) {
+        if (n) parts.push_back(ADIFStd(said));
+    };
+    count(s.entities.size(), TP(@"{n} entity", @"{n} entities", (long long)s.entities.size()));
+    count(a.was.worked, TP(@"{n} state", @"{n} states", (long long)a.was.worked));
+    count(a.waz.worked, TP(@"{n} zone", @"{n} zones", (long long)a.waz.worked));
+    count(s.modes.size(), TP(@"{n} mode", @"{n} modes", (long long)s.modes.size()));
+    count(s.bands.size(), TP(@"{n} band", @"{n} bands", (long long)s.bands.size()));
+    if (!s.years.empty()) {  // newest first
+        const std::string &last = s.years.front().key, &first = s.years.back().key;
+        parts.push_back(first == last ? first : first + "\u2013" + last);
+    }
+    const long long bytes = (long long)adifhost::text(scintilla()).size();
+    parts.push_back(ADIFStd([NSByteCountFormatter stringFromByteCount:bytes countStyle:NSByteCountFormatterCountStyleFile]));
+    std::string out;
+    for (const std::string &p : parts) out += (out.empty() ? "" : " \u00b7 ") + p;
+    return out;
+}
+
 // What the panels show, made again: All Fields and the Map each time (they follow the rows chosen), Summary and Awards only when the
-// rows shown are others or the log refreshed (a row chosen with the arrow keys counts nothing again).
+// rows shown are others or the log refreshed (a row chosen with the arrow keys counts nothing again). And the status bar's count,
+// its numbers for the whole log worked out again only when the log refreshed.
 void followNow() {
     panels.pending = false;
     place();
+    if (wanted() && panels.numbersStale) {
+        panels.numbers = countNumbers();
+        panels.numbersStale = false;
+    }
+    tableUpdateCount();
     if (!panels.column || panels.column.hidden) {
         panels.countsStale = true;
         return;
@@ -625,6 +660,7 @@ void makePanels() {
 
 void panelsFollow(bool counts) {
     panels.countsStale |= counts;
+    panels.numbersStale |= counts;
     if (panels.pending || !panels.column) return;
     panels.pending = true;
     dispatch_async(dispatch_get_main_queue(), ^{ followNow(); });  // once for the changes of this turn
@@ -643,5 +679,19 @@ void togglePanel(PanelKind kind) {
 }
 
 NSString *panelTitle(PanelKind kind) { return ADIFString(tr(kTitles[kind])); }
+
+void showPanel(PanelKind kind) {
+    if (!panelShown(kind)) togglePanel(kind);  // the column follows the setting (its observer), this turn
+    dispatch_async(dispatch_get_main_queue(), ^{  // after that pass: the section shown and laid out
+        NSView *section = panels.sections[kind];
+        if (!section || section.hidden || !panels.column) return;
+        [panels.column layoutSubtreeIfNeeded];
+        [section scrollRectToVisible:section.bounds];
+    });
+}
+
+bool panelsHere() { return table.w && wanted(); }
+
+std::string logNumbers() { return panelsHere() ? panels.numbers : std::string(); }
 
 }  // namespace logtable::internal

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Log Table's state, and the functions its files share: LogTable.mm (the panel, its table filled from the active log),
-// LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars), LogFilterBar.mm (its filter bar) and
-// LogbookPanels.mm (the Logbook's panels). The panel's interface is LogTable.h.
+// LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars), LogFilterBar.mm (its filter bar),
+// LogbookPanels.mm (the Logbook's panels) and LogbookRows.mm (the rows' menu, for managing QSOs). The panel's interface is
+// LogTable.h.
 #pragma once
 
 #import "UI/ToolPane.h"
@@ -83,6 +84,20 @@ void tableExportCsv();
 
 /// The status line, said to VoiceOver too: an action's result or refusal comes where VoiceOver may not be looking.
 void tableSay(NSString *text, int severity);
+/// A row action refused: a row chosen in the table names no record in the log as it is now (the table follows the log a moment
+/// late), or one it can't tell from another. The status line says so, and VoiceOver.
+void tableRowsNotWritten();
+/// Applies cell changes, record removals and new records, worked out from the log at version `v` (their groups are its), as one
+/// undo step. An uploaded QSO whose data changes becomes M. Then the table is redrawn at once. False when nothing was written:
+/// the log isn't the one shown, is read-only or has structural problems, or changed since `v` (the status line says why).
+bool tableChange(const adifhost::Version &v, const std::vector<adif::CellChange> &changes, const std::vector<int> &removeGroups,
+                 const std::vector<std::vector<std::pair<std::string, std::string>>> &newRecords);
+/// The table's `rows` (model rows, as the table gives them) in the log as it is now, ready for an edit: each one's group in it,
+/// found as a record is followed through a change (adif::recordsFollowed), all at once, and the log's version; with `found`, each
+/// one's record as it is now. False, nothing to write, when a row's record went or can't be told from another; the status line
+/// and VoiceOver say so.
+bool rowsNow(const std::vector<NSInteger> &rows, std::vector<int> *groups, adifhost::Version *v,
+             std::vector<adif::Record> *found = nullptr);
 /// The field of a table column (0 is "#"), or "".
 std::string tableField(NSInteger column);
 /// The Remove item's title, naming the field when there is one.
@@ -184,5 +199,27 @@ bool panelShown(PanelKind kind);
 NSString *panelTitle(PanelKind kind);
 /// A panel shown or hidden (its toolbar button).
 void togglePanel(PanelKind kind);
+/// A panel on, if it isn't, and the column scrolled to it (the rows' menu's Show in Details, Log Summary and Awards).
+void showPanel(PanelKind kind);
+/// Whether the panels belong where the table is: the Logbook view or the table's own window, not a console frame of Operating or
+/// Activation (those have their own QSO Details and Static Map).
+bool panelsHere();
+/// The status bar's numbers for the whole log: "98 entities · 41 states · 22 zones · 7 modes · 12 bands · 2019–2026 · 64 KB" (none
+/// that are 0), worked out once each time the log refreshes, in the panels' pass; "" where the panels don't belong (panelsHere) or
+/// before it first runs.
+std::string logNumbers();
+
+// In LogbookRows.mm.
+
+/// The rows' menu's items for managing QSOs, added to `menu` in the sheet's order: Edit in QSO Panel, Show in Details, Show on
+/// World Map, Look Up (QRZ.com); QSL ▸ Sent, Received, Requested; Copy as ADIF, Copy as CSV, Duplicate N QSOs, Delete N QSOs…; Log
+/// Summary, Awards, Go to Record in the Editor. Each acts on what the menu took as it opened (tableMenuChosen).
+void addRowItems(NSMenu *menu);
+/// The rows' menu opens over `chosen`: its items enabled for them (one row of the active log for Edit, the World Map and Go to; one
+/// with a CALL for Look Up; the active log's rows for a write), Duplicate and Delete named for how many.
+void rowItemsFollow(const Chosen &chosen);
+/// Renumber Serials… (Log Tools): STX counting from 1 in time order, each contest's apart (adif::renumberSerials), for the chosen
+/// rows, else the rows shown; asked first, then one undo step.
+void tableRenumberSerials();
 
 }  // namespace logtable::internal

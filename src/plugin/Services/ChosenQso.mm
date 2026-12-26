@@ -31,6 +31,7 @@ std::vector<adif::Record> gChosen;
 std::vector<std::pair<std::string, std::string>> gContact;
 intptr_t gBuffer = 0;  // the log the choice was made in
 void (^gEditHandler)(const adif::Record &) = nil;
+void (^gShowOnMapHandler)(int) = nil;
 
 void posted() { [NSNotificationCenter.defaultCenter postNotificationName:ADIFChosenQsoChangedNotification object:nil]; }
 
@@ -197,5 +198,11 @@ void edit(const adif::Record &record) {
 }
 
 void setEditHandler(void (^handler)(const adif::Record &record)) { gEditHandler = [handler copy]; }
+
+void showOnMap(int record) {
+    if (gShowOnMapHandler) gShowOnMapHandler(record);
+}
+
+void setShowOnMapHandler(void (^handler)(int record)) { gShowOnMapHandler = [handler copy]; }
 
 }  // namespace chosenqso

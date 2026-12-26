@@ -1073,6 +1073,22 @@
     "ko": "Country data, LoTW users, award references and service accounts."
    }
   },
+  "Delete Rows": {
+   "translations": {
+    "de": "Zeilen löschen",
+    "es": "Eliminar filas",
+    "fr": "Supprimer les lignes",
+    "ja": "行を削除",
+    "ko": "행 삭제"
+   },
+   "after": {
+    "de": "Days, hours and minutes must be whole numbers (negative moves earlier).",
+    "es": "Days, hours and minutes must be whole numbers (negative moves earlier).",
+    "fr": "Days, hours and minutes must be whole numbers (negative moves earlier).",
+    "ja": "Days, hours and minutes must be whole numbers (negative moves earlier).",
+    "ko": "Days, hours and minutes must be whole numbers (negative moves earlier)."
+   }
+  },
   "Delete Saved Layout...": {
    "translations": {
     "de": "Gespeichertes Layout löschen...",

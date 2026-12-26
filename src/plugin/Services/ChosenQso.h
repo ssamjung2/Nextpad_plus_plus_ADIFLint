@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The logged QSOs chosen in the Log Table: QSO Details and the Static Map show them in place of New QSO's contact until Back to
-// New QSO, a new contact typed in New QSO, or another log. And Edit in QSO Panel, handed to New QSO.
+// New QSO, a new contact typed in New QSO, or another log. And Edit in QSO Panel, handed to New QSO, and Show on World Map,
+// handed to the plugin (the Map is another panel's).
 //
 // Notifications: ADIFChosenQsoChangedNotification.
 #pragma once
@@ -44,5 +45,10 @@ currentqso::Details details();
 void edit(const adif::Record &record);
 /// New QSO's: what Edit in QSO Panel calls.
 void setEditHandler(void (^handler)(const adif::Record &record));
+/// Show on World Map (the Log Table's rows' menu): the World Map view, with the QSO numbered `record` (1-based, in the active log)
+/// chosen on the Map (its handler; nothing before the plugin has set one).
+void showOnMap(int record);
+/// The plugin's: what Show on World Map calls.
+void setShowOnMapHandler(void (^handler)(int record));
 
 }  // namespace chosenqso

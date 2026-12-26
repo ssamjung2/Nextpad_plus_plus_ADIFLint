@@ -88,5 +88,8 @@ void applyPanes();
 /// The QSO with this record number shown on the Map, when it is open (after New QSO logs it): listed in Selected, its square
 /// chosen; chosen again when the log's own check after the write finds the same log.
 void showRecord(int record);
+/// Show on World Map (the Log Table's rows' menu): the Map, made and shown if it isn't, in History (your log; On the Air left), with
+/// the QSO numbered `record` chosen as showRecord chooses it.
+void showLogged(int record);
 
 }  // namespace map

@@ -4059,6 +4059,26 @@ static void testContestAndSpothole() {
                       "<CALL:4>K2CD <QSO_DATE:8>20260101 <TIME_ON:4>1800 <BAND:3>20m <MODE:3>SSB <STX:2>99 <EOR>\n";
     LintResult r = lintModel(log);
     CHECK(nextSerial(log, r.model, "ARRL-FIELD-DAY") == 13 && nextSerial(log, r.model, "") == 100, "next serial per contest");
+    {  // Renumber Serials: each contest from 1 in time order, the same time in their order, only the STX that change.
+        auto qso = [](const char *contest, const char *date, const char *time, const char *stx) {
+            Record q;
+            q.fields = {{"QSO_DATE", date}, {"TIME_ON", time}};
+            if (*contest) q.fields.emplace_back("CONTEST_ID", contest);
+            if (*stx) q.fields.emplace_back("STX", stx);
+            return q;
+        };
+        std::vector<Record> qsos = {qso("CQ-WPX-CW", "20260328", "0010", "5"), qso("cq-wpx-cw", "20260328", "000500", "001"),
+                                    qso("ARRL-SS-CW", "20261107", "2100", "1"), qso("CQ-WPX-CW", "20260328", "0010", ""),
+                                    qso("", "20260101", "1200", "3")};
+        size_t contests = 0;
+        std::vector<Renumbered> got = renumberSerials(qsos, &contests);
+        std::string said;
+        for (const Renumbered &n : got) said += " " + std::to_string(n.index) + "=" + std::to_string(n.serial);
+        CHECK(said == " 0=2 3=3 4=1" && contests == 3,
+              "Renumber Serials: WPX 0005 (001 is 1) then the two at 0010 in order, SS kept at 1, none's own 1; 3 contests:%s",
+              said.c_str());
+        CHECK(renumberSerials({}).empty(), "Renumber Serials: no QSOs, nothing");
+    }
     Record q;
     q.fields = {{"CALL", "K1AB"}, {"BAND", "20m"}, {"MODE", "FM"}};
     CHECK(contestDupes(log, r.model, "ARRL-FIELD-DAY", q) == std::vector<int>({1}), "FM is Phone like SSB: a dupe");

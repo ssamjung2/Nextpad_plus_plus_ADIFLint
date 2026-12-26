@@ -30,7 +30,7 @@ bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse re
 }
 
 void ask(NSWindow *window, NSString *ident, NSString *message, NSString *detail, NSArray<NSString *> *buttons,
-         void (^answered)(NSInteger index)) {
+         void (^answered)(NSInteger index), bool destructive) {
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = message;
     alert.informativeText = detail;
@@ -39,6 +39,7 @@ void ask(NSWindow *window, NSString *ident, NSString *message, NSString *detail,
         alert.buttons[i].identifier = [NSString stringWithFormat:@"%@.%lu", ident, (unsigned long)i];
     // Escape in every language: NSAlert gives it only to a button titled "Cancel" (AppKit's documentation), so the last one takes it.
     if (alert.buttons.count > 1) alert.buttons.lastObject.keyEquivalent = @"\e";
+    if (destructive && alert.buttons.count) alert.buttons.firstObject.hasDestructiveAction = YES;
     alert.window.identifier = ident;
     theme::host(alert.window);  // before it shows, as every sheet is
     void (^done)(NSModalResponse) = ^(NSModalResponse r) {

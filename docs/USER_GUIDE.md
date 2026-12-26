@@ -1572,7 +1572,9 @@ rows' menu still has **Use in New QSO** and **Refresh**.
 
 **Log Table...** opens the **Logbook** view (⌘3), which shows every record in a table with a filter box, and
 edits like a spreadsheet. How many records it shows ("Log: 1204 QSOs", "Log: 12 of 1204 shown" while filtered) is in
-the status bar, or under the table in its own window; the **ⓘ** beside the filter box says how to edit. It is an operating panel too: a frame of the Operating view, or a window of its own.
+the status bar, or under the table in its own window. In the Logbook view and the table's own window it is the whole log at
+a glance: "1204 QSOs · 12 shown · 1 chosen · 98 entities · 41 states · 22 zones · 7 modes · 12 bands · 2019–2026 · 640 KB"
+(the states and zones worked, the years it spans, the file's size); the **ⓘ** beside the filter box says how to edit. It is an operating panel too: a frame of the Operating view, or a window of its own.
 Dates and times read as 2026-10-06 and 22:30. The `.adi` file
 stays the document: every change is written into it as one undo step (Command-Z in the
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
@@ -1637,7 +1639,7 @@ Editing:
 - An empty value removes the field from the record. Dates and times may be typed as shown
   (2026-10-06, 22:30) or as ADIF writes them (20261006, 2230).
 - **Delete** removes the active column's field from the selected rows (with no active cell, it
-  clears nothing); **Command-Delete** deletes the selected rows.
+  clears nothing); **Command-Delete** deletes the selected rows at once (one undo step brings them back).
 - **Command-D** (Fill Down) copies the first selected row's value in the active column to
   the other selected rows.
 - **Command-C** copies the selected rows as tab-separated text, with a heading row of field
@@ -1651,11 +1653,23 @@ Editing:
   choose it in the **Add field** row, then **Add Column**; one no record has yet starts empty, ready to
   fill in or paste into), or **Remove
   *FIELD* from Every Record** to delete the field under the pointer from the whole log.
-- Right-click a row for **Edit in QSO Panel** and **Go to Record in the Editor** (one row chosen), and the same commands:
-  **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Delete
-  Rows**, **Add Row**, **Add Field…** and **Remove *FIELD* from Every Record** (the field of the
-  column under the pointer). A right-click on a row outside the selection chooses that row, and the
-  column clicked becomes the active one, so the commands act on what you right-clicked.
+- Right-click a row to manage its QSO, or the QSOs chosen:
+  - **Edit in QSO Panel**, **Show on World Map** (the World Map view, the Map showing your log, the QSO chosen on it) and
+    **Look Up (QRZ.com)** (the call's page, in your browser), for one row; **Show in Details** turns the Details panel on
+    (in a frame of Operating or Activation, it shows QSO Details).
+  - **QSL ▸ Sent** sets QSL_SENT to Y and QSLSDATE to today; **Received** sets QSL_RCVD to Y and QSLRDATE to today;
+    **Requested** sets QSL_RCVD to R (you asked for their card), with no date, as ADIF has it. QSOs already so are left as
+    they are, and the status line says how many. One undo step for them all.
+  - **Copy as ADIF** (the records, ready to paste into a log) and **Copy as CSV** (the columns shown, with a heading row).
+  - **Duplicate 1 QSO** adds a copy at the end of the log, without its upload and QSL statuses, and chooses it.
+  - **Delete 1 QSO…** asks first (the number follows the rows chosen); one undo step brings them back.
+  - **Log Summary** and **Awards** turn their panels on (in a frame of Operating or Activation, they open their windows), and
+    **Go to Record in the Editor**, for one row.
+  - Then the spreadsheet's commands: **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Add Row**, **Add Field…** and
+    **Remove *FIELD* from Every Record** (the field of the column under the pointer).
+
+  A right-click on a row outside the selection chooses that row, and the column clicked becomes the active one, so the
+  commands act on what you right-clicked.
 - Editing needs the log the table shows to be the active document, writable, and free of
   structural errors (run Fix Field Lengths first if needed); otherwise the table says why and
   changes nothing. If the log changes while you choose rows or type, nothing is written and
@@ -1674,7 +1688,9 @@ menu has the same menus.
 - **Import** opens an import: from LoTW, QRZ.com Logbook, eQSL, eQSL.info or DxQSO, a CSV file, or WSJT-X's log.
 - **Export** saves the **QSOs Shown as CSV…** (the rows shown, in the columns shown), or opens an export: activation logs,
   CSV, Cabrillo or QSL labels.
-- **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Bulk Edit…** (named for the rows
+- **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Renumber Serials…** (for a
+  contest log: STX, the serial number sent, counting from 1 in time order, each contest's QSOs apart by CONTEST_ID; on the rows
+  chosen, else the rows shown; it asks first, and one undo step brings the old numbers back), **Bulk Edit…** (named for the rows
   chosen: **Bulk Edit 3 Rows…** edits only those; with none chosen, the rows shown), **Shift QSO Times…** (the same rows),
   **Remove Duplicates…**, **Sort & Organize…** (with the table's sort and its
   columns as shown, so the file can take the order you see), **Compare and Merge Logs…**, **Uploads & Confirmations…** and

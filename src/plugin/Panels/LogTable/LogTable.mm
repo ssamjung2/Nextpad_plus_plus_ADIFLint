@@ -67,10 +67,22 @@ static bool isTimeField(const std::string &f) {
 bool tableVisible() { return table.host.shown; }
 
 // Its summary: how many records, or how many of them the search shows; in the one window's status bar ("Log: 257 QSOs"), else
-// its status line.
+// its status line. In the Logbook (and the table's own window), the log's numbers too: "257 QSOs · 2 shown · 1 chosen · 98
+// entities · … · 2019–2026 · 64 KB" (the status bar's text before it names the log).
 void tableUpdateCount() {
     if (!table.w) return;
     const size_t shown = [table.w.table shownRows].size(), all = table.recs.size();
+    const std::string numbers = logNumbers();
+    if (!numbers.empty()) {
+        NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:TP(@"{n} QSO", @"{n} QSOs", (long long)all)];
+        if (shown != all) [parts addObject:TP(@"{n} shown", @"{n} shown", (long long)shown)];
+        if (const size_t chosen = [table.w.table selectedRows].size())
+            [parts addObject:TP(@"{n} chosen", @"{n} chosen", (long long)chosen)];
+        [parts addObject:ADIFString(numbers)];
+        NSString *line = [parts componentsJoinedByString:@" · "];
+        [table.w setSummary:line full:line severity:-1];
+        return;
+    }
     NSString *full = shown == all ? ADIFString(plural(all, "record"))
                                   : [NSString stringWithFormat:T(@"%zu of %@"), shown, ADIFString(plural(all, "record"))];
     NSString *brief = shown == all ? TP(@"Log: {n} QSO", @"Log: {n} QSOs", (long long)all)
@@ -315,7 +327,11 @@ void open() {
         table.addRow = [w addOptionRow:@[ ADIFLabel(@"Add field:"), table.addName, addOk, addCancel ]];
         table.addRow.hidden = YES;
         NSMenu *rowMenu = [[NSMenu alloc] initWithTitle:@"Log Table"];
-        rowMenu.autoenablesItems = NO;  // Remove is enabled over a field's column only
+        rowMenu.autoenablesItems = NO;  // each item follows the rows it opens over (rowItemsFollow); Remove, a field's column
+        // Managing QSOs (LogbookRows.mm), then the spreadsheet's cells, then rows and fields added and removed. Command-Delete
+        // deletes the rows chosen at once, as in a spreadsheet; the menu's Delete N QSOs… asks first.
+        addRowItems(rowMenu);
+        [rowMenu addItem:NSMenuItem.separatorItem];
         NSString *back = [NSString stringWithFormat:@"%C", (unichar)NSBackspaceCharacter];
         auto rowItem = [&](NSString *title, NSString *key, NSEventModifierFlags mods, void (^block)(void)) {
             NSMenuItem *item = [rowMenu addItemWithTitle:T(title) action:nil keyEquivalent:key];
@@ -331,18 +347,6 @@ void open() {
         // What was right-clicked, taken as the menu opened.
         rowItem(@"Fill Down", @"d", NSEventModifierFlagCommand, ^{ tableFillDown(tableMenuChosen()); });
         rowItem(@"Clear Cells", back, 0, ^{ tableClearCells(tableMenuChosen()); });
-        rowItem(@"Delete Rows", back, NSEventModifierFlagCommand, ^{ tableDeleteRows(tableMenuChosen()); });
-        [rowMenu addItem:NSMenuItem.separatorItem];
-        // The chosen QSO, in the QSO panel or the editor (# double-clicked went to the editor until bv-17).
-        table.rowEditItem = rowItem(@"Edit in QSO Panel", @"", 0, ^{
-            std::vector<NSInteger> rows = tableMenuChosen().rows;
-            if (rows.size() == 1) tableEditInQsoPanel(rows[0]);
-        });
-        table.rowGoToItem = rowItem(@"Go to Record in the Editor", @"", 0, ^{
-            std::vector<NSInteger> rows = tableMenuChosen().rows;
-            if (rows.size() == 1 && table.buffer == buffer() && (size_t)rows[0] < table.starts.size())
-                goTo(scintilla(), table.starts[(size_t)rows[0]], true);
-        });
         [rowMenu addItem:NSMenuItem.separatorItem];
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
         rowItem(@"Add Field…", @"", 0, ^{ tableShowAddField(); });

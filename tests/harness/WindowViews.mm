@@ -1184,6 +1184,23 @@ void chosenQso() {
     CHECK(H.doc == before && value(@"CALL") == "K1ABD" && cancel.hidden, "Cancel: nothing written, K1ABD back (%s)",
           value(@"CALL").c_str());
 
+    // Show on World Map, from the rows' menu with K7BKV chosen: the World Map view, the Map in History with K7BKV listed in Selected;
+    // then back to the Activation view.
+    {
+        pick(@[ @"K7BKV" ]);
+        perform(item(rowsMenu(), @"Show on World Map"));
+        pump(0.4);
+        NSView *root = panelView(windowIdentified(@"map.window"));
+        NSSegmentedControl *kind = (NSSegmentedControl *)viewWithIdentifier(root, @"map.list.kind");
+        NSTableView *list = (NSTableView *)viewWithIdentifier(root, @"map.list.table");
+        const std::string first = list.numberOfRows ? str(cell(list, 0, @"call")) : "none", workflow = iniValue("mapWorkflow");
+        CHECK(switcher().selectedSegment == kMap && workflow != "1" && kind.selectedSegment == 0 && list.numberOfRows == 1 &&
+                  first == "K7BKV",
+              "Show on World Map: the World Map view (%ld), History (mapWorkflow \"%s\"), Selected (%ld) listing %ld: %s",
+              (long)switcher().selectedSegment, workflow.c_str(), (long)kind.selectedSegment, (long)list.numberOfRows, first.c_str());
+        choose(kActivation);
+    }
+
     // The Static Map's menu in its frame's ⋯ menu; Size moves the frame's place in its stack, kept as a dragged divider is.
     NSView *mapFrame = frameOf(@"contactmap");
     NSMenu *acts = [mapFrame respondsToSelector:@selector(actionsMenu)] ? [mapFrame performSelector:@selector(actionsMenu)] : nil;
@@ -1517,7 +1534,7 @@ void logbook() {
     for (NSMenuItem *mi in itemsOf(imports)) importCount += [mi.identifier hasPrefix:@"log.import."];
     for (NSMenuItem *mi in itemsOf(exports)) exportCount += [mi.identifier hasPrefix:@"log.export."];
     CHECK(one == "Bulk Edit 1 Row…" && none == "Bulk Edit…" &&
-              toolIds == "check incomplete bulk shift dupes organize merge uploads lengths" &&
+              toolIds == "check incomplete renumber bulk shift dupes organize merge uploads lengths" &&
               importCount == 7 && exportCount == 5 && [exports.itemArray.firstObject.identifier isEqualToString:@"log.export.shown.csv"],
           "Log Tools: %s, then %s (%s); Import lists %ld, Export %ld (first %s)", one.c_str(), none.c_str(), toolIds.c_str(),
           (long)importCount, (long)exportCount, str(exports.itemArray.firstObject.identifier).c_str());

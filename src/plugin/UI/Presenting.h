@@ -22,9 +22,11 @@ NSPopover *popover(NSPopoverBehavior behaviour, NSView *content);
 bool sheet(NSWindow *sheet, NSWindow *parent, void (^handler)(NSModalResponse returnCode) = nil);
 /// A question: an alert saying `message`, `detail` under it, with `buttons` (translated; the first the default, the last the one
 /// Escape answers), hosted, run as a sheet on `window` so only that window waits (app-modal with none). The alert's window is named
-/// `ident` and each button `ident.N` (N from 0), for the harness. `answered` gets the index of the button chosen.
+/// `ident` and each button `ident.N` (N from 0), for the harness. `answered` gets the index of the button chosen. `destructive`: the
+/// first button is marked as one that deletes (NSButton's hasDestructiveAction; HIG, Alerts: "Use the destructive style to identify
+/// a button that performs a destructive action"), which also takes Return away from it.
 void ask(NSWindow *window, NSString *ident, NSString *message, NSString *detail, NSArray<NSString *> *buttons,
-         void (^answered)(NSInteger index));
+         void (^answered)(NSInteger index), bool destructive = false);
 /// Why a web page didn't open (ADIFOpenURL's `refused`, Offline Mode on), for a window with no status line of its own: an alert with
 /// OK, hosted, run as a sheet on `window` so only that window waits (HIG, Sheets; NSAlert's beginSheetModalForWindow:). With no
 /// window, app-modal (runModal).

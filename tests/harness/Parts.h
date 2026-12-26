@@ -198,6 +198,9 @@ void filters();
 /// The Logbook's panels in the Log Table's own window: Details following the chosen row, its fields edited and added; the Map,
 /// Summary and Awards by their buttons and the Panels menu, counting the QSOs shown or chosen; the column hidden with none on.
 void panels();
+/// The Logbook's rows' menu in the Log Table's own window: its items in order and enabled for the rows; Look Up, QSL ▸, Copy as ADIF
+/// and CSV, Duplicate, Delete… asked; Show in Details, Log Summary and Awards; Log Tools' Renumber Serials…; the status line's numbers.
+void managing();
 /// The row actions, Bulk Edit Selected... and Remove FIELD from Every Record just after the log changed: into the records chosen, found
 /// in the log as it is, or into none and said; the field the headings' menu opened over, by its name.
 void rows();

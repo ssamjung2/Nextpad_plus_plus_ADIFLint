@@ -161,6 +161,9 @@ void openOrganize(bool seeded, const std::vector<adif::SortKey> &seedKeys, const
 void openCheckLog();
 void openRemoveDuplicates();
 void openCompareLogs();
+/// Log Summary... and Awards..., as their menu items open them: the Log Table's rows' menu, where the Logbook's panels aren't.
+void openLogSummary();
+void openAwards();
 /// The Import (`exports` false) or Export family's windows (Tools/Families.h): their names in its popup's order, English, marked
 /// for translation. The Logbook's Import and Export menus list them.
 std::vector<NSString *> familyNames(bool exports);

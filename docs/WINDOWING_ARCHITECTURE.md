@@ -444,7 +444,15 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   Map draws the shown or chosen QSOs over Natural Earth's land; Summary and Awards are `adif::logcounts` (core) over the filter
   bar's facts and the table's shown rows. They follow once per turn (`panelsFollow`, coalesced) after a refresh, a filter, the
   search or the selection. The column shows only where the window's toolbar is the Logbook's (the Logbook view, the table's own
-  window); the panel buttons are a select-any `NSToolbarItemGroup` (`log.toolbar.panels`), as Operating's.
+  window); the panel buttons are a select-any `NSToolbarItemGroup` (`log.toolbar.panels`), as Operating's. The same pass works
+  out the status line's numbers for the whole log (`logNumbers`: entities, states, zones, modes, bands, years, size), once per
+  refresh and only where the panels belong, so an edit doesn't count the log again on every keystroke elsewhere.
+- The **Logbook's rows' menu** (bv-19, `LogbookRows.mm`) holds the items for managing QSOs; `LogTable.mm` adds the spreadsheet's
+  after them. Each takes the rows the menu took as it opened (`tableMenuChosen`) and writes through `tableChange` into the
+  records `rowsNow` finds in the log as it is now. A question (Delete…, Renumber Serials…) keeps the table's records as they were
+  and finds the rows again when it is answered (`adif::recordsFollowed`), since a refresh may come in between. **Show on World
+  Map** is handed to the plugin (`chosenqso::showOnMap`, set in `ADIFLint.mm`): a panel can't call another panel's module, so
+  the shell opens the World Map view and calls `map::showLogged` (History, the record chosen as `map::showRecord` chooses it).
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar
