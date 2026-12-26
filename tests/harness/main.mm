@@ -161,6 +161,7 @@ const std::vector<Mode> &modes() {
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
         {"LogTable", "rows", logtable::rows, {}},
         {"LogTable", "filters", logtable::filters, {}},
+        {"LogTable", "panels", logtable::panels, {}},
         {"LogTools", "stale", logtools::stale, {}},
         {"CheckLog", "stale", checklog::stale, {}},
         {"Exports", "stale", exports::stale, {}},

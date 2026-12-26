@@ -195,6 +195,9 @@ void edits();
 /// The filter bar: each filter, together with the others and the search; Clear, Find Incomplete QSOs, the Filters button, More
 /// Filters… in a narrow window, Bulk Edit on the rows shown.
 void filters();
+/// The Logbook's panels in the Log Table's own window: Details following the chosen row, its fields edited and added; the Map,
+/// Summary and Awards by their buttons and the Panels menu, counting the QSOs shown or chosen; the column hidden with none on.
+void panels();
 /// The row actions, Bulk Edit Selected... and Remove FIELD from Every Record just after the log changed: into the records chosen, found
 /// in the log as it is, or into none and said; the field the headings' menu opened over, by its name.
 void rows();

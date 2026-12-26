@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Log Table's state, and the functions its files share: LogTable.mm (the panel, its table filled from the active log),
-// LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars) and LogFilterBar.mm (its filter bar). The
-// panel's interface is LogTable.h.
+// LogTableEditing.mm (its editing, as in a spreadsheet), LogbookToolbar.mm (its toolbars), LogFilterBar.mm (its filter bar) and
+// LogbookPanels.mm (the Logbook's panels). The panel's interface is LogTable.h.
 #pragma once
 
 #import "UI/ToolPane.h"
@@ -107,6 +107,8 @@ void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog);
 /// (the table then shows the log as it is), and `row` when nothing is written for another reason: the "#" column, or a write
 /// refused (the status line says why).
 NSInteger tableEdit(NSInteger row, size_t column, NSString *text);
+/// The same for a field by name, whether or not the table shows it (the Logbook's Details, its All Fields).
+NSInteger tableEditField(NSInteger row, const std::string &field, NSString *text);
 /// Copies the selected rows' cells, in the columns' order shown, with a heading row of field names, as tab-separated text: for
 /// Numbers or Excel, or this table.
 void tableCopy();
@@ -164,5 +166,23 @@ std::vector<bool> filterRowsFor(std::string_view text, const adif::LintResult &r
 void clearFilters();
 /// Find Incomplete QSOs (Log Tools): the rows without a name, QTH or grid, the bar shown.
 void findIncomplete();
+/// Each record's facts for the rows as the table shows them (by model row; none before they are worked out, or for another log):
+/// worked out once for each refresh, as a filter or a panel first needs them.
+const std::vector<adif::logfilter::Facts> &tableFacts();
+
+// In LogbookPanels.mm.
+
+/// The Logbook's panels, in the order the column shows them.
+enum PanelKind { kDetailsPanel, kMapPanel, kSummaryPanel, kAwardsPanel, kPanelKinds };
+/// The column of panels at the table's right (the pane's sideView), made once, with the table.
+void makePanels();
+/// The panels show what the table shows and has chosen now: once, after this turn's changes. `counts`: Summary and Awards count
+/// again though the rows shown are the same (the log refreshed); else only when they are others.
+void panelsFollow(bool counts = false);
+/// Whether a panel is on (tablePanels), and its name ("Details").
+bool panelShown(PanelKind kind);
+NSString *panelTitle(PanelKind kind);
+/// A panel shown or hidden (its toolbar button).
+void togglePanel(PanelKind kind);
 
 }  // namespace logtable::internal

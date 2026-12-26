@@ -62,6 +62,7 @@ void tools() {
               "sorted by TIME_ON: %s", cell(t, 0, @"3").UTF8String);
         [t selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
         CHECK(H.pos == (intptr_t)H.doc.find("<CALL:4>K1AB"), "selecting a row moves the caret to its record");
+        pump(0.3);  // the Logbook's panels follow the row chosen, a moment later
         [tw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(tw.contentView) == 0, "Log Table controls do not overlap (%d)", overlaps(tw.contentView));
         snapshot(tw, "log-table");

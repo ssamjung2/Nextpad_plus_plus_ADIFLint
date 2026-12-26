@@ -71,6 +71,15 @@
 /// The report's text, or "" when none was set.
 - (NSString *)text;
 
+/// A column at the right of the table, from its top to its bottom (the Logbook's panels); nil, none. Its leading edge is dragged to
+/// widen it (onSideWidth keeps the width). Hidden, the table takes the room again.
+@property(nonatomic, strong) NSView *sideView;
+/// Its width (200 at least; the table keeps 320); set, the column takes it. While it shows, the pane is at least the table's least
+/// and the column wide (as a window with an inspector).
+@property(nonatomic) CGFloat sideWidth;
+/// The column's edge dragged to a new width: to keep it.
+@property(nonatomic, copy) void (^onSideWidth)(CGFloat width);
+
 #pragma mark - A panel's summary, help, filters and buttons
 
 /// Its summary, as given (translated by its owner): `brief` for a section of the one window's status bar ("Spots: 536 of 1,165 ·

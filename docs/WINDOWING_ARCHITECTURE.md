@@ -438,6 +438,13 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   applies them with the text search, set before `setRows:` on a refresh so the table is made once. Its choices last the session
   (`table.filter`); `tableFiltersHidden` keeps whether it shows. A frame-width observer moves the filters from Program on into
   More Filters… when the row can't hold them on one line (as the Map's bar).
+- The **Logbook's panels** (bv-19, `LogbookPanels.mm`) are a column in `ADIFToolPane`'s `sideView`, beside the table's scroll
+  view under the search's row, with a drag edge whose width `tableSideWidth` keeps; `tablePanels` lists the panels on. Details
+  reuses QSO Details' view (`UI/QsoDetailsView.mm`, `chosenOnly`) and adds All Fields, written through `tableEditField`; the
+  Map draws the shown or chosen QSOs over Natural Earth's land; Summary and Awards are `adif::logcounts` (core) over the filter
+  bar's facts and the table's shown rows. They follow once per turn (`panelsFollow`, coalesced) after a refresh, a filter, the
+  search or the selection. The column shows only where the window's toolbar is the Logbook's (the Logbook view, the table's own
+  window); the panel buttons are a select-any `NSToolbarItemGroup` (`log.toolbar.panels`), as Operating's.
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar
@@ -507,7 +514,7 @@ autosave name) never change; the panel table maps each id to its name.
 | Frame | `ADIFDockFrame`, `ADIFDockHeader`, `ADIFDockBody` | `ADIFConsoleFrame` and its parts |
 | QSO | `NewQsoPanel.{h,mm}`, `ADIFNewQsoPanel` (an `NSObject`), `kDockNewQso`; its logic in `ADIFLint.mm` | `Panels/Qso/`: the panel's window and view `ADIFQsoPanel` (`QsoPanel`), New QSO's logic `newqso::` (`NewQso`); id `newqso` stays |
 | Static Map | `kDockContactMap`, `ADIFContactMapView` (in `Workspace.mm`), `toggleContactMap` | `Panels/StaticMap/`, `staticmap::`, its view `ADIFStaticMapView`; id `contactmap` stays |
-| QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `qsodetails::`, its view `ADIFQsoDetailsView` |
+| QSO Details | `kDockQsoInfo`, `ADIFQsoDetailsView` (in `Workspace.mm`) | `Panels/QsoDetails/`, `qsodetails::`, its view `ADIFQsoDetailsView` (`UI/QsoDetailsView.h`, shared with the Logbook's Details) |
 | Interactive Map | `Map.{h,mm}`, `worldmap::`, `ADIFMapWindow`; `MapView.{h,mm}`, `mapkit::` | `Panels/Map/`, `map::`; `mapview::` (not the name of Apple's framework) |
 | Map layer (the sidebar's) | `MapLayerId` with per-layer arrays; a layer named in 8 files (G34) | `MapLayerSpec`, one entry each in `mapLayers()` (`Panels/Map/MapLayerTable.h`): its row and boxes, their settings and tooltips, its legend row, its hit test and its words for VoiceOver; drawn by the picture layers (`PictureLayerSpec`) whose entries name it (h8m3b, 2026-12-07) |
 | Sync Activity | `Monitor.{h,mm}`, `monitor::`, which is also the capture engine | `Panels/SyncActivity/` for the panel; `Services/Capture` for the sockets, file watching and queue |

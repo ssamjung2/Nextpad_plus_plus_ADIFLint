@@ -3,7 +3,7 @@
 
 // QSO Details' content: see QsoDetailsView.h. Its parts: the column, its headings and marked lines, and show: filling it (with the
 // line naming a chosen QSO first).
-#import "Panels/QsoDetails/QsoDetailsView.h"
+#import "UI/QsoDetailsView.h"
 
 #import "Services/ChosenQso.h"
 
@@ -45,8 +45,22 @@
     return self;
 }
 
-// A QSO chosen in the Log Table, else New QSO's contact.
+- (void)setChosenOnly:(BOOL)chosenOnly {
+    _chosenOnly = chosenOnly;
+    [self refresh];
+}
+
+// A QSO chosen in the Log Table, else New QSO's contact (the Logbook's: a hint).
 - (void)refresh {
+    if (chosenqso::chosen().empty() && _chosenOnly) {
+        for (NSView *v in [_stack.arrangedSubviews copy]) [v removeFromSuperview];
+        NSTextField *hint = [self text:tr("Choose a row: its QSO shows here in full, who it was and why it was worth having, with "
+                                          "every field to edit.")
+                                  font:theme::small()
+                                colour:theme::faint()];
+        hint.identifier = @"qsodetails.hint";
+        return [self addFull:hint];
+    }
     if (chosenqso::chosen().empty()) return [self show:currentqso::details()];
     [self show:chosenqso::details()];
     NSTextField *heading = [self text:chosenqso::heading() font:theme::small(NSFontWeightSemibold) colour:NSColor.labelColor];
@@ -58,7 +72,7 @@
     back.toolTip = T(@"Show the contact in New QSO again (typing a new one does too)");
     [back setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
     [back setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSStackView *line = [NSStackView stackViewWithViews:@[ heading, back ]];
+    NSStackView *line = [NSStackView stackViewWithViews:_chosenOnly ? @[ heading ] : @[ heading, back ]];
     line.alignment = NSLayoutAttributeFirstBaseline;
     line.spacing = 8;
     [_stack insertArrangedSubview:line atIndex:0];

@@ -123,12 +123,18 @@ std::vector<Facts> facts(std::string_view text, const LintResult &lint, const Ma
         f.problem = problems.count(r.group) > 0;
         f.incomplete = r.get("NAME").empty() || r.get("QTH").empty() || r.get("GRIDSQUARE").empty();
         f.km = number(r.get("DISTANCE"));
+        f.call = upper(r.get("CALL"));
+        f.eqslAg = upper(r.get("EQSL_AG")) == "Y";
+        f.satellite = upper(r.get("PROP_MODE")) == "SAT";
         if (auto it = byGroup.find(r.group); it != byGroup.end()) {
             const MapQso &q = *it->second;
             if (!q.iota.empty()) f.programs.insert("IOTA");
             f.dxcc = q.areas.dxcc;
             f.cq = q.areas.cq;
             f.itu = q.areas.itu;
+            f.state = q.areas.state;
+            f.parks = q.potaHunted;
+            f.placed = q.areas.placed, f.lat = q.areas.lat, f.lon = q.areas.lon;
             if (f.km < 0) {
                 // Where it was: its exact place, else its grid square's centre (a country's middle is too far out to say).
                 double lat = q.lat, lon = q.lon, myLat = 0, myLon = 0;

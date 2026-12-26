@@ -868,8 +868,8 @@ void views() {
         std::string is;
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
-        {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.tools | "
-               "status bar | none | 2"},
+        {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.tools "
+               "log.toolbar.panels | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
                       "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
                       "status bar | menu | 3"},
@@ -1410,9 +1410,23 @@ void logbook() {
         if (item.label.length && ![item.itemIdentifier isEqualToString:@"views.switcher"])
             labels += (labels.empty() ? "" : ", ") + str(item.label);
     CHECK([t.identifier isEqualToString:@"log.view.toolbar"] && t.displayMode == NSToolbarDisplayModeIconAndLabel &&
-              t.allowsUserCustomization && labels == "Log, Import, Export, Log Tools",
+              t.allowsUserCustomization && labels == "Log, Import, Export, Log Tools, Panels",
           "the Logbook's toolbar (%s): Icon and Text (%ld), customisable (%d): %s", str(t.identifier).c_str(), (long)t.displayMode,
           t.allowsUserCustomization, labels.c_str());
+
+    // Its panels at the table's right, Details as it comes; in Activation's frame the column hides (QSO Details is a panel there).
+    auto column = [&]() {
+        NSView *v = viewWithIdentifier(window().contentView, @"table.panels");
+        return v && !v.hidden && v.window;
+    };
+    const bool inLogbook = column();
+    choose(kActivation);
+    pump(0.3);
+    const bool inActivation = column();
+    choose(kLog);
+    pump(0.3);
+    CHECK(inLogbook && !inActivation && column(), "the Logbook's panels: shown in the Logbook view (%d), hidden in Activation's frame (%d)",
+          inLogbook, inActivation);
 
     // The Log pop-up names the log; it lists the open logs (not other files), the log shown ticked; choosing one brings it to the front.
     NSString *other = [tmp stringByAppendingPathComponent:@"other.adi"];

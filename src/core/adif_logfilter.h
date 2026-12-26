@@ -32,6 +32,15 @@ struct Facts {
     double watts = -1;                   ///< TX_PWR; -1 not written
     bool problem = false;                ///< Check Log has an error or a warning in it
     bool incomplete = false;             ///< no NAME, QTH or GRIDSQUARE: the rows worth enriching
+    // For the Logbook's panels (adif_logcounts.h, its map):
+    std::string call;                    ///< CALL, upper case
+    bool eqslAg = false;                 ///< EQSL_AG Y: eQSL's Authenticity Guaranteed (ADIF 3.1.6)
+    bool satellite = false;              ///< PROP_MODE SAT
+    std::string state;                   ///< the US state, as the Map resolves it (US QSOs only)
+    std::vector<std::string> parks;      ///< the POTA parks hunted (theirParks, as POTA's list writes them)
+    bool placed = false;                 ///< where it was is known, as closely as the Map knows it (a place, a square, an entity)
+    double lat = 0, lon = 0;             ///< that place, in degrees
+    bool confirmed() const { return byLotw || byEqsl || byCard; }
 };
 
 enum class Confirmation { any, confirmed, notConfirmed, lotw, eqsl, card, notUploaded };

@@ -5,7 +5,7 @@
 #import "Panels/QsoDetails/QsoDetails.h"
 
 #import "Foundation/Observe.h"
-#import "Panels/QsoDetails/QsoDetailsView.h"
+#import "UI/QsoDetailsView.h"
 #import "Services/CurrentQso.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"

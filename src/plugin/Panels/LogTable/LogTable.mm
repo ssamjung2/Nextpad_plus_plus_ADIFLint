@@ -177,6 +177,7 @@ void tableRefresh() {
         tableUpdateCount();
         table.shown = adifhost::version(h);
         followLog();
+        panelsFollow(true);
     } catch (...) {
     }
 }
@@ -268,9 +269,11 @@ void open() {
             filtersShownChanged();
         };
         filterBarPlaced(table.search.superview);
+        makePanels();  // the Logbook's Details, Map, Summary and Awards, at the table's right
         ADIFOnAction(table.search, ^{
             [table.w.table setFilter:table.search.stringValue];
             tableUpdateCount();
+            panelsFollow();
         });
         w.table.onSelectionChanged = ^{
             // The QSOs chosen, shown in QSO Details and the Static Map (Services/ChosenQso.h); one: the editor's caret on its record.
@@ -279,6 +282,7 @@ void open() {
             for (NSInteger row : sel)
                 if (row >= 0 && (size_t)row < table.recs.size()) chosen.push_back(table.recs[(size_t)row]);
             chosenqso::choose(chosen);
+            panelsFollow();  // the Map, All Fields
             if (sel.size() != 1 || table.buffer != buffer() || (size_t)sel[0] >= table.starts.size()) return;
             goTo(scintilla(), table.starts[(size_t)sel[0]], false);
         };

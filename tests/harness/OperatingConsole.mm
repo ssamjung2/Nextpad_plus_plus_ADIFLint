@@ -184,9 +184,10 @@ void layouts() {
                 menus += (menus.empty() ? "" : " ") + str(mi.identifier);
         NSMutableArray *buttons = [NSMutableArray array];
         if (tablePane) collect(tablePane, NSButton.class, buttons);
-        std::string titled;  // the buttons under the table (the filter bar's More Filters… is above it)
+        std::string titled;  // the buttons under the table (the filter bar's More Filters… is above it, Details' Add Field… beside it)
         for (NSButton *b in buttons)
-            if (([b.title hasSuffix:@"…"] || [b.title isEqualToString:@"Add Row"]) && ![b.identifier hasPrefix:@"table.filter."])
+            if (([b.title hasSuffix:@"…"] || [b.title isEqualToString:@"Add Row"]) && ![b.identifier hasPrefix:@"table.filter."] &&
+                ![b.identifier hasPrefix:@"table.fields."])
                 titled += (titled.empty() ? "" : ", ") + str(b.title);
         CHECK(viewWithIdentifier(tablePane, @"table.addrow") && titled == "Add Row" &&
                   menus == "log.log.openfile log.import.0 log.export.shown.csv log.tools.check",

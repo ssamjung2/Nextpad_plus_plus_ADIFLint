@@ -3926,6 +3926,31 @@
   "Keep the QSOs Check Log finds problems in, or those without a name, QTH or grid: the ones worth enriching": "Garder les QSO où Vérifier le journal trouve des problèmes, ou ceux sans nom, QTH ou locator : ceux qui valent la peine d’être complétés",
   "Find Incomplete QSOs": "Trouver les QSO incomplets",
   "Bulk Edit 1 Row Shown…": "Modification groupée de 1 ligne affichée…",
-  "Bulk Edit {n} Rows Shown…": "Modification groupée de {n} lignes affichées…"
+  "Bulk Edit {n} Rows Shown…": "Modification groupée de {n} lignes affichées…",
+  "Add a field to the chosen QSO, with its value (one undo step)": "Ajouter un champ au QSO choisi, avec sa valeur (une étape d’annulation)",
+  "All Fields": "Tous les champs",
+  "CQ zones; confirmed by LoTW, QSL card or eQSL Authenticity Guaranteed (EQSL_AG)": "Zones CQ ; confirmées par LoTW, carte QSL ou eQSL Authenticity Guaranteed (EQSL_AG)",
+  "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)": "Entités DXCC ; confirmées par LoTW ou carte QSL (l’ARRL n’accepte pas eQSL pour le DXCC)",
+  "Entities ({n})": "Entités ({n})",
+  "Grid squares (4 characters) on this band; confirmed by LoTW or QSL card": "Carrés locator (4 caractères) sur cette bande ; confirmés par LoTW ou carte QSL",
+  "Parks hunted: POTA gives the credit from the activators' logs, so there is nothing to confirm": "Parcs chassés : POTA les crédite d’après les journaux des activateurs, il n’y a donc rien à confirmer",
+  "Show or hide {panel} at the table's right": "Afficher ou masquer {panel} à droite du tableau",
+  "Summary": "Résumé",
+  "US states (DC counts for Maryland); confirmed by LoTW or QSL card": "États américains (DC compte pour le Maryland) ; confirmés par LoTW ou carte QSL",
+  "VUCC Satellite": "VUCC Satellite",
+  "Years": "Années",
+  "{n} (LoTW {lotw} · eQSL {eqsl} · card {card})": "{n} (LoTW {lotw} · eQSL {eqsl} · carte {card})",
+  "{n} QSO chosen|{n} QSOs chosen": {
+   "one": "{n} QSO choisi",
+   "other": "{n} QSO choisis"
+  },
+  "{n} QSO shown|{n} QSOs shown": {
+   "one": "{n} QSO affiché",
+   "other": "{n} QSO affichés"
+  },
+  "{n} of {of}": "{n} sur {of}",
+  "{what}, {n} placed": "{what}, {n} placés",
+  "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "Choisissez une ligne : son QSO s’affiche ici en entier, qui c’était et pourquoi il valait la peine, avec chaque champ à modifier.",
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "Confirmés compte ce que chaque organisateur accepte : LoTW et cartes QSL, et pour le WAZ aussi eQSL Authenticity Guaranteed. Pointez un diplôme pour voir sa règle."
  }
 }

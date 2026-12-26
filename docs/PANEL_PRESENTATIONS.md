@@ -26,7 +26,7 @@ claude.ai artifact), under "Panel presentations", parts 1 to 3.
 
 How this was checked: USER_GUIDE.md, BACKLOG.md (as of 2026-11-18) and the screenshots in
 `docs/images` were read, with `src/plugin/Panels/Qso/QsoPanel.mm`,
-`Panels/QsoDetails/QsoDetailsView.mm`, `Panels/StaticMap/StaticMapView.mm` and
+`UI/QsoDetailsView.mm`, `Panels/StaticMap/StaticMapView.mm` and
 `Panels/Map/SelectedPanel.mm` for the facts under "Today". Sizes are in points, measured from the
 screenshots, not from a running build. The suite was not run.
 

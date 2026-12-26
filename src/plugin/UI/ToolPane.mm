@@ -119,6 +119,35 @@ static BOOL isRowLabel(NSView *v) {
 
 @end
 
+#pragma mark - The side column's edge
+
+@interface ADIFToolPane ()
+- (void)sideDraggedTo:(CGFloat)width done:(BOOL)done;
+@end
+
+// The side column's leading edge: dragged, the column wider or narrower; the pointer a resize arrow over it.
+@interface ADIFSideEdge : NSView
+@property(nonatomic, weak) ADIFToolPane *pane;
+@end
+
+@implementation ADIFSideEdge {
+    CGFloat _startX, _startWidth;
+}
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:NSCursor.resizeLeftRightCursor];
+}
+- (void)mouseDown:(NSEvent *)event {
+    _startX = NSEvent.mouseLocation.x;
+    _startWidth = NSWidth(self.pane.sideView.frame);  // as it is shown (a narrow pane narrows it)
+}
+- (void)mouseDragged:(NSEvent *)event {
+    [self.pane sideDraggedTo:_startWidth + _startX - NSEvent.mouseLocation.x done:NO];
+}
+- (void)mouseUp:(NSEvent *)event {
+    [self.pane sideDraggedTo:_startWidth + _startX - NSEvent.mouseLocation.x done:YES];
+}
+@end
+
 #pragma mark - The tool pane
 
 @implementation ADIFToolPane {
@@ -137,6 +166,10 @@ static BOOL isRowLabel(NSView *v) {
     int _resultSeverity;
     ADIFInfoButton *_help;
     NSButton *_filters;
+    // The side column (sideView): the table's trailing edge at the pane's, or at the column's while it shows; the column's width and
+    // the table's least, active while it shows.
+    NSLayoutConstraint *_scrollTrailing, *_scrollToSide, *_sideWidthConstraint, *_scrollLeast;
+    NSView *_sideEdge;
 }
 
 - (instancetype)initWithSize:(NSSize)size headline:(BOOL)headline {
@@ -202,7 +235,9 @@ static BOOL isRowLabel(NSView *v) {
     NSView *above = nil, *overStatus = nil;
     for (NSView *v in views) {
         [c addObject:[v.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m]];
-        [c addObject:[v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m]];
+        NSLayoutConstraint *trailing = [v.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m];
+        if (v == _scroll) _scrollTrailing = trailing;
+        [c addObject:trailing];
         if (v == _target) {
             _targetTop = [v.topAnchor constraintEqualToAnchor:root.topAnchor constant:m];
             [c addObject:_targetTop];
@@ -229,6 +264,78 @@ static BOOL isRowLabel(NSView *v) {
     [NSLayoutConstraint activateConstraints:c];
     [self showStatusLine];
     return self;
+}
+
+#pragma mark - The side column
+
+- (void)dealloc {
+    [_sideView removeObserver:self forKeyPath:@"hidden" context:(__bridge void *)_scroll];
+}
+
+- (void)setSideView:(NSView *)side {
+    if (side == _sideView) return;
+    [_sideView removeObserver:self forKeyPath:@"hidden" context:(__bridge void *)_scroll];
+    [_sideView removeFromSuperview];
+    [_sideEdge removeFromSuperview];
+    _scrollToSide.active = NO;
+    _scrollTrailing.active = YES;
+    _sideView = side;
+    if (!side) return;
+    if (_sideWidth < 200) _sideWidth = 300;
+    NSView *root = self.view;
+    ADIFSideEdge *edge = [[ADIFSideEdge alloc] initWithFrame:NSZeroRect];
+    edge.pane = self;
+    _sideEdge = edge;
+    for (NSView *v in @[ side, edge ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [root addSubview:v];
+    }
+    const CGFloat m = theme::kMargin;
+    // The width required, as an inspector's: the pane (the window) is at least the table's least and the column wide, and a narrower
+    // column (its edge dragged) lets it narrow further. Below required the column kept its least width beside the records table,
+    // though no required constraint stood in the way (bv-19c, macOS 27.2; the cause not found).
+    _sideWidthConstraint = [side.widthAnchor constraintEqualToConstant:_sideWidth];
+    _scrollLeast = [_scroll.widthAnchor constraintGreaterThanOrEqualToConstant:320];
+    _scrollToSide = [_scroll.trailingAnchor constraintEqualToAnchor:side.leadingAnchor constant:-10];
+    [NSLayoutConstraint activateConstraints:@[
+        [side.topAnchor constraintEqualToAnchor:_scroll.topAnchor], [side.bottomAnchor constraintEqualToAnchor:_scroll.bottomAnchor],
+        [side.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
+        [edge.topAnchor constraintEqualToAnchor:side.topAnchor], [edge.bottomAnchor constraintEqualToAnchor:side.bottomAnchor],
+        [edge.trailingAnchor constraintEqualToAnchor:side.leadingAnchor], [edge.widthAnchor constraintEqualToConstant:8],
+    ]];
+    [side addObserver:self forKeyPath:@"hidden" options:0 context:(__bridge void *)_scroll];
+    [self placeSide];
+}
+
+- (void)setSideWidth:(CGFloat)width {
+    _sideWidth = std::max<CGFloat>(200, width);
+    _sideWidthConstraint.constant = _sideWidth;
+}
+
+// The table's edge at the column's while it shows, else at the pane's. Hidden, the column asks for no room (a frame narrower than
+// it and the table's least holds the table alone).
+- (void)placeSide {
+    const BOOL shown = _sideView && !_sideView.hidden;
+    _sideEdge.hidden = !shown;
+    if (shown) {
+        _scrollTrailing.active = NO;
+        _scrollToSide.active = _sideWidthConstraint.active = _scrollLeast.active = YES;
+    } else {
+        _scrollToSide.active = _sideWidthConstraint.active = _scrollLeast.active = NO;
+        _scrollTrailing.active = YES;
+    }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    if (context != (__bridge void *)_scroll) return [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+    [self placeSide];
+}
+
+// The column's edge dragged: no wider than leaves the table its least in the pane as it is (the pane is not widened).
+- (void)sideDraggedTo:(CGFloat)width done:(BOOL)done {
+    const CGFloat most = NSWidth(self.view.bounds) - 2 * theme::kMargin - 320 - 10;
+    self.sideWidth = std::min(width, std::max<CGFloat>(200, most));
+    if (done && self.onSideWidth) self.onSideWidth(_sideWidth);
 }
 
 - (void)setTarget:(NSString *)text {

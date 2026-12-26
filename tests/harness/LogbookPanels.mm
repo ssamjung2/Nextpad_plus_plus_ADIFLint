@@ -1,0 +1,223 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Logbook's panels (src/plugin/Panels/LogTable/LogbookPanels.mm) in the Log Table's own window: the column at the table's right,
+// Details in it as it comes, its button lit; Details following the chosen row, every field to edit (one undo step each) and Add
+// Field…; the Map, Summary and Awards shown by their buttons and the Panels menu, counting the QSOs shown (the filters followed) or
+// chosen; the column hidden with every panel off.
+//
+// Needs:    nothing; it leaves the log, the panels and the window as it found them.
+
+#import "Harness.h"
+#import "Parts.h"
+
+#include <cmath>
+
+namespace logtable {
+
+void panels() {
+    auto rec = [](std::vector<std::pair<const char *, std::string>> fields) {
+        std::string s;
+        for (const auto &[name, value] : fields) s += "<" + std::string(name) + ":" + std::to_string(value.size()) + ">" + value + " ";
+        return s + "<EOR>\n";
+    };
+    const std::string was = H.doc;
+    const std::string log = "panels\n<ADIF_VER:5>3.1.7\n<EOH>\n" +
+                            rec({{"CALL", "K1AAA"}, {"QSO_DATE", "20260101"}, {"TIME_ON", "1200"}, {"BAND", "20m"}, {"MODE", "CW"},
+                                 {"LOTW_QSL_RCVD", "Y"}, {"GRIDSQUARE", "FN42"}, {"NAME", "AL"}, {"STATE", "MA"}, {"POTA_REF", "US-0001"},
+                                 {"DXCC", "291"}, {"CQZ", "5"}}) +
+                            rec({{"CALL", "DL1BBB"}, {"QSO_DATE", "20251010"}, {"TIME_ON", "1300"}, {"BAND", "40m"}, {"MODE", "SSB"},
+                                 {"GRIDSQUARE", "JO62"}, {"DXCC", "230"}, {"CQZ", "14"}}) +
+                            rec({{"CALL", "JA1CCC"}, {"QSO_DATE", "20260301"}, {"TIME_ON", "0000"}, {"BAND", "15m"}, {"MODE", "FT8"},
+                                 {"QSL_RCVD", "Y"}, {"DXCC", "339"}, {"CQZ", "25"}}) +
+                            rec({{"CALL", "VK2DDD"}, {"QSO_DATE", "20240505"}, {"TIME_ON", "0100"}, {"BAND", "20m"}, {"MODE", "FT8"},
+                                 {"EQSL_QSL_RCVD", "Y"}, {"EQSL_AG", "Y"}, {"DXCC", "150"}, {"CQZ", "30"}});
+    openPanel(@"logtable");
+    pump(0.3);
+    NSWindow *lw = windowTitled(@"Log Table");
+    NSView *pane = lw ? panelView(lw) : nil;
+    NSTableView *gt = pane ? findTable(pane) : nil;
+    CHECK(gt, "the Log Table on its own, for its panels");
+    if (!gt) return;
+    auto follow = [&]() {  // the log changed, with Scintilla's notice: the table follows a moment later
+        int checked = gDocChecks;
+        notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+        documentFollowed(checked);
+    };
+    H.doc = log;
+    follow();
+    auto view = [&](NSString *ident) { return viewWithIdentifier(pane, ident); };
+    auto text = [&](NSString *ident) {
+        NSTextField *t = (NSTextField *)view(ident);
+        return std::string(t ? t.stringValue.UTF8String : "(none)");
+    };
+    auto shown = [&](NSString *ident) {  // in the window and not hidden, nor in a hidden view
+        NSView *v = view(ident);
+        for (NSView *u = v; u && u != pane; u = u.superview)
+            if (u.hidden) return false;
+        return v != nil;
+    };
+    auto rowOf = [&](NSString *call) {
+        NSString *column = nil;
+        for (NSTableColumn *c in gt.tableColumns)
+            if ([c.title isEqualToString:@"CALL"]) column = c.identifier;
+        for (NSInteger r = 0; r < [gt.dataSource numberOfRowsInTableView:gt]; ++r)
+            if ([cell(gt, r, column) isEqualToString:call]) return r;
+        return (NSInteger)-1;
+    };
+    auto choose = [&](NSString *call) {
+        NSInteger r = call ? rowOf(call) : -1;
+        if (r >= 0) [gt selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
+        else [gt deselectAll:nil];
+        pump(0.3);
+    };
+    NSToolbarItemGroup *buttons = (NSToolbarItemGroup *)toolbarItem(lw, @"log.toolbar.panels");
+    auto lit = [&]() {
+        std::string out;
+        for (NSInteger k = 0; k < (NSInteger)buttons.subitems.count; ++k) out += [buttons isSelectedAtIndex:k] ? "1" : "0";
+        return out;
+    };
+    auto sections = [&]() {
+        std::string out;
+        for (NSString *k in @[ @"details", @"map", @"summary", @"awards" ])
+            if (shown([@"table.panel." stringByAppendingString:k])) out += (out.empty() ? "" : " ") + std::string(k.UTF8String);
+        return out;
+    };
+    auto click = [&](NSString *ident) {
+        bool done = clickToolbarItem(lw, ident);
+        pump(0.3);
+        return done;
+    };
+
+    // As it comes: Details alone, its button lit; with none chosen, the hint to choose a row.
+    std::string labels;
+    for (NSToolbarItem *b in buttons.subitems) labels += (labels.empty() ? "" : ", ") + std::string(b.label.UTF8String);
+    choose(@"DL1BBB");  // a row chosen and let go: nothing chosen, whatever a part before left chosen
+    choose(nil);
+    CHECK(buttons && labels == "Details, Map, Summary, Awards" && lit() == "1000" && shown(@"table.panels") && sections() == "details",
+          "Logbook panels: the buttons %s, lit %s; the column shown (%d) with %s", labels.c_str(), lit().c_str(), shown(@"table.panels"),
+          sections().c_str());
+    NSView *hint = view(@"qsodetails.hint");
+    CHECK(shown(@"qsodetails.hint") && !shown(@"table.fields") && NSHeight(hint.frame) + 1 >= hint.intrinsicContentSize.height,
+          "Logbook panels: none chosen, Details says to choose a row (%d; %.0f high of the %.0f it needs), no fields",
+          shown(@"qsodetails.hint"), NSHeight(hint.frame), hint.intrinsicContentSize.height);
+    const NSRect side = view(@"table.panels").frame, rows = gt.enclosingScrollView.frame;
+    CHECK(std::fabs(NSWidth(side) - 300) < 1 && NSMinX(side) >= NSMaxX(rows),
+          "Logbook panels: the column at the table's right, 300 wide as it comes (%s, %s)", NSStringFromRect(side).UTF8String,
+          NSStringFromRect(rows).UTF8String);
+    {  // The window no narrower than the table's least and the column; the column's edge dragged narrower lets it narrow further.
+        const NSRect was = lw.frame;
+        [lw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), 500, NSHeight(was)) display:YES];
+        pump(0.2);
+        const CGFloat least = NSWidth(lw.frame), column = NSWidth(view(@"table.panels").frame), table = NSWidth(gt.enclosingScrollView.frame);
+        [lw setFrame:was display:YES];
+        pump(0.2);
+        CHECK(std::fabs(column - 300) < 1 && table >= 320 && least >= 300 + 320 && std::fabs(NSWidth(view(@"table.panels").frame) - 300) < 1,
+              "Logbook panels: narrowed to 500, the window keeps %.0f (the column %.0f, the table %.0f); wide again, the column 300",
+              least, column, table);
+    }
+
+    // Details follows the chosen row: its fields, each to edit, one undo step each; Add Field….
+    choose(@"K1AAA");
+    CHECK(!shown(@"qsodetails.hint") && shown(@"table.fields") && text(@"table.field.name") == "AL" && text(@"table.field.call") == "K1AAA",
+          "Logbook panels: K1AAA chosen, All Fields shows its NAME (%s) and CALL (%s)", text(@"table.field.name").c_str(),
+          text(@"table.field.call").c_str());
+    NSTextField *name = (NSTextField *)view(@"table.field.name");
+    int undo = H.undoActions;
+    name.stringValue = @"ALAN";
+    [name sendAction:name.action to:name.target];
+    follow();
+    pump(0.3);
+    CHECK(H.doc.find("<NAME:4>ALAN") != std::string::npos && H.undoActions == undo + 1 && text(@"table.field.name") == "ALAN",
+          "Logbook panels: NAME typed as ALAN is written in one undo step (%d), shown again (%s)", H.undoActions - undo,
+          text(@"table.field.name").c_str());
+    NSButton *add = (NSButton *)view(@"table.fields.add");
+    [add sendAction:add.action to:add.target];
+    pump(0.3);
+    NSComboBox *field = nil;
+    NSTextField *value = nil;
+    NSButton *ok = nil;
+    for (NSWindow *w in NSApp.windows) {
+        if (!field) field = (NSComboBox *)viewWithIdentifier(w.contentView, @"table.fields.add.name");
+        if (!value) value = (NSTextField *)viewWithIdentifier(w.contentView, @"table.fields.add.value");
+        if (!ok) ok = (NSButton *)viewWithIdentifier(w.contentView, @"table.fields.add.ok");
+    }
+    bool offersName = false;
+    for (NSInteger i = 0; field && i < field.numberOfItems; ++i) offersName |= [[field itemObjectValueAtIndex:i] isEqual:@"NAME"];
+    field.stringValue = @"rst_sent";
+    value.stringValue = @"599";
+    undo = H.undoActions;
+    [ok sendAction:ok.action to:ok.target];
+    follow();
+    pump(0.3);
+    CHECK(field && value && ok && !offersName && H.doc.find("<RST_SENT:3>599") != std::string::npos && H.undoActions == undo + 1 &&
+              text(@"table.field.rst_sent") == "599",
+          "Logbook panels: Add Field… (its popover found: %d %d %d) offers the fields it hasn't (NAME offered: %d) and adds RST_SENT "
+          "599 (in the log: %d) in one undo step (%d): %s",
+          field != nil, value != nil, ok != nil, offersName, H.doc.find("<RST_SENT:3>599") != std::string::npos, H.undoActions - undo,
+          text(@"table.field.rst_sent").c_str());
+
+    // The Map, Summary and Awards: by their buttons, and the Panels menu.
+    click(@"log.toolbar.map");
+    NSString *caption = view(@"table.map").accessibilityLabel;
+    CHECK(sections() == "details map" && lit() == "1100" && iniValue("tablePanels") == "details,map" &&
+              [caption isEqualToString:@"1 QSO chosen"],
+          "Logbook panels: the Map's button shows it (%s; lit %s; %s), its caption %s", sections().c_str(), lit().c_str(),
+          iniValue("tablePanels").c_str(), caption.UTF8String);
+    NSMenu *menu = buttons.menuFormRepresentation.submenu;
+    for (NSString *k in @[ @"summary", @"awards" ]) {
+        for (NSInteger i = 0; i < menu.numberOfItems; ++i)
+            if ([[menu itemAtIndex:i].identifier isEqualToString:[@"log.toolbar.panels." stringByAppendingString:k]])
+                [menu performActionForItemAtIndex:i];
+    }
+    pump(0.3);
+    choose(nil);
+    caption = view(@"table.map").accessibilityLabel;
+    CHECK(sections() == "details map summary awards" && lit() == "1111" && [caption hasPrefix:@"4 QSOs shown"],
+          "Logbook panels: the Panels menu shows Summary and Awards (%s; lit %s); none chosen, the Map counts the QSOs shown (%s)",
+          sections().c_str(), lit().c_str(), caption.UTF8String);
+    CHECK(text(@"table.summary.qsos") == "4" && text(@"table.summary.confirmed").rfind("3 (LoTW 1", 0) == 0 &&
+              text(@"table.summary.bands").find("20m 2") != std::string::npos,
+          "Logbook panels: Summary counts 4 QSOs (%s), 3 confirmed (%s), 20m 2 (%s)", text(@"table.summary.qsos").c_str(),
+          text(@"table.summary.confirmed").c_str(), text(@"table.summary.bands").c_str());
+    // DXCC and WAS take LoTW and cards, not eQSL; WAZ takes eQSL's Authenticity Guaranteed too.
+    CHECK(text(@"table.awards.dxcc.worked") == "4" && text(@"table.awards.dxcc.confirmed") == "2" &&
+              text(@"table.awards.was.worked") == "1 of 50" && text(@"table.awards.was.confirmed") == "1" &&
+              text(@"table.awards.waz.worked") == "4 of 40" && text(@"table.awards.waz.confirmed") == "3" &&
+              text(@"table.awards.pota.worked") == "1",
+          "Logbook panels: Awards DXCC %s/%s, WAS %s/%s, WAZ %s/%s, POTA %s", text(@"table.awards.dxcc.worked").c_str(),
+          text(@"table.awards.dxcc.confirmed").c_str(), text(@"table.awards.was.worked").c_str(), text(@"table.awards.was.confirmed").c_str(),
+          text(@"table.awards.waz.worked").c_str(), text(@"table.awards.waz.confirmed").c_str(), text(@"table.awards.pota.worked").c_str());
+
+    snapshot(lw, "logbook-panels");
+    snapshotView(((NSScrollView *)view(@"table.panels")).documentView, "logbook-panels-all");
+
+    // The filters followed: Band 20m, two QSOs.
+    NSPopUpButton *band = (NSPopUpButton *)view(@"table.filter.band");
+    [band.menu.delegate menuNeedsUpdate:band.menu];
+    NSInteger at = [band indexOfItemWithRepresentedObject:@"20m"];
+    if (at >= 0) [band selectItemAtIndex:at], [band sendAction:band.action to:band.target];
+    pump(0.3);
+    caption = view(@"table.map").accessibilityLabel;
+    CHECK(at >= 0 && text(@"table.summary.qsos") == "2" && text(@"table.awards.dxcc.worked") == "2" && [caption hasPrefix:@"2 QSOs shown"],
+          "Logbook panels: Band 20m: Summary %s, DXCC %s, the Map %s", text(@"table.summary.qsos").c_str(),
+          text(@"table.awards.dxcc.worked").c_str(), caption.UTF8String);
+    NSButton *clear = (NSButton *)view(@"table.filter.clear");
+    [clear sendAction:clear.action to:clear.target];
+    pump(0.3);
+
+    // Every panel off: the column hides; Details back on, as it came.
+    for (NSString *k in @[ @"details", @"map", @"summary", @"awards" ]) click([@"log.toolbar." stringByAppendingString:k]);
+    const bool hidden = !shown(@"table.panels") && lit() == "0000" && iniValue("tablePanels") == "none";
+    click(@"log.toolbar.details");
+    CHECK(hidden && shown(@"table.panels") && sections() == "details" && iniValue("tablePanels") == "details",
+          "Logbook panels: every panel off hides the column (%d); Details back on shows it again (%s, %s)", hidden, sections().c_str(),
+          iniValue("tablePanels").c_str());
+
+    H.doc = was;
+    follow();
+    [findButton(pane, @"Close") performClick:nil];
+    pump(0.2);
+}
+
+}  // namespace logtable

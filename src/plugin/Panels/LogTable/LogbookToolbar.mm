@@ -7,9 +7,11 @@
 // Every menu is filled as it opens, from the log and the table as they are then.
 //
 // Identifiers: log.view.toolbar, log.window.toolbar; log.toolbar.{log,import,export,tools}; their items log.log.*, log.import.N,
-//              log.export.*, log.tools.*.
+//              log.export.*, log.tools.*; the panel buttons log.toolbar.panels, its log.toolbar.{details,map,summary,awards}.
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Observe.h"
+#import "Foundation/SettingChanged.h"
 #import "Foundation/Strings.h"
 #import "Services/LocalDB.h"
 #import "UI/Controls.h"
@@ -28,6 +30,7 @@ static NSToolbarItemIdentifier const kLogItem = @"log.toolbar.log";
 static NSToolbarItemIdentifier const kImportItem = @"log.toolbar.import";
 static NSToolbarItemIdentifier const kExportItem = @"log.toolbar.export";
 static NSToolbarItemIdentifier const kToolsItem = @"log.toolbar.tools";
+static NSToolbarItemIdentifier const kPanelsItem = @"log.toolbar.panels";  // its buttons log.toolbar.{details,map,summary,awards}
 
 namespace {
 
@@ -293,17 +296,103 @@ const MenuItemSpec kMenuItems[] = {
 // Both toolbars' delegate: the same items, the view switcher leading the Logbook view's only.
 @interface ADIFLogbookToolbar : NSObject <NSToolbarDelegate>
 @property(nonatomic, readonly) NSToolbar *view, *own;
+- (void)followPanels;
 @end
 
-@implementation ADIFLogbookToolbar
+@implementation ADIFLogbookToolbar {
+    NSMutableArray<NSToolbarItemGroup *> *_panelButtons;  // each toolbar's
+}
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     // The Logbook view's is the person's to arrange (HIG Toolbars: "consider letting people customize the toolbar"), kept by AppKit in
     // the host's defaults; the own window's, rarely used, keeps its items as they come.
+    _panelButtons = [NSMutableArray array];
     _view = [self toolbarNamed:@"log.view.toolbar" customized:YES];
     _own = [self toolbarNamed:@"log.window.toolbar" customized:NO];
     return self;
+}
+
+// The panel buttons, as the Operating view's: a button each, any number lit, each lit while its panel shows (tablePanels), read
+// again when it changes and as the toolbar validates; a click shows or hides the panel.
+- (NSToolbarItemGroup *)panelButtons {
+    static NSString *const symbols[kPanelKinds] = {@"list.bullet.rectangle", @"map", @"sum", @"rosette"};
+    static NSString *const names[kPanelKinds] = {@"details", @"map", @"summary", @"awards"};
+    NSMutableArray<NSImage *> *images = [NSMutableArray array];
+    NSMutableArray<NSString *> *labels = [NSMutableArray array];
+    for (int k = 0; k < kPanelKinds; ++k) {
+        [labels addObject:panelTitle((PanelKind)k)];
+        [images addObject:[NSImage imageWithSystemSymbolName:symbols[k] accessibilityDescription:labels.lastObject]];
+    }
+    NSToolbarItemGroup *group = [NSToolbarItemGroup groupWithItemIdentifier:kPanelsItem images:images
+                                                              selectionMode:NSToolbarItemGroupSelectionModeSelectAny labels:labels
+                                                                     target:self action:@selector(panelClicked:)];
+    NSMutableArray<NSToolbarItem *> *buttons = [NSMutableArray array];
+    for (int k = 0; k < kPanelKinds; ++k) {
+        NSToolbarItem *button = [[NSToolbarItem alloc] initWithItemIdentifier:[@"log.toolbar." stringByAppendingString:names[k]]];
+        button.image = images[(NSUInteger)k];
+        button.label = labels[(NSUInteger)k];
+        button.toolTip = TF(@"Show or hide {panel} at the table's right", @{@"panel" : labels[(NSUInteger)k]});
+        [buttons addObject:button];
+    }
+    group.subitems = buttons;
+    group.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
+    group.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // buttons or nothing, as Operating's
+    group.label = T(@"Panels");
+    group.paletteLabel = group.label;
+    NSMenuItem *form = [[NSMenuItem alloc] initWithTitle:group.label action:nil keyEquivalent:@""];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:group.label];
+    for (int k = 0; k < kPanelKinds; ++k) {
+        NSMenuItem *mi = [menu addItemWithTitle:labels[(NSUInteger)k] action:@selector(panelChosen:) keyEquivalent:@""];
+        mi.target = self;
+        mi.tag = k;
+        mi.identifier = [@"log.toolbar.panels." stringByAppendingString:names[k]];
+    }
+    form.submenu = menu;
+    group.menuFormRepresentation = form;
+    [_panelButtons addObject:group];
+    [self followPanels];
+    return group;
+}
+
+- (void)followPanels {
+    for (NSToolbarItemGroup *group in _panelButtons)
+        for (NSInteger k = 0; k < kPanelKinds && k < (NSInteger)group.subitems.count; ++k) {
+            const bool on = panelShown((PanelKind)k);
+            if ([group isSelectedAtIndex:k] != on) [group setSelected:on atIndex:k];
+        }
+}
+
+// A button clicked: AppKit has turned it on or off and sends the group's action, the group its sender and its selectedIndex the button
+// clicked (as Operating's). Should the index name a button that still says what its panel does, the clicked one is the button that
+// no longer does.
+- (void)panelClicked:(id)sender {
+    NSToolbarItemGroup *group = nil;
+    for (NSToolbarItemGroup *g in _panelButtons)
+        if (g == sender || [g.subitems containsObject:sender]) group = g;
+    if (!group) return;
+    const NSInteger count = std::min((NSInteger)kPanelKinds, (NSInteger)group.subitems.count);
+    auto turned = [&](NSInteger i) { return i >= 0 && i < count && [group isSelectedAtIndex:i] != panelShown((PanelKind)i); };
+    NSInteger clicked = sender == group ? group.selectedIndex : (NSInteger)[group.subitems indexOfObject:sender];
+    for (NSInteger i = 0; !turned(clicked) && i < count; ++i)
+        if (turned(i)) clicked = i;
+    if (turned(clicked)) togglePanel((PanelKind)clicked);
+    [self followPanels];
+}
+
+- (void)panelChosen:(NSMenuItem *)sender {
+    togglePanel((PanelKind)sender.tag);
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(panelChosen:))
+        item.state = panelShown((PanelKind)item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+    return YES;
+}
+
+- (BOOL)validateToolbarItem:(NSToolbarItem *)item {
+    [self followPanels];
+    return YES;
 }
 
 - (NSToolbar *)toolbarNamed:(NSToolbarIdentifier)identifier customized:(BOOL)customized {
@@ -316,12 +405,14 @@ const MenuItemSpec kMenuItems[] = {
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    NSArray *items = @[ kLogItem, kImportItem, kExportItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier ];
+    NSArray *items = @[ kLogItem, kImportItem, kExportItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier, kPanelsItem ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
-    NSArray *items = @[ kLogItem, kImportItem, kExportItem, kToolsItem, NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier ];
+    NSArray *items = @[
+        kLogItem, kImportItem, kExportItem, kToolsItem, kPanelsItem, NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier
+    ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
 }
 
@@ -336,6 +427,7 @@ const MenuItemSpec kMenuItems[] = {
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
     if ([identifier isEqualToString:ADIFViewSwitcherItem]) return [ADIFViewSwitcher newItem];
+    if ([identifier isEqualToString:kPanelsItem]) return [self panelButtons];
     if ([identifier isEqualToString:kLogItem]) {
         NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:kLogItem];
         item.view = makePopUp();
@@ -370,7 +462,16 @@ static ADIFLogbookToolbar *toolbars() {
     return made;
 }
 
-NSToolbar *logbookToolbar(bool own) { return own ? toolbars().own : toolbars().view; }
+NSToolbar *logbookToolbar(bool own) {
+    static bool observed = false;
+    if (!observed) {  // the panel buttons lit as the panels are
+        observed = true;
+        ui::observe(ADIFSettingChangedNotification, nil, toolbars(), ^(NSNotification *note) {
+            if (settings::changed(note, {&settings::tablePanels.spec})) [toolbars() followPanels];
+        });
+    }
+    return own ? toolbars().own : toolbars().view;
+}
 
 void addLogbookMenus(NSMenu *menu) {
     [menu addItem:NSMenuItem.separatorItem];

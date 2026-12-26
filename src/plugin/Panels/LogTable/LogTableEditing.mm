@@ -204,13 +204,20 @@ static void tableNotWritten(NSString *text) {
 #pragma mark - A cell edited
 
 NSInteger tableEdit(NSInteger row, size_t column, NSString *text) {
+    if (row < 0) {
+        tableNotWritten(text);
+        return -1;
+    }
+    std::string field = tableField((NSInteger)column);
+    return field.empty() ? row : tableEditField(row, field, text);
+}
+
+NSInteger tableEditField(NSInteger row, const std::string &field, NSString *text) {
     try {
         if (row < 0) {
             tableNotWritten(text);
             return -1;
         }
-        std::string field = tableField((NSInteger)column);
-        if (field.empty()) return row;
         NppHandle h = scintilla();
         const adif::LintResult &r = lint(h);
         if (!tableEditable(h, r)) return row;

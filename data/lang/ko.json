@@ -3817,6 +3817,29 @@
   "Keep the QSOs Check Log finds problems in, or those without a name, QTH or grid: the ones worth enriching": "로그 검사에서 문제가 발견된 QSO 또는 이름, QTH, 그리드가 없는 QSO만 남기기: 보강할 만한 QSO",
   "Find Incomplete QSOs": "불완전한 QSO 찾기",
   "Bulk Edit 1 Row Shown…": "표시된 1개 행 일괄 편집…",
-  "Bulk Edit {n} Rows Shown…": "표시된 {n}개 행 일괄 편집…"
+  "Bulk Edit {n} Rows Shown…": "표시된 {n}개 행 일괄 편집…",
+  "Add a field to the chosen QSO, with its value (one undo step)": "선택한 QSO에 필드와 값을 추가(실행 취소 한 단계)",
+  "All Fields": "모든 필드",
+  "CQ zones; confirmed by LoTW, QSL card or eQSL Authenticity Guaranteed (EQSL_AG)": "CQ 존. LoTW, QSL 카드 또는 eQSL Authenticity Guaranteed(EQSL_AG)로 확인",
+  "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)": "DXCC 엔티티. LoTW 또는 QSL 카드로 확인(ARRL은 DXCC에 eQSL을 인정하지 않음)",
+  "Entities ({n})": "엔티티({n})",
+  "Grid squares (4 characters) on this band; confirmed by LoTW or QSL card": "이 밴드의 그리드 스퀘어(4자리). LoTW 또는 QSL 카드로 확인",
+  "Parks hunted: POTA gives the credit from the activators' logs, so there is nothing to confirm": "헌팅한 파크. POTA는 액티베이터의 로그로 인정하므로 확인할 것이 없습니다",
+  "Show or hide {panel} at the table's right": "표 오른쪽에 {panel} 보기/숨기기",
+  "Summary": "요약",
+  "US states (DC counts for Maryland); confirmed by LoTW or QSL card": "미국 주(DC는 메릴랜드로 셈). LoTW 또는 QSL 카드로 확인",
+  "VUCC Satellite": "VUCC 위성",
+  "Years": "연도",
+  "{n} (LoTW {lotw} · eQSL {eqsl} · card {card})": "{n}(LoTW {lotw} · eQSL {eqsl} · 카드 {card})",
+  "{n} QSO chosen|{n} QSOs chosen": {
+   "other": "선택한 QSO {n}건"
+  },
+  "{n} QSO shown|{n} QSOs shown": {
+   "other": "표시된 QSO {n}건"
+  },
+  "{n} of {of}": "{n} / {of}",
+  "{what}, {n} placed": "{what}, 위치 있음 {n}",
+  "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "행을 선택하세요. 그 QSO의 상대, 가치가 있었던 이유, 모든 필드가 여기에 표시되며 편집할 수 있습니다.",
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "'확인됨'은 각 주관 단체가 인정하는 것만 셉니다. LoTW와 QSL 카드, WAZ는 eQSL Authenticity Guaranteed도 포함합니다. 어워드에 포인터를 올리면 규칙이 표시됩니다."
  }
 }

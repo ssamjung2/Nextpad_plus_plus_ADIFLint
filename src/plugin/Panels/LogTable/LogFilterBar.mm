@@ -400,6 +400,7 @@ void follow() {
     [table.w.table setAllowedRows:allowed()];
     table.w.filtersOn = table.filter.count();
     tableUpdateCount();
+    panelsFollow();
 }
 
 // The bar placed: the secondary filters in it when the row has room for every control on one line, else in More Filters….
@@ -582,6 +583,8 @@ void clearFilters() {
     [bar.rangePopover close];
     follow();
 }
+
+const std::vector<lf::Facts> &tableFacts() { return facts(); }
 
 void findIncomplete() {
     table.filter.problems = lf::Problems::incomplete;

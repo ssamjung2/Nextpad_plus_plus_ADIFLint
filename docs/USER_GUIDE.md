@@ -1599,6 +1599,26 @@ Filters…**. **Filters** hides the bar, and says how many filters are still on 
 quits; whether the bar shows is remembered. With a filter on and no row chosen, Bulk Edit and Shift QSO Times act on the rows
 shown (**Bulk Edit 12 Rows Shown…**).
 
+At the table's right, in the Logbook view and the Log Table's own window, are the Logbook's panels, one above another. The
+toolbar's **Details**, **Map**, **Summary** and **Awards** buttons show and hide them (also in the toolbar's **Panels** menu when
+the window is narrow); Details shows as it comes. Drag the column's left edge to make it wider or narrower. They follow the rows
+the filters and the filter box show, and the rows you choose:
+
+- **Details**: the first row chosen, as QSO Details shows it (who it was, why it was worth having, your QSOs with the call),
+  then **All Fields**: every field of the record, each to type in. Return, or leaving the field, writes it, one undo step each;
+  emptying a field removes it. **Add Field…** adds one the record hasn't, with its value.
+- **Map**: the QSOs chosen, else every QSO shown, where they were: confirmed ones solid, the rest hollow. It fits round them,
+  the whole world when they spread wide.
+- **Summary**: the QSOs shown, how many are confirmed (by LoTW, eQSL and card), and the busiest bands, modes, years and
+  entities.
+- **Awards**: DXCC, WAS (of 50; DC counts for Maryland), WAZ (of 40), VUCC by band (50 MHz and up, and satellites) and the POTA
+  parks hunted, each worked and confirmed. Each counts only the confirmations its sponsor accepts: DXCC, WAS and VUCC take LoTW
+  and QSL cards, not eQSL; WAZ also takes eQSL's Authenticity Guaranteed QSLs (EQSL_AG). POTA's hunter credit comes from the
+  activators' logs, so the parks have nothing to confirm. These are the log's counts, not an award application: the sponsors'
+  rules and their own records decide.
+
+In a frame of Operating or Activation the column hides: those views have QSO Details and the Static Map as panels of their own.
+
 - Click a heading to sort; the sort is remembered. Bands sort by frequency (160m before
   20m), dates and times in time order, numbers by value, and empty cells last.
 - Choosing a row shows its QSO in QSO Details and the Static Map (see [QSO Details](#qso-details)), and its record in the

@@ -75,6 +75,8 @@ The columns:
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |
 | `tableButtonsHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableFiltersHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
+| `tablePanels` | view state | list | details | separator "," | Log Table |  | logtable |  |  |  |
+| `tableSideWidth` | view state | number | 300 | 200...900 | Log Table |  | logtable |  |  |  |
 | `tableRecent` | internal | list |  | separator "\|" | Log Table |  |  |  |  |  |
 | `spotsProgram` | internal | text |  | the program the Spots panel listed | Spots |  |  |  |  | stored |
 | `spotsSpotholeProgram` | internal | text |  | Spothole's program the Spots panel showed | Spots |  |  |  |  | stored |

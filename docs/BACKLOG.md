@@ -217,7 +217,7 @@ The panel is `src/plugin/Panels/Spots/ActivationsSpots.mm`. Since bv-14 (2026-12
   - **Decide:** which sections make up the details section in QSO Details (Lookup, Your QSOs, or both). This depends on the item above, since the buttons must exist first.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details, Levels of detail. Proposes a tick each for the entity's bands, your QSOs with the call, their time and QSL, the rest of the lookup, and the actions.
 - [ ] Lead with a verdict banner, and give the lines a stated order so that a short frame keeps the most important. *(Added 2026-11-18.)*
-  - **Today:** four sections in one type size: Why this contact, Lookup, This QSO, Your QSOs with this call (`src/plugin/Panels/QsoDetails/QsoDetailsView.mm`). A short frame cuts off whatever is at the bottom. This QSO repeats the form.
+  - **Today:** four sections in one type size: Why this contact, Lookup, This QSO, Your QSOs with this call (`src/plugin/UI/QsoDetailsView.mm`). A short frame cuts off whatever is at the bottom. This QSO repeats the form.
   - **Build:** the first reason as a banner (a symbol, a word and a colour); then bearing and distance; the entity's bands (`adif::bandSlots`, as the Selected card shows them); your QSOs with the call; their time and QSL; the rest. Lines are given up from the bottom of that order, down to the call and the verdict.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO Details, Design.
 - [ ] After Log QSO, keep showing the contact just logged, with "Logged" and its record as the verdict, until the next call is typed. *(Added 2026-11-18.)*

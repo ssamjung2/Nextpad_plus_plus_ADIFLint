@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The QSO Details panel: who New QSO's contact is, why the contact is worth having, and the QSOs logged with the call
-// (QsoDetailsView.h), worked out by New QSO only while the panel shows; its window made when it first opens.
+// (UI/QsoDetailsView.h), worked out by New QSO only while the panel shows; its window made when it first opens.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a panel (HostKind::Panel). The panel table opens it through
 //            adifhost::openQsoDetails (PanelTable.mm), which then has New QSO work the details out.

@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// QSO Details' content: the view the panel's own window, or its console frame, shows (QsoDetails.h).
+// QSO Details' content, shared: the QSO Details panel's view (Panels/QsoDetails/QsoDetails.h), and the Logbook's Details panel's
+// (the Log Table's, chosenOnly).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -16,4 +17,6 @@
 @interface ADIFQsoDetailsView : NSView
 /// Shows `d`; with no call, a hint to type one in New QSO.
 - (void)show:(const currentqso::Details &)d;
+/// The Logbook's: with no QSO chosen, a hint to choose a row in place of New QSO's contact, and no Back to New QSO.
+@property(nonatomic) BOOL chosenOnly;
 @end

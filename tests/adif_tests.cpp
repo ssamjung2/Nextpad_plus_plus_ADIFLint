@@ -48,6 +48,7 @@
 #include "adif_tools.h"
 #include "adif_upload.h"
 #include "adif_geo.h"
+#include "adif_logcounts.h"
 #include "adif_logfilter.h"
 #include "adif_country.h"
 #include "adif_programs.h"
@@ -4525,6 +4526,60 @@ static void testLogFilter() {
     CHECK(shown(both) == "2" && both.count() == 3, "logfilter: filters apply together, and are counted (%d)", both.count());
 }
 
+static void testLogCounts() {
+    namespace lf = adif::logfilter;
+    namespace lc = adif::logcounts;
+    auto qso = [](const char *call, const char *band, const char *mode, const char *date, int dxcc, int cq, const char *state,
+                  const char *grid, bool lotw, bool eqsl, bool card) {
+        lf::Facts f;
+        f.call = call, f.band = band, f.mode = mode, f.date = date, f.dxcc = dxcc, f.cq = cq, f.state = state, f.grid = grid;
+        f.byLotw = lotw, f.byEqsl = eqsl, f.byCard = card;
+        return f;
+    };
+    std::vector<lf::Facts> q = {
+        qso("K1AB", "20m", "CW", "20260105", 291, 5, "MA", "FN42", true, false, false),
+        qso("K1CD", "20m", "FT8", "20250105", 291, 5, "MA", "FN42", false, true, false),   // eQSL only
+        qso("W7XY", "6m", "FT8", "20260301", 291, 3, "AZ", "DM33aa", false, false, true),
+        qso("W7ZZ", "6m", "FT8", "20260302", 291, 3, "AZ", "DM43", false, false, false),
+        qso("DL1XX", "40m", "SSB", "20261010", 230, 14, "", "JO62", false, false, false),
+        qso("KH6AA", "2m", "FM", "20261111", 110, 31, "HI", "", true, false, false),     // no grid: no VUCC square
+    };
+    q[0].parks = {"US-0001"};
+    q[1].parks = {"US-0001", "US-0002"};
+    q.push_back(qso("W3DC", "20m", "SSB", "20261212", 291, 5, "DC", "", false, false, true));        // DC: Maryland for WAS
+    q.push_back(qso("AO7X", "2m", "FM", "20261213", 291, 5, "VA", "FM18", true, false, false));       // a satellite QSO
+    q.back().satellite = true;
+    q.push_back(qso("JA1AG", "15m", "FT8", "20261214", 339, 25, "", "", false, true, false));        // eQSL AG: WAZ only
+    q.back().eqslAg = true;
+    lc::Summary s = lc::summarize(q, {});
+    auto keys = [](const std::vector<lc::Count> &c) {
+        std::string out;
+        for (const lc::Count &x : c) out += (out.empty() ? "" : " ") + x.key + "=" + std::to_string(x.qsos);
+        return out;
+    };
+    CHECK(s.qsos == 9 && s.confirmed == 7 && s.lotw == 3 && s.eqsl == 2 && s.card == 2, "logcounts: QSOs %zu, confirmed %zu", s.qsos,
+          s.confirmed);
+    CHECK(keys(s.bands) == "40m=1 20m=3 15m=1 6m=2 2m=2" && keys(s.modes) == "FT8=4 FM=2 SSB=2 CW=1" &&
+              keys(s.years) == "2026=8 2025=1" && keys(s.entities) == "291=6 110=1 230=1 339=1",
+          "logcounts: bands %s, modes %s, years %s, entities %s", keys(s.bands).c_str(), keys(s.modes).c_str(), keys(s.years).c_str(),
+          keys(s.entities).c_str());
+    lc::Awards a = lc::awards(q, {});
+    // DXCC: 4 entities; confirmed 291 (LoTW, card) and 110 (LoTW), not 339 (eQSL, which DXCC doesn't take). WAS: MA, AZ, HI, MD
+    // (DC), VA: all confirmed by LoTW or card. WAZ: 5, 3, 14, 31, 25; confirmed 5, 3, 31 and 25 (eQSL AG). VUCC: 6m DM33, DM43
+    // (DM33 by card); 2m none (no grid); SAT FM18 (LoTW). POTA: 2 parks.
+    CHECK(a.dxcc.worked == 4 && a.dxcc.confirmed == 2 && a.was.worked == 5 && a.was.confirmed == 5 && a.was.of == 50 &&
+              a.waz.worked == 5 && a.waz.confirmed == 4 && a.waz.of == 40 && a.pota.worked == 2 && a.pota.confirmed == 0,
+          "logcounts: DXCC %zu/%zu, WAS %zu/%zu, WAZ %zu/%zu, POTA %zu", a.dxcc.worked, a.dxcc.confirmed, a.was.worked, a.was.confirmed,
+          a.waz.worked, a.waz.confirmed, a.pota.worked);
+    CHECK(a.vucc.size() == 2 && a.vucc[0].first == "6m" && a.vucc[0].second.worked == 2 && a.vucc[0].second.confirmed == 1 &&
+              a.vucc[1].first == "SAT" && a.vucc[1].second.worked == 1 && a.vucc[1].second.confirmed == 1,
+          "logcounts: VUCC per band of 50 MHz and up, by 4-character square, satellites apart (%zu)", a.vucc.size());
+    // Only the QSOs counted: the first two (MA twice, one square).
+    lc::Awards two = lc::awards(q, {true, true, false, false, false, false});
+    lc::Summary twoS = lc::summarize(q, {true, true});
+    CHECK(two.dxcc.worked == 1 && two.was.worked == 1 && two.vucc.empty() && twoS.qsos == 2, "logcounts: only the QSOs counted");
+}
+
 static void testWorld() {
     size_t rings = layerShapeCount(MapLayer::Land110), points = 0;
     double minLat = 90, maxLat = -90;
@@ -8172,6 +8227,8 @@ static void testSettingsPinned() {
         {"tableSort", "", "", ""},
         {"tableButtonsHidden", "", "off", ""},
         {"tableFiltersHidden", "", "off", ""},
+        {"tablePanels", "", "details", "separator \",\""},
+        {"tableSideWidth", "", "300", "200...900"},
         {"tableRecent", "", "", "separator \"|\""},
         {"spotsProgram", "", "", "the program the Spots panel listed"},
         {"spotsSpotholeProgram", "", "", "Spothole's program the Spots panel showed"},
@@ -8530,6 +8587,7 @@ int main(int argc, char **argv) {
     testLabels();
     testWorld();
     testLogFilter();
+    testLogCounts();
     testWorked();
     testRegionsAndSun();
     testPmtiles();
