@@ -175,12 +175,13 @@ void panelsMenu() {
     NSString *openTitle = panelsMenuItem(@"logtable").title;
     [panelsMenu performActionForItemAtIndex:[panelsMenu indexOfItem:panelsMenuItem(@"logtable")]];
     pump(0.3);
-    CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 11 &&
+    CHECK(panelsAt > menuIndexWithIdentifier(operating) && panelsAt < menuIndexWithIdentifier(map) && panelsMenu.numberOfItems == 13 &&
               [closedTitle isEqualToString:@"Show Log Table"] && table.visible == NO && [openTitle isEqualToString:@"Hide Log Table"] &&
               [panelsMenuItem(@"logtable").title isEqualToString:@"Show Log Table"] &&
               [panelsMenuItem(@"map").title isEqualToString:windowIdentified(@"map.window").visible ?
                   @"Hide Interactive Map" : @"Show Interactive Map"],
-          "the Panels menu in Logging & Operating: eleven panels, Show or Hide as each is (%s, then %s), the Log Table opened and closed",
+          "the Panels menu in Logging & Operating: eleven panels, then Place ▸, Show or Hide as each is (%s, then %s), the Log Table "
+          "opened and closed",
           closedTitle.UTF8String, openTitle.UTF8String);
     CHECK(tableNormal, "the Log Table: a normal window (its cells are typed in), which minimizes to the Dock");
     {  // No Map Appearance (an earlier version's panel, whose settings are Settings' Map Display page): its item's identifier is

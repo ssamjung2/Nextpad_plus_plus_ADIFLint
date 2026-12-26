@@ -2214,7 +2214,9 @@ void titles() {
     noteTitles("in the Spots Focus layout", seen);
     std::string buttons, consoleButtons, unnamed = unseenTitles(seen, buttons, consoleButtons);
     const char *language = getenv("ADIFLINT_TEST_HOST_LANGUAGE") ?: "en";
-    CHECK(spotsFocus && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == buttons,
+    std::string operating = buttons;  // the Operating view's toolbar: no Static Map button (the Activation view's has it)
+    if (size_t at = operating.find("contactmap, "); at != std::string::npos) operating.erase(at, std::strlen("contactmap, "));
+    CHECK(spotsFocus && !frames().empty() && !seen.otherwise && unnamed.empty() && consoleButtons == operating,
           "the panel table's titles in %s: every entry named as its Panels menu item names it in its window, the console frames' menus "
           "and tabs, Layout Options, the Map's toolbar (the buttons for %s, and their tooltips) and the console's (the buttons for "
           "%s, and their tooltips), in the Spots Focus layout (%zu entries, %zu frames; %d said another%s%s)",

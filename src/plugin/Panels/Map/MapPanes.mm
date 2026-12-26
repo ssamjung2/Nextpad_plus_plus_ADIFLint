@@ -256,21 +256,41 @@ bool paneWanted(int pane) { return console::paneShown(adif::layout::kMap, kPaneN
 bool paneShowing(int pane) { return !paneItem(pane).collapsed; }
 bool gListSuppressed = false;
 
+// The pane after a divider (the list, the selected panel) held at `size` while its divider is set, then at its least again. AppKit's
+// setPosition takes that pane at the size it has: one squeezed (a frame laid out small for a moment) would stay so, the room going
+// to the map, which holds its size least. `size` as room allows: the other panes at their least.
+static void holdWhileSet(NSSplitViewItem *item, CGFloat size, CGFloat least, CGFloat room, void (^set)(void)) {
+    NSSplitView *sv = item == listItem ? mw.middleSplit : mw.bodySplit;
+    item.minimumThickness = std::max(least, std::min(size, room));
+    [sv layoutSubtreeIfNeeded];
+    set();
+    [sv layoutSubtreeIfNeeded];
+    item.minimumThickness = least;
+}
+
 // The sidebar's and the selected panel's dividers are set together, so that neither squeezes the other; a hidden pane stays as it
 // is. The moves aren't kept as the person's: mw.splitsRestored is false while they are laid out.
 void restorePane(int pane) {
     bool restored = mw.splitsRestored;
     mw.splitsRestored = false;
     if (pane == 1) {
+        const CGFloat whole = mw.middleSplit.bounds.size.height, divider = mw.middleSplit.dividerThickness;
         if (!listItem.collapsed)
-            [mw.middleSplit setPosition:mw.middleSplit.bounds.size.height - keptList() - mw.middleSplit.dividerThickness ofDividerAtIndex:0];
+            holdWhileSet(listItem, keptList(), kListLeast, whole - kMapLeastHeight - divider, ^{
+                [mw.middleSplit setPosition:whole - keptList() - divider ofDividerAtIndex:0];
+            });
         [mw.middleSplit layoutSubtreeIfNeeded];
     } else {
-        CGFloat whole = mw.bodySplit.bounds.size.width, divider = mw.bodySplit.dividerThickness;
-        for (int pass = 0; pass < 2; ++pass) {  // each divider set, then the right one again once the left one moved
-            if (!selectedItem.collapsed) [mw.bodySplit setPosition:whole - keptSelected() - divider ofDividerAtIndex:1];
-            if (!sidebarItem.collapsed && pass == 0) [mw.bodySplit setPosition:keptSidebar() ofDividerAtIndex:0];
-        }
+        const CGFloat whole = mw.bodySplit.bounds.size.width, divider = mw.bodySplit.dividerThickness;
+        void (^set)(void) = ^{
+            for (int pass = 0; pass < 2; ++pass) {  // each divider set, then the right one again once the left one moved
+                if (!selectedItem.collapsed) [mw.bodySplit setPosition:whole - keptSelected() - divider ofDividerAtIndex:1];
+                if (!sidebarItem.collapsed && pass == 0) [mw.bodySplit setPosition:keptSidebar() ofDividerAtIndex:0];
+            }
+        };
+        const CGFloat beside = sidebarItem.collapsed ? 0 : keptSidebar() + divider;
+        if (selectedItem.collapsed) set();
+        else holdWhileSet(selectedItem, keptSelected(), kSelectedLeast, whole - beside - kMapLeastWidth - divider, set);
         [mw.bodySplit layoutSubtreeIfNeeded];
     }
     mw.splitsRestored = restored;

@@ -155,6 +155,9 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **The Map's list keeps the height you gave it.** In a frame of the one window, the list under the map could come back at its
+  smallest after the frame was laid out narrow or short for a moment, and stay there with room to spare; the selected panel's
+  width likewise. Both return to the size you left them at, as room allows.
 - **Data means data.** USB, LSB and the digital voice modes (D-STAR, C4FM and the like) counted as Data in the Activation
   view's mode, the Spots panel and the hunt; a submode now goes with its mode, so they are Phone.
 - **The Map's spot filters work together with Who hears.** More Filters' places (a continent, a country, a zone) keep the
