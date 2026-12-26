@@ -11,6 +11,7 @@
 #import "Foundation/PluginHost.h"
 #import "UI/Presenting.h"
 #import "Foundation/Strings.h"
+#import "Services/ChosenQso.h"
 #include "adif_formats.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
@@ -91,6 +92,14 @@ void tableRowMenuOpens(NSInteger column) {
     table.rowMenu = RowMenu{true, false, tableChosen(), tableField(column)};
     table.rowRemoveItem.title = tableRemoveTitle(table.rowMenu.clicked);
     table.rowRemoveItem.enabled = !table.rowMenu.clicked.empty();
+    const bool one = table.rowMenu.chosen.rows.size() == 1 && table.buffer == buffer();
+    table.rowEditItem.enabled = table.rowGoToItem.enabled = one;
+}
+
+void tableEditInQsoPanel(NSInteger row) {
+    if (row < 0 || (size_t)row >= table.recs.size()) return;
+    if (table.buffer != buffer()) return tableSay(T(@"The QSO panel edits the active log: make this log the active one first."), 1);
+    chosenqso::edit(table.recs[(size_t)row]);
 }
 
 void tableRowMenuFollows(const std::vector<adif::Record> &now, bool sameLog) {

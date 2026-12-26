@@ -46,6 +46,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSGridView *_grid;
     NSLayoutConstraint *_scrollHeight;
     NSButton *_currentTime, *_log, *_close, *_fields, *_spots, *_contest;
+    NSButton *_cancelEdit;              // Cancel, while a logged QSO is edited
+    NSString *_targetText;              // the line at the top as setTarget: last said it (kept while editing)
+    NSControlStateValue _clockWas;      // the current-time box before editing
     NSButton *_spotCluster, *_spotPota, *_spotClubsota, *_spotHrdlog, *_spotOpenHamClock;
     NSTextField *_spotStatus;
     NSGridView *_spotGrid;
@@ -125,6 +128,10 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _close = [NSButton buttonWithTitle:T(@"Close") target:self action:@selector(closePressed:)];
     _close.keyEquivalent = @"\033";
     _host.closeButton = _close;
+    _cancelEdit = [NSButton buttonWithTitle:T(@"Cancel") target:self action:@selector(cancelEditPressed:)];
+    _cancelEdit.identifier = @"qso.edit.cancel";
+    _cancelEdit.toolTip = T(@"Stop editing the logged QSO without changing it; what you were typing before comes back");
+    _cancelEdit.hidden = YES;
     _fields = [NSButton buttonWithTitle:T(@"Fields…") target:self action:@selector(fieldsPressed:)];
     _fields.toolTip = T(@"Choose and order the fields this window asks for");
     _spots = [NSButton buttonWithTitle:T(@"Spots…") target:self action:@selector(spotsPressed:)];
@@ -224,6 +231,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     ADIFWrapRow *buttons = [ADIFWrapRow buttonRow];
     for (NSView *b in @[ _fields, _spots, _contest ]) [buttons addLeading:b];
     [buttons addLeading:_close];
+    [buttons addLeading:_cancelEdit];
     [buttons addLeading:_log];
     for (NSView *v in @[ _target, _stationRow, _scroll, _currentTime, _lookupRow, _facts, _note, _summary, _spotGrid, _spotStatus, buttons ])
         [root addSubview:v];
@@ -643,7 +651,32 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 }
 
 - (void)setTarget:(const std::string &)documentName {
-    _target.stringValue = [T(@"Logging to: ") stringByAppendingString:ADIFString(documentName)];
+    _targetText = [T(@"Logging to: ") stringByAppendingString:ADIFString(documentName)];
+    if (!_editing) _target.stringValue = _targetText;
+}
+
+#pragma mark - Editing a logged QSO
+
+- (void)setEditing:(NSString *)heading {
+    BOOL on = heading != nil;
+    if (on && !_editing) _clockWas = _currentTime.state;
+    BOOL was = _editing;
+    _editing = on;
+    _target.stringValue = on ? heading : _targetText ?: @"";
+    _target.textColor = on ? NSColor.controlAccentColor : theme::faint();
+    _log.title = on ? T(@"Save Changes") : T(@"Log QSO");
+    _cancelEdit.hidden = !on;
+    _close.keyEquivalent = on ? @"" : @"\033";  // Esc cancels the edit while there is one
+    _cancelEdit.keyEquivalent = on ? @"\033" : @"";
+    if (on || was) {
+        _currentTime.state = on ? NSControlStateValueOff : _clockWas;
+        _currentTime.enabled = !on;
+        [self updateTimeEditability];
+    }
+}
+
+- (void)cancelEditPressed:(id)sender {
+    if (self.onCancelEdit) self.onCancelEdit();
 }
 
 #pragma mark - The time
@@ -733,7 +766,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 
 - (void)logPressed:(id)sender {
     [self makeFirstResponder:nil];  // commit the field being edited
-    if (self.useCurrentTime) [self refreshTime];
+    if (self.useCurrentTime && !_editing) [self refreshTime];
     if (self.onLog) self.onLog();
 }
 

@@ -469,6 +469,8 @@ void mapToolbars();
 /// The Activation view's toolbar, the activator's: its items named, the mode, Spot Myself, Offline and Night following what they
 /// change; its frames changed by the panels' buttons, kept, and its five again with Restore Default Layout.
 void activation();
+/// A logged QSO chosen in the Log Table: shown in QSO Details and the Static Map, edited in the QSO panel (Save Changes, Cancel).
+void chosenQso();
 }  // namespace windowviews
 
 #pragma mark - PanelHosts

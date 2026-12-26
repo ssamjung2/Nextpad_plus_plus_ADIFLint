@@ -1,9 +1,11 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Static Map's content: see StaticMapView.h. Its parts: where your station and the contact are, the caption, a country's
-// bounds (kept), and ADIFStaticMapView (the map, VoiceOver, Spot Info's card).
+// The Static Map's content: see StaticMapView.h. Its parts: where your station and the contact are (New QSO's, or the QSOs chosen
+// in the Log Table), the caption, a country's bounds (kept), and ADIFStaticMapView (the map, VoiceOver, Spot Info's card).
 #import "Panels/StaticMap/StaticMapView.h"
+
+#import "Services/ChosenQso.h"
 
 #import "Services/Country.h"
 #import "Foundation/L10n.h"
@@ -41,8 +43,38 @@ bool homeOf(double *lat, double *lon) {
            adif::gridToLatLon(opportunities::stationHome(), lat, lon);
 }
 
-// What the map says under it: the contact, where it is, and the way there from your station; marked when it is the QSO just logged.
-NSString *captionOf(const std::string &call, const adif::ContactPlace &place, bool home, double hlat, double hlon) {
+// What the map shows: New QSO's contact, or the first QSO chosen in the Log Table (and where the others chosen are), and your
+// station then.
+struct Shown {
+    std::string call;
+    adif::ContactPlace place;
+    bool home = false;
+    double hlat = 0, hlon = 0;
+    std::vector<adif::ContactPlace> others;  // the other QSOs chosen, placed
+    bool chosen = false;
+};
+
+Shown shownNow() {
+    Shown s;
+    const std::vector<adif::Record> &chosen = chosenqso::chosen();
+    if (chosen.empty()) {
+        s.call = fieldValue("CALL");
+        s.place = currentqso::place();  // where every map of the contact shows it
+        s.home = homeOf(&s.hlat, &s.hlon);
+        return s;
+    }
+    s.chosen = true;
+    s.call = chosen[0].get("CALL");
+    s.place = chosenqso::placeOf(chosen[0]);
+    s.home = chosenqso::homeOf(chosen[0], &s.hlat, &s.hlon);
+    for (size_t i = 1; i < chosen.size(); ++i)
+        if (adif::ContactPlace p = chosenqso::placeOf(chosen[i])) s.others.push_back(p);
+    return s;
+}
+
+// What the map says under it: the contact, where it is, and the way there from your station; marked when it is the QSO just logged,
+// or named first when it is one chosen in the Log Table.
+NSString *captionOf(const std::string &call, const adif::ContactPlace &place, bool home, double hlat, double hlon, bool chosen = false) {
     const bool located = (bool)place;
     NSString *caption = place.approximate ? [NSString stringWithFormat:T(@"Approximate home location: %@"), ADIFString(place.name)]
                         : located         ? [NSString stringWithFormat:@"%@  ·  %@", ADIFString(call),
@@ -57,6 +89,7 @@ NSString *captionOf(const std::string &call, const adif::ContactPlace &place, bo
                                                                   {{"distance", adif::distanceText(km, settings::mapListUnits.get() == "mi")},
                                                                    {"bearing", std::to_string(bearing)}}))];
     }
+    if (chosen) return [NSString stringWithFormat:@"%@  ·  %@", ADIFString(chosenqso::heading()), caption];
     if (currentqso::logged() && !call.empty()) caption = [NSString stringWithFormat:@"%@  ·  %@", T(@"Logged"), caption];  // held until the next call
     return caption;
 }
@@ -130,6 +163,7 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *note) {  // New QSO's fields, or the lookup's grid: drawn again
         if (currentqso::partOf(note) != currentqso::Part::Details) [me setNeedsDisplay:YES];
     });
+    ui::observe(ADIFChosenQsoChangedNotification, nil, self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
     return self;
 }
 - (void)spotInfoToggled:(NSButton *)sender {
@@ -141,12 +175,12 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSAccessibilityRole)accessibilityRole { return NSAccessibilityImageRole; }
 - (NSString *)accessibilityLabel {
-    const std::string call = fieldValue("CALL");
-    double hlat = 0, hlon = 0;
-    bool home = homeOf(&hlat, &hlon);
-    NSString *said = captionOf(call, currentqso::place(), home, hlat, hlon);
-    const std::vector<std::pair<std::string, std::string>> rows =
-        settings::contactMapSpotInfo.get() ? opportunities::spotInfoFor(call, 6) : std::vector<std::pair<std::string, std::string>>();
+    const Shown s = shownNow();
+    const std::string &call = s.call;
+    NSString *said = captionOf(call, s.place, s.home, s.hlat, s.hlon, s.chosen);
+    const std::vector<std::pair<std::string, std::string>> rows = settings::contactMapSpotInfo.get() && !s.chosen
+                                                                      ? opportunities::spotInfoFor(call, 6)
+                                                                      : std::vector<std::pair<std::string, std::string>>();
     if (!rows.empty()) said = [said stringByAppendingFormat:@". %@", TF(@"{call} spotted", @{@"call" : ADIFString(call).uppercaseString})];
     for (const auto &[label, value] : rows) said = [said stringByAppendingFormat:@". %@: %@", ADIFString(label), ADIFString(value)];
     return said;
@@ -156,12 +190,13 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     [[NSColor.controlBackgroundColor colorWithAlphaComponent:0.98] setFill];
     NSRectFill(bounds);
 
-    const std::string call = fieldValue("CALL");
-    const adif::ContactPlace place = currentqso::place();  // where every map of the contact shows it
+    const Shown shown = shownNow();
+    const std::string &call = shown.call;
+    const adif::ContactPlace &place = shown.place;
     const bool located = (bool)place, approximate = place.approximate;
     const double lat = place.lat, lon = place.lon;
-    double hlat = 0, hlon = 0;
-    bool home = homeOf(&hlat, &hlon);
+    const double hlat = shown.hlat, hlon = shown.hlon;
+    const bool home = shown.home;
 
     NSRect map = NSInsetRect(bounds, 12, 12);
     map.origin.y += 22;
@@ -177,6 +212,12 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
             while (hl - lon > 180) hl -= 360;
             while (hl - lon < -180) hl += 360;
             west = std::min(west, hl), east = std::max(east, hl), south = std::min(south, hlat), north = std::max(north, hlat);
+        }
+        for (const adif::ContactPlace &o : shown.others) {  // the other QSOs chosen, on the contact's side of the date line
+            double ol = o.lon;
+            while (ol - lon > 180) ol -= 360;
+            while (ol - lon < -180) ol += 360;
+            west = std::min(west, ol), east = std::max(east, ol), south = std::min(south, o.lat), north = std::max(north, o.lat);
         }
         double dx = std::max(8.0, east - west) * 0.14, dy = std::max(5.0, north - south) * 0.14;
         west -= dx, east += dx, south -= dy, north += dy;
@@ -257,6 +298,11 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
             [[NSBezierPath bezierPathWithRect:NSMakeRect(h.x - 3.5, h.y - 3.5, 7, 7)] fill];
         }
     }
+    for (const adif::ContactPlace &o : shown.others) {  // the other QSOs chosen: smaller, under the first
+        NSPoint p = mapPoint(o.lon, o.lat);
+        [[theme::mapContact() colorWithAlphaComponent:0.7] setFill];
+        [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 3.5, p.y - 3.5, 7, 7)] fill];
+    }
     if (located) {
         NSPoint p = mapPoint(lon, lat);
         [[NSColor.whiteColor colorWithAlphaComponent:0.95] setStroke];
@@ -273,8 +319,8 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
     std::vector<NSPoint> marked;  // the card keeps clear of them
     if (located) marked.push_back(mapPoint(lon, lat));
     if (home) marked.push_back(mapPoint(hlon, hlat));
-    [self drawSpotCardIn:map clearOf:marked];
-    NSString *caption = captionOf(call, place, home, hlat, hlon);
+    if (!shown.chosen) [self drawSpotCardIn:map clearOf:marked];
+    NSString *caption = captionOf(call, place, home, hlat, hlon, shown.chosen);
     NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
     cut.lineBreakMode = NSLineBreakByTruncatingTail;  // one line, ended with "..." in a narrow frame (its tooltip has it all)
     [caption drawInRect:NSMakeRect(theme::kMargin, 4, NSWidth(bounds) - 2 * theme::kMargin - 24, 18)

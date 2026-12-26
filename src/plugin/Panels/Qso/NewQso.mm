@@ -274,7 +274,7 @@ void scheduleQsoCheck() {
     updateQsoDetails();
     int64_t mine = ++gNewQso.qsoToken;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (mine != gNewQso.qsoToken || !qsoVisible()) return;
+        if (mine != gNewQso.qsoToken || !qsoVisible() || editingLogged()) return;  // a logged QSO edited: in the log already
         try {
             showQsoCheck(checkQso(adifhost::scintilla()));
         } catch (...) {
@@ -282,8 +282,23 @@ void scheduleQsoCheck() {
     });
 }
 
+void checkQsoNow() {
+    handOnFields();
+    updateQsoDetails();
+    ++gNewQso.qsoToken;  // a check scheduled before must not overwrite what is said after this one
+    if (!qsoVisible() || editingLogged()) return;
+    try {
+        showQsoCheck(checkQso(adifhost::scintilla()));
+    } catch (...) {
+    }
+}
+
 static void logQso() {
     ++gNewQso.qsoToken;  // a check scheduled before the click must not overwrite this result
+    if (editingLogged()) {  // Save Changes, while a logged QSO is edited
+        saveEdit();
+        return;
+    }
     try {
         NppHandle h = adifhost::scintilla();
         if (adifhost::sci(h, SCI_GETREADONLY)) {
@@ -510,6 +525,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             refreshLookupAccounts(true);
         }
         gNewQso.qso.onLog = ^{ logQso(); };
+        gNewQso.qso.onCancelEdit = ^{ cancelEdit(); };
         // The spots changed: whether the contact is one the Map has spotted or the hunt shows (Hunting), and Hunting's facts,
         // follow them.
         for (NSString *name in @[ ADIFOpportunitiesChangedNotification, ADIFHuntShownNotification ])
@@ -855,6 +871,7 @@ void stationChanged() {
 }
 
 void documentActivated(bool isLog) {
+    endEditOnAnotherLog();
     if (!isLog || !holdingLogged() || adifhost::buffer() == gNewQso.loggedBuffer) return;
     // The QSO just logged belongs to the log left, so the panels let it go. CALL is empty while it is held, so QSO Details has no
     // contact, as updateQsoDetails would say; set here also when QSO Details is closed, for when it opens.

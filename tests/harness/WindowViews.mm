@@ -4,7 +4,8 @@
 // The one window's views (World Map, Operating, Logbook, Activation): the commands that open them, their keys; what each shows, by the
 // switcher, Command-1 to Command-4 and a layout chosen; the World Map view's toolbar and the Activation view's; a half-typed QSO, the
 // Operating view's layout and Activation's frames kept from view to view; a panel in a window of its own taken back, or left; what the
-// Panels menu and Layout Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log.
+// Panels menu and Layout Options offer in each; the switcher in another language; and Activation opened on a document that isn't a log;
+// a logged QSO chosen in the Log Table, shown and edited.
 //
 // Needs:    nothing of an earlier part. Leaves the window closed, the console's Map Focus layout as it comes, and the document as it was.
 
@@ -864,6 +865,125 @@ void views() {
     [window() performClose:nil];
     pump(0.3);
     CHECK(!window().visible && !panelShown(qso) && !panelShown(map), "the one window closed, its panels with it");
+}
+
+// A logged QSO chosen in the Log Table: QSO Details and the Static Map show it, under a line naming it, until Back to New QSO or a
+// new contact typed; several chosen, the first and how many more. Edit in QSO Panel: the QSO panel edits the record, what was typed
+// kept aside; Save Changes writes the field changed as one undo step, Cancel nothing; either brings back what was typed.
+void chosenQso() {
+    LogOpen log;
+    H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+            "<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n"
+            "<CALL:5>K7BKV<QSO_DATE:8>20261002<TIME_ON:4>1504<BAND:3>40m<MODE:2>CW<GRIDSQUARE:6>CN87tv<NAME:3>Bob<EOR>\n";
+    LogOpen::follow();
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(kActivation);
+    choose(layoutCommand(@"reset"));
+    NSWindow *qso = qsoWindow();
+    auto field = [&](NSString *name, NSString *value) {  // a New QSO field, as typed
+        NSTextField *f = qsoControl(qso, name);
+        f.stringValue = value;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+        pump(0.4);
+    };
+    auto value = [&](NSString *name) { return str(qsoControl(qso, name).stringValue); };
+    field(@"CALL", @"K1ABC");
+    NSView *details = panelView(windowTitled(@"QSO Details"));
+    NSTableView *lt = findTable(panelView(windowTitled(@"Log Table")));
+    NSInteger callCol = -1;
+    for (NSTableColumn *c in lt.tableColumns)
+        if ([c.title isEqualToString:@"CALL"]) callCol = c.identifier.integerValue;
+    auto rowOf = [&](NSString *call) -> NSInteger {
+        for (NSInteger r = 0; lt && r < [lt.dataSource numberOfRowsInTableView:lt]; ++r)
+            if ([cell(lt, r, [NSString stringWithFormat:@"%ld", (long)callCol]) isEqualToString:call]) return r;
+        return -1;
+    };
+    auto pick = [&](NSArray<NSString *> *calls) {
+        NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+        for (NSString *c in calls)
+            if (rowOf(c) >= 0) [rows addIndex:(NSUInteger)rowOf(c)];
+        [lt deselectAll:nil];
+        [lt selectRowIndexes:rows byExtendingSelection:NO];
+        pump(0.3);
+    };
+    auto headingNow = [&] { return str(((NSTextField *)viewWithIdentifier(details, @"qsodetails.chosen")).stringValue); };
+    auto callShown = [&] { return str(((NSTextField *)viewWithIdentifier(details, @"qsodetails.call")).stringValue); };
+    NSView *staticMap = nil;
+    std::function<void(NSView *)> seek = [&](NSView *v) {
+        if ([NSStringFromClass(v.class) isEqualToString:@"ADIFStaticMapView"]) staticMap = v;
+        for (NSView *s in v.subviews) seek(s);
+    };
+    seek(panelView(windowTitled(@"Static Map")));
+
+    pick(@[ @"K7BKV" ]);
+    const std::string chosenHeading = headingNow(), chosenCall = callShown(), said = str(staticMap.accessibilityLabel);
+    CHECK(chosenHeading == "Logged QSO #2: K7BKV, 2026-10-02 15:04" && chosenCall == "K7BKV" && value(@"CALL") == "K1ABC" &&
+              said.rfind("Logged QSO #2: K7BKV", 0) == 0 && said.find("CN87tv") != std::string::npos &&
+              viewWithIdentifier(details, @"qsodetails.back"),
+          "a row chosen: QSO Details (%s, %s) and the Static Map (%s) show it, New QSO's K1ABC kept (%s)", chosenHeading.c_str(),
+          chosenCall.c_str(), said.c_str(), value(@"CALL").c_str());
+    [(NSButton *)viewWithIdentifier(details, @"qsodetails.back") performClick:nil];
+    pump(0.3);
+    CHECK(!viewWithIdentifier(details, @"qsodetails.chosen") && callShown() == "K1ABC" &&
+              str(staticMap.accessibilityLabel).find("Logged QSO") == std::string::npos,
+          "Back to New QSO: K1ABC again (%s; %s)", callShown().c_str(), str(staticMap.accessibilityLabel).c_str());
+    pick(@[ @"K7BKV" ]);
+    const bool again = headingNow().rfind("Logged QSO #2", 0) == 0;
+    field(@"CALL", @"K1ABD");
+    CHECK(again && !viewWithIdentifier(details, @"qsodetails.chosen") && callShown() == "K1ABD",
+          "chosen again, then a new contact typed: QSO Details follows New QSO (%s)", callShown().c_str());
+    pick(@[ @"W1AW", @"K7BKV" ]);
+    CHECK(headingNow().find(", and 1 more") != std::string::npos, "two rows chosen: the first, and 1 more (%s)", headingNow().c_str());
+
+    // Edit in QSO Panel, from the rows' menu with K7BKV chosen.
+    pick(@[ @"K7BKV" ]);
+    auto rowsMenu = [&]() {
+        NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0
+                                    windowNumber:lt.window.windowNumber context:nil characters:@"" charactersIgnoringModifiers:@""
+                                       isARepeat:NO keyCode:0];
+        [lt willOpenMenu:lt.menu withEvent:key];
+        return lt.menu;
+    };
+    auto item = [](NSMenu *menu, NSString *title) -> NSMenuItem * {
+        NSInteger i = [menu indexOfItemWithTitle:title];
+        return i >= 0 ? [menu itemAtIndex:i] : nil;
+    };
+    auto choose = [](NSMenuItem *mi) {
+        if (mi.menu) [mi.menu performActionForItemAtIndex:[mi.menu indexOfItem:mi]];
+        pump(0.4);
+    };
+    NSMenu *menu = rowsMenu();
+    NSMenuItem *edit = item(menu, @"Edit in QSO Panel"), *goTo = item(menu, @"Go to Record in the Editor");
+    CHECK(edit.enabled && goTo.enabled, "the rows' menu: Edit in QSO Panel and Go to Record in the Editor, one row chosen");
+    choose(edit);
+    NSButton *logButton = findButton(panelView(qso), @"Save Changes");
+    NSButton *cancel = (NSButton *)viewWithIdentifier(panelView(qso), @"qso.edit.cancel");
+    const std::string editing = str(labelContaining(panelView(qso), @"Editing logged QSO") ?: @"");
+    CHECK(value(@"CALL") == "K7BKV" && value(@"BAND") == "40m" && value(@"TIME_ON") == "1504" && logButton && cancel && !cancel.hidden &&
+              editing == "Editing logged QSO #2: K7BKV, 2026-10-02 15:04" && labelContaining(panelView(qso), @"K1ABD, half typed"),
+          "Edit in QSO Panel: the record's fields (%s %s %s), Save Changes and Cancel, the line saying so (%s), K1ABD kept aside",
+          value(@"CALL").c_str(), value(@"BAND").c_str(), value(@"TIME_ON").c_str(), editing.c_str());
+    const int undo = H.undoActions;
+    field(@"BAND", @"30m");
+    [logButton performClick:nil];
+    pump(0.4);
+    const bool written = H.doc.find("<CALL:5>K7BKV<QSO_DATE:8>20261002<TIME_ON:4>1504<BAND:3>30m") != std::string::npos;
+    CHECK(written && H.undoActions == undo + 1 && value(@"CALL") == "K1ABD" && findButton(panelView(qso), @"Log QSO") &&
+              cancel.hidden && labelContaining(panelView(qso), @"Record 2 saved: BAND changed (one undo step)."),
+          "Save Changes: BAND written in one undo step (%s, %d), K1ABD back, Log QSO again", written ? "so" : "not", H.undoActions - undo);
+    const std::string before = H.doc;
+    pick(@[ @"K7BKV" ]);
+    choose(item(rowsMenu(), @"Edit in QSO Panel"));
+    field(@"BAND", @"17m");
+    [cancel performClick:nil];
+    pump(0.4);
+    CHECK(H.doc == before && value(@"CALL") == "K1ABD" && cancel.hidden, "Cancel: nothing written, K1ABD back (%s)",
+          value(@"CALL").c_str());
+    field(@"CALL", @"");
+    [window() performClose:nil];
+    pump(0.3);
 }
 
 }  // namespace windowviews

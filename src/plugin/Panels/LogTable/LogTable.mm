@@ -7,6 +7,7 @@
 #import "Panels/LogTable/LogTable.h"
 #import "Foundation/Clipboard.h"
 #import "Foundation/L10n.h"
+#import "Services/ChosenQso.h"
 #import "Services/LotwUsers.h"
 #import "Panels/LogTable/LogTableInternal.h"
 #import "UI/Pills.h"
@@ -240,21 +241,25 @@ void open() {
         ((ADIFInfoButton *)w.helpButton).about = T(@"the Log Table");
         [w setHelp:T(@"Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and "
                      @"Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete "
-                     @"clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the "
-                     @"record. Click a heading to sort; right-click the headings to choose, add or remove columns.")];
+                     @"clears, Command-Delete deletes rows; right-click for more. Choosing a row shows its QSO in QSO "
+                     @"Details and the Static Map; double-click # to edit it in the QSO panel. Click a heading to sort; "
+                     @"right-click the headings to choose, add or remove columns.")];
         [w addOptionRow:@[ table.search, w.helpButton ]];
         ADIFOnAction(table.search, ^{
             [table.w.table setFilter:table.search.stringValue];
             tableUpdateCount();
         });
         w.table.onSelectionChanged = ^{
+            // The QSOs chosen, shown in QSO Details and the Static Map (Services/ChosenQso.h); one: the editor's caret on its record.
             std::vector<NSInteger> sel = [table.w.table selectedRows];
+            std::vector<adif::Record> chosen;
+            for (NSInteger row : sel)
+                if (row >= 0 && (size_t)row < table.recs.size()) chosen.push_back(table.recs[(size_t)row]);
+            chosenqso::choose(chosen);
             if (sel.size() != 1 || table.buffer != buffer() || (size_t)sel[0] >= table.starts.size()) return;
             goTo(scintilla(), table.starts[(size_t)sel[0]], false);
         };
-        w.table.onActivateRow = ^(NSInteger row) {
-            if (table.buffer == buffer() && (size_t)row < table.starts.size()) goTo(scintilla(), table.starts[(size_t)row], true);
-        };
+        w.table.onActivateRow = ^(NSInteger row) { tableEditInQsoPanel(row); };  // a double-click on #
         w.table.onEditCell = ^NSInteger(NSInteger row, size_t column, NSString *text) { return tableEdit(row, column, text); };
         // A spreadsheet: keyboard editing, copy and paste, fill down, rows and columns.
         w.table.spreadsheet = YES;
@@ -300,6 +305,17 @@ void open() {
         rowItem(@"Fill Down", @"d", NSEventModifierFlagCommand, ^{ tableFillDown(tableMenuChosen()); });
         rowItem(@"Clear Cells", back, 0, ^{ tableClearCells(tableMenuChosen()); });
         rowItem(@"Delete Rows", back, NSEventModifierFlagCommand, ^{ tableDeleteRows(tableMenuChosen()); });
+        [rowMenu addItem:NSMenuItem.separatorItem];
+        // The chosen QSO, in the QSO panel or the editor (# double-clicked went to the editor until bv-17).
+        table.rowEditItem = rowItem(@"Edit in QSO Panel", @"", 0, ^{
+            std::vector<NSInteger> rows = tableMenuChosen().rows;
+            if (rows.size() == 1) tableEditInQsoPanel(rows[0]);
+        });
+        table.rowGoToItem = rowItem(@"Go to Record in the Editor", @"", 0, ^{
+            std::vector<NSInteger> rows = tableMenuChosen().rows;
+            if (rows.size() == 1 && table.buffer == buffer() && (size_t)rows[0] < table.starts.size())
+                goTo(scintilla(), table.starts[(size_t)rows[0]], true);
+        });
         [rowMenu addItem:NSMenuItem.separatorItem];
         rowItem(@"Add Row", @"", 0, ^{ tableAddRow(); });
         rowItem(@"Add Field…", @"", 0, ^{ tableShowAddField(); });

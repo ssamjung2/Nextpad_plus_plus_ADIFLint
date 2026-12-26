@@ -48,6 +48,8 @@ struct Table {
     NSMenuItem *removeItem = nil;                 ///< "Remove FIELD from Every Record" in it
     std::string menuField;                        ///< the field the headings' menu opened over (by name: the columns may be made again)
     NSMenuItem *rowRemoveItem = nil;              ///< "Remove FIELD from Every Record" in the rows' menu
+    NSMenuItem *rowEditItem = nil;                ///< "Edit in QSO Panel": one row of the active log chosen
+    NSMenuItem *rowGoToItem = nil;                ///< "Go to Record in the Editor": the same
     RowMenu rowMenu;                              ///< what the rows' menu took as it opened
     NSView *addRow = nil;                         ///< the Add Field row: the name to add, Add Column and Cancel
     NSComboBox *addName = nil;                    ///< the field's name in it, typed or chosen
@@ -81,6 +83,9 @@ Chosen tableMenuChosen();
 /// The rows' menu opens over `column`: the table has chosen the row clicked and made the column clicked active. Takes them, with
 /// the field of the column clicked for Remove, named in its title.
 void tableRowMenuOpens(NSInteger column);
+/// Edit in QSO Panel (the rows' menu, a double-click on #): New QSO edits the table's record `row` (Services/ChosenQso.h); on a
+/// log that isn't the active one, the status line says why not.
+void tableEditInQsoPanel(NSInteger row);
 /// The table's records are about to become `now`: the rows the open menu took follow their records there (adif::recordsFollowed),
 /// -1 for one that went or can't be told from another, or for every one when `now` is another log's (`sameLog` false). A closed
 /// menu is forgotten.

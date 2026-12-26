@@ -456,7 +456,6 @@
   "Clear List": "Borrar la lista",
   "Clear These Filters": "Borrar estos filtros",
   "Clear: {filters}": "Borrar: {filters}",
-  "Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the record. Click a heading to sort; right-click the headings to choose, add or remove columns.": "Haz clic en una celda y escribe, o pulsa Retorno, para editarla; Tab y Retorno pasan a la siguiente. Comando-C y Comando-V copian y pegan celdas (desde y hacia Numbers o Excel), Comando-D rellena hacia abajo, Suprimir borra, Comando-Suprimir elimina filas; clic derecho para más. Haz doble clic en # para ir al registro. Haz clic en un encabezado para ordenar; clic derecho en los encabezados para elegir, añadir o quitar columnas.",
   "Click a cell to clear (or select rows and click a column).": "Haz clic en una celda para borrarla (o selecciona filas y haz clic en una columna).",
   "Click a row to see it in the editor. Rows without a repair need your judgement.": "Haz clic en una fila para verla en el editor. Las filas sin reparación necesitan tu criterio.",
   "Click a spot for what it means for your log, then New QSO (⌘↩); the list's Spots ranks them, the best first. Scroll or pinch to zoom, drag to move; the legend shows the colours.": "Haz clic en un spot para ver qué significa para tu log y luego Nuevo QSO (⌘↩); la pestaña Spots de la lista los ordena, el mejor primero. Desplázate o pellizca para hacer zoom y arrastra para moverte; la leyenda explica los colores.",
@@ -3804,6 +3803,26 @@
    "one": "{n} en espera",
    "other": "{n} en espera"
   },
-  "{site} did not answer": "{site} no respondió"
+  "{site} did not answer": "{site} no respondió",
+  "Back to New QSO": "Volver a Nuevo QSO",
+  "Save Changes": "Guardar cambios",
+  "Change the fields, then Save Changes (one undo step), or Cancel.": "Cambia los campos y luego Guardar cambios (un solo paso de deshacer) o Cancelar.",
+  "Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete clears, Command-Delete deletes rows; right-click for more. Choosing a row shows its QSO in QSO Details and the Static Map; double-click # to edit it in the QSO panel. Click a heading to sort; right-click the headings to choose, add or remove columns.": "Haz clic en una celda y escribe, o pulsa Retorno, para editarla; Tab y Retorno pasan a la siguiente. Comando-C y Comando-V copian y pegan celdas (desde y hacia Numbers o Excel), Comando-D rellena hacia abajo, Suprimir borra, Comando-Suprimir elimina filas; clic derecho para más. Al elegir una fila, su QSO aparece en Detalles del QSO y en el mapa estático; haz doble clic en # para editarlo en el panel QSO. Haz clic en un encabezado para ordenar; clic derecho en los encabezados para elegir, añadir o quitar columnas.",
+  "Edit in QSO Panel": "Editar en el panel QSO",
+  "Editing logged QSO #{n}: {name}": "Editando el QSO registrado n.º {n}: {name}",
+  "Go to Record in the Editor": "Ir al registro en el editor",
+  "Logged QSO #{n}: {call}, {when}": "QSO registrado n.º {n}: {call}, {when}",
+  "No changes: the logged QSO stays as it was.": "Sin cambios: el QSO registrado queda como estaba.",
+  "Not changed: the logged QSO stays as it was.": "Sin modificar: el QSO registrado queda como estaba.",
+  "Not changed: the logged QSO's log is no longer the active one.": "Sin modificar: el log del QSO registrado ya no es el activo.",
+  "Not written: another log is active. Switch back to the log the QSO is in, or Cancel.": "No se escribió: hay otro log activo. Vuelve al log donde está el QSO, o Cancelar.",
+  "Not written: the log has structural errors. Fix them first (Check Log).": "No se escribió: el log tiene errores de estructura. Corrígelos primero (Comprobar el log).",
+  "Not yet": "Todavía no",
+  "QSL card": "Tarjeta QSL",
+  "Record {n} saved: {fields} changed (one undo step).": "Registro {n} guardado: se cambió {fields} (un solo paso de deshacer).",
+  "Show the contact in New QSO again (typing a new one does too)": "Volver a mostrar el contacto de Nuevo QSO (escribir uno nuevo también lo hace)",
+  "Stop editing the logged QSO without changing it; what you were typing before comes back": "Dejar de editar el QSO registrado sin cambiarlo; lo que escribías antes vuelve",
+  "The QSO panel edits the active log: make this log the active one first.": "El panel QSO edita el log activo: primero haz que este log sea el activo.",
+  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "{call}, a medio escribir, espera: Guardar cambios o Cancelar lo recupera."
  }
 }

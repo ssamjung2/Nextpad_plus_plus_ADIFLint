@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What New QSO's files share (NewQso.mm, QsoLookup.mm): its state, and the calls only they make. Operating Aids read some of it
+// What New QSO's files share (NewQso.mm, QsoLookup.mm, QsoEdit.mm): its state, and the calls only they make. Operating Aids read some of it
 // (AidsInternal.h). The other folders use NewQso.h.
 #pragma once
 
@@ -86,6 +86,8 @@ extern DetailsLookup gDetailsLookup;
 /// The QSO as the window holds it, handed to the panels that show it (Services/CurrentQso.h): its fields, and which of them the lookup
 /// filled. After every change to them but a run of changes, which ends with it. Not while the QSO just logged is held.
 void handOnFields();
+/// The fields checked now, not after a pause as scheduleQsoCheck does: the summary then said over it stays (the edit's end).
+void checkQsoNow();
 /// The QSO just logged is still the one handed on, so the panels keep showing it: no call has been typed after it, nor another log
 /// made active (documentActivated).
 bool holdingLogged();
@@ -107,5 +109,15 @@ void runLookup();
 void forgetLookup();
 /// A field of New QSO's left, or a spot put in it: the contact has settled (currentqso::settle), but for a callbook still to answer.
 void settleQso();
+
+/// Save Changes while a logged QSO is edited (Log QSO's button and key then): the fields changed written into its record, as it
+/// is in the active log now, as one undo step; refused, saying why, when it went or changed. False when nothing was written.
+bool saveEdit();
+/// The edit ends: what was typed before comes back in the rows (QsoEdit.mm). Cancel, a save, another log.
+void endEdit();
+/// Cancel: the edit ends, the record as it was, and the summary says so.
+void cancelEdit();
+/// Another log made active while a logged QSO is edited: the edit ends (its record is in the log left), saying so.
+void endEditOnAnotherLog();
 
 }  // namespace newqso

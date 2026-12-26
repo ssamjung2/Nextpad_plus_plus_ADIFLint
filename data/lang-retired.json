@@ -657,6 +657,22 @@
     "ko": "The contact in New QSO, until you log it: a ring where its details put it (its LAT and LON, grid square or park, else the callbook's place, its spot, or roughly its country), with its call"
    }
   },
+  "Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the record. Click a heading to sort; right-click the headings to choose, add or remove columns.": {
+   "translations": {
+    "de": "Klicken Sie in eine Zelle und tippen Sie, oder drücken Sie den Zeilenschalter, um sie zu bearbeiten; Tab und Zeilenschalter gehen weiter. Befehl-C und Befehl-V kopieren und fügen Zellen ein (auch von und nach Numbers oder Excel), Befehl-D füllt nach unten, Löschen leert, Befehl-Löschen löscht Zeilen; mehr per Rechtsklick. Doppelklicken Sie auf #, um zum Datensatz zu gehen. Klicken Sie auf eine Überschrift zum Sortieren; Rechtsklick auf die Überschriften, um Spalten zu wählen, hinzuzufügen oder zu entfernen.",
+    "es": "Haz clic en una celda y escribe, o pulsa Retorno, para editarla; Tab y Retorno pasan a la siguiente. Comando-C y Comando-V copian y pegan celdas (desde y hacia Numbers o Excel), Comando-D rellena hacia abajo, Suprimir borra, Comando-Suprimir elimina filas; clic derecho para más. Haz doble clic en # para ir al registro. Haz clic en un encabezado para ordenar; clic derecho en los encabezados para elegir, añadir o quitar columnas.",
+    "fr": "Cliquez sur une cellule et tapez, ou appuyez sur Retour, pour la modifier ; Tab et Retour passent à la suivante. Commande-C et Commande-V copient et collent des cellules (vers et depuis Numbers ou Excel), Commande-D recopie vers le bas, Supprimer efface, Commande-Supprimer supprime des lignes ; clic droit pour plus. Double-cliquez sur # pour aller à l'enregistrement. Cliquez sur un en-tête pour trier ; clic droit sur les en-têtes pour choisir, ajouter ou retirer des colonnes.",
+    "ja": "セルをクリックして入力するか、Return キーを押して編集します。Tab と Return で次へ移動します。Command-C と Command-V でセルをコピー・ペーストでき (Numbers や Excel とのやり取りも可)、Command-D で下へ複製、Delete で消去、Command-Delete で行を削除します。その他は右クリックで。# をダブルクリックするとそのレコードへ移動します。見出しをクリックして並べ替え、見出しを右クリックして列を選択・追加・削除します。",
+    "ko": "셀을 클릭하고 입력하거나 Return 키를 눌러 편집합니다. Tab과 Return으로 다음으로 이동합니다. Command-C와 Command-V로 셀을 복사하고 붙여 넣으며(Numbers나 Excel과 주고받기 가능), Command-D는 아래로 채우기, Delete는 지우기, Command-Delete는 행 삭제입니다. 더 많은 기능은 오른쪽 클릭으로. #을 두 번 클릭하면 그 레코드로 이동합니다. 머리글을 클릭해 정렬하고, 머리글을 오른쪽 클릭해 열을 선택·추가·제거합니다."
+   },
+   "after": {
+    "de": "Clear: {filters}",
+    "es": "Clear: {filters}",
+    "fr": "Clear: {filters}",
+    "ja": "Clear: {filters}",
+    "ko": "Clear: {filters}"
+   }
+  },
   "Club:": {
    "translations": {
     "de": "Club:",

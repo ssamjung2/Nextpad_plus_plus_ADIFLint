@@ -332,6 +332,7 @@ void forgetLookup() {
 }
 
 void scheduleLookup() {
+    if (editingLogged()) return;  // a logged QSO's rows are as it was logged: nothing filled into them
     int64_t mine = ++gNewQso.lookup.token;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (mine == gNewQso.lookup.token) runLookup();

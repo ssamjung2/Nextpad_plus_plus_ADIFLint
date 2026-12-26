@@ -450,6 +450,23 @@ switch to another app or start Nextpad++ again, and it minimises to the Dock. It
 **Start Logging** opens the QSO panel in the **Operating view**, with the Map beside it; see
 [The Operating view](#the-operating-view).
 
+### Editing a logged QSO
+
+Double-click a row's **#** in the Log Table, or right-click the row and choose **Edit in QSO Panel**, to correct a QSO
+already logged in the QSO panel's own rows. A line above them names it ("Editing logged QSO #2: K7BKV, 2026-10-02 15:04").
+
+- The rows hold the record's fields as logged; **Use the current UTC date and time when logging** is off, so its date and
+  time stay as they were unless you change them, and the call isn't looked up again.
+- **Save Changes** (Return; it stands in for Log QSO) writes the fields you changed into the record as one undo step, and the
+  summary names them ("Record 2 saved: BAND changed (one undo step)."). An empty row removes its field. A QSO already
+  uploaded whose data changes becomes M, as in the Log Table.
+- **Cancel** (Esc) leaves the record as it was.
+- A contact you were typing is kept aside, and the panel says so ("K1ABC, half typed, waits"). Save Changes or Cancel
+  brings it back, as it was.
+- The QSO panel edits the active log. Nothing is written, and the summary says why, when another log has been made active,
+  when the log is read-only or has structural errors, or when the record is no longer there. Making another log active ends
+  the edit and leaves the record as it was.
+
 ### Choosing the fields
 
 **Fields…** opens **New QSO Fields**, which chooses and orders the fields the window asks for. Your fields are on the
@@ -1052,6 +1069,12 @@ panel does for a spot:
 
 After **Log QSO** it keeps the contact just logged, marked **Logged**, until you type the next call or make another log active.
 
+**A logged QSO:** choose a row in the Log Table and QSO Details shows that QSO instead, under a line naming it ("Logged QSO
+#2: K7BKV, 2026-10-02 15:04"). It shows the operator and where they are, and the grid square, distance and bearing from where
+you were. It also shows the park, how the QSO was confirmed (LoTW, QSL card, eQSL, or not yet) and the comment. Under those come
+the QSO itself and your QSOs with the call. With several rows chosen it shows the first, and says how many more. **Back to New
+QSO**, typing in the QSO panel, or making another log active brings back the contact in the QSO panel.
+
 ![QSO Details for DL2XYZ: a new mode for Germany on 20m, the lookup's country, grid, distance and local time, and this QSO](images/qso-details.png)
 
 ### The Static Map
@@ -1075,6 +1098,9 @@ between them and the distance and bearing under it. Both are always in view.
   corner clear of both stations.
 - After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call or make another log
   active.
+- **A logged QSO** chosen in the Log Table is shown instead, as in QSO Details. The map shows the way from where you were (the
+  record's MY_LAT and MY_LON or MY_GRIDSQUARE, else your station), and the caption starts with the line naming the QSO. With
+  several rows chosen, the others are small dots and the map fits them all. Typing in the QSO panel brings back its contact.
 
 ![The Static Map of DL1ABC from its spot: Europe and North America, and the spot's card with its frequency, band, age, comment and distance](images/static-map.png)
 
@@ -1519,7 +1545,8 @@ editor), each field with its length, and an uploaded QSO whose data changes beco
 
 - Click a heading to sort; the sort is remembered. Bands sort by frequency (160m before
   20m), dates and times in time order, numbers by value, and empty cells last.
-- Selecting a row shows that record in the editor; double-clicking the # goes there.
+- Choosing a row shows its QSO in QSO Details and the Static Map (see [QSO Details](#qso-details)), and its record in the
+  editor. Double-click the **#** to edit the QSO in the QSO panel (see [Editing a logged QSO](#editing-a-logged-qso)).
 - Right-click the headings to choose the columns shown; drag a heading to move a column. The headings' and rows'
   menus, and a frame's ⋯ menu, have **Hide Buttons** (or Show), for more rows.
   With the LoTW users list downloaded, **LoTW (last upload)** adds a read-only column with
@@ -1548,7 +1575,8 @@ Editing:
   choose it in the **Add field** row, then **Add Column**; one no record has yet starts empty, ready to
   fill in or paste into), or **Remove
   *FIELD* from Every Record** to delete the field under the pointer from the whole log.
-- Right-click a row for the same commands: **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Delete
+- Right-click a row for **Edit in QSO Panel** and **Go to Record in the Editor** (one row chosen), and the same commands:
+  **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Delete
   Rows**, **Add Row**, **Add Field…** and **Remove *FIELD* from Every Record** (the field of the
   column under the pointer). A right-click on a row outside the selection chooses that row, and the
   column clicked becomes the active one, so the commands act on what you right-clicked.

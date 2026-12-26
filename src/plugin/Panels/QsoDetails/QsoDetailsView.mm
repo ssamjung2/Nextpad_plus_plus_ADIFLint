@@ -1,8 +1,11 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// QSO Details' content: see QsoDetailsView.h. Its parts: the column, its headings and marked lines, and show: filling it.
+// QSO Details' content: see QsoDetailsView.h. Its parts: the column, its headings and marked lines, and show: filling it (with the
+// line naming a chosen QSO first).
 #import "Panels/QsoDetails/QsoDetailsView.h"
+
+#import "Services/ChosenQso.h"
 
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -33,12 +36,38 @@
         [_stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [_stack.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor],
     ]];
-    [self show:currentqso::Details()];
+    [self refresh];
     __weak ADIFQsoDetailsView *me = self;  // worked out again (New QSO, its lookup): shown
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *note) {
-        if (currentqso::partOf(note) == currentqso::Part::Details) [me show:currentqso::details()];
+        if (currentqso::partOf(note) == currentqso::Part::Details) [me refresh];
     });
+    ui::observe(ADIFChosenQsoChangedNotification, nil, self, ^(NSNotification *) { [me refresh]; });
     return self;
+}
+
+// A QSO chosen in the Log Table, else New QSO's contact.
+- (void)refresh {
+    if (chosenqso::chosen().empty()) return [self show:currentqso::details()];
+    [self show:chosenqso::details()];
+    NSTextField *heading = [self text:chosenqso::heading() font:theme::small(NSFontWeightSemibold) colour:NSColor.labelColor];
+    heading.identifier = @"qsodetails.chosen";
+    NSButton *back = [NSButton buttonWithTitle:T(@"Back to New QSO") target:self action:@selector(backPressed:)];
+    back.controlSize = NSControlSizeSmall;
+    back.font = theme::small();
+    back.identifier = @"qsodetails.back";
+    back.toolTip = T(@"Show the contact in New QSO again (typing a new one does too)");
+    [back setContentHuggingPriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [back setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *line = [NSStackView stackViewWithViews:@[ heading, back ]];
+    line.alignment = NSLayoutAttributeFirstBaseline;
+    line.spacing = 8;
+    [_stack insertArrangedSubview:line atIndex:0];
+    [line.widthAnchor constraintEqualToAnchor:_stack.widthAnchor constant:-2 * theme::kMargin].active = YES;
+    [_stack setCustomSpacing:10 afterView:line];
+}
+
+- (void)backPressed:(id)sender {
+    chosenqso::clear();
 }
 
 // A view the column's width (less its margins), so text in it wraps there.

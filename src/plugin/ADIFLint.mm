@@ -42,6 +42,7 @@
 #import "Panels/Qso/AidsPanel.h"
 #import "Tools/Awards.h"
 #import "Services/Capture.h"
+#import "Services/ChosenQso.h"
 #import "Tools/CheckLog.h"
 #import "Tools/Contest.h"
 #import "UI/Controls.h"
@@ -615,6 +616,8 @@ static void routeContentEvents() {
         return why.empty() ? nil : ADIFString(why);
     };
     console::setActivationCalls(activation);
+    // The Log Table's Edit in QSO Panel: New QSO edits the record.
+    chosenqso::setEditHandler(^(const adif::Record &record) { newqso::editLogged(record); });
     // Bulk Edit's "Records selected in the Log Table".
     logtools::setTableSelectionHandler(^bool(std::vector<int> *groups) { return logtable::selection(groups); });
     // The active document was checked again, or another became active.

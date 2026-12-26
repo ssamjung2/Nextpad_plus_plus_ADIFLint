@@ -279,6 +279,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/Qso/AidsBlocks.mm
         src/plugin/Panels/Qso/AidsPanel.mm
         src/plugin/Panels/Qso/NewQso.mm
+        src/plugin/Panels/Qso/QsoEdit.mm
         src/plugin/Panels/Qso/QsoFieldsWindow.mm
         src/plugin/Panels/Qso/QsoLookup.mm
         src/plugin/Panels/Qso/QsoPanel.mm
@@ -292,6 +293,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/AidScripts.mm
         src/plugin/Services/Applications.mm
         src/plugin/Services/Capture.mm
+        src/plugin/Services/ChosenQso.mm
         src/plugin/Services/Country.mm
         src/plugin/Services/CurrentQso.mm
         src/plugin/Services/Hunt.mm

@@ -451,7 +451,6 @@
   "Clear List": "一覧を消去",
   "Clear These Filters": "これらのフィルターを消去",
   "Clear: {filters}": "消去: {filters}",
-  "Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete clears, Command-Delete deletes rows; right-click for more. Double-click # to go to the record. Click a heading to sort; right-click the headings to choose, add or remove columns.": "セルをクリックして入力するか、Return キーを押して編集します。Tab と Return で次へ移動します。Command-C と Command-V でセルをコピー・ペーストでき (Numbers や Excel とのやり取りも可)、Command-D で下へ複製、Delete で消去、Command-Delete で行を削除します。その他は右クリックで。# をダブルクリックするとそのレコードへ移動します。見出しをクリックして並べ替え、見出しを右クリックして列を選択・追加・削除します。",
   "Click a cell to clear (or select rows and click a column).": "消去するセルをクリックしてください (または行を選んで列をクリック)。",
   "Click a row to see it in the editor. Rows without a repair need your judgement.": "行をクリックするとエディタで表示されます。修正方法のない行はご自身で判断してください。",
   "Click a spot for what it means for your log, then New QSO (⌘↩); the list's Spots ranks them, the best first. Scroll or pinch to zoom, drag to move; the legend shows the colours.": "スポットをクリックするとログにとっての意味が表示され、新規QSO(⌘↩)へ進めます。リストのスポットは良いものから順に並びます。スクロールかピンチでズーム、ドラッグで移動。凡例が色を説明します。",
@@ -3695,6 +3694,26 @@
   "{n} queued|{n} queued": {
    "other": "待機中 {n} 件"
   },
-  "{site} did not answer": "{site} から応答がありません"
+  "{site} did not answer": "{site} から応答がありません",
+  "Back to New QSO": "新規 QSO に戻る",
+  "Save Changes": "変更を保存",
+  "Change the fields, then Save Changes (one undo step), or Cancel.": "項目を変更してから「変更を保存」(1 回の取り消しで元に戻せます) か「キャンセル」を押します。",
+  "Click a cell and type, or press Return, to edit it; Tab and Return move on. Command-C and Command-V copy and paste cells (to and from Numbers or Excel), Command-D fills down, Delete clears, Command-Delete deletes rows; right-click for more. Choosing a row shows its QSO in QSO Details and the Static Map; double-click # to edit it in the QSO panel. Click a heading to sort; right-click the headings to choose, add or remove columns.": "セルをクリックして入力するか、Return キーを押して編集します。Tab と Return で次へ移動します。Command-C と Command-V でセルをコピー・ペーストでき (Numbers や Excel とのやり取りも可)、Command-D で下へ複製、Delete で消去、Command-Delete で行を削除します。その他は右クリックで。行を選ぶとその QSO が「QSO の詳細」と静的マップに表示されます。# をダブルクリックすると QSO パネルで編集できます。見出しをクリックして並べ替え、見出しを右クリックして列を選択・追加・削除します。",
+  "Edit in QSO Panel": "QSO パネルで編集",
+  "Editing logged QSO #{n}: {name}": "記録済み QSO #{n} を編集中: {name}",
+  "Go to Record in the Editor": "エディタでレコードへ移動",
+  "Logged QSO #{n}: {call}, {when}": "記録済み QSO #{n}: {call}、{when}",
+  "No changes: the logged QSO stays as it was.": "変更なし: 記録済みの QSO はそのままです。",
+  "Not changed: the logged QSO stays as it was.": "変更していません: 記録済みの QSO はそのままです。",
+  "Not changed: the logged QSO's log is no longer the active one.": "変更していません: 記録済み QSO のログはもうアクティブではありません。",
+  "Not written: another log is active. Switch back to the log the QSO is in, or Cancel.": "書き込んでいません: 別のログがアクティブです。QSO のあるログに戻すか、「キャンセル」を押します。",
+  "Not written: the log has structural errors. Fix them first (Check Log).": "書き込んでいません: ログに構造エラーがあります。先に直してください (ログをチェック)。",
+  "Not yet": "まだ",
+  "QSL card": "QSL カード",
+  "Record {n} saved: {fields} changed (one undo step).": "レコード {n} を保存しました: {fields} を変更 (1 回の取り消しで元に戻せます)。",
+  "Show the contact in New QSO again (typing a new one does too)": "新規 QSO の交信を再び表示します (新しい交信を入力しても戻ります)",
+  "Stop editing the logged QSO without changing it; what you were typing before comes back": "記録済み QSO を変更せずに編集をやめます。それまで入力していた内容が戻ります",
+  "The QSO panel edits the active log: make this log the active one first.": "QSO パネルはアクティブなログを編集します: 先にこのログをアクティブにしてください。",
+  "{call}, half typed, waits: Save Changes or Cancel brings it back.": "入力途中の {call} は待機中です: 「変更を保存」か「キャンセル」で戻ります。"
  }
 }

@@ -114,6 +114,13 @@ struct ADIFQsoRow {
 - (void)announceSummary;
 /// The line at the top: "Logging to: " and `documentName` (New QSO's line: the document, then the activation's or contest's state).
 - (void)setTarget:(const std::string &)documentName;
+/// Editing a logged QSO (Edit in QSO Panel): `heading` in place of the line at the top, Log QSO named Save Changes (onLog still),
+/// Cancel beside it (`qso.edit.cancel`, Esc), and the clock off, so the date and time are the QSO's; nil ends it, the clock as it was.
+- (void)setEditing:(NSString *)heading;
+/// Whether a logged QSO is being edited (setEditing:).
+@property(nonatomic, readonly) BOOL editing;
+/// Called when Cancel is pressed while editing.
+@property(nonatomic, copy) void (^onCancelEdit)(void);
 /// The note under the rows, such as the station fields written without being shown; nil clears it.
 - (void)setNote:(NSString *)note;
 /// What the lookup says. Its facts ([name, fact] or [name, fact, more for its tooltip]) show in QSO Details: while there are some and
