@@ -88,5 +88,13 @@ std::vector<SpacePoint> archedPath(double lat1, double lon1, double lat2, double
 /// is hidden when it is on the far side and inside the globe's disc, so an arch can be seen over the horizon. Empty unless
 /// `globe` is the Globe.
 std::vector<ShapePiece> projectSpace(const Projector &globe, const std::vector<SpacePoint> &pts);
+/// One point in space on the globe's plane; false when the globe hides it (its place on the plane is given all the same).
+bool projectSpacePoint(const Projector &globe, const SpacePoint &p, double *x, double *y);
+
+/// Everywhere within `radiusDeg` degrees of arc (under 180) of (lat, lon), for a flat map: closed shapes (lon, lat), each inside
+/// -180...180, cut at the 180th meridian and closed along a pole the cap covers. On the globe use capCircle with projectShape.
+std::vector<std::vector<std::pair<double, double>>> capShapes(double lat, double lon, double radiusDeg);
+/// The edge of that cap, all the way round (lon, lat), the first point again at the end.
+std::vector<std::pair<double, double>> capCircle(double lat, double lon, double radiusDeg, double stepDeg = 3);
 
 }  // namespace adif

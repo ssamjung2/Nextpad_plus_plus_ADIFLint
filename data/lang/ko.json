@@ -4049,6 +4049,26 @@
   "the answer held no satellites": "응답에 위성이 없었습니다",
   "No satellites yet: their orbits come from CelesTrak.": "아직 위성이 없습니다: 궤도는 CelesTrak에서 가져옵니다.",
   "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "위성 {n}개. 궤도는 CelesTrak, {date} UTC에 다운로드.",
-  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak에는 최대 2시간마다 요청합니다. 다음은 {time} UTC."
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak에는 최대 2시간마다 요청합니다. 다음은 {time} UTC.",
+  "Each satellite's name, where there's room": "각 위성의 이름 (자리가 있을 때)",
+  "Footprint": "풋프린트",
+  "Footprint's radius": "풋프린트 반지름",
+  "From your station": "내 무선국에서",
+  "Height": "고도",
+  "In orbit when zoomed out": "축소하면 궤도에 표시",
+  "Now over": "현재 위치",
+  "On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the edge points to one too far out to fit": "지구본이 0.65× 이하일 때: 위성을 실제 고도로 우주에, 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다",
+  "Satellite": "위성",
+  "Satellites: not fetched yet": "위성: 아직 가져오지 않음",
+  "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too": "아마추어 위성의 현재 위치를 움직임 그대로 표시합니다(송신기가 아직 수신되는 위성). 궤도는 CelesTrak, 송신기는 SatNOGS DB (CC BY-SA 4.0)이며, 이 Mac에 보관하므로 오프라인에서도 작동합니다",
+  "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you": "선택한 위성의 풋프린트: 지구에서 지금 그 위성이 지평선 위에 있는 범위. 내 무선국이 그 안에 있으면 위성이 떠 있는 것입니다",
+  "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint": "선택한 위성의 지상 경로: 다음 한 바퀴는 점선, 지난 10분은 흐린 선",
+  "Track": "경로",
+  "below your horizon": "내 지평선 아래",
+  "chosen: its footprint": "선택: 풋프린트",
+  "chosen: its next orbit": "선택: 다음 궤도",
+  "where it is now": "현재 위치",
+  "{elevation}° up, at {azimuth}°": "고도각 {elevation}°, 방위 {azimuth}°",
+  "{name}, a satellite {height} up": "{name}, 고도 {height}의 위성"
  }
 }

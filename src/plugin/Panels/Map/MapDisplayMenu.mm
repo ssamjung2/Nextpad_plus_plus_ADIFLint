@@ -122,7 +122,8 @@ NSMenu *displayMenu(const ADIFMapHit &hit) {
         case ADIFMapHit::Pota:
         case ADIFMapHit::Iota:
         case ADIFMapHit::Beacon:
-        case ADIFMapHit::InHand: return nil;
+        case ADIFMapHit::InHand:
+        case ADIFMapHit::Satellite: return nil;
         default: break;
     }
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];

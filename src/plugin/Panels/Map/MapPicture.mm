@@ -243,6 +243,7 @@ CIContext *nightContext() {
     hide(PictureLayer::Live, !(l.beacons || l[kLayerSpots].show || (l.mine && !_data.mine.empty())));
     hide(PictureLayer::Selection, _selected.kind == ADIFMapHit::None && !self.hasFound);
     hide(PictureLayer::InHand, !_inHand || !l[kLayerInHand].show);
+    hide(PictureLayer::Satellites, _satellites.empty() || !l[kLayerSatellites].show);
     hide(PictureLayer::Hover, _hover.kind == ADIFMapHit::None);
 }
 
@@ -560,6 +561,16 @@ CIContext *nightContext() {
             }
                          litHover:none
                       litSelected:none];
+        case PictureLayer::Satellites:
+            return [self inFrame:^{
+                MAP_INTERVAL("layer.satellites");
+                MapDrawCtx s;
+                if (![self beginParts:s]) return;
+                [self drawSatellites:s];
+                [self endParts:s];
+            }
+                         litHover:none
+                      litSelected:none];
         case PictureLayer::Hover:
             return [self inFrame:^{
                 MAP_INTERVAL("layer.hover");
@@ -667,7 +678,7 @@ CIContext *nightContext() {
     _drawingOne = YES;  // the map layer draws the base map, as one drawing of it all does
     if (paletteAt(_look.palette).night) {
         [self drawNight:^{ [self drawShownParts:kFrameLayers]; } over:NO];
-        for (PictureLayer l : {PictureLayer::Hover, PictureLayer::Chrome})
+        for (PictureLayer l : {PictureLayer::Satellites, PictureLayer::Hover, PictureLayer::Chrome})
             if (![self pictureLayerView:l].hidden) [self drawNight:^{ [self drawShownParts:layerBit(l)]; } over:YES];
     } else {
         [self drawShownParts:kAllPictureLayers];
@@ -743,11 +754,14 @@ CIContext *nightContext() {
 #pragma mark - Night
 
 // The views the Night filters are on: the picture's frame (the surface's and the marks' layers, and the globe's turn, composited first
-// and recoloured as one), and hover's and the chrome's, above it (their translucent marks recoloured on their own, as the CPU's are).
+// and recoloured as one), and the satellites', hover's and the chrome's, above it (their translucent marks recoloured on their own, as the CPU's are).
 // Not the hover ring's: it is drawn red by Night (placeHoverRings).
 - (NSArray<NSView *> *)nightFilteredViews {
     if (!_pictureLayerViews) return @[];
-    return @[ _pictureFrame, [self pictureLayerView:PictureLayer::Hover], [self pictureLayerView:PictureLayer::Chrome] ];
+    return @[
+        _pictureFrame, [self pictureLayerView:PictureLayer::Satellites], [self pictureLayerView:PictureLayer::Hover],
+        [self pictureLayerView:PictureLayer::Chrome]
+    ];
 }
 
 - (void)updateNightFilters {

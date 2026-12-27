@@ -830,6 +830,16 @@ inline constexpr Flag mapSpotLines{"mapSpotLines", kOff, kView, Owner::map, page
 inline constexpr Flag mapSpotLabels{"mapSpotLabels", kOn, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// The contact in New QSO, marked until it is logged. Kept by no workflow, view or style: choosing one leaves it as it is.
 inline constexpr Flag mapShowNewQso{"mapShowNewQso", kOn, kView, Owner::map, page::none, panel::map};
+/// The amateur satellites where they are now (their All box). Theirs too are kept by no workflow, view or style.
+inline constexpr Flag mapSatellites{"mapSatellites", kOff, kView, Owner::map, page::none, panel::map};
+/// Satellites' Labels: their names.
+inline constexpr Flag mapSatelliteLabels{"mapSatelliteLabels", kOn, kView, Owner::map, page::none, panel::map};
+/// The chosen satellite's footprint: where it is above the horizon.
+inline constexpr Flag mapSatelliteFootprint{"mapSatelliteFootprint", kOn, kView, Owner::map, page::none, panel::map};
+/// The chosen satellite's track over the ground: its next orbit, its last ten minutes.
+inline constexpr Flag mapSatelliteTrack{"mapSatelliteTrack", kOn, kView, Owner::map, page::none, panel::map};
+/// The globe at 0.65x and less: the satellites in space at their height, their orbits as rings.
+inline constexpr Flag mapSatellitesInOrbit{"mapSatellitesInOrbit", kOn, kView, Owner::map, page::none, panel::map};
 /// The grey line (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
                                   kKeptByWorkflow | kResetByMapDisplay};

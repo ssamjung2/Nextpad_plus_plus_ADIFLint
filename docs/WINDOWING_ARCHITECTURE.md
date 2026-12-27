@@ -797,6 +797,9 @@ rewriting it (H3 and H5, 2026-11-14).
   drawing is rendered by Core Animation, on the GPU if it can upload it as it is (an indexed image it can't): measure
   a new image's look on the screen, not only in a bitmap; and map a large buffer kept for an image if the system is
   to have it back when it goes (malloc keeps a freed 32 MB block for its next one).
+  The satellites (`MapSatellites.mm`, bv-21c, 2026-12-27) are the twelfth picture layer, above the frame and the
+  globe's turn (`Follows::Stepped`): drawn again each second and at each step of a gesture, alone, since they are few
+  and stand at their own heights, which one turned image can't show.
   The Proof's layer (mapqso, base73, 2026-12-15): **New QSO**, the contact in hand (`ContactInHand.mm`), took what this
   says: its id and the view's declarations (`MapView.h`), its entry in `mapLayers()`, a picture layer of its own
   (`inhand`, the eleventh, over the other marks) and what marks it stale, its drawing, legend and hit test parts, and

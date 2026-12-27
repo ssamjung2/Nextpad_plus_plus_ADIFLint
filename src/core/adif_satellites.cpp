@@ -228,6 +228,13 @@ bool Orbit::look(double jd, const Geo &station, Look *out) const {
 
 // MARK: - Frames
 
+void earthFixed(const double r[3], double jd, double out[3]) {
+    const double t = gmst(jd), x = r[0], y = r[1], z = r[2];
+    out[0] = std::cos(t) * x + std::sin(t) * y;
+    out[1] = -std::sin(t) * x + std::cos(t) * y;
+    out[2] = z;
+}
+
 Geo subPoint(const double r[3], double jd) {
     Geo g;
     const double R = std::hypot(r[0], r[1]);

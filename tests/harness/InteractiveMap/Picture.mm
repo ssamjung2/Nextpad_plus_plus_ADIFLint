@@ -35,7 +35,7 @@ void counting(const char *name, uint64_t, uint64_t) { ++gDraws[name]; }
 using HookFn = void (*)(const char *, uint64_t, uint64_t);
 void setHook(HookFn f) { ((void (*)(id, SEL, HookFn))objc_msgSend)(NSClassFromString(@"ADIFMapView"), NSSelectorFromString(@"setTimingHook:"), f); }
 
-const char *const kLayers[] = {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "inhand", "hover", "chrome"};
+const char *const kLayers[] = {"ground", "map", "sky", "lines", "spotlines", "markers", "live", "selection", "inhand", "satellites", "hover", "chrome"};
 
 // The layers drawn since the last reset, by name ("map chrome"), and how many of the map's own (all but hover and the chrome).
 std::string drawnLayers() {
@@ -226,7 +226,7 @@ void pictureLayers() {
             if ([mapView.subviews[i].identifier hasPrefix:@"map.layer."])
                 above += (above.empty() ? "" : " ") + std::string([mapView.subviews[i].identifier substringFromIndex:10].UTF8String);
         CHECK(surface == "ground map sky" && marked == "lines spotlines markers live selection inhand" && (after.empty() || after == "map.turn") &&
-                  above == "hover chrome",
+                  above == "satellites hover chrome",
               "the picture's layers: in its frame the surface's (%s), then the marks' mover's (%s), then %s; above its frame, not moved (%s)",
               surface.c_str(), marked.c_str(), after.empty() ? "nothing" : after.c_str(), above.c_str());
     }

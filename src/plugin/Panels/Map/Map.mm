@@ -127,6 +127,9 @@ ADIFMapLook savedLook() {
     s.aurora = settings::mapAurora.get();
     s.beacons = settings::mapBeacons.get();
     s.spotHeat = settings::mapSpotHeat.get();
+    s.satelliteFootprint = settings::mapSatelliteFootprint.get();
+    s.satelliteTrack = settings::mapSatelliteTrack.get();
+    s.satelliteOrbits = settings::mapSatellitesInOrbit.get();
     return s;
 }
 
@@ -258,6 +261,7 @@ void applyLook() {
     mw.view.hiddenPrograms = hiddenPrograms();
     queueViewList();
     updatePropagation();
+    updateSatellites();
     showInHand();  // its layer turned on or off
 }
 
@@ -268,6 +272,7 @@ void fillLook() {
     mw.auroraBox.state = s.aurora ? NSControlStateValueOn : NSControlStateValueOff;  // the propagation layers, as a style left them
     mw.beaconsBox.state = s.beacons ? NSControlStateValueOn : NSControlStateValueOff;
     mw.heatBox.state = s.spotHeat ? NSControlStateValueOn : NSControlStateValueOff;
+    satelliteBoxesFollow();
     followDisplayItems();  // the toolbar's Legend and Heat Map, where they are
     mw.paletteBar.selectedSegment = settings::mapPalette.get();  // the sidebar's and Map Display's the same
     mw.paletteBar.enabled = !ADIFNightMode();

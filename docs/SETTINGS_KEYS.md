@@ -178,6 +178,11 @@ The columns:
 | `mapSpotLines` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapSpotLabels` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapShowNewQso` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatellites` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteLabels` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteFootprint` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteTrack` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatellitesInOrbit` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
 | `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
 | `mapSolar` | view state | flag | off |  | Interactive Map |  | map | set-up |  |  |

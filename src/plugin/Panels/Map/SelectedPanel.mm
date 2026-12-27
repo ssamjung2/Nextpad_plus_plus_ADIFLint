@@ -130,6 +130,7 @@ static std::string contactTitle(const ADIFMapHit &h) {
         case ADIFMapHit::Iota: return h.index < ADIFIotaGroups().size() ? ADIFIotaGroups()[h.index].ref + "  " + ADIFIotaGroups()[h.index].name : "";
         case ADIFMapHit::Park: return h.index < mw.data.parks.size() ? mw.data.parks[h.index].program + " " + mw.data.parks[h.index].reference : "";
         case ADIFMapHit::InHand: return mw.view.inHand.call;
+        case ADIFMapHit::Satellite: return h.index < mw.view.satellites.size() ? mw.view.satellites[h.index].name : "";
         default: return "";
     }
 }
@@ -177,6 +178,19 @@ static std::string beaconNext(size_t beacon, size_t band, double now) {
     for (double t = std::floor(now / 10) * 10; t < now + 200; t += 10)
         if (adif::beaconOn(band, t) == beacon) return t <= now ? tr("now") : utcAt((long long)t, "%H:%M:%S UTC");
     return "";
+}
+
+// "62° up, to the south-east (143°)", or that it is below the horizon; "" without a station.
+static std::string satelliteFromHere(const ADIFMapSatellite &s) {
+    if (!s.fromStation) return "";
+    if (s.look.elevation < 0) return tr("below your horizon");
+    return trf("{elevation}° up, at {azimuth}°", {{"elevation", std::to_string(std::lround(s.look.elevation))},
+                                                    {"azimuth", std::to_string(std::lround(s.look.azimuth) % 360)}});
+}
+
+// A distance in the list's unit, to the nearest 10.
+static std::string roundDistance(double km) {
+    return adif::distanceText(std::round(km / 10) * 10, settings::mapListUnits.get() == "mi");
 }
 
 static std::string beaconMHz(size_t band) {
@@ -492,6 +506,18 @@ void showChosenFacts(const ADIFMapHit &h) {
             if (std::string d = homeDistance(c.place.lat, c.place.lon); !d.empty()) subtitle = (c.place.approximate ? "\u2248 " : "") + d;
             facts.push_back({@"mappin", tr("Position"), inHandPlace(c.place)});
             facts.push_back({@"globe", tr("DXCC"), entityName(0, c.call)});
+            break;
+        }
+        case ADIFMapHit::Satellite: {
+            kind = {N_("Satellite"), NSColor.systemYellowColor};
+            if (h.index >= mw.view.satellites.size()) break;
+            const ADIFMapSatellite &s = mw.view.satellites[h.index];
+            char at[64];
+            snprintf(at, sizeof at, "%.1f° %c, %.1f° %c", std::fabs(s.lat), s.lat < 0 ? 'S' : 'N', std::fabs(s.lon), s.lon < 0 ? 'W' : 'E');
+            facts.push_back({@"mappin", tr("Now over"), at});
+            facts.push_back({@"arrow.up.to.line", tr("Height"), roundDistance(s.heightKm)});
+            facts.push_back({@"circle.dashed", tr("Footprint's radius"), roundDistance(s.footprintKm)});
+            facts.push_back({@"antenna.radiowaves.left.and.right", tr("From your station"), satelliteFromHere(s)});
             break;
         }
         default: break;
@@ -814,6 +840,12 @@ std::string describe(const ADIFMapHit &h) {
         case ADIFMapHit::InHand: {
             const ADIFMapInHand &c = mw.view.inHand;
             return c ? describeInHand(c) + fromHome(c.place.lat, c.place.lon) : "";
+        }
+        case ADIFMapHit::Satellite: {
+            if (h.index >= mw.view.satellites.size()) break;
+            const ADIFMapSatellite &s = mw.view.satellites[h.index];
+            const std::string here = satelliteFromHere(s);
+            return trf("{name}, a satellite {height} up", {{"name", s.name}, {"height", roundDistance(s.heightKm)}}) + (here.empty() ? "" : ": " + here) + ".";
         }
         case ADIFMapHit::None: break;
     }

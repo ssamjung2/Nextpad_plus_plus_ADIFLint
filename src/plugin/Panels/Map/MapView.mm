@@ -754,6 +754,8 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         *name = g.ref + " " + g.name;
     } else if (h.kind == ADIFMapHit::InHand && _inHand) {
         la = _inHand.place.lat, lo = _inHand.place.lon, *name = _inHand.call;
+    } else if (h.kind == ADIFMapHit::Satellite && h.index < _satellites.size()) {
+        la = _satellites[h.index].lat, lo = _satellites[h.index].lon, *name = _satellites[h.index].name;
     } else if (!h.square.empty() && adif::gridToLatLon(h.square, &la, &lo)) {
         *name = h.square;
     } else {
@@ -1804,6 +1806,9 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
         } else if (e.mark == LegendMark::InHand || e.mark == LegendMark::InHandRough) {
             [self drawInHandRingAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:5.5 approximate:e.mark == LegendMark::InHandRough lit:NO];
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
+        } else if (e.mark == LegendMark::Satellite || e.mark == LegendMark::SatelliteFootprint || e.mark == LegendMark::SatelliteTrack) {
+            [self drawSatelliteLegendMark:e.mark at:NSMakePoint(at.x + 6, y + lineH / 2)];
+            [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
         } else if (e.mark == LegendMark::Heading || e.mark == LegendMark::Text) {
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x, y + textY) withAttributes:e.mark == LegendMark::Heading ? head : e.note ? soft : text];
         } else {
@@ -1969,7 +1974,11 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     MAP_INTERVAL("hitAt");
     ADIFMapHit h;
     double lon, lat;
-    if (![self lonLatAt:p lon:&lon lat:&lat]) return h;
+    if (![self lonLatAt:p lon:&lon lat:&lat]) {  // off the world: a satellite in space, or a marker over its edge
+        for (const mapview::HitStep &s : mapview::hitOrder())
+            if (s.finds == ADIFMapHit::Satellite && [self hitSatellite:h layer:s.layer at:p lon:0 lat:0] && by) *by = &s;
+        return h;
+    }
     h.square = adif::squareAt(lon, lat);
     if (h.square.empty()) return h;
     using Part = BOOL (*)(id, SEL, ADIFMapHit &, MapLayerId, NSPoint, double, double);
@@ -1986,7 +1995,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) *
     const mapview::HitStep *by = nullptr;
     ADIFMapHit h = [self hitAt:[self convertPoint:inWindow fromView:nil] by:&by];
     static const char *const kKinds[] = {"none", "square", "dxcc", "park", "contact", "iota", "pota", "area", "spot", "spotter", "empty", "beacon",
-                                          "inhand"};
+                                          "inhand", "satellite"};
     if (!by) return @(kKinds[h.kind]);
     // A part that found another kind than its entry says would leave the hit on the wrong layer (mapview::layerOf).
     if (h.kind != by->finds) return [NSString stringWithFormat:@"%s, found by a part that says it finds %s", kKinds[h.kind], kKinds[by->finds]];

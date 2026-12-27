@@ -4193,6 +4193,26 @@
   "the answer held no satellites": "la réponse ne contenait aucun satellite",
   "No satellites yet: their orbits come from CelesTrak.": "Pas encore de satellites : leurs orbites viennent de CelesTrak.",
   "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "{n} satellites ; orbites de CelesTrak, téléchargées {date} UTC.",
-  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak est interrogé toutes les 2 heures au plus ; prochaine fois à {time} UTC."
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak est interrogé toutes les 2 heures au plus ; prochaine fois à {time} UTC.",
+  "Each satellite's name, where there's room": "Le nom de chaque satellite, là où il y a de la place",
+  "Footprint": "Empreinte",
+  "Footprint's radius": "Rayon de l’empreinte",
+  "From your station": "Depuis votre station",
+  "Height": "Altitude",
+  "In orbit when zoomed out": "En orbite en vue éloignée",
+  "Now over": "Actuellement au-dessus de",
+  "On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the edge points to one too far out to fit": "Sur le globe à 0,65× et moins : les satellites dans l’espace à leur altitude réelle, leurs orbites en anneaux. Une flèche au bord indique celui qui est trop loin pour tenir",
+  "Satellite": "Satellite",
+  "Satellites: not fetched yet": "Satellites : pas encore téléchargés",
+  "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too": "Les satellites radioamateurs là où ils sont maintenant, en mouvement : ceux dont un émetteur est encore entendu. Orbites de CelesTrak, émetteurs de SatNOGS DB (CC BY-SA 4.0), conservés sur ce Mac pour fonctionner aussi hors ligne",
+  "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you": "L’empreinte du satellite choisi : là où il est au-dessus de l’horizon en ce moment. Si votre station s’y trouve, il est visible pour vous",
+  "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint": "La trace au sol du satellite choisi : la prochaine orbite en tirets, les dix dernières minutes estompées",
+  "Track": "Trace au sol",
+  "below your horizon": "sous votre horizon",
+  "chosen: its footprint": "choisi : son empreinte",
+  "chosen: its next orbit": "choisi : sa prochaine orbite",
+  "where it is now": "où il est maintenant",
+  "{elevation}° up, at {azimuth}°": "à {elevation}° de hauteur, au {azimuth}°",
+  "{name}, a satellite {height} up": "{name}, un satellite à {height} d’altitude"
  }
 }

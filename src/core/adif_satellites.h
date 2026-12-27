@@ -87,6 +87,8 @@ private:
 
 /// The point under a TEME position at a Julian date: Kelso's iteration for the geodetic latitude on WGS-72.
 Geo subPoint(const double r[3], double jd);
+/// A TEME position turned with the Earth at a Julian date, in km from its middle: x toward 0 N 0 E, y toward 0 N 90 E, z north.
+void earthFixed(const double r[3], double jd, double out[3]);
 /// How a TEME position and velocity look from `station` at a Julian date (the topocentric-horizon frame, Kelso Part II, on WGS-72).
 Look lookFrom(const Geo &station, const double r[3], const double v[3], double jd);
 /// A station's TEME position (km) at a Julian date, on WGS-72.

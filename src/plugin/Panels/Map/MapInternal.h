@@ -173,6 +173,9 @@ struct MapWindowState {
     NSButton *solarTile = nil;     ///< the header's space weather (NOAA SWPC)
     NSPopover *solarPopover = nil;  ///< its popover
     NSTimer *beaconTimer = nil;    ///< redraws as the beacons take turns
+    NSTimer *satelliteTimer = nil;  ///< places the satellites each second while they show
+    NSView *satelliteBoxes = nil;   ///< the boxes under Satellites in the Layers card, there while it is ticked
+    NSButton *satelliteFootprintBox = nil, *satelliteTrackBox = nil, *satelliteOrbitBox = nil;  ///< those boxes
     // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
     // for a spot why it's worth working.
     NSTextField *chosenBadge = nil, *chosenSubtitle = nil;  ///< what kind of thing is chosen; the line under its name
@@ -495,6 +498,18 @@ void fillSolarTile();
 void showSolarPopover();
 /// What propagation wants while the Map is open: space weather (the tile's switch, the Aurora layer) and the beacons' timer.
 void updatePropagation();
+
+// MapSatellites.mm
+/// The satellites placed each second while the Map is open and their layer is on; else stopped.
+void updateSatellites();
+/// No satellites on the map, and their data no longer asked for.
+void stopSatellites();
+/// What the satellites follow besides the look: their data arriving.
+void observeSatellites();
+/// The boxes under Satellites in the Layers card (Footprint, Track, In orbit when zoomed out), made once.
+NSView *satelliteBoxes();
+/// Those boxes as the settings have them, there while the layer is on.
+void satelliteBoxesFollow();
 
 // MapControls.mm
 /// A 12-point swatch of `color` for a menu item: a square, or a diamond (a program's).

@@ -4193,6 +4193,26 @@
   "the answer held no satellites": "la respuesta no contenía satélites",
   "No satellites yet: their orbits come from CelesTrak.": "Aún no hay satélites: sus órbitas vienen de CelesTrak.",
   "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "{n} satélites; órbitas de CelesTrak, descargadas {date} UTC.",
-  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "A CelesTrak se le pregunta cada 2 horas como máximo; la próxima vez a las {time} UTC."
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "A CelesTrak se le pregunta cada 2 horas como máximo; la próxima vez a las {time} UTC.",
+  "Each satellite's name, where there's room": "El nombre de cada satélite, donde haya sitio",
+  "Footprint": "Huella",
+  "Footprint's radius": "Radio de la huella",
+  "From your station": "Desde su estación",
+  "Height": "Altura",
+  "In orbit when zoomed out": "En órbita al alejar",
+  "Now over": "Ahora sobre",
+  "On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the edge points to one too far out to fit": "En el globo a 0,65× o menos: los satélites en el espacio a su altura real, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
+  "Satellite": "Satélite",
+  "Satellites: not fetched yet": "Satélites: aún no descargados",
+  "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too": "Los satélites de radioaficionados donde están ahora, moviéndose: los que tienen un transmisor que aún se oye. Órbitas de CelesTrak, transmisores de SatNOGS DB (CC BY-SA 4.0), guardados en este Mac para que funcionen también sin conexión",
+  "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you": "La huella del satélite elegido: dónde de la Tierra está ahora sobre el horizonte. Si su estación está dentro, el satélite está a su alcance",
+  "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint": "La trayectoria del satélite elegido sobre el suelo: la próxima órbita a trazos, los últimos diez minutos tenues",
+  "Track": "Trayectoria",
+  "below your horizon": "bajo su horizonte",
+  "chosen: its footprint": "elegido: su huella",
+  "chosen: its next orbit": "elegido: su próxima órbita",
+  "where it is now": "dónde está ahora",
+  "{elevation}° up, at {azimuth}°": "a {elevation}° de altura, hacia {azimuth}°",
+  "{name}, a satellite {height} up": "{name}, un satélite a {height} de altura"
  }
 }

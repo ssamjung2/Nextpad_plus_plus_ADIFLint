@@ -4049,6 +4049,26 @@
   "the answer held no satellites": "応答に衛星が含まれていませんでした",
   "No satellites yet: their orbits come from CelesTrak.": "衛星はまだありません: 軌道は CelesTrak から取得します。",
   "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "衛星 {n} 個。軌道は CelesTrak、{date} UTC にダウンロード。",
-  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak への問い合わせは 2 時間に 1 回までです。次は {time} UTC。"
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak への問い合わせは 2 時間に 1 回までです。次は {time} UTC。",
+  "Each satellite's name, where there's room": "各衛星の名前（空きがある場所に）",
+  "Footprint": "フットプリント",
+  "Footprint's radius": "フットプリントの半径",
+  "From your station": "自局から",
+  "Height": "高度",
+  "In orbit when zoomed out": "縮小時は軌道上に表示",
+  "Now over": "現在の直下点",
+  "On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the edge points to one too far out to fit": "地球儀が 0.65× 以下のとき: 衛星を実際の高度で宇宙空間に、軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
+  "Satellite": "衛星",
+  "Satellites: not fetched yet": "衛星: 未取得",
+  "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too": "アマチュア衛星の現在位置を動きとともに表示します（送信機がまだ受信されているもの）。軌道は CelesTrak、送信機は SatNOGS DB (CC BY-SA 4.0)。この Mac に保存するのでオフラインでも使えます",
+  "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you": "選択した衛星のフットプリント: 地球上で今その衛星が地平線より上にある範囲。自局がその中にあれば、衛星は見えています",
+  "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint": "選択した衛星の地表の軌跡: 次の 1 周は破線、直前の 10 分は薄い線",
+  "Track": "軌跡",
+  "below your horizon": "自局の地平線より下",
+  "chosen: its footprint": "選択中: フットプリント",
+  "chosen: its next orbit": "選択中: 次の周回",
+  "where it is now": "現在位置",
+  "{elevation}° up, at {azimuth}°": "仰角 {elevation}°、方位 {azimuth}°",
+  "{name}, a satellite {height} up": "{name}、高度 {height} の衛星"
  }
 }

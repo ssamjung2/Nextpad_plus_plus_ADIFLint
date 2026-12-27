@@ -4690,6 +4690,57 @@ static void testLogCounts() {
 
 // The amateur satellites: CelesTrak's OMM read, SGP4 against Vallado's published case, the frames against Kelso's worked examples,
 // footprints, passes, short names and SatNOGS's transmitters.
+// The satellites' shapes on the Map: a point in space on the globe's plane, the cap a footprint covers.
+static void testSatelliteShapes() {
+    const adif::Projector globe(adif::Projection::Globe, 0, 0);
+    double x = 0, y = 0;
+    CHECK(adif::projectSpacePoint(globe, {1.5, 0, 0}, &x, &y) && std::fabs(x) < 1e-9 && std::fabs(y) < 1e-9, "space: over the middle, in front");
+    CHECK(!adif::projectSpacePoint(globe, {-1.5, 0.2, 0}, &x, &y) && std::fabs(x - 0.2 * 180 / M_PI) < 1e-9, "space: behind the globe, hidden");
+    CHECK(adif::projectSpacePoint(globe, {-1.5, 0, 1.2}, &x, &y) && std::fabs(y - 1.2 * 180 / M_PI) < 1e-9, "space: behind, past its edge, seen");
+    // Whether a place is in the shapes (an odd number of edges crossed going east), against its distance from the middle.
+    auto inside = [](const std::vector<std::vector<std::pair<double, double>>> &shapes, double lon, double lat) {
+        bool in = false;
+        for (const auto &s : shapes)
+            for (size_t i = 0, j = s.size() - 1; i < s.size(); j = i++)
+                if ((s[i].second > lat) != (s[j].second > lat) &&
+                    lon < (s[j].first - s[i].first) * (lat - s[i].second) / (s[j].second - s[i].second) + s[i].first)
+                    in = !in;
+        return in;
+    };
+    struct Cap {
+        double lat, lon, radius;
+        const char *what;
+    };
+    for (const Cap &c : {Cap{10, 20, 20, "in the open"}, Cap{-5, 172, 20, "over the 180th meridian"}, Cap{80, -60, 20, "over the north pole"},
+                         Cap{-75, 170, 25, "over the south pole and the 180th meridian"}, Cap{0, 26, 81.3, "a geostationary one"}}) {
+        const auto shapes = adif::capShapes(c.lat, c.lon, c.radius);
+        int wrong = 0, tried = 0;
+        bool bounded = !shapes.empty();
+        for (const auto &s : shapes)
+            for (const auto &[lon, lat] : s) bounded = bounded && std::fabs(lon) <= 180 && std::fabs(lat) <= 90;
+        for (double lat = -88.5; lat < 90; lat += 3)
+            for (double lon = -178.5; lon < 180; lon += 3) {
+                const double from = adif::greatCircleKm(c.lat, c.lon, lat, lon) / 6371 * 180 / M_PI;
+                if (std::fabs(from - c.radius) < 0.75) continue;  // at its edge, which is drawn in steps
+                ++tried, wrong += inside(shapes, lon, lat) != (from < c.radius);
+            }
+        CHECK(bounded && tried > 5000 && wrong == 0, "a footprint's cap %s: %d of %d places wrong", c.what, wrong, tried);
+        double worst = 0;
+        const auto edge = adif::capCircle(c.lat, c.lon, c.radius);
+        for (const auto &[lon, lat] : edge)
+            worst = std::max(worst, std::fabs(adif::greatCircleKm(c.lat, c.lon, lat, lon) / 6371 * 180 / M_PI - c.radius));
+        CHECK(edge.front() == edge.back() && worst < 0.02, "its edge %s (%.4f degrees off at most)", c.what, worst);
+    }
+    // The Earth-fixed place agrees with the point under it.
+    const double r[3] = {5000, -3000, 3500}, jd = 2461401.25;
+    double f[3];
+    adif::sat::earthFixed(r, jd, f);
+    const adif::sat::Geo g = adif::sat::subPoint(r, jd);
+    CHECK(std::fabs(std::remainder(std::atan2(f[1], f[0]) * 180 / M_PI - g.lon, 360)) < 1e-9 && f[2] == r[2] &&
+              std::fabs(std::hypot(f[0], f[1]) - std::hypot(r[0], r[1])) < 1e-9,
+          "satellites: turned with the Earth, its longitude is the point's under it");
+}
+
 static void testSatellites() {
     namespace sat = adif::sat;
     const char *kCsv =
@@ -8583,6 +8634,11 @@ static void testSettingsPinned() {
         {"mapSpotLines", "", "off", ""},
         {"mapSpotLabels", "", "on", ""},
         {"mapShowNewQso", "", "on", ""},
+        {"mapSatellites", "", "off", ""},
+        {"mapSatelliteLabels", "", "on", ""},
+        {"mapSatelliteFootprint", "", "on", ""},
+        {"mapSatelliteTrack", "", "on", ""},
+        {"mapSatellitesInOrbit", "", "on", ""},
         {"mapContacts", "", "off", ""},
         {"mapPaths", "", "off", ""},
         {"mapMine", "", "on", ""},
@@ -8846,6 +8902,7 @@ int main(int argc, char **argv) {
     testLabels();
     testWorld();
     testSatellites();
+    testSatelliteShapes();
     testLogFilter();
     testLogCounts();
     testWorked();

@@ -393,4 +393,56 @@ std::vector<ShapePiece> projectSpace(const Projector &globe, const std::vector<S
     return out;
 }
 
+bool projectSpacePoint(const Projector &globe, const SpacePoint &p, double *x, double *y) {
+    const double phi = globe.centerLat() * kRad, lam = globe.centerLon() * kRad;
+    const Vec v{p.x, p.y, p.z}, toward = unit(globe.centerLon(), globe.centerLat());
+    *x = dot(v, Vec{-std::sin(lam), std::cos(lam), 0}) * kDeg;
+    *y = dot(v, Vec{-std::sin(phi) * std::cos(lam), -std::sin(phi) * std::sin(lam), std::cos(phi)}) * kDeg;
+    return !(dot(v, toward) < 0 && std::hypot(*x, *y) < kDeg);
+}
+
+std::vector<std::vector<std::pair<double, double>>> capShapes(double lat, double lon, double radiusDeg) {
+    std::vector<std::vector<std::pair<double, double>>> out;
+    if (!(radiusDeg > 0) || radiusDeg >= 180) return out;
+    // At each latitude the cap spans the longitude either side of its middle where the cosine rule gives the radius:
+    // cos(radius) = sin(lat)sin(row) + cos(lat)cos(row)cos(span). Past either end of the cosine it spans none, or all of it (the
+    // rows beyond a pole's side of a cap that covers the pole).
+    const double south = std::max(-90.0, lat - radiusDeg), north = std::min(90.0, lat + radiusDeg);
+    const double f0 = lat * kRad, cosR = std::cos(radiusDeg * kRad);
+    constexpr int kRows = 90;
+    std::vector<std::pair<double, double>> rows;  // latitude, span
+    for (int i = 0; i <= kRows; ++i) {
+        // Closer rows toward the ends, where the edge turns.
+        const double row = (south + north) / 2 - (north - south) / 2 * std::cos(M_PI * i / kRows), f = row * kRad;
+        const double under = std::cos(f0) * std::cos(f), over = cosR - std::sin(f0) * std::sin(f);
+        double span = 0;
+        if (std::fabs(under) < 1e-12) span = over <= 0 ? 180 : 0;
+        else span = std::acos(std::clamp(over / under, -1.0, 1.0)) * kDeg;
+        rows.emplace_back(row, span);
+    }
+    for (int turn : {-360, 0, 360}) {  // the cap as it lies, and what of it goes over the 180th meridian
+        std::vector<std::pair<double, double>> west, east;
+        for (const auto &[row, span] : rows) {
+            const double w = std::max(-180.0, lon + turn - span), e = std::min(180.0, lon + turn + span);
+            if (e < w) continue;
+            west.emplace_back(w, row), east.emplace_back(e, row);
+        }
+        if (west.size() < 2) continue;
+        west.insert(west.end(), east.rbegin(), east.rend());
+        out.push_back(std::move(west));
+    }
+    return out;
+}
+
+std::vector<std::pair<double, double>> capCircle(double lat, double lon, double radiusDeg, double stepDeg) {
+    std::vector<std::pair<double, double>> out;
+    const int n = std::max(8, (int)std::lround(360 / stepDeg));
+    for (int i = 0; i <= n; ++i) {
+        double la = 0, lo = 0;
+        destinationPoint(lat, lon, 360.0 * (i % n) / n, radiusDeg * kRad * 6371, &la, &lo);
+        out.emplace_back(lo, la);
+    }
+    return out;
+}
+
 }  // namespace adif

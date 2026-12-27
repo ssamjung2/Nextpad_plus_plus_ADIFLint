@@ -275,6 +275,10 @@ NSMutableArray<NSView *> *layerGroupCards() {
             mw.overlay[l.id].accessibilityLabel = nil;  // its title says it now
             continue;
         }
+        if (l.boxes == LayerBoxes::AllLabels) {  // the satellites
+            [rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], mw.labels[l.id] ]];
+            continue;
+        }
         if (!worked) {  // the contact in hand: All alone
             [rows addObject:@[ name, [NSGridCell emptyContentView], mw.show[l.id], [NSGridCell emptyContentView] ]];
             continue;
@@ -306,7 +310,12 @@ NSMutableArray<NSView *> *layerGroupCards() {
         }
         for (NSInteger r = 0; r < grid.numberOfRows; ++r) [grid rowAtIndex:r].yPlacement = NSGridCellPlacementCenter;
         grid.identifier = [@"map.layers." stringByAppendingString:g.name];
-        [layerCards addObject:layerGroupCard(g.name, g.title, g.symbol, grid)];
+        NSView *body = grid;
+        if ([g.name isEqualToString:@"places"]) {  // Satellites, the last row, has boxes of its own under it
+            NSStackView *both = controlRows(@[ grid, satelliteBoxes() ], 4);
+            body = both;
+        }
+        [layerCards addObject:layerGroupCard(g.name, g.title, g.symbol, body)];
     }
     labelsFollow();
     for (const MapLayerSpec &l : mapLayers()) {

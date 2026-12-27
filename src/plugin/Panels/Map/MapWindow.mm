@@ -207,11 +207,13 @@ void observeWindow() {
     ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) { refreshSpots(); });
     ui::observe(ADIFHuntChangedNotification, nil, nil, ^(NSNotification *) { huntChanged(); });  // the Spots panel's ticks and band
     observeInHand();
+    observeSatellites();
     void (^closed)(NSNotification *) = ^(NSNotification *) {
         [mw.view putAwayGesture];
         [mw.view letGoOfPictures];  // drawn again as it next shows (cmdMap)
         spotfeeds::setWanted(false);
         solar::setWanted(false, false);
+        stopSatellites();
         [mw.beaconTimer invalidate];
         mw.beaconTimer = nil;
     };
@@ -271,6 +273,7 @@ void cmdMap() {
     showInHand();    // the contact New QSO has already
     bringInHandIn();
     updatePropagation();
+    updateSatellites();
 }
 
 }  // namespace map

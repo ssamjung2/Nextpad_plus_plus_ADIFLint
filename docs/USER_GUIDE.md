@@ -1944,7 +1944,8 @@ Each layer in the sidebar's **Layers** card has up to three boxes, in three grou
 (**Worked areas**, **Programs**, **Places**, each a card of its own, closed with its heading);
 the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)), and so
 is **New QSO**, the contact you are logging, with one box, All (see [The contact you are
-logging](#the-contact-you-are-logging)):
+logging](#the-contact-you-are-logging)) and **Satellites**, with All and Labels (see
+[Satellites](#satellites)):
 
 - **Worked** marks what you worked on that layer: the worked grid squares, countries, states,
   counties and zones shaded in the map's colours, the POTA parks you worked badged, the IOTA
@@ -2678,6 +2679,25 @@ spotted:
 
 The bell works while the spots are on, and only inside the Map: ADIF Lint sends no
 notifications.
+
+### Satellites
+
+Tick **Satellites** under **Places** in the Layers card to see the amateur satellites where they are
+now, moving each second. It is off at first, and nothing is fetched until you tick it. Shown are those with a
+transmitter SatNOGS lists as working.
+
+- **Click one** to choose it: the selected panel says what it is over, its height, its footprint's radius and, with
+  your grid known, how high it is in your sky and in which direction, or that it is below your horizon.
+- **Footprint** shades where on the Earth the chosen satellite is above the horizon. With your station in it,
+  the satellite is up for you.
+- **Track** draws the chosen satellite's next orbit over the ground dashed, and its last ten minutes faint.
+- **In orbit when zoomed out**: on the globe at 0.65× and less, the satellites are in space at their true height,
+  with their orbits as rings; those behind the globe are faint. An arrow at the edge points to one too far out to
+  fit, such as QO-100.
+
+The places are worked out on your Mac from the orbits [CelesTrak](https://celestrak.org) publishes, asked for at
+most every 2 hours; the transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
+day. Both are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
 
 ### Map Detail: streets and buildings
 
@@ -3667,7 +3687,7 @@ operating or to be sure nothing is sent:
 
 - callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
 - the Spots panel, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
-  weather and aurora (NOAA SWPC);
+  weather and aurora (NOAA SWPC); the satellites' orbits (CelesTrak) and transmitters (SatNOGS DB);
 - the QSO panel's Spot when logging (its boxes are dimmed);
 - uploads, TQSL included, and imports from the online services; Sync's uploads wait, and
   the Sync page says how many;

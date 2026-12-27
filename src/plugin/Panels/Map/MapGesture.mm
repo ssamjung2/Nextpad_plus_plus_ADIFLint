@@ -306,6 +306,9 @@ void stillLayer(CALayer *l) {
     double ppu = [self ppu];
     if (!(ppu > 0) || !std::isfinite(ppu)) return;
     if (_zoom != _gesture.began.zoom) _gesture.zoomed = true;
+    _markNow = YES;  // the satellites, on the globe turned with it: a few shapes, drawn for the view as it is
+    [self markLayers:kSteppedLayers];
+    _markNow = NO;
     if (_gesture.globe) {
         // Turned on the GPU while its pictures cover the view; a step they don't (zoomed past them, or the region's left behind) draws
         // the surface, and the turn comes back when they cover it again. The marks stay hidden.

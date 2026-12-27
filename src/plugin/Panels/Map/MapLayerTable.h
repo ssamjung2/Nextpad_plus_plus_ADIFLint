@@ -46,7 +46,9 @@ enum class LayerBoxes : uint8_t {
     /// card's; ticking All ticks Labels.
     AllLabelsLines,
     /// The contact in hand, one thing: All (Show) alone, no overlay and no labels of its own (their settings and boxes none).
-    All
+    All,
+    /// The satellites: All (Show) and Labels; boxes of their own under the row while they show (MapSatellites.mm).
+    AllLabels
 };
 
 /// The legend's colour key a layer's Show is drawn in.
@@ -178,6 +180,13 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          @"place, its spot, or roughly its country), with its call"),
          nil, nil, false, nil, K::None, {4, @selector(inHandLegend:)},
          {{{5, H::InHand, @selector(hitInHand:layer:at:lon:lat:)}, {65, H::InHand, @selector(hitInsideInHand:layer:at:lon:lat:)}}}},
+        // Before all else: they are drawn over the rest, and move.
+        {kLayerSatellites, @"satellites", N(@"Satellites"), C::Places, B::AllLabels, &settings::mapSatellites, nullptr,
+         &settings::mapSatelliteLabels, nullptr,
+         N(@"The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, "
+         @"transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too"),
+         nil, N(@"Each satellite's name, where there's room"), false, nil, K::None, {5, @selector(satellitesLegend:)},
+         {{{3, H::Satellite, @selector(hitSatellite:layer:at:lon:lat:)}}}},
     }};
     return table;
 }
@@ -256,6 +265,7 @@ enum class PictureLayer : uint8_t {
     Live,       ///< the beacons, the spotters, the spots and their labels, your station
     Selection,  ///< what is chosen, picked out, and a search's find
     InHand,     ///< the contact in hand: its ring and its call
+    Satellites,  ///< the satellites, over the marks and the globe's turn
     Hover,      ///< what is under the pointer, picked out
     Chrome      ///< the spot rate, the legend, the information box, the scale bar, the credit line
 };
@@ -272,7 +282,9 @@ enum class Follows : uint8_t {
     Drawn,
     /// Moved and scaled by the marks' mover until the gesture's end or a pause (the marks: what is drawn on the map; hidden on the
     /// globe, and past twice their scale).
-    Moved
+    Moved,
+    /// Drawn again at each step, above the picture's frame: the satellites, which show over the globe while it turns too.
+    Stepped
 };
 
 /// What changes the picture. Each layer shows some of these; a change marks those layers.
@@ -293,6 +305,7 @@ enum PictureChange : uint32_t {
     kChangeChosenSpot = 1u << 10,
     kChangeSunAt = 1u << 11,       ///< the QSO whose time the sun is drawn for (Sun at: the selected QSO's), with the sun shown
     kChangeInHand = 1u << 12,      ///< the contact in hand: its call, its place
+    kChangeSatellites = 1u << 13,  ///< the satellites' places (every second)
 };
 
 /// A picture layer: its name (its view's identifier is "map.layer." and this), how it follows a gesture, the changes it shows, which
@@ -346,6 +359,9 @@ inline constexpr std::array<PictureLayerSpec, kPictureLayerCount> kPictureLayerT
      kChangeView | kChangeLog | kChangeSpots | kChangeSelection | kChangeParks | kChangeDetail | kChangeChrome, layertable::drawing({}), {}},
     // The contact in hand: its ring and its call, over every other mark.
     {PictureLayer::InHand, "inhand", Follows::Moved, kChangeView | kChangeInHand, layertable::drawing({kLayerInHand}), {}},
+    // The satellites, picked out here too when chosen or under the pointer: they move under both.
+    {PictureLayer::Satellites, "satellites", Follows::Stepped, kChangeView | kChangeSatellites | kChangeSelection | kChangeHover,
+     layertable::drawing({kLayerSatellites}), {}},
     // What is under the pointer, picked out (hidden during a gesture).
     {PictureLayer::Hover, "hover", Follows::None, kChangeView | kChangeLog | kChangeSpots | kChangeHover | kChangeParks | kChangeDetail,
      layertable::drawing({}), {}},
@@ -385,12 +401,15 @@ static_assert(layertable::inOrder(), "the picture layers' table is in PictureLay
 constexpr PictureLayers kSurfaceLayers = layertable::following(Follows::Drawn);
 /// The marks' layers: those whose entry says the marks' mover moves them (Follows::Moved).
 constexpr PictureLayers kMarksLayers = layertable::following(Follows::Moved);
+/// The layers drawn again at each step above the frame.
+constexpr PictureLayers kSteppedLayers = layertable::following(Follows::Stepped);
 /// The picture frame's layers: the surface's and the marks'.
 constexpr PictureLayers kFrameLayers = kSurfaceLayers | kMarksLayers;
 // makeLayers puts the surface's views below the marks' mover, and the views that follow no gesture above the frame; the Night path
 // draws the frame's layers bottom first into one picture. Both need the table's order to agree.
-static_assert(layertable::below(kSurfaceLayers, kMarksLayers) && layertable::below(kFrameLayers, layertable::following(Follows::None)),
-              "the surface lies below the marks, and the picture's frame below the layers that follow no gesture");
+static_assert(layertable::below(kSurfaceLayers, kMarksLayers) &&
+                  layertable::below(kFrameLayers, kSteppedLayers | layertable::following(Follows::None)),
+              "the surface lies below the marks, and the picture's frame below the layers above it");
 static_assert(kSurfaceLayers & layerBit(PictureLayer::Ground), "the ground is the surface's (placed by placeGround during a pan)");
 
 /// The layers the globe's turn draws into its pictures (MapTurn.mm): what lies on the surface and turns with it (the ground's base map
@@ -409,7 +428,7 @@ inline PictureLayers layersShowing(uint32_t changes) {
 
 // A field added to the look changes its size: name it in the entry below of each layer that draws from it, then set the size here.
 // (The same on both of the Mac's 64-bit architectures, as libc++'s set is.)
-static_assert(sizeof(ADIFMapLook) == 176, "a new field of ADIFMapLook: add it to lookChanges for the layers that draw from it");
+static_assert(sizeof(ADIFMapLook) == 184, "a new field of ADIFMapLook: add it to lookChanges for the layers that draw from it");
 
 /// The look's fields each layer draws from: a change of the look marks the layers whose fields changed. Hover, the selection and
 /// the chrome draw from nearly all of it (their items as the layers below draw them; the legend says what every field shows) and
@@ -433,6 +452,9 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
                                l.spotLabel.khz, l.spotLabel.age, l.spotLabel.snr, l.spotLabel.time);
     };
     auto inHand = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker); };
+    auto satellites = [](const ADIFMapLook &l) {
+        return std::make_tuple(l.palette, l.textScale, l.marker, l.satelliteFootprint, l.satelliteTrack, l.satelliteOrbits);
+    };
     // The boxes of the sidebar's layers an entry draws or reads differ between the two looks.
     auto boxesDiffer = [&](PictureLayer p) {
         const PictureLayerSpec &s = pictureLayers()[(size_t)p];
@@ -454,6 +476,7 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
     mark(PictureLayer::Markers, markers(a) != markers(b));
     mark(PictureLayer::Live, live(a) != live(b));
     mark(PictureLayer::InHand, inHand(a) != inHand(b));
+    mark(PictureLayer::Satellites, satellites(a) != satellites(b));
     return out;
 }
 

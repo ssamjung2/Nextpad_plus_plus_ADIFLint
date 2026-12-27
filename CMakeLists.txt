@@ -254,6 +254,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogbookRows.mm
         src/plugin/Panels/LogTable/LogbookFiles.mm
         src/plugin/Panels/Map/ContactInHand.mm
+        src/plugin/Panels/Map/MapSatellites.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm
         src/plugin/Panels/Map/MapCommands.mm
@@ -480,6 +481,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/InteractiveMap/Panes.mm
         tests/harness/InteractiveMap/Parks.mm
         tests/harness/InteractiveMap/Picture.mm
+        tests/harness/InteractiveMap/Satellites.mm
         tests/harness/InteractiveMap/Spots.mm
         tests/harness/InteractiveMap/Toolbars.mm
         tests/harness/InteractiveMap/Unopened.mm

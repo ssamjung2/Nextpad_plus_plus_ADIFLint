@@ -59,6 +59,13 @@ void fillLayerMenu(NSMenu *menu) {
         toggle(N(@"Lines from the spotters"), mw.overlay[id]);
     } else if (layer->boxes == LayerBoxes::All) {  // one box, and no layer to show alone: it marks one contact
         return toggle(N(@"All"), mw.show[id]);
+    } else if (layer->boxes == LayerBoxes::AllLabels) {  // the satellites: their boxes, those under the row too
+        toggle(N(@"All"), mw.show[id]);
+        toggle(N(@"Labels"), mw.labels[id]);
+        if (mw.satelliteBoxes.hidden) return;
+        toggle(N(@"Footprint"), mw.satelliteFootprintBox);
+        toggle(N(@"Track"), mw.satelliteTrackBox);
+        return toggle(N(@"In orbit when zoomed out"), mw.satelliteOrbitBox);
     } else {
         toggle(N(@"Worked"), mw.show[id]);
         toggle(N(@"All"), mw.overlay[id]);

@@ -171,6 +171,7 @@ static const char *const kLayersKept[][6] = {
     {"cities", "Cities", "places", "-", "mapCities", "mapCityLabels"},
     {"spots", "Spots", "places", "mapShowSpots", "mapSpotLines", "mapSpotLabels"},
     {"newqso", "New QSO", "places", "mapShowNewQso", "-", "-"},
+    {"satellites", "Satellites", "places", "mapSatellites", "-", "mapSatelliteLabels"},
 };
 
 // The layer table's lines (+[ADIFMapView layerTableForTests]), each split at its tabs.

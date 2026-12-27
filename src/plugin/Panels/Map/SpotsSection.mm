@@ -19,6 +19,7 @@
 #import "Services/IotaGroups.h"
 #import "Foundation/Network.h"
 #import "Services/PotaParks.h"
+#import "Services/Satellites.h"
 #import "Foundation/PluginHost.h"
 #import "Services/Spots.h"
 #import "Foundation/Strings.h"
@@ -612,7 +613,9 @@ void layerChanged(MapLayerId id, int which) {
     if (on && id == kLayerPota && !ADIFPotaParks().size())
         setStatus("POTA: download POTA's park list first, in Settings (Reference Data, POTA parks). Until then, the parks you hunted show at the "
                   "QSO's grid.");
-    const bool viewed = mapLayer(id).boxes != LayerBoxes::All;  // a Quick View sets it
+    if (on && id == kLayerSatellites) setStatus(satellites::status());
+    // A Quick View sets it (not the contact in hand, nor the satellites).
+    const bool viewed = mapLayer(id).boxes != LayerBoxes::All && mapLayer(id).boxes != LayerBoxes::AllLabels;
     if (viewed && !mw.applyingView && !onAir() && quickView() != -1) {  // History's layers as you set them: no Quick View
         settings::mapQuickView.set(-1);
         fillQuickViews();

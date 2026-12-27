@@ -324,6 +324,8 @@ void drawing();
 void terrain();
 /// Space weather from NOAA SWPC's fixtures, the aurora, the NCDXF beacons.
 void propagation();
+/// The amateur satellites (the fixtures' six): fetched, kept, moving, chosen, in orbit round the globe and turned with it, off line.
+void satellites();
 /// Region and overlays, worked states, More Filters' places, counties and cities, IOTA.
 void overlays();
 /// The map turned and zoomed to show that box (west, south, east, north).
