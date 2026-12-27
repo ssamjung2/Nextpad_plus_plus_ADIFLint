@@ -217,7 +217,11 @@ void satellites() {
           "moving: the ISS %.3f degrees in about 2 s; its layer drawn %d times, no other (%s)", moved, after["satellites"] - before["satellites"],
           others.empty() ? "none" : others.c_str());
 
-    // One chosen: found under the pointer, its facts, its footprint shaded.
+    // One chosen: found under the pointer, its facts, its footprint shaded. Zoomed in with it in the middle first: wherever it is
+    // now, on the whole world it could be behind the zoom buttons, where the map has nothing under the pointer.
+    zoomMap(3);
+    ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, NSSelectorFromString(@"centerOnLon:lat:"), shown()["ISS"].lon, shown()["ISS"].lat);
+    pump(0.3);
     NSBitmapImageRep *plain = mapImage();
     SEL hitSel = NSSelectorFromString(@"hitForTests:");
     NSPoint at = inWindow(shown()["ISS"]);
@@ -237,6 +241,8 @@ void satellites() {
     NSBitmapImageRep *with = mapImage();
     const double shade = colourGap(colourAt(plain, pointFor(chosen.lon, inside)), colourAt(with, pointFor(chosen.lon, inside)));
     CHECK(shade > 0.03, "chosen: its footprint shaded round it (%.3f)", shade);
+    [findButton(mapw.contentView, @"World") performClick:nil];
+    pump(0.3);
     snapshot(mapw, "map-satellites");
     pick(proj, @"Equal Earth");
     pump(0.3);
@@ -351,7 +357,7 @@ void satellites() {
     CHECK(follow.state == NSControlStateValueOn && std::hypot(kept.x - put.x, kept.y - put.y) < 12 && std::fabs(kept.lon - put.lon) + std::fabs(kept.lat - put.lat) > 0.05,
           "Follow: the ISS kept in the middle (%.1f points off after moving %.2f degrees)", std::hypot(kept.x - put.x, kept.y - put.y),
           std::fabs(kept.lon - put.lon) + std::fabs(kept.lat - put.lat));
-    zoomMap(100);
+    zoomMap(3);  // not so far that a second of its way takes it out of the middle
     pump(1.2);
     const bool zoomedOn = follow.state == NSControlStateValueOn;
     auto moveTo = [](double lon) {

@@ -819,7 +819,7 @@ void activities() {
 
 #pragma mark - A satellite's pass
 
-void satellite() {
+static void satelliteChecks() {
     Bench b("<CALL:5>W1SAT <QSO_DATE:8>20261002 <TIME_ON:4>1200 <BAND:3>70cm <MODE:2>FM <PROP_MODE:3>SAT <SAT_NAME:5>ARISS "
             "<STATION_CALLSIGN:4>KW9D <MY_GRIDSQUARE:6>EN52WA <EOR>\n"
             "<CALL:5>W2SAT <QSO_DATE:8>20261003 <TIME_ON:4>1200 <BAND:2>2m <MODE:2>FM <PROP_MODE:3>SAT <SAT_NAME:5>SO-50 "
@@ -889,6 +889,14 @@ void satellite() {
     CHECK(after == "For Everyday" && logged && !has(record, "SAT_NAME") && !has(record, "PROP_MODE") && has(record, "20m"),
           "N0AX on 20 m after a satellite QSO: %s; no satellite in its record: %s", after.c_str(), record.c_str());
     b.fill(@"BAND", @""), b.fill(@"MODE", @"");
+}
+
+void satellite() {
+    satelliteChecks();
+    // The Map reads the host's own log again, a moment after the bench gives it back: the next part points at its places.
+    NSString *file = @(H.path.c_str()).lastPathComponent;
+    waitUntil([&] { return labelContaining(mapw.contentView, file).length > 0; }, 5);
+    pump(0.5);
 }
 
 #pragma mark - The aids in an activation, a contest
