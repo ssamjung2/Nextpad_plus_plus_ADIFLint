@@ -12,6 +12,7 @@
 #import "Services/Hunt.h"
 #import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
+#import "Services/Satellites.h"
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
 #import "Windowing/Panels.h"
@@ -20,6 +21,7 @@
 #import "UI/Cards.h"
 #import "UI/Controls.h"
 
+#include <array>
 #include <map>
 #include <optional>
 #include <set>
@@ -91,10 +93,10 @@ struct ADIFQuickRow {
 namespace map {
 
 /// What the list under the map lists (`mapListKind`): the QSOs chosen, the contacts, parks or spots in view, every QSO shown
-/// newest first, Check Log's issues, the DXCC entities.
-enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc };
+/// newest first, Check Log's issues, the DXCC entities, the satellites (while their layer shows).
+enum ListKind { kListSelected, kListContacts, kListParks, kListSpots, kListRecent, kListIssues, kListDxcc, kListSatellites };
 /// How many kinds the list has.
-const int kListKinds = 7;
+const int kListKinds = 8;
 static_assert(kListKinds - 1 == settings::mapListKind.spec.high, "mapListKind's range (adif_settings.h)");
 
 /// A problem Check Log finds in one of the QSOs the map shows (the list's Issues).
@@ -158,6 +160,7 @@ struct MapWindowState {
     NSTextField *hover = nil, *summaryLabel = nil;  ///< the status bar's: what is under the pointer; the log and its QSOs
     NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; On the Air a dot of the feeds' health, clicked their state
     NSPopUpButton *continentPopup = nil;  ///< the toolbar's continent (one of More Filters' continents)
+    NSPopUpButton *satellitePopup = nil;  ///< the filter bar's satellite
     NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< On the Air's: how new the spots, from which source (as Sources and Filters)
     NSStackView *huntBox = nil;                          ///< On the Air's hunt, atop the Quick Views card: its ticks and Needed
     std::vector<std::pair<unsigned, NSButton *>> huntTicks;  ///< its tick boxes, a hunt tick each (adif_hunt.h)
@@ -166,6 +169,8 @@ struct MapWindowState {
     NSButton *synced = nil;  ///< the status bar's last confirmations download; a click opens Uploads & Confirmations
     NSStackView *chips = nil;             ///< the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;         ///< the selected panel's Center
+    NSButton *passesButton = nil, *followButton = nil;  ///< its Show Its Passes and Follow, for a satellite
+    NSPopover *passesPopover = nil;                     ///< Show Its Passes
     NSButton *greyLineBox = nil, *dayNightBox = nil;  ///< the sidebar's Sun boxes (Map Display has them too)
     NSButton *auroraBox = nil, *beaconsBox = nil, *heatBox = nil;  ///< the sidebar's propagation layers
     NSButton *terrainBox = nil;                                     ///< Base map: terrain, and how strong
@@ -375,6 +380,10 @@ void layerChanged(MapLayerId id, int which);
 /// The QSOs of what was chosen, for the list's Selected; shown there when a click on the map chose them (`kind`), unless the list
 /// shows that kind of thing already.
 void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHit::None);
+/// The list's tabs (Satellites only while its layer shows), `kind` chosen.
+void listTabsFollow(int kind);
+/// The Satellites list's cells in sight again, in place.
+void refreshSatelliteCells();
 /// The list switched to `kind` (ListKind), kept (`mapListKind`) and filled.
 void showListKind(int kind);
 /// A Quick View chosen. On the Air: only those spots. History: the layer's worked areas among all of it, named, the other layers' worked
@@ -510,6 +519,39 @@ void observeSatellites();
 NSView *satelliteBoxes();
 /// Those boxes as the settings have them, there while the layer is on.
 void satelliteBoxesFollow();
+/// The chosen satellite's facts again, when one is chosen.
+void satelliteFactsChanged();
+/// The satellite chosen on the map, by its catalog number (-1: none), and one chosen again after the log was read again.
+long long chosenSatellite();
+void chooseSatellite(long long catalog);
+
+// SatellitePasses.mm
+/// The filter bar's satellite as this workflow uses it ("" all; mapFilterSatellite), and as it reads.
+std::string satelliteFilter();
+std::string satelliteFilterName();
+/// Whether the filter keeps a satellite, `elevation` degrees up now from your station (`home`: there is one).
+bool satellitePasses(const satellites::Satellite &s, double elevation, bool home);
+/// The filter bar's satellite menu made afresh; a choice made in it.
+void fillSatellitePopup();
+void satelliteFilterChosen();
+/// The passes not known yet, or ended, worked out in the background; the list and the facts follow.
+void workOutPasses();
+/// A satellite's passes over your station in the next 24 hours; null while they are not known.
+const std::vector<adif::sat::Pass> *passesOf(long long catalog);
+/// A satellite's data by its catalog number, or null.
+const satellites::Satellite *satelliteOf(long long catalog);
+/// The list's cells: "up, sets 14:41", "down"; a pass's rise ("now" once up).
+std::string satelliteNow(long long catalog);
+std::string passClock(const adif::sat::Pass &pass);
+/// The selected panel's facts for a satellite (symbol, label, value): its passes, frequencies, its elements' age; its transmitters below.
+void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &facts, std::string &details);
+/// Show Its Passes and Follow, there for a satellite; another thing chosen ends Follow.
+void showSatelliteButtons(const ADIFMapHit &h);
+/// Show Its Passes: the chosen satellite's passes, beside the button.
+void showPassesPopover();
+/// Follow the chosen satellite, or stop; and each second, the map moved after it.
+void followChosen(bool on);
+void followStep();
 
 // MapControls.mm
 /// A 12-point swatch of `color` for a menu item: a square, or a diamond (a program's).

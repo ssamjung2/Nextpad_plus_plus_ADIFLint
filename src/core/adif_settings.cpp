@@ -491,7 +491,8 @@ const std::vector<const Spec *> &all() {
         &mapSolar.spec, &mapAurora.spec, &mapBeacons.spec, &mapSpotHeat.spec,
         // Interactive Map: More Filters, the dates and the spots' filters
         &mapFilterContinents.spec, &mapFilterDxcc.spec, &mapFilterCq.spec, &mapFilterItu.spec, &mapFilterStates.spec, &mapFilterCounties.spec,
-        &mapFilterRegions.spec, &mapFilterPota.spec, &mapFilterWithinKm.spec, &mapFilterRecords.spec, &mapFilterParks.spec, &mapDateFrom.spec,
+        &mapFilterRegions.spec, &mapFilterPota.spec, &mapFilterWithinKm.spec, &mapFilterRecords.spec, &mapFilterSatellite.spec, &mapFilterParks.spec,
+        &mapDateFrom.spec,
         &mapDateTo.spec, &mapSpotsAgeAt.spec, &mapSpotsHidden.spec, &mapSpotsOnly.spec, &mapSpotsOnlyCall.spec, &mapSpotsProgram.spec,
         &mapSpotsDxOnly.spec, &mapSpotsStations.spec, &mapSpotsSpotters.spec, &mapParkPlaces.spec, &mapParkCounties.spec,
         // Map Display (Settings → Map Display, and some in the Map's sidebar)

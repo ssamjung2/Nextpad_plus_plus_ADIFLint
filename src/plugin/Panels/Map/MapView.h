@@ -555,6 +555,7 @@ struct OsmCache;
     double _foundLat, _foundLon;          ///< where that station is
     NSRect _rateFrame;               ///< the spot rate's box, top right; empty: none
     NSRect _infoFrame;               ///< the information box, bottom right; empty: none
+    BOOL _satellitesFiltered;        ///< the satellites' filter left some out
     BOOL _legendPressed, _legendDragging;  ///< the pointer went down on the legend; it is being moved
     NSPoint _legendGrab, _legendDragOrigin;  ///< where in the box it was taken; where the box is while it moves
     int _spotsLastMinute;            ///< spots made in the last minute
@@ -808,6 +809,8 @@ enum class SatelliteSeen : uint8_t {
 /// The satellites shown, where they are now, and the chosen one's track. Only their own layer is drawn again. The one under the pointer
 /// and the one chosen stay so; when the chosen one goes, nothing is chosen.
 - (void)setSatellites:(std::vector<ADIFMapSatellite>)list track:(ADIFMapSatelliteTrack)track;
+/// None shown because the filter keeps none, which the legend says.
+@property(nonatomic) BOOL satellitesFiltered;
 /// The satellites shown.
 - (const std::vector<ADIFMapSatellite> &)satellites;
 /// They show in space at their height: the globe at 0.65 and less, while the look says so.

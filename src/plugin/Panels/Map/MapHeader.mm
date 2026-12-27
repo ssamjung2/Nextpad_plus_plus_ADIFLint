@@ -346,10 +346,16 @@ MapHeader makeHeader() {
         if (mw.filterPopover) fillPlaceControls();
         refresh();
     });
+    mw.satellitePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    mw.satellitePopup.toolTip = T(@"Which satellites: On the Air, those the map shows (choosing some shows the Satellites layer); in Log History, your QSOs "
+                                  @"by satellite, as SAT_NAME has it");
+    mw.satellitePopup.identifier = @"map.filter.satellite";
+    ADIFOnAction(mw.satellitePopup, ^{ satelliteFilterChosen(); });
+    fillSatellitePopup();
     mw.chips = [[NSStackView alloc] initWithFrame:NSZeroRect];
     mw.chips.spacing = 4;
     mw.chips.identifier = @"map.chips";
-    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.moreFilters,
+    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.satellitePopup, mw.moreFilters,
                             mw.clearFilters ]) {
         c.controlSize = NSControlSizeSmall;
         c.font = theme::small();
@@ -368,7 +374,7 @@ MapHeader makeHeader() {
     // The filters, then their tags and Clear. The workflows and the panes' buttons are the toolbar's (MapToolbar.mm);
     // Save View, Copy Map and Focus Map are in its More.
     for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
-                                    mw.moreFilters ]),
+                                    mw.satellitePopup, mw.moreFilters ]),
                          cluster(@[ mw.chips, mw.clearFilters ]) ])
         [toolbar addSubview:v];
     return MapHeader{nil, toolbar};

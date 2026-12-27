@@ -116,7 +116,7 @@ The columns:
 | `mapPaths` | view state | flag | off |  | Interactive Map |  | map | workflow |  |  |
 | `mapMine` | view state | flag | on |  | Interactive Map |  | map | workflow |  |  |
 | `mapColorBy` | view state | number | 0 | 0...4 | Interactive Map |  | map | workflow |  |  |
-| `mapListKind` | view state | number | 0 | 0...6 | Interactive Map |  | map | workflow |  |  |
+| `mapListKind` | view state | number | 0 | 0...7 | Interactive Map |  | map | workflow |  |  |
 | `mapListFrom` | view state | number | 0 | 0...2 | Interactive Map |  | map |  |  |  |
 | `mapListGrid` | view state | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapListUnits` | setting | choice | km | mi\|km | Interactive Map |  | map |  |  |  |
@@ -199,6 +199,7 @@ The columns:
 | `mapFilterPota` | view state | list |  | separator "," | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
 | `mapFilterWithinKm` | view state | decimal |  |  | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
 | `mapFilterRecords` | view state | number | 0 | 0...3 | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
+| `mapFilterSatellite` | view state | text |  |  | Interactive Map |  | map | Quick View | the Map's Clear |  |
 | `mapFilterParks` | view state | flag | off |  | Interactive Map |  | map | Quick View |  |  |
 | `mapDateFrom` | view state | text |  |  | Interactive Map |  | map | Quick View |  |  |
 | `mapDateTo` | view state | text |  |  | Interactive Map |  | map | Quick View |  |  |

@@ -699,7 +699,7 @@ inline constexpr Flag mapMine{"mapMine", kOn, kView, Owner::map, page::none, pan
 /// Colour by: 0 confirmation, 1 band, 2 mode, 3 QSO count, 4 the year first worked.
 inline constexpr Number mapColorBy{"mapColorBy", 0, {0, 4}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// The list under the map: 0 Selected, 1 Contacts, 2 Parks, 3 Spots, 4 Recent, 5 Issues, 6 DXCC.
-inline constexpr Number mapListKind{"mapListKind", 0, {0, 6}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
+inline constexpr Number mapListKind{"mapListKind", 0, {0, 7}, kView, Owner::map, page::none, panel::map, kKeptByWorkflow};
 /// The list's rows from: 0 the filters, 1 the view, 2 the log.
 inline constexpr Number mapListFrom{"mapListFrom", 0, {0, 2}, kView, Owner::map, page::none, panel::map};
 /// The list's grid filter.
@@ -888,6 +888,10 @@ inline constexpr Decimal mapFilterWithinKm{"mapFilterWithinKm", 1, 0, kView, Own
 /// The records shown: 0 all, 1 confirmed, 2 not confirmed, 3 new.
 inline constexpr Number mapFilterRecords{"mapFilterRecords", 0, {0, 3}, kView, Owner::map, page::none, panel::map,
                                          kKeptByView | kResetByMapClear | kResetByMoreFilters};
+/// The satellites shown: "" all, "above" those over your horizon, "fm", "linear", "digital", "*" any (the log's satellite QSOs), else
+/// one's name.
+inline constexpr Text mapFilterSatellite{"mapFilterSatellite", kText, "", "", kView, Owner::map, page::none, panel::map,
+                                         kKeptByView | kResetByMapClear};
 /// The place filters limit the POTA parks not worked too (POTA's Overlay).
 inline constexpr Flag mapFilterParks{"mapFilterParks", kOff, kView, Owner::map, page::none, panel::map, kKeptByView};
 /// The dates' own range: from, "YYYY-MM-DD".

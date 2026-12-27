@@ -185,7 +185,15 @@ static const std::vector<ListColumn> &listColumns(int kind) {
         {"distance", N_("Distance"), 64, 2, false, true},
         {"bearing", N_("Bearing"), 54, 2, false, true},
     };
+    static const std::vector<ListColumn> kSatellites = {
+        {"name", N_("Satellite"), 96, 0, true, false},     {"now", N_("Now"), 104, 1, true, false},
+        {"next", N_("Next pass"), 86, 2, true, true},      {"highest", N_("Highest"), 58, 2, true, true},
+        {"downlink", N_("Downlink"), 118, 1, true, false}, {"mode", N_("Mode"), 52, 0, true, false},
+        {"uplink", N_("Uplink"), 118, 1, false, false},    {"height", N_("Height"), 64, 2, false, true},
+        {"distance", N_("Distance"), 64, 2, false, true},  {"bearing", N_("Bearing"), 54, 2, false, true},
+    };
     switch (kind) {
+        case kListSatellites: return kSatellites;
         case kListSelected: return kSelected;
         case kListContacts: return kContacts;
         case kListParks: return kParks;
@@ -230,6 +238,7 @@ static std::pair<std::string, bool> listSort(int kind) {
              : kind == kListRecent                        ? "date"
              : kind == kListSpots                         ? "need"
              : kind == kListDxcc                          ? "entity"
+             : kind == kListSatellites                    ? "next"
                                                           : "distance";
         ascending = kind != kListRecent;
     }
@@ -250,6 +259,9 @@ static const std::vector<SortChoice> &sortChoices(int kind) {
     static const std::vector<SortChoice> kDxcc = {{N_("Name"), "entity", true},           {N_("Most bands"), "bands", false},
                                                   {N_("Most confirmed"), "confirmedBands", false}, {N_("Fewest confirmed"), "confirmedBands", true},
                                                   {N_("Most QSOs"), "qsos", false},       {N_("Nearest"), "distance", true}};
+    static const std::vector<SortChoice> kSatellites = {{N_("Next pass"), "next", true}, {N_("Highest"), "highest", false}, {N_("Name"), "name", true},
+                                                        {N_("Nearest"), "distance", true}};
+    if (kind == kListSatellites) return kSatellites;
     return kind == kListSpots ? kSpots : kind == kListParks ? kParks : kind == kListIssues ? kIssues : kind == kListDxcc ? kDxcc : kQsos;
 }
 
@@ -487,6 +499,22 @@ static std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
     return rows;
 }
 
+// The rows for the satellites the map shows, wherever they are.
+static std::vector<ADIFViewRow> satelliteRows(double lat, double lon) {
+    std::vector<ADIFViewRow> rows;
+    const std::vector<ADIFMapSatellite> &all = mw.view.satellites;
+    for (size_t i = 0; i < all.size(); ++i) {
+        ADIFViewRow r;
+        r.item = i;
+        r.hit.kind = ADIFMapHit::Satellite, r.hit.index = i;
+        r.lat = all[i].lat, r.lon = all[i].lon, r.span = 25;
+        r.km = adif::greatCircleKm(lat, lon, r.lat, r.lon), r.bearing = adif::initialBearing(lat, lon, r.lat, r.lon);
+        r.color = all[i].fromStation && all[i].look.elevation > 0 ? NSColor.systemGreenColor : nil;  // up now
+        rows.push_back(r);
+    }
+    return rows;
+}
+
 #pragma mark - Cells
 
 // A DXCC entity's state on a band ("20m") or in a mode group (0 CW, 1 phone, 2 data): 2
@@ -549,6 +577,25 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
         char deg[16];
         snprintf(deg, sizeof deg, "%.0f°", std::fmod(std::round(r.bearing) + 360, 360));
         return deg;
+    }
+    if (kind == kListSatellites) {
+        if (r.item >= mw.view.satellites.size()) return "";
+        const ADIFMapSatellite &s = mw.view.satellites[r.item];
+        if (id == "name") return s.name;
+        if (id == "now") return satelliteNow(s.catalog);
+        if (id == "height") return adif::distanceText(std::round(s.heightKm / 10) * 10, mw.listUnits.selectedSegment == 0);
+        if (id == "next" || id == "highest") {
+            const std::vector<adif::sat::Pass> *next = passesOf(s.catalog);
+            if (!next || next->empty()) return "";
+            return id == "next" ? passClock(next->front()) : std::to_string(std::lround(next->front().maxElevation)) + "\u00B0";
+        }
+        const satellites::Satellite *data = satelliteOf(s.catalog);
+        const adif::sat::Transmitter *t = data ? adif::sat::mainTransmitter(data->transmitters) : nullptr;
+        if (!t) return "";
+        if (id == "downlink") return adif::sat::mhzText(t->downlinkLow, t->downlinkHigh);
+        if (id == "uplink") return adif::sat::mhzText(t->uplinkLow, t->uplinkHigh);
+        if (id == "mode") return adif::sat::kindOf(*t) == adif::sat::kLinear ? tr("Linear") : t->mode;
+        return "";
     }
     if (kind == kListIssues) {
         if (r.item >= mw.issues.size()) return "";
@@ -675,6 +722,13 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
 static double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) {
     if (id == "distance") return r.km < 0 ? 1e12 : r.km;
     if (id == "bearing") return r.km < 0 ? 1e12 : std::fmod(r.bearing + 360, 360);
+    if (kind == kListSatellites && r.item < mw.view.satellites.size()) {
+        const ADIFMapSatellite &s = mw.view.satellites[r.item];
+        if (id == "height") return s.heightKm;
+        const std::vector<adif::sat::Pass> *next = passesOf(s.catalog);
+        if (!next || next->empty()) return id == "highest" ? -1 : 1e12;
+        return id == "highest" ? next->front().maxElevation : next->front().rise;
+    }
     if (kind == kListIssues && id == "record" && r.item < mw.issues.size() && mw.issues[r.item].qso < mw.data.qsos.size())
         return mw.data.qsos[mw.issues[r.item].qso].record;
     if (kind == kListDxcc && r.item < mw.dxcc.size()) {
@@ -747,12 +801,32 @@ void fitListBars() {
 
 #pragma mark - Filling the list
 
+// The Satellites tab, the last, is there while their layer shows; the tab chosen before it went gives way to Selected.
+void listTabsFollow(int kind) {
+    const int tabs = settings::mapSatellites.get() ? kListKinds : kListSatellites;
+    if (kind >= tabs) kind = kListSelected;
+    if (mw.listKind.segmentCount != tabs) {
+        mw.listKind.selectedSegment = std::min<NSInteger>(kind, std::min<NSInteger>(tabs, mw.listKind.segmentCount) - 1);
+        mw.listKind.segmentCount = tabs;
+    }
+    if (mw.listKind.selectedSegment != kind) mw.listKind.selectedSegment = kind;
+}
+
+// The satellites' cells in sight again (now, the next pass), the rows, the scrolling and the choice as they are.
+void refreshSatelliteCells() {
+    if (!mw.listPanel || mw.listPanel.hidden || mw.listKind.selectedSegment != kListSatellites) return;
+    const NSRange rows = [mw.listTable rowsInRect:mw.listTable.visibleRect];
+    [mw.listTable reloadDataForRowIndexes:[NSIndexSet indexSetWithIndexesInRange:rows]
+                            columnIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, (NSUInteger)mw.listTable.numberOfColumns)]];
+}
+
 // In turn: the kind's rows, narrowed by the search and the distance, sorted, the page; then the titles, the tabs' counts, the hint
 // and Back.
 void fillViewList() {
     MAP_INTERVAL("fillViewList");
     mw.listQueued = false;
     if (!mw.listPanel || mw.listPanel.hidden) return;
+    listTabsFollow((int)mw.listKind.selectedSegment);
     int kind = (int)std::clamp<NSInteger>(mw.listKind.selectedSegment, 0, kListKinds - 1);
     setListColumns(kind);
     std::string home = mw.home.empty() ? tr("no grid set") : mw.home;
@@ -766,7 +840,8 @@ void fillViewList() {
                                     : kind == kListSpots  ? spotRows(lat, lon)
                                     : kind == kListIssues ? issueRows(lat, lon)
                                     : kind == kListDxcc   ? dxccRows(lat, lon)
-                                                          : qsoRows(kind, lat, lon);
+                                    : kind == kListSatellites ? satelliteRows(lat, lon)
+                                                              : qsoRows(kind, lat, lon);
     // Narrowed by the search (a call, reference, name... in any column shown, or the list's own
     // key columns) and the distance limit (in the units chosen).
     bool miles = mw.listUnits.selectedSegment == 0;
@@ -839,15 +914,18 @@ void fillViewList() {
         case kListRecent: mw.listTitle.stringValue = TF(@"Recent QSOs ({n})", counts); break;
         case kListIssues: mw.listTitle.stringValue = TF(@"Log Issues ({n})", counts); break;
         case kListDxcc: mw.listTitle.stringValue = TF(@"DXCC Progress ({n})", counts); break;
+        case kListSatellites: mw.listTitle.stringValue = TF(@"Satellites ({n})", counts); break;
         default: mw.listTitle.stringValue = TF(@"Spots in View ({n})", counts); break;
     }
     // Each tab says how many it has: the QSOs chosen, the contacts, parks and spots in view, the log.
-    size_t tabCounts[kListKinds] = {mw.listed.size(), 0, 0, mw.view.spots.size(), mw.data.qsos.size(), mw.issues.size(), mw.dxcc.size()};
+    size_t tabCounts[kListKinds] = {mw.listed.size(), 0, 0, mw.view.spots.size(), mw.data.qsos.size(), mw.issues.size(), mw.dxcc.size(),
+                                    mw.view.satellites.size()};
     tabCounts[kListContacts] = kind == kListContacts ? found : qsoRows(kListContacts, lat, lon).size();
     tabCounts[kListParks] = kind == kListParks ? found : parkRows(lat, lon).size();
     NSString *const tabTitles[kListKinds] = {N(@"Selected ({n})"), N(@"Contacts ({n})"), N(@"Parks ({n})"), N(@"Spots ({n})"),
-                                             N(@"Recent ({n})"),   N(@"Issues ({n})"),   N(@"DXCC ({n})")};
-    for (int k = 0; k < kListKinds; ++k) {
+                                             N(@"Recent ({n})"),   N(@"Issues ({n})"),   N(@"DXCC ({n})"),
+                                             N(@"Satellites ({n})")};
+    for (int k = 0; k < (int)mw.listKind.segmentCount; ++k) {
         NSString *label = TF(tabTitles[k], @{@"n" : @(tabCounts[k])});
         [mw.listKind setLabel:label forSegment:k];
         [mw.listKind setToolTip:label forSegment:k];  // whole, when the tabs are shortened
@@ -864,6 +942,11 @@ void fillViewList() {
     else if (kind == kListDxcc)
         hint = tr("The DXCC entities worked: \u25CF confirmed, \u25CB worked, on each band and in each mode (CW, phone, data). Click one to show it "
                   "on the map.");
+    else if (kind == kListSatellites)
+        hint = mw.view.satellites.empty()
+                   ? (mw.view.satellitesFiltered ? tr("No satellite now that the filter keeps.") : satellites::status())
+               : mw.home.empty() ? tr("No grid for your station (Settings, Your Station): no passes without it.")
+                                 : trf("Passes over {grid}, in UTC. Click a satellite to choose it on the map.", {{"grid", mw.home}});
     else if (kind == kListSelected)
         hint = rows.empty() ? tr("Click a square, contact, park or area on the map for its QSOs.")
                             : tr("The QSOs of what you clicked on the map. Double-click one to go to it in the log.");
@@ -890,7 +973,8 @@ void fillViewList() {
     mw.listHint.stringValue = ADIFString(hint);
     mw.listHint.toolTip = mw.listHint.stringValue;
     // A click on the map switched the list to Selected: back to what it listed.
-    static NSString *const kTabNames[kListKinds] = {N(@"Selected"), N(@"Contacts"), N(@"Parks"), N(@"Spots"), N(@"Recent"), N(@"Issues"), N(@"DXCC")};
+    static NSString *const kTabNames[kListKinds] = {N(@"Selected"), N(@"Contacts"), N(@"Parks"), N(@"Spots"), N(@"Recent"), N(@"Issues"), N(@"DXCC"),
+                                                      N(@"Satellites")};
     bool back = kind == kListSelected && mw.listBackKind > 0 && mw.listBackKind < kListKinds;
     mw.listBack.hidden = !back;
     if (back) mw.listBack.title = TF(@"\u2190 Back to {list}", @{@"list" : T(kTabNames[mw.listBackKind])});
@@ -920,7 +1004,7 @@ void queueViewList() {
 
 void showListKind(int kind) {
     if (!mw.listKind) return;
-    mw.listKind.selectedSegment = kind;
+    listTabsFollow(kind);
     settings::mapListKind.set(kind);
     fillViewList();
 }
@@ -1050,7 +1134,7 @@ NSView *makeList() {
                                                      trackingMode:NSSegmentSwitchTrackingSelectOne
                                                            target:nil
                                                            action:nil];
-    mw.listKind.selectedSegment = settings::mapListKind.get();
+    listTabsFollow(settings::mapListKind.get());
     mw.listKind.toolTip = T(@"What the list shows: the QSOs of what you clicked on the map; the contacts (QSOs with a grid or a place), the POTA "
                             @"parks or the spots in view; the log's QSOs, the newest first; Check Log's problems in them; or the DXCC "
                             @"entities worked, by band and mode");

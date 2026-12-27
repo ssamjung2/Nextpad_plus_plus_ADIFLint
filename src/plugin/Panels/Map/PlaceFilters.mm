@@ -221,6 +221,7 @@ void updateFilterButton() {
         if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
     static const char *const kModeGroups[] = {N_("CW"), N_("Phone"), N_("Data")};  // the toolbar's Mode
     if (const int group = modeGroupNow(); group >= 0 && group < 3) active.push_back(tr(kModeGroups[group]));
+    if (const std::string satellite = satelliteFilterName(); !satellite.empty()) active.push_back(satellite);
     if (!onAir()) {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
@@ -253,6 +254,7 @@ void updateFilterButton() {
                                              : ADIFString(trf("Clear: {filters}", {{"filters", list}}));
     showFilterCount(active.size(), ADIFString(list));  // the frame's row: Filters (n)
     fillContinentPopup();
+    fillSatellitePopup();
     fillFilterChips();
 }
 

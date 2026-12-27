@@ -560,6 +560,7 @@ void refresh() {
         f.counties = places.counties, f.regions = places.regions, f.potaLocations = places.potaLocations;
         f.withinKm = places.withinKm, f.homeLat = places.homeLat, f.homeLon = places.homeLon;
         f.records = places.records;
+        if (!onAir()) f.satellite = satelliteFilter();
         if (f.records == 3) f.problemGroups = adif::problemGroups(r);
         if (!mw.only.empty() && mw.onlyBuffer != buffer()) mw.only.clear();  // they belong to another log
         if (!mw.only.empty() && !onAir()) {  // the Logbook's QSOs, found in the log as it is now
@@ -623,6 +624,7 @@ void refresh() {
         applyLook();
         applyProjection();
         mw.shownWorked = adif::workedIndex(mw.data.qsos, &countries);  // the DXCC list's marks follow the filters
+        const long long satellite = chosenSatellite();  // no part of the log: chosen again below
         [mw.view setData:mw.data entities:mw.dxcc worked:logWorked(h, text, r.model, context, logQsos)];
         fillPrograms();
         fillLook();
@@ -654,6 +656,8 @@ void refresh() {
         mw.centerButton.hidden = YES;
         mw.viewQso.hidden = YES;
         showWatchButton(ADIFMapHit());
+        showSatelliteButtons(ADIFMapHit());
+        chooseSatellite(satellite);
         mw.actions.needsLayout = YES;
         std::string call = settings::stationCall.get();
         {  // the status bar's log: the station, the log and its QSOs (the window's title says what this is)

@@ -2695,6 +2695,16 @@ transmitter SatNOGS lists as working.
   with their orbits as rings; those behind the globe are faint. An arrow at the edge points to one too far out to
   fit, such as QO-100.
 
+- **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
+  the frequencies to use, every working transmitter under Details, and how old its orbit is. **Show Its Passes** lists
+  the next 24 hours: where it rises and sets, and how high it goes.
+- **Follow** keeps the satellite in the middle as it moves. Moving the map yourself stops it; zooming doesn't.
+- **The list's Satellites tab**, there while the layer shows, has each satellite's state now, next pass, highest
+  elevation, downlink and mode. A green dot marks those up now.
+- **All satellites**, in the filter bar: **On the Air**, keep those above your horizon now, the FM, linear, or
+  digital and APRS ones, or one by name; choosing some turns the layer on. In **Log History**, it keeps your QSOs made by
+  satellite, or by one satellite, from SAT_NAME (LoTW's ARISS counts as the ISS).
+
 The places are worked out on your Mac from the orbits [CelesTrak](https://celestrak.org) publishes, asked for at
 most every 2 hours; the transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
 day. Both are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.

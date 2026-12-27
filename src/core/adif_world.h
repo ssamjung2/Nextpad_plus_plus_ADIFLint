@@ -156,6 +156,7 @@ struct MapData {
     std::vector<std::pair<std::string, bool>> calls;  ///< every CALL with whether that QSO is confirmed (entities)
     std::vector<MapQso> qsos;                         ///< the records shown, in log order (calls[i] is qsos[i]'s)
     size_t records = 0, withoutGrid = 0;  ///< the records shown, and those of them with no usable grid square
+    std::set<std::string> satellites;  ///< every SAT_NAME in the log, whatever the filter, in capitals
     size_t unusedLatLon = 0;  ///< records whose LAT and LON were left out (MapQso::located)
 };
 /// Which records the map shows: empty means any. Within a kind any value matches; every kind given must match.
@@ -172,6 +173,9 @@ struct MapFilter {
     /// error or warning).
     int records = 0;
     std::set<int> problemGroups;  ///< for `records` 3
+    /// Satellite QSOs: "" every QSO, "*" those by any satellite (PROP_MODE SAT or a SAT_NAME), else those by the one named (SAT_NAME,
+    /// compared as sat::nameKey does).
+    std::string satellite;
     /// Within this many km of home (great circle; 0: anywhere), the QSO where QsoAreas places it.
     double withinKm = 0, homeLat = 0, homeLon = 0;
     std::set<std::string> continents;  ///< AF AN AS EU NA OC SA (QsoAreas::cont)

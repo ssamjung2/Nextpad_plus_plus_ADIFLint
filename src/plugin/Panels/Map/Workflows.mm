@@ -92,7 +92,7 @@ void syncControls() {
     mw.lines.state = state(settings::mapPaths.get());
     mw.mine.state = state(settings::mapMine.get());
     [mw.colorBy selectItemAtIndex:settings::mapColorBy.get()];
-    mw.listKind.selectedSegment = settings::mapListKind.get();
+    listTabsFollow(settings::mapListKind.get());
     int wf = workflow();
     mw.workflow.selectedSegment = wf;
     mw.spotsSection.hidden = wf < 1;

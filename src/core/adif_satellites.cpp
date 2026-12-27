@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 
@@ -124,6 +125,47 @@ std::vector<Elements> parseOmmCsv(std::string_view csv, std::vector<std::string>
         }
     }
     return out;
+}
+
+std::string nameKey(std::string_view name) {
+    std::string out;
+    for (const char c : name)
+        if (std::isalnum((unsigned char)c)) out += (char)std::toupper((unsigned char)c);
+    return out == "ARISS" ? "ISS" : out;
+}
+
+unsigned kindOf(const Transmitter &t) {
+    if (t.uplinkLow <= 0) return 0;
+    const std::string mode = nameKey(t.mode);
+    if (t.type == "Transponder" && t.downlinkLow > 0 && t.downlinkHigh > t.downlinkLow) return kLinear;
+    if (mode == "FM" || mode == "FMN") return kFm;
+    const bool voiceOrMorse = mode.empty() || mode == "USB" || mode == "LSB" || mode == "SSB" || mode == "AM" || mode == "CW";
+    return voiceOrMorse ? 0 : kDigital;
+}
+
+unsigned kindsOf(const std::vector<Transmitter> &transmitters) {
+    unsigned kinds = 0;
+    for (const Transmitter &t : transmitters) kinds |= kindOf(t);
+    return kinds;
+}
+
+const Transmitter *mainTransmitter(const std::vector<Transmitter> &transmitters) {
+    for (const unsigned kind : {(unsigned)kLinear, (unsigned)kFm, (unsigned)kDigital})
+        for (const Transmitter &t : transmitters)
+            if (kindOf(t) == kind) return &t;
+    for (const Transmitter &t : transmitters)
+        if (t.downlinkLow > 0) return &t;
+    return nullptr;
+}
+
+std::string mhzText(long long lowHz, long long highHz) {
+    if (lowHz <= 0) return "";
+    auto one = [](long long hz) {
+        char text[32];
+        std::snprintf(text, sizeof text, hz % 1000 ? "%.4f" : "%.3f", (double)hz / 1e6);
+        return std::string(text);
+    };
+    return highHz > lowHz ? one(lowHz) + "\u2013" + one(highHz) : one(lowHz);
 }
 
 std::string shortName(std::string_view celestrak) {

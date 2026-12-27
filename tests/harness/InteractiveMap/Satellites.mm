@@ -65,6 +65,21 @@ std::map<std::string, int> draws() {
 
 NSString *text(NSString *ident) { return ((NSTextField *)viewWithIdentifier(mapw.contentView, ident)).stringValue ?: @""; }
 
+// The Satellites list's row for a satellite, -1 when none; and a cell of it by its column.
+NSInteger rowOf(const char *name) {
+    NSTableView *t = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+    const NSInteger column = [t columnWithIdentifier:@"name"];
+    for (NSInteger row = 0; column >= 0 && row < t.numberOfRows; ++row)
+        if ([((NSTextField *)[t viewAtColumn:column row:row makeIfNecessary:YES]).stringValue isEqualToString:@(name)]) return row;
+    return -1;
+}
+
+NSString *cell(const char *name, NSString *ident) {
+    NSTableView *t = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+    const NSInteger row = rowOf(name), column = [t columnWithIdentifier:ident];
+    return row < 0 || column < 0 ? @"" : ((NSTextField *)[t viewAtColumn:column row:row makeIfNecessary:YES]).stringValue;
+}
+
 NSEvent *dragged(int dx, int dy) {
     CGEventRef e = CGEventCreateMouseEvent(nullptr, kCGEventLeftMouseDragged, CGPointMake(400, 400), kCGMouseButtonLeft);
     CGEventSetIntegerValueField(e, kCGMouseEventDeltaX, dx);
@@ -204,10 +219,123 @@ void satellites() {
     run("Offline Mode");
     CHECK(offline == 5, "Offline Mode: the satellites still placed from what is kept (%zu)", offline);
 
+    // The list's tab: each with now, its next pass and its frequencies; QO-100 is never up from Wisconsin.
+    NSSegmentedControl *tabs = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+    const NSInteger tabWas = tabs.selectedSegment;
+    CHECK(tabs.segmentCount == 8 && [[tabs labelForSegment:7] isEqualToString:@"Satellites (5)"], "the list's Satellites tab: %ld tabs, %s",
+          (long)tabs.segmentCount, [tabs labelForSegment:tabs.segmentCount - 1].UTF8String);
+    tabs.selectedSegment = 7;
+    [tabs sendAction:tabs.action to:tabs.target];
+    waitUntil([] { return cell("ISS", @"next").length > 0; });
+    CHECK(cell("ISS", @"next").length && [cell("ISS", @"highest") hasSuffix:@"°"] && [cell("ISS", @"downlink") isEqualToString:@"437.800"] &&
+              [cell("RS-44", @"mode") isEqualToString:@"Linear"] && [cell("RS-44", @"downlink") isEqualToString:@"435.610–435.670"] &&
+              [cell("QO-100", @"now") isEqualToString:@"down"] && !cell("QO-100", @"next").length,
+          "their rows: ISS %s, %s, %s; RS-44 %s %s; QO-100 %s", cell("ISS", @"next").UTF8String, cell("ISS", @"highest").UTF8String,
+          cell("ISS", @"downlink").UTF8String, cell("RS-44", @"mode").UTF8String, cell("RS-44", @"downlink").UTF8String,
+          cell("QO-100", @"now").UTF8String);
+    snapshot(mapw, "map-satellites-list");
+
+    // A row chosen: Selected has its passes and frequencies; Show Its Passes; the list stays.
+    NSTableView *table = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+    const NSInteger issRow = rowOf("ISS");
+    if (issRow >= 0) [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)issRow] byExtendingSelection:NO];
+    NSButton *passes = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.passes"),
+             *follow = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.follow");
+    CHECK(issRow >= 0 && [text(@"map.contact.title") hasSuffix:@"ISS"] && labelContaining(mapw.contentView, @"Pass (UTC)").length &&
+              labelContaining(mapw.contentView, @"145.800 FM").length && [labelContaining(mapw.contentView, @"old") hasSuffix:@" old"] &&
+              !passes.hidden && !follow.hidden && tabs.selectedSegment == 7,
+          "ISS chosen in the list: its pass, uplink, the elements' age, Show Its Passes and Follow; the list still Satellites (%ld)",
+          (long)tabs.selectedSegment);
+    snapshot(mapw, "map-satellites-chosen");
+    [passes performClick:nil];
+    pump(0.3);
+    NSGridView *times = nil;
+    for (NSWindow *w in NSApp.windows)
+        if (w.visible && !times) times = (NSGridView *)viewWithIdentifier(w.contentView, @"map.passes.list");
+    CHECK(times && times.numberOfRows >= 3 && times.numberOfRows <= 12, "Show Its Passes: %ld passes of the ISS in 24 hours",
+          (long)times.numberOfRows - 1);
+    if (times) snapshot(times.window, "map-satellites-passes");
+    [times.window close];
+
+    // Follow: in the middle, after it as it moves; moving the map ends it.
+    pick(proj, @"Equirectangular");
+    zoomMap(200);
+    follow = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.follow");
+    [follow performClick:nil];
+    const Seen put = shown()["ISS"];
+    pump(3.2);
+    const Seen kept = shown()["ISS"];
+    CHECK(follow.state == NSControlStateValueOn && std::hypot(kept.x - put.x, kept.y - put.y) < 12 && std::fabs(kept.lon - put.lon) + std::fabs(kept.lat - put.lat) > 0.05,
+          "Follow: the ISS kept in the middle (%.1f points off after moving %.2f degrees)", std::hypot(kept.x - put.x, kept.y - put.y),
+          std::fabs(kept.lon - put.lon) + std::fabs(kept.lat - put.lat));
+    zoomMap(100);
+    pump(1.2);
+    const bool zoomedOn = follow.state == NSControlStateValueOn;
+    auto moveTo = [](double lon) {
+        ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, NSSelectorFromString(@"centerOnLon:lat:"), lon, 0);
+    };
+    moveTo(std::remainder(kept.lon + 90, 360));
+    pump(1.2);
+    const bool movedOff = follow.state == NSControlStateValueOff;
+    [follow performClick:nil];
+    const bool again = follow.state == NSControlStateValueOn;
+    zoomMap(50);  // and a zoom with a move, within the same second
+    moveTo(std::remainder(kept.lon + 90, 360));
+    pump(1.2);
+    CHECK(zoomedOn && movedOff && again && follow.state == NSControlStateValueOff,
+          "Follow goes on after a zoom (%d), ends once the map is moved (%d), and with a zoom and a move at once (%d)", zoomedOn, movedOff,
+          follow.state == NSControlStateValueOff);
+    [findButton(mapw.contentView, @"World") performClick:nil];
+
+    // The filter bar's satellite: On the Air the kinds, the horizon and each by name; in Log History the log's satellite QSOs.
+    NSSegmentedControl *flow = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.workflow");
+    if (!flow) flow = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView.superview, @"map.workflow");
+    NSPopUpButton *by = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.satellite");
+    NSString *history = [by.itemTitles componentsJoinedByString:@"|"];
+    pick(by, @"Satellite QSOs");
+    const std::string kept1 = iniValue("mapFilterSatellite");
+    const size_t still = shown().size();
+    CHECK([history isEqualToString:@"All satellites|Satellite QSOs"] && kept1 == "*" && still == 5 &&
+              [text(@"map.contact.title") hasSuffix:@"ISS"],
+          "Log History: %s; the satellite QSOs alone, the satellites as they were (%zu), the chosen one kept", history.UTF8String, still);
+    pick(by, @"All satellites");
+    if (flow) {
+        flow.selectedSegment = 1;
+        [flow sendAction:flow.action to:flow.target];
+        pump(0.3);
+        NSString *air = [by.itemTitles componentsJoinedByString:@"|"];
+        setBox(mapBox(@"show", @"satellites"), true);
+        waitUntil([] { return shown().size() == 5; });
+        pick(by, @"FM satellites");
+        const std::string fm = names(shown());
+        pick(by, @"Linear satellites");
+        const std::string linear = names(shown());
+        pick(by, @"AO-7");
+        const std::string one = names(shown());
+        NSButton *clear = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
+        const bool on = clear.enabled;
+        [clear performClick:nil];
+        CHECK([air hasPrefix:@"All satellites|Above my horizon now|FM satellites|Linear satellites|Digital and APRS|"] && [air hasSuffix:@"SO-50"] &&
+                  fm == "ISS SO-50" && linear == "RS-44" && one == "AO-7" && on && shown().size() == 5 && iniValue("mapFilterSatellite").empty(),
+              "On the Air: %s; FM %s; linear %s; by name %s; Clear brings all back (%zu)", air.UTF8String, fm.c_str(), linear.c_str(), one.c_str(),
+              shown().size());
+        flow.selectedSegment = 0;
+        [flow sendAction:flow.action to:flow.target];
+        pump(0.3);
+    } else {
+        CHECK(false, "the workflows' control found");
+    }
+
     // Off: gone, and the one chosen let go.
     setBox(box, false);
     CHECK(shown().empty() && own.hidden && ![text(@"map.contact.title") hasSuffix:@"ISS"] && (!layer || layer.hidden),
           "Satellites off: none on the map, none chosen");
+    waitUntil([&] { return tabs.segmentCount == 7; });
+    CHECK(tabs.segmentCount == 7 && tabs.selectedSegment == 0 && passes.hidden && follow.hidden,
+          "Satellites off: its tab gone (%ld), the list on Selected (%ld); no Show Its Passes (%d) or Follow (%d)", (long)tabs.segmentCount,
+          (long)tabs.selectedSegment, passes.hidden, follow.hidden);
+    tabs.selectedSegment = tabWas < 7 ? tabWas : 0;
+    [tabs sendAction:tabs.action to:tabs.target];
     pick(proj, @"Equirectangular");
     [findButton(mapw.contentView, @"World") performClick:nil];
 }

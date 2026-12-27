@@ -124,6 +124,20 @@ struct Transmitter {
 /// SatNOGS DB's transmitters answer (a JSON array); a member it can't read is left out, said in `problems`.
 std::vector<Transmitter> parseSatnogsTransmitters(std::string_view json, std::vector<std::string> *problems = nullptr);
 
+/// What a satellite can be worked with, as bits: an FM repeater (FM with an uplink), a linear transponder (a band of frequencies down),
+/// a digipeater (a data mode with an uplink: packet, APRS). A beacon or telemetry alone is none of them.
+enum Kind : unsigned { kFm = 1, kLinear = 2, kDigital = 4 };
+/// A transmitter's kind; 0 for one that can't be worked.
+unsigned kindOf(const Transmitter &transmitter);
+/// Every kind among a satellite's transmitters.
+unsigned kindsOf(const std::vector<Transmitter> &transmitters);
+/// The transmitter to name first: a linear transponder, else FM, else a digipeater, else the first with a downlink; null when none.
+const Transmitter *mainTransmitter(const std::vector<Transmitter> &transmitters);
+/// A frequency or a band of them in MHz ("436.795", "435.610–435.670"), "" for none.
+std::string mhzText(long long lowHz, long long highHz = 0);
+/// A satellite's name to compare by: capitals and digits alone ("ao 7", "AO-7" → "AO7"), and ARISS, LoTW's name for it, as the ISS.
+std::string nameKey(std::string_view name);
+
 /// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters.
 enum class Source { Elements, Transmitters };
 /// When `source` may be asked again (seconds since 1970) after answering `httpStatus` (0: no answer came) at `now`. CelesTrak checks

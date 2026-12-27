@@ -695,9 +695,9 @@ namespace {
 // Every field of the Filters (adif_world.h's MapFilter), for a filter set again unchanged.
 auto filterFields(const adif::MapFilter &f) {
     return std::tie(f.band, f.mode, f.from, f.to, f.confirmed, f.modeGroup, f.records, f.problemGroups, f.withinKm, f.homeLat, f.homeLon,
-                    f.continents, f.dxcc, f.cq, f.itu, f.states, f.counties, f.regions, f.potaLocations, f.onlyGroups);
+                    f.continents, f.dxcc, f.cq, f.itu, f.states, f.counties, f.regions, f.potaLocations, f.onlyGroups, f.satellite);
 }
-static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) * 4 /* three, padded */ + sizeof(std::set<int>) * 4 +
+static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) * 4 /* three, padded */ + sizeof(std::set<int>) * 4 +
                                               sizeof(double) * 3 + sizeof(std::set<std::string>) * 5 + sizeof(std::optional<std::set<int>>),
               "a field added to MapFilter: add it to filterFields");
 }  // namespace

@@ -518,6 +518,9 @@ void showChosenFacts(const ADIFMapHit &h) {
             facts.push_back({@"arrow.up.to.line", tr("Height"), roundDistance(s.heightKm)});
             facts.push_back({@"circle.dashed", tr("Footprint's radius"), roundDistance(s.footprintKm)});
             facts.push_back({@"antenna.radiowaves.left.and.right", tr("From your station"), satelliteFromHere(s)});
+            std::vector<std::array<std::string, 3>> more;
+            satelliteFacts(s.catalog, more, details);
+            for (const auto &[symbol, label, value] : more) facts.push_back({ADIFString(symbol), label, value});
             break;
         }
         default: break;
@@ -864,7 +867,8 @@ void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind) {
     mw.listPage[0] = 0;
     NSInteger shown = mw.listKind.selectedSegment;
     bool same = (shown == 2 && kind == ADIFMapHit::Pota) || (shown == 3 && (kind == ADIFMapHit::Spot || kind == ADIFMapHit::Spotter)) ||
-                (shown == 1 && (kind == ADIFMapHit::Contact || kind == ADIFMapHit::Square)) || (shown == kListDxcc && kind == ADIFMapHit::Dxcc);
+                (shown == 1 && (kind == ADIFMapHit::Contact || kind == ADIFMapHit::Square)) || (shown == kListDxcc && kind == ADIFMapHit::Dxcc) ||
+                (shown == kListSatellites && kind == ADIFMapHit::Satellite);
     if (!qsos.empty() && !mw.choosingFromList && !same) {
         if (shown != kListSelected) mw.listBackKind = (int)shown;  // Back to it
         showListKind(0);
@@ -1032,6 +1036,7 @@ void selected(const ADIFMapHit &h) {
     mw.useSpot.hidden = h.kind != ADIFMapHit::Spot;
     mw.viewQso.hidden = qsos.size() != 1;  // one QSO chosen: its record, a click away
     showWatchButton(h);
+    showSatelliteButtons(h);
     fillBandConditions();  // the chosen spot's band
     mw.centerButton.enabled = h.kind != ADIFMapHit::None;
     mw.centerButton.hidden = h.kind == ADIFMapHit::None;
@@ -1429,7 +1434,20 @@ NSView *makeSelectedPanel() {
     mw.nextButton.imagePosition = NSImageLeading;
     mw.nextButton.identifier = @"map.next";
     mw.nextButton.hidden = YES;
-    for (NSView *v in @[ mw.centerButton, mw.viewQso, mw.watchButton, mw.nextButton ]) [actions addSubview:v];
+    mw.passesButton = smallButton(@"Show Its Passes", @"When this satellite is over your station in the next 24 hours, and how high",
+                                  ^{ showPassesPopover(); });
+    mw.passesButton.image = [NSImage imageWithSystemSymbolName:@"clock" accessibilityDescription:nil];
+    mw.passesButton.imagePosition = NSImageLeading;
+    mw.passesButton.identifier = @"map.passes";
+    mw.passesButton.hidden = YES;
+    mw.followButton = smallButton(@"Follow", @"Keep this satellite in the middle as it moves; moving the map yourself stops it",
+                                  ^{ followChosen(mw.followButton.state == NSControlStateValueOn); });
+    [mw.followButton setButtonType:NSButtonTypePushOnPushOff];
+    mw.followButton.image = [NSImage imageWithSystemSymbolName:@"location" accessibilityDescription:nil];
+    mw.followButton.imagePosition = NSImageLeading;
+    mw.followButton.identifier = @"map.follow";
+    mw.followButton.hidden = YES;
+    for (NSView *v in @[ mw.centerButton, mw.passesButton, mw.followButton, mw.viewQso, mw.watchButton, mw.nextButton ]) [actions addSubview:v];
     mw.actions = actions;
     mw.useSpot.controlSize = NSControlSizeLarge;  // the panel's one main action: a system push button, tinted green
     mw.useSpot.bezelStyle = NSBezelStyleRounded;

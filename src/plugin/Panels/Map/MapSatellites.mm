@@ -67,6 +67,16 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     if (!chosenKept) [self selectHit:ADIFMapHit()];
 }
 
+- (BOOL)satellitesFiltered {
+    return _satellitesFiltered;
+}
+
+- (void)setSatellitesFiltered:(BOOL)filtered {
+    if (_satellitesFiltered == filtered) return;
+    _satellitesFiltered = filtered;
+    if (_satellites.empty()) [self markChanges:kChangeChrome];
+}
+
 - (const std::vector<ADIFMapSatellite> &)satellites {
     return _satellites;
 }
@@ -245,7 +255,7 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
 
 - (void)satellitesLegend:(std::vector<ADIFLegendRow> &)rows {
     if (!_look[kLayerSatellites].show) return;
-    rows.push_back({LegendMark::Heading, nil, _satellites.empty() ? tr("Satellites: not fetched yet") : tr("Satellites")});
+    rows.push_back({LegendMark::Heading, nil, _satellites.empty() ? self.satellitesFiltered ? tr("Satellites: none now") : tr("Satellites: not fetched yet") : tr("Satellites")});
     if (_satellites.empty()) return;
     rows.push_back({LegendMark::Satellite, nil, tr("where it is now")});
     if (_look.satelliteFootprint) rows.push_back({LegendMark::SatelliteFootprint, nil, tr("chosen: its footprint")});
@@ -358,9 +368,8 @@ void placeSatellites() {
     adif::sat::Geo station;
     const bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &station.lat, &station.lon);
     const bool rounds = mw.view.look.satelliteOrbits && settings::mapProjection.get() == 3;
-    const ADIFMapHit &hit = mw.view.selectedHit;
-    const long long chosen =
-        hit.kind == ADIFMapHit::Satellite && hit.index < mw.view.satellites.size() ? mw.view.satellites[hit.index].catalog : -1;
+    const long long chosen = chosenSatellite();
+    bool left = false;  // the filter left one out
     std::vector<ADIFMapSatellite> list;
     ADIFMapSatelliteTrack track;
     for (const satellites::Satellite &s : satellites::all()) {
@@ -374,6 +383,11 @@ void placeSatellites() {
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
         m.at = inSpace(r, jd);
         if (home) m.fromStation = true, m.look = adif::sat::lookFrom(station, r, v, jd);
+        // One chosen stays when it sets: "above my horizon" says which come, not that the one you follow goes.
+        if (!satellitePasses(s, m.look.elevation, home) && !(m.catalog == chosen && satelliteFilter() == "above")) {
+            left = true;
+            continue;
+        }
         if (rounds)
             for (const std::array<double, 3> &p : ringOf(s, now)) m.orbit.push_back(inSpace(p.data(), jd));  // turned as the Earth is now
         if (m.catalog == chosen && mw.view.look.satelliteTrack) {
@@ -384,19 +398,45 @@ void placeSatellites() {
         }
         list.push_back(std::move(m));
     }
+    mw.view.satellitesFiltered = left;
+    std::vector<long long> were, are;
+    for (const ADIFMapSatellite &s : mw.view.satellites) were.push_back(s.catalog);
+    for (const ADIFMapSatellite &s : list) are.push_back(s.catalog);
     [mw.view setSatellites:std::move(list) track:std::move(track)];
+    if (were != are) queueViewList();  // the list's rows and its tab's count
 }
 
 void tick() {
     placeSatellites();
-    if (mw.view.selectedHit.kind != ADIFMapHit::Satellite) return factsIn = 0, void();
+    followStep();
     if (++factsIn < kFactsEvery) return;
     factsIn = 0;
-    mw.chosen = describe(mw.view.selectedHit);
-    showContact(mw.view.selectedHit, mw.chosen);
+    workOutPasses();
+    satelliteFactsChanged();
+    refreshSatelliteCells();
 }
 
 }  // namespace
+
+long long chosenSatellite() {
+    const ADIFMapHit &hit = mw.view.selectedHit;
+    return hit.kind == ADIFMapHit::Satellite && hit.index < mw.view.satellites.size() ? mw.view.satellites[hit.index].catalog : -1;
+}
+
+void chooseSatellite(long long catalog) {
+    for (size_t i = 0; i < mw.view.satellites.size(); ++i) {
+        if (mw.view.satellites[i].catalog != catalog) continue;
+        ADIFMapHit h;
+        h.kind = ADIFMapHit::Satellite, h.index = i;
+        return [mw.view selectHit:h];
+    }
+}
+
+void satelliteFactsChanged() {
+    if (chosenSatellite() < 0) return;
+    mw.chosen = describe(mw.view.selectedHit);
+    showContact(mw.view.selectedHit, mw.chosen);
+}
 
 void updateSatellites() {
     ADIF_ASSERT_MAIN("the Map's satellites");
@@ -404,6 +444,7 @@ void updateSatellites() {
     satellites::setWanted(true);
     if (!mw.satelliteTimer) mw.satelliteTimer = ui::every(1, nil, ^(NSTimer *) { tick(); });
     placeSatellites();
+    workOutPasses();
 }
 
 void stopSatellites() {
@@ -419,6 +460,8 @@ void observeSatellites() {
         if (!mw.satelliteTimer) return;
         const bool none = mw.view.satellites.empty();
         placeSatellites();
+        workOutPasses();
+        fillSatellitePopup();
         if (none) setStatus(satellites::status());  // they came, or why they didn't
     });
 }

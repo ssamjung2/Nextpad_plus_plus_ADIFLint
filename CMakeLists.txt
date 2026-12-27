@@ -255,6 +255,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogbookFiles.mm
         src/plugin/Panels/Map/ContactInHand.mm
         src/plugin/Panels/Map/MapSatellites.mm
+        src/plugin/Panels/Map/SatellitePasses.mm
         src/plugin/Panels/Map/Map.mm
         src/plugin/Panels/Map/MapAccessibility.mm
         src/plugin/Panels/Map/MapCommands.mm

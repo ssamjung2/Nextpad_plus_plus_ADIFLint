@@ -4836,6 +4836,22 @@ static void testSatellites() {
         R"({"description":"Mode V TLM","alive":false,"type":"Transmitter","uplink_low":null,"downlink_low":149025000,)"
         R"("downlink_high":149025000,"mode":"FM","uplink_mode":null,"invert":false,"baud":44000.0,"norad_cat_id":27607,"status":"inactive"}])";
     problems.clear();
+    {  // the kinds, as SatNOGS lists such transmitters
+        auto made = [](const char *type, const char *mode, long long up, long long low, long long high) {
+            sat::Transmitter t;
+            t.type = type, t.mode = mode, t.uplinkLow = up, t.downlinkLow = low, t.downlinkHigh = high;
+            return t;
+        };
+        const sat::Transmitter beacon = made("Transmitter", "CW", 0, 435605000, 0), fm = made("Transceiver", "FM", 145850000, 436795000, 0),
+                               linear = made("Transponder", "USB", 145935000, 435610000, 435670000),
+                               packet = made("Transceiver", "AFSK", 145825000, 145825000, 0);
+        CHECK(sat::kindOf(beacon) == 0 && sat::kindOf(fm) == sat::kFm && sat::kindOf(linear) == sat::kLinear && sat::kindOf(packet) == sat::kDigital &&
+                  sat::kindOf(made("Transceiver", "USB", 1, 2, 0)) == 0 && sat::kindsOf({beacon, fm, packet}) == (sat::kFm | sat::kDigital) &&
+                  sat::mainTransmitter({beacon, packet, fm})->mode == "FM" && sat::mainTransmitter({beacon})->mode == "CW" &&
+                  !sat::mainTransmitter({}) && sat::mhzText(436795000) == "436.795" && sat::mhzText(435610000, 435670000) == "435.610\u2013435.670" &&
+                  sat::mhzText(437812500) == "437.8125" && sat::mhzText(0).empty() && sat::nameKey("ao-7") == "AO7" && sat::nameKey("ARISS") == "ISS",
+              "a satellite's kinds: FM, linear, digital, a beacon none; the one to name first; its frequencies; names compared");
+    }
     std::vector<sat::Transmitter> tx = sat::parseSatnogsTransmitters(kTransmitters, &problems);
     CHECK(tx.size() == 2 && problems.size() == 1 && tx[0].alive && tx[0].uplinkLow == 145850000 && tx[0].uplinkHigh == 0 &&
               tx[0].downlinkLow == 436795000 && tx[0].uplinkMode == "FM" && tx[0].type == "Transceiver" && !tx[1].alive &&
@@ -5317,6 +5333,20 @@ static void testWorked() {
           d.qsos.size() ? d.qsos[0].areas.county.c_str() : "");
     auto count = [&](MapFilter f) { return mapData(log, lr.model, f).qsos.size(); };
     MapFilter mf;
+    {
+        const std::string sats = "<EOH>\n<CALL:4>K1AB<PROP_MODE:3>SAT<SAT_NAME:4>AO-7<EOR>\n<CALL:4>K2AB<PROP_MODE:3>SAT<SAT_NAME:5>ARISS<EOR>\n"
+                                 "<CALL:4>K3AB<PROP_MODE:3>SAT<EOR>\n<CALL:4>K4AB<BAND:3>20m<EOR>\n<CALL:4>K5AB<SAT_NAME:4>ao-7<EOR>\n";
+        const LintResult sl = lintModel(sats);
+        auto by = [&](const char *satellite) {
+            MapFilter f;
+            f.satellite = satellite;
+            return mapData(sats, sl.model, f);
+        };
+        CHECK(by("").qsos.size() == 5 && by("*").qsos.size() == 4 && by("AO-7").qsos.size() == 2 && by("ISS").qsos.size() == 1 &&
+                  by("SO-50").qsos.empty() && by("SO-50").satellites == std::set<std::string>({"AO-7", "ARISS"}),
+              "the satellite filter: any %zu, AO-7 %zu, the ISS (LoTW's ARISS) %zu; the log's satellites whatever it keeps", by("*").qsos.size(),
+              by("AO-7").qsos.size(), by("ISS").qsos.size());
+    }
     mf.continents = {"EU"};
     CHECK(count(mf) == 1, "filter by continent");
     mf = {}, mf.states = {"WI", "TX"};
@@ -8291,7 +8321,9 @@ static void testSettingsFollow() {
                                               "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords"};
     std::vector<std::string> more = kPlaces;
     more.push_back("mapSpotsStations"), more.push_back("mapSpotsSpotters");
-    CHECK(keysOf(st::inGroup(st::kResetByMapClear)) == kPlaces && sorted(keysOf(st::inGroup(st::kResetByMoreFilters))) == sorted(more) &&
+    std::vector<std::string> cleared = kPlaces;
+    cleared.push_back("mapFilterSatellite");  // views 2's, in the filter bar rather than More Filters
+    CHECK(keysOf(st::inGroup(st::kResetByMapClear)) == cleared && sorted(keysOf(st::inGroup(st::kResetByMoreFilters))) == sorted(more) &&
               keysOf(st::inGroup(st::kResetByListColumns)) == std::vector<std::string>({"mapListColumns", "mapListSort"}),
           "settings: the Map's Clear, More Filters' Clear These Filters and Reset Columns put back base40's keys");
     st::mapListColumns.setText("3", "CALL"), st::mapListSort.setText("3", "-CALL"), st::mapListColumns.setText("4", "BAND");
@@ -8331,7 +8363,7 @@ static void testSettingsFollow() {
           "settings: a set-up's keys are base40's styleKeys, in key order (%zu)", st::setupKeys().size());
     const std::vector<std::string> kViewWas = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
                                                "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords",
-                                               "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
+                                               "mapFilterSatellite", "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
     CHECK(keysOf(st::inGroup(st::kKeptByView)) == kViewWas,
           "settings: what a Quick View keeps besides its workflow's is base40's kViewFilters, in order");
     // The workflows' first values, pinned.
@@ -8572,7 +8604,7 @@ static void testSettingsPinned() {
         {"mapOperatingStyle", "", "", "social|chasing|contest|portable"},
         {"mapStyle", "", "", ""},
         {"mapColorBy", "", "0", "0...4"},
-        {"mapListKind", "", "0", "0...6"},
+        {"mapListKind", "", "0", "0...7"},
         {"mapListFrom", "", "0", "0...2"},
         {"mapListGrid", "", "", ""},
         {"mapListUnits", "", "km", "mi|km"},
@@ -8658,6 +8690,7 @@ static void testSettingsPinned() {
         {"mapFilterPota", "", "", "separator \",\""},
         {"mapFilterWithinKm", "", "", ""},
         {"mapFilterRecords", "", "0", "0...3"},
+        {"mapFilterSatellite", "", "", ""},
         {"mapFilterParks", "", "off", ""},
         {"mapDateFrom", "", "", ""},
         {"mapDateTo", "", "", ""},

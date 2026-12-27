@@ -4,6 +4,7 @@
 // What the Map draws: see adif_world.h. Its parts: placeholders and grid squares, a log's QSOs on the map, the land of each
 // DXCC entity, and IOTA groups. The world's layers and the overlays are generated data, in adif_world_data.cpp and
 // adif_overlays_data.cpp.
+#include "adif_satellites.h"
 #include "adif_world.h"
 
 #include "adif_edit.h"
@@ -165,6 +166,11 @@ MapData mapData(std::string_view text, const DocModel &m, const MapFilter &filte
         }
     for (const Record &r : records(text, m)) {
         if (r.fields.empty()) continue;
+        const std::string satName = upper(trimmed(r.get("SAT_NAME")));
+        if (!satName.empty()) out.satellites.insert(satName);
+        if (filter.satellite == "*" ? satName.empty() && !equalsNoCase(trimmed(r.get("PROP_MODE")), "SAT")
+                                    : !filter.satellite.empty() && sat::nameKey(satName) != sat::nameKey(filter.satellite))
+            continue;
         if (filter.records == 2 && !dupes.count(r.group)) continue;
         if (filter.records == 3 && !filter.problemGroups.count(r.group)) continue;
         if (filter.onlyGroups && !filter.onlyGroups->count(r.group)) continue;

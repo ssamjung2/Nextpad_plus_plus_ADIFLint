@@ -94,5 +94,21 @@
   "baud": 0.0,
   "norad_cat_id": 44909,
   "status": "active"
+ },
+ {
+  "uuid": "test44909L",
+  "description": "Test transponder",
+  "alive": true,
+  "type": "Transponder",
+  "uplink_low": 145935000,
+  "uplink_high": 145995000,
+  "downlink_low": 435610000,
+  "downlink_high": 435670000,
+  "mode": "USB",
+  "uplink_mode": "LSB",
+  "invert": true,
+  "baud": 0.0,
+  "norad_cat_id": 44909,
+  "status": "active"
  }
 ]
