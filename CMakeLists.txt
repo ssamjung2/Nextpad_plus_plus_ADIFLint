@@ -400,6 +400,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Windowing/ConsoleToolbar.mm
         src/plugin/Windowing/PanelHost.mm
         src/plugin/Windowing/Panels.mm
+        src/plugin/Windowing/OfflineNight.mm
         src/plugin/Windowing/ViewSwitcher.mm
         src/plugin/Windowing/WindowFrames.mm
         src/plugin/Windowing/WindowHost.mm

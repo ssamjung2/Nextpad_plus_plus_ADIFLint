@@ -77,7 +77,10 @@ void setShown(const std::string &id, bool on) {
     ADIFPanelShownChanged();
 }
 
-void toggle(const std::string &id) { setShown(id, !shown(id)); }
+void toggle(const std::string &id) {
+    if (!shown(id) && console::add(id.c_str())) return;
+    setShown(id, !shown(id));
+}
 
 NSMenu *menu(const std::vector<const Spec *> &which, NSString *prefix) {
     static ADIFPanelsMenu *target = [[ADIFPanelsMenu alloc] init];

@@ -942,7 +942,8 @@ buttons are one setting: change it in one view and the other follows.
 At the right are **Offline** (nothing fetched or sent, for when there is no signal) and **Night** (the red look that keeps
 your night vision; the Mac's own appearance stays as you set it), each lit while it is on, then a **button for each panel**
 (QSO, Log Table, Spots, QSO Details, “Elmer” Operating Aids, Clocks), lit while that panel shows, wherever it
-shows: click one to show or hide its panel, as its Panels item does. The Static Map has no button here (it is the
+shows: click one to show or hide its panel, as its Panels item does. A panel the layout has no place for gets a frame of its
+own: the Log Table and Spots under the largest frame, the others at the right. The Static Map has no button here (it is the
 Activation view's; Panels shows it in the Operating view as before). When the window is too narrow for
 them, the panel buttons move into the toolbar's overflow menu (») at its right, as Show and Hide items. While a contest
 runs, a **Contest** menu (a checkered flag) sits before Offline and Night: the contest's name, **End Contest**, and
@@ -977,7 +978,7 @@ for the whole sentence, or click it to keep it open) and the UTC date and time.
 **Panels** (in the ADIF Lint menu, beside Layout Options) shows or hides each one. Each
 item says what it will do (**Show Interactive Map**, **Hide Interactive Map**). The Operating view's toolbar has a button for
 the ones you use most, lit while it shows; in its own window, the Map's **More** menu has a **Panels** menu of the same
-ones. A panel opens in the Operating view when the view holds it, else in a window of its own. **Place ▸**, at the end of
+ones. In the Operating and Activation views a panel opens in a frame of the view; from elsewhere, in the view when it holds the panel, else in a window of its own. **Place ▸**, at the end of
 **Panels**, puts a panel beside a frame or in a tab with it, in the Operating and Activation views; so does dragging its button
 from the toolbar onto a frame.
 
@@ -1675,6 +1676,7 @@ Editing:
   choose it in the **Add field** row, then **Add Column**; one no record has yet starts empty, ready to
   fill in or paste into), or **Remove
   *FIELD* from Every Record** to delete the field under the pointer from the whole log.
+- Click a row to choose its QSO, and click it again to choose none. Double-click a cell to edit it (or press Return, or type).
 - Right-click a row to manage its QSO, or the QSOs chosen:
   - **Edit in QSO Panel**, **Show on World Map** (the World Map view, the Map showing your log, the QSO chosen on it) and
     **Look Up (QRZ.com)** (the call's page, in your browser), for one row; **Show in Details** turns the Details panel on

@@ -161,6 +161,7 @@ const std::vector<Mode> &modes() {
         {"WindowViews", "mapdisplay", windowviews::mapDisplay, {}},
         {"WindowViews", "placing", windowviews::placing, {}},
         {"WindowViews", "logbook", windowviews::logbook, {}},
+        {"WindowClicks", "clicks", windowviews::clicks, {}},
         {"MapDisplay", "neverWritten", mapdisplay::neverWritten, {}},
         {"LogTable", "rows", logtable::rows, {}},
         {"LogTable", "filters", logtable::filters, {}},

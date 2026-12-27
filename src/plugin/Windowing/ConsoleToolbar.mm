@@ -8,7 +8,6 @@
 
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
-#import "Foundation/Network.h"
 #import "Foundation/Observe.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/SettingChanged.h"
@@ -17,9 +16,9 @@
 #import "Services/Hunt.h"
 #import "Services/RunningContest.h"
 #import "UI/Controls.h"
-#import "UI/Night.h"
 #import "Windowing/Console.h"
 #import "Windowing/ConsoleFrame.h"
+#import "Windowing/OfflineNight.h"
 #import "Windowing/Panels.h"
 #import "Windowing/ViewSwitcher.h"
 #include "adif_enrich.h"
@@ -108,8 +107,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     // The panel buttons of each toolbar that has them, by its identifier: an item is in one toolbar only.
     NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_panelButtons;
     NSMutableDictionary<NSToolbarIdentifier, NSMenuToolbarItem *> *_contests;  // each toolbar's Contest menu, as the panel buttons
-    // The mode toggle and Offline and Night of each toolbar that has them (the Activation and Operating views'), by its identifier.
-    NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_modes, *_switches;
+    // The mode toggle of each toolbar that has one (the Activation and Operating views'), by its identifier.
+    NSMutableDictionary<NSToolbarIdentifier, NSToolbarItemGroup *> *_modes;
     NSToolbarItemGroup *_parkToPark;  // the Activation view's Park-to-Park
     NSToolbarItem *_spotMyself;
     NSString *_layoutName, *_layoutTip;
@@ -124,14 +123,12 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     _panelButtons = [NSMutableDictionary dictionary];
     _contests = [NSMutableDictionary dictionary];
     _modes = [NSMutableDictionary dictionary];
-    _switches = [NSMutableDictionary dictionary];
     __weak ADIFConsoleToolbar *me = self;
     // After the change that posted it has taken (a window closes after its notification).
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) {
         dispatch_async(dispatch_get_main_queue(), ^{ [me followPanels]; });
     });
     ui::observe(ADIFCurrentQsoChangedNotification, nil, self, ^(NSNotification *) { [me followMode]; });
-    settings::observe({&settings::offline.spec, &settings::nightMode.spec}, self, ^(NSNotification *) { [me followSwitches]; });
     ui::observe(ADIFHuntChangedNotification, nil, self, ^(NSNotification *) {
         [me followParkToPark];
         [me followMode];  // the hunt's every mode lights All
@@ -152,7 +149,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     toolbar.allowsUserCustomization = NO;
     toolbar.autosavesConfiguration = NO;
     if (@available(macOS 15.0, *)) toolbar.allowsDisplayModeCustomization = NO;
-    toolbar.displayMode = NSToolbarDisplayModeIconOnly;  // HIG Toolbars: symbols rather than text; the names are the buttons' labels
+    toolbar.displayMode = NSToolbarDisplayModeIconAndLabel;  // named, as in every view (the owner's choice, 2026-12-27)
     return _toolbars[identifier] = toolbar;
 }
 
@@ -177,7 +174,6 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 - (NSToolbarItemGroup *)groupOf:(NSToolbarItem *)item {
     NSMutableArray *groups = [_panelButtons.allValues mutableCopy];
     [groups addObjectsFromArray:_modes.allValues];
-    [groups addObjectsFromArray:_switches.allValues];
     if (_parkToPark) [groups addObject:_parkToPark];
     for (NSToolbarItemGroup *g in groups)
         if ([g isKindOfClass:NSToolbarItemGroup.class] && (item == g || [g.subitems containsObject:item])) return g;
@@ -192,7 +188,6 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     NSToolbarItemGroup *group = [self groupOf:item];
     const console::ActivationCalls &calls = console::activationCalls();
     if ([_modes.allValues containsObject:group]) return [self followMode], YES;  // it sets the hunt's mode even with no QSO in hand
-    if ([_switches.allValues containsObject:group]) return [self followSwitches], YES;
     if (group == _parkToPark) return [self followParkToPark], settings::activationActive.get();
     if (group) return [self followPanels], YES;
     if (item == _spotMyself) {
@@ -231,8 +226,8 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if ([identifier isEqualToString:kPanels]) return [self panelButtonsFor:toolbar.identifier];
     if ([identifier isEqualToString:kMode] || [identifier isEqualToString:kOperatingMode]) return [self modeItemFor:toolbar.identifier];
     if ([identifier isEqualToString:kSpotMyself]) return [self spotMyselfItem];
-    if ([identifier isEqualToString:kSwitches] || [identifier isEqualToString:kOperatingSwitches])
-        return [self switchesItemFor:toolbar.identifier];
+    if ([identifier isEqualToString:kSwitches]) return [ADIFOfflineNight newItem:identifier prefix:@"activation.toolbar."];
+    if ([identifier isEqualToString:kOperatingSwitches]) return [ADIFOfflineNight newItem:identifier prefix:@"console.toolbar."];
     if ([identifier isEqualToString:kParkToPark]) return [self parkToParkItem];
     if ([identifier isEqualToString:kContest]) return [self contestItemFor:toolbar.identifier];
     return nil;
@@ -241,7 +236,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 #pragma mark - Placing a panel by its button
 
 // The panel buttons' group of the window's toolbar and the segment under a press in it: AppKit draws a group as a segmented control
-// (in the toolbar's own views), the subitems its segments in order, of equal width. Found by its toolbar (the window's, one of those
+// (in the toolbar's own views), the subitems its segments in order, each as wide as its name needs. Found by its toolbar (the window's, one of those
 // with panel buttons) and its segments (as many as the group's subitems, more than the mode's or the switches').
 - (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control {
     NSWindow *w = event.window;
@@ -252,8 +247,12 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     while (hit && ![hit isKindOfClass:NSSegmentedControl.class]) hit = hit.superview;
     NSSegmentedControl *seg = (NSSegmentedControl *)hit;
     if (!seg || seg.segmentCount != (NSInteger)group.subitems.count || [seg isDescendantOf:w.contentView]) return nil;
-    const CGFloat x = [seg convertPoint:event.locationInWindow fromView:nil].x;
-    const NSInteger at = (NSInteger)std::floor(x / std::max<CGFloat>(NSWidth(seg.bounds), 1) * (CGFloat)seg.segmentCount);
+    // The segment as VoiceOver has it: NSSegmentedControl tells no segment's frame otherwise when it sizes them itself.
+    const NSPoint on = [w convertPointToScreen:event.locationInWindow];
+    NSArray *segments = seg.cell.accessibilityChildren;
+    NSInteger at = -1;
+    for (NSUInteger i = 0; i < segments.count && segments.count == group.subitems.count; ++i)
+        if (NSRect r = [segments[i] accessibilityFrame]; on.x >= NSMinX(r) && on.x < NSMaxX(r)) at = (NSInteger)i;
     std::vector<const panels::Spec *> list = buttoned(w.toolbar.identifier);
     if (at < 0 || at >= (NSInteger)list.size()) return nil;
     if (control) *control = seg;
@@ -525,53 +524,6 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     [self followParkToPark];
 }
 
-// Offline and Night: each lit while it is on (the settings', whoever changed them); a click turns it the other way, as the menu's
-// command does. The Activation view's and the Operating view's are each their own.
-- (NSToolbarItem *)switchesItemFor:(NSToolbarIdentifier)toolbar {
-    if (NSToolbarItemGroup *made = _switches[toolbar]) return made;
-    const bool operating = [toolbar isEqualToString:kToolbar];
-    NSArray<NSImage *> *images = @[
-        [NSImage imageWithSystemSymbolName:@"wifi.slash" accessibilityDescription:nil],
-        [NSImage imageWithSystemSymbolName:@"moon.stars" accessibilityDescription:nil]
-    ];
-    NSArray<NSString *> *labels = @[ T(@"Offline"), T(@"Night") ];
-    NSToolbarItemGroup *switches = [NSToolbarItemGroup groupWithItemIdentifier:operating ? kOperatingSwitches : kSwitches images:images
-                                                                 selectionMode:NSToolbarItemGroupSelectionModeSelectAny labels:labels
-                                                                        target:self action:@selector(switchClicked:)];
-    NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
-    NSString *prefix = operating ? @"console.toolbar." : @"activation.toolbar.";
-    for (NSString *name in @[ @"offline", @"night" ]) {
-        NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:[prefix stringByAppendingString:name]];
-        item.image = images[items.count];
-        item.label = labels[items.count];
-        [items addObject:item];
-    }
-    switches.subitems = items;
-    switches.selectionMode = NSToolbarItemGroupSelectionModeSelectAny;
-    switches.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;  // as the panel buttons: never a blank capsule
-    _switches[toolbar] = switches;
-    [self retitle];
-    [self followSwitches];
-    return switches;
-}
-
-- (void)followSwitches {
-    const BOOL on[] = {ADIFOffline(), ADIFNightMode()};
-    for (NSToolbarItemGroup *switches in _switches.objectEnumerator)
-        for (NSInteger i = 0; i < 2 && i < (NSInteger)switches.subitems.count; ++i)
-            if ([switches isSelectedAtIndex:i] != on[i]) [switches setSelected:on[i] atIndex:i];
-}
-
-// The one clicked is the one that no longer says what its switch is.
-- (void)switchClicked:(id)sender {
-    ADIF_ASSERT_MAIN("a view's Offline or Night clicked");
-    NSToolbarItemGroup *switches = [self groupOf:sender];
-    if (!switches) return;
-    if ([switches isSelectedAtIndex:0] != ADIFOffline()) ADIFSetOffline(!ADIFOffline());
-    else if ([switches isSelectedAtIndex:1] != ADIFNightMode()) ADIFSetNightMode(!ADIFNightMode());
-    [self followSwitches];
-}
-
 // A button clicked: AppKit has turned it on or off and sends the group's action, the group its sender, its selectedIndex the button
 // clicked (on or off; macOS 27.2). The Panels menu's command shows or hides that panel; then every button from the panels again (a
 // panel that didn't open stays off). Were the index to name a button that still says what its panel does, the clicked one is the
@@ -631,18 +583,6 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
             item.toolTip = T(@"Other parks' activators, the parks you haven't hunted first: while your activation runs (Start "
                              @"Activation…)");
             item.image.accessibilityDescription = item.label;
-        }
-    }
-    for (NSToolbarItemGroup *switches in _switches.objectEnumerator) {
-        switches.label = T(@"Offline and Night");
-        switches.paletteLabel = switches.label;
-        NSString *const names[] = {T(@"Offline"), T(@"Night")};
-        NSString *const tips[] = {T(@"Offline Mode: nothing fetched or sent, for when there is no signal (on while lit)"),
-                                  T(@"Night Mode: red, for your night vision (on while lit)")};
-        for (NSUInteger i = 0; i < 2 && i < switches.subitems.count; ++i) {
-            switches.subitems[i].label = names[i];
-            switches.subitems[i].toolTip = tips[i];
-            switches.subitems[i].image.accessibilityDescription = names[i];
         }
     }
 }

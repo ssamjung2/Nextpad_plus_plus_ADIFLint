@@ -8689,6 +8689,7 @@ static void testSettingsPinned() {
         {"tableButtonsHidden", "", "off", ""},
         {"tableFiltersHidden", "", "off", ""},
         {"tablePanels", "", "details", "separator \",\""},
+        {"tableToolbarAdded", "", "", "separator \",\""},
         {"tableSideWidth", "", "300", "200...900"},
         {"tableRecent", "", "", "separator \"|\""},
         {"spotsProgram", "", "", "the program the Spots panel listed"},

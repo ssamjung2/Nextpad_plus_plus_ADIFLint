@@ -123,9 +123,9 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (self.keyEquivalent && self.keyEquivalent(event)) return YES;
     return [super performKeyEquivalent:event];
 }
-// A press on a panel button of the toolbar: a click as the button's own (the press and its release given back to it), a drag of 4
-// points or more the panel's (ConsoleToolbar.mm's dragPanel:, dropped on a frame). Its own tracking until then, as AppKit's controls
-// track a press: the events taken from the queue while the button is held.
+// A press on a panel button of the toolbar: a click as the button's own (the press and its release given back to it), however the
+// pointer moved within the button; carried off the button, the panel's drag (ConsoleToolbar.mm's dragPanel:, dropped on a frame). Its
+// own tracking until then, as AppKit's controls track a press: the events taken from the queue while the button is held.
 - (BOOL)dragged:(NSString *)panel from:(NSView *)control after:(NSEvent *)down {
     const NSPoint start = down.locationInWindow;
     while (NSEvent *next = [self nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
@@ -136,7 +136,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
             [NSApp postEvent:next atStart:YES];  // the button tracks the press and finds its release: a click
             return NO;
         }
-        if (std::hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) >= 4) {
+        if (std::hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) >= 4 &&
+            ![[self.panelButtons panelAt:next control:nil] isEqual:panel]) {
             [self.panelButtons dragPanel:panel from:control event:next];
             return YES;
         }
@@ -187,6 +188,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 - (BOOL)apart:(NSString *)panel;
 - (void)fillPlace:(NSMenu *)menu panel:(NSString *)panel target:(id)target action:(SEL)action;
 - (BOOL)place:(NSString *)panel beside:(NSString *)front side:(int)side;
+- (BOOL)add:(NSString *)panel;
 @end
 
 // The window in one of its views. The Operating view's arrangement (adif::layout; saved as `consoleLayout`, and the preset it came from as
@@ -197,8 +199,8 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 // (PanelHost.h): adopted, it is a child of the window's and its view sits in its frame (the front one of a stack shows; the others wait
 // behind their tabs), and the panel shows, hides and is asked through its host. Only what has been adopted is shown; a panel in the
 // arrangement that hasn't opened yet (New QSO before an activation's log exists) takes its place when it opens. A panel not in the
-// arrangement opens as a window of its own, unless it was closed from the Operating view: then it goes back to its place there (kept in the
-// arrangement). Each layout keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as big as
+// arrangement is given a frame by its button or the Panels menu (add:); opened by anything else it is a window of its own, unless it was
+// closed from the Operating view: then it goes back to its place there (kept in the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as big as
 // their panels need.
 @implementation ADIFConsole {
     ADIFConsoleWindow *_host;
@@ -1931,6 +1933,31 @@ static double weightOf(NSView *v, bool width) {
     return YES;
 }
 
+// `panel`, which the view's arrangement neither holds nor kept a place for, given a frame of its own and opened there: the log and the
+// spots, wide tables, under the largest frame; the rest in a column at the right, under the last of the small ones there while each
+// half is tall enough. False when panels can't be placed, or it has a place (it opens there), or a window of its own by choice.
+- (BOOL)add:(NSString *)panel {
+    if (![self places] || !_host.isVisible || [_apart containsObject:panel]) return NO;
+    layout::Arrangement &now = *[self arranged];
+    if (layout::inConsole(now, panel.UTF8String) || now.closed.count(panel.UTF8String)) return NO;
+    NSSet<NSString *> *wide = [NSSet setWithArray:@[ @(layout::kLogTable), @(layout::kSpots) ]];
+    NSSet<NSString *> *small = [NSSet setWithArray:@[ @(layout::kQsoDetails), @(layout::kAids), @(layout::kClocks) ]];
+    int under = -1;
+    CGFloat most = 0;
+    for (NSUInteger i = 0; i < _frames.count; ++i) {
+        const NSSize size = _frames[i].frame.size;
+        if ([wide containsObject:panel] && size.width * size.height > most) under = (int)i, most = size.width * size.height;
+        if ([small containsObject:panel] && [small containsObject:[self frontOf:(int)i] ?: @""] && size.height >= 400) under = (int)i;
+    }
+    if (under >= 0) return [self split:under with:panel side:(int)layout::Side::Bottom], YES;
+    now = layout::showInConsole(now, panel.UTF8String);
+    [self saveSettings];
+    openPanel(panel);  // into its place in the console
+    [self rebuild];
+    ADIFPanelShownChanged();
+    return YES;
+}
+
 // Place ▸ for `panel`: Left of, Right of, Above, Below and In a Tab with each frame (by its front panel), a group a way; one
 // dimmed line where panels can't be placed. Each item's target `target`, its represented object [panel, front, side].
 - (void)fillPlace:(NSMenu *)menu panel:(NSString *)panel target:(id)target action:(SEL)action {
@@ -2044,6 +2071,8 @@ NSMenu *placeMenu(const char *panel) {
 }
 
 bool place(const char *panel, const char *beside, int side) { return [ADIFConsole.shared place:@(panel) beside:@(beside) side:side]; }
+
+bool add(const char *panel) { return [ADIFConsole.shared add:@(panel)]; }
 
 bool paneShown(const char *panel, const char *pane) { return [ADIFConsole.shared paneShown:panel pane:pane]; }
 

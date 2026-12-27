@@ -589,6 +589,8 @@ inline constexpr Flag tableFiltersHidden{"tableFiltersHidden", kOff, kView, Owne
 /// The Logbook's panels shown at the table's right, by name ("details", "map", "summary", "awards"), in no order; "none" with every
 /// one off (empty reads as its default).
 inline constexpr Text tablePanels{"tablePanels", kList, "details", ",", kView, Owner::logTable, page::none, panel::logTable};
+/// The toolbar items added once to an arrangement kept before they were in the default set (LogbookToolbar.mm), by identifier.
+inline constexpr Text tableToolbarAdded{"tableToolbarAdded", kList, "", ",", kInternal, Owner::logTable, page::none, panel::logTable};
 /// Their column's width, in points.
 inline constexpr Number tableSideWidth{"tableSideWidth", 300, {200, 900}, kView, Owner::logTable, page::none, panel::logTable};
 /// The logs the Logbook showed last, newest first (its Log pop-up's Recent), by path; at most ten.

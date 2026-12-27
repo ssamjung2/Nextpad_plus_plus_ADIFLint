@@ -17,6 +17,7 @@
 #import "Services/LocalDB.h"
 #import "UI/Controls.h"
 #import "UI/RecordsTable.h"
+#import "Windowing/OfflineNight.h"
 #import "Windowing/ViewSwitcher.h"
 #include "adif_settings.h"
 #include "adif_tools.h"
@@ -33,6 +34,7 @@ static NSToolbarItemIdentifier const kExportItem = @"log.toolbar.export";
 static NSToolbarItemIdentifier const kEnrichItem = @"log.toolbar.enrich";
 static NSToolbarItemIdentifier const kSendItem = @"log.toolbar.send";
 static NSToolbarItemIdentifier const kToolsItem = @"log.toolbar.tools";
+static NSToolbarItemIdentifier const kSwitchesItem = @"log.toolbar.switches";  // its buttons log.toolbar.{offline,night}
 static NSToolbarItemIdentifier const kPanelsItem = @"log.toolbar.panels";  // its buttons log.toolbar.{details,map,summary,awards}
 
 namespace {
@@ -357,6 +359,7 @@ const MenuItemSpec kMenuItems[] = {
 @interface ADIFLogbookToolbar : NSObject <NSToolbarDelegate>
 @property(nonatomic, readonly) NSToolbar *view, *own;
 - (void)followPanels;
+- (void)addLaterItems;
 @end
 
 @implementation ADIFLogbookToolbar {
@@ -466,16 +469,32 @@ const MenuItemSpec kMenuItems[] = {
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
     NSArray *items =
-        @[ kLogItem, kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier, kPanelsItem ];
+        @[ kLogItem, kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier,
+           kSwitchesItem, kPanelsItem ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
     NSArray *items = @[
-        kLogItem,    kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, kPanelsItem, NSToolbarSpaceItemIdentifier,
-        NSToolbarFlexibleSpaceItemIdentifier
+        kLogItem,    kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, kSwitchesItem, kPanelsItem,
+        NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier
     ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
+}
+
+// Offline and Night joined the default set on 2026-12-27: put once into an arrangement AppKit kept from before, before the panel
+// buttons, and named in tableToolbarAdded so that one taken out later stays out (as the Map's, MapToolbar.mm).
+- (void)addLaterItems {
+    std::vector<std::string> added = settings::tableToolbarAdded.items();
+    const std::string name = ADIFStd(kSwitchesItem);
+    if (!_view.items.count || std::find(added.begin(), added.end(), name) != added.end()) return;
+    NSArray<NSString *> *ids = [_view.items valueForKey:@"itemIdentifier"];
+    if (![ids containsObject:kSwitchesItem]) {
+        const NSUInteger panels = [ids indexOfObject:kPanelsItem];
+        [_view insertItemWithItemIdentifier:kSwitchesItem atIndex:(NSInteger)(panels == NSNotFound ? ids.count : panels)];
+    }
+    added.push_back(name);
+    settings::tableToolbarAdded.setItems(added);
 }
 
 // The view switcher stays first, where every view has it (13.0; before it, Customize Toolbar can't put anything in its place).
@@ -490,6 +509,7 @@ const MenuItemSpec kMenuItems[] = {
 - (NSToolbarItem *)toolbar:(NSToolbar *)toolbar itemForItemIdentifier:(NSToolbarItemIdentifier)identifier willBeInsertedIntoToolbar:(BOOL)flag {
     if ([identifier isEqualToString:ADIFViewSwitcherItem]) return [ADIFViewSwitcher newItem];
     if ([identifier isEqualToString:kPanelsItem]) return [self panelButtons];
+    if ([identifier isEqualToString:kSwitchesItem]) return [ADIFOfflineNight newItem:identifier prefix:@"log.toolbar."];
     if ([identifier isEqualToString:kLogItem]) {
         NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:kLogItem];
         item.view = makePopUp();
@@ -532,6 +552,7 @@ NSToolbar *logbookToolbar(bool own) {
             if (settings::changed(note, {&settings::tablePanels.spec})) [toolbars() followPanels];
         });
     }
+    if (!own) dispatch_async(dispatch_get_main_queue(), ^{ [toolbars() addLaterItems]; });  // once the window has loaded what was kept
     return own ? toolbars().own : toolbars().view;
 }
 

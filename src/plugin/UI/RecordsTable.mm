@@ -28,6 +28,8 @@
 - (BOOL)gridActive;
 - (void)rowMenuWillOpen:(NSEvent *)event;
 - (void)rowMenuDidClose;
+- (BOOL)letsGoOf:(NSEvent *)event;
+- (void)letGoOf:(NSEvent *)event;
 @end
 
 #pragma mark - The grid table
@@ -61,6 +63,19 @@
     if (a == @selector(copy:) || a == @selector(paste:) || a == @selector(delete:)) return self.owner.gridActive;
     if ([NSTableView instancesRespondToSelector:@selector(validateUserInterfaceItem:)]) return [super validateUserInterfaceItem:item];
     return [self respondsToSelector:a];
+}
+// A plain click on the one row chosen lets it go (letsGoOf:); super tracks the press, a drag or the release, before it returns.
+- (void)mouseDown:(NSEvent *)event {
+    const BOOL letsGo = [self.owner letsGoOf:event];
+    [super mouseDown:event];
+    if (letsGo) [self.owner letGoOf:event];
+}
+// So a single click comes here, not to the cell's text, which would take it to edit: a double-click, Return or typing edits a cell.
+- (BOOL)validateProposedFirstResponder:(NSResponder *)responder forEvent:(NSEvent *)event {
+    if (self.owner.clickLetsGo && event.type == NSEventTypeLeftMouseDown && event.clickCount == 1 &&
+        [responder isKindOfClass:NSTextField.class])
+        return NO;
+    return [super validateProposedFirstResponder:responder forEvent:event];
 }
 // The rows' menu opens over a click: what it acts on is what was clicked (AppKit, willOpenMenu:withEvent:, "update any visual state
 // in response — such as making a selection").
@@ -403,6 +418,20 @@ static bool containsNoCase(const std::string &hay, const std::string &upperNeedl
     if (_severity.size() < _rows.size()) _severity.resize(_rows.size(), -1);
     _severity[(size_t)row] = severity;
     [self setCell:_rows[(size_t)row].empty() ? std::string() : _rows[(size_t)row][0] row:row column:0];
+}
+
+// Whether `event`, a press, is a plain single click on the only row chosen, no cell being edited: its release lets the row go.
+- (BOOL)letsGoOf:(NSEvent *)event {
+    const NSEventModifierFlags held = NSEventModifierFlagCommand | NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption;
+    if (!_clickLetsGo || event.clickCount != 1 || (event.modifierFlags & held) || [self editedCell]) return NO;
+    const NSInteger row = [_table rowAtPoint:[_table convertPoint:event.locationInWindow fromView:nil]];
+    return row >= 0 && _table.numberOfSelectedRows == 1 && [_table isRowSelected:row];
+}
+
+// After the press: unless a drag from it chose other rows.
+- (void)letGoOf:(NSEvent *)event {
+    const NSInteger row = [_table rowAtPoint:[_table convertPoint:event.locationInWindow fromView:nil]];
+    if (row >= 0 && _table.numberOfSelectedRows == 1 && [_table isRowSelected:row]) [_table deselectAll:nil];
 }
 
 - (void)selectRow:(NSInteger)row {

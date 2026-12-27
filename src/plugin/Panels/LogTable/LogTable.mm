@@ -302,6 +302,7 @@ void open() {
         w.table.onEditCell = ^NSInteger(NSInteger row, size_t column, NSString *text) { return tableEdit(row, column, text); };
         // A spreadsheet: keyboard editing, copy and paste, fill down, rows and columns.
         w.table.spreadsheet = YES;
+        w.table.clickLetsGo = YES;  // a second click on the chosen QSO: none chosen
         w.table.onCopy = ^{ tableCopy(); };
         w.table.onPaste = ^(NSString *text) { tablePaste(text); };
         w.table.onFillDown = ^{ tableFillDown(tableChosen()); };

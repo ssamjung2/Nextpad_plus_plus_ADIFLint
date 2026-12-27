@@ -504,6 +504,8 @@ void placing();
 /// The Logbook's toolbar: its labelled items, the Log pop-up (the open logs, Recent Logs, a local logbook opened read-only), Log
 /// Tools naming the rows chosen, Import and Export; the table's own window's toolbar.
 void logbook();
+/// Presses as a mouse makes them: Offline and Night and the panel buttons in every view, a QSO chosen and let go in the Logbook.
+void clicks();
 }  // namespace windowviews
 
 #pragma mark - PanelHosts

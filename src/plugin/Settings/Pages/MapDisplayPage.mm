@@ -174,7 +174,7 @@ void resetMapToolbar() {
             while (t.items.count) [t removeItemAtIndex:(NSInteger)t.items.count - 1];
             for (NSToolbarItemIdentifier i in defaults) [t insertItemWithItemIdentifier:i atIndex:(NSInteger)t.items.count];
         }
-        t.displayMode = NSToolbarDisplayModeIconOnly;
+        t.displayMode = NSToolbarDisplayModeIconAndLabel;
         t.visible = YES;
     }
     if (!live) [NSUserDefaults.standardUserDefaults removeObjectForKey:[@"NSToolbar Configuration " stringByAppendingString:ident]];

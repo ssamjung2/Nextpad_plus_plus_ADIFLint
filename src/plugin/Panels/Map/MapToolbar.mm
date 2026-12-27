@@ -241,7 +241,7 @@ using namespace map;
     t.allowsUserCustomization = YES;
     t.autosavesConfiguration = kept;
     if (@available(macOS 15.0, *)) t.allowsDisplayModeCustomization = NO;
-    t.displayMode = NSToolbarDisplayModeIconOnly;
+    t.displayMode = NSToolbarDisplayModeIconAndLabel;  // named, as in every view (the owner's choice, 2026-12-27)
     return t;
 }
 
@@ -871,6 +871,7 @@ void placeToolbar() {
         NSRect was = own.frame;
         own.toolbarStyle = NSWindowToolbarStyleUnified;
         own.toolbar = toolbar.own;
+        toolbar.own.displayMode = NSToolbarDisplayModeIconAndLabel;  // over an arrangement kept from when it had symbols only
         addLaterItems(toolbar.own);  // into an arrangement kept from before them, once
         [own setFrame:was display:NO];
         toolbar.changed = ^{  // arranged, or put back by Reset to Defaults, while the Map is in a frame: the row follows

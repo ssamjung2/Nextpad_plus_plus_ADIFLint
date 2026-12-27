@@ -168,6 +168,9 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Fixed
 
+- **The toolbars are alike in every view.** Offline and Night are in the Logbook's toolbar too, and every view's toolbar names its items under their symbols.
+- **A panel's button adds the panel to the view.** In the Operating and Activation views a panel the layout has no place for opened as a window of its own; it now gets a frame. A click whose pointer moves a little is still a click: a drag begins once the pointer leaves the button.
+- **Clicking the chosen QSO in the Log Table again chooses none.** A click no longer starts editing a cell: double-click it, press Return, or type.
 - **A QSO on HF after one by satellite isn't logged as a satellite QSO.** When the QSO panel doesn't show the satellite's fields, PROP_MODE, SAT_NAME and SAT_MODE were copied unseen from the last record; now only for a QSO on that record's band. A spot used after a satellite QSO clears them too.
 - **A spot means what it means for your whole log.** With the Map's filters keeping part of the log (40m alone, a year), a
   spot of an entity you worked outside them showed as a new DXCC entity; what a spot brings (a new entity, band or mode, a

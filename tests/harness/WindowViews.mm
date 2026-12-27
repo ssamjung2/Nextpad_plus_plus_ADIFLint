@@ -12,6 +12,7 @@
 #import "Harness.h"
 #import "Parts.h"
 #include "adif_db.h"
+#import <objc/runtime.h>
 
 // The map's Show the Whole World (MapView.h), called through the runtime.
 @protocol MapShowsWorld
@@ -1049,7 +1050,7 @@ void views() {
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.enrich "
-               "log.toolbar.send log.toolbar.tools log.toolbar.panels | status bar | none | 2"},
+               "log.toolbar.send log.toolbar.tools log.toolbar.switches log.toolbar.panels | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
                       "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
                       "status bar | menu | 3"},
@@ -1564,7 +1565,7 @@ void placing() {
     choose(kActivation);
     CHECK(dimmed, "Place ▸ in the World Map view: one dimmed line (%ld)", (long)place.numberOfItems);
 
-    // A press on QSO Details' button: given back as a click (its frame closes), a drag of 10 points the panel's (no click).
+    // A press on QSO Details' button: given back as a click (its frame closes), carried off the button the panel's drag (no click).
     NSToolbarItemGroup *group = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
     NSMutableArray *segs = [NSMutableArray array];
     collect(window().contentView.superview, NSSegmentedControl.class, segs);
@@ -1587,7 +1588,7 @@ void placing() {
     spy.real = buttons;
     [window() setValue:spy forKey:@"panelButtons"];
     // The release given back for the button's own tracking: first in the queue, or taken by the button (its frame closed). The
-    // harness's window is not key, so the button doesn't track a press made here: a real click is tried by hand.
+    // harness's window is not key, so the button doesn't track a press made here: clicks() makes the window say it is.
     const bool shownBefore = frameOf(@"qsodetails") != nil;
     [NSApp postEvent:mouse(NSEventTypeLeftMouseUp, where) atStart:NO];
     [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
@@ -1596,7 +1597,7 @@ void placing() {
     pump(0.2);
     const bool clicked = shownBefore && !spy.dragged && (back.type == NSEventTypeLeftMouseUp || !frameOf(@"qsodetails"));
     const bool shownNow = frameOf(@"qsodetails") != nil;
-    [NSApp postEvent:mouse(NSEventTypeLeftMouseDragged, NSMakePoint(where.x + 10, where.y - 3)) atStart:NO];
+    [NSApp postEvent:mouse(NSEventTypeLeftMouseDragged, NSMakePoint(where.x, where.y - 60)) atStart:NO];
     [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
     pump(0.2);
     const std::string dragged = str(spy.dragged);
@@ -1607,6 +1608,193 @@ void placing() {
           str(found).c_str(), clicked, dragged.c_str(), noClick);
 
     choose(layoutCommand(@"reset"));
+    [window() performClose:nil];
+    pump(0.3);
+}
+
+#pragma mark - Real clicks
+
+// A press at `at` (in the window), `moved` along before its release, through NSApp's queue and the window's sendEvent: as a mouse makes
+// them; `clicks` 2, the second of a double-click. The window's class says it is key meanwhile: the harness is never the active
+// application, and a control of a window that isn't key doesn't track a press.
+static void realClick(NSPoint at, CGFloat moved = 0, NSInteger clicks = 1) {
+    if (NSEqualPoints(at, NSZeroPoint)) return;  // nothing found to click; at the window's corner AppKit would resize it, without end
+    Class cls = window().class;
+    Method method = class_getInstanceMethod(cls, @selector(isKeyWindow));
+    IMP was = method_getImplementation(method);
+    class_replaceMethod(cls, @selector(isKeyWindow), imp_implementationWithBlock(^BOOL(id) { return YES; }), method_getTypeEncoding(method));
+    auto event = [&](NSEventType type, CGFloat along) {
+        return [NSEvent mouseEventWithType:type location:NSMakePoint(at.x + along, at.y) modifierFlags:0
+                                 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:window().windowNumber context:nil
+                               eventNumber:0 clickCount:clicks pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+    };
+    NSEvent *drag = moved != 0 ? event(NSEventTypeLeftMouseDragged, moved) : nil, *up = event(NSEventTypeLeftMouseUp, moved);
+    NSTimer *release = [NSTimer timerWithTimeInterval:0.05 repeats:NO block:^(NSTimer *) {
+        if (drag) [NSApp postEvent:drag atStart:NO];
+        [NSApp postEvent:up atStart:NO];
+    }];
+    [NSRunLoop.currentRunLoop addTimer:release forMode:NSRunLoopCommonModes];
+    [NSRunLoop.currentRunLoop addTimer:release forMode:NSEventTrackingRunLoopMode];
+    [NSApp postEvent:event(NSEventTypeLeftMouseDown, 0) atStart:YES];  // by the queue: AppKit asks for NSApp's currentEvent
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.35];
+    while (NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES]) {
+        [NSApp sendEvent:e];
+        [NSApp updateWindows];
+    }
+    class_replaceMethod(cls, @selector(isKeyWindow), was, method_getTypeEncoding(method));
+}
+
+// The middle of a toolbar group's button `at`, in the window, as VoiceOver has its segment.
+static NSPoint middleOf(NSToolbarItemGroup *group, NSInteger at) {
+    NSMutableArray *segs = [NSMutableArray array];
+    collect(window().contentView.superview, NSSegmentedControl.class, segs);
+    for (NSSegmentedControl *s in segs) {
+        NSArray *kids = s.cell.accessibilityChildren;
+        if ([s isDescendantOf:window().contentView] || kids.count != group.subitems.count || at >= (NSInteger)kids.count) continue;
+        if (![[kids[(NSUInteger)at] accessibilityLabel] isEqual:group.subitems[(NSUInteger)at].label]) continue;
+        const NSRect r = [window() convertRectFromScreen:[kids[(NSUInteger)at] accessibilityFrame]];
+        return NSMakePoint(NSMidX(r), NSMidY(r));
+    }
+    return NSZeroPoint;
+}
+
+// The window's toolbar pictured (snapshot leaves the title bar out), with ADIFLINT_SNAPSHOT_DIR.
+static void pictureToolbar(const std::string &name) {
+    const char *dir = getenv("ADIFLINT_SNAPSHOT_DIR");
+    NSView *all = window().contentView.superview;
+    if (!dir || !all) return;
+    const NSRect top = NSMakeRect(0, all.flipped ? 0 : NSHeight(all.bounds) - 90, NSWidth(all.bounds), 90);
+    NSBitmapImageRep *rep = [all bitmapImageRepForCachingDisplayInRect:top];
+    [all cacheDisplayInRect:top toBitmapImageRep:rep];
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[NSString stringWithFormat:@"%s/%s.png", dir, name.c_str()]
+                                                                           atomically:YES];
+}
+
+// The panels in windows of their own.
+static std::string ownWindows() {
+    std::string out;
+    for (NSString *title in @[ @"Log Table", @"Spots", @"QSO Details", @"“Elmer” Operating Aids", @"Clocks", @"QSO" ])
+        for (NSWindow *w in NSApp.windows)
+            if (w.visible && w != window() && [w.title isEqualToString:title]) out += " " + str(title);
+    return out;
+}
+
+void clicks() {
+    LogOpen open;
+    if (!window().visible) run("Start Logging");
+    pump(0.5);
+    choose(layoutCommand(@"reset"));
+
+    // Every view: Offline and Night in its toolbar, one switch in all; each toolbar's items named under their symbols.
+    std::string missing, unnamed;
+    for (int v : {kMap, kConsole, kLog, kActivation}) {
+        choose(v);
+        pump(0.4);
+        NSString *prefix = v == kMap ? @"map." : v == kConsole ? @"console.toolbar." : v == kLog ? @"log.toolbar." : @"activation.toolbar.";
+        for (NSString *name in @[ @"offline", @"night" ])
+            if (!toolbarItem(window(), [prefix stringByAppendingString:name])) missing += " " + str([prefix stringByAppendingString:name]);
+        if (window().toolbar.displayMode != NSToolbarDisplayModeIconAndLabel) unnamed += " " + std::to_string(v);
+        pictureToolbar("clicks-view-" + std::to_string(v));
+    }
+    CHECK(missing.empty() && unnamed.empty(), "Offline and Night in every view's toolbar (missing:%s), each toolbar's names shown (not in:%s)",
+          missing.c_str(), unnamed.c_str());
+
+    // The Logbook's Offline, clicked: on in the Operating view's too; clicked off there, off in the Logbook's.
+    choose(kLog);
+    NSToolbarItemGroup *switches = (NSToolbarItemGroup *)toolbarItem(window(), @"log.toolbar.switches");
+    const std::string offlineWas = iniValue("offline");
+    realClick(middleOf(switches, 0));
+    const bool on = iniValue("offline") == "1" && [switches isSelectedAtIndex:0];
+    choose(kConsole);
+    pump(0.3);
+    NSToolbarItemGroup *operating = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.switches");
+    const bool there = [operating isSelectedAtIndex:0];
+    realClick(middleOf(operating, 0));
+    const bool off = iniValue("offline") != "1" && ![operating isSelectedAtIndex:0] && ![switches isSelectedAtIndex:0];
+    CHECK(on && there && off, "Offline clicked in the Logbook (on: %d), lit in Operating (%d), clicked off there (off in both: %d); it was \"%s\"",
+          on, there, off, offlineWas.c_str());
+
+    // Each panel's button in the Operating and Activation views: a click puts the panel in or out of the view's frames, never in a
+    // window of its own, though the layout has no place for it; another click undoes it. Then the same with the pointer moved 6 points
+    // within the button while held.
+    for (int v : {kConsole, kActivation}) {
+        choose(v);
+        pump(0.4);
+        NSToolbarItemGroup *group = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
+        std::string wrong;
+        for (NSInteger i = 0; i < (NSInteger)group.subitems.count; ++i) {
+            NSString *panel = [group.subitems[(NSUInteger)i].itemIdentifier substringFromIndex:@"console.toolbar.".length];
+            const bool was = frameOf(panel) != nil;
+            for (CGFloat moved : {0.0, 6.0}) {
+                realClick(middleOf(group, i), moved);
+                const bool turned = (frameOf(panel) != nil) != was && [group isSelectedAtIndex:i] != was && ownWindows().empty();
+                if (getenv("ADIFLINT_SNAPSHOT_DIR") && moved == 0) snapshot(window(), ("clicks-" + std::to_string(v) + "-" + str(panel)).c_str());
+                const std::string then = panels() + ownWindows();
+                realClick(middleOf(group, i), moved);
+                const bool back = (frameOf(panel) != nil) == was && [group isSelectedAtIndex:i] == was;
+                if (!turned || !back) wrong += " " + str(panel) + (moved != 0 ? " (moved)" : "") + ": " + then + " then " + panels() + ";";
+            }
+        }
+        CHECK(group && wrong.empty(), "view %d's panel buttons, clicked: each panel in or out of its frames, and back (not:%s)", v, wrong.c_str());
+    }
+    // Every panel at once, from Map Focus: all in frames.
+    choose(kConsole);
+    choose(layoutCommand(@"reset"));
+    pump(0.3);
+    NSToolbarItemGroup *group = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.panels");
+    for (NSInteger i = 0; i < (NSInteger)group.subitems.count; ++i)
+        if (![group isSelectedAtIndex:i]) realClick(middleOf(group, i));
+    if (getenv("ADIFLINT_SNAPSHOT_DIR")) snapshot(window(), "clicks-all");
+    CHECK(frames().count == group.subitems.count + 1 && ownWindows().empty(), "every panel's button clicked on: the Map and %ld panels in frames (%s;%s)",
+          (long)group.subitems.count, panels().c_str(), ownWindows().c_str());
+    choose(layoutCommand(@"reset"));
+    pump(0.3);
+
+    // The Logbook's panel buttons, clicked.
+    choose(kLog);
+    pump(0.3);
+    NSToolbarItemGroup *logPanels = (NSToolbarItemGroup *)toolbarItem(window(), @"log.toolbar.panels");
+    std::string wrong;
+    for (NSInteger i = 0; i < (NSInteger)logPanels.subitems.count; ++i) {
+        const bool was = [logPanels isSelectedAtIndex:i];
+        NSString *section = [@"table.panel." stringByAppendingString:[logPanels.subitems[(NSUInteger)i].itemIdentifier substringFromIndex:12]];
+        realClick(middleOf(logPanels, i));
+        NSView *v = viewWithIdentifier(window().contentView, section);
+        const bool turned = [logPanels isSelectedAtIndex:i] != was && v && v.isHiddenOrHasHiddenAncestor == was;
+        realClick(middleOf(logPanels, i));
+        if (!turned || [logPanels isSelectedAtIndex:i] != was) wrong += " " + str(section);
+    }
+    CHECK(logPanels && wrong.empty(), "the Logbook's panel buttons, clicked: each panel shown or hidden, and back (not:%s)", wrong.c_str());
+
+    // A QSO clicked is chosen; clicked again, in a cell that is edited too, none is; a double-click edits its cell.
+    NSTableView *t = findTable(frameOf(@"logtable"));
+    NSInteger callColumn = -1;
+    for (NSInteger c = 0; c < t.numberOfColumns; ++c)
+        if ([t.tableColumns[(NSUInteger)c].title isEqualToString:@"CALL"]) callColumn = c;
+    [t deselectAll:nil];
+    const NSRect cellRect = callColumn >= 0 && t.numberOfRows ? [t frameOfCellAtColumn:callColumn row:0] : NSZeroRect;
+    const NSPoint cell = [t convertPoint:NSMakePoint(NSMidX(cellRect), NSMidY(cellRect)) toView:nil];
+    auto editing = [&] { return [window().firstResponder isKindOfClass:NSTextView.class] && [(NSView *)window().firstResponder isDescendantOf:t]; };
+    realClick(cell);
+    const NSInteger first = t.numberOfSelectedRows;
+    pump(0.7);  // past a double-click's interval
+    realClick(cell);
+    pump(0.7);
+    const NSInteger second = t.numberOfSelectedRows;
+    const bool edited = editing();
+    realClick(cell);
+    const NSInteger third = t.numberOfSelectedRows;
+    pump(0.7);
+    realClick(cell);
+    realClick(cell, 0, 2);
+    const bool doubled = editing() && t.numberOfSelectedRows == 1;
+    [window() makeFirstResponder:t];
+    [t deselectAll:nil];
+    CHECK(first == 1 && second == 0 && !edited && third == 1 && doubled,
+          "a QSO clicked in the Logbook: chosen (%ld), clicked again let go (%ld) and not edited (%d), again chosen (%ld); double-clicked, "
+          "its cell edited (%d)", (long)first, (long)second, edited, (long)third, doubled);
+
+    choose(kConsole);
     [window() performClose:nil];
     pump(0.3);
 }
@@ -1645,7 +1833,7 @@ void logbook() {
         if (item.label.length && ![item.itemIdentifier isEqualToString:@"views.switcher"])
             labels += (labels.empty() ? "" : ", ") + str(item.label);
     CHECK([t.identifier isEqualToString:@"log.view.toolbar"] && t.displayMode == NSToolbarDisplayModeIconAndLabel &&
-              t.allowsUserCustomization && labels == "Log, Import, Export, Enrich, Send, Log Tools, Panels",
+              t.allowsUserCustomization && labels == "Log, Import, Export, Enrich, Send, Log Tools, Panels" && toolbarItem(window(), @"log.toolbar.switches"),
           "the Logbook's toolbar (%s): Icon and Text (%ld), customisable (%d): %s", str(t.identifier).c_str(), (long)t.displayMode,
           t.allowsUserCustomization, labels.c_str());
 

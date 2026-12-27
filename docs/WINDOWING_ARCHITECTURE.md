@@ -280,6 +280,10 @@ Every control is bound to it, not to the panels:
 - **Map toolbar** (K2, 2026-12-10, `Panels/Map/MapToolbar.mm`): its panel buttons went to the console's toolbar
   (D7); More's Panels submenu (`panels::menu`) calls `toggle(id)` and is titled Show or Hide from the controller
   as it opens.
+- **The same in every view** (owner 2026-12-27): each view's toolbar shows its items' names under their symbols, and has Offline and
+  Night (`Windowing/OfflineNight`; the World Map's are the Map's own buttons), put once into a Logbook arrangement kept from before
+  (`tableToolbarAdded`). A panel's button gives a panel the view has no place for a frame there (`console::add`), not a window of its
+  own; a press is a drag only once the pointer has left the button.
 - **The view switcher** (2026-12-20, `Windowing/ViewSwitcher`): first in each view's toolbar, an item of its own in each, every
   one following `ADIFViewChangedNotification`. The same four are commands, first in the plugin's menu (Views;
   `ADIFLint.mm`), which the console ticks and gives ⌘1 to ⌘4 only while its window is in front (`setViewItems`): Nextpad++ has

@@ -97,6 +97,8 @@ struct ADIFRecordsColumn {
 /// and Shift-Tab move along the row while editing, Return moves down, Esc cancels; Copy, Paste, Delete (clear), Command-Delete
 /// (delete rows) and Command-D (fill down) go to the blocks below.
 @property(nonatomic) BOOL spreadsheet;
+/// A plain click on the only row chosen lets it go (none chosen); NO as made.
+@property(nonatomic) BOOL clickLetsGo;
 /// Copy (Command-C, or the Edit menu's) in spreadsheet mode.
 @property(nonatomic, copy) void (^onCopy)(void);
 /// Paste in spreadsheet mode, with the clipboard's text.
