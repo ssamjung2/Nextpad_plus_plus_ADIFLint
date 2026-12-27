@@ -1604,7 +1604,17 @@ void changes() {
     Posts posts;
     FuncItem *offItem = byName["Offline Mode"], *nightItem = byName["Night Mode"];
     auto ticked = [&](FuncItem *f) { return H.checks[(uintptr_t)f->_cmdID] == 1; };
-    // Offline Mode from the menu: one post, the menu ticked, Settings' switch on; again from the switch, with its own value: none.
+    // Offline Mode from the menu: one post, the menu ticked, Settings' switch on; again from the switch, with its own value: none. The
+    // Map in Log History for it: On the Air, Offline Mode takes the Map there too, and the settings that keeps are posts of their own.
+    NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
+    const NSInteger wfWas = wf.selectedSegment;
+    auto toWorkflow = [&](NSInteger w) {
+        if (!wf || wf.selectedSegment == w) return;
+        wf.selectedSegment = w;
+        [wf sendAction:wf.action to:wf.target];
+        pump(0.3);
+    };
+    toWorkflow(0);
     posts.start();
     runItem("Offline Mode");
     NSSwitch *offSwitch = (NSSwitch *)viewWithIdentifier(setW.contentView, @"settings.offline.switch");
@@ -1617,6 +1627,8 @@ void changes() {
     bool offBack = posts.once("offline") && !ticked(offItem) && offSwitch.state == NSControlStateValueOff;
     CHECK(offOnce && offSame && offBack, "a setting changed: Offline Mode from the menu posts ADIFSettingChanged once, naming offline; the menu's "
           "tick and Settings' switch follow (%d); the switch sent as it is posts nothing (%d); and back (%d)", offOnce, offSame, offBack);
+    posts.stop();
+    toWorkflow(wfWas);
     // Night Mode from the menu: one post, once every window is tinted; General's switch and the menu's tick follow.
     posts.start();
     runItem("Night Mode");

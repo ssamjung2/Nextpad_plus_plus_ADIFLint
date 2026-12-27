@@ -1406,10 +1406,19 @@ void spotsAgain() {
         allSpots();
     }
 
-    // Offline: the feeds stop and say why.
+    // Offline: the Map goes to Log History (bv-20). On the Air chosen again meanwhile stays, its feeds stopped and saying why.
     setBox(mapBox(@"show", @"spots"), false);
     feedsClockAt(110);
     run("Offline Mode");
+    {
+        NSSegmentedControl *wf = (NSSegmentedControl *)mapControl(@"map.workflow");
+        const long taken = (long)wf.selectedSegment;
+        wf.selectedSegment = 1;
+        [wf sendAction:wf.action to:wf.target];
+        pump(0.3);
+        CHECK(taken == 0 && wf.selectedSegment == 1 && iniValue("mapWorkflow") == "1",
+              "offline: the Map goes to Log History (%ld), and On the Air can be chosen again (%ld)", taken, (long)wf.selectedSegment);
+    }
     setBox(mapBox(@"show", @"spots"), true);
     [(NSButton *)viewWithIdentifier(mapw.contentView, @"map.spots.open") performClick:nil];
     pump(0.2);
