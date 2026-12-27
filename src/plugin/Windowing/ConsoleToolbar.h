@@ -19,10 +19,12 @@ namespace adif::layout {
 enum class View;
 }
 
-/// The panels' buttons under a press in the window (ADIFConsoleWindow's sendEvent:): whose they are, their menu, and their drag.
+/// The panels' buttons under a press in the window (ADIFConsoleWindow's sendEvent:): whose they are, their click, their menu, and their drag.
 @protocol ADIFPanelButtons
 /// The panel whose button `event` (a press in the window) is on, and the control it is in; nil for none.
 - (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control;
+/// A panel button clicked: its panel shown or hidden in the view (panels::toggleInView), and every button lit as its panel is.
+- (void)press:(NSString *)panel;
 /// A panel button's right-click: Show or Hide, and Place ▸ (console::placeMenu).
 - (NSMenu *)menuForPanel:(NSString *)panel;
 /// A panel button dragged from `control`, `event` the drag that began it: the panel carried to a frame (ADIFPanelPasteboardType).

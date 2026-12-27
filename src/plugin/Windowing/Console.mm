@@ -123,31 +123,30 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
     if (self.keyEquivalent && self.keyEquivalent(event)) return YES;
     return [super performKeyEquivalent:event];
 }
-// A press on a panel button of the toolbar: a click as the button's own (the press and its release given back to it), however the
-// pointer moved within the button; carried off the button, the panel's drag (ConsoleToolbar.mm's dragPanel:, dropped on a frame). Its
+// A press on a panel button of the toolbar: let go on the button, however the pointer moved within it, its click, done here (press:)
+// and not given back to AppKit to track after the fact; carried off the button, the panel's drag (ConsoleToolbar.mm's dragPanel:, dropped on a frame). Its
 // own tracking until then, as AppKit's controls track a press: the events taken from the queue while the button is held.
-- (BOOL)dragged:(NSString *)panel from:(NSView *)control after:(NSEvent *)down {
+- (void)track:(NSString *)panel from:(NSView *)control after:(NSEvent *)down {
     const NSPoint start = down.locationInWindow;
     while (NSEvent *next = [self nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
                                              untilDate:NSDate.distantFuture
                                                 inMode:NSEventTrackingRunLoopMode
                                                dequeue:YES]) {
         if (next.type == NSEventTypeLeftMouseUp) {
-            [NSApp postEvent:next atStart:YES];  // the button tracks the press and finds its release: a click
-            return NO;
+            const bool near = std::hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) < 4;
+            if (near || [[self.panelButtons panelAt:next control:nil] isEqual:panel]) [self.panelButtons press:panel];
+            return;
         }
         if (std::hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y) >= 4 &&
             ![[self.panelButtons panelAt:next control:nil] isEqual:panel]) {
-            [self.panelButtons dragPanel:panel from:control event:next];
-            return YES;
+            return [self.panelButtons dragPanel:panel from:control event:next];
         }
     }
-    return NO;
 }
 
 // A right-click or Control-click anywhere on a frame's header shows the header's menu (its menuForEvent:), over its controls too:
 // left to them, a pop-up opens its own menu on a Control-click and a label or the tabs keep a right-click from the header. On a panel
-// button of the toolbar, that button's menu (Show or Hide, Place ▸); a press there may be a drag (dragged:from:after:).
+// button of the toolbar, that button's menu (Show or Hide, Place ▸); a press there is its click or its drag (track:from:after:).
 - (void)sendEvent:(NSEvent *)event {
     BOOL menuClick = event.type == NSEventTypeRightMouseDown ||
                      (event.type == NSEventTypeLeftMouseDown && (event.modifierFlags & NSEventModifierFlagControl));
@@ -157,7 +156,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
             if (menuClick) return (void)[NSMenu popUpContextMenu:[self.panelButtons menuForPanel:panel] withEvent:event forView:control];
             const NSEventModifierFlags held = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption |
                                                                      NSEventModifierFlagShift);
-            if (!held && [self dragged:panel from:control after:event]) return;
+            if (!held) return [self track:panel from:control after:event];
         }
     }
     NSView *content = self.contentView;

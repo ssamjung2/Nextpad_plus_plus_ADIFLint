@@ -25,6 +25,8 @@
 #include "adif_hunt.h"
 #include "adif_layout.h"
 
+#include <os/log.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -66,6 +68,13 @@ std::vector<const panels::Spec *> buttoned(NSToolbarIdentifier toolbar) {
     for (const panels::Spec &s : panels::all())
         if (s.toolbar && !(operating && !std::strcmp(s.id, adif::layout::kStaticMap))) out.push_back(&s);
     return out;
+}
+
+// The panel buttons' log (subsystem org.nextpad.adiflint, category toolbar): what was pressed and what it did, for a click that seems
+// to do nothing. Panels' ids only.
+os_log_t pressLog() {
+    static os_log_t log = os_log_create("org.nextpad.adiflint", "toolbar");
+    return log;
 }
 
 NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbolName:s->symbol accessibilityDescription:T(s->title)]; }
@@ -257,6 +266,15 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     if (at < 0 || at >= (NSInteger)list.size()) return nil;
     if (control) *control = seg;
     return @(list[(size_t)at]->id);
+}
+
+- (void)press:(NSString *)panel {
+    ADIF_ASSERT_MAIN("a console panel button pressed");
+    const std::string id = panel.UTF8String ?: "";
+    const bool was = panels::shown(id);
+    panels::toggleInView(id);
+    [self followPanels];
+    os_log(pressLog(), "pressed %{public}s: shown %d, now %d", id.c_str(), was, panels::shown(id));
 }
 
 - (NSMenu *)menuForPanel:(NSString *)panel {
@@ -525,9 +543,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 }
 
 // A button clicked: AppKit has turned it on or off and sends the group's action, the group its sender, its selectedIndex the button
-// clicked (on or off; macOS 27.2). The Panels menu's command shows or hides that panel; then every button from the panels again (a
-// panel that didn't open stays off). Were the index to name a button that still says what its panel does, the clicked one is the
-// button that no longer does.
+// clicked (on or off; macOS 27.2). That panel is shown or hidden (press:), and every button lit from the panels again (a panel that
+// didn't open stays off). Were the index to name a button that still says what its panel does, the clicked one is the button that no
+// longer does; were there none (the buttons lit again before the action came), the index's. The pointer's clicks come by press:
+// alone (Console.mm's track:from:after:); this is VoiceOver's, the keyboard's and a full-screen window's toolbar's.
 - (void)panelClicked:(id)sender {
     ADIF_ASSERT_MAIN("a console panel button clicked");
     NSToolbarItemGroup *group = [self groupOf:sender];
@@ -538,8 +557,10 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     NSInteger clicked = sender == group ? group.selectedIndex : -1;
     for (NSInteger i = 0; !turned(clicked) && i < count; ++i)
         if (turned(i)) clicked = i;
-    if (turned(clicked)) panels::toggleInView(list[(size_t)clicked]->id);
-    [self followPanels];
+    if (!turned(clicked) && sender == group) clicked = group.selectedIndex;
+    os_log(pressLog(), "action: button %ld of %ld", (long)clicked, (long)count);
+    if (clicked >= 0 && clicked < count) [self press:@(list[(size_t)clicked]->id)];
+    else [self followPanels];
 }
 
 - (void)retitle {
