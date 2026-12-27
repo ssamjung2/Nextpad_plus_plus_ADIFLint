@@ -1454,6 +1454,7 @@ void chosenQso() {
 // What the toolbar's panel buttons answer the window (ConsoleToolbar.h's ADIFPanelButtons), asked through the runtime.
 @protocol PanelButtonsAsked
 - (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control;
+- (void)press:(NSString *)panel;
 - (NSMenu *)menuForPanel:(NSString *)panel;
 - (void)dragPanel:(NSString *)panel from:(NSView *)control event:(NSEvent *)event;
 @end
@@ -1463,10 +1464,12 @@ void chosenQso() {
 @interface PanelButtonsSpy : NSObject <PanelButtonsAsked>
 @property(strong) id<PanelButtonsAsked> real;
 @property(copy) NSString *dragged;
+@property int presses;
 @end
 
 @implementation PanelButtonsSpy
 - (NSString *)panelAt:(NSEvent *)event control:(NSView *__autoreleasing *)control { return [self.real panelAt:event control:control]; }
+- (void)press:(NSString *)panel { ++self.presses, [self.real press:panel]; }
 - (NSMenu *)menuForPanel:(NSString *)panel { return [self.real menuForPanel:panel]; }
 - (void)dragPanel:(NSString *)panel from:(NSView *)control event:(NSEvent *)event { self.dragged = panel; }
 @end
@@ -1588,15 +1591,15 @@ void placing() {
     PanelButtonsSpy *spy = [[PanelButtonsSpy alloc] init];
     spy.real = buttons;
     [window() setValue:spy forKey:@"panelButtons"];
-    // The release given back for the button's own tracking: first in the queue, or taken by the button (its frame closed). The
-    // harness's window is not key, so the button doesn't track a press made here: clicks() makes the window say it is.
+    // Released on the button: the click done by the window, once, and no release given back to AppKit, which sent no action for a
+    // real press given back to it so (macOS 27.3; no press made here fails so).
     const bool shownBefore = frameOf(@"qsodetails") != nil;
     [NSApp postEvent:mouse(NSEventTypeLeftMouseUp, where) atStart:NO];
     [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
     NSEvent *back = [NSApp nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged untilDate:nil
                                           inMode:NSDefaultRunLoopMode dequeue:YES];
     pump(0.2);
-    const bool clicked = shownBefore && !spy.dragged && (back.type == NSEventTypeLeftMouseUp || !frameOf(@"qsodetails"));
+    const bool clicked = shownBefore && !spy.dragged && !back && spy.presses == 1 && !frameOf(@"qsodetails");
     const bool shownNow = frameOf(@"qsodetails") != nil;
     // Any release of the first press still queued, taken: it would end the second as a click.
     while ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode
@@ -1605,10 +1608,10 @@ void placing() {
     [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
     pump(0.2);
     const std::string dragged = str(spy.dragged);
-    const bool noClick = (frameOf(@"qsodetails") != nil) == shownNow;
+    const bool noClick = spy.presses == 1 && (frameOf(@"qsodetails") != nil) == shownNow;
     [window() setValue:buttons forKey:@"panelButtons"];
     CHECK(seg && [found isEqualToString:@"qsodetails"] && control == seg && clicked && dragged == "qsodetails" && noClick,
-          "a press on QSO Details' button: found (%s), a click given back to it (%d), a drag is the panel's (%s) and no click (%d)",
+          "a press on QSO Details' button: found (%s), its click done once and not given back to AppKit (%d), a drag is the panel's (%s) and no click (%d)",
           str(found).c_str(), clicked, dragged.c_str(), noClick);
 
     choose(layoutCommand(@"reset"));
