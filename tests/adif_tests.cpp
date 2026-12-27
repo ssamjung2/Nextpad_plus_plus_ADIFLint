@@ -4790,6 +4790,13 @@ static void testSatellites() {
               tx[0].downlinkLow == 436795000 && tx[0].uplinkMode == "FM" && tx[0].type == "Transceiver" && !tx[1].alive &&
               tx[1].baud == 44000 && tx[1].uplinkMode.empty() && sat::parseSatnogsTransmitters("{}").empty(),
           "satellites: SatNOGS's transmitters read (%zu, %zu problems)", tx.size(), problems.size());
+
+    using sat::Source;
+    CHECK(sat::askAgainAt(Source::Elements, 200, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 200, 1000) == 1000 + 86400 &&
+              sat::askAgainAt(Source::Elements, 403, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 429, 1000) == 1000 + 7200 &&
+              sat::askAgainAt(Source::Elements, 503, 1000) == 1000 + 900 && sat::askAgainAt(Source::Elements, 0, 1000) == 1000 + 600,
+          "satellites: CelesTrak asked every 2 hours at most, SatNOGS once a day; 2 hours after a refusal, 15 minutes after a server's "
+          "error, 10 with no answer");
 }
 
 static void testWorld() {
@@ -8446,6 +8453,8 @@ static void testSettingsPinned() {
         {"adifCheckWeekly", "", "on unless 0", ""},
         {"adifCheckedAt", "", "0", ""},
         {"adifUpdateNote", "", "", ""},
+        {"satelliteElementsNextAt", "", "0", ""},
+        {"satelliteTransmittersNextAt", "", "0", ""},
         {"panelSort", "", "", ""},
         {"qsoLookup", "", "", "off|country|qrz|hamqth"},
         {"qsoProfile", "", "", ""},

@@ -145,14 +145,18 @@ NSURLSessionTask *ADIFOutlineRequest(NSURL *url, NSString *form, void (^done)(NS
 NSURLSessionTask *ADIFFetchFile(NSURL *url, void (^done)(NSData *body, NSString *error)) { return ADIFFetchData(url, @"mapdetail", done); }
 
 NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSData *body, NSString *error)) {
+    return ADIFFetchDataStatus(url, fixtures, ^(NSData *body, NSInteger, NSString *error) { done(body, error); });
+}
+
+NSURLSessionTask *ADIFFetchDataStatus(NSURL *url, NSString *fixtures, void (^done)(NSData *body, NSInteger status, NSString *error)) {
     if (ADIFOffline() || ADIFSlowNetwork()) {  // Map Detail's files and space weather: not on a slow connection
         NSString *why = ADIFOffline() ? ADIFOfflineReason() : ADIFSlowNetworkReason();
-        later(^{ done(nil, why); });
+        later(^{ done(nil, 0, why); });
         return nil;
     }
     if (NSString *path = fixture(url, fixtures)) {
         NSData *d = [NSData dataWithContentsOfFile:path];
-        later(^{ done(d, d ? nil : @"HTTP 404 (fixture)"); });
+        later(^{ done(d, d ? 200 : 404, d ? nil : @"HTTP 404 (fixture)"); });
         return nil;
     }
     NSURLSessionDataTask *task = [ADIFSession(ADIFSessionDownloads)
@@ -162,7 +166,7 @@ NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSD
               NSString *problem = err ? err.localizedDescription
                                   : status != 200 ? [NSString stringWithFormat:T(@"HTTP %ld from %@"), (long)status, url.host]
                                                   : nil;
-              later(^{ done(problem ? nil : data, problem); });
+              later(^{ done(problem ? nil : data, status, problem); });
           }];
     [task resume];
     return task;

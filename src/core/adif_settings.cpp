@@ -51,6 +51,7 @@ const char *ownerName(Owner o) {
         case Owner::parks: return "POTA parks";
         case Owner::parkOutlines: return "Park outlines";
         case Owner::specUpdate: return "ADIF specification updates";
+        case Owner::satellites: return "Satellites";
         case Owner::preferences: return "Preferences";
         case Owner::shortcuts: return "Keyboard shortcuts";
         case Owner::logTools: return "Log tools";
@@ -445,6 +446,8 @@ const std::vector<const Spec *> &all() {
         &qsoCarryHidden.spec, &qsoFields.spec,
         // The checks and the ADIF specification
         &adifVersion.spec, &adifCheckWeekly.spec, &adifCheckedAt.spec, &adifUpdateNote.spec,
+        // The satellites' data
+        &satelliteElementsNextAt.spec, &satelliteTransmittersNextAt.spec,
         // The Record Panel
         &panelSort.spec,
         // QSO (New QSO)

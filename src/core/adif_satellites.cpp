@@ -384,4 +384,14 @@ std::vector<Transmitter> parseSatnogsTransmitters(std::string_view text, std::ve
     return out;
 }
 
+// MARK: - When to ask
+
+long long askAgainAt(Source source, int httpStatus, long long now) {
+    constexpr long long kMinute = 60, kHour = 3600;
+    if (httpStatus == 0) return now + 10 * kMinute;
+    if (httpStatus >= 500) return now + 15 * kMinute;
+    if (httpStatus == 200 && source == Source::Transmitters) return now + 24 * kHour;
+    return now + 2 * kHour;  // CelesTrak's own interval, and after any refusal (403, 404, 429)
+}
+
 }  // namespace adif::sat

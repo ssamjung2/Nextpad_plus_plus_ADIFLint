@@ -4187,6 +4187,12 @@
   "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "Données : les QSO et spots en FT8, FT4, RTTY et les autres modes numériques",
   "All: every mode (the filter bar's Mode can still choose one)": "Tous : tous les modes (le Mode de la barre de filtres peut encore en choisir un)",
   "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "Mode : dans À l'antenne, celui de la chasse, le même que celui du panneau Spots et des vues Trafic et Activation ; dans Historique du journal, le sien",
-  "Offline: Log History until you're back on line": "Hors ligne : Historique du journal jusqu’à votre retour en ligne"
+  "Offline: Log History until you're back on line": "Hors ligne : Historique du journal jusqu’à votre retour en ligne",
+  "Asking CelesTrak for the satellites…": "Demande des satellites à CelesTrak…",
+  "CelesTrak: {why}": "CelesTrak : {why}",
+  "the answer held no satellites": "la réponse ne contenait aucun satellite",
+  "No satellites yet: their orbits come from CelesTrak.": "Pas encore de satellites : leurs orbites viennent de CelesTrak.",
+  "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "{n} satellites ; orbites de CelesTrak, téléchargées {date} UTC.",
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak est interrogé toutes les 2 heures au plus ; prochaine fois à {time} UTC."
  }
 }

@@ -4043,6 +4043,12 @@
   "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "데이터: FT8, FT4, RTTY 등 데이터 모드의 QSO와 스팟",
   "All: every mode (the filter bar's Mode can still choose one)": "전체: 모든 모드(필터 막대의 모드에서 하나를 고를 수도 있습니다)",
   "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "모드: 온에어에서는 헌트의 모드로, 스팟 패널과 운용·액티베이션 보기의 모드와 같습니다. 로그 기록에서는 자체 모드입니다",
-  "Offline: Log History until you're back on line": "오프라인: 다시 온라인이 될 때까지 로그 기록"
+  "Offline: Log History until you're back on line": "오프라인: 다시 온라인이 될 때까지 로그 기록",
+  "Asking CelesTrak for the satellites…": "CelesTrak에 위성을 요청하는 중…",
+  "CelesTrak: {why}": "CelesTrak: {why}",
+  "the answer held no satellites": "응답에 위성이 없었습니다",
+  "No satellites yet: their orbits come from CelesTrak.": "아직 위성이 없습니다: 궤도는 CelesTrak에서 가져옵니다.",
+  "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "위성 {n}개. 궤도는 CelesTrak, {date} UTC에 다운로드.",
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak에는 최대 2시간마다 요청합니다. 다음은 {time} UTC."
  }
 }

@@ -122,4 +122,11 @@ struct Transmitter {
 /// SatNOGS DB's transmitters answer (a JSON array); a member it can't read is left out, said in `problems`.
 std::vector<Transmitter> parseSatnogsTransmitters(std::string_view json, std::vector<std::string> *problems = nullptr);
 
+/// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters.
+enum class Source { Elements, Transmitters };
+/// When `source` may be asked again (seconds since 1970) after answering `httpStatus` (0: no answer came) at `now`. CelesTrak checks
+/// for new elements every 2 hours and asks clients to stop on errors, waiting 15 minutes after a 500 or 503; SatNOGS's list changes
+/// slowly and is big, so once a day. No answer at all (no network) is tried again in 10 minutes.
+long long askAgainAt(Source source, int httpStatus, long long now);
+
 }  // namespace adif::sat

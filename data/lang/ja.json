@@ -4043,6 +4043,12 @@
   "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "データ: FT8、FT4、RTTY などデータモードの QSO とスポット",
   "All: every mode (the filter bar's Mode can still choose one)": "すべて: すべてのモード (フィルタバーのモードで 1 つを選ぶこともできます)",
   "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "モード: オンエアではハントのモードで、スポットパネルや運用・アクティベーションビューのモードと同じです。ログ履歴では独自のモードです",
-  "Offline: Log History until you're back on line": "オフライン: オンラインに戻るまでログ履歴を表示します"
+  "Offline: Log History until you're back on line": "オフライン: オンラインに戻るまでログ履歴を表示します",
+  "Asking CelesTrak for the satellites…": "CelesTrak に衛星を問い合わせています…",
+  "CelesTrak: {why}": "CelesTrak: {why}",
+  "the answer held no satellites": "応答に衛星が含まれていませんでした",
+  "No satellites yet: their orbits come from CelesTrak.": "衛星はまだありません: 軌道は CelesTrak から取得します。",
+  "{n} satellites; orbits from CelesTrak, downloaded {date} UTC.": "衛星 {n} 個。軌道は CelesTrak、{date} UTC にダウンロード。",
+  "CelesTrak is asked every 2 hours at most; next at {time} UTC.": "CelesTrak への問い合わせは 2 時間に 1 回までです。次は {time} UTC。"
  }
 }

@@ -325,6 +325,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Radio.mm
         src/plugin/Services/RunningContest.mm
         src/plugin/Services/Shortcuts.mm
+        src/plugin/Services/Satellites.mm
         src/plugin/Services/Solar.mm
         src/plugin/Services/SpecUpdate.mm
         src/plugin/Services/Spots.mm

@@ -45,6 +45,8 @@ The columns:
 | `adifCheckWeekly` | setting | flag | on unless 0 |  | ADIF specification updates | linting |  |  |  |  |
 | `adifCheckedAt` | internal | number | 0 |  | ADIF specification updates |  |  |  |  |  |
 | `adifUpdateNote` | internal | text |  |  | ADIF specification updates |  |  |  |  |  |
+| `satelliteElementsNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
+| `satelliteTransmittersNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `panelSort` | view state | text |  |  | Record Panel |  | Record Panel |  |  |  |
 | `qsoLookup` | setting | choice |  | off\|country\|qrz\|hamqth | QSO (New QSO) |  | newqso |  |  |  |
 | `qsoProfile` | setting | text |  |  | Your Station |  | newqso |  |  |  |

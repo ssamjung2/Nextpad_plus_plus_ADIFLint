@@ -83,7 +83,7 @@ const char *resetName(unsigned reset);
 enum class Owner {
     editor, checks, recordPanel, qso, aids, staticMap, logTable, activationsSpots, clocks, console, map, mapDisplay, syncActivity,
     sync, applications, radio, station, profiles, activations, contest, uploads, lookups, accounts, spotSources, postSpots, database,
-    countryData, lotwUsers, parks, parkOutlines, specUpdate, preferences, shortcuts, logTools, checkLog, awards, labels, summary,
+    countryData, lotwUsers, parks, parkOutlines, specUpdate, satellites, preferences, shortcuts, logTools, checkLog, awards, labels, summary,
     enrich, imports, settings,
 };
 /// An owner's name, as the printed registry shows it ("Interactive Map").
@@ -489,6 +489,14 @@ inline constexpr Flag adifCheckWeekly{"adifCheckWeekly", kOnUnless0, kSetting, O
 inline constexpr Number adifCheckedAt{"adifCheckedAt", 0, unbounded, kInternal, Owner::specUpdate, page::none, panel::none};
 /// What it found, as Settings → Linting says it.
 inline constexpr Text adifUpdateNote{"adifUpdateNote", kText, "", "", kInternal, Owner::specUpdate, page::none, panel::none};
+
+// MARK: - The satellites' data
+
+/// When CelesTrak may be asked for the satellites' elements again (seconds since 1970).
+inline constexpr Number satelliteElementsNextAt{"satelliteElementsNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
+/// When SatNOGS DB may be asked for their transmitters again (seconds since 1970).
+inline constexpr Number satelliteTransmittersNextAt{"satelliteTransmittersNextAt", 0, unbounded, kInternal, Owner::satellites, page::none,
+                                                    panel::none};
 
 // MARK: - The Record Panel
 

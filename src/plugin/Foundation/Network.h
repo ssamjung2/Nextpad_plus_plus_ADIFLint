@@ -48,6 +48,9 @@ BOOL ADIFOpenURL(NSString *url, void (^refused)(NSString *why));
 NSURLSessionTask *ADIFFetchFile(NSURL *url, void (^done)(NSData *body, NSString *error));
 /// As ADIFFetchFile, for other data files (space weather), answered in the tests from the fixtures' folder `fixtures`.
 NSURLSessionTask *ADIFFetchData(NSURL *url, NSString *fixtures, void (^done)(NSData *body, NSString *error));
+/// As ADIFFetchData, `done` told the HTTP status too (0 when no answer came), so a server that refuses can be left alone longer than
+/// one that couldn't be reached.
+NSURLSessionTask *ADIFFetchDataStatus(NSURL *url, NSString *fixtures, void (^done)(NSData *body, NSInteger status, NSString *error));
 
 /// A park outlines' request (Overpass and PAD-US: a form POST; pota-map.info: GET when `form` is nil), from its own session, with
 /// the HTTP status whatever it is, so a busy server (429, 502, 503, 504) can be told from a missing file (404). `done` on the main
