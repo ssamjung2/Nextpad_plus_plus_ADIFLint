@@ -205,6 +205,9 @@ void docs() {
         [mapw orderOut:nil];
         openPanel(@"logtable");
         if (NSWindow *ltw = windowTitled(@"Log Table")) {
+            // A row chosen, so the Details panel beside the table shows its fields (the filter bar over it, as it comes).
+            if (NSTableView *lt = findTable(panelView(ltw))) [lt selectRowIndexes:[NSIndexSet indexSetWithIndex:2] byExtendingSelection:NO];
+            pump(0.4);
             [ltw.contentView layoutSubtreeIfNeeded];
             snapshot(ltw, "docs-log-table");
             [ltw orderOut:nil];

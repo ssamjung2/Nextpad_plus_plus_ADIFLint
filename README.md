@@ -83,7 +83,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
 
 | Check Log: every problem with its repair | Log Table: a spreadsheet over the log |
 |---|---|
-| ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable and editable](docs/images/log-table.png) |
+| ![Check Log listing errors, warnings and notes, each with a repair, ticked to repair together](docs/images/check-log.png) | ![Log Table with 257 sample QSOs, sortable, editable and filtered, the chosen QSO in Details](docs/images/log-table.png) |
 | **Spots: the hunt, the needed in green** | **Sync Activity: QSOs from WSJT-X, N1MM and loggers** |
 | ![The Spots panel: the hunt's ticks, the band strip, and each station marked by what it brings the log](docs/images/spots.png) | ![Sync Activity listening on its ports, listing the QSOs that arrived and where each went](docs/images/sync-activity.png) |
 | **QSO: the lookup fills the fields** | **Uploads & Confirmations, and the Activation Tracker** |

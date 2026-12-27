@@ -1580,7 +1580,7 @@ stays the document: every change is written into it as one undo step (Command-Z 
 editor), each field with its length, and an uploaded QSO whose data changes becomes M (see
 [Uploading and confirmations](#uploading-and-confirmations)).
 
-![Log Table: QSOs with readable dates and times, editable cells, and Bulk Edit, Organize Log, Add Row and Export CSV buttons](images/log-table.png)
+![Log Table: the filter bar over QSOs with readable dates and times and editable cells, and the chosen QSO's fields in the Details panel beside them](images/log-table.png)
 
 The filter bar, beside the filter box, narrows the rows further. Each filter keeps the QSOs it names, and they apply
 together, with the filter box too:
