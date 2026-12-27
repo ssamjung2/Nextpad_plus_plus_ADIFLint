@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Operating Aids' logic (Elmer): optional suggestions for the QSO in hand, for what you are doing (the activity: Everyday, Hunting
-// or Activating), from a curated, deterministic library (the traditional exchange in Everyday and Activating, and good practice in
+// Operating Aids' logic (Elmer): optional suggestions for the QSO in hand, for what you are doing (the activity: Everyday, Hunting,
+// Activating or Satellite), from a curated, deterministic library (the traditional exchange in Everyday and Activating, and good practice in
 // every activity, each from a source it names), chosen from what is known locally: the fields filled, the notes of this QSO and of
 // earlier ones with the call, the prompts dismissed and the topics turned off. Nothing is fetched and nothing is learned. A
 // suggestion is never a fact or a requirement: each can be skipped or dismissed, and its Note is only a few words put in NOTES to
@@ -20,16 +20,17 @@
 namespace adif::aids {
 
 /// What you are doing, which Elmer follows: Activating while an activation runs, or a contest; Hunting when the contact in hand comes
-/// from the hunt (a spot used, or a station on the air); Everyday otherwise.
-enum class Activity { Everyday, Hunting, Activating };
+/// from the hunt (a spot used, or a station on the air); Satellite when one is in hand (New QSO's SAT_NAME or PROP_MODE SAT, or chosen
+/// on the Map); Everyday otherwise.
+enum class Activity { Everyday, Hunting, Activating, Satellite };
 /// How many activities there are.
-constexpr int kActivityCount = 3;
-/// An activity's id: "everyday", "hunting", "activating" (in the view's identifiers).
+constexpr int kActivityCount = 4;
+/// An activity's id: "everyday", "hunting", "activating", "satellite" (in the view's identifiers).
 std::string_view activityId(Activity a);
-/// An activity's name in English, for tr(): "Everyday", "Hunting", "Activating".
+/// An activity's name in English, for tr(): "Everyday", "Hunting", "Activating", "Satellite".
 const char *activityTitle(Activity a);
 /// The name an activity's settings carry after their key (aidsLevelSocial...), an earlier name for it: Social for Everyday,
-/// Chasing for Hunting, Portable for Activating (stored keys: never renamed).
+/// Chasing for Hunting, Portable for Activating, Satellite its own (stored keys: never renamed).
 const char *activityKey(Activity a);
 
 /// A suggestion's topic, which can be turned off as a whole.
@@ -62,12 +63,12 @@ Timing parseTiming(std::string_view s);
 /// A timing's id, as parseTiming reads it.
 std::string_view timingId(Timing t);
 
-/// What a prompt or a script is for, as bits (Prompt::activities, scripts::Script::activities): Everyday, an activation, Hunting, and
-/// a contest. An activation's and a contest's are both Activating: the one for the activity that runs.
-constexpr unsigned kEveryday = 1, kActivation = 2, kHunting = 4, kContest = 8;
+/// What a prompt or a script is for, as bits (Prompt::activities, scripts::Script::activities): Everyday, an activation, Hunting,
+/// a contest, and a satellite's pass. An activation's and a contest's are both Activating: the one for the activity that runs.
+constexpr unsigned kEveryday = 1, kActivation = 2, kHunting = 4, kContest = 8, kSatellite = 16;
 /// Activating's bits, as the script editor's tick says it: an activation's and a contest's.
 constexpr unsigned kActivating = kActivation | kContest;
-/// The bit of the prompts and scripts for now: Everyday's, Hunting's, or Activating's, a contest's while one runs (`contest`), else
+/// The bit of the prompts and scripts for now: Everyday's, Hunting's, Satellite's, or Activating's, a contest's while one runs (`contest`), else
 /// an activation's.
 unsigned activityBit(Activity a, bool contest);
 
@@ -75,7 +76,7 @@ unsigned activityBit(Activity a, bool contest);
 struct Prompt {
     const char *id;     ///< stable, for Dismiss (kept in ADIFLint.ini: never renamed)
     Category category;  ///< its topic
-    unsigned activities;  ///< what it is for: kEveryday, kActivation, kHunting, kContest
+    unsigned activities;  ///< what it is for: kEveryday, kActivation, kHunting, kContest, kSatellite
     const char *text;   ///< English, for tr(): a suggestion, never a requirement
     const char *note;   ///< English, for tr(): the words Note puts in NOTES to finish ("Antenna: "); "" none
     bool before = false;     ///< before a contact (no call yet), not during one
@@ -193,12 +194,12 @@ std::vector<Cue> activatingCues(const ActivatingState &s);
 
 // MARK: - The panel's blocks
 
-/// The panel is five blocks in a fixed order: the activity's facts as a verdict or a count; the scripts, as steps; your QSOs with the
-/// call; the suggestions; the band plan and the Q-codes.
-enum class Block { Now, SendNext, Before, YouMight, Reference };
+/// The panel is six blocks in a fixed order: the activity's facts as a verdict or a count; the scripts, as steps (a satellite's: how to
+/// work it); the fields to log (a satellite's); your QSOs with the call; the suggestions; the band plan and the Q-codes.
+enum class Block { Now, SendNext, Log, Before, YouMight, Reference };
 /// The number of blocks.
-constexpr int kBlockCount = 5;
-/// A block's id: "now", "send", "before", "might", "reference" (in the view's identifiers).
+constexpr int kBlockCount = 6;
+/// A block's id: "now", "send", "log", "before", "might", "reference" (in the view's identifiers).
 std::string_view blockId(Block b);
 /// A block's title, in English for tr().
 const char *blockTitle(Block b);
@@ -218,6 +219,7 @@ struct Known {
     size_t facts = 0;        ///< the activity's facts
     size_t steps = 0;        ///< the scripts for the activity, the mode and the moment
     bool noScripts = false;  ///< why there are none, to be said (no mode yet, or a mode whose program makes its own messages)
+    bool log = false;        ///< fields to log are known (a satellite's)
     size_t history = 0;      ///< the most QSOs Before lists, as the menu says; 0: no Before
     size_t earlier = 0;      ///< your QSOs with the call
     size_t suggestions = 0;       ///< the suggestions there are
@@ -245,10 +247,11 @@ struct Plan {
 /// Which blocks show, in what order and at what size: a pure function of the activity, the height and what is known.
 ///   Now        one line; from 120 points every fact, the first as a banner or a count. Nothing in Everyday, where Before leads.
 ///   Send next  the next step, one line; from 120 the next open and one more; over 320 every step.
+///   Log        from 120, one line; over 320 in full. Only a satellite's.
 ///   Before     from 120 (in Everyday always) one line; over 320 the newest QSOs under it too, three, or the last one or ten when the
 ///              menu says so.
 ///   You might  over 320 alone; under it `waiting` has their count.
-///   Reference  from 120 with no contact in hand; over 320 when asked for too.
+///   Reference  from 120 with no contact in hand (not with a satellite in hand: the plans are HF's); over 320 when asked for too.
 Plan plan(const Known &k);
 
 /// The order Now's facts are said in, by their severities: what is wrong first, so it leads; the rest as they came, the most useful

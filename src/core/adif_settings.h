@@ -541,21 +541,21 @@ inline constexpr Text aidsFont{"aidsFont", kChoice, "system", "system|rounded|mo
 inline constexpr Text aidsColour{"aidsColour", kChoice, "plain", "plain|style|accent|green|amber|blue", kSetting, Owner::aids, page::none,
                                  panel::aids};
 // Each activity's own (adif_aids.h's Activity), after the key an earlier name for it: Social for Everyday, Chasing for Hunting,
-// Portable for Activating ("aidsLevelSocial"; stored keys: never renamed). Contest's are no longer read.
+// Portable for Activating; Satellite its own name ("aidsLevelSocial"; stored keys: never renamed). Contest's are no longer read.
 /// How much the aids say: off, minimal, standard or more.
 inline constexpr Family<Text> aidsLevel{Text{"aidsLevel", kChoice, "", "off|minimal|standard|more", kSetting, Owner::aids, page::none,
                                              panel::aids},
-                                        "", "an activity (Social, Chasing or Portable)"};
+                                        "", "an activity (Social, Chasing, Portable or Satellite)"};
 /// When the suggestions move on: at natural pauses, after each QSO, or only when asked (adif_aids.h's Timing).
 inline constexpr Family<Text> aidsTiming{Text{"aidsTiming", kChoice, "", "pauses|after|manual", kSetting, Owner::aids, page::none,
                                               panel::aids},
-                                         "", "an activity (Social, Chasing or Portable)"};
+                                         "", "an activity (Social, Chasing, Portable or Satellite)"};
 /// The topics turned off, by id ("-" none; empty: those off at first).
 inline constexpr Family<Text> aidsTopicsOff{Text{"aidsTopicsOff", kList, "", ",", kSetting, Owner::aids, page::none, panel::aids}, "",
-                                            "an activity (Social, Chasing or Portable)"};
+                                            "an activity (Social, Chasing, Portable or Satellite)"};
 /// How many earlier QSOs with the station are listed: 0, 1, 3 or 10.
 inline constexpr Family<Text> aidsHistory{Text{"aidsHistory", kChoice, "", "0|1|3|10", kSetting, Owner::aids, page::none, panel::aids},
-                                          "", "an activity (Social, Chasing or Portable)"};
+                                          "", "an activity (Social, Chasing, Portable or Satellite)"};
 
 // MARK: - Static Map
 

@@ -19,14 +19,19 @@ namespace adif::aids {
 // MARK: - The activities
 
 std::string_view activityId(Activity a) {
-    return a == Activity::Hunting ? "hunting" : a == Activity::Activating ? "activating" : "everyday";
+    return a == Activity::Hunting ? "hunting" : a == Activity::Activating ? "activating" : a == Activity::Satellite ? "satellite" : "everyday";
 }
 
 const char *activityTitle(Activity a) {
-    return a == Activity::Hunting ? N_("Hunting") : a == Activity::Activating ? N_("Activating") : N_("Everyday");
+    return a == Activity::Hunting      ? N_("Hunting")
+           : a == Activity::Activating ? N_("Activating")
+           : a == Activity::Satellite  ? N_("Satellite")
+                                       : N_("Everyday");
 }
 
-const char *activityKey(Activity a) { return a == Activity::Hunting ? "Chasing" : a == Activity::Activating ? "Portable" : "Social"; }
+const char *activityKey(Activity a) {
+    return a == Activity::Hunting ? "Chasing" : a == Activity::Activating ? "Portable" : a == Activity::Satellite ? "Satellite" : "Social";
+}
 namespace {
 
 using i18n::tr;
@@ -95,6 +100,7 @@ unsigned activityBit(Activity a, bool contest) {
     switch (a) {
         case Activity::Everyday: return kEveryday;
         case Activity::Hunting: return kHunting;
+        case Activity::Satellite: return kSatellite;
         case Activity::Activating: break;
     }
     return contest ? kContest : kActivation;
@@ -140,7 +146,7 @@ const std::vector<Prompt> &library() {
         {"identify", Category::Practice, kEveryday | kActivation,
          N_("Identify: your call at the end of the contact, and every ten minutes in a long one (in the US; elsewhere, as your licence says)"), "",
          false, 0, N_("47 CFR §97.119(a); IARU Ethics and Operating Procedures, 4th edition, §12.4")},
-        {"phonetics", Category::Practice, kEveryday | kActivation | kHunting | kContest,
+        {"phonetics", Category::Practice, kEveryday | kActivation | kHunting | kContest | kSatellite,
          N_("Give your call in the ITU phonetic alphabet (Alfa, Bravo, Charlie…), above all when signals are weak"), "", false,
          scripts::modeBit(scripts::ModeGroup::Phone),
          N_("IARU Ethics and Operating Procedures, 4th edition, §11.1; encouraged in the US by 47 CFR §97.119(b)(2)")},
@@ -325,6 +331,7 @@ std::string_view blockId(Block b) {
     switch (b) {
         case Block::Now: return "now";
         case Block::SendNext: return "send";
+        case Block::Log: return "log";
         case Block::Before: return "before";
         case Block::YouMight: return "might";
         case Block::Reference: break;
@@ -336,6 +343,7 @@ const char *blockTitle(Block b) {
     switch (b) {
         case Block::Now: return N_("Now");
         case Block::SendNext: return N_("Send next");
+        case Block::Log: return N_("Log##aids");
         case Block::Before: return N_("Before");
         case Block::YouMight: return N_("You might");
         case Block::Reference: break;
@@ -366,10 +374,11 @@ Plan plan(const Known &k) {
     else if (k.facts) out.blocks.push_back({Block::Now, size, small ? 1 : k.facts});
     const size_t steps = small ? 1 : tall ? k.steps : 2;
     if (k.steps || k.noScripts) out.blocks.push_back({Block::SendNext, size, std::min(steps, k.steps)});
+    if (k.log && !small) out.blocks.push_back({Block::Log, size, 1});
     if (!everyday) before();
     if (tall && (k.suggestions || k.allDismissed)) out.blocks.push_back({Block::YouMight, size, k.suggestions});
     if (!tall) out.waiting = k.suggestions;
-    if (!small && (!k.contact || (tall && k.reference))) out.blocks.push_back({Block::Reference, size, 0});
+    if (!small && ((!k.contact && k.activity != Activity::Satellite) || (tall && k.reference))) out.blocks.push_back({Block::Reference, size, 0});
     return out;
 }
 

@@ -67,6 +67,7 @@
 #include "adif_chase.h"
 #include "adif_hunt.h"
 #include "adif_settings.h"
+#include "adif_satcoach.h"
 #include "adif_satellites.h"
 
 #include <algorithm>
@@ -4866,6 +4867,101 @@ static void testSatellites() {
           "error, 10 with no answer");
 }
 
+// Working a satellite: Doppler against the published size, the fields of a QSO, and the coaching before, during and without a pass.
+static void testSatelliteCoach() {
+    namespace sat = adif::sat;
+    CHECK(std::fabs(sat::dopplerHz(145.9e6, -7) - 3407) < 5 && std::fabs(sat::dopplerHz(435e6, 7) + 10157) < 5,
+          "Doppler: %.0f Hz coming at 7 km/s on 145.9 MHz, %.0f going on 435", sat::dopplerHz(145.9e6, -7), sat::dopplerHz(435e6, 7));
+
+    sat::Transmitter fm, linear, packet, beacon;
+    fm.type = "Transceiver", fm.mode = fm.uplinkMode = "FM", fm.uplinkLow = 145850000, fm.downlinkLow = 436795000;
+    fm.description = "Mode V/U FM Voice CTCSS 67.0 Hz";
+    linear.type = "Transponder", linear.mode = "USB", linear.uplinkMode = "LSB", linear.invert = true;
+    linear.uplinkLow = 145935000, linear.uplinkHigh = 145995000, linear.downlinkLow = 435610000, linear.downlinkHigh = 435670000;
+    packet.type = "Transceiver", packet.mode = packet.uplinkMode = "AFSK", packet.uplinkLow = packet.downlinkLow = 145825000;
+    beacon.type = "Transmitter", beacon.mode = "CW", beacon.downlinkLow = 435605000;
+    sat::Transmitter high = fm;  // up on 70 cm, down on 2 m
+    std::swap(high.uplinkLow, high.downlinkLow);
+    sat::Transmitter ten = fm;
+    ten.downlinkLow = 29400000;
+    CHECK(sat::satMode(fm) == "V/U" && sat::satMode(high) == "U/V" && sat::satMode(packet) == "V/V" && sat::satMode(ten).empty() &&
+              sat::satMode(beacon).empty() && sat::bandLetter(2400050000) == "S" && sat::bandLetter(10489500000) == "X" &&
+              sat::bandLetter(1267000000) == "L" && sat::toneOf(fm) == "67.0" && sat::toneOf(linear).empty(),
+          "SAT_MODE: %s, %s; none with 10 m or no uplink; the tone %s", sat::satMode(fm).c_str(), sat::satMode(high).c_str(), sat::toneOf(fm).c_str());
+
+    auto said = [](const std::vector<std::pair<std::string, std::string>> &fields) {
+        std::string out;
+        for (const auto &f : fields) out += (out.empty() ? "" : " ") + f.first + "=" + f.second;
+        return out;
+    };
+    const std::string byFm = said(sat::qsoFields("SO-50", &fm, "SSB")), byLinear = said(sat::qsoFields("RS-44", &linear, "FM")),
+                      byCw = said(sat::qsoFields("RS-44", &linear, "CW")), unknown = said(sat::qsoFields("ISS", &beacon, "CW"));
+    CHECK(byFm == "PROP_MODE=SAT SAT_NAME=SO-50 SAT_MODE=V/U BAND=2m FREQ=145.850 BAND_RX=70cm FREQ_RX=436.795 MODE=FM", "an FM satellite's QSO: %s",
+          byFm.c_str());
+    CHECK(byLinear == "PROP_MODE=SAT SAT_NAME=RS-44 SAT_MODE=V/U BAND=2m FREQ= BAND_RX=70cm FREQ_RX= MODE=SSB" &&
+              byCw.find("MODE=CW") == std::string::npos && byCw.find(" MODE=") == std::string::npos,
+          "a transponder's: its frequencies left to you, CW kept: %s; %s", byLinear.c_str(), byCw.c_str());
+    CHECK(unknown == "PROP_MODE=SAT SAT_NAME=ARISS" && said(sat::qsoFields("AO-7", nullptr, "")) == "PROP_MODE=SAT SAT_NAME=AO-7",
+          "nothing to work it by: its name alone, the ISS as LoTW has it: %s", unknown.c_str());
+    CHECK(sat::transmitterFor({fm, linear}, "FM")->mode == "FM" && sat::transmitterFor({fm, linear}, "CW")->invert &&
+              sat::transmitterFor({fm, linear}, "")->invert && sat::transmitterFor({fm}, "SSB")->mode == "FM",
+          "the transmitter for New QSO's mode, else the main one");
+
+    // The ISS's orbit as CelesTrak could give it, its drag 0, with SO-50's kind of repeater.
+    std::vector<sat::Elements> els = sat::parseOmmCsv(
+        "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,NORAD_CAT_ID,BSTAR\n"
+        "ISS (ZARYA),1998-067A,2026-12-26T12:00:00,15.5,0.0005,51.6,120,60,300,0,25544,0\n");
+    const sat::Orbit orbit(els.at(0));
+    const sat::Heights heights = sat::heightsOf(els[0]);
+    CHECK(heights.lowest > 400 && heights.highest < 430 && heights.highest - heights.lowest > 5 && heights.highest - heights.lowest < 9,
+          "its heights from its elements: %.0f to %.0f km", heights.lowest, heights.highest);
+    const sat::Geo home{43.07, -89.4, 0};
+    const double start = els[0].epochJd;
+    sat::Pass pass, high30;
+    bool found = false;
+    for (const sat::Pass &p : sat::passes(orbit, home, start, 72, 40))
+        if (!found && p.maxElevation > 30) high30 = p, found = true;
+    CHECK(found, "a pass over 30 degrees within three days");
+    if (!found) return;
+    const std::vector<sat::Transmitter> fmOnly{fm}, linearOnly{linear}, highOnly{high}, beaconOnly{beacon}, packetOnly{packet};
+    sat::InHand in;
+    in.name = "SO-50", in.orbit = &orbit, in.transmitters = &fmOnly, in.home = true, in.station = home;
+    auto at = [&](double jd, const std::vector<sat::Transmitter> &tx) {
+        in.now = jd, in.transmitters = &tx;
+        return sat::coach(in, sat::passAt(orbit, home, jd, &pass) ? &pass : nullptr);
+    };
+    const double minute = 1.0 / 1440;
+    sat::Coaching before = at(high30.rise - 4 * minute, fmOnly);
+    CHECK(before.facts.size() == 2 && before.facts[0].rfind("SO-50 rises in 4 min, in the ", 0) == 0 && before.steps.size() == 4 && before.next == 0 &&
+              before.steps[0].find("uplink 145.850 FM, tone 67.0 Hz; downlink 436.80") != std::string::npos && before.steps[2].find("\u2192 436.795 \u2192") != std::string::npos,
+          "4 minutes before a pass: %s | %s | %s", before.facts[0].c_str(), before.steps[0].c_str(), before.steps[2].c_str());
+    sat::Coaching during = at(high30.rise + minute, fmOnly);
+    CHECK(during.next == 2 && during.facts[0].rfind("SO-50 is up: ", 0) == 0 && during.facts[0].find("rising to") != std::string::npos &&
+              during.steps[2].rfind("Downlink 436.80", 0) == 0 && std::fabs(pass.rise - high30.rise) < minute / 30,
+          "a minute into it: %s | %s", during.facts[0].c_str(), during.steps[2].c_str());
+    sat::Coaching late = at(high30.set - minute, fmOnly);
+    CHECK(late.facts[0].find("going down; 1 min left") != std::string::npos && late.steps[2].rfind("Downlink 436.78", 0) == 0, "a minute from its end: %s | %s",
+          late.facts[0].c_str(), late.steps[2].c_str());
+    sat::Coaching other = at(high30.rise + minute, highOnly);
+    CHECK(other.steps[2].rfind("Uplink 436.78", 0) == 0 && other.steps[2].find("Step the uplink up") != std::string::npos,
+          "up on 70 cm: the uplink stepped, low at first: %s", other.steps[2].c_str());
+    sat::Coaching transponder = at(high30.rise + minute, linearOnly);
+    CHECK(transponder.steps.size() == 4 && transponder.next == 3 && transponder.steps[0].rfind("Inverting transponder: LSB up on 2m, USB down on 70cm", 0) == 0 &&
+              transponder.steps[2].find("the 70cm downlink") != std::string::npos && transponder.steps[3].rfind("Doppler now: downlink +", 0) == 0 &&
+              transponder.steps[3].find("and falling") != std::string::npos,
+          "a transponder during a pass: %s | %s", transponder.steps[0].c_str(), transponder.steps[3].c_str());
+    CHECK(at(high30.rise + minute, packetOnly).steps[2].find("Doppler stays under 5 kHz") != std::string::npos &&
+              at(high30.rise + minute, beaconOnly).steps.size() == 1 && at(high30.rise + minute, beaconOnly).next == 0,
+          "both on 2 m: no steps; a beacon alone: nothing to work it by");
+    sat::InHand nowhere = in;
+    nowhere.home = false;
+    sat::InHand none;
+    none.name = "XX-1";
+    CHECK(sat::coach(nowhere, nullptr).facts.at(0).find("grid") != std::string::npos && sat::coach(none, nullptr).facts.at(0).find("isn't known") != std::string::npos &&
+              sat::coach(none, nullptr).steps.size() == 1 && sat::direction(359) == "N" && sat::direction(-45) == "NW" && sat::direction(200) == "S",
+          "no grid, no orbit: said so; the directions");
+}
+
 static void testWorld() {
     size_t rings = layerShapeCount(MapLayer::Land110), points = 0;
     double minLat = 90, maxLat = -90;
@@ -7580,7 +7676,9 @@ static void testScripts() {
 static void testOperatingAids() {
     using namespace adif::aids;
     CHECK(activityBit(Activity::Everyday, true) == kEveryday && activityBit(Activity::Hunting, true) == kHunting &&
-              activityBit(Activity::Activating, false) == kActivation && activityBit(Activity::Activating, true) == kContest,
+              activityBit(Activity::Activating, false) == kActivation && activityBit(Activity::Activating, true) == kContest &&
+              activityBit(Activity::Satellite, true) == kSatellite && activityId(Activity::Satellite) == "satellite" &&
+              std::string(activityKey(Activity::Satellite)) == "Satellite",
           "aids: each activity's bit, Activating's a contest's while one runs");
     CHECK(std::string(activityKey(Activity::Everyday)) == "Social" && std::string(activityKey(Activity::Hunting)) == "Chasing" &&
               std::string(activityKey(Activity::Activating)) == "Portable" && activityId(Activity::Activating) == "activating",
@@ -7750,6 +7848,12 @@ static void testAidsBlocks() {
         CHECK(at(s, Height::Tall, false) == "now:full:3 send:full:5 might:full:2 reference:full:0 waiting 0", "%s over 320, no contact: %s", name,
               said(plan(k)).c_str());
     }
+    k.log = true;  // a satellite in hand: what to log after how to work it, and no HF band plan
+    CHECK(at(Activity::Satellite, Height::Short, false) == "now:line:1 send:line:1 waiting 2" &&
+              at(Activity::Satellite, Height::Middle, false) == "now:brief:3 send:brief:2 log:brief:1 waiting 2" &&
+              at(Activity::Satellite, Height::Tall, true) == "now:full:3 send:full:5 log:full:1 before:full:3 might:full:2 waiting 0",
+          "Satellite, tall: %s", said(plan(k)).c_str());
+    k.log = false;
     k.facts = 0;  // Everyday has none: Before leads, under 120 too
     CHECK(at(Activity::Everyday, Height::Short, true) == "before:line:0 send:line:1 waiting 2", "Everyday under 120: %s",
           said(plan(k)).c_str());
@@ -8935,6 +9039,7 @@ int main(int argc, char **argv) {
     testLabels();
     testWorld();
     testSatellites();
+    testSatelliteCoach();
     testSatelliteShapes();
     testLogFilter();
     testLogCounts();

@@ -115,7 +115,8 @@ add_library(adif_core STATIC
     src/core/adif_aids.cpp
     src/core/adif_scripts.cpp
     src/core/adif_spots.cpp
-    src/core/adif_satellites.cpp)
+    src/core/adif_satellites.cpp
+    src/core/adif_satcoach.cpp)
 target_include_directories(adif_core PUBLIC src/core)
 # SGP4, Vallado's code vendored unchanged (third_party/sgp4): its own warnings are left alone, and only adif_satellites.cpp sees it.
 target_sources(adif_core PRIVATE third_party/sgp4/SGP4.cpp)

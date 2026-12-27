@@ -62,10 +62,10 @@ The columns:
 | `aidsLayout` | setting | choice | list | list\|cards\|display | Operating Aids |  | aids |  |  |  |
 | `aidsFont` | setting | choice | system | system\|rounded\|monospaced\|serif | Operating Aids |  | aids |  |  |  |
 | `aidsColour` | setting | choice | plain | plain\|style\|accent\|green\|amber\|blue | Operating Aids |  | aids |  |  |  |
-| `aidsLevel…` (an activity (Social, Chasing or Portable)) | setting | choice |  | off\|minimal\|standard\|more | Operating Aids |  | aids |  |  |  |
-| `aidsTiming…` (an activity (Social, Chasing or Portable)) | setting | choice |  | pauses\|after\|manual | Operating Aids |  | aids |  |  |  |
-| `aidsTopicsOff…` (an activity (Social, Chasing or Portable)) | setting | list |  | separator "," | Operating Aids |  | aids |  |  |  |
-| `aidsHistory…` (an activity (Social, Chasing or Portable)) | setting | choice |  | 0\|1\|3\|10 | Operating Aids |  | aids |  |  |  |
+| `aidsLevel…` (an activity (Social, Chasing, Portable or Satellite)) | setting | choice |  | off\|minimal\|standard\|more | Operating Aids |  | aids |  |  |  |
+| `aidsTiming…` (an activity (Social, Chasing, Portable or Satellite)) | setting | choice |  | pauses\|after\|manual | Operating Aids |  | aids |  |  |  |
+| `aidsTopicsOff…` (an activity (Social, Chasing, Portable or Satellite)) | setting | list |  | separator "," | Operating Aids |  | aids |  |  |  |
+| `aidsHistory…` (an activity (Social, Chasing, Portable or Satellite)) | setting | choice |  | 0\|1\|3\|10 | Operating Aids |  | aids |  |  |  |
 | `contactMapSpotInfo` | setting | flag | on unless 0 |  | Static Map |  | contactmap |  |  |  |
 | `staticMapSize` | view state | choice | fill | fill\|small\|medium\|large | Static Map |  | contactmap |  |  |  |
 | `staticMapShow` | view state | list | contact | separator "," | Static Map |  | contactmap |  |  |  |
