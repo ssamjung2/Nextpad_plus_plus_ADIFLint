@@ -3966,6 +3966,27 @@
   },
   "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
    "other": "DG QSO {n}건에는 MODE가 없습니다. Cabrillo가 어떤 디지털 모드인지 밝히지 않기 때문입니다. 나머지가 모두 같은 이 로그의 QSO와 짝을 짓습니다."
-  }
+  },
+  "Country Data (offline)…": "국가 데이터(오프라인)…",
+  "Enrich": "보강",
+  "Enrich Log changes the active log: make this log the active one first.": "로그 보강은 활성 로그를 바꿉니다: 먼저 이 로그를 활성 로그로 만드십시오.",
+  "Enrich Whole Log…": "로그 전체 보강…",
+  "Enrich the whole log from": "로그 전체 보강 출처:",
+  "Enrich {n} chosen row from|Enrich {n} chosen rows from": {
+   "other": "선택한 {n}개 행 보강 출처:"
+  },
+  "Enrich {n} row shown from|Enrich {n} rows shown from": {
+   "other": "표시된 {n}개 행 보강 출처:"
+  },
+  "Fill in names, QTHs, grids and zones from a callbook or the country data: the chosen rows, else the rows shown": "콜북이나 국가 데이터로 이름, QTH, 그리드, 존을 채웁니다: 선택한 행, 없으면 표시된 행",
+  "Log: {name}, the {qsos} from the Logbook": "로그: {name}, 로그북의 {qsos}",
+  "The QSOs chosen in the Logbook aren't in the log as it is now: choose them again.": "로그북에서 선택한 QSO가 지금 로그에 없습니다: 다시 선택하십시오.",
+  "The World Map with only the QSOs the Logbook shows (all of them, when nothing is hidden).": "로그북에 표시된 QSO만 보이는 세계 지도(숨긴 것이 없으면 전부).",
+  "The World Map with only the {n} chosen QSO.|The World Map with only the {n} chosen QSOs.": {
+   "other": "선택한 QSO {n}개만 보이는 세계 지도."
+  },
+  "These {qsos}": "이 {qsos}",
+  "Uploads send the active log's QSOs: make this log the active one first.": "업로드는 활성 로그의 QSO를 보냅니다: 먼저 이 로그를 활성 로그로 만드십시오.",
+  "World Map of These QSOs": "이 QSO들의 세계 지도"
  }
 }

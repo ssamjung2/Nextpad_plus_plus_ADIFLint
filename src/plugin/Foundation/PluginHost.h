@@ -166,6 +166,14 @@ void openCompareLogs(const std::string &path);
 /// Log Summary... and Awards..., as their menu items open them: the Log Table's rows' menu, where the Logbook's panels aren't.
 void openLogSummary();
 void openAwards();
+/// Enrich Log for `records` only (the Logbook's chosen QSOs, else those shown) from `source` (an ADIFSource: QRZ.com, HamQTH or
+/// Country Data), and Enrich Log for the whole log, as its menu item opens it: the Logbook's Enrich menus.
+void openEnrichFor(long source, const std::vector<adif::Record> &records);
+void openEnrichLog();
+/// Upload to `service` (an adif::UploadService, as int) for `records` only: the Logbook's Upload menus.
+void openUploadFor(int service, const std::vector<adif::Record> &records);
+/// World Map of These QSOs: the World Map view in History, with only `records` shown (map::showThese).
+void showWorldMapOf(const std::vector<adif::Record> &records);
 /// The Import (`exports` false) or Export family's windows (Tools/Families.h): their names in its popup's order, English, marked
 /// for translation. The Logbook's Import and Export menus list them.
 std::vector<NSString *> familyNames(bool exports);

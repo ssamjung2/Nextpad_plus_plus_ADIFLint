@@ -167,6 +167,7 @@ MapData mapData(std::string_view text, const DocModel &m, const MapFilter &filte
         if (r.fields.empty()) continue;
         if (filter.records == 2 && !dupes.count(r.group)) continue;
         if (filter.records == 3 && !filter.problemGroups.count(r.group)) continue;
+        if (filter.onlyGroups && !filter.onlyGroups->count(r.group)) continue;
         if (filter.records == 1) {
             bool square = !usableSquare(r.get("GRIDSQUARE")).empty();
             std::string vucc = r.get("VUCC_GRIDS");

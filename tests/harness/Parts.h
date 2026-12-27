@@ -204,6 +204,9 @@ void managing();
 /// The Logbook's files in the Log Table's own window: Export's QSOs Shown as ADIF…, ADX… and KML… saving the rows shown; Import's
 /// ADIF or ADX File… and Cabrillo File… opening Compare and Merge Logs with the file chosen, its new QSO added by Apply.
 void files();
+/// The Logbook's Enrich and Upload on rows in the Log Table's own window: the toolbar's Enrich named for its rows, Enrich Log and
+/// Find Data for the chosen rows alone; the rows' Enrich ▸ and Upload ▸, an Upload window listing the row chosen alone.
+void actions();
 /// The row actions, Bulk Edit Selected... and Remove FIELD from Every Record just after the log changed: into the records chosen, found
 /// in the log as it is, or into none and said; the field the headings' menu opened over, by its name.
 void rows();

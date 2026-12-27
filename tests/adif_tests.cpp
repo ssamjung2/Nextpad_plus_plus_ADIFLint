@@ -5208,6 +5208,20 @@ static void testWorked() {
     CHECK(noGrid == "DL1ABC" && dupes == "K1ABC K1ABC" && problems.find("JA1XYZ") != std::string::npos && problems.find("W9AB") == std::string::npos,
           "records without a square (VUCC_GRIDS counts), possible duplicates, with problems (%s | %s | %s)", noGrid.c_str(), dupes.c_str(),
           problems.c_str());
+    // The Logbook's QSOs alone (World Map of These QSOs): only those records, with the other filters still applying.
+    kf = {};
+    {
+        std::vector<Record> all = records(kinds, kr.model);
+        kf.onlyGroups = std::set<int>{all[2].group, all[4].group};
+    }
+    std::string only = calls(kf);
+    kf.confirmed = 1;
+    std::string onlyConfirmed = calls(kf);
+    kf = {}, kf.onlyGroups = std::set<int>();
+    std::string none = calls(kf);
+    CHECK(only == "DL1ABC W9AB" && onlyConfirmed == "DL1ABC" && none.empty(),
+          "only the records given, the other filters as well; an empty set shows none (%s | %s | %s)", only.c_str(), onlyConfirmed.c_str(),
+          none.c_str());
 }
 
 static void testRegionsAndSun() {

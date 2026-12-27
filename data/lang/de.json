@@ -4104,6 +4104,30 @@
   "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
    "one": "{n} DG-QSO hat keine MODE, da Cabrillo die digitale Betriebsart nicht nennt: Es wird einem QSO hier zugeordnet, das ihm sonst in allem gleicht.",
    "other": "{n} DG-QSOs haben keine MODE, da Cabrillo die digitale Betriebsart nicht nennt: Jedes wird einem QSO hier zugeordnet, das ihm sonst in allem gleicht."
-  }
+  },
+  "Country Data (offline)…": "Länderdaten (offline)…",
+  "Enrich": "Ergänzen",
+  "Enrich Log changes the active log: make this log the active one first.": "„Log ergänzen“ ändert das aktive Log: Machen Sie zuerst dieses Log zum aktiven.",
+  "Enrich Whole Log…": "Ganzes Log ergänzen…",
+  "Enrich the whole log from": "Das ganze Log ergänzen aus",
+  "Enrich {n} chosen row from|Enrich {n} chosen rows from": {
+   "one": "{n} ausgewählte Zeile ergänzen aus",
+   "other": "{n} ausgewählte Zeilen ergänzen aus"
+  },
+  "Enrich {n} row shown from|Enrich {n} rows shown from": {
+   "one": "{n} angezeigte Zeile ergänzen aus",
+   "other": "{n} angezeigte Zeilen ergänzen aus"
+  },
+  "Fill in names, QTHs, grids and zones from a callbook or the country data: the chosen rows, else the rows shown": "Namen, QTHs, Locator und Zonen aus einem Callbook oder den Länderdaten ergänzen: die ausgewählten Zeilen, sonst die angezeigten",
+  "Log: {name}, the {qsos} from the Logbook": "Log: {name}, die {qsos} aus dem Logbuch",
+  "The QSOs chosen in the Logbook aren't in the log as it is now: choose them again.": "Die im Logbuch ausgewählten QSOs sind nicht im Log, wie es jetzt ist: Wählen Sie sie erneut.",
+  "The World Map with only the QSOs the Logbook shows (all of them, when nothing is hidden).": "Die Weltkarte nur mit den QSOs, die das Logbuch zeigt (allen, wenn nichts ausgeblendet ist).",
+  "The World Map with only the {n} chosen QSO.|The World Map with only the {n} chosen QSOs.": {
+   "one": "Die Weltkarte nur mit dem {n} ausgewählten QSO.",
+   "other": "Die Weltkarte nur mit den {n} ausgewählten QSOs."
+  },
+  "These {qsos}": "Diese {qsos}",
+  "Uploads send the active log's QSOs: make this log the active one first.": "Uploads senden die QSOs des aktiven Logs: Machen Sie zuerst dieses Log zum aktiven.",
+  "World Map of These QSOs": "Weltkarte dieser QSOs"
  }
 }

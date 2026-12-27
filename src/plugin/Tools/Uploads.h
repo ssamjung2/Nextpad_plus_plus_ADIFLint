@@ -13,6 +13,7 @@
 // Threading:   the main thread, but for TQSL's output read and its exit waited for on a global queue, the result back on the main queue.
 #pragma once
 
+#include "adif_tools.h"
 #include "adif_upload.h"
 
 #include <string>
@@ -44,6 +45,10 @@ void cmdUploadWavelog();
 void cmdUploadDxqso();
 /// Opens Upload to QRZCQ: the QSOs as one file, at most once a minute.
 void cmdUploadQrzcq();
+/// Opens Upload to `s` for `records` only, the active log's QSOs the Logbook chose (else showed): found in the log at each plan, so
+/// a refresh in between doesn't lose them; those already sent listed only with "Also list QSOs already sent". Another log, or the
+/// window opened from the menu, lets them go. While a run is going, it only brings the window forward.
+void openUploadFor(adif::UploadService s, const std::vector<adif::Record> &records);
 /// Opens Uploads & Confirmations: each service's QSOs to upload, uploaded and confirmed, with Upload and Download.
 void cmdUploadsAndConfirmations();
 /// A download from a site finished (`site` is an adif::ImportSite as int): kept as the site's last download, which Uploads &

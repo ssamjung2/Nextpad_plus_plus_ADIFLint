@@ -7,6 +7,7 @@
 #import "UI/Theme.h"
 #import "UI/Night.h"
 #import "Foundation/L10n.h"
+#import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "UI/ToolPane.h"
 #import "Windowing/WindowHost.h"
@@ -51,6 +52,7 @@ static const std::vector<FieldOption> &fieldOptions() {
     NSPopUpButton *_sourcePopup;
     NSInteger _source;
     NSButton *_settings, *_selectionOnly, *_skipAway, *_find, *_cancel, *_apply, *_all, *_none, *_close;
+    size_t _fromLogbook;  // setRecordsFromLogbook:
     NSMutableArray<NSButton *> *_fieldBoxes;
     NSProgressIndicator *_progress;
     NSTableView *_table;
@@ -260,7 +262,16 @@ static const std::vector<FieldOption> &fieldOptions() {
 }
 
 - (void)setTarget:(const std::string &)documentName {
-    _target.stringValue = TF(T(@"Log: {name}"), @{@"name" : ADIFString(documentName)});
+    NSString *name = ADIFString(documentName);
+    _target.stringValue = _fromLogbook ? TF(@"Log: {name}, the {qsos} from the Logbook",
+                                            @{@"name" : name, @"qsos" : ADIFString(adifhost::plural(_fromLogbook, "QSO"))})
+                                       : TF(@"Log: {name}", @{@"name" : name});
+}
+
+- (void)setRecordsFromLogbook:(size_t)count {
+    _fromLogbook = count;
+    _selectionOnly.enabled = count == 0;
+    if (count) _selectionOnly.state = NSControlStateValueOff;
 }
 
 - (void)setBusy:(BOOL)busy {

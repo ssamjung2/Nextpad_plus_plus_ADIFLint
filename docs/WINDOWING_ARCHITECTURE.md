@@ -458,6 +458,12 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   through `adif::adxToAdi` and Cabrillo through `adif::fromCabrillo`, so one list decides what is new and one Apply writes it.
   Export's ADIF, ADX and KML take the rows shown, with the active log's USERDEF and APP_ fields from its model; KML's places are
   `chosenqso::placeOf`'s, the Static Map's.
+- The **Logbook's Enrich, Upload and World Map of These QSOs** (bv-19, `LogbookRows.mm`, `LogbookToolbar.mm`) hand the rows'
+  records to the tools that do the work (`adifhost::openEnrichFor`, `openUploadFor`, `showWorldMapOf`, set in `ADIFLint.mm`),
+  each keeping them as records and finding them again in the log as it is whenever it looks (`adif::recordsFollowed`: Enrich
+  Log's Find Data, an Upload window's list, the Map's refresh), so a write in between neither loses nor shifts them. The Map
+  keeps them apart from its saved filters (`MapFilter::onlyGroups`, never stored), shown as a tag; each tool lets them go when
+  another log becomes active or it is opened for the whole log.
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

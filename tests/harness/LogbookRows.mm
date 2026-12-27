@@ -109,9 +109,9 @@ void managing() {
     std::string titles;
     for (NSMenuItem *mi in menu.itemArray)
         if (!mi.separatorItem && !mi.hidden) titles += (titles.empty() ? "" : ", ") + std::string(mi.title.UTF8String);
-    CHECK(titles.rfind("Edit in QSO Panel, Show in Details, Show on World Map, Look Up (QRZ.com), QSL, Copy as ADIF, Copy as CSV, "
-                       "Duplicate 1 QSO, Delete 1 QSO…, Log Summary, Awards, Go to Record in the Editor, Copy, Paste, Fill Down, Clear Cells, "
-                       "Add Row, Add Field…, Remove ",
+    CHECK(titles.rfind("Edit in QSO Panel, Show in Details, Show on World Map, Look Up (QRZ.com), Enrich, QSL, Upload, Copy as ADIF, "
+                       "Copy as CSV, Duplicate 1 QSO, Delete 1 QSO…, Log Summary, Awards, World Map of These QSOs, Go to Record in the "
+                       "Editor, Copy, Paste, Fill Down, Clear Cells, Add Row, Add Field…, Remove ",
                        0) == 0,
           "Logbook rows: the rows' menu: %s", titles.c_str());
     std::string qslItems;

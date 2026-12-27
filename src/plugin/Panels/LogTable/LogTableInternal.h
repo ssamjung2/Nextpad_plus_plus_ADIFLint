@@ -212,12 +212,24 @@ std::string logNumbers();
 // In LogbookRows.mm.
 
 /// The rows' menu's items for managing QSOs, added to `menu` in the sheet's order: Edit in QSO Panel, Show in Details, Show on
-/// World Map, Look Up (QRZ.com); QSL ▸ Sent, Received, Requested; Copy as ADIF, Copy as CSV, Duplicate N QSOs, Delete N QSOs…; Log
-/// Summary, Awards, Go to Record in the Editor. Each acts on what the menu took as it opened (tableMenuChosen).
+/// World Map, Look Up (QRZ.com); Enrich ▸, QSL ▸ Sent, Received, Requested, Upload ▸; Copy as ADIF, Copy as CSV, Duplicate N
+/// QSOs, Delete N QSOs…; Log Summary, Awards, World Map of These QSOs, Go to Record in the Editor. Each acts on what the menu took
+/// as it opened (tableMenuChosen).
 void addRowItems(NSMenu *menu);
 /// The rows' menu opens over `chosen`: its items enabled for them (one row of the active log for Edit, the World Map and Go to; one
-/// with a CALL for Look Up; the active log's rows for a write), Duplicate and Delete named for how many.
+/// with a CALL for Look Up; the active log's rows for a write, Enrich and Upload), Duplicate and Delete named for how many.
 void rowItemsFollow(const Chosen &chosen);
+/// The rows the Logbook's toolbar acts on (hunt1): the chosen ones, else those shown when the search or the filters hide some;
+/// none for the whole log, or when the table shows a log that isn't the active one.
+std::vector<NSInteger> toolbarRows();
+/// Enrich Log from `source` (an ADIFSource) for `rows`, Upload to `service` (an adif::UploadService) for them, and the World Map
+/// of them alone: none means the whole log. Each is refused, and said, unless the table shows the active log.
+void tableEnrich(long source, const std::vector<NSInteger> &rows);
+/// Enrich's sources added to `menu` (QRZ.com…, HamQTH…, Country Data (offline)…; identifiers `prefix` + qrz, hamqth, country), each
+/// opening Enrich Log for the rows `rows` gives as it is chosen: the rows' menu's Enrich ▸ and the toolbar's Enrich.
+void addEnrichItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^rows)(void));
+void tableUpload(int service, const std::vector<NSInteger> &rows);
+void tableWorldMapOf(const std::vector<NSInteger> &rows);
 /// Renumber Serials… (Log Tools): STX counting from 1 in time order, each contest's apart (adif::renumberSerials), for the chosen
 /// rows, else the rows shown; asked first, then one undo step.
 void tableRenumberSerials();

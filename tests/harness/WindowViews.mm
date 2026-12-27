@@ -868,8 +868,8 @@ void views() {
         std::string is;
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
-        {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.tools "
-               "log.toolbar.panels | status bar | none | 2"},
+        {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.enrich "
+               "log.toolbar.tools log.toolbar.panels | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
                       "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
                       "status bar | menu | 3"},
@@ -1201,6 +1201,43 @@ void chosenQso() {
         choose(kActivation);
     }
 
+    // World Map of These QSOs, from the rows' menu with two of three rows chosen: the World Map view with those two alone, listed in
+    // Selected, under a tag that Clear names; the tag clicked, every QSO again. The log as it was after.
+    {
+        const std::string wasLog = H.doc;
+        H.doc += "<CALL:5>JA1ZZZ<QSO_DATE:8>20261003<TIME_ON:4>0100<BAND:3>15m<MODE:3>FT8<GRIDSQUARE:4>PM95<EOR>\n";
+        LogOpen::follow();
+        pick(@[ @"W1AW", @"JA1ZZZ" ]);
+        perform(item(rowsMenu(), @"World Map of These QSOs"));
+        pump(0.4);
+        NSView *root = panelView(windowIdentified(@"map.window"));
+        NSTableView *list = (NSTableView *)viewWithIdentifier(root, @"map.list.table");
+        NSButton *clear = (NSButton *)viewWithIdentifier(root, @"map.filter.clear");
+        NSButton *tag = nil;
+        NSMutableArray *buttons = [NSMutableArray array];
+        collect(root, NSButton.class, buttons);
+        for (NSButton *b in buttons)
+            if ([b.identifier isEqualToString:@"map.chip"] && [b.title hasPrefix:@"These 2 QSOs"]) tag = b;
+        std::string listed;
+        for (NSInteger r = 0; r < list.numberOfRows; ++r) listed += " " + str(cell(list, r, @"call"));
+        CHECK(switcher().selectedSegment == kMap && tag && [clear.toolTip containsString:@"These 2 QSOs"] && list.numberOfRows == 2 &&
+                  listed.find("K7BKV") == std::string::npos,
+              "World Map of These QSOs: the World Map view (%ld), a tag (%s), Clear naming it (%s), the two alone in Selected:%s",
+              (long)switcher().selectedSegment, tag ? "shown" : "none", str(clear.toolTip).c_str(), listed.c_str());
+        [tag performClick:nil];
+        pump(0.4);
+        bool tagGone = true;
+        [buttons removeAllObjects];
+        collect(root, NSButton.class, buttons);
+        for (NSButton *b in buttons)
+            if ([b.identifier isEqualToString:@"map.chip"] && [b.title hasPrefix:@"These"]) tagGone = false;
+        CHECK(tagGone && ![clear.toolTip containsString:@"These"], "World Map of These QSOs: the tag clicked lets them go (%s)",
+              str(clear.toolTip).c_str());
+        choose(kActivation);
+        H.doc = wasLog;
+        LogOpen::follow();
+    }
+
     // The Static Map's menu in its frame's ⋯ menu; Size moves the frame's place in its stack, kept as a dragged divider is.
     NSView *mapFrame = frameOf(@"contactmap");
     NSMenu *acts = [mapFrame respondsToSelector:@selector(actionsMenu)] ? [mapFrame performSelector:@selector(actionsMenu)] : nil;
@@ -1420,14 +1457,15 @@ void logbook() {
     pump(0.4);
     choose(kLog);
 
-    // Its items: the view switcher, the Log pop-up, Import, Export, Log Tools, each its symbol over its name; the person's to arrange.
+    // Its items: the view switcher, the Log pop-up, Import, Export, Enrich, Log Tools, each its symbol over its name; the person's
+    // to arrange.
     NSToolbar *t = window().toolbar;
     std::string labels;
     for (NSToolbarItem *item in t.items)
         if (item.label.length && ![item.itemIdentifier isEqualToString:@"views.switcher"])
             labels += (labels.empty() ? "" : ", ") + str(item.label);
     CHECK([t.identifier isEqualToString:@"log.view.toolbar"] && t.displayMode == NSToolbarDisplayModeIconAndLabel &&
-              t.allowsUserCustomization && labels == "Log, Import, Export, Log Tools, Panels",
+              t.allowsUserCustomization && labels == "Log, Import, Export, Enrich, Log Tools, Panels",
           "the Logbook's toolbar (%s): Icon and Text (%ld), customisable (%d): %s", str(t.identifier).c_str(), (long)t.displayMode,
           t.allowsUserCustomization, labels.c_str());
 

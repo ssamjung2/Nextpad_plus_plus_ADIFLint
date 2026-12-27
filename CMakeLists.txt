@@ -484,6 +484,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/LogbookPanels.mm
         tests/harness/LogbookRows.mm
         tests/harness/LogbookFiles.mm
+        tests/harness/LogbookActions.mm
         tests/harness/LogTools.mm
         tests/harness/Looks.mm
         tests/harness/main.mm

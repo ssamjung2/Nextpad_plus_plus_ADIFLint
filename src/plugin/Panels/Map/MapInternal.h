@@ -189,6 +189,8 @@ struct MapWindowState {
     ADIFMapHit markedFor;    ///< while this stays chosen
     bool applyingView = false;  ///< a Quick View is setting the layers: not a change of the user's own
     bool viewSetConfirmed = false;  ///< Needs confirmation set the Confirmed menu to Not confirmed (undone to All QSOs)
+    std::vector<adif::Record> only;  ///< The Logbook's QSOs, alone in History (showThese), found in the log at each refresh; a tag
+    intptr_t onlyBuffer = 0;         ///< the log they are in: another log lets them go
     // The watch list: the selected panel's Watch, its editor (the Spots section), and the header's
     // bell, with the watched stations spotted (those not seen since it was last opened tint it).
     NSButton *watchButton = nil, *watchEdit = nil, *bell = nil;  ///< the selected panel's Watch; Spots' Watch List...; the bell

@@ -674,6 +674,15 @@ void openCompareLogs() { logtools::cmdCompareLogs(); }
 void openCompareLogs(const std::string &path) { logtools::cmdCompareWith(path); }
 void openLogSummary() { logtools::cmdSummary(); }
 void openAwards() { awards::cmdAwards(); }
+void openEnrichFor(long source, const std::vector<adif::Record> &records) { enrichlog::openEnrichFor(source, records); }
+void openEnrichLog() { enrichlog::cmdEnrich(); }
+void openUploadFor(int service, const std::vector<adif::Record> &records) {
+    if (service >= 0 && service < (int)adif::kUploadServices) uploads::openUploadFor((adif::UploadService)service, records);
+}
+void showWorldMapOf(const std::vector<adif::Record> &records) {
+    console::showView(adif::layout::View::WorldMap);
+    map::showThese(records);
+}
 std::vector<NSString *> familyNames(bool exports) {
     std::vector<NSString *> out;
     for (NSString *name in families::names(exports ? families::kExport : families::kImport)) out.push_back(name);

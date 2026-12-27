@@ -3966,6 +3966,27 @@
   },
   "{n} DG QSO has no MODE, since Cabrillo doesn't say which digital mode: it pairs with a QSO here like it in every other way.|{n} DG QSOs have no MODE, since Cabrillo doesn't say which digital mode: each pairs with a QSO here like it in every other way.": {
    "other": "DG の QSO {n} 件には MODE がありません。Cabrillo はどのデジタルモードかを示さないためです。それ以外が一致するこのログの QSO と対応付けます。"
-  }
+  },
+  "Country Data (offline)…": "国データ (オフライン)…",
+  "Enrich": "補完",
+  "Enrich Log changes the active log: make this log the active one first.": "ログの補完はアクティブなログを変更します: 先にこのログをアクティブにしてください。",
+  "Enrich Whole Log…": "ログ全体を補完…",
+  "Enrich the whole log from": "ログ全体の補完元:",
+  "Enrich {n} chosen row from|Enrich {n} chosen rows from": {
+   "other": "選択した {n} 行の補完元:"
+  },
+  "Enrich {n} row shown from|Enrich {n} rows shown from": {
+   "other": "表示中の {n} 行の補完元:"
+  },
+  "Fill in names, QTHs, grids and zones from a callbook or the country data: the chosen rows, else the rows shown": "コールブックまたは国データから名前・QTH・グリッド・ゾーンを補完: 選択した行、なければ表示中の行",
+  "Log: {name}, the {qsos} from the Logbook": "ログ: {name}、ログ帳の {qsos}",
+  "The QSOs chosen in the Logbook aren't in the log as it is now: choose them again.": "ログ帳で選択した QSO は今のログにありません: もう一度選択してください。",
+  "The World Map with only the QSOs the Logbook shows (all of them, when nothing is hidden).": "ログ帳に表示中の QSO だけの世界地図 (何も隠していなければすべて)。",
+  "The World Map with only the {n} chosen QSO.|The World Map with only the {n} chosen QSOs.": {
+   "other": "選択した {n} 件の QSO だけの世界地図。"
+  },
+  "These {qsos}": "この {qsos}",
+  "Uploads send the active log's QSOs: make this log the active one first.": "アップロードはアクティブなログの QSO を送ります: 先にこのログをアクティブにしてください。",
+  "World Map of These QSOs": "これらの QSO の世界地図"
  }
 }

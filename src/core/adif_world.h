@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -176,6 +177,7 @@ struct MapFilter {
     std::set<std::string> states, counties;  ///< postal codes; the Map's counties ("WI,Dane")
     std::set<std::string> regions;           ///< adif_regions ids ("W9", "Census-Midwest", "ARRL-Central")
     std::set<std::string> potaLocations;     ///< POTA locations ("US-WI"): QSOs with a park there, by POTA's park list
+    std::optional<std::set<int>> onlyGroups;  ///< When given, only these records (DocModel groups): the QSOs the Logbook chose
     /// Whether any place kind (or a distance) is given.
     bool any() const;
 };

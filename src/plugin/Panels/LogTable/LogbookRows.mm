@@ -12,6 +12,7 @@
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "Services/ChosenQso.h"
+#import "Services/Lookup.h"
 #import "UI/Controls.h"
 #import "UI/Presenting.h"
 #import "UI/RecordsTable.h"
@@ -47,8 +48,8 @@ std::string upperTrimmed(std::string_view s) {
 
 // The items whose state follows the rows the menu opens over (rowItemsFollow).
 struct RowItems {
-    NSMenuItem *details = nil, *worldMap = nil, *lookUp = nil, *qsl = nil, *copyAdif = nil, *copyCsv = nil, *duplicate = nil,
-               *remove = nil;
+    NSMenuItem *details = nil, *worldMap = nil, *lookUp = nil, *enrich = nil, *qsl = nil, *upload = nil, *copyAdif = nil,
+               *copyCsv = nil, *duplicate = nil, *remove = nil, *worldMapAll = nil;
 };
 RowItems items;
 
@@ -236,6 +237,59 @@ void deleteAsked() {
 
 }  // namespace
 
+#pragma mark - Enrich, Upload and the World Map on rows
+
+std::vector<NSInteger> toolbarRows() {
+    if (!table.w || table.buffer != buffer()) return {};
+    std::vector<NSInteger> rows = [table.w.table selectedRows];
+    if (!rows.empty()) return rows;
+    rows = [table.w.table shownRows];
+    return rows.size() < table.recs.size() ? rows : std::vector<NSInteger>();
+}
+
+void tableEnrich(long source, const std::vector<NSInteger> &rows) {
+    if (table.buffer != buffer()) return tableSay(T(@"Enrich Log changes the active log: make this log the active one first."), 1);
+    openEnrichFor(source, recordsOf(rows));
+}
+
+void tableUpload(int service, const std::vector<NSInteger> &rows) {
+    if (table.buffer != buffer()) return tableSay(T(@"Uploads send the active log's QSOs: make this log the active one first."), 1);
+    openUploadFor(service, recordsOf(rows));
+}
+
+void tableWorldMapOf(const std::vector<NSInteger> &rows) {
+    if (table.buffer != buffer()) return tableSay(T(@"The World Map shows the active log: make this log the active one first."), 1);
+    showWorldMapOf(recordsOf(rows));
+}
+
+namespace {
+
+// The sources Enrich offers on rows (Enrich Log's, an ADIFSource each), and the services Upload does (the sheet's four).
+const struct {
+    long source;
+    NSString *title, *ident;
+} kEnrichSources[] = {{ADIFSourceQRZ, N(@"QRZ.com…"), @"qrz"},
+                      {ADIFSourceHamQTH, N(@"HamQTH…"), @"hamqth"},
+                      {ADIFSourceCountryData, N(@"Country Data (offline)…"), @"country"}};
+const struct {
+    adif::UploadService service;
+    NSString *ident;
+} kUploadServices[] = {{adif::UploadService::LoTW, @"lotw"},
+                       {adif::UploadService::ClubLog, @"clublog"},
+                       {adif::UploadService::QRZ, @"qrz"},
+                       {adif::UploadService::EQSL, @"eqsl"}};
+
+}  // namespace
+
+void addEnrichItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^rows)(void)) {
+    for (const auto &s : kEnrichSources) {
+        const long source = s.source;
+        NSMenuItem *item = [menu addItemWithTitle:T(s.title) action:nil keyEquivalent:@""];
+        item.identifier = [prefix stringByAppendingString:s.ident];
+        ADIFBlockMenuItem(item, ^{ tableEnrich(source, rows()); });
+    }
+}
+
 #pragma mark - The rows' menu
 
 void addRowItems(NSMenu *menu) {
@@ -263,6 +317,11 @@ void addRowItems(NSMenu *menu) {
         if (rows.size() == 1) lookUp(rows[0]);
     });
     [menu addItem:NSMenuItem.separatorItem];
+    // Enrich ▸ and Upload ▸: Enrich Log and an Upload window for the chosen rows only, each shown before anything changes or is sent.
+    items.enrich = [menu addItemWithTitle:T(@"Enrich") action:nil keyEquivalent:@""];
+    items.enrich.identifier = @"table.row.enrich";
+    items.enrich.submenu = [[NSMenu alloc] initWithTitle:T(@"Enrich")];
+    addEnrichItems(items.enrich.submenu, @"table.row.enrich.", ^{ return tableMenuChosen().rows; });
     items.qsl = [menu addItemWithTitle:T(@"QSL") action:nil keyEquivalent:@""];
     items.qsl.identifier = @"table.row.qsl";
     NSMenu *qsl = [[NSMenu alloc] initWithTitle:T(@"QSL")];
@@ -273,6 +332,15 @@ void addRowItems(NSMenu *menu) {
     add(qsl, T(@"Requested"), @"table.row.qsl.requested", ^{ markQsl(Qsl::requested); }).toolTip =
         T(@"You asked for their card: QSL_RCVD R.");
     items.qsl.submenu = qsl;
+    items.upload = [menu addItemWithTitle:T(@"Upload") action:nil keyEquivalent:@""];
+    items.upload.identifier = @"table.row.upload";
+    NSMenu *upload = [[NSMenu alloc] initWithTitle:T(@"Upload")];
+    for (const auto &u : kUploadServices) {
+        const int service = (int)u.service;
+        add(upload, [ADIFString(adif::uploadServiceName(u.service)) stringByAppendingString:@"…"],
+            [@"table.row.upload." stringByAppendingString:u.ident], ^{ tableUpload(service, tableMenuChosen().rows); });
+    }
+    items.upload.submenu = upload;
     [menu addItem:NSMenuItem.separatorItem];
     items.copyAdif = add(menu, T(@"Copy as ADIF"), @"table.row.copyadif", ^{ copyAsAdif(); });
     items.copyCsv = add(menu, T(@"Copy as CSV"), @"table.row.copycsv", ^{ copyAsCsv(); });
@@ -286,6 +354,15 @@ void addRowItems(NSMenu *menu) {
     add(menu, T(@"Awards"), @"table.row.awards", ^{
         tableMenuChosen();
         showCounts(kAwardsPanel);
+    });
+    // The rows chosen, when there are several; else the rows shown, as the Logbook's filters leave them (none hidden: the whole log).
+    items.worldMapAll = add(menu, T(@"World Map of These QSOs"), @"table.row.worldmapall", ^{
+        std::vector<NSInteger> rows = tableMenuChosen().rows;
+        if (rows.size() < 2) {
+            rows = [table.w.table shownRows];
+            if (rows.size() == table.recs.size()) rows.clear();
+        }
+        tableWorldMapOf(rows);
     });
     table.rowGoToItem = add(menu, T(@"Go to Record in the Editor"), @"table.row.goto", ^{
         std::vector<NSInteger> rows = tableMenuChosen().rows;
@@ -302,7 +379,11 @@ void rowItemsFollow(const Chosen &chosen) {
     table.rowEditItem.enabled = table.rowGoToItem.enabled = items.worldMap.enabled = one && active;
     items.lookUp.enabled = call;
     items.details.enabled = items.copyAdif.enabled = items.copyCsv.enabled = n > 0;
-    items.qsl.enabled = items.duplicate.enabled = items.remove.enabled = n > 0 && active;
+    items.qsl.enabled = items.duplicate.enabled = items.remove.enabled = items.enrich.enabled = items.upload.enabled = n > 0 && active;
+    items.worldMapAll.enabled = active;
+    items.worldMapAll.toolTip = n > 1 ? TP(@"The World Map with only the {n} chosen QSO.", @"The World Map with only the {n} chosen QSOs.",
+                                           (long long)n)
+                                      : T(@"The World Map with only the QSOs the Logbook shows (all of them, when nothing is hidden).");
     const long long count = (long long)std::max<size_t>(n, 1);
     items.duplicate.title = TP(@"Duplicate {n} QSO", @"Duplicate {n} QSOs", count);
     items.remove.title = TP(@"Delete {n} QSO…", @"Delete {n} QSOs…", count);

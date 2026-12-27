@@ -165,6 +165,11 @@ static void fillFilterChips() {
             if (mw.filterPopover) fillPlaceControls();
             refresh();
         });
+    if (!mw.only.empty() && !onAir())
+        chip(trf("These {qsos}", {{"qsos", plural(mw.only.size(), "QSO")}}), ^{
+            mw.only.clear();
+            refresh();
+        });
     if (int kind = settings::mapFilterRecords.get(); kind > 0)
         chip(tr(kRecordKinds[kind]), ^{
             settings::mapFilterRecords.set(0);
@@ -236,6 +241,7 @@ void updateFilterButton() {
         }
         if (spotKinds) mw.moreFilters.title = [NSString stringWithFormat:T(@"More Filters (%zu)…"), n + spotKinds];  // its Spots too
     }
+    if (!mw.only.empty() && !onAir()) active.push_back(trf("These {qsos}", {{"qsos", plural(mw.only.size(), "QSO")}}));
     if (n) active.push_back(trp("{n} more filter", "{n} more filters", (long long)n));
     std::string list;
     for (const std::string &a : active) list += (list.empty() ? "" : "  \u00B7  ") + a;

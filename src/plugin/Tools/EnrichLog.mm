@@ -52,6 +52,8 @@ static struct {
     std::map<std::string, adif::FieldMap> found;
     std::vector<adif::EnrichChange> changes;
     std::vector<adif::Record> proposedFrom;  // the log's records the changes were proposed against: Apply follows them from there
+    std::vector<adif::Record> only;          // the QSOs the Logbook chose (openEnrichFor), found in the log each time; none: all
+    intptr_t onlyBuffer = 0;                 // the log they are in
     ADIFCallbookClient *client = nil;
 } gEnrich;
 
@@ -85,9 +87,19 @@ static void enrichUpdateAccount() {
     [gEnrich.panel setCredit:src == ADIFSourceHamQTH ? T(@"Callbook data from HamQTH.com") : @""];
 }
 
-// Non-header records with fields, optionally only those touching [selB, selE).
-static std::vector<int> enrichScope(const adif::DocModel &m) {
+// Non-header records with fields: the Logbook's QSOs where it chose some, found in the log as it is now; else, optionally, only
+// those touching [selB, selE).
+static std::vector<int> enrichScope(std::string_view text, const adif::DocModel &m) {
     std::vector<int> out;
+    if (!gEnrich.only.empty()) {
+        std::vector<adif::Record> now = adif::records(text, m);
+        std::vector<long> rows(gEnrich.only.size());
+        for (size_t i = 0; i < rows.size(); ++i) rows[i] = (long)i;
+        for (long at : adif::recordsFollowed(gEnrich.only, rows, now))
+            if (at >= 0) out.push_back(now[(size_t)at].group);
+        std::sort(out.begin(), out.end());
+        return out;
+    }
     for (size_t i = 0; i < m.groups.size(); ++i) {
         const adif::ModelGroup &grp = m.groups[i];
         if (grp.header || !grp.fieldCount) continue;
@@ -126,7 +138,7 @@ static void enrichFinish() {
         opt.perQsoData = perQsoSource(gEnrich.source);
         opt.skipLocationAwayFromHome = gEnrich.skipAway;
         std::vector<adif::EnrichChange> changes, rejected;
-        std::vector<int> scope = enrichScope(r.model);
+        std::vector<int> scope = enrichScope(text, r.model);
         std::string note = ADIFSourceName(gEnrich.source).UTF8String;
         size_t matched = 0;
         if (gEnrich.source == ADIFSourceCountryData) {
@@ -249,7 +261,7 @@ static void enrichFind() {
         auto &e = gEnrich;
         e.source = (ADIFSource)e.panel.source;
         e.fields = [e.panel selectedFields];
-        e.selectionOnly = e.panel.selectionOnly;
+        e.selectionOnly = e.only.empty() && e.panel.selectionOnly;
         e.skipAway = e.panel.skipAwayFromHome;
         e.selB = (size_t)adifhost::sci(h, SCI_GETSELECTIONSTART);
         e.selE = (size_t)adifhost::sci(h, SCI_GETSELECTIONEND);
@@ -271,9 +283,11 @@ static void enrichFind() {
                       severity:2];
             return;
         }
-        std::vector<int> scope = enrichScope(r.model);
+        std::vector<int> scope = enrichScope(text, r.model);
         if (scope.empty()) {
-            [e.panel setStatus:@"No records to enrich." severity:2];
+            [e.panel setStatus:e.only.empty() ? N(@"No records to enrich.")
+                                              : N(@"The QSOs chosen in the Logbook aren't in the log as it is now: choose them again.")
+                      severity:2];
             return;
         }
         e.buffer = adifhost::buffer();
@@ -428,6 +442,7 @@ static void openEnrich(ADIFSource source) {
             gEnrich.changes.clear();
         }
         adifhost::treatAsAdif();
+        [gEnrich.panel setRecordsFromLogbook:gEnrich.only.size()];
         [gEnrich.panel setTarget:adifhost::documentName()];
         enrichUpdateAccount();
         [gEnrich.panel show];
@@ -435,7 +450,26 @@ static void openEnrich(ADIFSource source) {
     }
 }
 
+// The Logbook's QSOs let go: the whole log again (or the editor's selection), unless lookups are running for them.
+static void enrichWholeLog() {
+    if (gEnrich.running) return;
+    gEnrich.only.clear();
+    if (gEnrich.panel) [gEnrich.panel setRecordsFromLogbook:0];
+}
+
+void openEnrichFor(long source, const std::vector<adif::Record> &records) {
+    if (!gEnrich.running) {
+        gEnrich.only = records;
+        gEnrich.onlyBuffer = adifhost::buffer();
+        gEnrich.changes.clear();
+        if (gEnrich.panel) [gEnrich.panel setRows:std::vector<ADIFEnrichRow>()];
+    }
+    if (source != ADIFSourceQRZ && source != ADIFSourceHamQTH && source != ADIFSourceCountryData) source = ADIFSourceQRZ;
+    openEnrich((ADIFSource)source);
+}
+
 void cmdEnrich() {
+    enrichWholeLog();
     static_assert(ADIFSourceQRZ == 0, "enrichLast's default (adif_settings.h)");
     long source = settings::enrichLast.get64();
     if (source == 8 || source == 9) source = ADIFSourceCountryData;  // Country Data's numbers before 1.7, when the upload accounts took them
@@ -444,6 +478,7 @@ void cmdEnrich() {
 }
 
 void documentActivated() {
+    if (!gEnrich.only.empty() && gEnrich.onlyBuffer != adifhost::buffer()) enrichWholeLog();  // they belong to the other log
     if (enrichVisible() && !gEnrich.running) [gEnrich.panel setTarget:adifhost::documentName()];
 }
 

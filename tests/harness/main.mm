@@ -164,6 +164,7 @@ const std::vector<Mode> &modes() {
         {"LogTable", "panels", logtable::panels, {}},
         {"LogTable", "managing", logtable::managing, {}},
         {"LogTable", "files", logtable::files, {}},
+        {"LogTable", "actions", logtable::actions, {}},
         {"LogTools", "stale", logtools::stale, {}},
         {"CheckLog", "stale", checklog::stale, {}},
         {"Exports", "stale", exports::stale, {}},

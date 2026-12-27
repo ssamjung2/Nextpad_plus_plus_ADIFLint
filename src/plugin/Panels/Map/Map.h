@@ -17,6 +17,8 @@
 
 #import "Services/Opportunities.h"
 
+#include "adif_tools.h"
+
 #include <array>
 #include <string>
 #include <utility>
@@ -91,5 +93,9 @@ void showRecord(int record);
 /// Show on World Map (the Log Table's rows' menu): the Map, made and shown if it isn't, in History (your log; On the Air left), with
 /// the QSO numbered `record` chosen as showRecord chooses it.
 void showLogged(int record);
+/// World Map of These QSOs: History with only `records` shown (the active log's QSOs the Logbook chose, else showed), found in the
+/// log at each refresh, listed in Selected; the filter bar's other filters still apply, and a tag ("These 12 QSOs ✕") or Clear lets
+/// them go, as another log does.
+void showThese(const std::vector<adif::Record> &records);
 
 }  // namespace map

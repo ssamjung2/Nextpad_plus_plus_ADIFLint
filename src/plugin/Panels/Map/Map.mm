@@ -523,6 +523,16 @@ void refresh() {
         f.withinKm = places.withinKm, f.homeLat = places.homeLat, f.homeLon = places.homeLon;
         f.records = places.records;
         if (f.records == 3) f.problemGroups = adif::problemGroups(r);
+        if (!mw.only.empty() && mw.onlyBuffer != buffer()) mw.only.clear();  // they belong to another log
+        if (!mw.only.empty() && !onAir()) {  // the Logbook's QSOs, found in the log as it is now
+            std::vector<adif::Record> now = adif::records(text, r.model);
+            std::vector<long> rows(mw.only.size());
+            for (size_t i = 0; i < rows.size(); ++i) rows[i] = (long)i;
+            std::set<int> groups;
+            for (long at : adif::recordsFollowed(mw.only, rows, now))
+                if (at >= 0) groups.insert(now[(size_t)at].group);
+            f.onlyGroups = std::move(groups);
+        }
         adif::MapContext context;
         context.countries = &ADIFCountries();
         context.parks = &ADIFPotaParks();
@@ -806,6 +816,20 @@ void showLogged(int record) {
     if (!mapShown()) cmdMap();
     if (workflow() != 0) switchWorkflow(0);  // History: the log's QSOs
     showRecord(record);
+}
+
+void showThese(const std::vector<adif::Record> &records) {
+    if (!mapShown()) cmdMap();
+    if (workflow() != 0) switchWorkflow(0);  // History: the log's QSOs
+    mw.only = records;
+    mw.onlyBuffer = buffer();
+    refresh();
+    std::vector<size_t> all(mw.data.qsos.size());
+    for (size_t i = 0; i < all.size(); ++i) all[i] = i;
+    if (!all.empty()) {
+        showList(all);
+        showListKind(kListSelected);
+    }
 }
 
 void iotaGroupsChanged() {

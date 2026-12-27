@@ -162,6 +162,7 @@ MapHeader makeHeader() {
                                             @"place; the hunt stays as ticked)", ^{
         settings::Batch cleared;  // told once
         for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
+        mw.only.clear();  // the Logbook's QSOs, if they were alone
         hunt::setBand("");  // the Spots panel's band strip too
         if (onAir()) {  // every source and country again (the hunt is the sidebar's, and the Spots panel's)
             settings::mapSpotsHidden.clear();

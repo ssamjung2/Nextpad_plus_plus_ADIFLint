@@ -92,6 +92,8 @@ struct Upload {
     std::string fatal;
     NSTask *task = nil;
     NSString *tqslFile = nil;  // the file TQSL signs, removed when it ends, or when Nextpad++ quits
+    std::vector<adif::Record> only;  // the QSOs the Logbook chose (openUploadFor), found in the log at each plan; none: all
+    intptr_t onlyBuffer = 0;         // the log they are in
 };
 Upload ups[kServices];
 
@@ -290,7 +292,12 @@ void plan(Upload &u, bool keepTicks = false) {
         u.buffer = buffer();
         u.planned = version(h);
         u.results = false;
-        [u.w.pane setTarget:TF(@"Log: {name}", @{@"name" : ADIFString(documentName())})];
+        if (!u.only.empty() && u.onlyBuffer != buffer()) u.only.clear();  // they belong to another log
+        NSString *name = ADIFString(documentName());
+        [u.w.pane setTarget:u.only.empty() ? TF(@"Log: {name}", @{@"name" : name})
+                                           : TF(@"Log: {name}, the {qsos} from the Logbook",
+                                                @{@"name" : name, @"qsos" : ADIFString(plural(u.only.size(), "QSO"))})];
+        u.selectionOnly.enabled = u.only.empty();
         if (u.account) u.account.stringValue = accountLine(u.service);
         if (u.tqsl) {
             std::string p = tqsl::tqslPath();
@@ -305,6 +312,15 @@ void plan(Upload &u, bool keepTicks = false) {
                 size_t gb = adif::groupStart(r.model, g), ge = adif::groupEnd(r.model, g);
                 if (!g.header && (b == e ? (gb <= b && b <= ge) : (gb < e && ge > b))) sel.insert((int)i);
             }
+        }
+        // The Logbook's QSOs, found in the log as it is now.
+        std::set<int> only;
+        if (!u.only.empty()) {
+            std::vector<adif::Record> now = adif::records(text, r.model);
+            std::vector<long> rows(u.only.size());
+            for (size_t i = 0; i < rows.size(); ++i) rows[i] = (long)i;
+            for (long at : adif::recordsFollowed(u.only, rows, now))
+                if (at >= 0) only.insert(now[(size_t)at].group);
         }
         adif::UploadFields f = adif::uploadFields(u.service);
         u.items.clear();
@@ -345,7 +361,7 @@ void plan(Upload &u, bool keepTicks = false) {
         std::vector<bool> ticks;
         size_t wanted = 0, problems = 0, done = 0;
         for (adif::UploadItem &i : adif::uploadItems(text, r.model, u.service)) {
-            if (u.selectionOnly.state == NSControlStateValueOn && !sel.count(i.group)) continue;
+            if (!u.only.empty() ? !only.count(i.group) : u.selectionOnly.state == NSControlStateValueOn && !sel.count(i.group)) continue;
             if (location && i.problem.empty() && !i.done && !i.skip) {
                 std::string why = adif::lotwLocationProblem(recordOf[i.group], *location, certificate);
                 if (!why.empty()) {
@@ -1325,7 +1341,8 @@ void startUpload(Upload &u) {
 
 #pragma mark - The window of a service
 
-void openUpload(adif::UploadService s) {
+// The window for `s`, opened or brought forward, its list planned (unless a run is going or its end not yet seen).
+void showUpload(adif::UploadService s) {
     Upload &u = up(s);
     u.service = s;
     if (!u.w) {
@@ -1486,6 +1503,12 @@ void openUpload(adif::UploadService s) {
     [u.w show];
 }
 
+// For the whole log: the Logbook's QSOs let go, unless a run is sending them.
+void openUpload(adif::UploadService s) {
+    if (!up(s).running) up(s).only.clear();
+    showUpload(s);
+}
+
 #pragma mark - Uploads & Confirmations: every service at a glance
 
 struct Overview {
@@ -1607,6 +1630,15 @@ void overviewOpen(bool download) {
 #pragma mark - The entries
 
 namespace uploads {
+
+void openUploadFor(adif::UploadService s, const std::vector<adif::Record> &records) {
+    Upload &u = up(s);
+    if (!u.running) {
+        u.only = records;
+        u.onlyBuffer = buffer();
+    }
+    showUpload(s);  // planned for them there
+}
 
 void cmdUploadQrz() { openUpload(adif::UploadService::QRZ); }
 void cmdUploadLotw() { openUpload(adif::UploadService::LoTW); }

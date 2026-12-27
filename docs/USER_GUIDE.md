@@ -1657,14 +1657,23 @@ Editing:
   - **Edit in QSO Panel**, **Show on World Map** (the World Map view, the Map showing your log, the QSO chosen on it) and
     **Look Up (QRZ.com)** (the call's page, in your browser), for one row; **Show in Details** turns the Details panel on
     (in a frame of Operating or Activation, it shows QSO Details).
+  - **Enrich ▸ QRZ.com…**, **HamQTH…** or **Country Data (offline)…** opens Enrich Log for the rows chosen only ("Log:
+    field-day.adi, the 3 QSOs from the Logbook"): **Find Data** looks up only theirs, and nothing is written until you review
+    the changes and press Apply (one undo step).
   - **QSL ▸ Sent** sets QSL_SENT to Y and QSLSDATE to today; **Received** sets QSL_RCVD to Y and QSLRDATE to today;
     **Requested** sets QSL_RCVD to R (you asked for their card), with no date, as ADIF has it. QSOs already so are left as
     they are, and the status line says how many. One undo step for them all.
+  - **Upload ▸ LoTW…**, **Club Log…**, **QRZ.com Logbook…** or **eQSL…** opens that upload window listing the rows chosen
+    only (those already sent with **Also list QSOs already sent**); nothing is sent until you press Upload. Opened from the
+    menu bar, the window lists the whole log again.
   - **Copy as ADIF** (the records, ready to paste into a log) and **Copy as CSV** (the columns shown, with a heading row).
   - **Duplicate 1 QSO** adds a copy at the end of the log, without its upload and QSL statuses, and chooses it.
   - **Delete 1 QSO…** asks first (the number follows the rows chosen); one undo step brings them back.
-  - **Log Summary** and **Awards** turn their panels on (in a frame of Operating or Activation, they open their windows), and
-    **Go to Record in the Editor**, for one row.
+  - **Log Summary** and **Awards** turn their panels on (in a frame of Operating or Activation, they open their windows).
+  - **World Map of These QSOs** opens the World Map view with only the rows chosen when you chose several, else only the rows
+    the table shows, as its filters leave them. The Map's own filters still apply, and a tag in its filter bar ("These 12 QSOs
+    ✕") or **Clear** shows every QSO again.
+  - **Go to Record in the Editor**, for one row.
   - Then the spreadsheet's commands: **Copy**, **Paste**, **Fill Down**, **Clear Cells**, **Add Row**, **Add Field…** and
     **Remove *FIELD* from Every Record** (the field of the column under the pointer).
 
@@ -1696,6 +1705,10 @@ menu has the same menus.
   **QSOs Shown as KML…** for Google Earth (each QSO with a place, at its grid square, park or country; confirmed ones green,
   the others orange, with the date for Google Earth's time slider). Then the exports: activation logs, CSV, Cabrillo or QSL
   labels.
+- **Enrich** fills in names, QTHs, grids, zones and the like for the rows chosen, else the rows shown, else the whole log, as
+  its first line says ("Enrich 3 chosen rows from"): choose **QRZ.com…**, **HamQTH…** or **Country Data (offline)…** and
+  Enrich Log opens for them, with the changes to review before Apply writes them as one undo step. **Enrich Whole Log…** opens
+  it for the whole log, as the menu bar's Enrich Log... does.
 - **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Renumber Serials…** (for a
   contest log: STX, the serial number sent, counting from 1 in time order, each contest's QSOs apart by CONTEST_ID; on the rows
   chosen, else the rows shown; it asks first, and one undo step brings the old numbers back), **Bulk Edit…** (named for the rows

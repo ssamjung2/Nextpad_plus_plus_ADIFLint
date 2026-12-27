@@ -51,8 +51,11 @@ struct ADIFEnrichRow {
 - (std::vector<std::string>)selectedFields;
 /// The account line, translated here.
 - (void)setAccount:(NSString *)text;
-/// The log's name, shown as "Log: <name>".
+/// The log's name, shown as "Log: <name>", with how many QSOs from the Logbook when there are some.
 - (void)setTarget:(const std::string &)documentName;
+/// How many of the log's QSOs it enriches, those the Logbook chose (0: the log, or the editor's selection): named beside the log,
+/// and "Only the records in the selection" off and dimmed while there are some.
+- (void)setRecordsFromLogbook:(size_t)count;
 /// Busy (looking up): Find Data, Settings and Apply off, Stop on, and the progress bar shown from 0; not busy, the reverse.
 - (void)setBusy:(BOOL)busy;
 /// The progress bar, 0 to 1.
