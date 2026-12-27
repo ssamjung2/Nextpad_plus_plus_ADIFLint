@@ -114,8 +114,13 @@ add_library(adif_core STATIC
     src/core/adif_i18n.cpp
     src/core/adif_aids.cpp
     src/core/adif_scripts.cpp
-    src/core/adif_spots.cpp)
+    src/core/adif_spots.cpp
+    src/core/adif_satellites.cpp)
 target_include_directories(adif_core PUBLIC src/core)
+# SGP4, Vallado's code vendored unchanged (third_party/sgp4): its own warnings are left alone, and only adif_satellites.cpp sees it.
+target_sources(adif_core PRIVATE third_party/sgp4/SGP4.cpp)
+set_source_files_properties(third_party/sgp4/SGP4.cpp PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(src/core/adif_satellites.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/third_party/sgp4")
 find_package(ZLIB REQUIRED)  # macOS ships it; gzip in PMTiles map files
 target_link_libraries(adif_core PUBLIC ZLIB::ZLIB sqlite3)  # SQLite: the system library (the local database, adif_db.h)
 target_compile_options(adif_core PRIVATE ${WARNINGS})

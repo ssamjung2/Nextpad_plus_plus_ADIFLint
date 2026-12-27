@@ -67,6 +67,7 @@
 #include "adif_chase.h"
 #include "adif_hunt.h"
 #include "adif_settings.h"
+#include "adif_satellites.h"
 
 #include <algorithm>
 #include <chrono>
@@ -4687,6 +4688,110 @@ static void testLogCounts() {
     CHECK(two.dxcc.worked == 1 && two.was.worked == 1 && two.vucc.empty() && twoS.qsos == 2, "logcounts: only the QSOs counted");
 }
 
+// The amateur satellites: CelesTrak's OMM read, SGP4 against Vallado's published case, the frames against Kelso's worked examples,
+// footprints, passes, short names and SatNOGS's transmitters.
+static void testSatellites() {
+    namespace sat = adif::sat;
+    const char *kCsv =
+        "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,"
+        "EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT\r\n"
+        // Vallado's verification case 00005 (SGP4-VER.TLE, its TLE turned to OMM: day 179.78495062 of 2000)
+        "VANGUARD 1 (TEST),1958-002B,2000-06-27T18:50:19.733568,10.82419157,.1859667,34.2682,348.7242,331.7664,19.3264,0,U,5,475,"
+        "41366,.28098E-4,.23E-6,0\r\n"
+        "ISS (ZARYA),1998-067A,2026-12-26T16:04:20.616384,15.50007816,.00065658,51.6322,67.3895,170.3643,189.7473,0,U,25544,999,"
+        "60159,.10663696E-3,.5637E-4,0\r\n"
+        "ES'HAIL 2,2018-090A,2026-12-26T21:20:14.379648,1.00271185,.00012206,0.0224,26.6401,251.6576,162.9079,0,U,43700,999,"
+        "2960,0,0,0\r\n"
+        "BROKEN,2000-001A,yesterday,15,0,0,0,0,0,0,U,99999,1,1,0,0,0\r\n"
+        "ERMINAZ-2U (AO-129),2025-001A,2026-12-26T00:00:00,15.2,.001,97.5,10,20,30,0,U,101098,1,1,.0001,0,0\r\n";
+    std::vector<std::string> problems;
+    std::vector<sat::Elements> els = sat::parseOmmCsv(kCsv, &problems);
+    CHECK(els.size() == 4 && problems.size() == 1 && els[0].catalog == 5 && els[3].catalog == 101098 && els[1].name == "ISS (ZARYA)" &&
+              std::fabs(els[1].inclination - 51.6322) < 1e-9 && els[2].objectId == "2018-090A",
+          "satellites: OMM CSV read, a six-digit catalog number kept, a row with no epoch said (%zu rows, %zu problems)", els.size(),
+          problems.size());
+
+    // SGP4 (Vallado's code) against its published ephemeris for 00005 (TestSGP4/00005.e: TEME km, km/s, at 0 and 360 minutes).
+    sat::Orbit vanguard(els[0]);
+    double r[3], v[3], r6[3], v6[3];
+    const bool ran = vanguard.ok() && vanguard.teme(els[0].epochJd, r, v) && vanguard.teme(els[0].epochJd + 0.25, r6, v6);
+    auto off = [](const double a[3], double x, double y, double z) { return std::max({std::fabs(a[0] - x), std::fabs(a[1] - y), std::fabs(a[2] - z)}); };
+    const double atEpoch = off(r, 7022.46529266, -1400.08296755, 0.03995155), vAtEpoch = off(v, 1.893841015, 6.405893759, 4.534807250);
+    const double at360 = off(r6, -7154.03120202, -3783.17682504, -3536.19412294), vAt360 = off(v6, 4.741887409, -4.151817765, -2.093935425);
+    CHECK(ran && atEpoch < 1e-3 && at360 < 1e-3 && vAtEpoch < 1e-6 && vAt360 < 1e-6 && std::fabs(vanguard.periodMinutes() - 133.04) < 0.01,
+          "satellites: SGP4 as Vallado's 00005 case, %.2g km and %.2g km/s off at its epoch, %.2g and %.2g at 360 minutes", atEpoch, vAtEpoch,
+          at360, vAt360);
+
+    // The frames against Kelso's worked examples (Orbital Coordinate Systems, Parts II and III).
+    const double jdKelso = 2449991.875;  // 1995-10-01 09:00 UTC
+    double station[3];
+    sat::stationTeme({40, -75, 0}, jdKelso, station);
+    const double jdMir = sat::julianDate(1995, 11, 18, 12, 46, 0);
+    const double mir[3] = {-4400.594, 1932.870, 4760.712}, still[3] = {0, 0, 0};
+    sat::Look look = sat::lookFrom({45, -93, 0}, mir, still, jdMir);
+    sat::Geo under = sat::subPoint(mir, jdMir);
+    CHECK(std::fabs(sat::gmst(jdKelso) - 2.524218) < 1e-5 && off(station, 1703.295, 4586.650, 4077.984) < 0.01,
+          "satellites: sidereal time %.6f rad and the station at 40°N 75°W in ECI (%.3f %.3f %.3f km), as Kelso's", sat::gmst(jdKelso),
+          station[0], station[1], station[2]);
+    CHECK(std::fabs(look.azimuth - 100.36) < 0.01 && std::fabs(look.elevation - 81.52) < 0.01 && std::fabs(under.lat - 44.91) < 0.005 &&
+              std::fabs(under.lon + 92.31) < 0.005 && std::fabs(under.heightKm - 397.507) < 0.01,
+          "satellites: Mir over Minneapolis as Kelso's: azimuth %.2f, elevation %.2f; under it %.3f %.3f, %.3f km up", look.azimuth,
+          look.elevation, under.lat, under.lon, under.heightKm);
+    CHECK(std::fabs(sat::footprintKm(420) - 2250) < 10 && sat::footprintKm(420, 10) < sat::footprintKm(420) && sat::footprintKm(0) == 0,
+          "satellites: the ISS's footprint %.0f km (about 2,250), %.0f km above 10°", sat::footprintKm(420), sat::footprintKm(420, 10));
+
+    // Passes: the ISS over Madison in the day after its epoch, each rising, highest and setting in order, at the horizon at its ends;
+    // QO-100 from London, always up.
+    sat::Orbit iss(els[1]), qo100(els[2]);
+    const sat::Geo madison{43.07, -89.40, 0.27}, london{51.5, -0.1, 0};
+    std::vector<sat::Pass> issPasses = sat::passes(iss, madison, els[1].epochJd, 24, 20);
+    const double kEnds = 0.07;  // the ends are found to a second, and the ISS climbs up to 0.062° a second at the horizon
+    std::string wrong;
+    for (const sat::Pass &p : issPasses) {
+        sat::Look atRise, atTop, atSet;
+        iss.look(p.rise, madison, &atRise), iss.look(p.highest, madison, &atTop), iss.look(p.set, madison, &atSet);
+        const double minutes = (p.set - p.rise) * 1440;
+        if (!(p.rise < p.highest && p.highest < p.set) || minutes < 0.5 || minutes > 12 || (!p.upAtStart && std::fabs(atRise.elevation) > kEnds) ||
+            std::fabs(atSet.elevation) > kEnds || std::fabs(atTop.elevation - p.maxElevation) > 1e-6 || p.maxElevation > 90)
+            wrong += " " + std::to_string(minutes);
+    }
+    std::vector<sat::Pass> high = sat::passes(iss, madison, els[1].epochJd, 24, 20, 30);
+    std::vector<sat::Pass> geo = sat::passes(qo100, london, els[2].epochJd, 24);
+    sat::Geo qoUnder;
+    qo100.where(els[2].epochJd, &qoUnder);
+    CHECK(issPasses.size() >= 3 && issPasses.size() <= 8 && wrong.empty() && high.size() < issPasses.size() && geo.size() == 1 &&
+              geo[0].upAtStart && geo[0].set == 0 && std::fabs(qoUnder.lat) < 0.5 && std::fabs(qoUnder.lon - 25.9) < 1 &&
+              std::fabs(qoUnder.heightKm - 35786) < 100,
+          "satellites: %zu ISS passes over Madison in a day, each in order and at the horizon at its ends%s; %zu above 30°; QO-100 "
+          "always up from London, over %.1f %.1f, %.0f km up",
+          issPasses.size(), wrong.empty() ? "" : (" (not:" + wrong + ")").c_str(), high.size(), qoUnder.lat, qoUnder.lon, qoUnder.heightKm);
+
+    sat::Elements notSgp4 = els[1];
+    notSgp4.ephemerisType = 2;
+    CHECK(!sat::Orbit(notSgp4).ok() && !sat::Orbit(notSgp4).where(els[1].epochJd, &qoUnder), "satellites: elements not SGP4's aren't placed");
+
+    CHECK(sat::shortName("OSCAR 7 (AO-7)") == "AO-7" && sat::shortName("SAUDISAT 1C (SO-50)") == "SO-50" &&
+              sat::shortName("MOZHAETS 4 (RS22)") == "RS22" && sat::shortName("INNOSAT 16 (RS92S7)") == "RS92S7" &&
+              sat::shortName("ISS (ZARYA)") == "ISS" && sat::shortName("KKS-1 (KISEKI)") == "KKS-1" &&
+              sat::shortName("O/OREOS (USA 219)") == "O/OREOS" && sat::shortName("ES'HAIL 2") == "QO-100" &&
+              sat::shortName("RS-44 & BREEZE-KM R/B") == "RS-44" && sat::shortName("TEVEL2-4") == "TEVEL2-4" &&
+              sat::shortName("2026-195A") == "2026-195A",
+          "satellites: the names amateurs know them by, from CelesTrak's");
+
+    const char *kTransmitters =
+        R"([{"uuid":"Y9P","description":"Mode V/U FM Voice CTCSS 67.0 Hz","alive":true,"type":"Transceiver","uplink_low":145850000,)"
+        R"("uplink_high":null,"downlink_low":436795000,"downlink_high":null,"mode":"FM","uplink_mode":"FM","invert":false,"baud":0.0,)"
+        R"("norad_cat_id":27607,"status":"active"},{"description":"no number"},)"
+        R"({"description":"Mode V TLM","alive":false,"type":"Transmitter","uplink_low":null,"downlink_low":149025000,)"
+        R"("downlink_high":149025000,"mode":"FM","uplink_mode":null,"invert":false,"baud":44000.0,"norad_cat_id":27607,"status":"inactive"}])";
+    problems.clear();
+    std::vector<sat::Transmitter> tx = sat::parseSatnogsTransmitters(kTransmitters, &problems);
+    CHECK(tx.size() == 2 && problems.size() == 1 && tx[0].alive && tx[0].uplinkLow == 145850000 && tx[0].uplinkHigh == 0 &&
+              tx[0].downlinkLow == 436795000 && tx[0].uplinkMode == "FM" && tx[0].type == "Transceiver" && !tx[1].alive &&
+              tx[1].baud == 44000 && tx[1].uplinkMode.empty() && sat::parseSatnogsTransmitters("{}").empty(),
+          "satellites: SatNOGS's transmitters read (%zu, %zu problems)", tx.size(), problems.size());
+}
+
 static void testWorld() {
     size_t rings = layerShapeCount(MapLayer::Land110), points = 0;
     double minLat = 90, maxLat = -90;
@@ -8731,6 +8836,7 @@ int main(int argc, char **argv) {
     testContestAndSpothole();
     testLabels();
     testWorld();
+    testSatellites();
     testLogFilter();
     testLogCounts();
     testWorked();

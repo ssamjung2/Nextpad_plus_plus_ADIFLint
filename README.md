@@ -555,8 +555,10 @@ gives the details. Nextpad++, its host, is under the GPL v3 too.
 - IOTA's group list is © RSGB and IOTA Ltd and is not included: Settings downloads it from
   [iota-world.org](https://www.iota-world.org), when you ask, for your own use. IOTA is a
   registered trade mark of the RSGB.
-- `third_party/` holds the Nextpad++ plugin header (GPL v3) and the Scintilla headers
-  (Scintilla licence); see [`third_party/README.md`](third_party/README.md).
+- `third_party/` holds the Nextpad++ plugin header (GPL v3), the Scintilla headers
+  (Scintilla licence) and the SGP4 code of Vallado, Crawford, Hujsak and Kelso (AIAA
+  2006-6753, released without restriction); see
+  [`third_party/README.md`](third_party/README.md).
 - HamQTH data is credited in the Enrich window, as HamQTH asks.
 - Operating Aids' band plans are the IARU Regions' own (Region 1, October 2020; Region 2,
   September 2020; Region 3, November 2024), and its Q-codes those that the IARU's *Ethics and
