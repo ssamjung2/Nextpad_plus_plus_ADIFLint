@@ -405,7 +405,8 @@ std::pair<int, uint64_t> boxes() {
 }  // namespace
 
 // The spot feeds' changes are told one every half second at most (ADIFSpotsChangedNotification). Hidden, New QSO does nothing for them
-// (shown again, its check refreshes the boxes); shown, the spotting accounts' credentials are read once, not on each change.
+// (shown again, its check refreshes the boxes); shown, the spotting accounts' credentials are read once, not on each change. The feeds
+// themselves ask for their two accounts' (ClubsOTA, HRDLog.net) every 2 seconds at most, whoever is shown: allowed by the time taken.
 // Measured: 200 changes each way, the boxes' refreshes and their time, and the credential reads on the main thread.
 void quietSpots() {
     run("New QSO...");
@@ -414,8 +415,9 @@ void quietSpots() {
     if (!w) return;
     pump(0.5);
     hookReads(true);
-    auto burst = [&](int *reads, int *refreshes) {
+    auto burst = [&](int *reads, int *refreshes, int *feeds) {
         int was = mainReads();
+        CFAbsoluteTime began = CFAbsoluteTimeGetCurrent();
         auto [n0, t0] = boxes();
         // Each in a pool of its own, as each comes in an event's of its own: the Map makes its Situation's buttons again each time, and
         // 200 changes' at once can exhaust AppKit's store for them (AttributeGraph, macOS 27.3).
@@ -424,17 +426,18 @@ void quietSpots() {
         }
         auto [n1, t1] = boxes();
         *reads = mainReads() - was;
+        *feeds = 2 * (1 + (int)((CFAbsoluteTimeGetCurrent() - began) / 2));
         *refreshes = n1 - n0;
         mach_timebase_info_data_t tb;
         mach_timebase_info(&tb);
         return (double)(t1 - t0) * tb.numer / tb.denom / 1e6;
     };
-    int shownReads = 0, hiddenReads = 0, shownBoxes = 0, hiddenBoxes = 0;
-    double shownMs = burst(&shownReads, &shownBoxes);
+    int shownReads = 0, hiddenReads = 0, shownBoxes = 0, hiddenBoxes = 0, shownFeeds = 0, hiddenFeeds = 0;
+    double shownMs = burst(&shownReads, &shownBoxes, &shownFeeds);
     [w performClose:nil];
     pump(0.3);
     const bool hidden = !w.visible;
-    double hiddenMs = burst(&hiddenReads, &hiddenBoxes);
+    double hiddenMs = burst(&hiddenReads, &hiddenBoxes, &hiddenFeeds);
     hookReads(false);
     run("New QSO...");
     pump(0.5);
@@ -442,10 +445,10 @@ void quietSpots() {
     std::printf("measure: New QSO's spot boxes, 200 spots changes: shown %d refreshes in %.2f ms, %d main-thread Keychain reads; hidden %d "
                 "refreshes in %.2f ms, %d reads\n",
                 shownBoxes, shownMs, shownReads, hiddenBoxes, hiddenMs, hiddenReads);
-    CHECK(hidden && again && shownBoxes == 200 && shownReads <= 3 && hiddenBoxes == 0,
-          "New QSO's spot boxes, 200 spots changes: shown, %d refreshes in %.2f ms and %d Keychain reads on the main thread (the accounts' once "
-          "at most); hidden, %d refreshes (none) in %.2f ms (%d reads, all the app's); shown again (%d)",
-          shownBoxes, shownMs, shownReads, hiddenBoxes, hiddenMs, hiddenReads, again);
+    CHECK(hidden && again && shownBoxes == 200 && shownReads <= shownFeeds + 1 && hiddenBoxes == 0 && hiddenReads <= hiddenFeeds,
+          "New QSO's spot boxes, 200 spots changes: shown, %d refreshes in %.2f ms and %d Keychain reads on the main thread (the feeds' %d "
+          "at most, and the accounts' once); hidden, %d refreshes (none) in %.2f ms (%d reads, the feeds' %d at most); shown again (%d)",
+          shownBoxes, shownMs, shownReads, shownFeeds, hiddenBoxes, hiddenMs, hiddenReads, hiddenFeeds, again);
     [qsoWindow() orderOut:nil];
 }
 

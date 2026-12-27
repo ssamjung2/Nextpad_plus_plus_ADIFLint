@@ -408,22 +408,23 @@ void terrain() {
     SEL indexedSel = NSSelectorFromString(@"setReliefIndexedForTests:");
     bool canIndex = [mapView respondsToSelector:indexedSel];
     auto indexedOnly = [&](BOOL on) { ((void (*)(id, SEL, BOOL))objc_msgSend)(mapView, indexedSel, on); };
-    auto apartFromIndexed = [&] {  // the window server's picture against the same view drawn from the indexed images alone
+    auto apartFromIndexed = [&](int levels) {  // the window server's picture against the same view drawn from the indexed images alone
         NSData *own = mapShown();
         if (!canIndex || !own.length) return SIZE_MAX;
         drawnAgain([&] { indexedOnly(YES); });
         NSData *indexed = mapShown();
         drawnAgain([&] { indexedOnly(NO); });
-        return pixelsApart(own, indexed, NSInsetRect(mapView.bounds, NSWidth(mapView.bounds) / 4, NSHeight(mapView.bounds) / 4));
+        return pixelsApart(own, indexed, NSInsetRect(mapView.bounds, NSWidth(mapView.bounds) / 4, NSHeight(mapView.bounds) / 4), levels);
     };
     long made0 = count("made "), freed0 = count("let go "), kept0 = count("drawn kept "), indexed0 = count("indexed ");
     drawnAgain([&] { setBox(terrainBox, true); });
     long kept1 = count("drawn kept "), indexed1 = count("indexed ");
-    size_t worldApart = apartFromIndexed();
+    size_t worldApart = apartFromIndexed(2);
     long kept1b = count("drawn kept "), indexed1b = count("indexed ");
     drawnAgain([&] { showBox(70, 20, 100, 40); });  // the Himalaya, about 12x
     long kept2 = count("drawn kept "), indexed2 = count("indexed ");
-    size_t closeApart = apartFromIndexed();
+    // Enlarged, a pixel or two of the half million round 3 levels apart, by where the window lies: 4 allowed.
+    size_t closeApart = apartFromIndexed(4);
     // Drawn through a parent (a picture of the view, Export): from the indexed images alone.
     long kept3 = count("drawn kept "), indexed3 = count("indexed ");
     drawnImage(mapView, mapw.backingScaleFactor);
@@ -436,8 +437,8 @@ void terrain() {
     CHECK(parentIndexed, "Terrain drawn through a parent (a picture, Export): from the indexed images, as before (%s)",
           parentIndexed ? "yes" : "no");
     CHECK(worldApart == 0 && closeApart == 0,
-          "Terrain on the screen: the indexed images' picture, the world %zu and the Himalaya %zu of the window server's pixels past 2 levels "
-          "apart",
+          "Terrain on the screen: the indexed images' picture, the world %zu of the window server's pixels past 2 levels apart and the "
+          "Himalaya %zu past 4",
           worldApart, closeApart);
     CHECK(count("made ") - made0 == 1 && held.find("held yes") != std::string::npos && stores.find("relief.kept 64.0") != std::string::npos,
           "Terrain on: its grey images made once (%ld), held (%s)", count("made ") - made0,

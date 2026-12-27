@@ -281,9 +281,9 @@ bool layersMarked();
 NSData *mapShown();
 /// How many bytes of two such pictures differ (the longer's length when their lengths do).
 size_t bytesDiffering(NSData *a, NSData *b);
-/// The pixels of a part of the view (points, y up) where two such pictures differ by more than two levels in a sample (the window
+/// The pixels of a part of the view (points, y up) where two such pictures differ by more than `levels` levels in a sample (two: the window
 /// server's own rounding of translucent layers); SIZE_MAX when they can't be compared.
-size_t pixelsApart(NSData *a, NSData *b, NSRect part);
+size_t pixelsApart(NSData *a, NSData *b, NSRect part, int levels = 2);
 /// The Map's view with that identifier, in window coordinates (NSZeroRect none).
 NSRect inWindow(NSString *ident);
 /// A layer's box: map.<show|overlay|labels>.<layer>.

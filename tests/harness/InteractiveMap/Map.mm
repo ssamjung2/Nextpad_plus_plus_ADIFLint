@@ -88,7 +88,7 @@ size_t bytesDiffering(NSData *a, NSData *b) {
     return n;
 }
 
-size_t pixelsApart(NSData *a, NSData *b, NSRect part) {
+size_t pixelsApart(NSData *a, NSData *b, NSRect part, int levels) {
     if (!a.length || a.length != b.length) return SIZE_MAX;
     CGFloat s = mapw.backingScaleFactor;
     size_t w = (size_t)std::lround(NSWidth(mapView.bounds) * s), h = a.length / 4 / w;
@@ -100,7 +100,7 @@ size_t pixelsApart(NSData *a, NSData *b, NSRect part) {
     for (size_t row = y0; row < y1; ++row)
         for (size_t col = x0; col < x1; ++col)
             for (size_t k = 0, i = (row * w + col) * 4; k < 4; ++k)
-                if (std::abs((int)x[i + k] - (int)y[i + k]) > 2) {
+                if (std::abs((int)x[i + k] - (int)y[i + k]) > levels) {
                     ++n;
                     break;
                 }
