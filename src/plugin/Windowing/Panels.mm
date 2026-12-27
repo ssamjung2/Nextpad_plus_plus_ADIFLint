@@ -37,7 +37,10 @@
     return spec && !console::keeps(spec->id);
 }
 - (void)panelChosen:(NSMenuItem *)item {
-    if (item.representedObject) panels::toggle([item.representedObject UTF8String]);
+    if (!item.representedObject) return;
+    const std::string id = [item.representedObject UTF8String];
+    if ([item.identifier hasPrefix:@"console.toolbar."]) panels::toggleInView(id);  // the panel buttons' form in the overflow menu
+    else panels::toggle(id);
 }
 @end
 
@@ -77,9 +80,11 @@ void setShown(const std::string &id, bool on) {
     ADIFPanelShownChanged();
 }
 
-void toggle(const std::string &id) {
+void toggle(const std::string &id) { setShown(id, !shown(id)); }
+
+void toggleInView(const std::string &id) {
     if (!shown(id) && console::add(id.c_str())) return;
-    setShown(id, !shown(id));
+    toggle(id);
 }
 
 NSMenu *menu(const std::vector<const Spec *> &which, NSString *prefix) {

@@ -120,8 +120,8 @@ NSMenu *placeMenu(const char *panel);
 /// `panel` beside the frame whose front panel is `beside` (layout::Side's 0 to 3) or a tab in it (4), as Place ▸ does; false when
 /// panels can't be placed there.
 bool place(const char *panel, const char *beside, int side);
-/// A panel the Operating or Activation view shown has no place for, given a frame in it and opened there (its toolbar button, the
-/// Panels menu); false when that view isn't shown, or the panel has a place there or a window of its own: it opens as it does.
+/// A panel the Operating or Activation view shown has no place for, given a frame in it and opened there (its toolbar
+/// button); false when that view isn't shown, or the panel has a place there or a window of its own: it opens as it does.
 bool add(const char *panel);
 
 }  // namespace console

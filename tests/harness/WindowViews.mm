@@ -666,7 +666,8 @@ void activation() {
     std::string unnamed;
     for (NSToolbarItem *item in t.items) {
         if ([item.itemIdentifier hasPrefix:@"NSToolbar"]) continue;
-        if (!item.label.length) unnamed += " " + str(item.itemIdentifier);
+        const bool each = [item.itemIdentifier isEqualToString:@"activation.toolbar.switches"];  // its two buttons' names alone under them
+        if (!(each ? item.paletteLabel : item.label).length) unnamed += " " + str(item.itemIdentifier);
         if ([item isKindOfClass:NSToolbarItemGroup.class])
             for (NSToolbarItem *button in ((NSToolbarItemGroup *)item).subitems)
                 if (!button.label.length || !button.toolTip.length) unnamed += " " + str(button.itemIdentifier);
@@ -1597,6 +1598,9 @@ void placing() {
     pump(0.2);
     const bool clicked = shownBefore && !spy.dragged && (back.type == NSEventTypeLeftMouseUp || !frameOf(@"qsodetails"));
     const bool shownNow = frameOf(@"qsodetails") != nil;
+    // Any release of the first press still queued, taken: it would end the second as a click.
+    while ([NSApp nextEventMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged untilDate:nil inMode:NSDefaultRunLoopMode
+                                dequeue:YES]) {}
     [NSApp postEvent:mouse(NSEventTypeLeftMouseDragged, NSMakePoint(where.x, where.y - 60)) atStart:NO];
     [window() sendEvent:mouse(NSEventTypeLeftMouseDown, where)];
     pump(0.2);

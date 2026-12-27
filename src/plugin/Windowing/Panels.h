@@ -70,6 +70,9 @@ bool shown(const std::string &id);
 void setShown(const std::string &id, bool on);
 /// Closes a panel that shows, else shows it: the Panels menu's command and the panel buttons'.
 void toggle(const std::string &id);
+/// The same from the Operating or Activation view's toolbar: one the view has no place for gets a frame there (console::add), not a
+/// window of its own.
+void toggleInView(const std::string &id);
 
 /// The Panels menu, for the plugin's menu: Show <Panel> or Hide <Panel> for each panel of the table, as each is when the menu opens.
 /// Made once.

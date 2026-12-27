@@ -199,7 +199,7 @@ NSString *const ADIFViewChangedNotification = @"ADIFViewChangedNotification";
 // (PanelHost.h): adopted, it is a child of the window's and its view sits in its frame (the front one of a stack shows; the others wait
 // behind their tabs), and the panel shows, hides and is asked through its host. Only what has been adopted is shown; a panel in the
 // arrangement that hasn't opened yet (New QSO before an activation's log exists) takes its place when it opens. A panel not in the
-// arrangement is given a frame by its button or the Panels menu (add:); opened by anything else it is a window of its own, unless it was
+// arrangement is given a frame by its toolbar button (add:); opened by anything else it is a window of its own, unless it was
 // closed from the Operating view: then it goes back to its place there (kept in the arrangement). Each layout keeps your changes to it (Restore Default Layout forgets them), and the frames are kept at least as big as
 // their panels need.
 @implementation ADIFConsole {

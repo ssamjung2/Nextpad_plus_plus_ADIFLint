@@ -157,7 +157,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
 
 // The panel buttons: a segment each (selectAny: any number lit), each lit while its panel shows: lit from panels::shown, read again when a
 // panel shows or hides (ADIFPanelShownNotification) and whenever the toolbar validates its items, never from a state of their own; a
-// click is the Panels menu's command, panels::toggle.
+// click is panels::toggleInView: the Panels menu's command, but a panel new to the view gets a frame in it.
 - (void)followPanels {
     ADIF_ASSERT_MAIN("the console's panel buttons followed the panels");
     for (NSToolbarIdentifier toolbar in _panelButtons) {
@@ -268,7 +268,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
                                        action:nil
                                 keyEquivalent:@""];
     show.identifier = [@"console.toolbar.menu.show." stringByAppendingString:panel];
-    ADIFBlockMenuItem(show, ^{ panels::toggle(panel.UTF8String); });
+    ADIFBlockMenuItem(show, ^{ panels::toggleInView(panel.UTF8String); });
     show.enabled = !console::keeps(spec->id);
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *place = [menu addItemWithTitle:T(@"Place") action:nil keyEquivalent:@""];
@@ -538,7 +538,7 @@ NSImage *symbolOf(const panels::Spec *s) { return [NSImage imageWithSystemSymbol
     NSInteger clicked = sender == group ? group.selectedIndex : -1;
     for (NSInteger i = 0; !turned(clicked) && i < count; ++i)
         if (turned(i)) clicked = i;
-    if (turned(clicked)) panels::toggle(list[(size_t)clicked]->id);
+    if (turned(clicked)) panels::toggleInView(list[(size_t)clicked]->id);
     [self followPanels];
 }
 
