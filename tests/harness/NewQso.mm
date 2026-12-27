@@ -417,7 +417,11 @@ void quietSpots() {
     auto burst = [&](int *reads, int *refreshes) {
         int was = mainReads();
         auto [n0, t0] = boxes();
-        for (int i = 0; i < 200; ++i) [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil];
+        // Each in a pool of its own, as each comes in an event's of its own: the Map makes its Situation's buttons again each time, and
+        // 200 changes' at once can exhaust AppKit's store for them (AttributeGraph, macOS 27.3).
+        for (int i = 0; i < 200; ++i) @autoreleasepool {
+            [NSNotificationCenter.defaultCenter postNotificationName:@"ADIFSpotsChanged" object:nil];
+        }
         auto [n1, t1] = boxes();
         *reads = mainReads() - was;
         *refreshes = n1 - n0;

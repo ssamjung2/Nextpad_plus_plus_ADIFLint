@@ -1621,7 +1621,7 @@ void placing() {
 // A press at `at` (in the window), `moved` along before its release, through NSApp's queue and the window's sendEvent: as a mouse makes
 // them; `clicks` 2, the second of a double-click. The window's class says it is key meanwhile: the harness is never the active
 // application, and a control of a window that isn't key doesn't track a press.
-static void realClick(NSPoint at, CGFloat moved = 0, NSInteger clicks = 1) {
+static void realClick(NSPoint at, CGFloat moved = 0, NSInteger clicks = 1) { @autoreleasepool {
     if (NSEqualPoints(at, NSZeroPoint)) return;  // nothing found to click; at the window's corner AppKit would resize it, without end
     Class cls = window().class;
     Method method = class_getInstanceMethod(cls, @selector(isKeyWindow));
@@ -1641,12 +1641,12 @@ static void realClick(NSPoint at, CGFloat moved = 0, NSInteger clicks = 1) {
     [NSRunLoop.currentRunLoop addTimer:release forMode:NSEventTrackingRunLoopMode];
     [NSApp postEvent:event(NSEventTypeLeftMouseDown, 0) atStart:YES];  // by the queue: AppKit asks for NSApp's currentEvent
     NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.35];
-    while (NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES]) {
+    while (NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES]) @autoreleasepool {
         [NSApp sendEvent:e];
         [NSApp updateWindows];
     }
     class_replaceMethod(cls, @selector(isKeyWindow), was, method_getTypeEncoding(method));
-}
+} }
 
 // The middle of a toolbar group's button `at`, in the window, as VoiceOver has its segment.
 static NSPoint middleOf(NSToolbarItemGroup *group, NSInteger at) {
