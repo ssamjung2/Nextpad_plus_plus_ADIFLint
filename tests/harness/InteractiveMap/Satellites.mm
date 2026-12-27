@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Interactive Map's satellites: their data fetched and kept, the markers moving each second in a layer of their own, one chosen
-// (its facts, footprint and track), the globe zoomed out with the satellites in orbit and turned with it, and Offline Mode.
+// (its facts, footprint, track and section of the legend), the globe zoomed out with the satellites in orbit and turned with it, and Offline Mode.
 //
 // Never:    the network: the fixtures (lookup/satellites) hold six of CelesTrak's amateur group with their drag set to 0, so that
 //           they are placed on any date, and made-up transmitters; AO-85 has none that is heard.
@@ -89,7 +89,89 @@ NSEvent *dragged(int dx, int dy) {
     return n;
 }
 
+// The legend as VoiceOver reads it: the elements of its section with that name, drawn as things are now.
+NSArray *legendSection(NSString *name) {
+    [mapView displayIfNeeded];
+    for (id c in NSAccessibilityUnignoredChildren([mapView accessibilityChildren] ?: @[]))
+        if ([[c accessibilityLabel] isEqualToString:@"Legend"])
+            for (id section in [c accessibilityChildren])
+                if ([[section accessibilityLabel] isEqualToString:name]) return [section accessibilityChildren];
+    return nil;
+}
+
+// The section's lines, " | " between.
+std::string legendLines(NSString *name) {
+    std::string all;
+    for (id row in legendSection(name)) {
+        NSString *said = [[row accessibilityLabel] length] ? [row accessibilityLabel] : [[row accessibilityValue] description];
+        all += std::string(all.empty() ? "" : " | ") + said.UTF8String;
+    }
+    return all;
+}
+
+// The satellite chosen: its section of the legend, a line for each frequency and its orbit; the six elements opened and closed by a
+// click on their row. The legend's own box, in the sidebar and in the map's right-click.
+void legendChecks() {
+    pump(0.2);
+    const std::string closed = legendLines(@"ISS");
+    CHECK(closed.find("Uplink: 145.800 FM") == 0 && closed.find("Downlink: 437.800 FM") != std::string::npos &&
+              closed.find("SatNOGS DB, CC BY-SA 4.0") != std::string::npos && closed.find("Period: 92.9 min") != std::string::npos &&
+              closed.find("Inclination: 51.6°") != std::string::npos && closed.find("The six elements") != std::string::npos &&
+              closed.find("RAAN") == std::string::npos,
+          "the legend's section for the ISS, its elements closed: %s", closed.c_str());
+    auto press = [] {  // a click on the row, where the legend drew it
+        id row = nil;
+        for (id one in legendSection(@"ISS"))
+            if ([[one accessibilityRole] isEqualToString:NSAccessibilityDisclosureTriangleRole]) row = one;
+        if (!row) return false;
+        const NSRect f = [row accessibilityFrame];
+        const NSPoint at = [mapw convertPointFromScreen:NSMakePoint(NSMidX(f), NSMidY(f))];
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, at, 1)];
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, at, 1)];
+        pump(0.2);
+        return true;
+    };
+    const bool opened = press();
+    const std::string open = legendLines(@"ISS");
+    snapshot(mapw, "map-satellites-legend");
+    const bool shut = press();
+    CHECK(opened && shut && open.find("RAAN: 67.3895°") != std::string::npos && open.find("Eccentricity: 0.0006566") != std::string::npos &&
+              open.find("Mean motion: 15.50007816 a day") != std::string::npos && open.find("Epoch: 2026-12-26 16:04:21 UTC") != std::string::npos &&
+              open.find("Catalog number: 25544") != std::string::npos && legendLines(@"ISS").find("RAAN") == std::string::npos &&
+              [text(@"map.contact.title") hasSuffix:@"ISS"],
+          "its six elements opened and closed by a click, the ISS still chosen: %s", open.c_str());
+
+    NSButton *box = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.legend");
+    const bool on = box && box.state == NSControlStateValueOn;
+    const NSPoint corner = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
+    NSMenu *menu = [mapView menuForEvent:mouse(NSEventTypeRightMouseDown, corner, 1)];
+    NSMenuItem *item = nil;
+    for (NSMenuItem *mi in menu.itemArray)
+        if ([mi.identifier isEqualToString:@"map.menu.layer.legend"]) item = mi;
+    const bool ticked = item && item.state == NSControlStateValueOn;
+    if (item) [menu performActionForItemAtIndex:[menu indexOfItem:item]];
+    pump(0.3);
+    const bool off = iniValue("mapLegend") == "0" && box.state == NSControlStateValueOff && !legendSection(@"ISS");
+    if (box) setBox(box, true);
+    pump(0.3);
+    CHECK(on && ticked && off && iniValue("mapLegend") != "0" && legendSection(@"ISS").count,
+          "the legend's box in Layers (%d) and its item in the right-click (%d): off by the item, the box with it (%d); on again by the box", on,
+          ticked, off);
+}
+
 }  // namespace
+
+bool chooseSatellite(const char *name) {
+    NSSegmentedControl *tabs = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+    if (tabs.segmentCount < 8) return false;
+    tabs.selectedSegment = 7;
+    [tabs sendAction:tabs.action to:tabs.target];
+    if (!waitUntil([&] { return rowOf(name) >= 0; }, 5)) return false;
+    NSTableView *table = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)rowOf(name)] byExtendingSelection:NO];
+    pump(0.2);
+    return [text(@"map.contact.title") hasSuffix:@(name)];
+}
 
 void satellites() {
     openPanel(@"map");
@@ -247,6 +329,7 @@ void satellites() {
           "ISS chosen in the list: its pass, uplink, the elements' age, Show Its Passes and Follow; the list still Satellites (%ld)",
           (long)tabs.selectedSegment);
     snapshot(mapw, "map-satellites-chosen");
+    legendChecks();
     [passes performClick:nil];
     pump(0.3);
     NSGridView *times = nil;
@@ -312,6 +395,10 @@ void satellites() {
         const std::string linear = names(shown());
         pick(by, @"AO-7");
         const std::string one = names(shown());
+        pump(0.2);
+        const std::string byName = legendLines(@"AO-7");  // the filter's one: in hand without being chosen
+        CHECK(byName.find("Downlink: 145.900 CW") == 0 && byName.find("Period: 114.9 min") != std::string::npos && !legendSection(@"ISS"),
+              "the filter names AO-7: the legend has its section (%s)", byName.c_str());
         NSButton *clear = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
         const bool on = clear.enabled;
         [clear performClick:nil];

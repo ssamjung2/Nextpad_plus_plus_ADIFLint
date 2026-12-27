@@ -12,10 +12,12 @@
 #import "Services/Hunt.h"
 #import "Services/Opportunities.h"
 #import "Services/RunningContest.h"
+#import "Services/Satellites.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
 #include "adif_aids.h"
 #include "adif_enrich.h"
+#include "adif_satellites.h"
 #include "adif_scripts.h"
 #include "adif_tools.h"
 #include "adif_upload.h"
@@ -42,8 +44,26 @@ bool aidsContest() { return runningcontest::setup().preset != adif::ContestPrese
 static std::optional<aids::Activity> gActivityForTests;
 void useActivityForTests(std::optional<aids::Activity> activity) { gActivityForTests = activity; }
 
+// New QSO's contact is by a satellite.
+static bool qsoBySatellite() { return gNewQso.qso && (qsoValue("PROP_MODE") == "SAT" || !qsoValue("SAT_NAME").empty()); }
+
+std::string aidsSatellite() {
+    const std::string named = gNewQso.qso ? qsoValue("SAT_NAME") : "";
+    if (named.empty()) return satellites::inHand();
+    // Between contacts New QSO still has the last one's: the Map's choice is the newer.
+    const bool between = qsoValue("CALL").empty() && !satellites::inHand().empty() && !aidsContest();
+    return between ? satellites::inHand() : named;
+}
+
+bool aidsSatelliteInHand() { return aidsActivity() == aids::Activity::Satellite; }
+
 aids::Activity aidsActivity() {
     if (gActivityForTests) return *gActivityForTests;
+    if (qsoBySatellite()) return aids::Activity::Satellite;
+    if (!satellites::inHand().empty() && !aidsContest()) {
+        const std::string used = gNewQso.qso ? qsoValue("CALL") : "";
+        if (used.empty() || adif::lookupCall(used) != gNewQso.spotCall) return aids::Activity::Satellite;
+    }
     if (station::activation().active || aidsContest()) return aids::Activity::Activating;
     const std::string call = gNewQso.qso ? qsoValue("CALL") : "";
     if (call.empty()) return aids::Activity::Everyday;
@@ -169,6 +189,24 @@ void aidsSync(NppHandle h) {
             if (adif::uploadWanted(i)) waiting.insert(i.group);
     }
     gAids.waiting = waiting.size();
+}
+
+const AidsSatelliteQsos &aidsSatelliteQsos(NppHandle h, const std::string &name) {
+    static AidsSatelliteQsos found;
+    static adifhost::Version read;
+    static std::string readFor;
+    const std::string key = adif::sat::nameKey(name);
+    if (adifhost::current(h, read) && key == readFor) return found;
+    found = {};
+    std::string newest;
+    for (const adif::Record &rec : adif::records(adifhost::text(h), adifhost::lint(h).model)) {
+        if (key.empty() || adif::sat::nameKey(rec.get("SAT_NAME")) != key) continue;
+        ++found.count;
+        newest = std::max(newest, rec.get("QSO_DATE"));
+    }
+    if (newest.size() == 8) found.last = newest.substr(0, 4) + "-" + newest.substr(4, 2) + "-" + newest.substr(6, 2);
+    read = adifhost::version(h), readFor = key;
+    return found;
 }
 
 #pragma mark - New QSO

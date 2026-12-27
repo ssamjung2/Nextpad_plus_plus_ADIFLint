@@ -18,9 +18,11 @@
 #import "Services/Opportunities.h"
 #import "Foundation/PluginHost.h"
 #import "Services/RunningContest.h"
+#import "Services/Satellites.h"
 #import "Services/Station.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
+#import "Foundation/Timers.h"
 #import "UI/Controls.h"
 #import "Windowing/PanelHost.h"
 #import "Windowing/Panels.h"
@@ -98,6 +100,7 @@ static struct {
     ADIFAidsPanel *panel;  // its content, nil until it is first opened
     ADIFPanelHost *host;   // where it shows: its own window, or a console frame
     bool behind;           // an update was skipped while it was hidden
+    NSTimer *pass;         // Satellite, shown: its pass and Doppler again every few seconds
 } gAidsPanel;
 
 }  // namespace aidspanel
@@ -113,7 +116,7 @@ static struct {
     _aids = [[ADIFAidsView alloc] initWithPrefix:@"aids"];
     _aids.onAid = ^(NSString *action, NSInteger row) { aidspanel::aidPressed(action, row); };
     _empty = [NSTextField wrappingLabelWithString:T(@"Operating Aids are for the contact in New QSO: open New QSO, and they follow what "
-                                                    @"you are doing (Everyday, Hunting or Activating).")];
+                                                    @"you are doing (Everyday, Hunting, Activating or a satellite's pass).")];
     _empty.font = theme::small();
     _empty.textColor = theme::faint();
     _empty.identifier = @"aids.empty";
@@ -163,7 +166,7 @@ static struct {
     _empty.hidden = contents.title != nil;
 }
 
-// For the harness: the aids for an activity by its id (everyday, hunting, activating) whatever is going on, or as it goes for nil.
+// For the harness: the aids for an activity by its id (everyday, hunting, activating, satellite) whatever is going on, or as it goes for nil.
 + (void)useActivityForTests:(NSString *)ident {
     std::optional<adif::aids::Activity> activity;
     for (int i = 0; i < adif::aids::kActivityCount; ++i)
@@ -311,6 +314,16 @@ void scriptsChanged() {
     if (gNewQso.qso) updateAids(false, false);
 }
 
+// While the panel shows a satellite: it and its Doppler followed, and its data kept fresh, if the Map's layer was ever ticked (nothing
+// is fetched for the aids alone).
+static void followSatellite(bool on) {
+    constexpr double kEvery = 5;
+    satellites::setWanted(satellites::Client::Aids, on && settings::mapSatellites.get());
+    if (on == (gAidsPanel.pass != nil)) return;
+    [gAidsPanel.pass invalidate];
+    gAidsPanel.pass = on ? ui::every(kEvery, nil, ^(NSTimer *) { updateAids(false, false); }) : nil;
+}
+
 void updateAids(bool pause, bool logged) {
     if (!gNewQso.qso) return;
     const std::string call = callNow();
@@ -326,9 +339,10 @@ void updateAids(bool pause, bool logged) {
         } catch (...) {
         }
         gAidsPanel.behind = true;
-        return;
+        return followSatellite(false);
     }
     gAidsPanel.behind = false;
+    followSatellite(activity == aids::Activity::Satellite);
     ADIFAidsContents contents;
     try {
         contents = aidsContents(activity, gAidsPanel.panel ? gAidsPanel.panel.height : aids::Height::Middle, moment);
@@ -382,6 +396,10 @@ void aidPressed(NSString *action, NSInteger row) {
     }
     if ([action isEqualToString:@"next"]) {  // Hunting: the next opportunity, chosen on the map
         opportunities::nextOpportunity(1);
+        return updateAids(false, false);
+    }
+    if ([action isEqualToString:@"use"]) {  // Satellite: its fields in New QSO
+        newqso::useSpot(std::vector<std::pair<std::string, std::string>>(gAids.satelliteFields));
         return updateAids(false, false);
     }
     if ([action isEqualToString:@"restore"]) return bringBackDismissed();
@@ -573,7 +591,7 @@ static NSMenu *aidsMenu(aids::Activity activity) {
     for (int i = 0; i < 6; ++i) {
         NSMenuItem *c = choice(look, T(kColours[i]), colourNow == i, keep(settings::aidsColour.key(), kAidsColours[(size_t)i]));
         c.indentationLevel = 1;
-        if (i == 1) c.toolTip = T(@"Everyday purple, Hunting orange, Activating green");
+        if (i == 1) c.toolTip = T(@"Everyday purple, Hunting orange, Activating green, Satellite teal");
     }
 
     [menu addItem:NSMenuItem.separatorItem];

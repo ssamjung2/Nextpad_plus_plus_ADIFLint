@@ -179,6 +179,7 @@ struct MapWindowState {
     NSPopover *solarPopover = nil;  ///< its popover
     NSTimer *beaconTimer = nil;    ///< redraws as the beacons take turns
     NSTimer *satelliteTimer = nil;  ///< places the satellites each second while they show
+    NSButton *legendBox = nil;     ///< the Layers card's Legend
     NSView *satelliteBoxes = nil;   ///< the boxes under Satellites in the Layers card, there while it is ticked
     NSButton *satelliteFootprintBox = nil, *satelliteTrackBox = nil, *satelliteOrbitBox = nil;  ///< those boxes
     // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
@@ -545,6 +546,13 @@ std::string satelliteNow(long long catalog);
 std::string passClock(const adif::sat::Pass &pass);
 /// The selected panel's facts for a satellite (symbol, label, value): its passes, frequencies, its elements' age; its transmitters below.
 void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &facts, std::string &details);
+/// The satellite in hand (the one chosen, else the one the filter names On the Air) followed: the legend's section for it, and the
+/// name Operating Aids go by (satellites::inHand).
+void satelliteInHand();
+/// The legend's six elements shown or hidden.
+void toggleSatelliteElements();
+/// Use in New QSO for the satellite chosen: New QSO's satellite fields filled.
+void useSelectedSatellite();
 /// Show Its Passes and Follow, there for a satellite; another thing chosen ends Follow.
 void showSatelliteButtons(const ADIFMapHit &h);
 /// Show Its Passes: the chosen satellite's passes, beside the button.
@@ -641,6 +649,8 @@ NSView *displayControl(NSString *ident);
 NSMenuItem *displayForm(NSString *ident);
 /// The Legend and Heat Map toggles lit as the map is (fillLook's).
 void followDisplayItems();
+/// The legend hidden, or back where it was before (mapLegend): the toolbar's Legend, the Layers card's and the right-click's.
+void toggleLegend();
 /// The map's right-click at `hit`: on a marker none; elsewhere the layers, Labels, Sun and Propagation, Projection and Region, Show or
 /// Hide Filter Bar, and Map Display….
 NSMenu *displayMenu(const ADIFMapHit &hit);

@@ -129,7 +129,7 @@ not affiliated with or endorsed by the Nextpad++ or Notepad++ projects.
   your changes until **Restore Default Layout**, and **Save Layout As…** keeps your own
   (Layout Options).
 - **“Elmer” Operating Aids**, for the contact in the QSO panel and what you are doing
-  (Everyday, Hunting or Activating), as much as the panel's height has room for: the
+  (Everyday, Hunting, Activating or a satellite's pass), as much as the panel's height has room for: the
   activity's facts, what matters most first; **scripts** for the mode (phone, CW, RTTY and
   PSK, FT8 and FT4) as the steps of the exchange, written out with your station's facts, a click copying one and opening the next, and yours to edit; your
   QSOs with the call before; suggestions, from the familiar exchange to good operating practice

@@ -432,6 +432,7 @@ switch to another app or start Nextpad++ again, and it minimises to the Dock. It
 - **Carry-over:** your station's fields come from the last record (STATION_CALLSIGN,
   OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
   SUBMODE, a satellite's PROP_MODE, SAT_NAME and SAT_MODE, and CONTEST_ID). Per-contact fields start empty each time.
+  A satellite's fields that the window doesn't show are carried only to a QSO on the same band.
 - **Date and time:** QSO_DATE and TIME_ON are the current UTC time when you log. Untick
   **Use the current UTC date and time when logging** to type them, for example when entering a paper log.
 - **As you type:** BAND follows FREQ, the SUBMODE list follows MODE, reports default to 59
@@ -586,6 +587,7 @@ QSO panel open, it says that the aids are for the contact in it.
   exchange still needs; what the lookup filled, which you still have to hear ("From the lookup, so listen
   for it: CQZ 5"); and the running contest. Before a call, the exchange to copy. It doesn't say whether a
   station is a new multiplier: ADIF Lint doesn't know a contest's multipliers.
+- **Satellite**: see [A satellite's pass](#a-satellites-pass).
 
 **Before** says how many QSOs you have had with the call in this log and when the last was, or
 that this is the first. In a panel taller than 320 points the newest of them follow (date, band
@@ -651,6 +653,26 @@ A **{VARIABLE}** that has no value yet stays in the text, in orange, and the too
 The menu's **Scripts** ticks which show for the activity and mode, chooses
 the mode (**From New QSO's Mode** or one of the five), and opens **Edit Scripts…** and
 **Station Facts…**.
+
+#### A satellite's pass
+
+The aids are for a satellite when it is the one chosen on the Map, or named by its filter On the Air, and while the
+QSO panel's fields say the QSO is by one (PROP_MODE SAT or SAT_NAME). With a call in the QSO panel its SAT_NAME counts;
+between contacts, the Map's choice does. A contest, or a call from a spot you used, comes before the Map's choice.
+
+- **Now**: when it rises and where, or how long it is still up and how high; Doppler on its downlink; your
+  activation's count; how many QSOs you have by it in this log.
+- **Send next**, for an FM satellite: the frequencies and tone, listening first, the steps for Doppler on 435 MHz, and
+  keeping it short. For a linear one: the sidebands (LSB up and USB down where it inverts), finding your own signal
+  with little power, and tuning only the higher band. The step for now is filled in.
+- **Log**: the fields such a QSO needs, with **Use in New QSO** to fill them: PROP_MODE, SAT_NAME (the ISS as ARISS,
+  [LoTW's name](https://lotw.arrl.org/lotw-help/satellite-qsos/), checked 2026-12-27), SAT_MODE (such as V/U), BAND and
+  BAND_RX, and an FM satellite's FREQ and FREQ_RX. A linear satellite's frequencies are yours to fill, since they are
+  where you were in its band. They stay for the next contact; a spot you use clears them. SAT_MODE is left empty for a
+  10 m link, which sources give different letters.
+
+The passes need your grid (Settings, Your Station, or your log's MY_GRIDSQUARE). The orbit and frequencies are those the
+Map's Satellites layer fetched: tick it once. The aids fetch nothing by themselves.
 
 **Edit Scripts…** lists every script, built in or yours, with its name, what it is for (Everyday, Hunting,
 Activating), its modes, when it shows (before a contact or during one) and its text; the tick shows it in “Elmer”
@@ -972,7 +994,7 @@ something you type in.
 | **Spots** | The activators and stations spotted, as a table ([Spots](#spots)). |
 | **QSO Details** | Who you are working, why the contact is worth having, what the lookup found. |
 | **Static Map** | The contact and your station on a small map, and the spot's card. |
-| **“Elmer” Operating Aids** | Facts for what you are doing (Everyday, Hunting, Activating), the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
+| **“Elmer” Operating Aids** | Facts for what you are doing (Everyday, Hunting, Activating, a satellite's pass), the scripts as steps, your QSOs with the call before, suggestions, and the band plan and Q-codes, as much as its height has room for ([“Elmer” Operating Aids](#elmer-operating-aids)). |
 | **Clocks** | UTC, your local time and the time zones you choose. |
 | **Spot Configuration**, **Your Station** | Settings' sections, to keep in sight while you operate. |
 
@@ -1945,7 +1967,7 @@ Each layer in the sidebar's **Layers** card has up to three boxes, in three grou
 the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)), and so
 is **New QSO**, the contact you are logging, with one box, All (see [The contact you are
 logging](#the-contact-you-are-logging)) and **Satellites**, with All and Labels (see
-[Satellites](#satellites)):
+[Satellites](#satellites)). **Legend**, at the top of the card and in the map's right-click, shows or hides the legend:
 
 - **Worked** marks what you worked on that layer: the worked grid squares, countries, states,
   counties and zones shaded in the map's colours, the POTA parks you worked badged, the IOTA
@@ -2698,6 +2720,11 @@ transmitter SatNOGS lists as working.
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
   the frequencies to use, every working transmitter under Details, and how old its orbit is. **Show Its Passes** lists
   the next 24 hours: where it rises and sets, and how high it goes.
+- **The legend** has a section for the satellite chosen, or named by the filter: its frequencies, with an FM or CW
+  downlink as Doppler has it now while it is up (a linear one: how far it has moved), its period, height and
+  inclination, and the age of its elements. Click **The six elements** to open or close the Keplerian ones, with their
+  epoch and catalog number.
+- **New QSO** fills the QSO panel for it, as **Use in New QSO** in [“Elmer” Operating Aids](#a-satellites-pass) does.
 - **Follow** keeps the satellite in the middle as it moves. Moving the map yourself stops it; zooming doesn't.
 - **The list's Satellites tab**, there while the layer shows, has each satellite's state now, next pass, highest
   elevation, downlink and mode. A green dot marks those up now.

@@ -507,6 +507,7 @@ void fillBandConditions() {
 
 void useSelectedSpot() {
     ADIFMapHit h = mw.view.selectedHit;
+    if (h.kind == ADIFMapHit::Satellite) return useSelectedSatellite();
     if (h.kind != ADIFMapHit::Spot || h.index >= mw.view.spots.size() || !mw.spotHandler) return;
     const adif::Spot &sp = mw.view.spots[h.index].spot;
     mw.spotHandler(adif::spotQsoFields(sp));

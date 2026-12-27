@@ -20,6 +20,7 @@
 #include <memory>
 
 NSString *const ADIFSatellitesChangedNotification = @"ADIFSatellitesChanged";
+NSString *const ADIFSatelliteInHandChangedNotification = @"ADIFSatelliteInHandChangedNotification";
 
 namespace satellites {
 
@@ -37,6 +38,8 @@ NSString *const kTransmittersUrl = @"https://db.satnogs.org/api/transmitters/?fo
 
 struct {
     bool wanted = false, loaded = false;
+    bool client[2] = {false, false};  // who wants them, by Client
+    std::string inHand;
     bool askingElements = false, askingTransmitters = false;
     std::vector<Satellite> list;
     std::map<long long, Transmitters> transmitters;  // by catalog number
@@ -179,7 +182,9 @@ std::string utc(long long at, const char *format) {
 
 // MARK: - What Satellites.h declares
 
-void setWanted(bool wanted) {
+void setWanted(Client client, bool on) {
+    s.client[(int)client] = on;
+    const bool wanted = s.client[0] || s.client[1];
     if (wanted == s.wanted) return;
     s.wanted = wanted;
     if (!wanted) {
@@ -199,6 +204,24 @@ void setWanted(bool wanted) {
 }
 
 const std::vector<Satellite> &all() { return s.list; }
+
+void readKept() { load(); }
+
+const Satellite *named(const std::string &name) {
+    const std::string key = adif::sat::nameKey(name);
+    if (key.empty()) return nullptr;
+    for (const Satellite &one : s.list)
+        if (adif::sat::nameKey(one.name) == key) return &one;
+    return nullptr;
+}
+
+const std::string &inHand() { return s.inHand; }
+
+void setInHand(const std::string &name) {
+    if (name == s.inHand) return;
+    s.inHand = name;
+    [[NSNotificationCenter defaultCenter] postNotificationName:ADIFSatelliteInHandChangedNotification object:nil];
+}
 
 bool transmittersKnown() { return !s.transmitters.empty(); }
 

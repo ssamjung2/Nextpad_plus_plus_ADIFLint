@@ -273,6 +273,7 @@ NOTIFICATIONS = {
     'ADIFShortcutsRestoredNotification': 'the kept shortcuts put on the menus again',
     'ADIFSolarChangedNotification': 'space weather',
     'ADIFSatellitesChangedNotification': 'the satellites',
+    'ADIFSatelliteInHandChangedNotification': 'the satellite in hand on the Map',
     'ADIFSpecUpdateChangedNotification': "the ADIF version check's state and its result",
     'ADIFSpotsChangedNotification': 'the spots',
     'ADIFSyncChangedNotification': "the pipelines and their activity",

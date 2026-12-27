@@ -1601,6 +1601,22 @@
     "ko": "Every tool window and Settings centred at its first size: where you left them forgotten. They belong to no layout."
    }
   },
+  "Everyday purple, Hunting orange, Activating green": {
+   "translations": {
+    "de": "Alltag violett, Jagd orange, Aktivierung grün",
+    "es": "Cotidiano morado, Caza naranja, Activación verde",
+    "fr": "Quotidien violet, Chasse orange, Activation vert",
+    "ja": "普段は紫、ハンティングはオレンジ、アクティベーションは緑",
+    "ko": "일상은 보라, 헌팅은 주황, 액티베이션은 초록"
+   },
+   "after": {
+    "de": "Everyday",
+    "es": "Everyday",
+    "fr": "Everyday",
+    "ja": "Everyday",
+    "ko": "Everyday"
+   }
+  },
   "Expand": {
    "translations": {
     "de": "Öffnen",
@@ -3551,6 +3567,22 @@
     "fr": "Operating Aids ({style}): hidden",
     "ja": "Operating Aids ({style}): hidden",
     "ko": "Operating Aids ({style}): hidden"
+   }
+  },
+  "Operating Aids are for the contact in New QSO: open New QSO, and they follow what you are doing (Everyday, Hunting or Activating).": {
+   "translations": {
+    "de": "Die Betriebshilfen gelten dem Kontakt in Neues QSO: Öffnen Sie Neues QSO, dann folgen sie dem, was Sie tun (Alltag, Jagd oder Aktivierung).",
+    "es": "Las ayudas de operación son para el contacto de Nuevo QSO: abre Nuevo QSO y seguirán lo que estás haciendo (Cotidiano, Caza o Activación).",
+    "fr": "Les aides au trafic portent sur le contact de Nouveau QSO : ouvrez Nouveau QSO, et elles suivent ce que vous faites (Quotidien, Chasse ou Activation).",
+    "ja": "運用サポートは新規 QSO の交信のためのものです: 新規 QSO を開くと、あなたの運用 (普段、ハンティング、アクティベーション) に合わせて表示されます。",
+    "ko": "운용 도움은 새 QSO의 교신을 위한 것입니다: 새 QSO를 열면 하고 있는 일(일상, 헌팅, 액티베이션)에 따라 표시됩니다."
+   },
+   "after": {
+    "de": "Operating Aids",
+    "es": "Operating Aids",
+    "fr": "Operating Aids",
+    "ja": "Operating Aids",
+    "ko": "Operating Aids"
    }
   },
   "Operating Aids come with an operating style (Social, Chasing, Contest or Portable, in the Map's toolbar), for the contact in New QSO.": {
@@ -7027,6 +7059,22 @@
     "fr": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
     "ja": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten",
     "ko": "{style} as at first: its defaults again (yours from Save, else the recommended); the changes you made since are forgotten"
+   }
+  },
+  "“Elmer” Operating Aids: facts and suggestions for the contact in the QSO panel, for what you are doing (Everyday, Hunting or Activating; on while it shows; click again to close it)": {
+   "translations": {
+    "de": "„Elmer“-Betriebshilfen: Fakten und Vorschläge zum Kontakt im QSO-Bereich, für das, was Sie tun (Alltag, Jagd oder Aktivierung; an, solange er angezeigt wird; erneut klicken zum Schließen)",
+    "es": "Ayudas de operación «Elmer»: datos y sugerencias para el contacto del panel QSO, según lo que estás haciendo (Cotidiano, Caza o Activación; activado mientras se muestra; haz clic de nuevo para cerrarlo)",
+    "fr": "Aides au trafic « Elmer » : faits et suggestions pour le contact du panneau QSO, selon ce que vous faites (Quotidien, Chasse ou Activation ; actif tant qu'il est affiché ; cliquez de nouveau pour le fermer)",
+    "ja": "「Elmer」運用サポート: QSO パネルの交信についての事実と提案を、あなたの運用 (普段、ハンティング、アクティベーション) に合わせて表示 (表示中はオン、もう一度クリックで閉じる)",
+    "ko": "“Elmer” 운용 도움: QSO 패널의 교신에 대한 사실과 제안을 하고 있는 일(일상, 헌팅, 액티베이션)에 맞춰 보여 줍니다(표시되는 동안 켜짐, 다시 클릭하면 닫힘)"
+   },
+   "after": {
+    "de": "“Elmer” Operating Aids",
+    "es": "“Elmer” Operating Aids",
+    "fr": "“Elmer” Operating Aids",
+    "ja": "“Elmer” Operating Aids",
+    "ko": "“Elmer” Operating Aids"
    }
   },
   "“Elmer” Operating Aids: the operating style's facts and suggestions for the contact in the QSO panel (on while it shows; click again to close it)": {

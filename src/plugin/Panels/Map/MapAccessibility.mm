@@ -112,7 +112,7 @@ NSString *spotName(const adif::Spot &s) { return ADIFString(s.activator + '|' + 
 }
 
 - (void)speakLegendRow:(const ADIFLegendRow &)row at:(NSRect)rect {
-    _legendSpoken.push_back({row.text, rect, row.layer, row.toggle, row.off, row.mark == LegendMark::Heading});
+    _legendSpoken.push_back({row.text, rect, row.layer, row.toggle, row.off, row.mark == LegendMark::Heading, row.mark == LegendMark::Disclosure});
 }
 
 - (NSRect)spokenRowRect:(NSInteger)row {
@@ -164,8 +164,8 @@ NSString *spotName(const adif::Spot &s) { return ADIFString(s.activator + '|' + 
         if (r.toggle.empty()) {
             e.accessibilityRole = NSAccessibilityStaticTextRole;
             e.accessibilityValue = ADIFString(r.text);
-        } else {  // a checkbox: on while the entry shows; a press turns it as a click does
-            e.accessibilityRole = NSAccessibilityCheckBoxRole;
+        } else {  // a checkbox: on while the entry shows (a disclosure: its lines); a press turns it as a click does
+            e.accessibilityRole = r.disclosure ? NSAccessibilityDisclosureTriangleRole : NSAccessibilityCheckBoxRole;
             e.accessibilityLabel = ADIFString(r.text);
             e.accessibilityValue = @(r.off ? 0 : 1);
             std::string key = r.toggle;

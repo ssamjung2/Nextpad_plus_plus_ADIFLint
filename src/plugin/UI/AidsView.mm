@@ -139,7 +139,7 @@ static bool same(NSString *a, NSString *b) { return a == b || [a isEqualToString
 static bool operator==(const ADIFAidRow::Piece &a, const ADIFAidRow::Piece &b) { return a.text == b.text && a.severity == b.severity; }
 static bool operator==(const ADIFAidRow &a, const ADIFAidRow &b) {
     auto values = [](const ADIFAidRow &r) {
-        return std::tie(r.kind, r.text, r.why, r.title, r.severity, r.most, r.note, r.next, r.count, r.needed, r.step, r.steps, r.copied, r.typed,
+        return std::tie(r.kind, r.text, r.why, r.title, r.severity, r.most, r.note, r.next, r.use, r.count, r.needed, r.step, r.steps, r.copied, r.typed,
                         r.open);
     };
     return values(a) == values(b) && a.pieces == b.pieces && same(a.symbol, b.symbol);
@@ -459,6 +459,9 @@ static NSStackView *columnOf(NSArray<NSView *> *views, CGFloat spacing) {
     } else if (r.next) {
         [links addObject:[self link:T(@"Next") ident:[self named:@"next" line:line]
                                 tip:T(@"Choose it on the map: the next opportunity (⌥⌘G in the Map)") line:line]];
+    } else if (r.use) {
+        [links addObject:[self link:T(@"Use in New QSO") ident:[self named:@"use" line:line]
+                                tip:T(@"Fill these fields in New QSO; they stay from one contact to the next") line:line]];
     } else if (r.kind == ADIFAidRow::Restore) {
         NSButton *back = [self link:T(@"Bring Back") ident:[self named:@"restore" line:line]
                                 tip:T(@"Bring back every dismissed suggestion, for every activity") line:line];

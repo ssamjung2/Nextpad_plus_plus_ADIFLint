@@ -85,6 +85,7 @@ void makeMapView() {
     // A legend entry clicked: another program's references (as Other programs' menu), or a kind
     // or band of spots, off or on.
     mw.view.onLegendToggle = ^(const std::string &id) {
+        if (id == "satellite.elements") return toggleSatelliteElements();
         if (id.rfind("program.", 0) == 0) {
             std::set<std::string> h = hiddenPrograms();
             if (!h.erase(id.substr(8))) h.insert(id.substr(8));

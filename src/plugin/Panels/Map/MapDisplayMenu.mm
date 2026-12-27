@@ -71,6 +71,7 @@ void addLayerItems(NSMenu *menu) {
     for (const MapLayerSpec &l : mapLayers())
         if (NSButton *box = mw.show[l.id] ?: mw.overlay[l.id])
             [menu addItem:boxItem(menuTitle(l), [@"map.menu.layer." stringByAppendingString:l.ident], box)];
+    if (mw.legendBox) [menu addItem:boxItem(T(@"Legend"), @"map.menu.layer.legend", mw.legendBox)];
 }
 
 }  // namespace
@@ -180,10 +181,7 @@ int legendWas = 1;                                                 // where the 
 // The toggles' acts: the legend hidden or back where it was; the heat map as the sidebar's box.
 void toggleDisplay(NSString *ident) {
     if ([ident isEqualToString:@"map.display.legend"]) {
-        const int at = settings::mapLegend.get();
-        if (at > 0) legendWas = at;
-        settings::mapLegend.set(at > 0 ? 0 : legendWas);
-        applyLook();
+        toggleLegend();
     } else if ([ident isEqualToString:@"map.display.heatmap"] && mw.heatBox) {
         mw.heatBox.state = mw.heatBox.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
         [NSApp sendAction:mw.heatBox.action to:mw.heatBox.target from:mw.heatBox];
@@ -218,6 +216,14 @@ void refill(NSMenu *menu, void (*fill)(NSMenu *), bool button) {
 @end
 
 namespace map {
+
+void toggleLegend() {
+    const int at = settings::mapLegend.get();
+    if (at > 0) legendWas = at;
+    settings::mapLegend.set(at > 0 ? 0 : legendWas);
+    applyLook();
+    fillLook();
+}
 
 NSView *displayControl(NSString *ident) {
     const DisplayItem *d = displayItem(ident);
@@ -281,6 +287,7 @@ void followDisplayItems() {
         if (NSButton *b = (NSButton *)displayControls[ident]) b.state = on ? NSControlStateValueOn : NSControlStateValueOff;
     };
     lit(@"map.display.legend", settings::mapLegend.get() > 0);
+    mw.legendBox.state = settings::mapLegend.get() > 0 ? NSControlStateValueOn : NSControlStateValueOff;
     lit(@"map.display.heatmap", mw.heatBox.state == NSControlStateValueOn);
 }
 

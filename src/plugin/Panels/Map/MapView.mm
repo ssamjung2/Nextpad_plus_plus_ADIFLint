@@ -1689,7 +1689,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
         if (rows.size() > before) _legendLayers.push_back(l->id);
     }
     if (rows.empty()) return [self legendAt:NSZeroRect];
-    if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty(); }))
+    if (std::any_of(rows.begin(), rows.end(), [](const Entry &e) { return !e.toggle.empty() && e.mark != LegendMark::Disclosure; }))
         rows.push_back({LegendMark::Text, nil, tr("Click an entry to hide or show it"), "", false, true});
 
     NSDictionary *text = @{NSFontAttributeName : [NSFont systemFontOfSize:11 * _look.textScale],
@@ -1767,7 +1767,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
         }
         if (!e.note) [self speakLegendRow:e at:rowRect];  // the hint under the rest says what VoiceOver's checkboxes say
         [NSGraphicsContext saveGraphicsState];
-        if (e.off)
+        if (e.off && e.mark != LegendMark::Disclosure)
             CGContextSetAlpha(NSGraphicsContext.currentContext.CGContext,
                               NSWorkspace.sharedWorkspace.accessibilityDisplayShouldIncreaseContrast ? 0.5 : 0.35);
         if (e.mark == LegendMark::ParkHunted || e.mark == LegendMark::ParkActivated || e.mark == LegendMark::ParkNotWorked) {
@@ -1826,6 +1826,13 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
                     [m moveToPoint:NSMakePoint(c.x, c.y + 5)];
                     [m lineToPoint:NSMakePoint(c.x - 3.5, c.y - 5)];
                     [m lineToPoint:NSMakePoint(c.x + 3.5, c.y - 5)];
+                    [m closePath];
+                    break;
+                case LegendMark::Disclosure:  // pointing down when open, else along the text
+                    m = [NSBezierPath bezierPath];
+                    [m moveToPoint:e.off ? NSMakePoint(c.x - 2.5, c.y + 4.5) : NSMakePoint(c.x - 4.5, c.y + 2.5)];
+                    [m lineToPoint:e.off ? NSMakePoint(c.x + 3.5, c.y) : NSMakePoint(c.x + 4.5, c.y + 2.5)];
+                    [m lineToPoint:e.off ? NSMakePoint(c.x - 2.5, c.y - 4.5) : NSMakePoint(c.x, c.y - 3.5)];
                     [m closePath];
                     break;
                 case LegendMark::DashedBox: {

@@ -120,6 +120,7 @@ const std::vector<Mode> &modes() {
         {"InteractiveMap", "terrain", interactivemap::terrain, {}},
         {"InteractiveMap", "propagation", interactivemap::propagation, {}},
         {"Satellites", "layer", interactivemap::satellites, {"InteractiveMap.opening"}},
+        {"Satellites", "aids", operatingaidspanel::satellite, {}},
         {"InteractiveMap", "overlays", interactivemap::overlays, {}},
         {"InteractiveMap", "pota", interactivemap::pota, {}},
         {"InteractiveMap", "programs", interactivemap::programs, {}},

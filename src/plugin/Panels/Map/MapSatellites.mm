@@ -77,6 +77,12 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     if (_satellites.empty()) [self markChanges:kChangeChrome];
 }
 
+- (void)setSatelliteNotes:(ADIFMapSatelliteNotes)notes {
+    if (notes == _satelliteNotes) return;
+    _satelliteNotes = std::move(notes);
+    [self markChanges:kChangeChrome];
+}
+
 - (const std::vector<ADIFMapSatellite> &)satellites {
     return _satellites;
 }
@@ -260,6 +266,14 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     rows.push_back({LegendMark::Satellite, nil, tr("where it is now")});
     if (_look.satelliteFootprint) rows.push_back({LegendMark::SatelliteFootprint, nil, tr("chosen: its footprint")});
     if (_look.satelliteTrack) rows.push_back({LegendMark::SatelliteTrack, nil, tr("chosen: its next orbit")});
+    const ADIFMapSatelliteNotes &n = _satelliteNotes;
+    if (n.name.empty()) return;
+    rows.push_back({LegendMark::Heading, nil, n.name});
+    for (const std::string &line : n.lines) rows.push_back({LegendMark::Text, nil, line});
+    if (n.elements.empty()) return;
+    rows.push_back({LegendMark::Disclosure, ink(paletteAt(_look.palette), 0.75), tr("The six elements"), "satellite.elements", !n.open});
+    if (n.open)
+        for (const std::string &line : n.elements) rows.push_back({LegendMark::Text, nil, line});
 }
 
 - (void)drawSatelliteLegendMark:(LegendMark)mark at:(NSPoint)p {
@@ -404,6 +418,7 @@ void placeSatellites() {
     for (const ADIFMapSatellite &s : list) are.push_back(s.catalog);
     [mw.view setSatellites:std::move(list) track:std::move(track)];
     if (were != are) queueViewList();  // the list's rows and its tab's count
+    satelliteInHand();
 }
 
 void tick() {
@@ -441,18 +456,19 @@ void satelliteFactsChanged() {
 void updateSatellites() {
     ADIF_ASSERT_MAIN("the Map's satellites");
     if (!mapShown() || !settings::mapSatellites.get()) return stopSatellites();
-    satellites::setWanted(true);
+    satellites::setWanted(satellites::Client::Map, true);
     if (!mw.satelliteTimer) mw.satelliteTimer = ui::every(1, nil, ^(NSTimer *) { tick(); });
     placeSatellites();
     workOutPasses();
 }
 
 void stopSatellites() {
-    satellites::setWanted(false);
+    satellites::setWanted(satellites::Client::Map, false);
     [mw.satelliteTimer invalidate];
     mw.satelliteTimer = nil;
     rings.clear();
     [mw.view setSatellites:{} track:{}];
+    satelliteInHand();
 }
 
 void observeSatellites() {

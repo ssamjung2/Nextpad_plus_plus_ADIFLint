@@ -326,6 +326,8 @@ void terrain();
 void propagation();
 /// The amateur satellites (the fixtures' six): fetched, kept, moving, chosen, in orbit round the globe and turned with it, off line.
 void satellites();
+/// The satellite chosen in the Map's list, whose layer shows; false when it has no row.
+bool chooseSatellite(const char *name);
 /// Region and overlays, worked states, More Filters' places, counties and cities, IOTA.
 void overlays();
 /// The map turned and zoomed to show that box (west, south, east, north).
@@ -435,6 +437,8 @@ void suggestions();
 void blocks();
 /// The scripts as steps: opened, copied and moved on, with the pointer and the keyboard; none for a mode, said.
 void steps();
+/// A satellite's pass: chosen on the Map or in New QSO, how to work it, its fields filled and let go of by an ordinary QSO.
+void satellite();
 /// The band plan and the Q-codes, with no contact in hand and when asked for.
 void reference();
 /// What is going on chooses the activity: Everyday; Hunting for a station spotted or a spot used; Activating in an activation or a

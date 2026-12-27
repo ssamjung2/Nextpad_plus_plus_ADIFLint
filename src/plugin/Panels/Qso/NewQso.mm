@@ -28,6 +28,7 @@
 #import "Services/CurrentQso.h"
 #import "Services/Radio.h"
 #import "Services/RunningContest.h"
+#import "Services/Satellites.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
 #import "Foundation/Strings.h"
@@ -216,6 +217,13 @@ static QsoCheck checkQso(NppHandle h) {
 
 #pragma mark - The spot boxes
 
+// The station's details the window doesn't show, copied from the log's last record for a QSO on New QSO's band.
+static adif::FieldList carriedHidden(std::string_view text, const adif::DocModel &m, const std::vector<std::string> &shown) {
+    std::string band = qsoValue("BAND");
+    if (band.empty()) band = adif::bandForFrequency(qsoValue("FREQ"));
+    return adif::hiddenStationFieldsOn(band, text, m, shown);
+}
+
 // What spotting sees of the QSO being entered: its fields, then the station's and those carried from the last record.
 static adif::FieldList spotFields(const adif::FieldList &shown) {
     adif::FieldList fields = shown;
@@ -225,7 +233,7 @@ static adif::FieldList spotFields(const adif::FieldList &shown) {
         std::vector<std::string> names;
         for (const auto &f : shown) names.push_back(f.first);
         if (settings::qsoCarryHidden.get())
-            for (auto &f : adif::hiddenStationFields(adifhost::text(h), adifhost::lint(h).model, names)) fields.push_back(std::move(f));
+            for (auto &f : carriedHidden(adifhost::text(h), adifhost::lint(h).model, names)) fields.push_back(std::move(f));
     } catch (...) {
     }
     return fields;
@@ -336,7 +344,7 @@ static void logQso() {
         std::vector<std::string> shown;
         for (const auto &f : c.fields) shown.push_back(f.first);
         adif::FieldList hidden;
-        if (settings::qsoCarryHidden.get()) hidden = adif::hiddenStationFields(text, r.model, shown);
+        if (settings::qsoCarryHidden.get()) hidden = carriedHidden(text, r.model, shown);
         // The station profile and activation win over the last record, for the fields not shown.
         for (const auto &f : station::stationFields())
             if (std::find(shown.begin(), shown.end(), f.first) == shown.end()) hidden = adif::overlay(hidden, {f});
@@ -532,6 +540,11 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             ui::observe(name, nil, nil, ^(NSNotification *) {
                 if (!qsoValue("CALL").empty()) aidspanel::updateAids(false, false);
             });
+        // Another satellite in hand on the Map, or its data arrived: Satellite's help.
+        ui::observe(ADIFSatelliteInHandChangedNotification, nil, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });
+        ui::observe(ADIFSatellitesChangedNotification, nil, nil, ^(NSNotification *) {
+            if (aidspanel::aidsSatelliteInHand()) aidspanel::updateAids(false, false);
+        });
         // Offline Mode: Activating says so.
         settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { aidspanel::updateAids(false, false); });
         // The call settled (its lookup answered, or a field left): the aids for it, at the moment the Map moves to the contact.
@@ -583,7 +596,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
         if (std::find(shown.begin(), shown.end(), f.first) == shown.end())
             fromStation += (fromStation.empty() ? "" : ", ") + f.first + " " + f.second;
     if (settings::qsoCarryHidden.get())
-        for (const auto &f : adif::hiddenStationFields(text, r.model, shown))
+        for (const auto &f : carriedHidden(text, r.model, shown))
             if (std::none_of(mine.begin(), mine.end(), [&](const auto &m) { return m.first == f.first; }))
                 note += (note.empty() ? "" : ", ") + f.first + " " + f.second;
     if (!note.empty()) note = trf("Also written, from the last record: {fields}", {{"fields", note}});
@@ -717,6 +730,25 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
                 if (typed.count(q.name)) q.value = typed[q.name];
             showQsoRows(h, adifhost::lint(h));
         }
+        // A satellite's fields each in a row of its own; and an ordinary spot after a satellite's QSO lets go of them.
+        const bool satellite = std::any_of(fields.begin(), fields.end(), [](const auto &f) { return f.first == "PROP_MODE"; });
+        static const char *const kSatelliteFields[] = {"PROP_MODE", "SAT_NAME", "SAT_MODE", "BAND_RX", "FREQ_RX"};
+        if (satellite) {
+            std::map<std::string, std::string> typed;
+            for (const auto &v : [gNewQso.qso values]) typed[v.first] = v.second;
+            bool added = false;
+            for (const char *name : kSatelliteFields)
+                if (!qsoHasField(name) && std::any_of(fields.begin(), fields.end(), [&](const auto &f) { return f.first == name; }))
+                    gNewQso.qsoFields.push_back({name, "", true}), added = true;
+            if (added) {
+                for (adif::QsoField &q : gNewQso.qsoFields)
+                    if (typed.count(q.name)) q.value = typed[q.name];
+                showQsoRows(h, adifhost::lint(h));
+            }
+        } else if (qsoValue("PROP_MODE") == "SAT") {
+            for (const char *name : kSatelliteFields)
+                if (qsoHasField(name)) [gNewQso.qso setValue:"" forField:name];
+        }
         bool mode = false, submode = false;
         for (const auto &f : fields) {
             [gNewQso.qso setValue:f.second forField:f.first];
@@ -730,7 +762,7 @@ void useSpot(const std::vector<std::pair<std::string, std::string>> &fields) {
         scheduleLookup();  // the spot's call and park: country, distance and the park's history
         settleQso();
         [gNewQso.qso show];
-        [gNewQso.qso focusField:"RST_RCVD"];
+        [gNewQso.qso focusField:satellite && qsoValue("CALL").empty() ? "CALL" : "RST_RCVD"];
     } catch (...) {
     }
 }

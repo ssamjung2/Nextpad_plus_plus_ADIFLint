@@ -502,6 +502,21 @@ std::vector<std::pair<std::string, std::string>> hiddenStationFields(std::string
     return out;
 }
 
+std::vector<std::pair<std::string, std::string>> hiddenStationFieldsOn(std::string_view band, std::string_view text, const DocModel &m,
+                                                                       const std::vector<std::string> &shown) {
+    std::vector<std::pair<std::string, std::string>> out = hiddenStationFields(text, m, shown);
+    bool satellite = false;
+    for (const auto &[name, value] : lastRecordFields(text, m)) {
+        if (name == "BAND" && equalsNoCase(value, band)) return out;
+        satellite |= (name == "PROP_MODE" && equalsNoCase(value, "SAT")) || (name == "SAT_NAME" && !value.empty());
+    }
+    if (satellite)
+        out.erase(std::remove_if(out.begin(), out.end(),
+                                 [](const auto &f) { return f.first == "PROP_MODE" || f.first == "SAT_NAME" || f.first == "SAT_MODE"; }),
+                  out.end());
+    return out;
+}
+
 Layout recordLayout(std::string_view text, const DocModel &m) {
     for (auto it = m.groups.rbegin(); it != m.groups.rend(); ++it) {
         if (it->header || it->fieldCount < 2) continue;

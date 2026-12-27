@@ -21,13 +21,16 @@
 #import "Services/Hunt.h"
 #import "Services/Opportunities.h"
 #import "Services/RunningContest.h"
+#import "Services/Satellites.h"
 #import "Services/Spots.h"
 #import "Services/Station.h"
 #include "Scintilla.h"
 #include "adif_aids.h"
 #include "adif_contest.h"
 #include "adif_edit.h"
+#include "adif_geo.h"
 #include "adif_reference.h"
+#include "adif_satcoach.h"
 #include "adif_scripts.h"
 #include "adif_tools.h"
 
@@ -150,11 +153,103 @@ static Rows huntingFacts(const std::string &call) {
     return out;
 }
 
-static Rows factsFor(aids::Activity activity, NppHandle h, const std::string &call) {
+// Satellite: the one in hand as things are now (adif_satcoach.h), and the fields of a QSO by it. Its passes are worked out again only
+// when the satellite, its elements or your grid change, or the pass has ended.
+static adif::sat::Coaching satelliteCoaching(const std::string &grid) {
+    static adif::sat::Pass pass;
+    static bool any = false;
+    static std::string passFor;
+    static double passAt = 0;
+    gAids.satelliteFields.clear();
+    satellites::readKept();
+    const std::string name = aidsSatellite(), mode = qsoValue("MODE");
+    adif::sat::Coaching out;
+    if (name.empty()) {
+        out.facts.push_back(tr("Which satellite? Choose one on the Map, or fill SAT_NAME"));
+        return out;
+    }
+    const satellites::Satellite *s = satellites::named(name);
+    adif::sat::InHand in;
+    in.name = s ? s->name : name, in.mode = mode;
+    in.now = adif::sat::julianOfUnix([[NSDate date] timeIntervalSince1970]);
+    in.home = !grid.empty() && adif::gridToLatLon(grid, &in.station.lat, &in.station.lon);
+    if (s) {
+        in.orbit = &s->orbit;
+        if (satellites::transmittersKnown()) in.transmitters = &s->transmitters;
+    }
+    if (s && in.home) {
+        const std::string key = std::to_string(s->elements.catalog) + " " + std::to_string(s->elements.epochJd) + " " + grid;
+        if (key != passFor || (any && pass.set > 0 && pass.set <= in.now) || in.now - passAt > 1.0 / 24 || in.now < passAt)
+            any = adif::sat::passAt(s->orbit, in.station, in.now, &pass), passFor = key, passAt = in.now;
+    }
+    out = adif::sat::coach(in, s && in.home && any ? &pass : nullptr);
+    if (!s && satellites::all().empty())
+        out.steps = {tr("Its orbit and frequencies come with the Map's Satellites layer: tick it once, and they are kept on this Mac")};
+    gAids.satelliteFields = adif::sat::qsoFields(in.name, in.transmitters ? adif::sat::transmitterFor(*in.transmitters, mode) : nullptr, mode);
+    return out;
+}
+
+static Rows satelliteFacts(const adif::sat::Coaching &coaching, NppHandle h, const std::string &call) {
+    Rows out;
+    if (gQsoState.duplicate && !call.empty())
+        out.push_back(fact(trf("A duplicate: {call} is in the log today on this band and mode", {{"call", call}}), 2, @"exclamationmark.triangle"));
+    for (const std::string &f : coaching.facts) out.push_back(fact(f, 0, out.empty() ? @"antenna.radiowaves.left.and.right" : @"clock"));
+    if (station::activation().active)
+        for (const station::ActivationProgress &p : activationNow(h)) {
+            out.push_back(fact(p.text, 0, @"flag.checkered"));
+            out.back().count = p.qsos, out.back().needed = p.needed;
+        }
+    if (const std::string name = aidsSatellite(); !name.empty())
+        if (const AidsSatelliteQsos &before = aidsSatelliteQsos(h, name); before.count)
+            out.push_back(fact(trp("Your QSOs via {satellite}: {n} (last {date})", "Your QSOs via {satellite}: {n} (last {date})", (long long)before.count,
+                                   {{"satellite", name}, {"date", before.last}}),
+                               0, @"clock.arrow.circlepath"));
+    return out;
+}
+
+// Send next for a satellite: how to work it, the step for now first where there isn't room for them all.
+static Filled satelliteSteps(const adif::sat::Coaching &c, const aids::Placed &at) {
+    Filled out;
+    const bool all = at.items >= c.steps.size();
+    for (size_t k = 0; k < at.items && k < c.steps.size(); ++k) {
+        const size_t i = all ? k : (c.next + k) % c.steps.size();
+        ADIFAidRow &r = out.add(fact(c.steps[i], 0, [NSString stringWithFormat:@"%zu.circle%@", i + 1, i == c.next ? @".fill" : @""]));
+        r.most = at.size == aids::Size::OneLine ? 1 : 0;
+        if (r.most) r.why = r.text;
+    }
+    return out;
+}
+
+// Log: the fields a QSO by the satellite needs, and Use in New QSO while New QSO hasn't them.
+static Filled satelliteLog(const aids::Placed &at) {
+    std::string text, yours;
+    bool there = true;
+    for (const auto &[name, value] : gAids.satelliteFields) {
+        if (value.empty()) {
+            if (name != "SAT_MODE") yours += (yours.empty() ? "" : ", ") + name;
+            continue;
+        }
+        text += (text.empty() ? "" : kBetween) + name + " " + value;
+        there &= qsoValue(name.c_str()) == value;
+    }
+    Filled out;
+    ADIFAidRow &r = out.add(fact(text, 0, @"square.and.pencil"));
+    r.use = !there;
+    r.most = at.size == aids::Size::Full ? 0 : 1;
+    if (!yours.empty()) {
+        const std::string mine = trf("Yours to fill, where you were in its band: {fields}", {{"fields", yours}});
+        if (at.size == aids::Size::Full) out.add(fact(mine, 0, @"pencil"));
+        else r.why = text + "\n" + mine;
+    } else if (r.most) r.why = text;
+    return out;
+}
+
+static Rows factsFor(aids::Activity activity, NppHandle h, const std::string &call, const adif::sat::Coaching &coaching) {
     Rows found, out;
     switch (activity) {
         case aids::Activity::Everyday: break;  // none: Before leads
         case aids::Activity::Hunting: found = huntingFacts(call); break;
+        case aids::Activity::Satellite: found = satelliteFacts(coaching, h, call); break;
         case aids::Activity::Activating: found = aidsContest() ? contestFacts(call) : activatingFacts(h, call); break;
     }
     std::vector<int> severities;
@@ -429,13 +524,16 @@ ADIFAidsContents aidsContents(aids::Activity activity, aids::Height height, aids
     const bool seen = aidsPanelShown() && height == aids::Height::Tall && level != aids::Level::Off;
     gAids.shown = gAids.suggester.update(context, aids::parseTiming(settings::aidsTiming.text(aids::activityKey(activity))), moment, seen);
 
-    Rows facts = factsFor(activity, h, call);
     const sc::Values values = scriptValues();
+    const bool satellite = activity == aids::Activity::Satellite;
+    const adif::sat::Coaching coaching = satellite ? satelliteCoaching(values.count("MYGRID") && !values.at("MYGRID").empty() ? values.at("MYGRID") : hunt::homeGrid()) : adif::sat::Coaching();
+    Rows facts = factsFor(activity, h, call, coaching);
     const std::string none = makeSteps(activity, call, group, values);
     aids::Known known;
     known.activity = activity, known.height = height, known.contact = !call.empty();
     known.facts = facts.size();
-    known.steps = gAids.scripts.size(), known.noScripts = !none.empty();
+    known.steps = satellite ? coaching.steps.size() : gAids.scripts.size(), known.noScripts = !satellite && !none.empty();
+    known.log = satellite && !gAids.satelliteFields.empty();
     known.history = aidsHistoryCount(activity), known.earlier = gAids.earlier;
     known.suggestions = gAids.shown.size(), known.allDismissed = aids::allDismissed(context);
     known.reference = gAids.reference;
@@ -451,7 +549,12 @@ ADIFAidsContents aidsContents(aids::Activity activity, aids::Height height, aids
                 addBlock(out, at.block, std::move(lines), headed);
                 break;
             }
+            case aids::Block::Log: addBlock(out, at.block, satelliteLog(at), headed); break;
             case aids::Block::SendNext:
+                if (satellite) {
+                    addBlock(out, at.block, satelliteSteps(coaching, at), headed);
+                    break;
+                }
                 addBlock(out, at.block, sendLines(at, none, group && *group != sc::ModeGroup::Phone), headed,
                          group ? " · " + tr(sc::modeGroupTitle(*group)) : "",
                          tr("Written out with New QSO's fields and your station's: a {VARIABLE} still showing has no value yet. "

@@ -72,6 +72,7 @@ NSColor *activityAccent(int activity) {
     switch (activity) {
         case 0: return NSColor.systemPurpleColor;
         case 1: return NSColor.systemOrangeColor;
+        case 3: return NSColor.systemTealColor;
         default: return NSColor.systemGreenColor;
     }
 }

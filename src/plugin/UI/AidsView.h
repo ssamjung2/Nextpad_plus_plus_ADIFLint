@@ -42,6 +42,7 @@ struct ADIFAidRow {
     std::vector<Piece> pieces;  ///< several facts on one line, each in its severity's colour (`text` is them all); empty: one
     int most = 3;               ///< the lines it may wrap to, then cut at the end; 0: as many as it takes
     bool note = false;          ///< a suggestion with words Note puts in NOTES for you to finish
+    bool use = false;           ///< a satellite's fields: Use in New QSO beside it fills them
     bool next = false;          ///< Hunting's next opportunity: Next beside it chooses it on the map
     /// An activation's QSOs and how many it needs (`needed` 0: no bar).
     size_t count = 0, needed = 0;
@@ -74,7 +75,7 @@ struct ADIFAidsContents {
 /// Operating Aids: the title (Hide or Show), then the blocks; Control-click anywhere on it for its menu. Its controls are named after
 /// `prefix`, the lines numbered through the blocks: <prefix>.title, .waiting, .hide, .show, .block.ID, .heading.ID, .row.N (a line's
 /// words), .bar.N, .name.N (the open step's), .copy.N, .step.N (a closed step), .part.N, .entry.N, .note.N, .skip.N, .dismiss.N,
-/// .next.N, .restore.N.
+/// .next.N, .use.N, .restore.N.
 @interface ADIFAidsView : NSStackView
 /// An empty view whose controls are named after `prefix` (its own identifier too).
 - (instancetype)initWithPrefix:(NSString *)prefix;
@@ -82,7 +83,7 @@ struct ADIFAidsContents {
 /// and VoiceOver's place in it stays; when it is, the control that had the keyboard has it again (or the first one like it: Copy on
 /// the step that opened after the one just copied).
 - (void)show:(const ADIFAidsContents &)contents menu:(NSMenu *)menu;
-/// A line's button was pressed: `action` "copy", "step", "part", "note", "skip", "dismiss", "next" or "restore", with its line; or
+/// A line's button was pressed: `action` "copy", "step", "part", "note", "skip", "dismiss", "next", "use" or "restore", with its line; or
 /// "hide" or "show", with line -1.
 @property(nonatomic, copy) void (^onAid)(NSString *action, NSInteger row);
 /// How it looks, from its menu (set before show:): textSize 0 small, 1 medium, 2 large (HIG's Subheadline, Body, Title 2); layoutStyle 0

@@ -96,6 +96,7 @@ enum class LegendMark : uint8_t {
     Satellite,           ///< an amateur satellite
     SatelliteFootprint,  ///< the chosen satellite's footprint
     SatelliteTrack,      ///< the chosen satellite's next orbit
+    Disclosure,          ///< a triangle, open or closed (`off`): a click shows or hides the rows under it
 };
 
 /// A row of the legend: what it shows (its picture and colour, its text), what a click turns off or on, and the layer it belongs to.
@@ -117,6 +118,7 @@ struct ADIFLegendSpoken {
     int layer = -1;              ///< the MapLayerId of its section; -1 the view's own
     std::string toggle;          ///< what a press turns off or on; "" nothing
     bool off = false, heading = false;  ///< `off`: turned off; `heading`: a section's heading
+    bool disclosure = false;            ///< a press opens or closes the lines under it
 };
 
 /// The Map's layers of areas. Each has Show (the areas worked in the log, shaded), Overlay (every area outlined) and Labels (their
@@ -267,6 +269,16 @@ struct ADIFMapSatellite {
     std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, as the Earth is turned now; empty on the flat maps
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
+};
+/// What the legend says of the satellite in hand (SatellitePasses.mm): its name, its frequencies and orbit in words, a line each, and
+/// its six Keplerian elements, shown while `open`.
+struct ADIFMapSatelliteNotes {
+    std::string name;                   ///< "" none in hand
+    std::vector<std::string> lines;     ///< frequencies, then the orbit in words
+    std::vector<std::string> elements;  ///< the six elements and the catalog number
+    bool open = false;                  ///< the elements show
+    /// Whether they read the same.
+    bool operator==(const ADIFMapSatelliteNotes &o) const { return name == o.name && lines == o.lines && elements == o.elements && open == o.open; }
 };
 /// The chosen satellite's path over the ground, (lon, lat) points.
 struct ADIFMapSatelliteTrack {
@@ -544,6 +556,7 @@ struct OsmCache;
     ADIFMapInHand _inHand;                  ///< the contact in hand; none: no marker (ContactInHand.mm)
     std::vector<ADIFMapSatellite> _satellites;  ///< the satellites shown, where they are now (MapSatellites.mm)
     ADIFMapSatelliteTrack _satelliteTrack;      ///< the chosen one's track
+    ADIFMapSatelliteNotes _satelliteNotes;      ///< the legend's section for the one in hand
     adif::WorkedIndex _worked;              ///< what the whole log has worked, for the spots
     long long _spotsNow;             ///< when the spots were given, for their age
     long long _spotMaxAge;           ///< the Spots filter's age (fading); 0 any
@@ -811,6 +824,8 @@ enum class SatelliteSeen : uint8_t {
 - (void)setSatellites:(std::vector<ADIFMapSatellite>)list track:(ADIFMapSatelliteTrack)track;
 /// None shown because the filter keeps none, which the legend says.
 @property(nonatomic) BOOL satellitesFiltered;
+/// The legend's section for the satellite in hand; the legend is drawn again only when it reads otherwise.
+- (void)setSatelliteNotes:(ADIFMapSatelliteNotes)notes;
 /// The satellites shown.
 - (const std::vector<ADIFMapSatellite> &)satellites;
 /// They show in space at their height: the globe at 0.65 and less, while the look says so.

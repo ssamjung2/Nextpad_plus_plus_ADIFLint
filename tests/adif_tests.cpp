@@ -777,6 +777,22 @@ static void testNewQso() {
     auto sub = valueChoicesWith(r.model, "SUBMODE", [](std::string_view k) { return k == "MODE" ? std::string("MFSK") : std::string(); });
     CHECK(std::find(sub.begin(), sub.end(), "FT4") != sub.end() && std::find(sub.begin(), sub.end(), "USB") == sub.end(),
           "submodes for a typed MODE");
+    {  // a satellite's fields are carried on its own band only: the next QSO on HF isn't by satellite
+        const std::string sat = "test\n<EOH>\n<CALL:5>W1AAA <BAND:2>2m <MODE:2>FM <PROP_MODE:3>SAT <SAT_NAME:5>SO-50 <SAT_MODE:3>V/U "
+                                "<MY_GRIDSQUARE:6>EN52WA <EOR>\n";
+        LintOptions withModel;
+        withModel.buildModel = true;
+        const auto parsed = lint(sat, withModel);
+        auto names = [](const std::vector<std::pair<std::string, std::string>> &fields) {
+            std::string all;
+            for (const auto &f : fields) all += (all.empty() ? "" : " ") + f.first;
+            return all;
+        };
+        CHECK(names(hiddenStationFieldsOn("2M", sat, parsed.model, {})) == "PROP_MODE SAT_NAME SAT_MODE MY_GRIDSQUARE", "a satellite's fields carried on its band only");
+        CHECK(names(hiddenStationFieldsOn("20m", sat, parsed.model, {})) == "MY_GRIDSQUARE", "a satellite's fields carried on its band only");
+        CHECK(names(hiddenStationFieldsOn("", sat, parsed.model, {})) == "MY_GRIDSQUARE", "a satellite's fields carried on its band only");
+        CHECK(names(hiddenStationFieldsOn("20m", sat, parsed.model, {"MY_GRIDSQUARE"})) == "", "a satellite's fields carried on its band only");
+    }
 }
 
 // Sample responses from the QRZ XML spec 1.34 (AA7BQ) and the HamQTH API docs (OK2CQR).

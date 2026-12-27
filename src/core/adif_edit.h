@@ -133,6 +133,10 @@ std::vector<QsoField> newQsoTemplateFor(std::string_view text, const DocModel &m
 /// the user keeps them hidden.
 std::vector<std::pair<std::string, std::string>> hiddenStationFields(std::string_view text, const DocModel &m,
                                                                      const std::vector<std::string> &shown);
+/// The same for a QSO on `band`: a satellite's PROP_MODE, SAT_NAME and SAT_MODE only when the last record is on that band too. Unseen,
+/// they would make a satellite QSO of the next one on HF.
+std::vector<std::pair<std::string, std::string>> hiddenStationFieldsOn(std::string_view band, std::string_view text, const DocModel &m,
+                                                                       const std::vector<std::string> &shown);
 /// The usual report for a mode: "59" for phone (SSB, AM, FM, DIGITALVOICE), "599" for CW and RTTY, else empty.
 std::string defaultReport(std::string_view mode);
 /// The ADIF band containing a frequency in MHz (its edges included), or empty.

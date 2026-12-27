@@ -76,6 +76,8 @@ struct AidsState {
     intptr_t syncBuffer = 0;              ///< The document they were counted in.
     std::vector<std::string> services;    ///< The upload services the log uses (any QSO uploaded to them).
     size_t waiting = 0;                   ///< The QSOs not yet uploaded to them.
+    /// Satellite: the fields of a QSO by the one in hand, which Use in New QSO fills.
+    std::vector<std::pair<std::string, std::string>> satelliteFields;
 };
 /// Operating Aids' state (Aids.mm).
 extern AidsState gAids;
@@ -106,6 +108,15 @@ theme::StatusDisplayColours aidsDisplayColours(aids::Activity a);
 void aidsEarlier(NppHandle h, const std::string &call);
 /// Finds the upload services this log uses and the QSOs not yet uploaded to them, into gAids; again only when the log changes.
 void aidsSync(NppHandle h);
+/// A satellite's QSOs in this log: how many, and the last one's date.
+struct AidsSatelliteQsos {
+    size_t count = 0;
+    std::string last;
+};
+/// This log's QSOs by the satellite `name` (adif::sat::nameKey); worked out again only when the name, the document or its edits change.
+const AidsSatelliteQsos &aidsSatelliteQsos(NppHandle h, const std::string &name);
+/// The satellite the aids are for: with a call in New QSO its SAT_NAME, else the one in hand on the Map, else SAT_NAME; "" none.
+std::string aidsSatellite();
 /// The field Note writes in: NOTES, else COMMENT; "" when New QSO asks for neither.
 std::string aidsNoteField();
 /// The mode group the scripts are for: the menu's choice, else New QSO's MODE and SUBMODE; none when neither says.
@@ -120,7 +131,7 @@ void aidsFollow(aids::Activity activity, aids::Moment moment);
 
 /// What you are doing, which the aids are for (Aids.mm): Activating while an activation or a contest runs; Hunting while New QSO's
 /// contact is from the hunt (a spot used, in the Spots panel or on the Map, a station either shows from the hunt, or one the Map has
-/// spotted); else Everyday.
+/// spotted); Satellite when New QSO's contact is by one, or one is in hand on the Map outside a contest and a spot used; else Everyday.
 aids::Activity aidsActivity();
 /// The harness's activity in place of what is going on, until it gives none (+[ADIFAidsPanel useActivityForTests:]).
 void useActivityForTests(std::optional<aids::Activity> activity);

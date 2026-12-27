@@ -52,7 +52,7 @@ NSFont *digits(CGFloat size, NSFontWeight weight = NSFontWeightRegular);
 // Semantic colours: the system's, so they follow light, dark and Increase Contrast.
 /// The accent colour chosen in System Settings, as controls and sidebars show it.
 NSColor *accent();
-/// An activity's own colour, by adif::aids::Activity's order: Everyday purple, Hunting orange, Activating green.
+/// An activity's own colour, by adif::aids::Activity's order: Everyday purple, Hunting orange, Activating green, Satellite teal.
 NSColor *activityAccent(int activity);
 /// Done: worked, confirmed, saved (green).
 NSColor *fine();

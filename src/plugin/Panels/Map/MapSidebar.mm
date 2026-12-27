@@ -406,6 +406,13 @@ NSView *layersCardBody(NSMutableArray<NSView *> *layerCards) {
     [layerCards addObject:layerGroupCard(@"sun", N(@"Sun and propagation"), @"sun.max",
                                          stackBody(@[ mw.greyLineBox, mw.dayNightBox, mw.auroraBox, mw.beaconsBox ]))];
     [layerCards addObject:layerGroupCard(@"base", N(@"Base map"), @"map", stackBody(@[ terrainLine ]))];
+    // The legend, over them all: it says what every one of them shows.
+    mw.legendBox = ADIFCheckbox(@"Legend", settings::mapLegend.get() > 0);
+    mw.legendBox.identifier = @"map.legend";
+    mw.legendBox.toolTip = T(@"What the colours and markers mean, a section for each layer shown, with the chosen satellite's frequencies and orbit. "
+                             @"Drag it to another corner; Settings, Map Display, has its corner and layout");
+    ADIFOnAction(mw.legendBox, ^{ toggleLegend(); });
+    [layerCards insertObject:mw.legendBox atIndex:0];
     NSStackView *layerSection = controlRows(layerCards, 8);
     for (NSView *v in layerCards) [v.widthAnchor constraintEqualToAnchor:layerSection.widthAnchor].active = YES;
     for (const std::string &n : settings::mapLayerGroupsClosed.items())

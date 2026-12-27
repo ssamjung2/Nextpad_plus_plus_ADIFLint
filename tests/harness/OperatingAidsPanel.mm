@@ -817,6 +817,80 @@ void activities() {
           finished.c_str(), contest.c_str(), heading().c_str());
 }
 
+#pragma mark - A satellite's pass
+
+void satellite() {
+    Bench b("<CALL:5>W1SAT <QSO_DATE:8>20261002 <TIME_ON:4>1200 <BAND:3>70cm <MODE:2>FM <PROP_MODE:3>SAT <SAT_NAME:5>ARISS "
+            "<STATION_CALLSIGN:4>KW9D <MY_GRIDSQUARE:6>EN52WA <EOR>\n"
+            "<CALL:5>W2SAT <QSO_DATE:8>20261003 <TIME_ON:4>1200 <BAND:2>2m <MODE:2>FM <PROP_MODE:3>SAT <SAT_NAME:5>SO-50 "
+            "<STATION_CALLSIGN:4>KW9D <EOR>\n"
+            "<CALL:4>W3HF <QSO_DATE:8>20261004 <TIME_ON:4>1200 <BAND:3>20m <MODE:2>CW <STATION_CALLSIGN:4>KW9D <EOR>\n");
+    activity(nil);  // as what is going on chooses
+    auto heading = [&] {
+        NSMenu *m = b.view(@"aids").menu;
+        return str(m.numberOfItems ? [m itemAtIndex:0].title : @"");
+    };
+    auto has = [](const std::string &all, const char *part) { return all.find(part) != std::string::npos; };
+    auto field = [&](NSString *name) { return str(qsoControl(b.qso, name).stringValue); };
+    b.noCall();
+    const std::string before = heading();
+
+    // The ISS chosen on the Map.
+    openPanel(@"map");
+    pump(0.3);
+    NSButton *layer = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.show.satellites");
+    const bool layerWas = layer.state == NSControlStateValueOn;
+    if (!layerWas) setBox(layer, true);
+    waitUntil([] { return ((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind")).segmentCount == 8; });
+    const bool chosen = interactivemap::chooseSatellite("ISS");
+    waitUntil([&] { return b.rows().find("ISS") != std::string::npos; }, 5);
+    const std::string rows = b.rows();
+    CHECK(before == "For Everyday" && chosen && heading() == "For Satellite" && has(b.blocks(), "now send log") && (has(rows, "ISS rises in ") || has(rows, "ISS is up: ")) &&
+              has(rows, "Set up: uplink 145.800 FM") && has(rows, "Your QSOs via ISS: 1 (last 2026-10-02)") && has(rows, "SAT_NAME ARISS"),
+          "the ISS chosen on the Map: %s, then %s; %s; %s", before.c_str(), heading().c_str(), b.blocks().c_str(), rows.c_str());
+    snapshot(b.panel, "aids-satellite");
+
+    // Use in New QSO: every field, those without a row given one; the call typed after it kept with them.
+    const int use = b.line(@"use");
+    if (use >= 0) [b.at(@"use", use) performClick:nil];
+    pump(0.3);
+    const std::string filled = field(@"PROP_MODE") + " " + field(@"SAT_NAME") + " " + field(@"SAT_MODE") + " " + field(@"BAND") + " " +
+                               field(@"BAND_RX") + " " + field(@"FREQ") + " " + field(@"FREQ_RX") + " " + field(@"MODE");
+    const bool done = b.line(@"use") < 0;
+    b.enterCall(@"K1ABC");
+    CHECK(use >= 0 && filled == "SAT ARISS V/U 2m 70cm 145.800 437.800 FM" && done && heading() == "For Satellite" && field(@"SAT_NAME") == "ARISS",
+          "Use in New QSO: %s; the button gone (%d); K1ABC typed, still %s", filled.c_str(), done, heading().c_str());
+
+    // Another chosen on the Map: New QSO's own satellite leads while a call is there, the Map's between contacts; New QSO on the Map
+    // fills the other's.
+    interactivemap::chooseSatellite("RS-44");
+    pump(0.3);
+    const bool own = has(b.rows(), "Set up: uplink 145.800 FM");
+    b.noCall();
+    const bool newer = has(b.rows(), "Inverting transponder") && b.line(@"use") >= 0;
+    [(NSButton *)findButton(mapw.contentView, @"New QSO") performClick:nil];
+    pump(0.3);
+    const std::string linear = field(@"SAT_NAME") + " " + field(@"BAND") + " " + field(@"BAND_RX") + " [" + field(@"FREQ") + "]";
+    const std::string inverted = b.rows();
+    CHECK(own && newer && linear == "RS-44 2m 70cm []" && has(inverted, "Inverting transponder") && has(inverted, "Yours to fill, where you were in its band"),
+          "RS-44 chosen on the Map: New QSO's ISS leads with a call there (%d), RS-44 without one (%d); New QSO there fills it, its frequencies left to you: %s; %s", own, newer,
+          linear.c_str(), inverted.c_str());
+    if (!layerWas) setBox(layer, false);
+    pump(0.3);
+
+    // A QSO on 20 m after one by satellite: none of the satellite's fields, shown or carried from the log's last record.
+    for (NSString *name in @[ @"PROP_MODE", @"SAT_NAME", @"SAT_MODE", @"BAND_RX", @"FREQ_RX", @"FREQ" ]) b.fill(name, @"");
+    b.fill(@"BAND", @"20m"), b.fill(@"MODE", @"CW");
+    b.enterCall(@"N0AX");
+    const std::string after = heading();
+    [findButton(b.qso.contentView, @"Log QSO") performClick:nil];
+    const bool logged = waitUntil([] { return H.doc.find("N0AX") != std::string::npos; }, 5);
+    const std::string record = logged ? H.doc.substr(H.doc.find("N0AX")) : "";
+    CHECK(after == "For Everyday" && logged && !has(record, "SAT_NAME") && !has(record, "PROP_MODE") && has(record, "20m"),
+          "N0AX on 20 m after a satellite QSO: %s; no satellite in its record: %s", after.c_str(), record.c_str());
+    b.fill(@"BAND", @""), b.fill(@"MODE", @"");
+}
+
 #pragma mark - The aids in an activation, a contest
 
 void activationAndContest() {

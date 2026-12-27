@@ -1033,7 +1033,11 @@ void selected(const ADIFMapHit &h) {
         for (const adif::MapPark &p : mw.data.parks)
             if (p.reference == mw.data.parks[h.index].reference && p.program == mw.data.parks[h.index].program) qsos.push_back(p.qso);
     showList(qsos, h.kind);
-    mw.useSpot.hidden = h.kind != ADIFMapHit::Spot;
+    mw.useSpot.hidden = h.kind != ADIFMapHit::Spot && h.kind != ADIFMapHit::Satellite;
+    mw.useSpot.toolTip = h.kind == ADIFMapHit::Satellite
+                             ? T(@"Fill New QSO for this satellite: PROP_MODE SAT, its name, SAT_MODE, both bands, and an FM satellite's frequencies")
+                             : [T(@"Fill New QSO with the spot chosen on the map: its call, frequency, band, mode and reference")
+                                   stringByAppendingString:@"  (\u2318\u21A9)"];
     mw.viewQso.hidden = qsos.size() != 1;  // one QSO chosen: its record, a click away
     showWatchButton(h);
     showSatelliteButtons(h);

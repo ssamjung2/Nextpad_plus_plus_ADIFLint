@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the Map does with its satellites besides drawing them: which are shown (the filter bar's satellite), their passes over your
-// station, what the selected panel says of one, Show Its Passes, and Follow, which keeps one in the middle.
+// station, what the selected panel and the legend say of one, Use in New QSO, Show Its Passes, and Follow, which keeps one in the middle.
 //
 // Settings:  mapFilterSatellite (its values: adif_settings.h), mapSatellites (a satellite chosen in the filter shows the layer).
 // Threading: the main thread; the passes are worked out on a background queue (about 100 satellites, a day each).
@@ -12,11 +12,13 @@
 #import "Foundation/L10n.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Strings.h"
+#import "Services/CurrentQso.h"
 #import "Services/Satellites.h"
 #import "UI/Presenting.h"
 #import "UI/Theme.h"
 
 #include "adif_geo.h"
+#include "adif_satcoach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -48,11 +50,19 @@ struct Following {
     NSPoint at = NSZeroPoint;
 } following;
 
+bool elementsOpen = false;  // the legend's six elements, until ADIF Lint starts again
+
 double nowJd() { return adif::sat::julianOfUnix([[NSDate date] timeIntervalSince1970]); }
 
 std::string clockOf(double jd) { return utcAt((long long)std::llround((jd - 2440587.5) * 86400), "%H:%M"); }
 std::string degrees(double d) { return std::to_string(std::lround(d)) + "\u00B0"; }
 std::string bearing(double d) { return std::to_string(std::lround(d) % 360) + "\u00B0"; }
+
+// How old a satellite's elements are: "12 hours old".
+std::string elementsAge(const adif::sat::Elements &e) {
+    const long long hours = std::max(0LL, (long long)std::floor((nowJd() - e.epochJd) * 24));
+    return hours < 48 ? trp("{n} hour old", "{n} hours old", hours) : trp("{n} day old", "{n} days old", hours / 24);
+}
 
 struct Choice {
     const char *id, *title;
@@ -241,9 +251,7 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
         if (!up.empty()) facts.push_back({"arrow.up", tr("Uplink"), up + " " + (t->uplinkMode.empty() ? t->mode : t->uplinkMode)});
         if (!down.empty()) facts.push_back({"arrow.down", tr("Downlink"), down + " " + t->mode});
     }
-    const long long hours = std::max(0LL, (long long)std::floor((nowJd() - s->elements.epochJd) * 24));
-    const std::string age = hours < 48 ? trp("{n} hour old", "{n} hours old", hours) : trp("{n} day old", "{n} days old", hours / 24);
-    facts.push_back({"calendar", tr("Elements"), age});
+    facts.push_back({"calendar", tr("Elements"), elementsAge(s->elements)});
     details += "# " + tr("Elements") + " (CelesTrak)\n" + s->elements.name + ", " + s->elements.objectId + ", " + std::to_string(s->elements.catalog);
     if (s->transmitters.empty()) return;
     details += "\n# " + tr("Transmitters") + " (SatNOGS DB, CC BY-SA 4.0)";
@@ -253,12 +261,105 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
     }
 }
 
+#pragma mark - The satellite in hand
+
+namespace {
+
+// A number to `places`, its unit after it.
+std::string figure(double v, int places, const char *unit) {
+    char text[48];
+    std::snprintf(text, sizeof text, "%.*f%s", places, v, unit);
+    return text;
+}
+
+constexpr size_t kTransmittersInLegend = 3;
+
+ADIFMapSatelliteNotes notesFor(const satellites::Satellite &s) {
+    ADIFMapSatelliteNotes out;
+    out.name = s.name, out.open = elementsOpen;
+    const ADIFMapSatellite *placed = shownSatellite(s.elements.catalog);
+    const bool up = placed && placed->fromStation && placed->look.elevation > 0;
+    // Those it can be worked by; with none, the first heard.
+    std::vector<const adif::sat::Transmitter *> list;
+    for (const adif::sat::Transmitter &t : s.transmitters)
+        if (adif::sat::kindOf(t)) list.push_back(&t);
+    if (list.empty())
+        if (const adif::sat::Transmitter *t = adif::sat::mainTransmitter(s.transmitters)) list.push_back(t);
+    for (size_t i = 0; i < list.size() && i < kTransmittersInLegend; ++i) {
+        const adif::sat::Transmitter &t = *list[i];
+        const std::string uplink = adif::sat::mhzText(t.uplinkLow, t.uplinkHigh), downlink = adif::sat::mhzText(t.downlinkLow, t.downlinkHigh),
+                          tone = adif::sat::toneOf(t);
+        if (!uplink.empty())
+            out.lines.push_back(trf("Uplink: {frequency}", {{"frequency", uplink + " " + (t.uplinkMode.empty() ? t.mode : t.uplinkMode)}}) +
+                                (tone.empty() ? "" : ", " + trf("tone {tone}", {{"tone", tone}})) + (t.invert ? ", " + tr("inverting") : ""));
+        if (downlink.empty()) continue;
+        std::string line = trf("Downlink: {frequency}", {{"frequency", downlink + " " + t.mode}});
+        if (up) {  // where it is heard now; a band of them, how far it moved
+            const double shift = adif::sat::dopplerHz((double)t.downlinkLow, placed->look.rangeRateKmS);
+            line += ", " + (t.downlinkHigh > t.downlinkLow
+                                ? trf("now {shift} kHz", {{"shift", (shift < 0 ? "\u2212" : "+") + figure(std::fabs(shift) / 1000, 1, "")}})
+                                : trf("now {frequency}", {{"frequency", figure(((double)t.downlinkLow + shift) / 1e6, 3, "")}}));
+        }
+        out.lines.push_back(line);
+    }
+    if (list.size() > kTransmittersInLegend)
+        out.lines.push_back(trp("{n} more in the selected panel", "{n} more in the selected panel", (long long)(list.size() - kTransmittersInLegend)));
+    if (!list.empty()) out.lines.push_back(tr("Frequencies") + ": SatNOGS DB, CC BY-SA 4.0");
+    const adif::sat::Elements &e = s.elements;
+    const adif::sat::Heights h = adif::sat::heightsOf(e);
+    const bool miles = settings::mapListUnits.get() == "mi";
+    auto whole = [&](double km) { return adif::distanceText(std::round(km), miles); };
+    out.lines.push_back(trf("Period: {minutes} min", {{"minutes", figure(s.orbit.periodMinutes(), 1, "")}}));
+    out.lines.push_back(trf("Height: {lowest} to {highest}", {{"lowest", whole(h.lowest)}, {"highest", whole(h.highest)}}));
+    out.lines.push_back(trf("Inclination: {degrees}", {{"degrees", figure(e.inclination, 1, "\u00B0")}}));
+    out.lines.push_back(trf("Elements: {age}", {{"age", elementsAge(e)}}));
+    // A TLE's names and units; the epoch and the catalog number go with them.
+    out.elements = {trf("Inclination: {degrees}", {{"degrees", figure(e.inclination, 4, "\u00B0")}}),
+                    trf("RAAN: {degrees}", {{"degrees", figure(e.raan, 4, "\u00B0")}}),
+                    trf("Eccentricity: {value}", {{"value", figure(e.eccentricity, 7, "")}}),
+                    trf("Argument of perigee: {degrees}", {{"degrees", figure(e.argPerigee, 4, "\u00B0")}}),
+                    trf("Mean anomaly: {degrees}", {{"degrees", figure(e.meanAnomaly, 4, "\u00B0")}}),
+                    trf("Mean motion: {value} a day", {{"value", figure(e.meanMotion, 8, "")}}),
+                    trf("Epoch: {time} UTC", {{"time", utcAt((long long)std::llround((e.epochJd - 2440587.5) * 86400), "%Y-%m-%d %H:%M:%S")}}),
+                    trf("Catalog number: {n}", {{"n", std::to_string(e.catalog)}})};
+    return out;
+}
+
+}  // namespace
+
+void satelliteInHand() {
+    const satellites::Satellite *s = nullptr;
+    if (mw.satelliteTimer) {  // the layer shows
+        s = satelliteOf(chosenSatellite());
+        const std::string filter = onAir() ? satelliteFilter() : "";
+        if (!s && !filter.empty() && !choiceOf(filter)) s = satellites::named(filter);
+    }
+    [mw.view setSatelliteNotes:s ? notesFor(*s) : ADIFMapSatelliteNotes()];
+    satellites::setInHand(s ? s->name : "");
+}
+
+void toggleSatelliteElements() {
+    elementsOpen = !elementsOpen;
+    satelliteInHand();
+}
+
+void useSelectedSatellite() {
+    const satellites::Satellite *s = satelliteOf(chosenSatellite());
+    if (!s || !mw.spotHandler) return;
+    std::string mode;
+    for (const auto &[name, value] : currentqso::fields())
+        if (name == "MODE") mode = value;
+    mw.spotHandler(adif::sat::qsoFields(s->name, adif::sat::transmitterFor(s->transmitters, mode), mode));
+    setStatus(trf("Copied {name} to New QSO.", {{"name", s->name}}));
+}
+
 void showSatelliteButtons(const ADIFMapHit &h) {
     const bool satellite = h.kind == ADIFMapHit::Satellite && h.index < mw.view.satellites.size();
     mw.passesButton.hidden = mw.followButton.hidden = !satellite;
     if (following.catalog && (!satellite || mw.view.satellites[h.index].catalog != following.catalog)) following = {};
     mw.followButton.state = following.catalog ? NSControlStateValueOn : NSControlStateValueOff;
     mw.actions.needsLayout = YES;
+    satelliteInHand();
 }
 
 #pragma mark - Show Its Passes

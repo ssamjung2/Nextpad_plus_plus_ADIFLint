@@ -800,6 +800,11 @@ rewriting it (H3 and H5, 2026-11-14).
   The satellites (`MapSatellites.mm`, bv-21c, 2026-12-27) are the twelfth picture layer, above the frame and the
   globe's turn (`Follows::Stepped`): drawn again each second and at each step of a gesture, alone, since they are few
   and stand at their own heights, which one turned image can't show.
+  The satellite in hand (bv-22, 2026-12-27) goes from the Map to Operating Aids through `Services/Satellites`
+  (`setInHand`, `ADIFSatelliteInHandChangedNotification`), since panels don't import each other. The service has two
+  clients: the Map, whose layer may fetch, and the aids, which read what is kept and refresh it only while the Map's
+  layer is ticked. What to say and which fields to fill are worked out in the core (`adif_satcoach`), from the time, the
+  orbit and the transmitters alone, so adif_tests covers them.
   The Proof's layer (mapqso, base73, 2026-12-15): **New QSO**, the contact in hand (`ContactInHand.mm`), took what this
   says: its id and the view's declarations (`MapView.h`), its entry in `mapLayers()`, a picture layer of its own
   (`inhand`, the eleventh, over the other marks) and what marks it stale, its drawing, legend and hit test parts, and

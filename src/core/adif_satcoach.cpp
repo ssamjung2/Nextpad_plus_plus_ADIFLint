@@ -41,7 +41,7 @@ std::string degrees(double d) { return std::to_string(std::lround(d)) + "\u00B0"
 std::string lasting(double days) {
     const long minutes = std::max(1L, std::lround(days / kMinute));
     if (minutes < 60) return trf("{n} min", {{"n", std::to_string(minutes)}});
-    return trf("{hours} h {minutes} min", {{"hours", std::to_string(minutes / 60)}, {"minutes", std::to_string(minutes % 60)}});
+    return trf("{h} h {m} min", {{"h", std::to_string(minutes / 60)}, {"m", std::to_string(minutes % 60)}});
 }
 
 // "+6.2 kHz", "−0.4 kHz".
@@ -243,7 +243,7 @@ Coaching coach(const InHand &s, const Pass *pass) {
     Look look;
     const bool placed = s.orbit && s.home && s.orbit->look(s.now, s.station, &look);
     if (!s.orbit) out.facts.push_back(trf("{name}: its orbit isn't known here", {{"name", s.name}}));
-    else if (!s.home) out.facts.push_back(tr("Its passes need your grid (Settings, Your Station)"));
+    else if (!s.home) out.facts.push_back(trf("{name}: its passes need your grid (Settings, Your Station)", {{"name", s.name}}));
     else if (!placed) out.facts.push_back(trf("{name}: its orbit is too old to place it", {{"name", s.name}}));
     else if (!pass) out.facts.push_back(trf("{name}: no pass over your station in the next 24 hours", {{"name", s.name}}));
     else if (pass->set <= 0) {

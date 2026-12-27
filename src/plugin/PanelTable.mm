@@ -75,8 +75,8 @@ const std::vector<Spec> &all() {
          3, true,
          {320, 200}, NSZeroSize, {240, 160}, qsodetails::shown, adifhost::openQsoDetails, closeQsoDetails, nil, nullptr, false},
         {adif::layout::kAids, N(@"“Elmer” Operating Aids"), @"text.bubble",
-         N(@"“Elmer” Operating Aids: facts and suggestions for the contact in the QSO panel, for what you are doing (Everyday, Hunting or "
-           @"Activating; on while it shows; click again to close it)"),
+         N(@"“Elmer” Operating Aids: facts and suggestions for the contact in the QSO panel, for what you are doing (Everyday, Hunting, "
+           @"Activating or a satellite's pass; on while it shows; click again to close it)"),
          5, true,
          {300, 90}, NSZeroSize, {300, 90}, adifhost::aidsPanelShown, adifhost::openAidsPanel, adifhost::closeAidsPanel, nil, nullptr, false},
         {adif::layout::kActivity, N(@"Sync Activity"), @"arrow.triangle.2.circlepath", nil, 2, false,

@@ -1,12 +1,12 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The amateur satellites for the Map: orbits from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
+// The amateur satellites for the Map and Operating Aids: orbits from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
 // never bundled, credited where shown). Both are kept in the plugin config folder, so they work in Offline Mode too. Asked only
 // while wanted: CelesTrak every 2 hours at most, SatNOGS once a day (adif::sat::askAgainAt), across restarts.
 //
 // Settings:      satelliteElementsNextAt, satelliteTransmittersNextAt (when each may be asked again).
-// Notifications: ADIFSatellitesChangedNotification.
+// Notifications: ADIFSatellitesChangedNotification, ADIFSatelliteInHandChangedNotification.
 // Network:       GET requests to celestrak.org and db.satnogs.org through Foundation/Network.h's downloads session; none in Offline
 //                Mode or on a slow network connection.
 // Threading:     called on the main thread; SatNOGS's answer (2.3 MB on 2026-12-26) is read on a background queue.
@@ -22,6 +22,8 @@
 /// Posted on the main thread when the satellites have changed (read from the copy kept, or an answer came), when a request ends with
 /// a problem, and when Offline Mode or Slow Network Connection changes while they are wanted.
 extern NSString *const ADIFSatellitesChangedNotification;
+/// Posted on the main thread when the satellite in hand on the Map is another (satellites::inHand).
+extern NSString *const ADIFSatelliteInHandChangedNotification;
 
 namespace satellites {
 
@@ -33,9 +35,19 @@ struct Satellite {
     std::vector<adif::sat::Transmitter> transmitters;
 };
 
-/// Whether the satellites are wanted now (the Map open with the layer). True reads the copies kept the first time and asks for what
-/// is due, then looks every 10 minutes; false stops that, keeping what was read.
-void setWanted(bool wanted);
+/// Who wants the satellites: the Map, open with the layer; Operating Aids, showing one while the Map's layer is ticked.
+enum class Client { Map, Aids };
+/// Whether `client` wants the satellites now. While one does, the copies kept are read the first time and what is due is asked for,
+/// then looked for every 10 minutes; with none that stops, keeping what was read.
+void setWanted(Client client, bool wanted);
+/// Reads the copies kept, once, and asks for nothing: for one who may not fetch them (the Map's layer never ticked).
+void readKept();
+/// The satellite a name means (adif::sat::nameKey: "AO-7", "ao7", ARISS for the ISS), or null.
+const Satellite *named(const std::string &name);
+/// The satellite in hand on the Map, by name: the one chosen there, else the one its filter names On the Air; "" none.
+const std::string &inHand();
+/// The Map's: sets it, and posts ADIFSatelliteInHandChangedNotification when it is another.
+void setInHand(const std::string &name);
 /// Every satellite in CelesTrak's amateur group that SGP4 can place, in the group's order; empty before the first answer or copy.
 const std::vector<Satellite> &all();
 /// Whether SatNOGS's transmitters are known: until they are, a satellite without one may only not have been asked about.
