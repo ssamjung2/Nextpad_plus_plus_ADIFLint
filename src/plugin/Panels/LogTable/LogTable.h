@@ -43,6 +43,9 @@ bool selection(std::vector<int> *groups);
 /// Its own commands for its frame's ⋯ menu (`inFrame`; the panel table's, Windowing/Panels.h): its toolbar's menus (Log, Import,
 /// Export, Log Tools), then Show or Hide Buttons.
 void addCommands(NSMenu *menu, bool inFrame);
+/// The menu bar's Chosen QSOs submenu (ADIF Lint ▸ Chosen QSOs, org.nextpad.adiflint.menu.logbook): the rows' menu's items for
+/// managing QSOs, for the rows chosen in the Log Table, each off while it doesn't fit them; made again each time it opens.
+NSMenuItem *chosenQsosMenuItem();
 #endif
 
 }  // namespace logtable

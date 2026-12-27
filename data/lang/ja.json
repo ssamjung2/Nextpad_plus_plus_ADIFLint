@@ -3987,6 +3987,56 @@
   },
   "These {qsos}": "この {qsos}",
   "Uploads send the active log's QSOs: make this log the active one first.": "アップロードはアクティブなログの QSO を送ります: 先にこのログをアクティブにしてください。",
-  "World Map of These QSOs": "これらの QSO の世界地図"
+  "World Map of These QSOs": "これらの QSO の世界地図",
+  "Chosen QSOs": "選択した QSO",
+  "Its steps first: {steps}.": "まずその手順: {steps}。",
+  "No pipelines yet": "パイプラインはまだありません",
+  "Online: {accounts}.": "オンライン: {accounts}。",
+  "QSOs from {sources} go into {places} with {steps}.": "{sources} の QSO は {steps} を経て {places} に入ります。",
+  "QSOs from {sources} go into {places}.": "{sources} の QSO は {places} に入ります。",
+  "QSOs from {sources} go nowhere yet: add a log.": "{sources} の QSO はまだどこにも入りません: ログを追加してください。",
+  "Send": "送信",
+  "Send Through Pipeline": "パイプラインで送信",
+  "Send Through Pipeline sends the active log's QSOs: make this log the active one first.": "パイプラインで送信はアクティブなログの QSO を送ります: 先にこのログをアクティブにしてください。",
+  "Send the chosen rows, else the rows shown, through one of Settings → Sync's pipelines, asked first": "選択した行 (なければ表示中の行) を 設定 → 同期 のパイプラインで送信 (先に確認)",
+  "Send the whole log through": "ログ全体の送信先:",
+  "Send {n} QSO through {pipeline}?|Send {n} QSOs through {pipeline}?": {
+   "other": "{n} 件の QSO を {pipeline} で送信しますか?"
+  },
+  "Send {n} chosen row through|Send {n} chosen rows through": {
+   "other": "選択した {n} 行の送信先:"
+  },
+  "Send {n} row shown through|Send {n} rows shown through": {
+   "other": "表示中の {n} 行の送信先:"
+  },
+  "Settings → Sync: the pipelines, their steps and where their QSOs go": "設定 → 同期: パイプライン、その手順、QSO の行き先",
+  "That pipeline is gone: Settings → Sync lists those there are.": "そのパイプラインはもうありません: 設定 → 同期 に今あるものが並びます。",
+  "The log has no QSOs to send.": "このログには送る QSO がありません。",
+  "The log has no file yet: save it first.": "このログにはまだファイルがありません: 先に保存してください。",
+  "The online logbooks get only the QSOs not yet sent to them.": "オンラインのログ帳には、まだ送っていない QSO だけが届きます。",
+  "The park and program steps fill in from spots heard now, so an older QSO usually gets nothing from them.": "公園とプログラムの手順は今聞こえているスポットから埋めるため、古い QSO には普通何も入りません。",
+  "Then into: {places}.": "その後の行き先: {places}。",
+  "a local logbook": "ローカルのログ帳",
+  "a step still to set up": "まだ設定していない手順",
+  "an application removed": "削除したアプリケーション",
+  "at the end of the session": "セッションの終わりに",
+  "country data": "国データ",
+  "daily at {time}": "毎日 {time}",
+  "each as it's logged": "記録するたびに",
+  "every {n} minutes": "{n} 分ごと",
+  "no application yet": "まだアプリケーションなし",
+  "park data": "公園データ",
+  "program data": "プログラムデータ",
+  "station fields": "局のフィールド",
+  "the {name} logbook": "ログ帳 {name}",
+  "when you ask": "指示したとき",
+  "{account} ({when})": "{account} ({when})",
+  "{field} \"{value}\" where it has none": "{field} がなければ「{value}」",
+  "{field} removed": "{field} を削除",
+  "{field} set to \"{value}\"": "{field} を「{value}」に",
+  "{log}, which has them already": "{log} (既に入っています)",
+  "{pipeline} has no log to write into: choose one in Settings → Sync.": "{pipeline} には書き込むログがありません: 設定 → 同期 で選んでください。",
+  "{pipeline} is switched off in Settings → Sync.": "{pipeline} は 設定 → 同期 でオフになっています。",
+  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos} を {pipeline} で送信中: 同期アクティビティでそれぞれの行き先がわかります。"
  }
 }

@@ -8,7 +8,8 @@
 // tools in Tools/, the network, the Keychain and the other models in Services/.
 //
 // Identifiers: the commands are Nextpad++'s, each one's shortcut kept under its English title (Services/Shortcuts.h): never renamed;
-//              the menu's sections org.nextpad.adiflint.section.*, its submenus org.nextpad.adiflint.menu.reformat and .menu.map.
+//              the menu's sections org.nextpad.adiflint.section.*, its submenus org.nextpad.adiflint.menu.reformat, .menu.map
+//              and .menu.logbook.
 // See:         CONTRIBUTING.md, "Project layout"; docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
 
 // What this relies on from Nextpad++ (Nextpad++ 1.1.2, NppPluginInterfaceMac.h, the plugin porting playbook in
@@ -255,6 +256,10 @@ static void retitleMenus() {
                     item.title = @(menuNameText(tr("Reformat Log")).c_str());
                     item.submenu.title = item.title;
                 }
+                if ([item.identifier isEqualToString:@"org.nextpad.adiflint.menu.logbook"]) {  // its items as it opens
+                    item.title = @(menuNameText(tr("Chosen QSOs")).c_str());
+                    item.submenu.title = item.title;
+                }
                 if ([item.identifier isEqualToString:@"org.nextpad.adiflint.menu.map"]) {  // its items as each opens
                     item.title = @(menuNameText(tr("Interactive Map")).c_str());
                     item.submenu.title = item.title;
@@ -334,6 +339,9 @@ static void installPluginMenuStructure() {
         add(c);
         [views addObject:commands[c]];
     }
+    // The Logbook's rows' menu for the rows chosen in it, made as it opens: every item of a context menu in the menu bar too (HIG
+    // Context menus: "make sure the commands are also available elsewhere").
+    [pluginMenu addItem:logtable::chosenQsosMenuItem()];
 
     // Operating: a way of logging (the layout, an activation, a contest), and the layout's options.
     addSection(@"org.nextpad.adiflint.section.operating");

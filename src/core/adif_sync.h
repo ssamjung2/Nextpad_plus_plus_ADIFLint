@@ -187,9 +187,5 @@ std::vector<Pipeline> load(const Get &get);
 void save(const std::vector<Pipeline> &pipelines, const Set &set);
 /// An id no pipeline has: "p1", "p2"...
 std::string newId(const std::vector<Pipeline> &pipelines);
-/// One sentence on what a pipeline does: "QSOs from WSJT-X go into FT8.adi with country data; QRZ.com each as it's logged,
-/// Club Log at the end of the session." `nameOf` turns a source, a step or a destination into words;
-/// the sentence's own words are English, not through tr.
-std::string summary(const Pipeline &p, const std::function<std::string(const std::string &kind, const std::string &id)> &nameOf);
 
 }  // namespace adif::sync

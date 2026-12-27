@@ -1660,6 +1660,13 @@ Editing:
   - **Enrich ▸ QRZ.com…**, **HamQTH…** or **Country Data (offline)…** opens Enrich Log for the rows chosen only ("Log:
     field-day.adi, the 3 QSOs from the Logbook"): **Find Data** looks up only theirs, and nothing is written until you review
     the changes and press Apply (one undo step).
+  - **Send Through Pipeline ▸** lists your pipelines from Settings → Sync (one switched off, or without a log, is shown off,
+    its tooltip saying why) and **Sync Settings…**. Choose one and a question says how many QSOs go where: the pipeline's
+    steps first, then its log, its local logbooks and its online logbooks with their timing. Nothing is sent until you press
+    **Send**. The QSOs go into the pipeline's log (one it has already is left out; if it is this log, they stay as they are),
+    its logbooks, and each online logbook's queue, sent as its timing says and only if not yet sent there. Pipelines have no
+    callbook step, and the park and program steps fill in from spots heard now, so an older QSO usually gets nothing from
+    them.
   - **QSL ▸ Sent** sets QSL_SENT to Y and QSLSDATE to today; **Received** sets QSL_RCVD to Y and QSLRDATE to today;
     **Requested** sets QSL_RCVD to R (you asked for their card), with no date, as ADIF has it. QSOs already so are left as
     they are, and the status line says how many. One undo step for them all.
@@ -1678,7 +1685,8 @@ Editing:
     **Remove *FIELD* from Every Record** (the field of the column under the pointer).
 
   A right-click on a row outside the selection chooses that row, and the column clicked becomes the active one, so the
-  commands act on what you right-clicked.
+  commands act on what you right-clicked. The same items are in the menu bar, under **ADIF Lint ▸ Chosen QSOs**, for the rows
+  chosen in the table (each off while the table doesn't show the active log).
 - Editing needs the log the table shows to be the active document, writable, and free of
   structural errors (run Fix Field Lengths first if needed); otherwise the table says why and
   changes nothing. If the log changes while you choose rows or type, nothing is written and
@@ -1709,6 +1717,9 @@ menu has the same menus.
   its first line says ("Enrich 3 chosen rows from"): choose **QRZ.com…**, **HamQTH…** or **Country Data (offline)…** and
   Enrich Log opens for them, with the changes to review before Apply writes them as one undo step. **Enrich Whole Log…** opens
   it for the whole log, as the menu bar's Enrich Log... does.
+- **Send** sends the rows chosen, else the rows shown, else the whole log, through one of your pipelines (Settings → Sync), as
+  the rows' **Send Through Pipeline ▸** does: asked first, nothing sent until you press Send. **Sync Settings…** opens the
+  pipelines.
 - **Log Tools** has **Check Log…**, **Find Incomplete QSOs** (the filter bar's Problems), **Renumber Serials…** (for a
   contest log: STX, the serial number sent, counting from 1 in time order, each contest's QSOs apart by CONTEST_ID; on the rows
   chosen, else the rows shown; it asks first, and one undo step brings the old numbers back), **Bulk Edit…** (named for the rows

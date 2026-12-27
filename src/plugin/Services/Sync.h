@@ -42,6 +42,20 @@ std::vector<adif::CapturedQso> assign(const adif::CapturedQso &q);
 /// already says was sent (Y) or must not be (N) isn't sent.
 void written(const std::string &pipeline, const std::string &log, const std::vector<adif::FieldList> &qsos);
 
+/// What sending QSOs already logged through a pipeline would do, for the question the Logbook asks first.
+struct SendPlan {
+    std::string name;     ///< the pipeline's name
+    std::string refused;  ///< why it can't take them (gone, off, no log), in words; empty when it can
+    std::string detail;   ///< what happens to them, in words: its steps, then where they go and when
+};
+/// The plan for sending QSOs of the log at `log` through `pipeline`.
+SendPlan sendPlan(const std::string &pipeline, const std::string &log);
+/// Sends QSOs already logged (the Logbook's, from the log at `log`) through `pipeline`, as a QSO an application logs goes: its
+/// steps on copies of them, then into its log (one the log has already is left out; nothing written when it is `log` itself),
+/// its local logbooks and its accounts' outbox, each account sent them as its timing says and only those not yet sent there.
+/// False, with `why`, when the plan refuses them or the log has no file.
+bool sendLogged(const std::string &pipeline, const std::string &log, const std::vector<adif::FieldList> &qsos, std::string *why);
+
 /// Capture's Start: a new session.
 void sessionStarted();
 /// Capture's Stop: the session ended, so destinations timed "end of session" are due.

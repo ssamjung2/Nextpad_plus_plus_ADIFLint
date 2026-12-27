@@ -59,12 +59,6 @@ std::vector<std::string> split(const std::string &s, char sep) {
     return out;
 }
 
-std::string join(const std::vector<std::string> &v, const std::string &sep, const std::string &last) {
-    std::string out;
-    for (size_t i = 0; i < v.size(); ++i) out += (i == 0 ? "" : i + 1 == v.size() ? last : sep) + v[i];
-    return out;
-}
-
 int number(const std::string &s, int fallback) {
     char *end = nullptr;
     long v = std::strtol(s.c_str(), &end, 10);
@@ -76,17 +70,6 @@ int minutesOf(const std::string &hhmm) {  // "23:00" -> 1380; -1 not a time
     char extra = 0;
     if (std::sscanf(hhmm.c_str(), "%d:%d%c", &h, &m, &extra) != 2 || h < 0 || h > 23 || m < 0 || m > 59) return -1;
     return h * 60 + m;
-}
-
-std::string phrase(const Schedule &s) {
-    switch (s.timing) {
-        case Timing::AsLogged: return "each as it's logged";
-        case Timing::EndOfSession: return "at the end of the session";
-        case Timing::EveryMinutes: return "every " + std::to_string(std::max(15, s.everyMinutes)) + " minutes";
-        case Timing::Daily: return "daily at " + s.dailyAt;
-        case Timing::OnRequest: return "when you ask";
-    }
-    return "";
 }
 
 }  // namespace
@@ -457,26 +440,6 @@ std::string newId(const std::vector<Pipeline> &pipelines) {
         std::string id = "p" + std::to_string(n);
         if (std::none_of(pipelines.begin(), pipelines.end(), [&](const Pipeline &p) { return p.id == id; })) return id;
     }
-}
-
-std::string summary(const Pipeline &p, const std::function<std::string(const std::string &, const std::string &)> &nameOf) {
-    std::vector<std::string> from, steps, logs, accounts;
-    for (const std::string &s : p.sources) from.push_back(nameOf("source", s));
-    for (const std::string &s : p.steps) steps.push_back(nameOf("step", s));
-    for (const Destination &d : p.destinations) {
-        if (!d.on) continue;
-        if (d.kind == "account") accounts.push_back(nameOf("account", d.target) + " " + phrase(d.schedule));
-        else logs.push_back(nameOf(d.kind, d.target));
-    }
-    std::string out = "QSOs from " + (from.empty() ? std::string("no application yet") : join(from, ", ", " and "));
-    out += logs.empty() ? " go nowhere yet: add a log" : " go into " + join(logs, ", ", " and ");
-    if (!steps.empty()) out += " with " + join(steps, ", ", " and ");
-    if (!accounts.empty()) {
-        std::string first = accounts[0];
-        accounts.erase(accounts.begin());
-        out += "; " + first + (accounts.empty() ? "" : ", " + join(accounts, ", ", " and "));
-    }
-    return out + ".";
 }
 
 }  // namespace adif::sync

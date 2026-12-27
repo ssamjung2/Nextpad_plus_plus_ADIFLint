@@ -4,10 +4,12 @@
 // The Logbook's Enrich and Upload on rows (src/plugin/Panels/LogTable/LogbookRows.mm, LogbookToolbar.mm) in the Log Table's own
 // window: the toolbar's Enrich named for the rows it takes (the chosen ones, else those shown, else the whole log); Enrich Log opened
 // for the chosen rows alone, Find Data looking up only theirs, and Enrich Whole Log… letting them go; the rows' Enrich ▸ and
-// Upload ▸, an Upload window listing only the QSO chosen until it is opened from the menu bar. World Map of These QSOs is checked
-// in the one window (WindowViews.chosen).
+// Upload ▸, an Upload window listing only the QSO chosen until it is opened from the menu bar; Send Through Pipeline, asked first,
+// writing the chosen QSOs into a pipeline's log; the menu bar's Chosen QSOs. World Map of These QSOs is checked in the one window
+// (WindowViews.chosen).
 //
-// Needs:    nothing; it leaves the log and the windows as it found them (Enrich Log's source used last is Country Data after).
+// Needs:    nothing; it leaves the log, the windows and the pipelines as it found them (Enrich Log's source used last is Country
+//           Data after).
 
 #import "Harness.h"
 #import "Parts.h"
@@ -84,7 +86,8 @@ void actions() {
     CHECK(shown == "Enrich 1 row shown from" && chosen == "Enrich 2 chosen rows from", "Logbook actions: Enrich named for its rows: %s; %s",
           shown.c_str(), chosen.c_str());
 
-    // Enrich Log for the two chosen rows: said so, and Find Data looks up only theirs.
+    // Enrich Log for the two chosen rows: said so, and Find Data looks up only theirs ("of 2 calls": how many of them have a
+    // known prefix depends on the country data, which Settings.countryFile swaps for a short test file earlier in a full run).
     logbookCommand(pane, @"enrich", @"log.enrich.country");
     pump(0.4);
     NSWindow *ew = windowTitled(@"Enrich from Country Data");
@@ -95,14 +98,14 @@ void actions() {
         [findButton(ew.contentView, @"Find Data") performClick:nil];
         waitForStatus(ew, @"known prefix", 3);
         std::vector<std::string> rows = reviewRows(findTable(ew.contentView));
-        bool theirs = !rows.empty();
+        bool theirs = true;
         std::string listed;
         for (const std::string &r : rows) {
             listed += "\n  " + r;
             if (r.find("K1AAA") == std::string::npos && r.find("DL1BBB") == std::string::npos) theirs = false;
         }
         const std::string said = str(labelWithLines(ew.contentView, 3));
-        CHECK(theirs && said.find("2 of 2 calls have a known prefix") != std::string::npos,
+        CHECK(theirs && said.find(" of 2 calls have a known prefix") != std::string::npos,
               "Logbook actions: Find Data for K1AAA and DL1BBB only (%s):%s", said.c_str(), listed.c_str());
         logbookCommand(pane, @"enrich", @"log.enrich.all");
         pump(0.4);
@@ -148,6 +151,111 @@ void actions() {
     CHECK(listed() == 4 && cl && !labelContaining(cl.contentView, @"from the Logbook"),
           "Logbook actions: Upload to Club Log… from the menu bar lists the whole log again (%ld)", listed());
     [cl orderOut:nil];
+
+    // Send Through Pipeline: a pipeline made in Settings → Sync for the run (Logs), its log a file of its own. The toolbar's Send
+    // names its rows; the question says where they go, Cancel sends nothing, Send writes the two chosen QSOs into the pipeline's
+    // log (through its steps). The pipeline removed after.
+    const std::string wasPath = H.path;
+    H.path = std::string(tmp.UTF8String) + "/logbook-actions.adi";
+    follow();
+    NSString *syncLog = [tmp stringByAppendingPathComponent:@"logbook-send.adi"];
+    [@"send\n<ADIF_VER:5>3.1.7\n<EOH>\n" writeToFile:syncLog atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    NSWindow *aset = settingsWindow();
+    showSettingsPage(@"sync");
+    pump(0.1);
+    auto ids = [](const std::string &list) {
+        std::vector<std::string> out;
+        for (size_t b = 0; b < list.size();) {
+            size_t e = list.find(',', b);
+            if (e == std::string::npos) e = list.size();
+            if (e > b) out.push_back(list.substr(b, e - b));
+            b = e + 1;
+        }
+        return out;
+    };
+    const std::vector<std::string> pipesWere = ids(iniValue("syncPipelines"));
+    [(NSButton *)viewWithIdentifier(aset.contentView, @"settings.sync.add") performClick:nil];
+    pump(0.1);
+    std::string pid;
+    for (const std::string &id : ids(iniValue("syncPipelines")))
+        if (std::find(pipesWere.begin(), pipesWere.end(), id) == pipesWere.end()) pid = id;
+    NSString *prefix = [NSString stringWithFormat:@"settings.sync.%s.", pid.c_str()];
+    if (NSControl *choose = (NSControl *)viewWithIdentifier(aset.contentView, [prefix stringByAppendingString:@"log.choose"])) {
+        setenv("ADIFLINT_TEST_SYNC_LOG", syncLog.UTF8String, 1);
+        [choose sendAction:choose.action to:choose.target];
+        unsetenv("ADIFLINT_TEST_SYNC_LOG");
+        pump(0.1);
+    }
+    CHECK(!pid.empty() && iniValue("sync." + pid + ".to.0.target") == syncLog.UTF8String,
+          "Logbook actions: a pipeline for the run (%s), its log %s", pid.c_str(), iniValue("sync." + pid + ".to.0.target").c_str());
+    NSString *sendIdent = [NSString stringWithFormat:@"log.send.%s", pid.c_str()];
+    choose(@[ @"K1AAA", @"DL1BBB" ]);
+    NSMenuItem *send = logbookItem(pane, @"send", sendIdent);
+    const std::string sendHeading = str(logbookItem(pane, @"send", @"log.send.heading").title ?: @"(none)");
+    CHECK(send.enabled && [send.title isEqualToString:@"Logs…"] && sendHeading == "Send 2 chosen rows through" &&
+              logbookItem(pane, @"send", @"log.send.settings").enabled,
+          "Logbook actions: Send: %s, the pipeline %s (%s), Sync Settings…", sendHeading.c_str(), str(send.title).c_str(),
+          send.enabled ? "on" : "off");
+    auto logText = [&]() { return str([NSString stringWithContentsOfFile:syncLog encoding:NSUTF8StringEncoding error:nil] ?: @""); };
+    logbookCommand(pane, @"send", sendIdent);
+    SheetQuestion asked = answerSheet(lw, @"Send", @"Cancel");
+    pump(0.3);
+    CHECK(asked.shown && asked.message == "Send 2 QSOs through Logs?" && asked.details.find("logbook-send.adi") != std::string::npos &&
+              logText().find("K1AAA") == std::string::npos,
+          "Logbook actions: Send asks first (%s: %s / %s); Cancel sends nothing", asked.said.c_str(), asked.message.c_str(),
+          asked.details.c_str());
+    logbookCommand(pane, @"send", sendIdent);
+    asked = answerSheet(lw, @"Send", @"Send");
+    waitUntil([&] { return logText().find("DL1BBB") != std::string::npos; });
+    const std::string sent = logText(), line = str(labelWithLines(pane, 4));
+    CHECK(asked.message == "Send 2 QSOs through Logs?" && sent.find("K1AAA") != std::string::npos &&
+              sent.find("DL1BBB") != std::string::npos && sent.find("JA1CCC") == std::string::npos &&
+              line.find("2 QSOs on their way through Logs") != std::string::npos,
+          "Logbook actions: Send writes the two chosen QSOs into the pipeline's log (%s):\n%s", line.c_str(), sent.c_str());
+
+    // The rows' menu's Send Through Pipeline ▸ lists it too, and Sync Settings….
+    [gt willOpenMenu:gt.menu withEvent:key];
+    CHECK(item(gt.menu, @"table.row.send").enabled && item(gt.menu, [@"table.row.send." stringByAppendingString:@(pid.c_str())]) &&
+              item(gt.menu, @"table.row.send.settings"),
+          "Logbook actions: Send Through Pipeline ▸ lists the pipeline and Sync Settings…");
+
+    // The menu bar's Chosen QSOs: the rows' menu's items for the rows chosen, Copy as ADIF copying them.
+    NSMenuItem *chosenQsos = nil;
+    std::function<void(NSMenu *)> seek = [&](NSMenu *m) {
+        for (NSMenuItem *mi in m.itemArray) {
+            if ([mi.identifier isEqualToString:@"org.nextpad.adiflint.menu.logbook"]) chosenQsos = mi;
+            if (mi.submenu && !chosenQsos) seek(mi.submenu);
+        }
+    };
+    seek(NSApp.mainMenu);
+    NSMenu *bar = chosenQsos.submenu;
+    [bar.delegate menuNeedsUpdate:bar];
+    std::string barTitles;
+    for (NSMenuItem *mi in bar.itemArray)
+        if (!mi.separatorItem) barTitles += (barTitles.empty() ? "" : ", ") + str(mi.title);
+    CHECK(chosenQsos &&
+              barTitles == "Edit in QSO Panel, Show in Details, Show on World Map, Look Up (QRZ.com), Enrich, Send Through Pipeline, QSL, "
+                           "Upload, Copy as ADIF, Copy as CSV, Duplicate 2 QSOs, Delete 2 QSOs…, Log Summary, Awards, World Map of "
+                           "These QSOs, Go to Record in the Editor" &&
+              !item(bar, @"table.row.edit").enabled && item(bar, @"table.row.copyadif").enabled,
+          "Logbook actions: ADIF Lint ▸ Chosen QSOs, for the two rows chosen: %s", barTitles.c_str());
+    NSMenuItem *copyAdif = item(bar, @"table.row.copyadif");
+    [copyAdif.menu performActionForItemAtIndex:[copyAdif.menu indexOfItem:copyAdif]];
+    pump(0.2);
+    const std::string copied = str([gClipboard stringForType:NSPasteboardTypeString] ?: @"");
+    CHECK(copied.find("K1AAA") != std::string::npos && copied.find("DL1BBB") != std::string::npos &&
+              copied.find("JA1CCC") == std::string::npos,
+          "Logbook actions: Chosen QSOs ▸ Copy as ADIF copies the two rows chosen:\n%s", copied.c_str());
+
+    showSettingsPage(@"sync");
+    pump(0.1);
+    NSView *syncPage = viewWithIdentifier(aset.contentView, @"settings.page.sync");
+    SheetAsked gone = askInSheet(aset, syncPage, [prefix stringByAppendingString:@"remove"], @"Remove");
+    pump(0.1);
+    CHECK(gone.ok && ids(iniValue("syncPipelines")) == pipesWere, "Logbook actions: the run's pipeline removed (%s)", gone.said.c_str());
+    closeSettings();
+    [NSFileManager.defaultManager removeItemAtPath:syncLog error:nil];
+    H.path = wasPath;
 
     H.doc = was;
     follow();

@@ -869,7 +869,7 @@ void views() {
     } all[] = {
         {kMap, "World Map — views.adi | map | " + mapItems + " | no status bar | none | 0"},
         {kLog, "Logbook — views.adi | logtable | views.switcher log.toolbar.log log.toolbar.import log.toolbar.export log.toolbar.enrich "
-               "log.toolbar.tools log.toolbar.panels | status bar | none | 2"},
+               "log.toolbar.send log.toolbar.tools log.toolbar.panels | status bar | none | 2"},
         {kActivation, "Activation — views.adi | newqso qsodetails contactmap logtable spots | views.switcher activation.toolbar.mode "
                       "activation.toolbar.spotmyself activation.toolbar.p2p activation.toolbar.switches console.toolbar.panels | "
                       "status bar | menu | 3"},
@@ -1457,15 +1457,15 @@ void logbook() {
     pump(0.4);
     choose(kLog);
 
-    // Its items: the view switcher, the Log pop-up, Import, Export, Enrich, Log Tools, each its symbol over its name; the person's
-    // to arrange.
+    // Its items: the view switcher, the Log pop-up, Import, Export, Enrich, Send, Log Tools, each its symbol over its name; the
+    // person's to arrange.
     NSToolbar *t = window().toolbar;
     std::string labels;
     for (NSToolbarItem *item in t.items)
         if (item.label.length && ![item.itemIdentifier isEqualToString:@"views.switcher"])
             labels += (labels.empty() ? "" : ", ") + str(item.label);
     CHECK([t.identifier isEqualToString:@"log.view.toolbar"] && t.displayMode == NSToolbarDisplayModeIconAndLabel &&
-              t.allowsUserCustomization && labels == "Log, Import, Export, Enrich, Log Tools, Panels",
+              t.allowsUserCustomization && labels == "Log, Import, Export, Enrich, Send, Log Tools, Panels",
           "the Logbook's toolbar (%s): Icon and Text (%ld), customisable (%d): %s", str(t.identifier).c_str(), (long)t.displayMode,
           t.allowsUserCustomization, labels.c_str());
 

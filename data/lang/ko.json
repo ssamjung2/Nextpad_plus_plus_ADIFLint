@@ -3987,6 +3987,56 @@
   },
   "These {qsos}": "이 {qsos}",
   "Uploads send the active log's QSOs: make this log the active one first.": "업로드는 활성 로그의 QSO를 보냅니다: 먼저 이 로그를 활성 로그로 만드십시오.",
-  "World Map of These QSOs": "이 QSO들의 세계 지도"
+  "World Map of These QSOs": "이 QSO들의 세계 지도",
+  "Chosen QSOs": "선택한 QSO",
+  "Its steps first: {steps}.": "먼저 단계: {steps}.",
+  "No pipelines yet": "아직 파이프라인 없음",
+  "Online: {accounts}.": "온라인: {accounts}.",
+  "QSOs from {sources} go into {places} with {steps}.": "{sources}의 QSO는 {steps}을(를) 거쳐 {places}에 들어갑니다.",
+  "QSOs from {sources} go into {places}.": "{sources}의 QSO는 {places}에 들어갑니다.",
+  "QSOs from {sources} go nowhere yet: add a log.": "{sources}의 QSO는 아직 아무 데도 가지 않습니다: 로그를 추가하십시오.",
+  "Send": "보내기",
+  "Send Through Pipeline": "파이프라인으로 보내기",
+  "Send Through Pipeline sends the active log's QSOs: make this log the active one first.": "파이프라인으로 보내기는 활성 로그의 QSO를 보냅니다: 먼저 이 로그를 활성 로그로 만드십시오.",
+  "Send the chosen rows, else the rows shown, through one of Settings → Sync's pipelines, asked first": "선택한 행(없으면 표시된 행)을 설정 → 동기화의 파이프라인으로 보냅니다(먼저 확인)",
+  "Send the whole log through": "로그 전체 보낼 곳:",
+  "Send {n} QSO through {pipeline}?|Send {n} QSOs through {pipeline}?": {
+   "other": "QSO {n}개를 {pipeline}(으)로 보낼까요?"
+  },
+  "Send {n} chosen row through|Send {n} chosen rows through": {
+   "other": "선택한 {n}개 행 보낼 곳:"
+  },
+  "Send {n} row shown through|Send {n} rows shown through": {
+   "other": "표시된 {n}개 행 보낼 곳:"
+  },
+  "Settings → Sync: the pipelines, their steps and where their QSOs go": "설정 → 동기화: 파이프라인, 그 단계, QSO가 가는 곳",
+  "That pipeline is gone: Settings → Sync lists those there are.": "그 파이프라인은 없어졌습니다: 설정 → 동기화에 있는 것이 나옵니다.",
+  "The log has no QSOs to send.": "이 로그에는 보낼 QSO가 없습니다.",
+  "The log has no file yet: save it first.": "이 로그에는 아직 파일이 없습니다: 먼저 저장하십시오.",
+  "The online logbooks get only the QSOs not yet sent to them.": "온라인 로그북은 아직 보내지 않은 QSO만 받습니다.",
+  "The park and program steps fill in from spots heard now, so an older QSO usually gets nothing from them.": "공원과 프로그램 단계는 지금 들리는 스팟으로 채우므로, 오래된 QSO는 보통 아무것도 받지 않습니다.",
+  "Then into: {places}.": "그다음: {places}.",
+  "a local logbook": "로컬 로그북",
+  "a step still to set up": "아직 설정하지 않은 단계",
+  "an application removed": "제거된 애플리케이션",
+  "at the end of the session": "세션이 끝날 때",
+  "country data": "국가 데이터",
+  "daily at {time}": "매일 {time}",
+  "each as it's logged": "기록할 때마다",
+  "every {n} minutes": "{n}분마다",
+  "no application yet": "아직 애플리케이션 없음",
+  "park data": "공원 데이터",
+  "program data": "프로그램 데이터",
+  "station fields": "스테이션 필드",
+  "the {name} logbook": "{name} 로그북",
+  "when you ask": "요청할 때",
+  "{account} ({when})": "{account}({when})",
+  "{field} \"{value}\" where it has none": "{field}이(가) 없으면 \"{value}\"",
+  "{field} removed": "{field} 제거",
+  "{field} set to \"{value}\"": "{field}을(를) \"{value}\"(으)로",
+  "{log}, which has them already": "{log}(이미 있음)",
+  "{pipeline} has no log to write into: choose one in Settings → Sync.": "{pipeline}에는 기록할 로그가 없습니다: 설정 → 동기화에서 고르십시오.",
+  "{pipeline} is switched off in Settings → Sync.": "{pipeline}은(는) 설정 → 동기화에서 꺼져 있습니다.",
+  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos}을(를) {pipeline}(으)로 보내는 중: 동기화 활동에서 각각 어디로 가는지 보입니다."
  }
 }

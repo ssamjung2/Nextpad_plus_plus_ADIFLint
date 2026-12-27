@@ -6,9 +6,9 @@
 // over its name (HIG Toolbars: a label under each item where they are few). In a console frame the same menus are in its ⋯ menu.
 // Every menu is filled as it opens, from the log and the table as they are then.
 //
-// Identifiers: log.view.toolbar, log.window.toolbar; log.toolbar.{log,import,export,enrich,tools}; their items log.log.*,
-//              log.import.{adif,cabrillo,N}, log.export.*, log.enrich.{qrz,hamqth,country,all}, log.tools.*; the panel buttons
-//              log.toolbar.panels, its log.toolbar.{details,map,summary,awards}.
+// Identifiers: log.view.toolbar, log.window.toolbar; log.toolbar.{log,import,export,enrich,send,tools}; their items log.log.*,
+//              log.import.{adif,cabrillo,N}, log.export.*, log.enrich.{qrz,hamqth,country,all}, log.send.{<pipeline>,settings},
+//              log.tools.*; the panel buttons log.toolbar.panels, its log.toolbar.{details,map,summary,awards}.
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -31,12 +31,13 @@ static NSToolbarItemIdentifier const kLogItem = @"log.toolbar.log";
 static NSToolbarItemIdentifier const kImportItem = @"log.toolbar.import";
 static NSToolbarItemIdentifier const kExportItem = @"log.toolbar.export";
 static NSToolbarItemIdentifier const kEnrichItem = @"log.toolbar.enrich";
+static NSToolbarItemIdentifier const kSendItem = @"log.toolbar.send";
 static NSToolbarItemIdentifier const kToolsItem = @"log.toolbar.tools";
 static NSToolbarItemIdentifier const kPanelsItem = @"log.toolbar.panels";  // its buttons log.toolbar.{details,map,summary,awards}
 
 namespace {
 
-enum class Menu { log, import, exportTo, enrich, tools };
+enum class Menu { log, import, exportTo, enrich, send, tools };
 
 constexpr size_t kRecentKept = 10;
 
@@ -269,6 +270,22 @@ void fillEnrich(NSMenu *menu) {
     add(menu, T(@"Enrich Whole Log…"), @"log.enrich.all", ^{ openEnrichLog(); });
 }
 
+// Send: the chosen rows, else the rows shown, else the whole log, through a pipeline of Settings → Sync's, asked first; then Sync
+// Settings….
+void fillSend(NSMenu *menu) {
+    const size_t chosen = chosenRows();
+    const long shown = shownOnly();
+    const bool active = table.w && table.buffer == buffer();
+    NSString *heading = chosen ? TP(@"Send {n} chosen row through", @"Send {n} chosen rows through", (long long)chosen)
+                      : shown >= 0 ? TP(@"Send {n} row shown through", @"Send {n} rows shown through", (long long)shown)
+                                   : T(@"Send the whole log through");
+    add(menu, heading, @"log.send.heading", nil);
+    addSendItems(menu, @"log.send.", ^{ return toolbarRows(); });
+    if (!active || shown == 0)  // the pipelines take the active log's rows (none shown: nothing)
+        for (NSMenuItem *item in menu.itemArray)
+            if (![item.identifier isEqualToString:@"log.send.settings"]) item.enabled = NO;
+}
+
 void fillTools(NSMenu *menu) {
     const size_t chosen = chosenRows();
     const long shown = shownOnly();
@@ -303,6 +320,7 @@ void fill(Menu kind, NSMenu *menu) {
         case Menu::import: fillImport(menu); break;
         case Menu::exportTo: fillExport(menu); break;
         case Menu::enrich: fillEnrich(menu); break;
+        case Menu::send: fillSend(menu); break;
         case Menu::tools: fillTools(menu); break;
     }
 }
@@ -328,6 +346,8 @@ const MenuItemSpec kMenuItems[] = {
     {kExportItem, Menu::exportTo, N(@"Export"), @"square.and.arrow.up", N(@"Export the QSOs shown, or the log")},
     {kEnrichItem, Menu::enrich, N(@"Enrich"), @"sparkles",
      N(@"Fill in names, QTHs, grids and zones from a callbook or the country data: the chosen rows, else the rows shown")},
+    {kSendItem, Menu::send, N(@"Send"), @"paperplane",
+     N(@"Send the chosen rows, else the rows shown, through one of Settings → Sync's pipelines, asked first")},
     {kToolsItem, Menu::tools, N(@"Log Tools"), @"wrench.and.screwdriver", N(@"Check, edit, sort and merge the log")},
 };
 
@@ -445,13 +465,14 @@ const MenuItemSpec kMenuItems[] = {
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar {
-    NSArray *items = @[ kLogItem, kImportItem, kExportItem, kEnrichItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier, kPanelsItem ];
+    NSArray *items =
+        @[ kLogItem, kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, NSToolbarFlexibleSpaceItemIdentifier, kPanelsItem ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
 }
 
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar {
     NSArray *items = @[
-        kLogItem,    kImportItem, kExportItem, kEnrichItem, kToolsItem, kPanelsItem, NSToolbarSpaceItemIdentifier,
+        kLogItem,    kImportItem, kExportItem, kEnrichItem, kSendItem, kToolsItem, kPanelsItem, NSToolbarSpaceItemIdentifier,
         NSToolbarFlexibleSpaceItemIdentifier
     ];
     return toolbar == _view ? [@[ ADIFViewSwitcherItem ] arrayByAddingObjectsFromArray:items] : items;
@@ -523,6 +544,7 @@ void addLogbookMenus(NSMenu *menu) {
                  {Menu::import, N(@"Import"), @"log.menu.import"},
                  {Menu::exportTo, N(@"Export"), @"log.menu.export"},
                  {Menu::enrich, N(@"Enrich"), @"log.menu.enrich"},
+                 {Menu::send, N(@"Send"), @"log.menu.send"},
                  {Menu::tools, N(@"Log Tools"), @"log.menu.tools"}};
     for (const auto &m : menus) {
         NSMenuItem *item = [menu addItemWithTitle:T(m.title) action:nil keyEquivalent:@""];

@@ -13,6 +13,7 @@
 #import "Foundation/Strings.h"
 #import "Services/ChosenQso.h"
 #import "Services/Lookup.h"
+#import "Services/Sync.h"
 #import "UI/Controls.h"
 #import "UI/Presenting.h"
 #import "UI/RecordsTable.h"
@@ -24,6 +25,7 @@
 #include "adif_upload.h"
 
 #include <algorithm>
+#include <objc/runtime.h>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,12 +48,13 @@ std::string upperTrimmed(std::string_view s) {
     return o;
 }
 
-// The items whose state follows the rows the menu opens over (rowItemsFollow).
+// The items whose state follows the rows a menu opens over: the rows' menu's (rowItemsFollow), and the menu bar's Chosen QSOs,
+// made again each time it opens.
 struct RowItems {
-    NSMenuItem *details = nil, *worldMap = nil, *lookUp = nil, *enrich = nil, *qsl = nil, *upload = nil, *copyAdif = nil,
-               *copyCsv = nil, *duplicate = nil, *remove = nil, *worldMapAll = nil;
+    NSMenuItem *edit = nil, *details = nil, *worldMap = nil, *lookUp = nil, *enrich = nil, *send = nil, *qsl = nil, *upload = nil,
+               *copyAdif = nil, *copyCsv = nil, *duplicate = nil, *remove = nil, *worldMapAll = nil, *goTo = nil;
 };
-RowItems items;
+RowItems rowMenuItems;
 
 // The records of `rows`, as the table shows them.
 std::vector<adif::Record> recordsOf(const std::vector<NSInteger> &rows) {
@@ -290,9 +293,74 @@ void addEnrichItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^row
     }
 }
 
+// The rows and pipeline copied into the question's block, which keeps a C++ reference as a reference (both arrive as temporaries).
+void tableSend(const std::string &pipelineNow, const std::vector<NSInteger> &rowsNow) {
+    const std::string pipeline = pipelineNow;
+    const std::vector<NSInteger> rows = rowsNow;
+    if (table.buffer != buffer())
+        return tableSay(T(@"Send Through Pipeline sends the active log's QSOs: make this log the active one first."), 1);
+    const size_t n = rows.empty() ? table.recs.size() : rows.size();
+    if (!n) return tableSay(T(@"The log has no QSOs to send."), -1);
+    const syncengine::SendPlan plan = syncengine::sendPlan(pipeline, path());
+    if (!plan.refused.empty()) return tableSay(ADIFString(plan.refused), 1);
+    const std::vector<adif::Record> then = table.recs;
+    const std::string name = plan.name;
+    ui::ask(tableWindow(), @"table.send",
+            ADIFString(trp("Send {n} QSO through {pipeline}?", "Send {n} QSOs through {pipeline}?", (long long)n, {{"pipeline", name}})),
+            ADIFString(plan.detail), @[ T(@"Send"), T(@"Cancel") ], ^(NSInteger answer) {
+                if (answer != 0) return;
+                std::vector<adif::Record> records;
+                if (rows.empty()) records = table.recs;  // the whole log as it is now
+                else {
+                    std::vector<NSInteger> now = rowsAgain(then, rows);
+                    if (now.empty()) return;
+                    records = recordsOf(now);
+                }
+                std::vector<adif::FieldList> qsos;
+                for (const adif::Record &r : records) qsos.push_back(r.fields);
+                std::string why;
+                if (!syncengine::sendLogged(pipeline, path(), qsos, &why)) return tableSay(ADIFString(why), 1);
+                tableSay(ADIFString(trf("{qsos} on their way through {pipeline}: Sync Activity shows where each goes.",
+                                        {{"qsos", plural(qsos.size(), "QSO")}, {"pipeline", name}})),
+                         -1);
+            });
+}
+
+void addSendItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^rows)(void)) {
+    const std::string log = path();
+    const std::vector<adif::sync::Pipeline> pipes = syncengine::pipelines();
+    for (const adif::sync::Pipeline &p : pipes) {
+        const std::string id = p.id;
+        const syncengine::SendPlan plan = syncengine::sendPlan(id, log);
+        NSMenuItem *item = [menu addItemWithTitle:[ADIFString(plan.name) stringByAppendingString:@"…"] action:nil keyEquivalent:@""];
+        item.identifier = [prefix stringByAppendingString:ADIFString(id)];
+        if (plan.refused.empty()) {
+            ADIFBlockMenuItem(item, ^{ tableSend(id, rows()); });
+            item.toolTip = ADIFString(plan.detail);
+        } else {
+            item.enabled = NO;
+            item.toolTip = ADIFString(plan.refused);
+        }
+    }
+    if (pipes.empty()) {
+        NSMenuItem *none = [menu addItemWithTitle:T(@"No pipelines yet") action:nil keyEquivalent:@""];
+        none.identifier = [prefix stringByAppendingString:@"none"];
+        none.enabled = NO;
+    }
+    [menu addItem:NSMenuItem.separatorItem];
+    NSMenuItem *settings = [menu addItemWithTitle:T(@"Sync Settings…") action:nil keyEquivalent:@""];
+    settings.identifier = [prefix stringByAppendingString:@"settings"];
+    settings.toolTip = T(@"Settings → Sync: the pipelines, their steps and where their QSOs go");
+    ADIFBlockMenuItem(settings, ^{ openSettings(-6); });
+}
+
 #pragma mark - The rows' menu
 
-void addRowItems(NSMenu *menu) {
+namespace {
+
+// The items for managing QSOs, added to `menu` in the sheet's order.
+RowItems makeRowItems(NSMenu *menu) {
+    RowItems items;
     auto add = [&](NSMenu *into, NSString *title, NSString *ident, void (^block)(void)) {
         NSMenuItem *item = [into addItemWithTitle:title action:nil keyEquivalent:@""];
         item.identifier = ident;
@@ -300,7 +368,7 @@ void addRowItems(NSMenu *menu) {
         return item;
     };
     // One row: the QSO in the QSO panel, Details, the World Map, QRZ.com.
-    table.rowEditItem = add(menu, T(@"Edit in QSO Panel"), @"table.row.edit", ^{
+    items.edit = add(menu, T(@"Edit in QSO Panel"), @"table.row.edit", ^{
         std::vector<NSInteger> rows = tableMenuChosen().rows;
         if (rows.size() == 1) tableEditInQsoPanel(rows[0]);
     });
@@ -322,6 +390,9 @@ void addRowItems(NSMenu *menu) {
     items.enrich.identifier = @"table.row.enrich";
     items.enrich.submenu = [[NSMenu alloc] initWithTitle:T(@"Enrich")];
     addEnrichItems(items.enrich.submenu, @"table.row.enrich.", ^{ return tableMenuChosen().rows; });
+    items.send = [menu addItemWithTitle:T(@"Send Through Pipeline") action:nil keyEquivalent:@""];  // filled as the menu opens
+    items.send.identifier = @"table.row.send";
+    items.send.submenu = [[NSMenu alloc] initWithTitle:T(@"Send Through Pipeline")];
     items.qsl = [menu addItemWithTitle:T(@"QSL") action:nil keyEquivalent:@""];
     items.qsl.identifier = @"table.row.qsl";
     NSMenu *qsl = [[NSMenu alloc] initWithTitle:T(@"QSL")];
@@ -364,22 +435,27 @@ void addRowItems(NSMenu *menu) {
         }
         tableWorldMapOf(rows);
     });
-    table.rowGoToItem = add(menu, T(@"Go to Record in the Editor"), @"table.row.goto", ^{
+    items.goTo = add(menu, T(@"Go to Record in the Editor"), @"table.row.goto", ^{
         std::vector<NSInteger> rows = tableMenuChosen().rows;
         if (rows.size() == 1 && table.buffer == buffer() && (size_t)rows[0] < table.starts.size())
             goTo(scintilla(), table.starts[(size_t)rows[0]], true);
     });
+    return items;
 }
 
-void rowItemsFollow(const Chosen &chosen) {
+// `items` enabled for `chosen`, Duplicate and Delete named for how many, Send's pipelines as they are now.
+void follow(const RowItems &items, const Chosen &chosen) {
     const size_t n = chosen.rows.size();
-    const bool active = table.buffer == buffer(), one = n == 1;
+    const bool active = table.w && table.buffer == buffer(), one = n == 1;
     const bool call = one && (size_t)chosen.rows[0] < table.recs.size() &&
                       !trimmed(table.recs[(size_t)chosen.rows[0]].get("CALL")).empty();
-    table.rowEditItem.enabled = table.rowGoToItem.enabled = items.worldMap.enabled = one && active;
+    items.edit.enabled = items.goTo.enabled = items.worldMap.enabled = one && active;
     items.lookUp.enabled = call;
     items.details.enabled = items.copyAdif.enabled = items.copyCsv.enabled = n > 0;
-    items.qsl.enabled = items.duplicate.enabled = items.remove.enabled = items.enrich.enabled = items.upload.enabled = n > 0 && active;
+    items.qsl.enabled = items.duplicate.enabled = items.remove.enabled = items.enrich.enabled = items.upload.enabled =
+        items.send.enabled = n > 0 && active;
+    [items.send.submenu removeAllItems];  // the pipelines as they are now
+    addSendItems(items.send.submenu, @"table.row.send.", ^{ return tableMenuChosen().rows; });
     items.worldMapAll.enabled = active;
     items.worldMapAll.toolTip = n > 1 ? TP(@"The World Map with only the {n} chosen QSO.", @"The World Map with only the {n} chosen QSOs.",
                                            (long long)n)
@@ -388,6 +464,12 @@ void rowItemsFollow(const Chosen &chosen) {
     items.duplicate.title = TP(@"Duplicate {n} QSO", @"Duplicate {n} QSOs", count);
     items.remove.title = TP(@"Delete {n} QSO…", @"Delete {n} QSOs…", count);
 }
+
+}  // namespace
+
+void addRowItems(NSMenu *menu) { rowMenuItems = makeRowItems(menu); }
+
+void rowItemsFollow(const Chosen &chosen) { follow(rowMenuItems, chosen); }
 
 #pragma mark - Renumber Serials
 
@@ -428,3 +510,30 @@ void tableRenumberSerials() {
 }
 
 }  // namespace logtable::internal
+
+// Fills the menu bar's Chosen QSOs as it opens (the menu holds its delegate weakly: the item keeps it).
+@interface ADIFChosenQsosMenu : NSObject <NSMenuDelegate>
+@end
+
+@implementation ADIFChosenQsosMenu
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    using namespace logtable::internal;
+    [menu removeAllItems];
+    menu.autoenablesItems = NO;
+    follow(makeRowItems(menu), table.w ? tableChosen() : Chosen());  // no table: every item off
+}
+@end
+
+namespace logtable {
+
+NSMenuItem *chosenQsosMenuItem() {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:T(@"Chosen QSOs") action:nil keyEquivalent:@""];
+    item.identifier = @"org.nextpad.adiflint.menu.logbook";
+    item.submenu = [[NSMenu alloc] initWithTitle:item.title];
+    ADIFChosenQsosMenu *filler = [[ADIFChosenQsosMenu alloc] init];
+    item.submenu.delegate = filler;
+    objc_setAssociatedObject(item, @selector(menuNeedsUpdate:), filler, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return item;
+}
+
+}  // namespace logtable

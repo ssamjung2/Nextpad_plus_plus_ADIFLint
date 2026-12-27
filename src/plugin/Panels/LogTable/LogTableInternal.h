@@ -51,8 +51,6 @@ struct Table {
     NSMenuItem *removeItem = nil;                 ///< "Remove FIELD from Every Record" in it
     std::string menuField;                        ///< the field the headings' menu opened over (by name: the columns may be made again)
     NSMenuItem *rowRemoveItem = nil;              ///< "Remove FIELD from Every Record" in the rows' menu
-    NSMenuItem *rowEditItem = nil;                ///< "Edit in QSO Panel": one row of the active log chosen
-    NSMenuItem *rowGoToItem = nil;                ///< "Go to Record in the Editor": the same
     RowMenu rowMenu;                              ///< what the rows' menu took as it opened
     NSView *addRow = nil;                         ///< the Add Field row: the name to add, Add Column and Cancel
     NSComboBox *addName = nil;                    ///< the field's name in it, typed or chosen
@@ -212,7 +210,8 @@ std::string logNumbers();
 // In LogbookRows.mm.
 
 /// The rows' menu's items for managing QSOs, added to `menu` in the sheet's order: Edit in QSO Panel, Show in Details, Show on
-/// World Map, Look Up (QRZ.com); Enrich ▸, QSL ▸ Sent, Received, Requested, Upload ▸; Copy as ADIF, Copy as CSV, Duplicate N
+/// World Map, Look Up (QRZ.com); Enrich ▸, Send Through Pipeline ▸, QSL ▸ Sent, Received, Requested, Upload ▸; Copy as ADIF,
+/// Copy as CSV, Duplicate N
 /// QSOs, Delete N QSOs…; Log Summary, Awards, World Map of These QSOs, Go to Record in the Editor. Each acts on what the menu took
 /// as it opened (tableMenuChosen).
 void addRowItems(NSMenu *menu);
@@ -228,6 +227,12 @@ void tableEnrich(long source, const std::vector<NSInteger> &rows);
 /// Enrich's sources added to `menu` (QRZ.com…, HamQTH…, Country Data (offline)…; identifiers `prefix` + qrz, hamqth, country), each
 /// opening Enrich Log for the rows `rows` gives as it is chosen: the rows' menu's Enrich ▸ and the toolbar's Enrich.
 void addEnrichItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^rows)(void));
+/// Send Through Pipeline: `rows` (none: the whole log) sent through Settings → Sync's pipeline `pipeline` (syncengine::sendLogged),
+/// asked first with what its steps and destinations will do; refused, and said, unless the table shows the active log.
+void tableSend(const std::string &pipeline, const std::vector<NSInteger> &rows);
+/// Settings → Sync's pipelines added to `menu` (identifiers `prefix` + each pipeline's id; one that can't take QSOs shown off,
+/// its tooltip saying why), then Sync Settings…: the rows' menu's Send Through Pipeline ▸ and the toolbar's Send.
+void addSendItems(NSMenu *menu, NSString *prefix, std::vector<NSInteger> (^rows)(void));
 void tableUpload(int service, const std::vector<NSInteger> &rows);
 void tableWorldMapOf(const std::vector<NSInteger> &rows);
 /// Renumber Serials… (Log Tools): STX counting from 1 in time order, each contest's apart (adif::renumberSerials), for the chosen

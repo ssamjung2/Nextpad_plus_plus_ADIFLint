@@ -739,10 +739,11 @@ void rows() {
     menu = menuItem(gt.menu, @"Paste");
     CHECK(chosen && menu && onlyIn(H.doc, arrived, "K7BKV", "<COMMENT:6>pasted ", ""),
           "Log Table, just after a change: Paste writes into K7BKV, the row chosen, and nothing else:\n%s", H.doc.c_str());
+    // Delete by its title's start alone: the count in it is the last opening's (another surface may have opened it on two rows).
     shown(base);
     chosen = select({"K7BKV"}, nil);
     arrived = arriveAbove();
-    menu = menuItem(gt.menu, @"Delete 1 QSO") && answerSheet(lw, @"Delete", @"Delete").ok;
+    menu = menuItem(gt.menu, @"Delete ") && answerSheet(lw, @"Delete", @"Delete").ok;
     std::string deleted = arrived;
     deleted.erase(deleted.find(lineOf(arrived, "K7BKV")), lineOf(arrived, "K7BKV").size());
     CHECK(chosen && menu && H.doc == deleted,
@@ -754,7 +755,7 @@ void rows() {
     H.doc.erase(H.doc.find(lineOf(base, "K7BKV")), lineOf(base, "K7BKV").size());
     notify(SCN_MODIFIED, 0, (intptr_t)top, SC_MOD_DELETETEXT);
     std::string gone = H.doc;
-    menu = menuItem(gt.menu, @"Delete 1 QSO") && answerSheet(lw, @"Delete", @"Delete").ok;
+    menu = menuItem(gt.menu, @"Delete ") && answerSheet(lw, @"Delete", @"Delete").ok;
     CHECK(chosen && menu && H.doc == gone && status() == rowsNotWritten,
           "Log Table, the row chosen gone a moment before: Delete 1 QSO…, answered, writes nothing (%s), and says so: %s",
           H.doc == gone ? "so" : "written", status().c_str());

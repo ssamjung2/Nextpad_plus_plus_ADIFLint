@@ -52,10 +52,10 @@ under Sources.
    are shared: a manual Upload in Uploads & Confirmations and a Sync job draw from the same bucket.
 5. **Jobs belong to the plugin, not to a window.** Sync runs while Nextpad++ runs, whether or not
    Settings or Sync Activity is open. The windows only show it and give it commands.
-6. **Say it in words.** Every pipeline has a one-sentence summary ("QSOs from WSJT-X go into
-   FT8.adi with their country data; QRZ.com gets them as they're logged, Club Log and LoTW at the
-   end of the session"), every state has a reason, and the flow diagram shows the same thing as a
-   picture.
+6. **Say it in words.** Every pipeline has a short summary ("QSOs from WSJT-X go into FT8.adi with
+   country data. Online: QRZ.com Logbook (each as it's logged), Club Log (at the end of the
+   session)."), in the language chosen, every state has a reason, and the flow diagram shows the
+   same thing as a picture.
 7. **No loops.** A file that is a source can't be a destination; a service a log was imported from
    isn't sent the same QSOs back (sync origins, as section 11.2 of the services note asks).
 
@@ -391,6 +391,11 @@ Each phase ships on its own, with its tests (core, host harness, languages) and 
 - **2026-11-13, paused for the windowing spike.** Phase 3's remaining work (the uploaders for the other
   accounts, and editing the timing values) waits while the windowing and UI code is rebuilt
   (docs/WINDOWING_SPIKE.md). It resumes when the spike ends.
+- **2026-12-26, QSOs already logged sent through a pipeline** (the Logbook's Send, base views bv-19g):
+  `syncengine::sendLogged` runs a pipeline's steps on copies of the QSOs chosen, then gives them to Capture for the
+  pipeline's log (which leaves out a QSO it has) or, when that log is the one they came from, straight to its logbooks
+  and accounts. `sendPlan` words the question asked first. The summary moved from the core (English only) to the
+  plugin, in sentences to translate.
 
 ## Decisions
 

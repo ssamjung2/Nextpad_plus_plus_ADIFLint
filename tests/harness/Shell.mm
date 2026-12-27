@@ -130,8 +130,8 @@ void panelsMenu() {
              *validate = @"org.nextpad.adiflint.section.validate";
     CHECK([pluginMenu indexOfItemWithTitle:@"World Map"] == 1 && [pluginMenu indexOfItemWithTitle:@"Operating"] == 2 &&
               [pluginMenu indexOfItemWithTitle:@"Logbook"] == 3 && [pluginMenu indexOfItemWithTitle:@"Activation"] == 4 &&
-              between(@"Activation", views, operating),
-          "Views, first in the menu: World Map, Operating, Logbook and Activation, in the switcher's order");
+              between(@"Activation", views, operating) && [pluginMenu indexOfItemWithTitle:@"Chosen QSOs"] == 5,
+          "Views, first in the menu: World Map, Operating, Logbook and Activation, in the switcher's order, then Chosen QSOs");
     CHECK(between(@"Start Logging", operating, map) && between(@"Start Activation...", operating, map) &&
               between(@"Start Contest...", operating, map) && between(@"Map & Explorer...", map, validate) &&
               between(@"On the Air Map...", map, validate) && between(@"Spots & Hunting...", map, validate),

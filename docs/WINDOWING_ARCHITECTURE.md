@@ -464,6 +464,12 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   Log's Find Data, an Upload window's list, the Map's refresh), so a write in between neither loses nor shifts them. The Map
   keeps them apart from its saved filters (`MapFilter::onlyGroups`, never stored), shown as a tag; each tool lets them go when
   another log becomes active or it is opened for the whole log.
+- **Send Through Pipeline** (bv-19, `LogbookRows.mm`) uses the Sync engine directly (a panel may use a service):
+  `syncengine::sendPlan` words the question (the pipeline's steps, then its destinations and their timing, or why it can't take
+  QSOs), and `syncengine::sendLogged` runs the steps on copies, then hands them to Capture for the pipeline's log (which leaves
+  out a QSO it has), or straight to `written` when that log is the one the table shows. The menu bar's **Chosen QSOs**
+  (`logtable::chosenQsosMenuItem`, `org.nextpad.adiflint.menu.logbook`) is the rows' menu made again each time it opens, for the
+  table's selection: each menu keeps its own items (`RowItems`), so the two never share state.
 - HIG puts the **sidebar** toggle at the leading edge and **inspector** buttons at the trailing edge.
   The toolbar keeps that order (decision 5).
 - Panel buttons have menu commands (the Panels menu), and each frame's ⋯ menu holds its actions. The Map's toolbar

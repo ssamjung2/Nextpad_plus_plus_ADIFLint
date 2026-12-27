@@ -685,10 +685,11 @@ the review's: S (a day or less), M (a few days), L (a week or more).
     and leaves a `.part` file.
   - **Build:** check it and say the failure.
 - [ ] **Messages shown in English in every language.** *(R5a, R5c, S.)* Shown to the user today.
-  - **Today:** `sync::summary` (shown in Settings, Sync), park outlines' reasons, Uploads' "unexpected reply", Capture's
+  - **Today:** park outlines' reasons, Uploads' "unexpected reply", Capture's
     "Stopped." and its joined "N QSOs waiting" line, and ClubsOTA's reasons (which `Services/Spots.mm` compares as
     English text) don't pass through the translations. `Tools/Imports.mm` calls `T()` on a string made at run time.
   - **Build:** whole translatable sentences, as for T18; ClubsOTA's reasons as codes, not text.
+  - **Done:** the pipelines' summary on the Sync page (2026-12-26, base views bv-19g: `syncengine::summary`, whole sentences).
 - [ ] **The active profile's page.** *(R5b, S.)*
   - **Today:** `adif_settings.h` declares `qsoProfile` on no page, though Station & Profiles edits it and Settings'
     search names it.

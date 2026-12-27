@@ -617,37 +617,91 @@ std::vector<std::string> accountsSupported() {
 
 std::string pipelineName(const sy::Pipeline &p) { return p.name.empty() ? tr("Logs") : p.name; }
 
+namespace {
+
+// A pipeline's part by name, as its summary and the Logbook's question say it: a source, a step, a log, a logbook or an account.
+std::string partName(const std::string &kind, const std::string &id) {
+    if (kind == "source") {
+        if (sy::isFileSource(id)) return files::fileName(sy::fileOf(id));
+        if (const adif::apps::Instance *i = applications::instance(id))
+            if (const adif::apps::App *a = adif::apps::find(i->app))
+                return a->protocol == adif::apps::Protocol::FileWatch && !i->path.empty() ? files::fileName(i->path) : std::string(a->name);
+        return tr("an application removed");
+    }
+    if (kind == "step") {
+        sy::Step st = sy::parseStep(id);
+        if (st.kind == "station") return tr("station fields");
+        if (st.kind == "country") return tr("country data");
+        if (st.kind == "park") return tr("park data");
+        if (st.kind == "program") return tr("program data");
+        if (st.kind == "add" && !st.field.empty())
+            return trf(st.replace ? "{field} set to \"{value}\"" : "{field} \"{value}\" where it has none",
+                       {{"field", st.field}, {"value", st.value}});
+        if (st.kind == "remove" && !st.field.empty()) return trf("{field} removed", {{"field", st.field}});
+        return tr("a step still to set up");
+    }
+    if (kind == "log") return files::fileName(id);
+    if (kind == "logbook") {
+        std::string name = tr("a local logbook");
+        localdb::with([&](dbn::Database &d) {
+            for (const dbn::Logbook &l : d.logbooks())
+                if (std::to_string(l.id) == id) name = trf("the {name} logbook", {{"name", l.name}});
+        });
+        return name;
+    }
+    return accountName(id);
+}
+
+// A pipeline's log (switched on), its QSOs' outbox; null when it has none.
+const sy::Destination *pipelineLog(const sy::Pipeline &p) {
+    for (const sy::Destination &d : p.destinations)
+        if (d.kind == "log" && d.on) return &d;
+    return nullptr;
+}
+
+// When an account destination is sent to, in words.
+std::string timingWords(const sy::Schedule &when) {
+    switch (when.timing) {
+        case sy::Timing::AsLogged: return tr("each as it's logged");
+        case sy::Timing::EndOfSession: return tr("at the end of the session");
+        case sy::Timing::EveryMinutes: return trf("every {n} minutes", {{"n", std::to_string(std::max(15, when.everyMinutes))}});
+        case sy::Timing::Daily: return trf("daily at {time}", {{"time", when.dailyAt}});
+        case sy::Timing::OnRequest: return tr("when you ask");
+    }
+    return "";
+}
+
+// Items in a line, as a list in words: "FT8.adi, the Home logbook".
+std::string listOf(const std::vector<std::string> &items) {
+    std::string o;
+    for (const std::string &i : items) o += (o.empty() ? "" : ", ") + i;
+    return o;
+}
+
+// An account destination with its timing: "Club Log (daily at 23:00)".
+std::string accountWithTiming(const sy::Destination &d) {
+    return trf("{account} ({when})", {{"account", accountName(d.target)}, {"when", timingWords(d.schedule)}});
+}
+
+}  // namespace
+
+// Its sources, steps and destinations, in whole sentences to translate (the Sync page's card).
 std::string summary(const sy::Pipeline &p) {
-    return sy::summary(p, [](const std::string &kind, const std::string &id) -> std::string {
-        if (kind == "source") {
-            if (sy::isFileSource(id)) return files::fileName(sy::fileOf(id));
-            if (const adif::apps::Instance *i = applications::instance(id))
-                if (const adif::apps::App *a = adif::apps::find(i->app))
-                    return a->protocol == adif::apps::Protocol::FileWatch && !i->path.empty() ? files::fileName(i->path) : std::string(a->name);
-            return tr("an application removed");
-        }
-        if (kind == "step") {
-            sy::Step st = sy::parseStep(id);
-            if (st.kind == "station") return tr("station fields");
-            if (st.kind == "country") return tr("country data");
-            if (st.kind == "park") return tr("park data");
-            if (st.kind == "program") return tr("program data");
-            if (st.kind == "add" && !st.field.empty()) return trf(st.replace ? "{field} set to \"{value}\"" : "{field} \"{value}\" where it has none",
-                                                                  {{"field", st.field}, {"value", st.value}});
-            if (st.kind == "remove" && !st.field.empty()) return trf("{field} removed", {{"field", st.field}});
-            return tr("a step still to set up");
-        }
-        if (kind == "log") return files::fileName(id);
-        if (kind == "logbook") {
-            std::string name = tr("a local logbook");
-            localdb::with([&](dbn::Database &d) {
-                for (const dbn::Logbook &l : d.logbooks())
-                    if (std::to_string(l.id) == id) name = trf("the {name} logbook", {{"name", l.name}});
-            });
-            return name;
-        }
-        return accountName(id);
-    });
+    std::vector<std::string> from, steps, places, accounts;
+    for (const std::string &src : p.sources) from.push_back(partName("source", src));
+    for (const std::string &st : p.steps) steps.push_back(partName("step", st));
+    for (const sy::Destination &d : p.destinations) {
+        if (!d.on) continue;
+        if (d.kind == "account") accounts.push_back(accountWithTiming(d));
+        else places.push_back(partName(d.kind, d.target));
+    }
+    const std::string sources = from.empty() ? tr("no application yet") : listOf(from);
+    std::string out = places.empty() ? trf("QSOs from {sources} go nowhere yet: add a log.", {{"sources", sources}})
+                    : steps.empty()  ? trf("QSOs from {sources} go into {places}.", {{"sources", sources}, {"places", listOf(places)}})
+                                     : trf("QSOs from {sources} go into {places} with {steps}.",
+                                           {{"sources", sources}, {"places", listOf(places)}, {"steps", listOf(steps)}});
+    if (!accounts.empty()) out += " " + trf("Online: {accounts}.", {{"accounts", listOf(accounts)}});
+    return out;
 }
 
 #pragma mark - QSOs in
@@ -690,6 +744,76 @@ void written(const std::string &pipeline, const std::string &log, const std::vec
     if (!logbooks.empty()) localdb::changed();
     changed();
     dispatch_async(dispatch_get_main_queue(), ^{ tick(); });  // as logged: now, not at the next tick
+}
+
+#pragma mark - The Logbook's QSOs, sent through a pipeline
+
+SendPlan sendPlan(const std::string &pipeline, const std::string &log) {
+    load();
+    SendPlan out;
+    auto p = std::find_if(s.pipelines.begin(), s.pipelines.end(), [&](const sy::Pipeline &x) { return x.id == pipeline; });
+    if (p == s.pipelines.end()) {
+        out.refused = tr("That pipeline is gone: Settings → Sync lists those there are.");
+        return out;
+    }
+    out.name = pipelineName(*p);
+    if (!p->on) out.refused = trf("{pipeline} is switched off in Settings → Sync.", {{"pipeline", out.name}});
+    else if (!pipelineLog(*p))
+        out.refused = trf("{pipeline} has no log to write into: choose one in Settings → Sync.", {{"pipeline", out.name}});
+    if (!out.refused.empty()) return out;
+    std::vector<std::string> steps, places;
+    bool fromSpots = false;
+    for (const std::string &text : p->steps) {
+        steps.push_back(partName("step", text));
+        std::string kind = sy::parseStep(text).kind;
+        fromSpots = fromSpots || kind == "park" || kind == "program";
+    }
+    bool online = false;
+    for (const sy::Destination &d : p->destinations) {
+        if (!d.on) continue;
+        if (d.kind == "log")
+            places.push_back(d.target == log ? trf("{log}, which has them already", {{"log", files::fileName(log)}})
+                                             : files::fileName(d.target));
+        else if (d.kind == "logbook") places.push_back(partName("logbook", d.target));
+        else if (accountKind(d.target)) {
+            places.push_back(accountWithTiming(d));
+            online = true;
+        }
+    }
+    if (!steps.empty()) out.detail = trf("Its steps first: {steps}.", {{"steps", listOf(steps)}}) + " ";
+    out.detail += trf("Then into: {places}.", {{"places", listOf(places)}});
+    if (online) out.detail += " " + tr("The online logbooks get only the QSOs not yet sent to them.");
+    if (fromSpots)
+        out.detail += " " + tr("The park and program steps fill in from spots heard now, so an older QSO usually gets nothing from them.");
+    return out;
+}
+
+bool sendLogged(const std::string &pipeline, const std::string &log, const std::vector<adif::FieldList> &qsos, std::string *why) {
+    SendPlan plan = sendPlan(pipeline, log);
+    if (!plan.refused.empty() || log.empty()) {
+        if (why) *why = plan.refused.empty() ? tr("The log has no file yet: save it first.") : plan.refused;
+        return false;
+    }
+    load();
+    const sy::Pipeline &p = *std::find_if(s.pipelines.begin(), s.pipelines.end(), [&](const sy::Pipeline &x) { return x.id == pipeline; });
+    const sy::Destination &logDest = *pipelineLog(p);  // the plan found it
+    std::vector<adif::FieldList> copies = qsos;
+    for (adif::FieldList &f : copies) runSteps(p, f);
+    if (logDest.target == log) {
+        written(p.id, log, copies);  // in its log already: its logbooks and accounts
+        return true;
+    }
+    std::vector<adif::CapturedQso> taken;  // into its log first (one it has already is left out), then as Capture's are
+    for (adif::FieldList &f : copies) {
+        adif::CapturedQso q;
+        q.source = files::fileName(log);
+        q.fields = std::move(f);
+        q.pipeline = p.id;
+        q.log = logDest.target;
+        taken.push_back(std::move(q));
+    }
+    capture::take(std::move(taken));
+    return true;
 }
 
 #pragma mark - Commands and status

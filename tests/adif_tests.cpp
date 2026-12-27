@@ -3037,7 +3037,7 @@ static void testSyncEngine() {
     sy::Schedule ask;
     ask.timing = sy::Timing::OnRequest;
     CHECK(!sy::plan(ask, qrz, d, 3000, 600).due, "only when asked");
-    // The pipelines, kept and read back; the summary.
+    // The pipelines, kept and read back (their summary is the plugin's, in sentences to translate: Services/Sync.mm).
     std::map<std::string, std::string> ini;
     sy::Pipeline p;
     p.id = sy::newId({});
@@ -3055,16 +3055,6 @@ static void testSyncEngine() {
     CHECK(back.size() == 1 && back[0].id == "p1" && back[0].sources.size() == 2 && back[0].destinations.size() == 4 &&
               back[0].destinations[3].schedule.timing == sy::Timing::EndOfSession && back[0].destinations[0].target == "/logs/FT8.adi",
           "a pipeline kept and read back");
-    std::string said = sy::summary(back[0], [](const std::string &kind, const std::string &id) -> std::string {
-        if (kind == "source") return id == "a1" ? "WSJT-X" : "JTDX";
-        if (kind == "step") return id == "country" ? "their country data" : "station fields";
-        if (kind == "log") return "FT8.adi";
-        if (kind == "logbook") return "the Home logbook";
-        return id == "clublog" ? "Club Log" : "QRZ.com";
-    });
-    CHECK(said == "QSOs from WSJT-X and JTDX go into FT8.adi and the Home logbook with station fields and their country data; QRZ.com each as "
-                  "it's logged, Club Log at the end of the session.",
-          "its summary: %s", said.c_str());
 
     // Sources and steps kept one key each: a file's path and a field's value may hold commas; the comma lists an earlier version kept still read.
     sy::Pipeline q;
