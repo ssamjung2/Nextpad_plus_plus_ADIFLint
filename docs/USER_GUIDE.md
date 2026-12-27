@@ -1808,13 +1808,13 @@ your own layouts, named after it: “Social (yours)”.)
 The World Map view, from the top (the Map in a window of its own, by **Open in New Window** in its **More** menu, has the same):
 
 - **The toolbar**, in the window's title bar, after the view switcher (in its own window, after the title, **Interactive
-  Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides) and
-  **Log History** or **On the Air**; at the right **Space weather** (see
+  Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides),
+  **Log History** or **On the Air**, and **Mode** (below); at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
   [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
   chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and On the Air
   goes to the station's place (from the callbook, else from what is known); **⌥⌘F**, or **⌘F** in the Map; when the field
-  is out of sight, it opens in a popover),
+  is out of sight, it opens in a popover), **Offline** and **Night** (below),
   the **list** and **selected panel** buttons, and **More** (**⋯**): **Save View…** (as under the Quick
   Views), **Copy Map** (the map as Export PNG would save it, on the clipboard, to paste into a message or
   document), **Export PNG…**, **Focus Map** (the map alone: the sidebar, the list and the selected panel hidden;
@@ -1822,19 +1822,31 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   **Hide** each of QSO, Log Table, Spots, Static Map, QSO Details, “Elmer” Operating Aids and
   Clocks; the Operating view's toolbar has their buttons) and **Interactive Map Help** (this guide, in your
   browser). In a narrow window space weather and the bell go into the toolbar's **»** menu last.
+  - **Mode**: **CW**, **Phone** (SSB, FM, AM and digital voice), **Data** (FT8, FT4, RTTY and the other data modes) or
+    **All** keeps the QSOs and spots in that group; the filter bar's **Mode** then offers the exact modes in it, to narrow
+    further. On the Air it is the hunt's mode: the same switch as the Spots panel's mode and the **Mode** of the Operating
+    and Activation views' toolbars, so choosing it in one lights it in the others (and puts that mode in the QSO panel, as
+    theirs does). In Log History it is the Map's own, kept apart. **Clear** counts it and sets it back to **All**, and
+    **Save View…** keeps it.
+  - **Offline** and **Night**: the same switches as Settings → General, the ADIF Lint menu and the other views' toolbars,
+    each lit while on. On the Air needs the network, so turning **Offline Mode** on while the Map is On the Air takes it to
+    Log History, and the line under the map says “Offline: Log History until you're back on line”; turning it off brings On
+    the Air back, unless you chose a workflow yourself meanwhile. The Map in the Operating view does the same.
   - **Arrange it as you like**: right-click (or Control-click) the toolbar and choose **Customize Toolbar…**
     (in the ADIF Lint menu's **Interactive Map** too), then drag items in, out or along, or drag the default set
     back. Besides the default items it offers **Projection**, **Labels**, **Layers** and **Region** (each a menu, as in the map's
     right-click), **Legend** and **Heat Map** (each lit while it shows; a click turns it off or on) and **Filter Bar** (as an
     Operating frame's **Filters**); none of them is there at first. It is kept, one arrangement for the World Map view, the Map's own window and its frame in the Operating view;
-    **Reset to Defaults** in Map Display puts it back as it came. In the Map's own window **Hide Toolbar** (⌥⌘T), in
+    **Reset to Defaults** in Map Display puts it back as it came. Mode, Offline and Night are added once to an arrangement
+    you kept before they came; take one out and it stays out. In the Map's own window **Hide Toolbar** (⌥⌘T), in
     the ADIF Lint menu's **Interactive Map**, hides it, and everything it does is still in that menu.
   - **The sidebar, the list and the selected panel** slide as they are hidden and shown (at once when **Reduce
     motion** is on in System Settings, Accessibility), and the map then reaches the window's edges. Drag the line
     between two to size them: the map keeps a least width, and past it the sidebar narrows to make room. The
     window can be made as small as what it shows needs.
   - **In the Operating view**, the Map's frame has one row at its top in place of the toolbar: the same
-    controls in the toolbar's order, as you arranged it, with **Filters** after **Log History** or **On the Air**, and its own
+    controls in the toolbar's order, as you arranged it (but not Mode, Offline and Night: the Operating view's own toolbar
+    has them), with **Filters** after **Log History** or **On the Air**, and its own
     **More** (a chevron in a circle, beside the frame's own **⋯**), which also lists what the frame is too narrow to show. The
     filter bar is under the row, as under the World Map view's toolbar. **Filters**, lit while the bar shows, hides or shows it;
     hidden while filters are on, it says how many (**Filters (2)**) and its tooltip which.
@@ -1852,7 +1864,9 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   filter bar can't show (a line of More Filters in use, such as its places, the distance or
   the records, but not the continents; On the Air, the dates and confirmation, which spots don't
   follow) is a tag beside it: click the tag to remove that filter. **Clear** leaves the hunt as it is
-  ticked.
+  ticked. What a spot means (a new DXCC entity, a new band or mode for one, a park you haven't hunted) is always your
+  whole log's: the filters choose only what shows, so with 40m alone a spot of an entity you worked on 20m is a new band,
+  not a new DXCC entity.
 - **The sidebar**, on the left, in cards. Click a card's heading (or press Space on it) to
   close or open it; its chevron points right when it is closed and down when it is open.
   Closing a card or a group hides only its controls: what is ticked or chosen in it stays

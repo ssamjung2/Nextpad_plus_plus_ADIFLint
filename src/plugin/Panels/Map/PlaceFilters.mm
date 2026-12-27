@@ -219,6 +219,8 @@ void updateFilterButton() {
     std::vector<std::string> active;
     for (NSPopUpButton *p : {mw.band, mw.mode})
         if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));
+    static const char *const kModeGroups[] = {N_("CW"), N_("Phone"), N_("Data")};  // the toolbar's Mode
+    if (const int group = modeGroupNow(); group >= 0 && group < 3) active.push_back(tr(kModeGroups[group]));
     if (!onAir()) {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));

@@ -516,7 +516,7 @@ struct OsmCache;
     std::vector<ADIFMapSpotter> _spotters;  ///< the stations that heard them, from _spots
     std::vector<ADIFInfoRow> _info;         ///< the information box, bottom right; empty: none
     ADIFMapInHand _inHand;                  ///< the contact in hand; none: no marker (ContactInHand.mm)
-    adif::WorkedIndex _worked;              ///< what the log has worked, for the spots
+    adif::WorkedIndex _worked;              ///< what the whole log has worked, for the spots
     long long _spotsNow;             ///< when the spots were given, for their age
     long long _spotMaxAge;           ///< the Spots filter's age (fading); 0 any
     NSEdgeInsets _clearInsets;       ///< the edges the window's floating controls cover
@@ -632,9 +632,9 @@ struct OsmCache;
 @property(nonatomic) std::vector<std::string> legendSpotBands;
 /// The beacons' band picked out (adif::kBeaconMHz's index; -1 all five), from the band filter.
 @property(nonatomic) int beaconBand;
-/// The log's map data and its DXCC entities: what colours each worked out again, the spots' meaning for the log too; hover and the
-/// selection cleared.
-- (void)setData:(const adif::MapData &)data entities:(const std::vector<ADIFMapEntity> &)entities;
+/// The log's map data and its DXCC entities: what colours each worked out again; `worked`, what the whole log has worked (the
+/// spots' meaning, whatever the filters keep); hover and the selection cleared.
+- (void)setData:(const adif::MapData &)data entities:(const std::vector<ADIFMapEntity> &)entities worked:(const adif::WorkedIndex &)worked;
 /// The projection as chosen, and home: a new projection shows the whole world; the same one keeps the view (home's change marked).
 - (void)setProjector:(const adif::Projector &)projector home:(NSString *)homeGrid lat:(double)lat lon:(double)lon;
 /// Zoom by a factor about the middle of what is clear.
@@ -675,7 +675,7 @@ struct OsmCache;
 - (void)setSpots:(const std::vector<ADIFMapSpot> &)spots now:(long long)now maxAge:(long long)maxAge;
 /// The spots, newest first, each with what it means for the log.
 - (const std::vector<ADIFMapSpot> &)spots;
-/// What the log has worked, for the spots.
+/// What the whole log has worked (setData's `worked`): what a spot means, whatever the filters keep.
 - (const adif::WorkedIndex &)worked;
 /// A spot's colour, as the map's Colour by says: its band, its mode, what it means for the log (a new DXCC, a new band, worked,
 /// confirmed; a POTA activator's by its park), your QSOs with the call, or the year you first did.

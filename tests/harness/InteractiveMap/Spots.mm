@@ -1037,8 +1037,7 @@ void spotsAgain() {
             needed(0);
             chooseBand(@"");
         };
-        auto newBand = [&]() {  // Needed only, every band: 1A0KM (40m, new for the SMOM) among the stations you need. Not the Map's
-            // band filter: with it the Map works out what the spots mean from that band's QSOs alone (bv14-notes.md, the question).
+        auto newBand = [&]() {  // Needed only, every band: 1A0KM (40m, new for the SMOM) among the stations you need
             allSpots();
             needed(2);
         };
@@ -1110,6 +1109,15 @@ void spotsAgain() {
         CHECK(km >= 0 && [cell(rowsTable, km, @"need") isEqualToString:@"New on 40m"],
               "Needed only: 1A0KM on the map and in the list, new on 40m (%s; row %ld of %ld)",
               km >= 0 ? cell(rowsTable, km, @"need").UTF8String : "", (long)km, (long)rowsNow());
+        {  // What a spot means is the whole log's, whatever the filters keep (part 2 Q14): with 40m alone, the SMOM's QSO on 20m out
+           // of the map, 1A0KM is still new on 40m, not a new DXCC
+            chooseBand(@"40m");
+            const NSInteger on40 = rowOfCall(@"1A0KM");
+            NSString *need = on40 >= 0 ? cell(rowsTable, on40, @"need") : @"";
+            chooseBand(@"");
+            CHECK([need isEqualToString:@"New on 40m"], "the band filter on 40m: 1A0KM still new on 40m, from the whole log (%s)",
+                  need.UTF8String);
+        }
         // The selected panel's facts for the spot, and the row's own menu.
         chooseRow(km);
         NSMutableArray *factLabels = [NSMutableArray array];

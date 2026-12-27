@@ -21,12 +21,15 @@
 #import "Panels/Map/MapView.h"
 #import "Services/Spots.h"
 #import "UI/Controls.h"
+#import "UI/Night.h"
 #import "UI/WrapRow.h"
+#import "Windowing/Console.h"
 #import "Windowing/Panels.h"
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 using namespace adifhost;
 
@@ -75,6 +78,47 @@ void qsoFilterChanged(NSControl *c) {
         settings::mapQuickView.set(-1);
     }
     refresh();
+}
+
+#pragma mark - Mode, Offline and Night
+
+int modeGroupNow() { return onAir() ? hunt::modeGroup() : mw.historyModeGroup; }
+
+void followModeAndSwitches() {
+    if (mw.modeToggle) {
+        const int group = modeGroupNow();
+        const NSInteger segment = group < 0 ? 3 : group;  // All after the three groups
+        if (mw.modeToggle.selectedSegment != segment) mw.modeToggle.selectedSegment = segment;
+    }
+    for (auto [button, on] : {std::pair{mw.offlineButton, ADIFOffline()}, std::pair{mw.nightButton, ADIFNightMode()}})
+        if (button) button.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+}
+
+// A segment of Mode chosen. On the Air's does what the Operating and Activation views' Mode does (the hunt's mode, and New QSO's in a
+// group), so the three toolbars show one mode; the hunt's notice brings the QSOs and spots again (huntChanged). Log History's its own.
+static void modeChosen() {
+    const NSInteger segment = mw.modeToggle.selectedSegment;
+    const int group = segment >= 0 && segment < 3 ? (int)segment : -1;
+    if (onAir()) {
+        if (console::activationCalls().setModeGroup) console::activationCalls().setModeGroup(group);
+        else hunt::setModeGroup(group);
+        return;
+    }
+    mw.historyModeGroup = group;
+    refresh();
+}
+
+// On the Air needs the network: Offline Mode on takes the Map to Log History, said in the status bar; off brings On the Air back if
+// Offline took it from there (owner, part 2 Q1). switchWorkflow lets backOnAir go, so a workflow chosen meanwhile stays.
+void offlineChanged() {
+    followModeAndSwitches();
+    if (ADIFOffline() && onAir()) {
+        switchWorkflow(0);
+        mw.backOnAir = true;
+        setStatus(N_("Offline: Log History until you're back on line"));
+    } else if (!ADIFOffline() && mw.backOnAir) {
+        switchWorkflow(1);
+    }
 }
 
 #pragma mark - The header and the toolbar
@@ -164,6 +208,8 @@ MapHeader makeHeader() {
         for (NSPopUpButton *p in @[ mw.band, mw.mode, mw.dates, mw.confirmed ]) [p selectItemAtIndex:0];
         mw.only.clear();  // the Logbook's QSOs, if they were alone
         hunt::setBand("");  // the Spots panel's band strip too
+        if (onAir()) hunt::setModeGroup(-1);  // Mode: the hunt's, as its band
+        else mw.historyModeGroup = -1;
         if (onAir()) {  // every source and country again (the hunt is the sidebar's, and the Spots panel's)
             settings::mapSpotsHidden.clear();
             settings::mapSpotsDxOnly.set(false);
@@ -201,6 +247,22 @@ MapHeader makeHeader() {
     mw.workflow.selectedSegment = workflow();
     mw.workflow.identifier = @"map.workflow";
     ADIFOnAction(mw.workflow, ^{ switchWorkflow((int)mw.workflow.selectedSegment); });
+    // Mode: the QSOs and spots by mode group, the filter bar's Mode keeping the exact modes within it. On the Air's is the hunt's,
+    // one switch with the Spots panel's and the Operating and Activation views' Mode; Log History's its own (owner, part 2 Q2).
+    mw.modeToggle = [NSSegmentedControl segmentedControlWithLabels:@[ T(@"CW"), T(@"Phone"), T(@"Data"), T(@"All") ]
+                                                       trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                             target:nil
+                                                             action:nil];
+    NSString *const modeTips[4] = {N(@"CW: the QSOs and spots in CW"),
+                                   N(@"Phone: the QSOs and spots in SSB, FM, AM or digital voice"),
+                                   N(@"Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes"),
+                                   N(@"All: every mode (the filter bar's Mode can still choose one)")};
+    for (NSInteger i = 0; i < 4; ++i) [mw.modeToggle setToolTip:T(modeTips[i]) forSegment:i];
+    mw.modeToggle.toolTip =
+        T(@"Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History "
+          @"its own");
+    mw.modeToggle.identifier = @"map.mode";
+    ADIFOnAction(mw.modeToggle, ^{ modeChosen(); });
     // The panes' buttons: the sidebar, the list, the selected panel.
     NSString *const paneTitles[3] = {N(@"Sidebar"), N(@"List"), N(@"Selected")};
     NSString *const paneSymbols[3] = {@"sidebar.left", @"rectangle.bottomthird.inset.fill", @"sidebar.right"};
@@ -220,6 +282,22 @@ MapHeader makeHeader() {
         ADIFOnAction(b, ^{ showPane(pane, mw.paneToggle[pane].state == NSControlStateValueOn); });
         mw.paneToggle[i] = b;
     }
+    // Offline and Night: the settings' switches, as in Settings → General, the ADIF Lint menu and the other views' toolbars; lit
+    // while on (followModeAndSwitches, whoever turned them).
+    auto switchButton = [&](NSString *title, NSString *symbol, NSString *ident, NSString *tip) {
+        NSButton *b = [NSButton buttonWithTitle:T(title) target:nil action:nil];
+        [b setButtonType:NSButtonTypePushOnPushOff];
+        toolbarIcon(b, symbol);
+        b.toolTip = T(tip);
+        b.identifier = ident;
+        return b;
+    };
+    mw.offlineButton = switchButton(N(@"Offline"), @"wifi.slash", @"map.offline",
+                                    N(@"Offline Mode: nothing fetched or sent, for when there is no signal (on while lit)"));
+    ADIFOnAction(mw.offlineButton, ^{ ADIFSetOffline(mw.offlineButton.state == NSControlStateValueOn); });
+    mw.nightButton = switchButton(N(@"Night"), @"moon.stars", @"map.night", N(@"Night Mode: red, for your night vision (on while lit)"));
+    ADIFOnAction(mw.nightButton, ^{ ADIFSetNightMode(mw.nightButton.state == NSControlStateValueOn); });
+    followModeAndSwitches();
     // The bell: the stations on your watch list spotted now, in a menu.
     mw.bell = [NSButton buttonWithTitle:@"" target:nil action:nil];
     mw.bell.controlSize = NSControlSizeRegular;

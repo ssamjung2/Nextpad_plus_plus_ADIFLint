@@ -492,7 +492,7 @@ static std::vector<ADIFViewRow> dxccRows(double lat, double lon) {
 // A DXCC entity's state on a band ("20m") or in a mode group (0 CW, 1 phone, 2 data): 2
 // confirmed, 1 worked, 0 not.
 static int entitySlot(int dxcc, const std::string &band, int mode) {
-    const adif::WorkedIndex &w = mw.view.worked;
+    const adif::WorkedIndex &w = mw.shownWorked;
     auto it = w.entities.find(dxcc);
     if (it == w.entities.end()) return 0;
     const adif::WorkedIndex::Entity &e = it->second;
@@ -570,9 +570,9 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
         if (id == "qsos") return ADIFCount(e.qsos.size());
         if (id.size() > 1 && id[0] == 'b' && id.back() == 'm') return mark(entitySlot(e.dxcc, id.substr(1), 0));
         if (id == "cw" || id == "phone" || id == "data") return mark(entitySlot(e.dxcc, "", id == "cw" ? 0 : id == "phone" ? 1 : 2));
-        auto it = mw.view.worked.entities.find(e.dxcc);
-        if (id == "bands") return it == mw.view.worked.entities.end() ? "" : std::to_string(it->second.bands.size());
-        if (id == "confirmedBands") return it == mw.view.worked.entities.end() ? "" : std::to_string(it->second.confirmedBands.size());
+        auto it = mw.shownWorked.entities.find(e.dxcc);
+        if (id == "bands") return it == mw.shownWorked.entities.end() ? "" : std::to_string(it->second.bands.size());
+        if (id == "confirmedBands") return it == mw.shownWorked.entities.end() ? "" : std::to_string(it->second.confirmedBands.size());
         return "";
     }
     if (qsoList(kind)) {
@@ -683,8 +683,8 @@ static double cellNumber(int kind, const ADIFViewRow &r, const std::string &id) 
         if (id == "qsos") return e.qsos.size();
         if (id.size() > 1 && id[0] == 'b' && id.back() == 'm') return entitySlot(e.dxcc, id.substr(1), 0);
         if (id == "cw" || id == "phone" || id == "data") return entitySlot(e.dxcc, "", id == "cw" ? 0 : id == "phone" ? 1 : 2);
-        auto it = mw.view.worked.entities.find(e.dxcc);
-        if (it == mw.view.worked.entities.end()) return 0;
+        auto it = mw.shownWorked.entities.find(e.dxcc);
+        if (it == mw.shownWorked.entities.end()) return 0;
         if (id == "bands") return it->second.bands.size();
         if (id == "confirmedBands") return it->second.confirmedBands.size();
         return 0;

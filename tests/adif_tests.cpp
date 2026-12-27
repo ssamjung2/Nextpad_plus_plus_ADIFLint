@@ -4757,6 +4757,17 @@ static void testWorld() {
         CHECK(confirmedOnly.records == 1 && confirmedOnly.qsos[0].call == "K1AB" && confirmedOnly.qsos[0].modeGroup == 1 &&
                   unconfirmed.records == 2,
               "confirmed and not confirmed");
+        // The World Map's Mode: a group, from MODE as the Logbook's filter bar counts it (SSB phone, CW, FT8 data); -1 every mode
+        auto calls = [&](int group) {
+            f = MapFilter();
+            f.modeGroup = group;
+            std::string out;
+            for (const MapQso &q : mapData(dated, dr.model, f).qsos) out += (out.empty() ? "" : " ") + q.call;
+            return out;
+        };
+        CHECK(calls(0) == "K2CD" && calls(1) == "K1AB" && calls(2) == "K3EF" && calls(-1) == "K1AB K2CD K3EF",
+              "by mode group: CW %s, phone %s, data %s, every mode %s", calls(0).c_str(), calls(1).c_str(), calls(2).c_str(),
+              calls(-1).c_str());
     }
     {
         std::string islands = std::string(kHeader) +
@@ -5951,6 +5962,18 @@ static void testSpotsCore() {
     f = SpotFilter();
     f.map.band = "40m";
     CHECK(!spotMatches(f, berlin, now, &ct, nullptr) && spotMatches(f, madison, now, &ct, nullptr), "by band");
+    f = SpotFilter();
+    f.map.modeGroup = 1;
+    {
+        Spot unknown = madison;
+        unknown.mode.clear();
+        const bool phone = spotMatches(f, madison, now, &ct, nullptr) && !spotMatches(f, tokyo, now, &ct, nullptr) &&
+                           !spotMatches(f, unknown, now, &ct, nullptr);
+        f.map.modeGroup = 2;
+        CHECK(phone && spotMatches(f, tokyo, now, &ct, nullptr) && !spotMatches(f, madison, now, &ct, nullptr) &&
+                  !spotMatches(f, unknown, now, &ct, nullptr),
+              "by mode group, as the Spots panel's: SSB phone, FT8 data, a spot without a mode in none");
+    }
     f = SpotFilter();
     f.map.continents = {"EU"};
     CHECK(spotMatches(f, berlin, now, &ct, nullptr) && !spotMatches(f, tokyo, now, &ct, nullptr), "by continent, from the country data");
@@ -8406,6 +8429,7 @@ static void testSettingsPinned() {
         {"mapAwardsClosed", "", "off", ""},
         {"mapLegendHidden", "", "", "separator \",\""},
         {"mapFilterBar", "", "on", ""},
+        {"mapToolbarAdded", "", "", "separator \",\""},
         {"mapHomeView", "", "", "separator \",\""},
         {"mapWatch", "", "", ""},
         {"mapProjection", "", "0", "0...3"},

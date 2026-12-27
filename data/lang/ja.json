@@ -4037,6 +4037,12 @@
   "{log}, which has them already": "{log} (既に入っています)",
   "{pipeline} has no log to write into: choose one in Settings → Sync.": "{pipeline} には書き込むログがありません: 設定 → 同期 で選んでください。",
   "{pipeline} is switched off in Settings → Sync.": "{pipeline} は 設定 → 同期 でオフになっています。",
-  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos} を {pipeline} で送信中: 同期アクティビティでそれぞれの行き先がわかります。"
+  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos} を {pipeline} で送信中: 同期アクティビティでそれぞれの行き先がわかります。",
+  "CW: the QSOs and spots in CW": "CW: CW の QSO とスポット",
+  "Phone: the QSOs and spots in SSB, FM, AM or digital voice": "電話: SSB、FM、AM、デジタル音声の QSO とスポット",
+  "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "データ: FT8、FT4、RTTY などデータモードの QSO とスポット",
+  "All: every mode (the filter bar's Mode can still choose one)": "すべて: すべてのモード (フィルタバーのモードで 1 つを選ぶこともできます)",
+  "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "モード: オンエアではハントのモードで、スポットパネルや運用・アクティベーションビューのモードと同じです。ログ履歴では独自のモードです",
+  "Offline: Log History until you're back on line": "オフライン: オンラインに戻るまでログ履歴を表示します"
  }
 }

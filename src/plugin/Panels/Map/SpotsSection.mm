@@ -115,6 +115,7 @@ static adif::SpotFilter spotFilter() {
     f.map.withinKm = places.withinKm, f.map.homeLat = places.homeLat, f.map.homeLon = places.homeLon;
     f.map.band = mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "";
     f.map.mode = mw.mode.indexOfSelectedItem > 0 ? ADIFStd(mw.mode.titleOfSelectedItem) : "";
+    f.map.modeGroup = modeGroupNow();  // the hunt's in On the Air
     f.maxAge = kSpotAges[spotAgeChoice()];
     f.sources = shownSources();  // the sources ticked (mapSpotsHidden names those unticked); none: all
     if (settings::mapSpotsOnly.get()) {  // one station's spots: who heard it

@@ -61,6 +61,7 @@ void syncControls();
 // This workflow's values are kept for the set-up in force (workflowKept); the other's come back, or its first time's
 // (workflowDefault).
 void switchWorkflow(int to) {
+    mw.backOnAir = false;  // chosen now: Offline Mode's turning off doesn't undo it (offlineChanged)
     int from = workflow();
     to = std::clamp(to, 0, 1);
     if (to == from) return;

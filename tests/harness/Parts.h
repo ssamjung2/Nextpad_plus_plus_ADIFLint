@@ -481,6 +481,9 @@ void views();
 void commands();
 /// The World Map view's toolbar: the Map's controls after the view switcher, in the arrangement its own window's toolbar has.
 void mapToolbars();
+/// The World Map view's Mode, Offline and Night: placed and named; Log History's Mode its own, On the Air's the hunt's; Offline taking
+/// On the Air to Log History and back; their overflow forms; none in a frame's row; the right-click there too.
+void mapModes();
 /// The Activation view's toolbar, the activator's: its items named, the mode, Spot Myself, Offline and Night following what they
 /// change; its frames changed by the panels' buttons, kept, and its five again with Restore Default Layout.
 void activation();

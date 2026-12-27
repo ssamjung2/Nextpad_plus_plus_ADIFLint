@@ -4037,6 +4037,12 @@
   "{log}, which has them already": "{log}(이미 있음)",
   "{pipeline} has no log to write into: choose one in Settings → Sync.": "{pipeline}에는 기록할 로그가 없습니다: 설정 → 동기화에서 고르십시오.",
   "{pipeline} is switched off in Settings → Sync.": "{pipeline}은(는) 설정 → 동기화에서 꺼져 있습니다.",
-  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos}을(를) {pipeline}(으)로 보내는 중: 동기화 활동에서 각각 어디로 가는지 보입니다."
+  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos}을(를) {pipeline}(으)로 보내는 중: 동기화 활동에서 각각 어디로 가는지 보입니다.",
+  "CW: the QSOs and spots in CW": "CW: CW의 QSO와 스팟",
+  "Phone: the QSOs and spots in SSB, FM, AM or digital voice": "전화: SSB, FM, AM, 디지털 음성의 QSO와 스팟",
+  "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "데이터: FT8, FT4, RTTY 등 데이터 모드의 QSO와 스팟",
+  "All: every mode (the filter bar's Mode can still choose one)": "전체: 모든 모드(필터 막대의 모드에서 하나를 고를 수도 있습니다)",
+  "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "모드: 온에어에서는 헌트의 모드로, 스팟 패널과 운용·액티베이션 보기의 모드와 같습니다. 로그 기록에서는 자체 모드입니다",
+  "Offline: Log History until you're back on line": "오프라인: 다시 온라인이 될 때까지 로그 기록"
  }
 }

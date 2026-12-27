@@ -302,6 +302,186 @@ void mapToolbars() {
     pump(0.3);
 }
 
+// The World Map view's Mode, Offline and Night (bv-20): where they stand in its toolbar, named once as added; Log History's Mode its
+// own, narrowing the QSOs and the filter bar's Mode, counted and cleared by Clear; On the Air's the hunt's, one with the Operating
+// view's; Offline taking On the Air to Log History and back; Night; their overflow forms; none in a frame's row; the right-click here.
+void mapModes() {
+    LogOpen log;
+    H.doc = "log\n<ADIF_VER:5>3.1.7\n<EOH>\n"
+            "<CALL:4>W1AW<QSO_DATE:8>20261001<TIME_ON:4>1200<BAND:3>20m<MODE:2>CW<GRIDSQUARE:4>FN31<EOR>\n"
+            "<CALL:4>K1AB<QSO_DATE:8>20261002<TIME_ON:4>1200<BAND:3>40m<MODE:3>SSB<GRIDSQUARE:4>FN42<EOR>\n"
+            "<CALL:4>K2CD<QSO_DATE:8>20261003<TIME_ON:4>1200<BAND:3>20m<MODE:3>FT8<GRIDSQUARE:4>FN20<EOR>\n";
+    LogOpen::follow();
+    if (window().visible) [window() performClose:nil];
+    run("Start Logging");
+    pump(0.4);
+    choose(layoutCommand(@"reset"));
+    choose(kMap);
+    NSSegmentedControl *workflow = (NSSegmentedControl *)mapControl(@"map.workflow"), *mode = (NSSegmentedControl *)mapControl(@"map.mode");
+    NSButton *offline = (NSButton *)mapControl(@"map.offline"), *night = (NSButton *)mapControl(@"map.night");
+    NSTextField *scope = (NSTextField *)mapControl(@"map.scope"), *hover = (NSTextField *)mapControl(@"map.hover");
+    NSButton *clear = (NSButton *)mapControl(@"map.filter.clear");
+    const NSInteger workflowWas = workflow.selectedSegment;
+    auto chooseWorkflow = [&](NSInteger w) {
+        workflow.selectedSegment = w;
+        [workflow sendAction:workflow.action to:workflow.target];
+        pump(0.4);
+    };
+    auto chooseMode = [&](NSInteger segment) {
+        mode.selectedSegment = segment;
+        [mode sendAction:mode.action to:mode.target];
+        pump(0.4);
+    };
+    auto qsos = [&] { return str(scope.stringValue).substr(0, str(scope.stringValue).find(" on the map")); };
+
+    // Where they stand: Mode after the workflows; Night and Offline just before the panes' buttons; each named; mapToolbarAdded
+    // naming the three, so that one taken out stays out.
+    NSArray<NSString *> *ids = identifiers(window().toolbar);
+    bool placed = true;
+    for (NSString *i in @[ @"map.workflow", @"map.mode", @"map.offline", @"map.night", @"map.list.toggle" ])
+        placed = placed && [ids containsObject:i];
+    auto at = [&](NSString *i) { return (NSInteger)[ids indexOfObject:i]; };
+    placed = placed && at(@"map.mode") == at(@"map.workflow") + 1 && at(@"map.night") == at(@"map.offline") + 1 &&
+             at(@"map.list.toggle") == at(@"map.night") + 1;
+    const bool named = [toolbarItem(window(), @"map.mode").label isEqualToString:@"Mode"] &&
+                       [toolbarItem(window(), @"map.offline").label isEqualToString:@"Offline"] &&
+                       [toolbarItem(window(), @"map.night").label isEqualToString:@"Night"] && mode.segmentCount == 4 &&
+                       [[mode labelForSegment:1] isEqualToString:@"Phone"] && [[mode labelForSegment:3] isEqualToString:@"All"];
+    const std::string added = iniValue("mapToolbarAdded");
+    CHECK(placed && named && added.find("map.mode") != std::string::npos && added.find("map.offline") != std::string::npos &&
+              added.find("map.night") != std::string::npos,
+          "the World Map view's toolbar: Mode after the workflows, Night and Offline before the panes' buttons (%d), named (%d); kept as "
+          "added (%s)",
+          placed, named, added.c_str());
+
+    // Log History's Mode: Phone keeps K1AB's SSB, the filter bar's Mode offering the phone modes alone; Clear counts it and clears it.
+    chooseWorkflow(0);
+    chooseMode(3);
+    const std::string every = qsos();
+    chooseMode(1);
+    const std::string phone = qsos();
+    NSPopUpButton *modes = findPopupWith(panelView(windowIdentified(@"map.window")), @"All modes");
+    const bool narrowed = modes && [modes itemWithTitle:@"SSB"] && ![modes itemWithTitle:@"CW"] && ![modes itemWithTitle:@"FT8"];
+    const std::string counted = str(clear.title), said = str(clear.toolTip);
+    [clear performClick:nil];
+    pump(0.4);
+    CHECK(every == "3 QSOs" && phone == "1 of 3 QSOs" && narrowed && counted == "Clear (1)" && said == "Clear: Phone" &&
+              mode.selectedSegment == 3 && qsos() == "3 QSOs",
+          "Log History's Mode: %s, Phone %s, the filter bar's Mode its phone modes (%d); \"%s\" (%s) clears it (%ld, %s)", every.c_str(),
+          phone.c_str(), narrowed, counted.c_str(), said.c_str(), (long)mode.selectedSegment, qsos().c_str());
+
+    // On the Air's Mode is the hunt's: chosen here, the Operating view's follows, and back; Log History keeps its own.
+    chooseMode(1);
+    chooseWorkflow(1);
+    const NSInteger huntShown = mode.selectedSegment;
+    chooseMode(2);
+    choose(kConsole);
+    NSToolbarItemGroup *opModes = (NSToolbarItemGroup *)toolbarItem(window(), @"console.toolbar.mode");
+    const NSInteger opFollows = opModes ? opModes.selectedIndex : -1;
+    clickToolbarItem(window(), @"console.toolbar.mode.cw");
+    pump(0.3);
+    choose(kMap);
+    const NSInteger mapFollows = mode.selectedSegment;
+    chooseWorkflow(0);
+    const NSInteger historyKept = mode.selectedSegment;
+    const std::string historyQsos = qsos();
+    chooseWorkflow(1);
+    const NSInteger huntKept = mode.selectedSegment;
+    CHECK(huntShown == 3 && opFollows == 2 && mapFollows == 0 && historyKept == 1 && historyQsos == "1 of 3 QSOs" && huntKept == 0,
+          "On the Air's Mode the hunt's: every mode as it was (%ld); Data here lights the Operating view's Data (%ld), its CW lights "
+          "CW here (%ld); Log History's own Phone kept (%ld, %s), the hunt's CW again (%ld)",
+          (long)huntShown, (long)opFollows, (long)mapFollows, (long)historyKept, historyQsos.c_str(), (long)huntKept);
+    chooseMode(3);  // the hunt's every mode again, as the parts after expect
+
+    // Offline: On the Air goes to Log History, said under the map, and comes back when Offline is off; Log History chosen meanwhile
+    // stays.
+    [offline performClick:nil];
+    pump(0.4);
+    const bool toHistory = iniValue("offline") == "1" && offline.state == NSControlStateValueOn && workflow.selectedSegment == 0 &&
+                           [hover.stringValue isEqualToString:@"Offline: Log History until you're back on line"];
+    [offline performClick:nil];
+    pump(0.4);
+    const bool back = iniValue("offline") != "1" && offline.state == NSControlStateValueOff && workflow.selectedSegment == 1;
+    run("Offline Mode");
+    pump(0.3);
+    chooseWorkflow(1);
+    chooseWorkflow(0);
+    run("Offline Mode");
+    pump(0.3);
+    const bool stays = iniValue("offline") != "1" && workflow.selectedSegment == 0 && offline.state == NSControlStateValueOff;
+    CHECK(toHistory && back && stays,
+          "Offline from the World Map view in On the Air: Log History, lit, said under the map (%d: \"%s\"); off, On the Air again (%d); "
+          "Log History chosen meanwhile stays (%d)",
+          toHistory, str(hover.stringValue).c_str(), back, stays);
+
+    // Night: lit while on, from its button and from the menu.
+    [night performClick:nil];
+    pump(0.3);
+    const bool nightOn = iniValue("nightMode") == "1" && night.state == NSControlStateValueOn;
+    run("Night Mode");
+    pump(0.3);
+    CHECK(nightOn && iniValue("nightMode") != "1" && night.state == NSControlStateValueOff,
+          "Night from the World Map view: on, lit (%d); off from the menu, not lit (%d)", nightOn, night.state == NSControlStateValueOff);
+
+    // Their overflow forms: Mode's four, the one in force ticked, choosing; Offline's turning it over.
+    NSMenuItem *modeForm = toolbarItem(window(), @"map.mode").menuFormRepresentation;
+    NSMenuItem *dataForm = modeForm.submenu.numberOfItems == 4 ? [modeForm.submenu itemAtIndex:2] : nil;
+    bool formsWork = dataForm && [dataForm.identifier isEqualToString:@"map.mode.form.2"];
+    if (formsWork) {
+        [NSApp sendAction:dataForm.action to:dataForm.target from:dataForm];
+        pump(0.4);
+        [(id<NSMenuItemValidation>)dataForm.target validateMenuItem:dataForm];
+        formsWork = mode.selectedSegment == 2 && dataForm.state == NSControlStateValueOn && qsos() == "1 of 3 QSOs";
+    }
+    NSMenuItem *offlineForm = toolbarItem(window(), @"map.offline").menuFormRepresentation;
+    [NSApp sendAction:offlineForm.action to:offlineForm.target from:offlineForm];
+    pump(0.3);
+    const bool offlineFormOn = iniValue("offline") == "1" && offline.state == NSControlStateValueOn;
+    [NSApp sendAction:offlineForm.action to:offlineForm.target from:offlineForm];
+    pump(0.3);
+    chooseMode(3);
+    CHECK(formsWork && offlineFormOn && iniValue("offline") != "1",
+          "the overflow forms: Mode's Data chooses Data, ticked (%d); Offline's turns it on (%d) and off", formsWork, offlineFormOn);
+
+    // The right-click here too (MapDisplayMenu.mm): its display submenus.
+    NSView *mapView = nil;
+    std::function<void(NSView *)> seek = [&](NSView *v) {
+        if (!mapView && [NSStringFromClass(v.class) isEqualToString:@"ADIFMapView"]) mapView = v;
+        for (NSView *k in v.subviews) seek(k);
+    };
+    seek(window().contentView);
+    const NSPoint corner = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
+    NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:corner modifierFlags:0 timestamp:0
+                                    windowNumber:window().windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+    NSMenu *menu = mapView ? [mapView menuForEvent:click] : nil;
+    auto has = [&](NSString *ident) {
+        for (NSMenuItem *mi in menu.itemArray)
+            if ([mi.identifier isEqualToString:ident]) return true;
+        return false;
+    };
+    CHECK(has(@"map.menu.display") && has(@"map.menu.layer.countries"), "the World Map view's right-click: the Map's display menu (%ld "
+          "items)", (long)menu.numberOfItems);
+
+    // The Operating view: the frame's row leaves the three to the view's toolbar; its Offline takes the Map to Log History as well.
+    chooseWorkflow(1);
+    choose(kConsole);
+    NSView *row = viewWithIdentifier(frameOf(@"map"), @"map.frame.bar");
+    const bool leftOut = row && !viewWithIdentifier(row, @"map.mode") && !viewWithIdentifier(row, @"map.offline") &&
+                         !viewWithIdentifier(row, @"map.night") && viewWithIdentifier(row, @"map.workflow");
+    clickToolbarItem(window(), @"console.toolbar.offline");
+    pump(0.4);
+    const bool opHistory = iniValue("offline") == "1" && workflow.selectedSegment == 0;
+    run("Offline Mode");
+    pump(0.4);
+    CHECK(leftOut && opHistory && iniValue("offline") != "1" && workflow.selectedSegment == 1,
+          "the Operating view: the Map's row without Mode, Offline and Night (%d); its Offline takes the Map to Log History (%d) and "
+          "back (%ld)",
+          leftOut, opHistory, (long)workflow.selectedSegment);
+    chooseWorkflow(workflowWas);
+    [window() performClose:nil];
+    pump(0.3);
+}
+
 // The Map's filter bar and right-click in the Operating view: the bar under the frame's row, the row's Filters showing or hiding it (a
 // count while hidden with a filter on), Show Filter Bar in the menu bar; a right-click away from a marker: the layers ticked as the
 // sidebar's boxes, its submenus, each acting as the box or pop-up does; the Interactive Map menu's submenus the same.
@@ -861,8 +1041,8 @@ void views() {
     // What each view shows.
     const std::string consoleItems = "views.switcher console.toolbar.layout console.toolbar.mode console.toolbar.switches "
                                      "console.toolbar.panels";
-    const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.solar map.bell map.find "
-                                 "map.list.toggle map.selected.toggle map.more";
+    const std::string mapItems = "views.switcher map.sidebar.toggle map.workflow map.mode map.solar map.bell map.find map.offline "
+                                 "map.night map.list.toggle map.selected.toggle map.more";
     const struct {
         int view;
         std::string is;

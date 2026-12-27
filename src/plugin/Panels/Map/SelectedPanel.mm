@@ -1143,7 +1143,7 @@ void showSituation() {
     if (!mw.situation) return;
     mw.situation.stringValue = ADIFString(mw.summary);  // the whole of it, as the rows' tooltip
     std::string today = utcNow("%Y%m%d");
-    adif::LogGlance g = adif::logGlance(mw.data.qsos, mw.view.worked, today);
+    adif::LogGlance g = adif::logGlance(mw.data.qsos, mw.shownWorked, today);  // the QSOs the filters keep, their entities too
     // The log at a glance: a row a layer, how many you worked and confirmed; its name shows that
     // layer in History. Then today's QSOs, and those the map can't place.
     for (NSView *v in [mw.statHost.subviews copy]) [v removeFromSuperview];

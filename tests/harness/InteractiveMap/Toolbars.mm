@@ -166,9 +166,10 @@ static NSMutableArray<NSString *> *rowIds() {
 }
 
 // The toolbar's items with the frame row's Filters (n) in the middle, after the leading group (the sidebar's button and the
-// workflows), as the row has them.
+// workflows), as the row has them: without Mode, Offline and Night, which the view's toolbar has.
 static NSMutableArray<NSString *> *asRow(NSArray<NSString *> *ids) {
     NSMutableArray<NSString *> *out = [ids mutableCopy];
+    [out removeObjectsInArray:@[ @"map.mode", @"map.offline", @"map.night" ]];  // the view's toolbar has its own
     NSUInteger at = [out indexOfObject:@"map.workflow"];
     if (at != NSNotFound) [out insertObject:@"map.frame.filters" atIndex:at + 1];
     return out;
@@ -225,15 +226,15 @@ static void closeFindPopover(NSSearchField *field) {
 
 void toolbarPanels() {
     // The Map's own window's toolbar: two groups, its items in Apple's order (HIG, Toolbars): the sidebar's button first, at the
-    // leading edge, then the workflows; space weather and the bell, Find, the list's and the selected panel's buttons, More last at
-    // the trailing edge. No panel's button (the console's toolbar has them); More has their Panels menu.
+    // leading edge, then the workflows and Mode; space weather and the bell, Find, Offline and Night, the list's and the selected
+    // panel's buttons, More last at the trailing edge. No panel's button (the console's toolbar has them); More has their Panels menu.
     openPanel(@"map");
     pump(0.2);
     NSMutableArray<NSString *> *order = [NSMutableArray array];
     for (NSToolbarItem *i in mapw.toolbar.items)
         if (![i.itemIdentifier hasPrefix:@"NSToolbar"]) [order addObject:i.itemIdentifier];
-    NSArray *want = @[ @"map.sidebar.toggle", @"map.workflow", @"map.solar", @"map.bell", @"map.find", @"map.list.toggle",
-                       @"map.selected.toggle", @"map.more" ];
+    NSArray *want = @[ @"map.sidebar.toggle", @"map.workflow", @"map.mode", @"map.solar", @"map.bell", @"map.find", @"map.offline",
+                       @"map.night", @"map.list.toggle", @"map.selected.toggle", @"map.more" ];
     bool centred = false;  // nothing centred
     if (@available(macOS 13.0, *)) centred = mapw.toolbar.centeredItemIdentifiers.count > 0;
     std::string found;
@@ -297,9 +298,10 @@ void toolbarPanels() {
     }
 
     // Narrowed, the items go into the overflow menu in the table's order, as they go from the frame's row: the selected panel's and
-    // the list's buttons first, Find and the workflows; space weather and the bell last. What has gone at each width is the start of
-    // that order.
-    NSArray<NSString *> *goes = @[ @"Selected", @"List", @"Search", @"Workflow", @"Space weather", @"Watch list alerts" ];
+    // the list's buttons first, Night and Offline, Find, Mode and the workflows; space weather and the bell last. What has gone at
+    // each width is the start of that order.
+    NSArray<NSString *> *goes = @[ @"Selected", @"List", @"Night", @"Offline", @"Search", @"Mode", @"Workflow", @"Space weather",
+                                   @"Watch list alerts" ];
     NSRect was = mapw.frame;
     for (CGFloat width : {1100.0, 900.0, 700.0}) {
         [mapw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), width, NSHeight(was)) display:YES];

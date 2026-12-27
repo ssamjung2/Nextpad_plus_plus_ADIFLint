@@ -181,6 +181,7 @@ MapData mapData(std::string_view text, const DocModel &m, const MapFilter &filte
         }
         if (!band.empty() && !equalsNoCase(effectiveBand(r), band)) continue;
         if (!mode.empty() && !equalsNoCase(trimmed(r.get("MODE")), mode) && !equalsNoCase(trimmed(r.get("SUBMODE")), mode)) continue;
+        if (filter.modeGroup >= 0 && modeGroup(trimmed(r.get("MODE"))) != filter.modeGroup) continue;
         std::string date8 = trimmed(r.get("QSO_DATE"));
         if (!filter.from.empty() && date8 < filter.from) continue;
         if (!filter.to.empty() && (date8.empty() || date8 > filter.to)) continue;

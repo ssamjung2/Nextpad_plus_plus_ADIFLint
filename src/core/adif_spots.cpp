@@ -202,6 +202,7 @@ bool spotMatches(const SpotFilter &f, const Spot &s, long long now, const Countr
     if (!f.programs.empty() && !f.programs.count(s.program)) return false;
     if (!f.map.band.empty() && !equalsNoCase(s.band, f.map.band)) return false;
     if (!f.map.mode.empty() && !equalsNoCase(s.mode, f.map.mode)) return false;
+    if (f.map.modeGroup >= 0 && (s.mode.empty() || modeGroup(s.mode) != f.map.modeGroup)) return false;  // as the Spots panel's
     if (!f.notDxcc.empty()) {
         CountryInfo info;
         if (countries && countries->lookup(s.activator, &info) && f.notDxcc.count(info.dxcc)) return false;

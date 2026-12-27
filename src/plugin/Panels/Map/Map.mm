@@ -33,6 +33,7 @@
 #include "adif_edit.h"
 #include "adif_flags.h"
 #include "adif_geo.h"
+#include "adif_needs.h"
 #include "adif_worked.h"
 #include "adif_palette.h"
 #include "adif_projection.h"
@@ -421,7 +422,9 @@ void fillModeChoices() {
         if (!sp.mode.empty() && !sp.heardMe) modes.insert(sp.mode);
     std::set<std::string> known;  // by case: the log's "ft8" and the spots' "FT8" are one
     std::vector<std::string> items;
+    const int group = modeGroupNow();  // the toolbar's Mode: the exact modes within its group
     for (const std::string &m : modes) {
+        if (group >= 0 && adif::modeGroup(m) != group) continue;
         std::string key = m;
         for (char &c : key) c = (char)toupper((unsigned char)c);
         if (known.insert(key).second) items.push_back(m);
@@ -437,6 +440,35 @@ void fillModeChoices() {
     for (const std::string &i : items) [mw.mode addItemWithTitle:ADIFString(i)];
     if (keep && [mw.mode itemWithTitle:keep]) [mw.mode selectItemWithTitle:keep];
 }
+
+namespace {
+
+// The whole log's worked index (what a spot means: MapView's), and what it was made from: the log's version, the country data's size.
+struct LogWorked {
+    adifhost::Version version;
+    size_t entities = 0;
+    bool made = false;
+    adif::WorkedIndex worked;
+} gLogWorked;
+
+// What a spot means is the whole log's, whatever the filters keep (owner, part 2 Q14): its worked index, made again only when the log
+// or the country data changed; the QSOs shown's (shownWorked) when the filters kept all `logQsos` of them, else from the log
+// unfiltered. A view that isn't the active one has no version: made each time.
+const adif::WorkedIndex &logWorked(NppHandle h, std::string_view text, const adif::DocModel &model, const adif::MapContext &context,
+                                   size_t logQsos) {
+    const adifhost::Version v = adifhost::version(h);
+    const size_t entities = ADIFCountries().entities();
+    LogWorked &w = gLogWorked;
+    if (v.view && w.made && w.version.buffer == v.buffer && w.version.edits == v.edits && w.version.length == v.length &&
+        w.entities == entities)
+        return w.worked;
+    if (mw.data.qsos.size() == logQsos) w.worked = mw.shownWorked;
+    else w.worked = adif::workedIndex(adif::mapData(text, model, adif::MapFilter(), context).qsos, &ADIFCountries());
+    w.version = v, w.entities = entities, w.made = true;
+    return w.worked;
+}
+
+}  // namespace
 
 void refresh() {
     if (!mw.host) return;
@@ -496,6 +528,7 @@ void refresh() {
         for (size_t b = 0; b < adif::kBeaconBands; ++b)
             if (strcasecmp(f.band.c_str(), adif::kBeaconBandNames[b]) == 0) mw.view.beaconBand = (int)b;
         f.mode = mw.mode.indexOfSelectedItem > 0 ? ADIFStd(mw.mode.titleOfSelectedItem) : "";
+        f.modeGroup = mw.modeGroupUsed = modeGroupNow();
         f.confirmed = (int)std::clamp<NSInteger>(mw.confirmed.indexOfSelectedItem, 0, 6);
         std::string today = utcNow("%Y%m%d");
         auto daysAgo = [](int days) {
@@ -557,6 +590,7 @@ void refresh() {
         for (NSView *v = mw.band.superview; v; v = v.superview)
             if ([v isKindOfClass:ADIFWrapRow.class]) v.needsLayout = YES;
         updateFilterButton();
+        followModeAndSwitches();
         // DXCC from the calls, by country data.
         std::map<int, ADIFMapEntity> byDxcc;
         const adif::CountryTable &countries = ADIFCountries();
@@ -583,7 +617,8 @@ void refresh() {
         mw.home = homeGrid(myGrids);
         applyLook();
         applyProjection();
-        [mw.view setData:mw.data entities:mw.dxcc];
+        mw.shownWorked = adif::workedIndex(mw.data.qsos, &countries);  // the DXCC list's marks follow the filters
+        [mw.view setData:mw.data entities:mw.dxcc worked:logWorked(h, text, r.model, context, logQsos)];
         fillPrograms();
         fillLook();
         showList({});

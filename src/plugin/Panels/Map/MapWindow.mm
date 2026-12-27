@@ -15,6 +15,7 @@
 #import "Panels/Map/Map.h"
 #import "Panels/Map/MapView.h"
 #import "Foundation/L10n.h"
+#import "Foundation/Network.h"
 #import "Foundation/Observe.h"
 #import "Foundation/SettingChanged.h"
 #import "Foundation/Timers.h"
@@ -185,7 +186,9 @@ void observeWindow() {
     };
     ui::observe(ADIFParkOutlinesChangedNotification, nil, nil, outlines);
     settings::observe({&settings::parkOutlinesOn.spec}, nil, outlines);
+    settings::observe({&settings::offline.spec}, nil, ^(NSNotification *) { offlineChanged(); });
     settings::observe({&settings::nightMode.spec}, nil, ^(NSNotification *) {
+        followModeAndSwitches();
         applyLook();
         fillLook();
         fillPrograms();
@@ -243,6 +246,7 @@ void cmdMap() {
         fitLeastSize(root);  // every pane shown, as made
         for (int i = 0; i < 3; ++i) showPane(i, paneWanted(i));  // at once: the panes aren't restored yet
         observeWindow();
+        if (ADIFOffline() && onAir()) offlineChanged();  // made in Offline Mode: Log History, as turning it on takes it there
     }
     if (!sunTimer)
         sunTimer = ui::every(60, nil, ^(NSTimer *) {

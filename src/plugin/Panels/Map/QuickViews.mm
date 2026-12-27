@@ -209,7 +209,7 @@ static void saveViewAs(NSString *name) {
         @"name" : name, @"wf" : @(workflow()), @"hunt" : ADIFString(adif::hunt::ticksText(onAir() ? hunt.ticks : 0)),
         @"needed" : @(adif::hunt::neededText(onAir() ? hunt.needed : adif::hunt::Needed::All)), @"values" : values,
         @"band" : mw.band.indexOfSelectedItem > 0 ? mw.band.titleOfSelectedItem : @"",
-        @"mode" : mw.mode.indexOfSelectedItem > 0 ? mw.mode.titleOfSelectedItem : @"",
+        @"mode" : mw.mode.indexOfSelectedItem > 0 ? mw.mode.titleOfSelectedItem : @"", @"modeGroup" : @(modeGroupNow()),
         @"dates" : @(std::min<NSInteger>(mw.dates.indexOfSelectedItem, 4)),
         @"year" : mw.dates.indexOfSelectedItem > 4 ? mw.dates.titleOfSelectedItem : @"",
         @"confirmed" : @(mw.confirmed.indexOfSelectedItem)
@@ -246,10 +246,14 @@ static void applyUserView(NSDictionary *v) {
     if (mw.filterPopover) fillPlaceControls();
     mw.applyingView = true;
     hunt::setBand(mw.band.indexOfSelectedItem > 0 ? ADIFStd(mw.band.titleOfSelectedItem) : "");  // one band everywhere
+    const int group = [v[@"modeGroup"] respondsToSelector:@selector(intValue)] ? std::clamp([v[@"modeGroup"] intValue], -1, 2) : -1;
     if (onAir()) {  // the hunt it was saved with, the Spots panel's too
         adif::hunt::Hunt h = huntOfView(v);
         hunt::setTicks(h.ticks);
         hunt::setNeeded(h.needed);
+        hunt::setModeGroup(group);
+    } else {
+        mw.historyModeGroup = group;
     }
     syncControls();
     mw.applyingView = false;
@@ -354,7 +358,9 @@ void huntChanged() {
         }
     }
     fillHunt();
-    if (bandChanged) refresh();  // the QSOs and the spots on the band
+    followModeAndSwitches();
+    const bool modeChanged = onAir() && hunt::modeGroup() != mw.modeGroupUsed;  // the hunt's Mode, the toolbar's in On the Air
+    if (bandChanged || modeChanged) refresh();  // the QSOs and the spots on the band, in the mode
     else if (onAir()) refreshSpots();
 }
 

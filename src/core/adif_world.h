@@ -165,6 +165,8 @@ struct MapFilter {
     /// 0 all, 1 confirmed (by any), 2 not confirmed; 3 confirmed on LoTW (LOTW_QSL_RCVD), 4 by eQSL (EQSL_QSL_RCVD), 5 by
     /// card (QSL_RCVD); 6 not confirmed on LoTW.
     int confirmed = 0;
+    /// A mode group: -1 every mode, else adif::modeGroup's (0 CW, 1 phone, 2 data) of MODE, as the Logbook's filter bar counts it.
+    int modeGroup = -1;
     /// Which records: 0 all; 1 without a grid square (no usable GRIDSQUARE or VUCC_GRIDS); 2 possible duplicates
     /// (findDuplicates in adif_tools: the same contact logged twice); 3 those in `problemGroups` (problemGroups below: an
     /// error or warning).

@@ -135,6 +135,11 @@ struct MapWindowState {
     // The workflows (History: the log; On the Air: the spots), the sidebar with its Quick Views and
     // sections, the selected panel, the zoom buttons on the map, and the footer.
     NSSegmentedControl *workflow = nil;  ///< the toolbar's workflows: History, On the Air
+    NSSegmentedControl *modeToggle = nil;  ///< the toolbar's Mode: CW, Phone, Data, All (map.mode)
+    NSButton *offlineButton = nil, *nightButton = nil;  ///< the toolbar's Offline and Night (map.offline, map.night)
+    int historyModeGroup = -1;  ///< Log History's Mode (-1 All, else adif::modeGroup's); On the Air's is the hunt's
+    int modeGroupUsed = -1;     ///< the Mode the QSOs shown were kept by (refresh): the hunt's changing it asks for them again
+    bool backOnAir = false;     ///< Offline Mode took the Map from On the Air to Log History: turned off, it goes back
     NSView *sidebar = nil, *selectedPanel = nil, *nav = nil, *spotsSection = nil;  ///< the panes; the floating controls; Spots' card
     NSButton *paneToggle[3] = {};  ///< the sidebar, the list, the selected panel
     bool focusRestore[3] = {};      ///< the panes Focus Map hid, to show again
@@ -254,6 +259,7 @@ struct MapWindowState {
     void (^spotHandler)(const std::vector<std::pair<std::string, std::string>> &) = nil;
     adif::MapData data;               ///< the log as the filters keep it, for the map (refresh)
     std::vector<ADIFMapEntity> dxcc;  ///< the DXCC entities of its QSOs, from the country data
+    adif::WorkedIndex shownWorked;    ///< what those QSOs worked, for the DXCC list's marks (the spots' is the whole log's: MapView)
     std::vector<size_t> listed;   ///< the QSOs chosen (the list's Selected): indexes into data.qsos
     std::string summary, chosen;  ///< the status line when nothing is under the pointer (the log's counts); what was clicked last, described
     std::string home;             ///< the grid the globe, rings and paths start from
@@ -555,6 +561,14 @@ NSView *anchorFor(NSView *control);
 /// QSO markers (`c`); saves the markers' box, opens Custom Range for its item, ends Needs confirmation's hold on the Confirmed menu
 /// when the person changes it, and draws the map again.
 void qsoFilterChanged(NSControl *c);
+/// The Mode in force: On the Air's the hunt's (one switch with the Spots panel's and the Operating and Activation views' Mode);
+/// Log History's its own. -1 every mode, else adif::modeGroup's (0 CW, 1 phone, 2 data).
+int modeGroupNow();
+/// The toolbar's Mode, Offline and Night as they are now (the workflow's Mode, the settings' switches).
+void followModeAndSwitches();
+/// Offline Mode turned on or off: the toolbar's Offline follows; on while On the Air, the Map goes to Log History and says so; off,
+/// back to On the Air if Offline took it from there (a workflow chosen meanwhile stays).
+void offlineChanged();
 
 // MapDisplayMenu.mm
 /// The display's submenus, each filled as it opens (the Interactive Map menu's) or once (the map's right-click): the layers ticked as

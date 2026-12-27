@@ -373,7 +373,7 @@ struct GestureStep {
     return a;
 }
 
-- (void)setData:(const adif::MapData &)data entities:(const std::vector<ADIFMapEntity> &)entities {
+- (void)setData:(const adif::MapData &)data entities:(const std::vector<ADIFMapEntity> &)entities worked:(const adif::WorkedIndex &)worked {
     _data = data;
     _entities = entities;
     _squareAgg.clear();
@@ -405,7 +405,7 @@ struct GestureStep {
     _iotaQsos.clear();
     _potaWork.clear();
     ++_dataGeneration;
-    _worked = adif::workedIndex(_data.qsos, &ADIFCountries());  // what the spots mean for this log
+    _worked = worked;  // what the spots mean: the whole log's, not only the QSOs the filters keep
     for (ADIFMapSpot &s : _spots) s.status = adif::spotStatus(_worked, s.spot, &ADIFCountries());
     for (size_t i = 0; i < _data.qsos.size(); ++i) {
         if (!_data.qsos[i].iota.empty()) _iotaQsos[_data.qsos[i].iota].push_back(i);
@@ -694,11 +694,11 @@ struct GestureStep {
 namespace {
 // Every field of the Filters (adif_world.h's MapFilter), for a filter set again unchanged.
 auto filterFields(const adif::MapFilter &f) {
-    return std::tie(f.band, f.mode, f.from, f.to, f.confirmed, f.records, f.problemGroups, f.withinKm, f.homeLat, f.homeLon, f.continents, f.dxcc,
-                    f.cq, f.itu, f.states, f.counties, f.regions, f.potaLocations, f.onlyGroups);
+    return std::tie(f.band, f.mode, f.from, f.to, f.confirmed, f.modeGroup, f.records, f.problemGroups, f.withinKm, f.homeLat, f.homeLon,
+                    f.continents, f.dxcc, f.cq, f.itu, f.states, f.counties, f.regions, f.potaLocations, f.onlyGroups);
 }
-static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) * 2 + sizeof(std::set<int>) * 4 + sizeof(double) * 3 +
-                                              sizeof(std::set<std::string>) * 5 + sizeof(std::optional<std::set<int>>),
+static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 4 + sizeof(int) * 4 /* three, padded */ + sizeof(std::set<int>) * 4 +
+                                              sizeof(double) * 3 + sizeof(std::set<std::string>) * 5 + sizeof(std::optional<std::set<int>>),
               "a field added to MapFilter: add it to filterFields");
 }  // namespace
 

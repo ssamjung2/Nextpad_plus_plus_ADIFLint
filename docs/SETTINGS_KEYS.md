@@ -136,6 +136,7 @@ The columns:
 | `mapAwardsClosed` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapLegendHidden` | view state | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapFilterBar` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapToolbarAdded` | internal | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapHomeView` | setting | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapWatch` | setting | text |  |  | Interactive Map |  | map |  |  |  |
 | `mapProjection` | setting | number | 0 | 0...3 | Interactive Map |  | map |  |  |  |

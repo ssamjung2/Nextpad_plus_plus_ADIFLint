@@ -20,6 +20,7 @@
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
+#import "UI/Night.h"
 #import "UI/Theme.h"
 #import "Windowing/Console.h"
 #import "Windowing/PanelHost.h"
@@ -54,17 +55,22 @@ struct Item {
 
 NSString *const kSidebar = @"map.sidebar.toggle", *const kWorkflow = @"map.workflow", *const kSolar = @"map.solar",
                 *const kBell = @"map.bell", *const kFind = @"map.find", *const kList = @"map.list.toggle",
-                *const kSelected = @"map.selected.toggle", *const kMore = @"map.more", *const kFilterBar = @"map.filterbar";
+                *const kSelected = @"map.selected.toggle", *const kMore = @"map.more", *const kFilterBar = @"map.filterbar",
+                *const kMode = @"map.mode", *const kOffline = @"map.offline", *const kNight = @"map.night";
 
-// In the order they show. Narrowed, the selected panel's and the list's buttons go first, then Find and the workflows;
-// space weather and the bell last (they need to stay in sight), in the window's toolbar and the frame's row alike; the sidebar's
-// button and More stay.
+// In the order they show. Narrowed, the selected panel's and the list's buttons go first, then Night and Offline, Find, Mode and
+// the workflows; space weather and the bell last (they need to stay in sight), in the window's toolbar and the frame's row alike;
+// the sidebar's button and More stay. Mode, Offline and Night (bv-20) are the World Map view's and its own window's: a frame's row
+// leaves them to its view's toolbar, which has them.
 const Item kItems[] = {
     {kSidebar, N(@"Sidebar"), Group::leading, NSToolbarItemVisibilityPriorityUser},
     {kWorkflow, N(@"Workflow"), Group::leading, NSToolbarItemVisibilityPriorityHigh + 40},
+    {kMode, N(@"Mode"), Group::leading, NSToolbarItemVisibilityPriorityHigh + 35},
     {kSolar, N(@"Space weather"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 50},
     {kBell, N(@"Watch list alerts"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 60},
     {kFind, N(@"Search"), Group::trailing, NSToolbarItemVisibilityPriorityHigh + 30},
+    {kOffline, N(@"Offline"), Group::trailing, NSToolbarItemVisibilityPriorityStandard + 25},
+    {kNight, N(@"Night"), Group::trailing, NSToolbarItemVisibilityPriorityStandard + 20},
     {kList, N(@"List"), Group::trailing, NSToolbarItemVisibilityPriorityStandard + 10},
     {kSelected, N(@"Selected"), Group::trailing, NSToolbarItemVisibilityPriorityStandard},
     {kMore, N(@"More"), Group::trailing, NSToolbarItemVisibilityPriorityUser},
@@ -96,7 +102,32 @@ NSView *controlOf(NSString *ident) {
     if ([ident isEqualToString:kBell]) return mw.bell;
     if ([ident isEqualToString:kFind]) return mw.findField;
     if ([ident isEqualToString:kFilterBar]) return filtersButton;
+    if ([ident isEqualToString:kMode]) return mw.modeToggle;
+    if ([ident isEqualToString:kOffline]) return mw.offlineButton;
+    if ([ident isEqualToString:kNight]) return mw.nightButton;
     return displayControl(ident);
+}
+
+// Items that joined the default set after an arrangement could be kept (bv-20's Mode, Offline and Night): put once into one AppKit
+// kept from before, after the item they follow in the default set where the arrangement has it, and named in mapToolbarAdded so that
+// one taken out later stays out.
+NSString *const kAddedLater[] = {kMode, kOffline, kNight};
+void addLaterItems(NSToolbar *t) {
+    std::vector<std::string> added = settings::mapToolbarAdded.items();
+    const size_t was = added.size();
+    for (NSString *ident : kAddedLater) {
+        if (std::find(added.begin(), added.end(), ADIFStd(ident)) != added.end()) continue;
+        added.push_back(ADIFStd(ident));
+        NSArray<NSString *> *ids = [t.items valueForKey:@"itemIdentifier"];
+        if ([ids containsObject:ident]) continue;  // the default set, as it first loaded
+        NSInteger at = -1;  // after the last item before it in the table that the arrangement has
+        for (const Item &i : kItems) {
+            if ([i.ident isEqualToString:ident]) break;
+            if (NSUInteger k = [ids indexOfObject:i.ident]; k != NSNotFound) at = (NSInteger)k;
+        }
+        [t insertItemWithItemIdentifier:ident atIndex:at + 1];
+    }
+    if (added.size() != was) settings::mapToolbarAdded.setItems(added);
 }
 
 #pragma mark - Likenesses
@@ -383,7 +414,23 @@ using namespace map;
         form.submenu = [[NSMenu alloc] initWithTitle:form.title];
         fillWorkflows(form.submenu);
     }
+    if ([ident isEqualToString:kMode]) {  // its four, the one in force ticked
+        form.action = nil;
+        form.submenu = [[NSMenu alloc] initWithTitle:form.title];
+        for (NSInteger i = 0; i < mw.modeToggle.segmentCount; ++i) {
+            NSMenuItem *m = [form.submenu addItemWithTitle:[mw.modeToggle labelForSegment:i] action:@selector(modeFormChosen:)
+                                             keyEquivalent:@""];
+            m.target = self;
+            m.tag = i;
+            m.identifier = [NSString stringWithFormat:@"map.mode.form.%ld", (long)i];
+        }
+    }
     return form;
+}
+
+- (void)modeFormChosen:(NSMenuItem *)item {
+    mw.modeToggle.selectedSegment = item.tag;
+    [mw.modeToggle sendAction:mw.modeToggle.action to:mw.modeToggle.target];
 }
 
 - (void)formChosen:(NSMenuItem *)item {
@@ -394,6 +441,8 @@ using namespace map;
     if ([ident isEqualToString:kBell]) return popUpHere(mw.bellMenu);
     if ([ident isEqualToString:kFind]) return beginFind();
     if ([ident isEqualToString:kFilterBar]) return showFilterBar(!filterBarShown());
+    if ([ident isEqualToString:kOffline]) return ADIFSetOffline(!ADIFOffline());
+    if ([ident isEqualToString:kNight]) return ADIFSetNightMode(!ADIFNightMode());
 }
 
 // Each form as the Map is now: a pane's Show or Hide ticked while it shows.
@@ -401,6 +450,8 @@ using namespace map;
     NSString *ident = item.representedObject;
     int pane = [ident isKindOfClass:NSString.class] ? paneOf(ident) : -1;
     if (pane >= 0) item.state = mw.paneToggle[pane].state;
+    if ([ident isEqual:kOffline] || [ident isEqual:kNight]) item.state = ((NSButton *)controlOf(ident)).state;
+    if (item.action == @selector(modeFormChosen:)) item.state = mw.modeToggle.selectedSegment == item.tag;
     return YES;
 }
 
@@ -626,6 +677,8 @@ void fillRow() {
         if (!spec) continue;
         if ([ident isEqualToString:kFind] && findAway) continue;  // in Find's popover: back when it closes
         if ([ident isEqualToString:kFilterBar]) continue;        // the row's own Filters, in its middle
+        if ([ident isEqualToString:kMode] || [ident isEqualToString:kOffline] || [ident isEqualToString:kNight])
+            continue;  // the view's toolbar has its own (Operating's, Activation's)
         add([ident isEqualToString:kMore] ? toolbar.barMore : controlOf(ident), g, rowPriority(spec->priority));
     }
     add(filtersButton, NSStackViewGravityCenter, rowPriority(NSToolbarItemVisibilityPriorityHigh + 35));  // shows or hides the filter bar
@@ -818,6 +871,7 @@ void placeToolbar() {
         NSRect was = own.frame;
         own.toolbarStyle = NSWindowToolbarStyleUnified;
         own.toolbar = toolbar.own;
+        addLaterItems(toolbar.own);  // into an arrangement kept from before them, once
         [own setFrame:was display:NO];
         toolbar.changed = ^{  // arranged, or put back by Reset to Defaults, while the Map is in a frame: the row follows
             if (placedAt == Place::frame) fillRow();

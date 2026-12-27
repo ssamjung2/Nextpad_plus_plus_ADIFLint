@@ -759,8 +759,11 @@ rewriting it (H3 and H5, 2026-11-14).
   `cmdMap()` (`MapWindow.mm`) in its place in the making order: the list first (its menu delegate fills the other parts'
   menus, so a part sets `mw.listRows` as the delegate of a menu it makes), the map view before the header. A pane goes
   through `makePanes()`, a toolbar control through `makeHeader()` and an entry in `MapToolbar.mm`'s item table (its
-  menu form, its priority), which its two `NSToolbar`s and a console frame's row all read (since K2), a sidebar
-  card through `makeSidebar()` and `sectionCard()` (the makers since h8m3a, 2026-12-06). What the Map does from a menu or
+  menu form, its priority), which its two `NSToolbar`s and a console frame's row all read (since K2); an item that joins
+  the default set later is named in `kAddedLater`, put once into an arrangement AppKit kept from before and recorded in
+  `mapToolbarAdded` so that one taken out stays out, and an item a view's own toolbar has (Mode, Offline, Night: bv-20,
+  2026-12-26) is left out of the frame's row (`fillRow()`). A sidebar
+  card goes through `makeSidebar()` and `sectionCard()` (the makers since h8m3a, 2026-12-06). What the Map does from a menu or
   a key is an entry in `MapCommands.mm`'s table, which fills the menu bar's Interactive Map submenu, the frame's ⋯ menu
   and More, and holds the keys (`kKeys`; since J7, More since 2026-12-17). A part's state that
   no other part reads is its file's own (a file-local struct: the park filter's in `ParkFilter.mm`, the watch list's

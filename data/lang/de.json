@@ -4181,6 +4181,12 @@
   "{log}, which has them already": "{log}, das sie schon hat",
   "{pipeline} has no log to write into: choose one in Settings → Sync.": "{pipeline} hat kein Log zum Schreiben: Wählen Sie eines in Einstellungen → Synchronisierung.",
   "{pipeline} is switched off in Settings → Sync.": "{pipeline} ist in Einstellungen → Synchronisierung ausgeschaltet.",
-  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos} unterwegs über {pipeline}: Die Synchronisierungsaktivität zeigt, wohin jedes geht."
+  "{qsos} on their way through {pipeline}: Sync Activity shows where each goes.": "{qsos} unterwegs über {pipeline}: Die Synchronisierungsaktivität zeigt, wohin jedes geht.",
+  "CW: the QSOs and spots in CW": "CW: die QSOs und Spots in CW",
+  "Phone: the QSOs and spots in SSB, FM, AM or digital voice": "Fonie: die QSOs und Spots in SSB, FM, AM oder digitaler Sprache",
+  "Data: the QSOs and spots in FT8, FT4, RTTY and the other data modes": "Daten: die QSOs und Spots in FT8, FT4, RTTY und den anderen Datenbetriebsarten",
+  "All: every mode (the filter bar's Mode can still choose one)": "Alle: jede Betriebsart (die Betriebsart der Filterleiste kann trotzdem eine wählen)",
+  "Mode: in On the Air the hunt's, the same as the Spots panel's and the Operating and Activation views' Mode; in Log History its own": "Betriebsart: in Auf Sendung die der Jagd, dieselbe wie im Spots-Panel und in den Ansichten Betrieb und Aktivierung; im Log-Verlauf eine eigene",
+  "Offline: Log History until you're back on line": "Offline: Log-Verlauf, bis Sie wieder online sind"
  }
 }
