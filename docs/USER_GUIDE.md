@@ -2761,8 +2761,10 @@ filter bar's status menu has the others.
 - **Coverage areas** shades where on the Earth every satellite shown (those the filter keeps) is above the horizon now, in its
   type's colour: with your station in one, that satellite is up for you. It is **Satellite Coverage** in the map's right-click,
   which turns the satellites on too. While you move the map only the edges show.
-- **Tracks** draws where every satellite shown goes next over the ground, at any zoom, its last ten minutes fainter. Settings →
-  Map Display → **Satellite tracks** has their length (the next orbit, 3 orbits or 24 hours), line, width and colour.
+- **Tracks** draws where every satellite shown goes next, at any zoom: on the globe at the satellite's height, on the flat maps over
+  the ground. Its last ten minutes are fainter and in another line: solid behind a dashed or dotted line, dotted behind a solid one.
+  Settings → Map Display → **Satellite tracks** has their length (the next orbit, 3 orbits or 24 hours), line, width and colour scheme.
+- **While a satellite is chosen, zooming keeps the globe as it is turned**; otherwise the globe turns toward the pointer.
 - **The satellite you choose** shows its own coverage and track with both boxes off. On the globe a light cone joins it to its
   coverage: the higher the satellite, the wider.
 - **On the globe the satellites stand above the Earth**, the higher the farther out, with a line down to the place under each.
@@ -2908,7 +2910,8 @@ back, and the Map's toolbar as it came (the layers stay as they are).
 - **Sun**: **Day and night**, **Grey line** (the same as the sidebar's boxes), and **Sun at**
   now or at the selected QSO's time.
 - **Satellites**: **Height over the globe**, **Representative** (at first: every one at three times its height), **True to scale** or **On the ground**.
-- **Satellite tracks**: their **Length**, **Line**, **Width** and **Colour** (by type, or the highlight's).
+- **Satellite tracks**: their **Length**, **Line**, **Width** and **Colour scheme** (by type, the highlight's, one for each satellite,
+  or one colour for all).
 
 **Day and night** shades the side of the Earth where the sun is down, deeper as it goes
 further down (to astronomical twilight, 18° below the horizon, where it is 65% black), draws the line between day

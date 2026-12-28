@@ -8983,7 +8983,7 @@ static void testSettingsPinned() {
         {"mapSatelliteTrackLength", "", "0", "0...2"},
         {"mapSatelliteTrackStyle", "", "1", "0...2"},
         {"mapSatelliteTrackWidth", "", "1", "0...2"},
-        {"mapSatelliteTrackColour", "", "0", "0...1"},
+        {"mapSatelliteTrackColour", "", "0", "0...11"},
         {"mapReference", "", "1", "0...2"},
         {"mapLegend", "", "1", "0...4"},
         {"mapLegendLayout", "", "0", "0...1"},

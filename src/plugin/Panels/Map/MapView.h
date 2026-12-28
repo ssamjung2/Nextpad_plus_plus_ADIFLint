@@ -283,13 +283,18 @@ struct ADIFMapSatelliteNotes {
     /// Whether they read the same.
     bool operator==(const ADIFMapSatelliteNotes &o) const { return name == o.name && lines == o.lines && elements == o.elements && open == o.open; }
 };
-/// A satellite's track: its path over the ground, (lon, lat) points.
+/// A satellite's path: at each step the place under it (lon, lat), and where it is drawn in space as ADIFMapSatellite's `at`.
+struct ADIFMapSatellitePath {
+    std::vector<std::pair<double, double>> ground;
+    std::vector<adif::SpacePoint> space;  ///< as many
+};
+/// A satellite's track.
 struct ADIFMapSatelliteTrack {
-    long long catalog = -1;                             ///< whose
-    unsigned kind = 0;                                  ///< its type, as ADIFMapSatellite's
-    std::vector<std::pair<double, double>> past, next;  ///< the last ten minutes; as far ahead as Map Display says
+    long long catalog = -1;           ///< whose
+    unsigned kind = 0;                ///< its type, as ADIFMapSatellite's
+    ADIFMapSatellitePath past, next;  ///< the last ten minutes; as far ahead as Map Display says
     /// Its passes over your station, while Show Its Passes marks them: when each rises, and its path meanwhile.
-    std::vector<std::pair<std::string, std::vector<std::pair<double, double>>>> passes;
+    std::vector<std::pair<std::string, ADIFMapSatellitePath>> passes;
 };
 
 /// What colours a square or a DXCC dot, over its QSOs.

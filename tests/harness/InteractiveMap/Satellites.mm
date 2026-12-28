@@ -25,6 +25,7 @@ struct Seen {
     std::string name, how;  // how it is seen: "here", "behind", "edge", "no"
     double lon = 0, lat = 0, height = 0, x = 0, y = 0;
     int track = 0;  // its track's points, 0 none drawn
+    double off = -1;  // how far its track passes from it in the view
     unsigned kind = 0;  // 1 FM, 2 linear, 4 digital, 8 APRS
 };
 
@@ -41,6 +42,7 @@ std::map<std::string, Seen> shown() {
         s.catalog = f[0].longLongValue, s.name = f[1].UTF8String, s.lon = f[2].doubleValue, s.lat = f[3].doubleValue, s.height = f[4].doubleValue;
         s.how = f[5].UTF8String, s.x = f[6].doubleValue, s.y = f[7].doubleValue, s.track = f[8].intValue;
         if (f.count > 9) s.kind = (unsigned)f[9].intValue;
+        if (f.count > 11) s.off = f[11].doubleValue;
         out[s.name] = s;
     }
     return out;
@@ -366,6 +368,45 @@ void satellites() {
         CHECK(s.how == "here" && std::fabs(ratio - (1 + 3 * s.height / 6371)) < 0.01, "the ISS %.0f km up stands %.3f radii out over its place (%s, zoom %s)",
               s.height, ratio, s.how.c_str(), zoomShown().c_str());
         snapshot(mapw, "map-satellites-height");
+        // Its track goes through it, up there and not over the ground.
+        const double high = std::hypot(s.x - ground.x, s.y - ground.y);
+        CHECK(s.off >= 0 && s.off < 2 && high > 10, "the ISS's track passes %.1f points from it, %.0f points over the ground", s.off, high);
+        // Zoomed with the pointer off to the side while it is chosen: straight in and out, the globe not turned.
+        SEL zoomAt = NSSelectorFromString(@"zoomBy:at:");
+        const NSPoint aside = NSMakePoint(mid.x + 0.3 * NSHeight(mapView.bounds), mid.y + 0.2 * NSHeight(mapView.bounds));
+        ((void (*)(id, SEL, double, NSPoint))objc_msgSend)(mapView, zoomAt, 1.25, aside);
+        const NSPoint closer = [mapView convertPoint:pointFor(s.lon, s.lat) fromView:nil];
+        ((void (*)(id, SEL, double, NSPoint))objc_msgSend)(mapView, zoomAt, 0.8, aside);
+        const NSPoint again = [mapView convertPoint:pointFor(s.lon, s.lat) fromView:nil];
+        const double turned = std::hypot(closer.x - mid.x - 1.25 * (ground.x - mid.x), closer.y - mid.y - 1.25 * (ground.y - mid.y));
+        CHECK(turned < 0.5 && std::hypot(again.x - ground.x, again.y - ground.y) < 0.5,
+              "a zoom beside the chosen ISS keeps the globe as it is turned (%.2f points off)", turned);
+        // Map Display's tracks: one colour for all, and the line ahead never the line behind.
+        pump(0.3);
+        auto reds = [&] {  // pixels of the scheme's red
+            NSBitmapImageRep *rep = mapImage();
+            NSColor *red = [NSColor colorWithSRGBRed:1 green:0x6B / 255.0 blue:0x61 / 255.0 alpha:1];
+            int n = 0;
+            for (NSInteger y = 0; y < rep.pixelsHigh; y += 2)
+                for (NSInteger x = 0; x < rep.pixelsWide; x += 2) n += colourGap([rep colorAtX:x y:y], red) < 0.06;
+            return n;
+        };
+        const int none = reds();
+        const bool wide = mapDisplayPick(@"trackwidth", @"Thick"), picked = mapDisplayPick(@"trackcolour", @"Red");
+        pump(0.3);
+        const int dashedReds = reds();
+        const bool solid = mapDisplayPick(@"trackstyle", @"Solid");
+        pump(0.3);
+        const int solidReds = reds();
+        snapshot(mapw, "map-satellites-track-red-solid");
+        CHECK(wide && picked && solid && none < 20 && dashedReds > none + 50 && solidReds > 1.2 * dashedReds,
+              "Map Display's tracks in red: %d of its pixels before, %d dashed, %d solid", none, dashedReds, solidReds);
+        mapDisplayPick(@"trackstyle", @"Dashed");
+        mapDisplayPick(@"trackcolour", @"By type");
+        const bool thin = mapDisplayPick(@"trackwidth", @"Thin");
+        pump(0.3);
+        snapshot(mapw, "map-satellites-track-thin");
+        CHECK(thin && mapDisplayPick(@"trackwidth", @"Medium"), "Map Display's tracks thin, then medium again");
         // Map Display's Height over the globe, True to scale: at its height over the Earth's radius; Representative puts it back.
         auto ratioNow = [&] {
             const Seen i = shown()["ISS"];

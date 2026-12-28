@@ -1045,8 +1045,9 @@ inline constexpr Number mapSatelliteTrackStyle{"mapSatelliteTrackStyle", 1, {0, 
 /// Its width: thin, medium, thick.
 inline constexpr Number mapSatelliteTrackWidth{"mapSatelliteTrackWidth", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                            kResetByMapDisplay};
-/// Its colour: its type's, or the highlight's.
-inline constexpr Number mapSatelliteTrackColour{"mapSatelliteTrackColour", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+/// Its colour: 0 its type's, 1 the highlight's, 2 one of its own for each satellite; 3 to 11 one for all (red, orange, yellow, green,
+/// teal, blue, purple, pink, white).
+inline constexpr Number mapSatelliteTrackColour{"mapSatelliteTrackColour", 0, {0, 11}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                            kResetByMapDisplay};
 /// The base map's lines: 0 strong, 1 subtle, 2 faint.
 inline constexpr Number mapReference{"mapReference", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,

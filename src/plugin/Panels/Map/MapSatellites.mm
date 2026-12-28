@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <string>
 
@@ -66,6 +67,30 @@ std::string typeName(unsigned kind) {
         case adif::sat::kDigital: return tr("digital");
         default: return tr("beacon or telemetry only");
     }
+}
+// The tracks' lines and widths, as Map Display names them (mapSatelliteTrackStyle, mapSatelliteTrackWidth).
+constexpr int kSolidTrack = 0, kDashedTrack = 1, kDottedTrack = 2;
+CGFloat trackWidth(int chosen) { return chosen == 0 ? 0.75 : chosen == 2 ? 3 : 1.5; }
+void setTrackLine(NSBezierPath *path, int style, CGFloat w) {
+    const CGFloat dashes[] = {3 + 2 * w, 2 + 1.5 * w}, dots[] = {0.1, 2 + 1.5 * w};
+    if (style == kDashedTrack) [path setLineDash:dashes count:2 phase:0];
+    if (style == kDottedTrack) [path setLineDash:dots count:2 phase:0], path.lineCapStyle = NSLineCapStyleRound;
+}
+// A track's colour (mapSatelliteTrackColour): its type's, the highlight's, one of its own for each satellite, or one for all, on a dark
+// map and on a light one. Each one's own: hues a golden angle apart by catalog number, the same every time.
+constexpr int kTrackHighlight = 1, kTrackEach = 2, kTrackColours = 3;
+NSColor *trackInk(const MapPalette &pal, int scheme, unsigned kind, long long catalog) {
+    static constexpr unsigned kColours[][2] = {{0xFF6B61, 0xC4241A}, {0xFF9F0A, 0xA85400}, {0xFFE04A, 0x7A6200}, {0x4BE06A, 0x1B7A33},
+                                               {0x5AD8E6, 0x0B6E7C}, {0x5AA8FF, 0x0A58C2}, {0xC79BFF, 0x7434B8}, {0xFF7DA8, 0xB81D55},
+                                               {0xFFFFFF, 0x202428}};  // red, orange, yellow, green, teal, blue, purple, pink, white or black
+    if (scheme == kTrackHighlight) return chosenInk(pal);
+    if (scheme == kTrackEach) {
+        const double hue = std::fmod((double)catalog * 0.61803398875, 1);
+        return [NSColor colorWithCalibratedHue:hue saturation:pal.dark ? 0.6 : 0.95 brightness:pal.dark ? 1 : 0.6 alpha:1];
+    }
+    const int own = scheme - kTrackColours;
+    if (scheme >= kTrackColours && own < (int)std::size(kColours)) return rgb(kColours[own][pal.dark ? 0 : 1]);
+    return typeInk(pal, kind);
 }
 double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEarthKm * 180 / M_PI; }
 
@@ -325,30 +350,45 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     }
 }
 
-// The tracks over the ground, the chosen one's last and stronger: where each goes next, in the line Map Display says, its last ten
-// minutes fainter. Edged with the map's paper, so that they read at any zoom.
+// A satellite's path as the satellites stand: on the globe at its height, as far as the globe doesn't hide it; else over the ground.
+- (NSBezierPath *)satelliteViewPath:(const ADIFMapSatellitePath &)p {
+    if (![self satellitesInOrbit]) return [self viewPath:p.ground close:NO wraps:YES];
+    NSBezierPath *path = [NSBezierPath bezierPath];
+    [self appendPieces:adif::projectSpace(_pr, p.space) to:path transform:[self viewTransform]];
+    return path;
+}
+
+// A step of that path in the view; false when the globe hides it.
+- (BOOL)satellitePath:(const ADIFMapSatellitePath &)p step:(size_t)i at:(NSPoint *)at {
+    if (![self satellitesInOrbit]) return (*at = [self viewPointForLon:p.ground[i].first lat:p.ground[i].second]).x > -1e5;
+    double x = 0, y = 0;
+    const bool seen = adif::projectSpacePoint(_pr, p.space[i], &x, &y);
+    *at = [self planeToView:x y:y];
+    return seen;
+}
+
+// The tracks, the chosen one's last and stronger: where each goes next, in the line Map Display says, and its last ten minutes, fainter
+// and in the other line (solid behind a dashed or dotted one, dotted behind a solid one), so that the two are told apart whatever is chosen.
 - (void)drawSatelliteTracks:(size_t)chosen {
     MAP_INTERVAL("drawSatelliteTracks");
     const MapPalette &pal = paletteAt(_look.palette);
     const long long one = chosen < _satellites.size() ? _satellites[chosen].catalog : -1;
-    const CGFloat width = _look.trackWidth == 0 ? 1.5 : _look.trackWidth == 2 ? 4 : 2.5;
-    const CGFloat dashed[] = {4 * width, 2 * width}, dotted[] = {0.1, 2.2 * width};
-    auto draw = [&](const ADIFMapSatelliteTrack &t, unsigned kind, bool strong) {
-        NSColor *colour = _look.trackColour == 1 ? chosenInk(pal) : typeInk(pal, kind);
+    const CGFloat width = trackWidth(_look.trackWidth);
+    auto draw = [&](const ADIFMapSatelliteTrack &t, bool strong) {
+        NSColor *colour = trackInk(pal, _look.trackColour, t.kind, t.catalog);
         const CGFloat w = strong ? 1.25 * width : width;
-        if (!t.past.empty()) {
-            NSBezierPath *past = [self viewPath:t.past close:NO wraps:YES];
-            past.lineWidth = w;
-            [[colour colorWithAlphaComponent:strong ? 0.5 : 0.3] setStroke];
-            [past stroke];
-        }
-        NSBezierPath *next = [self viewPath:t.next close:NO wraps:YES];
+        const bool dots = _look.trackStyle == kSolidTrack;  // behind it
+        NSBezierPath *past = [self satelliteViewPath:t.past];
+        past.lineWidth = w;
+        setTrackLine(past, dots ? kDottedTrack : kSolidTrack, w);
+        [[colour colorWithAlphaComponent:(strong ? 0.5 : 0.3) + (dots ? 0.3 : 0)] setStroke];
+        [past stroke];
+        NSBezierPath *next = [self satelliteViewPath:t.next];
         next.lineJoinStyle = NSLineJoinStyleRound;
-        if (_look.trackStyle == 1) [next setLineDash:dashed count:2 phase:0];
-        if (_look.trackStyle == 2) [next setLineDash:dotted count:2 phase:0], next.lineCapStyle = NSLineCapStyleRound;
-        if (strong) {
-            next.lineWidth = w + 2;
-            [paper(pal, 0.7) setStroke];
+        setTrackLine(next, _look.trackStyle, w);
+        if (strong) {  // edged with the map's paper, so that it reads on land and sea
+            next.lineWidth = w + 1;
+            [paper(pal, 0.6) setStroke];
             [next stroke];
         }
         next.lineWidth = w;
@@ -357,7 +397,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     };
     for (int last = 0; last < 2; ++last)
         for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
-            if ((t.catalog == one) == (last == 1)) draw(t, t.kind, last == 1);
+            if ((t.catalog == one) == (last == 1)) draw(t, last == 1);
     // The passes over your station: each path solid and in the highlight's colour, the time it rises where it does.
     NSShadow *halo = [[NSShadow alloc] init];
     halo.shadowColor = paper(pal, 0.95);
@@ -367,9 +407,9 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     std::vector<NSRect> times;
     for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
         for (const auto &[rises, path] : t.passes) {
-            NSBezierPath *line = [self viewPath:path close:NO wraps:YES];
+            NSBezierPath *line = [self satelliteViewPath:path];
             line.lineCapStyle = NSLineCapStyleRound;
-            line.lineWidth = 1.5 * width + 2;
+            line.lineWidth = 1.5 * width + 1;
             [paper(pal, 0.7) setStroke];
             [line stroke];
             line.lineWidth = 1.5 * width;
@@ -381,10 +421,9 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         for (const auto &[rises, path] : t.passes) {
             NSString *time = ADIFString(rises);
             const NSSize size = [time sizeWithAttributes:said];
-            for (size_t i = 0; i + 1 < path.size(); i += 3) {
-                const NSPoint at = [self viewPointForLon:path[i].first lat:path[i].second];
-                const NSPoint then = [self viewPointForLon:path[i + 1].first lat:path[i + 1].second];
-                if (at.x <= -1e5 || then.x <= -1e5) continue;
+            for (size_t i = 0; i + 1 < path.ground.size(); i += 3) {
+                NSPoint at, then;
+                if (![self satellitePath:path step:i at:&at] || ![self satellitePath:path step:i + 1 at:&then]) continue;
                 const NSRect box = NSMakeRect(then.x >= at.x ? at.x - size.width - 5 : at.x + 5, at.y - size.height / 2, size.width, size.height);
                 if (std::any_of(times.begin(), times.end(), [&](const NSRect &one) { return NSIntersectsRect(one, box); })) continue;
                 times.push_back(box);
@@ -402,7 +441,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
 
 - (size_t)satelliteTrackPoints:(long long)catalog {
     for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
-        if (t.catalog == catalog) return t.next.size();
+        if (t.catalog == catalog) return t.next.ground.size();
     return 0;
 }
 
@@ -415,9 +454,10 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     const size_t hovered = _hover.kind == ADIFMapHit::Satellite && _hover.index < _satellites.size() ? _hover.index : none;
     if (_look.satelliteCoverage) [self drawSatelliteCoverage:chosen];
     if (chosen != none) [self drawSatelliteShapes:_satellites[chosen]];
-    [self drawSatelliteTracks:chosen];
-    CGContextRestoreGState(d.ctx);  // outside the world's clip: in space, and a marker or name at the world's edge
     const bool inOrbit = [self satellitesInOrbit], far = [self satellitesFar];
+    if (!inOrbit) [self drawSatelliteTracks:chosen];
+    CGContextRestoreGState(d.ctx);  // outside the world's clip: in space, and a marker or name at the world's edge
+    if (inOrbit) [self drawSatelliteTracks:chosen];
     // The chosen one and the one under the pointer first in the names' order, so that theirs always show, and last drawn, on top.
     std::vector<size_t> order;
     for (size_t i : {chosen, hovered})
@@ -481,8 +521,10 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         rows.push_back({LegendMark::Satellite, [typeInk(pal, 0) colorWithAlphaComponent:kInactive], tr("not active")});
     if (_look.satelliteCoverage) rows.push_back({LegendMark::SatelliteFootprint, ink(pal, 0.75), tr("coverage: where each is up")});
     else rows.push_back({LegendMark::SatelliteFootprint, ink(pal, 0.75), tr("chosen: its coverage")});
-    if (_look.satelliteTracks) rows.push_back({LegendMark::SatelliteTrack, ink(pal, 0.75), tr("tracks: where each goes next")});
-    else rows.push_back({LegendMark::SatelliteTrack, ink(pal, 0.75), tr("chosen: its track")});
+    const bool oneColour = _look.trackColour == kTrackHighlight || _look.trackColour >= kTrackColours;
+    NSColor *track = oneColour ? trackInk(pal, _look.trackColour, 0, 0) : ink(pal, 0.75);
+    if (_look.satelliteTracks) rows.push_back({LegendMark::SatelliteTrack, track, tr("tracks: where each goes next")});
+    else rows.push_back({LegendMark::SatelliteTrack, track, tr("chosen: its track")});
     const ADIFMapSatelliteNotes &n = _satelliteNotes;
     if (n.name.empty()) return;
     rows.push_back({LegendMark::Heading, nil, n.name});
@@ -505,8 +547,9 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     } else {
         [m moveToPoint:NSMakePoint(p.x - 6, p.y)];
         [m lineToPoint:NSMakePoint(p.x + 6, p.y)];
-        const CGFloat dash[] = {3, 2};
-        [m setLineDash:dash count:2 phase:0];
+        const CGFloat dash[] = {3, 2}, dots[] = {0.1, 3};
+        if (_look.trackStyle == kDashedTrack) [m setLineDash:dash count:2 phase:0];
+        if (_look.trackStyle == kDottedTrack) [m setLineDash:dots count:2 phase:0], m.lineCapStyle = NSLineCapStyleRound;
     }
     [colour ?: chosenInk(pal, 0.9) setStroke];
     [m stroke];
@@ -528,7 +571,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
 }
 
 // Each satellite drawn: its catalog number, name, place, height, how it is seen ("here", "behind", "edge", "no"), where in the view, its
-// track's points (0: none drawn), its type and the passes marked.
+// track's points (0: none drawn), its type, the passes marked, and how far its track passes from it in the view (-1: none drawn).
 - (NSString *)satellitesForTests {
     static const char *const kSeen[] = {"no", "here", "behind", "edge"};
     NSMutableArray<NSString *> *out = [NSMutableArray array];
@@ -536,9 +579,21 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         SatelliteSeen seen = SatelliteSeen::No;
         double turned = 0;
         const NSPoint p = [self satellitePoint:s seen:&seen turned:&turned];
-        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu\t%u\t%zu", s.catalog, s.name.c_str(), s.lon, s.lat,
+        double off = -1;
+        for (const ADIFMapSatelliteTrack &t : _satelliteTracks) {
+            NSPoint a, b;
+            for (const ADIFMapSatellitePath *path : {&t.past, &t.next})
+                for (size_t i = 0; t.catalog == s.catalog && i + 1 < path->ground.size(); ++i) {
+                    if (![self satellitePath:*path step:i at:&a] || ![self satellitePath:*path step:i + 1 at:&b]) continue;
+                    const double dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+                    const double k = len > 0 ? std::clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len, 0.0, 1.0) : 0;
+                    const double from = std::hypot(a.x + k * dx - p.x, a.y + k * dy - p.y);
+                    if (off < 0 || from < off) off = from;
+                }
+        }
+        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu\t%u\t%zu\t%.2f", s.catalog, s.name.c_str(), s.lon, s.lat,
                                                   s.heightKm, kSeen[(int)seen], p.x, p.y, [self satelliteTrackPoints:s.catalog], s.kind,
-                                                  [self satellitePassesMarked:s.catalog]]];
+                                                  [self satellitePassesMarked:s.catalog], off]];
     }
     return [out componentsJoinedByString:@"\n"];
 }
@@ -551,7 +606,8 @@ namespace map {
 
 namespace {
 
-constexpr double kTracksFor = 30;     // a track is worked out again this often, in seconds: the Earth turns 0.13 degrees meanwhile
+constexpr double kTracksFor = 30;     // a track is worked out again this often, in seconds: where past turns to next moves 2 degrees at most
+constexpr double kChosenFor = 3;      // the chosen one's: there it stays at the satellite
 constexpr double kPastMinutes = 10;   // the track behind a satellite
 constexpr int kPastSteps = 10, kOrbitSteps = 90;
 constexpr int kFactsEvery = 5;        // the selected panel's facts, in seconds
@@ -559,6 +615,7 @@ constexpr int kFactsEvery = 5;        // the selected panel's facts, in seconds
 struct Track {
     double at = 0, epoch = 0;  // Unix seconds when worked out; its elements' epoch
     int length = -1, marked = -1;
+    bool toScale = false;
     ADIFMapSatelliteTrack line;
 };
 std::map<long long, Track> tracks;
@@ -574,31 +631,37 @@ adif::SpacePoint inSpace(const double teme[3], double jd, bool toScale) {
     return toScale ? at : adif::liftedPoint(at);
 }
 
-std::vector<std::pair<double, double>> pathOf(const adif::sat::Orbit &orbit, double from, double to, int steps) {
-    std::vector<std::pair<double, double>> out;
+// Its path as the Earth turns under it: over the ground track, at its height.
+ADIFMapSatellitePath pathOf(const adif::sat::Orbit &orbit, double from, double to, int steps, bool toScale) {
+    ADIFMapSatellitePath out;
     for (int i = 0; i <= steps; ++i) {
-        adif::sat::Geo g;
-        if (orbit.where(from + (to - from) * i / steps, &g)) out.emplace_back(g.lon, g.lat);
+        const double jd = from + (to - from) * i / steps;
+        double r[3], v[3];
+        if (!orbit.teme(jd, r, v)) continue;
+        const adif::sat::Geo g = adif::sat::subPoint(r, jd);
+        out.ground.emplace_back(g.lon, g.lat);
+        out.space.push_back(inSpace(r, jd, toScale));
     }
     return out;
 }
 
 // A satellite's track from now, as far as Map Display says; one that keeps its place in the sky has none.
-const ADIFMapSatelliteTrack &trackOf(const satellites::Satellite &s, unsigned kind, double now) {
+const ADIFMapSatelliteTrack &trackOf(const satellites::Satellite &s, unsigned kind, double now, bool toScale, double keptFor) {
     const std::vector<adif::sat::Pass> *passes = passesMarked(s.elements.catalog) ? passesOf(s.elements.catalog) : nullptr;
     const int marked = passes ? (int)passes->size() : -1;
     Track &t = tracks[s.elements.catalog];
     const int length = settings::mapSatelliteTrackLength.get();
-    if (t.length == length && t.marked == marked && t.epoch == s.elements.epochJd && t.line.kind == kind && std::fabs(now - t.at) < kTracksFor) return t.line;
+    if (t.length == length && t.marked == marked && t.epoch == s.elements.epochJd && t.line.kind == kind && t.toScale == toScale && std::fabs(now - t.at) < keptFor)
+        return t.line;
     const double jd = adif::sat::julianOfUnix(now), period = s.orbit.periodMinutes() / 1440;
     const double ahead = length == 0 ? period : length == 1 ? 3 * period : 1;
-    t = {now, s.elements.epochJd, length, marked, {}};
+    t = {now, s.elements.epochJd, length, marked, toScale, {}};
     t.line.catalog = s.elements.catalog, t.line.kind = kind;
-    t.line.past = pathOf(s.orbit, jd - kPastMinutes / 1440, jd, kPastSteps);
-    t.line.next = pathOf(s.orbit, jd, jd + ahead, std::clamp((int)std::lround(kOrbitSteps * ahead / period), kOrbitSteps, 1600));
+    t.line.past = pathOf(s.orbit, jd - kPastMinutes / 1440, jd, kPastSteps, toScale);
+    t.line.next = pathOf(s.orbit, jd, jd + ahead, std::clamp((int)std::lround(kOrbitSteps * ahead / period), kOrbitSteps, 1600), toScale);
     if (passes)
         for (const adif::sat::Pass &p : *passes)
-            if (p.set > p.rise) t.line.passes.emplace_back(utcAt((long long)std::llround((p.rise - 2440587.5) * 86400), "%H:%M"), pathOf(s.orbit, p.rise, p.set, 24));
+            if (p.set > p.rise) t.line.passes.emplace_back(utcAt((long long)std::llround((p.rise - 2440587.5) * 86400), "%H:%M"), pathOf(s.orbit, p.rise, p.set, 24, toScale));
     return t.line;
 }
 
@@ -634,7 +697,7 @@ void placeSatellites() {
             left = true;
             continue;
         }
-        if (m.catalog == chosen || (mw.view.look.satelliteTracks && !m.inactive)) drawn.push_back(trackOf(s, m.kind, now));
+        if (m.catalog == chosen || (mw.view.look.satelliteTracks && !m.inactive)) drawn.push_back(trackOf(s, m.kind, now, toScale, m.catalog == chosen ? kChosenFor : kTracksFor));
         list.push_back(std::move(m));
     }
     mw.view.satellitesFiltered = left;
@@ -753,7 +816,7 @@ NSView *satelliteBoxes() {
         return b;
     };
     mw.satelliteTrackBox = box(@"Tracks", &settings::mapSatelliteTracks,
-                               N(@"Where every satellite shown goes next over the ground, at any zoom. The one you choose shows its own either way. "
+                               N(@"Where every satellite shown goes next, on the globe at its height, at any zoom. The one you choose shows its own either way. "
                                  @"Settings (Map Display, Satellite tracks) has their length, line, width and colour"),
                                @"map.satellites.track");
     mw.satelliteCoverageBox = box(@"Coverage areas", &settings::mapSatelliteCoverage,

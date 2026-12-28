@@ -449,6 +449,22 @@
     "ko": "By a fixed amount"
    }
   },
+  "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all": {
+   "translations": {
+    "de": "Nach Typ: linear, FM, APRS oder digital, wie die Markierung des Satelliten. Hervorhebung: die Farbe des gewählten Satelliten für alle",
+    "es": "Por tipo: lineal, FM, APRS o digital, como el marcador del satélite. Resaltado: el color del satélite elegido para todos",
+    "fr": "Par type : linéaire, FM, APRS ou numérique, comme le repère du satellite. Surbrillance : la couleur du satellite choisi pour tous",
+    "ja": "種類別：リニア、FM、APRS、デジタル。衛星のマーカーと同じ色。強調色：選択した衛星の色をすべてに使用",
+    "ko": "유형별: 위성 마커와 같은 선형, FM, APRS, 디지털 색상. 강조: 모두 선택한 위성의 색상"
+   },
+   "after": {
+    "de": "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter",
+    "es": "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter",
+    "fr": "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter",
+    "ja": "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter",
+    "ko": "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter"
+   }
+  },
   "Calls, references (a POTA park, an IOTA group...) and DXCC entities to watch for. When one is spotted, it shows in My watch list (Live's Quick Views), first among the spots with a star, and under the bell at the top. Watch in the selected panel adds what you chose.": {
    "translations": {
     "de": "Rufzeichen, Referenzen (ein POTA-Park, eine IOTA-Gruppe...) und DXCC-Gebiete, auf die geachtet wird. Wird eines gespottet, erscheint es in Meine Beobachtungsliste (Schnellansichten von Live), mit einem Stern zuerst unter den Spots und unter der Glocke oben. Beobachten im Auswahlbereich fügt das Gewählte hinzu.",
@@ -2303,6 +2319,22 @@
     "fr": "History",
     "ja": "History",
     "ko": "History"
+   }
+  },
+  "How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter": {
+   "translations": {
+    "de": "Wie weit die Bahnspur eines Satelliten über dem Boden vorausreicht. Die letzten zehn Minuten sind blasser",
+    "es": "Hasta dónde llega la trayectoria de un satélite sobre el suelo. Sus últimos diez minutos se ven más tenues",
+    "fr": "Jusqu'où va la trajectoire au sol d'un satellite. Ses dix dernières minutes sont plus pâles",
+    "ja": "衛星の地表の軌跡をどこまで先に描くか。直前の10分間は薄く表示されます",
+    "ko": "위성의 지상 경로를 얼마나 앞까지 표시할지 정합니다. 지난 10분은 더 흐리게 표시됩니다"
+   },
+   "after": {
+    "de": "With the Map's Satellites on (in its sidebar).",
+    "es": "With the Map's Satellites on (in its sidebar).",
+    "fr": "With the Map's Satellites on (in its sidebar).",
+    "ja": "With the Map's Satellites on (in its sidebar).",
+    "ko": "With the Map's Satellites on (in its sidebar)."
    }
   },
   "IOTA Groups": {
@@ -6543,6 +6575,22 @@
     "fr": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
     "ja": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks.",
     "ko": "What logs are checked against: the ADIF version, ADX files, a check when a log opens, and the rules ADIF Lint checks."
+   }
+  },
+  "Where every satellite shown goes next over the ground, at any zoom. The one you choose shows its own either way. Settings (Map Display, Satellite tracks) has their length, line, width and colour": {
+   "translations": {
+    "de": "Wohin jeder angezeigte Satellit als Nächstes über den Boden zieht, bei jedem Zoom. Der gewählte zeigt seine Bahnspur immer. Länge, Linie, Breite und Farbe stehen in den Einstellungen (Kartendarstellung, Satelliten-Bahnspuren)",
+    "es": "Adónde va cada satélite mostrado sobre el suelo, con cualquier zoom. El que elijas siempre muestra la suya. Ajustes (Aspecto del mapa, Trayectorias de satélites) tiene su longitud, línea, grosor y color",
+    "fr": "Où va ensuite chaque satellite affiché au-dessus du sol, à tout zoom. Celui que vous choisissez montre toujours la sienne. Les réglages (Affichage de la carte, Trajectoires des satellites) en ont la longueur, le trait, l'épaisseur et la couleur",
+    "ja": "表示中のすべての衛星のこれからの地表の進路。どのズームでも表示します。選択した衛星の軌跡は常に表示されます。長さ、線、太さ、色は設定（マップ表示、衛星の軌跡）にあります",
+    "ko": "표시된 모든 위성이 다음에 지나갈 지상 경로로, 어떤 확대 비율에서도 보입니다. 선택한 위성의 경로는 항상 표시됩니다. 길이, 선, 두께, 색상은 설정(지도 표시, 위성 경로)에 있습니다"
+   },
+   "after": {
+    "de": "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all",
+    "es": "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all",
+    "fr": "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all",
+    "ja": "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all",
+    "ko": "By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all"
    }
   },
   "While the Map shows the Operating view's set-up: in its own window it shows the World Map's": {

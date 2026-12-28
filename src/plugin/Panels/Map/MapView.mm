@@ -1109,6 +1109,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
     if ([self globe]) {  // turn toward the pointer so the place under it stays about there
         double f = z / _zoom;
         _zoom = z;
+        if (_selected.kind == ADIFMapHit::Satellite) return [self viewChanged];  // straight in and out: it is what you are watching
         [self turnTo:x * (1 - 1 / f) y:y * (1 - 1 / f)];
         return;
     }

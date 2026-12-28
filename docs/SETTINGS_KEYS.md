@@ -259,7 +259,7 @@ The columns:
 | `mapSatelliteTrackLength` | setting | number | 0 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapSatelliteTrackStyle` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapSatelliteTrackWidth` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
-| `mapSatelliteTrackColour` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteTrackColour` | setting | number | 0 | 0...11 | Map Display | map-display |  |  | Map Display |  |
 | `mapReference` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapLegend` | setting | number | 1 | 0...4 | Map Display | map-display | map |  | Map Display |  |
 | `mapLegendLayout` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |

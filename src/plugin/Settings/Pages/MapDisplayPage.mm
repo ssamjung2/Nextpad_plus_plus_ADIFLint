@@ -140,11 +140,14 @@ std::vector<DisplayRow> displayRows() {
          @"scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up). On the ground: each at the place under it")});
     group(@"satellitetracks", N(@"Satellite tracks"), @"point.topleft.down.to.point.bottomright.curvepath");
     add({settings::mapSatelliteTrackLength, @"settings.mapdisplay.tracklength", @[ N(@"Next orbit"), N(@"Next 3 orbits"), N(@"Next 24 hours") ],
-         N(@"Length"), N(@"How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter")});
-    add({settings::mapSatelliteTrackStyle, @"settings.mapdisplay.trackstyle", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line"), nil});
+         N(@"Length"), N(@"How far ahead a satellite's track goes. Its last ten minutes show fainter")});
+    add({settings::mapSatelliteTrackStyle, @"settings.mapdisplay.trackstyle", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line"),
+         N(@"The line ahead of the satellite. Behind it the line is solid, or dotted when you choose Solid")});
     add({settings::mapSatelliteTrackWidth, @"settings.mapdisplay.trackwidth", @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width"), nil});
-    add({settings::mapSatelliteTrackColour, @"settings.mapdisplay.trackcolour", @[ N(@"By type"), N(@"Highlight") ], N(@"Colour"),
-         N(@"By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all")});
+    add({settings::mapSatelliteTrackColour, @"settings.mapdisplay.trackcolour", @[ N(@"By type"), N(@"Highlight"), N(@"One for each satellite"), N(@"Red"), N(@"Orange##colour"), N(@"Yellow"), N(@"Green"), N(@"Teal"),
+            N(@"Blue"), N(@"Purple"), N(@"Pink"), N(@"White or black") ], N(@"Colour scheme"),
+         N(@"By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all. One for each "
+         @"satellite: to tell their tracks apart. White or black: white on a dark map, black on a light one")});
     group(@"map", N(@"On the map"), @"map");
     add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
          N(@"Reference layers"),
