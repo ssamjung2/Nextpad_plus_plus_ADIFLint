@@ -1,11 +1,11 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The amateur satellites for the Map and Operating Aids: orbits from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
-// never bundled, credited where shown). Both are kept in the plugin config folder, so they work in Offline Mode too. Asked only
-// while wanted: CelesTrak every 2 hours at most, SatNOGS once a day (adif::sat::askAgainAt), across restarts.
+// The amateur satellites for the Map and Operating Aids: orbits and launch dates from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
+// never bundled, credited where shown). All are kept in the plugin config folder, so they work in Offline Mode too. Asked only
+// while wanted: CelesTrak every 2 hours at most (its catalog once a week), SatNOGS once a day (adif::sat::askAgainAt), across restarts.
 //
-// Settings:      satelliteElementsNextAt, satelliteTransmittersNextAt (when each may be asked again).
+// Settings:      satelliteElementsNextAt, satelliteCatalogNextAt, satelliteTransmittersNextAt (when each may be asked again).
 // Notifications: ADIFSatellitesChangedNotification, ADIFSatelliteInHandChangedNotification.
 // Network:       GET requests to celestrak.org and db.satnogs.org through Foundation/Network.h's downloads session; none in Offline
 //                Mode or on a slow network connection.
@@ -50,6 +50,9 @@ const std::string &inHand();
 void setInHand(const std::string &name);
 /// Every satellite in CelesTrak's amateur group that SGP4 can place, in the group's order; empty before the first answer or copy.
 const std::vector<Satellite> &all();
+/// When a satellite was launched ("1974-11-15"); only the year until CelesTrak's catalog is known or has it; for one released from the
+/// ISS, which the catalog dates by the station's own launch, that it was, in words. "" when nothing says.
+std::string launched(const Satellite &satellite);
 /// Whether SatNOGS's transmitters are known: until they are, a satellite without one may only not have been asked about.
 bool transmittersKnown();
 /// The status line: how many and when their orbits were downloaded, or why there are none (Offline Mode, asking, a problem).

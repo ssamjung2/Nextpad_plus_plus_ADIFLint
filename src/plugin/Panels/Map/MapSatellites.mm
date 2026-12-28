@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The amateur satellites on the Map: each where it is now, moving every second, in its type's colour (linear, FM, digital, none to
-// work); every one's footprint as coverage; the chosen one's footprint and track; and on the globe each in space at its height (drawn larger, adif::liftedPoint), a
+// work); every one's footprint as coverage; the chosen one's footprint and track; and on the globe each in space at its height (representative or true, mapSatelliteHeight), a
 // line down to the place under it, zoomed out its orbit as a ring. Its parts: the markers, the shapes, the legend and the hit
 // test (MapView.h, the category Satellites); then what the Map follows: the timer and the places it works out (MapInternal.h).
 //
 // Drawing:  a picture layer of its own (MapLayerTable.h's Satellites), over the marks and the globe's turn, drawn at each step.
 // Settings: mapSatellites, mapSatelliteLabels, mapSatelliteFootprint, mapSatelliteTrack, mapSatelliteCoverage,
-//           mapSatellitesInOrbit.
+//           mapSatellitesInOrbit, mapSatelliteHeight (Settings, Map Display).
 // See:      Services/Satellites.h (the data); src/core/adif_satellites.h (SGP4 and the frames).
 
 #import "Panels/Map/MapView.h"
@@ -139,7 +139,10 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
                         _satellites[_selected.index].catalog == s.catalog;
     // Closer in, one behind the globe would look as if it were in front of it: only the chosen one shows through.
     if (!front && !chosen && ![self satellitesRinged]) return *seen = SatelliteSeen::No, p;
-    if (NSPointInRect(p, room)) {
+    const NSRect b = self.bounds;
+    const NSSize corner = self.controlsCorner;
+    const bool atControls = p.x < NSMinX(b) + corner.width && (self.isFlipped ? p.y - NSMinY(b) : NSMaxY(b) - p.y) < corner.height;
+    if (NSPointInRect(p, room) || (NSPointInRect(p, NSInsetRect(b, kEdge, kEdge)) && !atControls)) {
         *seen = front ? SatelliteSeen::Here : SatelliteSeen::Behind;
         return p;
     }
@@ -195,6 +198,56 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     [line stroke];
     [[colour colorWithAlphaComponent:0.9] setFill];
     [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(under.x - 1.5, under.y - 1.5, 3, 3)] fill];
+}
+
+// How its height makes its coverage: a cone of light from it down to its footprint's edge, as far as that is on this side of the globe:
+// eight spokes, which show it from any side, and from the side its outline.
+- (void)drawSatelliteCone:(const ADIFMapSatellite &)s from:(NSPoint)p colour:(NSColor *)colour {
+    const double radius = footprintDegrees(s);
+    if (!(radius > 0)) return;
+    std::vector<NSPoint> all = {p};
+    const auto edge = adif::capCircle(s.lat, s.lon, radius);  // the first point again at the end
+    NSBezierPath *spokes = [NSBezierPath bezierPath];
+    for (size_t k = 0; k + 1 < edge.size(); ++k) {
+        const NSPoint at = [self viewPointForLon:edge[k].first lat:edge[k].second];
+        if (!(at.x > -1e5)) continue;
+        all.push_back(at);
+        if (k % std::max<size_t>(1, (edge.size() - 1) / 8)) continue;
+        [spokes moveToPoint:p];
+        [spokes lineToPoint:at];
+    }
+    if (all.size() < 4) return;
+    spokes.lineWidth = 1;
+    [[colour colorWithAlphaComponent:0.4] setStroke];
+    [spokes stroke];
+    // The outline round the footprint and the satellite (Andrew's monotone chain), the satellite's two sides in it lined.
+    std::sort(all.begin(), all.end(), [](NSPoint a, NSPoint b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    auto turns = [](NSPoint o, NSPoint a, NSPoint b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };
+    std::vector<NSPoint> hull;
+    for (int side = 0; side < 2; ++side) {
+        const size_t from = hull.size();
+        for (const NSPoint &at : all) {
+            while (hull.size() >= from + 2 && turns(hull[hull.size() - 2], hull.back(), at) <= 0) hull.pop_back();
+            hull.push_back(at);
+        }
+        hull.pop_back();
+        std::reverse(all.begin(), all.end());
+    }
+    const auto top = std::find_if(hull.begin(), hull.end(), [&](NSPoint at) { return NSEqualPoints(at, p); });
+    if (hull.size() < 3 || top == hull.end()) return;  // over its own footprint: you look down the cone, the spokes show it
+    const size_t i = (size_t)(top - hull.begin()), n = hull.size();
+    NSBezierPath *cone = [NSBezierPath bezierPath], *sides = [NSBezierPath bezierPath];
+    [cone moveToPoint:hull[0]];
+    for (size_t k = 1; k < n; ++k) [cone lineToPoint:hull[k]];
+    [cone closePath];
+    [[colour colorWithAlphaComponent:0.12] setFill];
+    [cone fill];
+    [sides moveToPoint:hull[(i + n - 1) % n]];
+    [sides lineToPoint:p];
+    [sides lineToPoint:hull[(i + 1) % n]];
+    sides.lineWidth = 1;
+    [[colour colorWithAlphaComponent:0.6] setStroke];
+    [sides stroke];
 }
 
 // An arrow at the view's edge, toward a satellite too far out to show.
@@ -338,6 +391,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         if (seen == SatelliteSeen::No) continue;
         const bool lit = *it == chosen || *it == hovered;
         NSColor *colour = lit ? chosenInk(pal) : typeInk(pal, _satellites[*it].kind);
+        if (inOrbit && seen == SatelliteSeen::Here && *it == chosen && _look.satelliteFootprint) [self drawSatelliteCone:_satellites[*it] from:p colour:typeInk(pal, _satellites[*it].kind)];
         if (inOrbit && seen == SatelliteSeen::Here && (!ringed || lit)) [self drawSatelliteHeight:_satellites[*it] from:p colour:colour];
         if (seen == SatelliteSeen::PastEdge) [self drawSatelliteArrowAt:p size:r turned:turned colour:colour];
         else [self drawSatelliteAt:p size:lit ? 1.25 * r : r colour:colour alpha:seen == SatelliteSeen::Behind ? kBehind : 1];
@@ -457,10 +511,12 @@ const std::vector<std::array<double, 3>> &ringOf(const satellites::Satellite &s,
     return ring.points;
 }
 
-adif::SpacePoint inSpace(const double teme[3], double jd) {
+// Where one is drawn in space: at its true height, or at a representative one (adif::liftedPoint).
+adif::SpacePoint inSpace(const double teme[3], double jd, bool toScale) {
     double f[3];
     adif::sat::earthFixed(teme, jd, f);
-    return {f[0] / kEarthKm, f[1] / kEarthKm, f[2] / kEarthKm};
+    const adif::SpacePoint at{f[0] / kEarthKm, f[1] / kEarthKm, f[2] / kEarthKm};
+    return toScale ? at : adif::liftedPoint(at);
 }
 
 std::vector<std::pair<double, double>> pathOf(const adif::sat::Orbit &orbit, double from, double to, int steps) {
@@ -478,6 +534,7 @@ void placeSatellites() {
     adif::sat::Geo station;
     const bool home = !mw.home.empty() && adif::gridToLatLon(mw.home, &station.lat, &station.lon);
     const bool rounds = mw.view.look.satelliteOrbits && settings::mapProjection.get() == 3;
+    const bool toScale = settings::mapSatelliteHeight.get() == 1;
     const long long chosen = chosenSatellite();
     bool left = false;  // the filter left one out
     std::vector<ADIFMapSatellite> list;
@@ -491,7 +548,7 @@ void placeSatellites() {
         ADIFMapSatellite m;
         m.catalog = s.elements.catalog, m.name = s.name;
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
-        m.at = adif::liftedPoint(inSpace(r, jd));
+        m.at = inSpace(r, jd, toScale);
         if (const adif::sat::Transmitter *main = adif::sat::mainTransmitter(s.transmitters)) m.kind = adif::sat::kindOf(*main);
         if (home) m.fromStation = true, m.look = adif::sat::lookFrom(station, r, v, jd);
         // One chosen stays when it sets: "above my horizon" says which come, not that the one you follow goes.
@@ -500,7 +557,7 @@ void placeSatellites() {
             continue;
         }
         if (rounds)
-            for (const std::array<double, 3> &p : ringOf(s, now)) m.orbit.push_back(adif::liftedPoint(inSpace(p.data(), jd)));  // turned as the Earth is now
+            for (const std::array<double, 3> &p : ringOf(s, now)) m.orbit.push_back(inSpace(p.data(), jd, toScale));  // turned as the Earth is now
         if (m.catalog == chosen && mw.view.look.satelliteTrack) {
             const double period = s.orbit.periodMinutes();
             track.catalog = chosen;
@@ -607,8 +664,8 @@ NSView *satelliteBoxes() {
                                     @"the horizon now"),
                                   @"map.satellites.coverage");
     mw.satelliteOrbitBox = box(@"At their height on the globe", &settings::mapSatellitesInOrbit,
-                               N(@"On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are "
-                                 @"drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at "
+                               N(@"On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Settings "
+                                 @"(Map Display) has the heights: representative, or true to scale. At 0.65× and less, their orbits as rings. An arrow at "
                                  @"the edge points to one too far out to fit"),
                                @"map.satellites.orbit");
     NSStackView *rows = controlRows(@[ mw.satelliteFootprintBox, mw.satelliteTrackBox, mw.satelliteCoverageBox, mw.satelliteOrbitBox ], 4);

@@ -4717,12 +4717,13 @@ static void testSatelliteShapes() {
     CHECK(adif::projectSpacePoint(globe, {1.5, 0, 0}, &x, &y) && std::fabs(x) < 1e-9 && std::fabs(y) < 1e-9, "space: over the middle, in front");
     CHECK(!adif::projectSpacePoint(globe, {-1.5, 0.2, 0}, &x, &y) && std::fabs(x - 0.2 * 180 / M_PI) < 1e-9, "space: behind the globe, hidden");
     CHECK(adif::projectSpacePoint(globe, {-1.5, 0, 1.2}, &x, &y) && std::fabs(y - 1.2 * 180 / M_PI) < 1e-9, "space: behind, past its edge, seen");
-    {  // A satellite's height as drawn: over the same place, the lowest well clear of the ground, the order kept.
-        const adif::SpacePoint iss = adif::liftedPoint({0, 0.6 * (1 + 420 / 6371.0), 0.8 * (1 + 420 / 6371.0)});
-        auto out = [](double km) { return adif::liftedPoint({1 + km / 6371, 0, 0}).x; };
-        CHECK(iss.x == 0 && std::fabs(iss.y / iss.z - 0.75) < 1e-9 && std::fabs(std::hypot(iss.y, iss.z) - 1.257) < 0.001 && out(420) < out(800) &&
-                  out(800) < out(1400) && out(1400) < out(8000) && out(8000) < out(35786) && std::fabs(out(35786) - 3.37) < 0.01 && out(0) == 1,
-              "a satellite's height as drawn: the ISS %.3f radii out, QO-100 %.2f", std::hypot(iss.y, iss.z), out(35786));
+    {  // A satellite's height as drawn: over the same place, every one's the same number of times its own.
+        const double up = 1 + 420 / 6371.0;
+        const adif::SpacePoint iss = adif::liftedPoint({0, 0.6 * up, 0.8 * up});
+        auto times = [](double km) { return (adif::liftedPoint({1 + km / 6371, 0, 0}).x - 1) / (km / 6371); };
+        CHECK(iss.x == 0 && std::fabs(iss.y / iss.z - 0.75) < 1e-9 && std::fabs(std::hypot(iss.y, iss.z) - 1.198) < 0.001 && std::fabs(times(420) - 3) < 1e-9 &&
+                  std::fabs(times(1400) - 3) < 1e-9 && std::fabs(times(35786) - 3) < 1e-9 && adif::liftedPoint({1, 0, 0}).x == 1,
+              "a satellite's height as drawn: the ISS %.3f radii out, QO-100 %.1f times its height", std::hypot(iss.y, iss.z), times(35786));
     }
     // Whether a place is in the shapes (an odd number of edges crossed going east), against its distance from the middle.
     auto inside = [](const std::vector<std::vector<std::pair<double, double>>> &shapes, double lon, double lat) {
@@ -4788,6 +4789,15 @@ static void testSatellites() {
               std::fabs(els[1].inclination - 51.6322) < 1e-9 && els[2].objectId == "2018-090A",
           "satellites: OMM CSV read, a six-digit catalog number kept, a row with no epoch said (%zu rows, %zu problems)", els.size(),
           problems.size());
+
+    // The catalog's launch dates (celestrak.org/satcat, read 2026-12-27); one released from the ISS has the station's.
+    const std::map<long long, std::string> launches = sat::parseLaunchDates(
+        "OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,OBJECT_TYPE,OPS_STATUS_CODE,OWNER,LAUNCH_DATE,LAUNCH_SITE\r\nOSCAR 7 (AO-7),1974-089B,7530,PAY,P,US,1974-11-15,AFWTR"
+        "\r\nKNACKSAT-2,1998-067YA,67683,PAY,+,THAI,1998-11-20,TYMSC\r\nNO DATE,2000-001A,99999,PAY,+,US,,AFWTR\r\nBAD,2000-001B,x,PAY,+,US,2000-01-01\r\n");
+    CHECK(launches.size() == 2 && launches.at(7530) == "1974-11-15" && sat::releasedFromIss("1998-067YA") && !sat::releasedFromIss("1998-067A") &&
+              !sat::releasedFromIss("1974-089B") && sat::launchYear("1974-089B") == "1974" && sat::launchYear("").empty() &&
+              sat::launchYear("UNKNOWN-1").empty() && sat::parseLaunchDates("<html>no</html>").empty(),
+          "satellites: launch dates from the catalog (%zu), and the ones released from the ISS told apart", launches.size());
 
     // SGP4 (Vallado's code) against its published ephemeris for 00005 (TestSGP4/00005.e: TEME km, km/s, at 0 and 360 minutes).
     sat::Orbit vanguard(els[0]);
@@ -4887,6 +4897,7 @@ static void testSatellites() {
 
     using sat::Source;
     CHECK(sat::askAgainAt(Source::Elements, 200, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 200, 1000) == 1000 + 86400 &&
+              sat::askAgainAt(Source::Catalog, 200, 1000) == 1000 + 7 * 86400 && sat::askAgainAt(Source::Catalog, 403, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 403, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 429, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 503, 1000) == 1000 + 900 && sat::askAgainAt(Source::Elements, 0, 1000) == 1000 + 600,
           "satellites: CelesTrak asked every 2 hours at most, SatNOGS once a day; 2 hours after a refusal, 15 minutes after a server's "
@@ -8432,7 +8443,7 @@ static void testSettingsFollow() {
         "mapLineWidth",     "mapLineOpacity",  "mapArcs",          "mapLegend",        "mapLegendLayout",  "mapSpotRate",      "mapTextSize",
         "mapHatch",         "mapRings",        "mapDayNight",      "mapGreyLine",      "mapSunTime",       "mapSpotters",      "mapSpotterStyle",
         "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge", "mapSpotLabelTime", "mapSpotLabelSnr",  "mapSpotFade",
-        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags",         "mapSpotsKept"};
+        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags",         "mapSpotsKept",    "mapSatelliteHeight"};
     std::vector<std::string> missing, extra, was = sorted(kMapDisplayWas), now = sorted(emptied);
     std::set_difference(was.begin(), was.end(), now.begin(), now.end(), std::back_inserter(missing));
     std::set_difference(now.begin(), now.end(), was.begin(), was.end(), std::back_inserter(extra));
@@ -8667,6 +8678,7 @@ static void testSettingsPinned() {
         {"adifCheckedAt", "", "0", ""},
         {"adifUpdateNote", "", "", ""},
         {"satelliteElementsNextAt", "", "0", ""},
+        {"satelliteCatalogNextAt", "", "0", ""},
         {"satelliteTransmittersNextAt", "", "0", ""},
         {"panelSort", "", "", ""},
         {"qsoLookup", "", "", "off|country|qrz|hamqth"},
@@ -8860,6 +8872,7 @@ static void testSettingsPinned() {
         {"mapSpotters", "", "0", "0...2"},
         {"mapParkOutlines", "", "0", "0...1"},
         {"mapSunTime", "", "0", "0...1"},
+        {"mapSatelliteHeight", "", "0", "0...1"},
         {"mapReference", "", "1", "0...2"},
         {"mapLegend", "", "1", "0...4"},
         {"mapLegendLayout", "", "0", "0...1"},

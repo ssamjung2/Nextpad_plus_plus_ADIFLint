@@ -133,6 +133,11 @@ std::vector<DisplayRow> displayRows() {
          @"long-distance openings")});
     add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});
+    group(@"satellites", N(@"Satellites"), @"dot.radiowaves.up.forward");
+    add({settings::mapSatelliteHeight, @"settings.mapdisplay.satelliteheight", @[ N(@"Representative"), N(@"True to scale") ],
+         N(@"Height over the globe"),
+         N(@"Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to "
+         @"scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)")});
     group(@"map", N(@"On the map"), @"map");
     add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
          N(@"Reference layers"),
@@ -252,6 +257,8 @@ bool noted(NSString *ident) {
     available(@"arcs", s.paths || s.spots, T(@"With the Map's Contact paths or Show Spots on (in its sidebar)."));  // the spots' lines arch too
     available(@"rings", !opportunities::stationHome().empty(), T(@"your grid first (Settings)"));  // round the Map's home
     available(@"suntime", s.dayNight || s.greyLine, T(@"With Day and night or Grey line on (above)."));
+    available(@"satelliteheight", settings::mapSatellites.get() && settings::mapSatellitesInOrbit.get(),
+              T(@"With the Map's Satellites and At their height on the globe on (in its sidebar)."));
     available(@"palette", !ADIFNightMode(), T(@"Night Mode sets the Night (red) palette while it is on (General)."));  // Night Mode sets it
     available(@"parkoutlines", !parkoutlines::all().empty(), T(@"No park outlines downloaded yet (Settings, Reference Data, Park outlines)."));
     for (NSString *name in @[ @"spotters", @"spotlines", @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr", @"spotfade", @"spotrate" ])

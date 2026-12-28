@@ -989,8 +989,8 @@ void gestures() {
               "VoiceOver reads the map the same during a gesture and after it (%s)", before.UTF8String);
     }
 
-    // The globe zooms out to 0.15 (the zoom shown so, in its label's room), and no further; the flat maps to 1. A Home view set at 0.15
-    // on the globe comes back at 0.15 there and at 1 on a flat map; a projection chosen from the globe at 0.15 shows the world at 1.
+    // The globe zooms out to 0.05 (the zoom shown so, in its label's room), and no further; the flat maps to 1. A Home view set at 0.05
+    // on the globe comes back at 0.05 there and at 1 on a flat map; a projection chosen from the globe at 0.05 shows the world at 1.
     {
         NSTextField *label = nil;
         NSMutableArray *labels = [NSMutableArray array];
@@ -1006,7 +1006,7 @@ void gestures() {
         };
         pick(proj, [proj itemAtIndex:3].title);
         settle();
-        double globe = zoomOut(4), globeAgain = zoomOut(2);
+        double globe = zoomOut(6), globeAgain = zoomOut(2);
         std::string shownGlobe = zoomShown();
         bool fits = label && label.intrinsicContentSize.width <= NSWidth(label.frame) + 0.5;
         NSButton *homeButton = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.home");
@@ -1028,10 +1028,10 @@ void gestures() {
         double flat = zoomOut(4);
         [homeMenu.delegate menuNeedsUpdate:homeMenu];
         [homeMenu performActionForItemAtIndex:1];  // Forget Home View
-        CHECK(globe == 0.15 && globeAgain == 0.15 && shownGlobe == "0.15×" && fits && world == "1.0×" && homeGlobe == "0.15×" &&
+        CHECK(globe == 0.05 && globeAgain == 0.05 && shownGlobe == "0.05×" && fits && world == "1.0×" && homeGlobe == "0.05×" &&
                   fromGlobe == "1.0×" && homeFlat == "1.0×" && flat == 1,
-              "the globe zooms out to 0.15 (%g, again %g; shown %s, in its label's room %d) and no further; the World button 1 (%s); a Home "
-              "view set at 0.15 back at %s on the globe; Equirectangular chosen from there at %s, the Home view there at %s; the flat map "
+              "the globe zooms out to 0.05 (%g, again %g; shown %s, in its label's room %d) and no further; the World button 1 (%s); a Home "
+              "view set at 0.05 back at %s on the globe; Equirectangular chosen from there at %s, the Home view there at %s; the flat map "
               "out to %g",
               globe, globeAgain, shownGlobe.c_str(), fits, world.c_str(), homeGlobe.c_str(), fromGlobe.c_str(), homeFlat.c_str(), flat);
     }

@@ -2408,7 +2408,7 @@ On the globe:
 
 - **Zoom** with a pinch, the mouse wheel, Option and a two-finger scroll, a double-click,
   or the **+** and **−** buttons (at the map's top left) or keys, up to 1,024×, where a
-  kilometre is some 30 points across, and on the globe out to 0.15×, the Earth small in the
+  kilometre is some 30 points across, and on the globe out to 0.05×, the Earth small in the
   window with the orbit of every satellite round it (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
   View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and On the Air to
@@ -2716,7 +2716,8 @@ now, moving each second. It is off at first, and nothing is fetched until you ti
 transmitter SatNOGS lists as working.
 
 - **Click one** to choose it: the selected panel says what it is over, its height, its footprint's radius and, with
-  your grid known, how high it is in your sky and in which direction, or that it is below your horizon.
+  your grid known, how high it is in your sky and in which direction, or that it is below your horizon; and when it was
+  **launched**. A satellite released from the ISS says so instead: the catalog has only the station's own launch for it.
 - **Its colour is its type**: blue for a linear transponder (SSB, CW), green for FM, purple for digital and APRS, grey for
   one with only a beacon or telemetry; one with several takes the first of these. The chosen one is yellow. The legend
   names them.
@@ -2724,14 +2725,16 @@ transmitter SatNOGS lists as working.
   **Satellite Coverage** in the map's right-click, which turns the satellites on too. While you move the map only the
   edges show.
 - **Footprint** shades where on the Earth the chosen satellite is above the horizon. With your station in it,
-  the satellite is up for you.
+  the satellite is up for you. On the globe a light cone joins the satellite to it: the higher the satellite, the wider its coverage.
 - **Track** draws the chosen satellite's next orbit over the ground dashed, and its last ten minutes faint.
 - **At their height on the globe**: with the Globe projection, the satellites stand above the Earth, the higher the farther
-  out, with a line down to the place under each. Low orbits are drawn higher than to scale: the ISS, 420 km up, is really only 7% of the
-  Earth's radius above the ground, and is drawn at 26%; QO-100, at 5.6 radii, is drawn at 2.4. The height in km is in the selected panel. Straight over the middle of the globe you look down that
+  out, with a line down to the place under each. At first every one is drawn at
+  three times its height, so that they stand clear of the ground and keep their proportions: the ISS, 420 km up, is really only 7% of
+  the Earth's radius above the ground, and is drawn at 20%. **Height over the
+  globe** in Settings → Map Display changes this **Representative** height for **True to scale**. The height in km is in the selected panel. Straight over the middle of the globe you look down that
   line, so turn the globe to see the height. At 0.65× and less their orbits show as rings, and those behind the globe are
   faint. An arrow at the edge points to one too far out to fit, such as QO-100:
-  zoom out to 0.25× or less for its whole orbit. The flat maps have no height to show:
+  zoom out to 0.05× for its whole orbit (true to scale, 0.14× is enough). The flat maps have no height to show:
   there each is over its place on the ground.
 
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
@@ -2752,7 +2755,7 @@ transmitter SatNOGS lists as working.
 
 The places are worked out on your Mac from the orbits [CelesTrak](https://celestrak.org) publishes, asked for at
 most every 2 hours; the transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
-day. Both are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
+day; the launch dates are from CelesTrak's satellite catalog, at most once a week. All are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
 
 ### Map Detail: streets and buildings
 
@@ -2854,6 +2857,7 @@ back, and the Map's toolbar as it came (the layers stay as they are).
   squares, countries and areas not yet confirmed, so confirmation shows without colour).
 - **Sun**: **Day and night**, **Grey line** (the same as the sidebar's boxes), and **Sun at**
   now or at the selected QSO's time.
+- **Satellites**: **Height over the globe**, **Representative** (at first: every one at three times its height) or **True to scale**.
 
 **Day and night** shades the side of the Earth where the sun is down, deeper as it goes
 further down (to astronomical twilight, 18° below the horizon, where it is 65% black), draws the line between day

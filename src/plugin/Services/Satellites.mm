@@ -30,19 +30,21 @@ using adif::sat::Source;
 using Transmitters = std::vector<adif::sat::Transmitter>;
 
 constexpr double kLookEvery = 600;            // what is due is looked for this often while wanted
-constexpr long long kLongestWait = 24 * 3600;  // no wait is longer: one that is was kept while the clock was wrong
+constexpr long long kLongestWait = 24 * 3600, kLongestCatalogWait = 7 * 24 * 3600;  // no wait is longer: one that is was kept while the clock was wrong
 constexpr double kStaleAfter = 24 * 3600;     // elements older than this say why they are
 
 NSString *const kElementsUrl = @"https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=csv";
+NSString *const kCatalogUrl = @"https://celestrak.org/satcat/records.php?GROUP=amateur&FORMAT=csv";
 NSString *const kTransmittersUrl = @"https://db.satnogs.org/api/transmitters/?format=json&alive=true";
 
 struct {
     bool wanted = false, loaded = false;
     bool client[2] = {false, false};  // who wants them, by Client
     std::string inHand;
-    bool askingElements = false, askingTransmitters = false;
+    bool askingElements = false, askingTransmitters = false, askingCatalog = false;
     std::vector<Satellite> list;
     std::map<long long, Transmitters> transmitters;  // by catalog number
+    std::map<long long, std::string> launched;        // by catalog number
     std::string problem;                              // why CelesTrak's last request brought nothing
     NSTimer *timer = nil;
     id observer = nil;
@@ -55,7 +57,9 @@ void changed() { [[NSNotificationCenter defaultCenter] postNotificationName:ADIF
 std::string pathOf(Source source) {
     const std::string dir = adifhost::configDir();
     if (dir.empty()) return "";
-    return dir + (source == Source::Elements ? "/ADIFLint-satellites.csv" : "/ADIFLint-satnogs.json");
+    return dir + (source == Source::Elements  ? "/ADIFLint-satellites.csv"
+                  : source == Source::Catalog ? "/ADIFLint-satellite-launches.csv"
+                                              : "/ADIFLint-satnogs.json");
 }
 
 // When the elements were downloaded (their copy's date), 0 with none.
@@ -94,6 +98,14 @@ bool useElements(NSData *body) {
     return true;
 }
 
+// The launch dates from CelesTrak's catalog; false, the ones there kept, when it holds none.
+bool useCatalog(NSData *body) {
+    auto fresh = adif::sat::parseLaunchDates(std::string_view((const char *)body.bytes, body.length));
+    if (fresh.empty()) return false;
+    s.launched = std::move(fresh);
+    return true;
+}
+
 // SatNOGS's answer read on a background queue, then used on the main one; `done` is told whether it held any that are still heard.
 void useTransmitters(NSData *body, void (^done)(bool any)) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -114,6 +126,7 @@ void load() {
     if (s.loaded) return;
     s.loaded = true;
     if (NSData *elements = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Elements))]) useElements(elements);
+    if (NSData *catalog = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Catalog))]) useCatalog(catalog);
     NSData *transmitters = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Transmitters))];
     if (transmitters.length && s.transmitters.empty())
         useTransmitters(transmitters, ^(bool any) {
@@ -125,12 +138,14 @@ void load() {
 // MARK: The requests
 
 const settings::Number &nextAt(Source source) {
-    return source == Source::Elements ? settings::satelliteElementsNextAt : settings::satelliteTransmittersNextAt;
+    return source == Source::Elements  ? settings::satelliteElementsNextAt
+           : source == Source::Catalog ? settings::satelliteCatalogNextAt
+                                       : settings::satelliteTransmittersNextAt;
 }
 
 bool due(Source source) {
     const long long now = (long long)time(nullptr), next = nextAt(source).get64();
-    return now >= next || next > now + kLongestWait;
+    return now >= next || next > now + (source == Source::Catalog ? kLongestCatalogWait : kLongestWait);
 }
 
 void askElements() {
@@ -163,9 +178,21 @@ void askTransmitters() {
     });
 }
 
+void askCatalog() {
+    s.askingCatalog = true;
+    ADIFFetchDataStatus([NSURL URLWithString:kCatalogUrl], @"satellites", ^(NSData *body, NSInteger status, NSString *error) {
+        s.askingCatalog = false;
+        nextAt(Source::Catalog).set(adif::sat::askAgainAt(Source::Catalog, (int)status, (long long)time(nullptr)));
+        if (error || !useCatalog(body)) return;  // the ones there stay in use; the next look asks when due
+        keep(Source::Catalog, body);
+        changed();
+    });
+}
+
 void askWhatIsDue() {
     if (!s.wanted || ADIFOffline() || ADIFSlowNetwork()) return;
     if (!s.askingElements && due(Source::Elements)) askElements();
+    if (!s.askingCatalog && due(Source::Catalog)) askCatalog();
     if (!s.askingTransmitters && due(Source::Transmitters)) askTransmitters();
 }
 
@@ -221,6 +248,12 @@ void setInHand(const std::string &name) {
     if (name == s.inHand) return;
     s.inHand = name;
     [[NSNotificationCenter defaultCenter] postNotificationName:ADIFSatelliteInHandChangedNotification object:nil];
+}
+
+std::string launched(const Satellite &one) {
+    if (adif::sat::releasedFromIss(one.elements.objectId)) return tr("released from the ISS");
+    auto it = s.launched.find(one.elements.catalog);
+    return it == s.launched.end() ? adif::sat::launchYear(one.elements.objectId) : it->second;
 }
 
 bool transmittersKnown() { return !s.transmitters.empty(); }

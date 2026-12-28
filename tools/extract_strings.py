@@ -332,6 +332,8 @@ def check_table(path, known):
             return [f'{path}: the retired strings, not a language table: keep them in data/lang-retired.json (everything in data/lang/ '
                     'ships in the plugin\'s lang/ folder, and lang_layout runs each file there as a language)'], 0
         return [f'{path}: needs meta.language and strings'], 0
+    # A string past the end of "strings" would have the plugin refuse the whole table and show English.
+    problems += [f'{path}: {key!r} is outside "strings": move it in' for key in table if key not in ('meta', 'strings')]
     done = 0
     for key, value in strings.items():
         if key not in known:

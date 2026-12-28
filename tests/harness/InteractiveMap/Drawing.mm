@@ -87,7 +87,7 @@ void drawing() {
         [mapDisplayWindow().contentView layoutSubtreeIfNeeded];
         NSRect within = [page convertRect:page.bounds toView:nil];
         std::string outside;
-        for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"map" ]) {
+        for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"map" ]) {
             NSView *group = viewWithIdentifier(sp, [@"settings.mapdisplay." stringByAppendingString:g]);
             NSRect at = [group convertRect:group.bounds toView:nil];
             if (!group || NSMinX(at) < NSMinX(within) - 0.5 || NSMaxX(at) > NSMaxX(within) + 0.5) outside += std::string(" ") + g.UTF8String;
@@ -151,7 +151,7 @@ void drawing() {
                 NSRect at = [reset convertRect:reset.bounds toView:nil], row = [reset.superview convertRect:reset.superview.bounds toView:nil];
                 CGFloat edge = -1;  // the groups' trailing edge, when the eight share it
                 bool shared = true;
-                for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"map" ]) {
+                for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"map" ]) {
                     NSView *group = viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:g]);
                     CGFloat x = group ? NSMaxX([group convertRect:group.bounds toView:nil]) : -1;
                     if (edge < 0) edge = x;

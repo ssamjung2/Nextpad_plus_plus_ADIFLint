@@ -251,6 +251,7 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
         if (!up.empty()) facts.push_back({"arrow.up", tr("Uplink"), up + " " + (t->uplinkMode.empty() ? t->mode : t->uplinkMode)});
         if (!down.empty()) facts.push_back({"arrow.down", tr("Downlink"), down + " " + t->mode});
     }
+    if (const std::string when = satellites::launched(*s); !when.empty()) facts.push_back({"airplane.departure", tr("Launched"), when});
     facts.push_back({"calendar", tr("Elements"), elementsAge(s->elements)});
     details += "# " + tr("Elements") + " (CelesTrak)\n" + s->elements.name + ", " + s->elements.objectId + ", " + std::to_string(s->elements.catalog);
     if (s->transmitters.empty()) return;
@@ -312,6 +313,7 @@ ADIFMapSatelliteNotes notesFor(const satellites::Satellite &s) {
     out.lines.push_back(trf("Period: {minutes} min", {{"minutes", figure(s.orbit.periodMinutes(), 1, "")}}));
     out.lines.push_back(trf("Height: {lowest} to {highest}", {{"lowest", whole(h.lowest)}, {"highest", whole(h.highest)}}));
     out.lines.push_back(trf("Inclination: {degrees}", {{"degrees", figure(e.inclination, 1, "\u00B0")}}));
+    if (const std::string when = satellites::launched(s); !when.empty()) out.lines.push_back(trf("Launched: {date}", {{"date", when}}));
     out.lines.push_back(trf("Elements: {age}", {{"age", elementsAge(e)}}));
     // A TLE's names and units; the epoch and the catalog number go with them.
     out.elements = {trf("Inclination: {degrees}", {{"degrees", figure(e.inclination, 4, "\u00B0")}}),

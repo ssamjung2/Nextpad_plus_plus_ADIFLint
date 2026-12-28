@@ -4192,7 +4192,7 @@
   "Coverage of all": "すべてのカバー範囲",
   "Map Views": "マップビュー",
   "My Contacts": "自分の交信",
-  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "地球儀で: 衛星を地球の上に、高いものほど外側に表示し、真下の地点まで線を引きます。低い軌道は地面から離れて見えるよう、縮尺より高く描きます。0.65× 以下では軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Settings (Map Display) has the heights: representative, or true to scale. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "地球儀で: 衛星を地球の上に、高いものほど外側に表示し、真下の地点まで線を引きます。高さは設定（地図の表示）で、見やすい高さか実際の縮尺かを選べます。0.65× 以下では軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
   "Propagation": "伝搬",
   "Satellite Coverage": "衛星のカバー範囲",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "表示中のすべての衛星のフットプリントを種類ごとの色 (リニア、FM、デジタル) で: いま地平線より上に見える地域",
@@ -4200,6 +4200,14 @@
   "coverage: where each is up": "カバー範囲: 各衛星が見える場所",
   "digital, APRS": "デジタル、APRS",
   "grey line (dawn and dusk)": "グレイライン (明け方と夕暮れ)",
-  "linear (SSB, CW)": "リニア (SSB、CW)"
+  "linear (SSB, CW)": "リニア (SSB、CW)",
+  "Representative": "見やすい高さ",
+  "True to scale": "実際の縮尺",
+  "Height over the globe": "地球儀からの高さ",
+  "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)": "見やすい高さ: どの衛星も実際の 3 倍の高さで描き、地面から離しながら互いの比率を保ちます。実際の縮尺: 実際の高さどおりで、ほとんどが地面の近くになります (ISS は地球半径の 15 分の 1)",
+  "With the Map's Satellites and At their height on the globe on (in its sidebar).": "地図の「衛星」と地球儀での高さの表示がオンのとき (サイドバー)。",
+  "Launched": "打ち上げ",
+  "Launched: {date}": "打ち上げ: {date}",
+  "released from the ISS": "ISS から放出"
  }
 }

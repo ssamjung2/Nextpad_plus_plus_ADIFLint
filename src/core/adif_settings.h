@@ -494,6 +494,8 @@ inline constexpr Text adifUpdateNote{"adifUpdateNote", kText, "", "", kInternal,
 
 /// When CelesTrak may be asked for the satellites' elements again (seconds since 1970).
 inline constexpr Number satelliteElementsNextAt{"satelliteElementsNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
+/// When CelesTrak may be asked for its catalog (the satellites' launch dates) again (seconds since 1970).
+inline constexpr Number satelliteCatalogNextAt{"satelliteCatalogNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
 /// When SatNOGS DB may be asked for their transmitters again (seconds since 1970).
 inline constexpr Number satelliteTransmittersNextAt{"satelliteTransmittersNextAt", 0, unbounded, kInternal, Owner::satellites, page::none,
                                                     panel::none};
@@ -998,6 +1000,9 @@ inline constexpr Number mapParkOutlines{"mapParkOutlines", 0, {0, 1}, kSetting, 
 /// The sun at: 0 now, 1 the selected QSO's time.
 inline constexpr Number mapSunTime{"mapSunTime", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                    kResetByMapDisplay};
+/// The satellites' height over the globe: 0 representative (every one three times its own, adif::liftedPoint), 1 true to scale.
+inline constexpr Number mapSatelliteHeight{"mapSatelliteHeight", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                           kResetByMapDisplay};
 /// The base map's lines: 0 strong, 1 subtle, 2 faint.
 inline constexpr Number mapReference{"mapReference", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                      kResetByMapDisplay};

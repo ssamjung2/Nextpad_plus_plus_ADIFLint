@@ -447,7 +447,7 @@ const std::vector<const Spec *> &all() {
         // The checks and the ADIF specification
         &adifVersion.spec, &adifCheckWeekly.spec, &adifCheckedAt.spec, &adifUpdateNote.spec,
         // The satellites' data
-        &satelliteElementsNextAt.spec, &satelliteTransmittersNextAt.spec,
+        &satelliteElementsNextAt.spec, &satelliteCatalogNextAt.spec, &satelliteTransmittersNextAt.spec,
         // The Record Panel
         &panelSort.spec,
         // QSO (New QSO)
@@ -499,7 +499,7 @@ const std::vector<const Spec *> &all() {
         &mapPalette.spec, &mapMarkerSize.spec, &mapMarkerShape.spec, &mapContactMarker.spec, &mapSquareFill.spec, &mapAreaShade.spec,
         &mapHatch.spec, &mapLineStyle.spec, &mapLineWidth.spec, &mapLineOpacity.spec, &mapArcs.spec, &mapSpotterStyle.spec, &mapSpotLineStyle.spec,
         &mapSpotLabelMode.spec, &mapSpotLabelFreq.spec, &mapSpotLabelAge.spec, &mapSpotLabelTime.spec, &mapSpotLabelSnr.spec, &mapSpotFade.spec,
-        &mapSpotRate.spec, &mapSpotsKept.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapReference.spec,
+        &mapSpotRate.spec, &mapSpotsKept.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapSatelliteHeight.spec, &mapReference.spec,
         &mapLegend.spec, &mapLegendLayout.spec,
         &mapTextSize.spec, &mapFlags.spec, &mapSpotlight.spec, &mapRings.spec, &mapStyleGroupsOpen.spec,
         // Sync Activity and capture (Applications, Sync)

@@ -10,6 +10,7 @@
 //           "Orbital Coordinate Systems", Parts II and III, Satellite Times 1995–96, celestrak.org/columns).
 #pragma once
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -37,6 +38,15 @@ struct Elements {
 
 /// The rows of CelesTrak's OMM CSV, by its header's names (any order). A row it can't read is left out, said in `problems`.
 std::vector<Elements> parseOmmCsv(std::string_view csv, std::vector<std::string> *problems = nullptr);
+
+/// When each satellite in CelesTrak's satellite catalog (SATCAT, CSV) was launched, by catalog number: LAUNCH_DATE, "1974-11-15". A row
+/// with no catalog number or date is left out.
+std::map<long long, std::string> parseLaunchDates(std::string_view csv);
+/// Whether a satellite was released from the ISS: its international designator is the station's launch (1998-067) and not the
+/// station itself (1998-067A), so the catalog gives the station's launch date for it, not its own.
+bool releasedFromIss(std::string_view objectId);
+/// The year of launch an international designator says ("1974-089B": "1974"); "" when it isn't one.
+std::string launchYear(std::string_view objectId);
 
 /// The name amateurs know a satellite by, from CelesTrak's: the part in brackets when it is a designator (letters, a hyphen or
 /// not, digits: "OSCAR 7 (AO-7)" → "AO-7"), else the part before ("ISS (ZARYA)" → "ISS"); ES'HAIL 2 is QO-100 and the RS-44
@@ -138,11 +148,11 @@ std::string mhzText(long long lowHz, long long highHz = 0);
 /// A satellite's name to compare by: capitals and digits alone ("ao 7", "AO-7" → "AO7"), and ARISS, LoTW's name for it, as the ISS.
 std::string nameKey(std::string_view name);
 
-/// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters.
-enum class Source { Elements, Transmitters };
+/// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters, CelesTrak's catalog (launch dates).
+enum class Source { Elements, Transmitters, Catalog };
 /// When `source` may be asked again (seconds since 1970) after answering `httpStatus` (0: no answer came) at `now`. CelesTrak checks
 /// for new elements every 2 hours and asks clients to stop on errors, waiting 15 minutes after a 500 or 503; SatNOGS's list changes
-/// slowly and is big, so once a day. No answer at all (no network) is tried again in 10 minutes.
+/// slowly and is big, so once a day; a launch date doesn't change, so the catalog, for new satellites, once a week. No answer at all (no network) is tried again in 10 minutes.
 long long askAgainAt(Source source, int httpStatus, long long now);
 
 }  // namespace adif::sat

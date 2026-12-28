@@ -4192,7 +4192,7 @@
   "Coverage of all": "전체 커버리지",
   "Map Views": "지도 보기",
   "My Contacts": "내 교신",
-  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "지구본에서: 위성을 지구 위에, 높을수록 더 바깥에 표시하고, 바로 아래 지점까지 선을 긋습니다. 낮은 궤도는 지면과 떨어져 보이도록 실제 비율보다 높게 그립니다. 0.65× 이하에서는 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Settings (Map Display) has the heights: representative, or true to scale. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "지구본에서: 위성을 지구 위에, 높을수록 더 바깥에 표시하고, 바로 아래 지점까지 선을 긋습니다. 높이는 설정(지도 표시)에서 보기 쉬운 높이나 실제 비율로 고릅니다. 0.65× 이하에서는 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다",
   "Propagation": "전파 상태",
   "Satellite Coverage": "위성 커버리지",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "표시된 모든 위성의 풋프린트를 종류별 색(리니어, FM, 디지털)으로: 지금 지평선 위에 있는 지역",
@@ -4200,6 +4200,14 @@
   "coverage: where each is up": "커버리지: 각 위성이 보이는 곳",
   "digital, APRS": "디지털, APRS",
   "grey line (dawn and dusk)": "그레이 라인(새벽과 황혼)",
-  "linear (SSB, CW)": "리니어(SSB, CW)"
+  "linear (SSB, CW)": "리니어(SSB, CW)",
+  "Representative": "보기 쉬운 높이",
+  "True to scale": "실제 비율",
+  "Height over the globe": "지구본 위 높이",
+  "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)": "보기 쉬운 높이: 모든 위성을 실제 높이의 3배로 그려 지면과 떨어뜨리면서 서로의 비율을 유지합니다. 실제 비율: 실제 높이 그대로이며 대부분 지면 가까이 있습니다(ISS는 지구 반지름의 15분의 1)",
+  "With the Map's Satellites and At their height on the globe on (in its sidebar).": "지도의 위성과 지구본에서의 높이 표시가 켜져 있을 때(사이드바).",
+  "Launched": "발사",
+  "Launched: {date}": "발사: {date}",
+  "released from the ISS": "ISS에서 방출"
  }
 }

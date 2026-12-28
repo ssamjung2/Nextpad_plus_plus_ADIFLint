@@ -265,7 +265,7 @@ struct ADIFMapSatellite {
     double lat = 0, lon = 0;              ///< the place under it
     double heightKm = 0;                  ///< its height over it
     double footprintKm = 0;               ///< its footprint's radius over the ground
-    adif::SpacePoint at{0, 0, 0};         ///< where it is drawn in space (adif::liftedPoint), turning with the Earth
+    adif::SpacePoint at{0, 0, 0};         ///< where it is drawn in space (mapSatelliteHeight), turning with the Earth
     std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, drawn so too, as the Earth is turned now; empty on the flat maps
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
@@ -634,7 +634,7 @@ struct OsmCache;
 @property(nonatomic) std::map<std::string, size_t> qsosPerBand;
 /// How the map looks; set, only the layers that draw from the fields that changed are marked (MapLayerTable.h's lookChanges).
 @property(nonatomic) ADIFMapLook look;
-/// The zoom: 1 the whole world, more closer in (to kMaxZoom, more where Map Detail is downloaded); on the globe down to 0.15.
+/// The zoom: 1 the whole world, more closer in (to kMaxZoom, more where Map Detail is downloaded); on the globe down to 0.05.
 @property(nonatomic, readonly) double zoom;
 /// Told what is under the pointer whenever that changes (a hit of kind None: nothing).
 @property(nonatomic, copy) void (^onHover)(const ADIFMapHit &hit);
@@ -653,6 +653,8 @@ struct OsmCache;
 /// The edges of the view the window's own controls float over (its bar, cards and zoom buttons): Fit Log, a region and a place are
 /// fitted inside the rest, and the legend keeps clear of them.
 @property(nonatomic) NSEdgeInsets clearInsets;
+/// What of that the zoom buttons really cover, from the view's top left corner: a satellite beside or under them is drawn where it is.
+@property(nonatomic) NSSize controlsCorner;
 /// New QSO is open: the legend explains its contact's marker from then on, so that typing a call doesn't draw the legend again.
 @property(nonatomic) BOOL newQsoOpen;
 /// The legend's box as drawn last, in the view's coordinates; empty when it is off.
@@ -914,7 +916,7 @@ enum class SatelliteSeen : uint8_t {
 /// The globe turned so its surface moves (dx, dy) plane units: exactly with the pointer at the centre, where a unit is a degree of
 /// arc. North stays up, so it stops with a pole in the middle; near a pole, sideways moves spin the globe about it.
 - (void)rotateBy:(double)dx y:(double)dy;
-/// The least zoom: 0.15 on the globe, 1 on the flat maps.
+/// The least zoom: 0.05 on the globe, 1 on the flat maps.
 - (double)minZoom;
 /// Whether the projection in use is centred as chosen (the globe facing home).
 - (BOOL)atHome;

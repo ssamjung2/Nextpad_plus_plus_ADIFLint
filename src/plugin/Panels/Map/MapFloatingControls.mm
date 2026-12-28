@@ -119,6 +119,7 @@ NSView *makeFloatingControls() {
         [mw.nav.leadingAnchor constraintEqualToAnchor:mapHost.leadingAnchor constant:10],
     ]];
     mw.view.clearInsets = NSEdgeInsetsMake(0, mw.nav.fittingSize.width + 20, 0, 0);  // Fit Log and the rest keep clear of the buttons
+    mw.view.controlsCorner = NSMakeSize(mw.nav.fittingSize.width + 20, mw.nav.fittingSize.height + 20);
     return mapHost;
 }
 

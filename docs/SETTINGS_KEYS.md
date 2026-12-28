@@ -46,6 +46,7 @@ The columns:
 | `adifCheckedAt` | internal | number | 0 |  | ADIF specification updates |  |  |  |  |  |
 | `adifUpdateNote` | internal | text |  |  | ADIF specification updates |  |  |  |  |  |
 | `satelliteElementsNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
+| `satelliteCatalogNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `satelliteTransmittersNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `panelSort` | view state | text |  |  | Record Panel |  | Record Panel |  |  |  |
 | `qsoLookup` | setting | choice |  | off\|country\|qrz\|hamqth | QSO (New QSO) |  | newqso |  |  |  |
@@ -239,6 +240,7 @@ The columns:
 | `mapSpotters` | setting | number | 0 | 0...2 | Map Display |  |  |  | Map Display | moved |
 | `mapParkOutlines` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
 | `mapSunTime` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteHeight` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
 | `mapReference` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapLegend` | setting | number | 1 | 0...4 | Map Display | map-display | map |  | Map Display |  |
 | `mapLegendLayout` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |

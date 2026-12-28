@@ -818,11 +818,11 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
     return _pr.kind() == adif::Projection::Globe;
 }
 
-// On the globe 0.15: the whole Earth small, with the space round it out to 6 radii and more, so that QO-100's orbit (drawn 3.4 radii
-// out, adif::liftedPoint) is in view whole, clear of the edges. A fit (fitPlaneWest) keeps 1 on the globe too: what it
+// On the globe 0.05: the Earth very small, with the space round it out to 20 radii, so that QO-100's orbit (17.9 radii out as drawn at
+// first, 6.6 to scale: mapSatelliteHeight) is in view whole, clear of the edges. A fit (fitPlaneWest) keeps 1 on the globe too: what it
 // fits is shown as large as the view lets it.
 - (double)minZoom {
-    return [self globe] ? 0.15 : 1.0;
+    return [self globe] ? 0.05 : 1.0;
 }
 
 - (void)turnTo:(double)x y:(double)y {

@@ -4340,7 +4340,7 @@
   "Coverage of all": "Cobertura de todos",
   "Map Views": "Vistas del mapa",
   "My Contacts": "Mis contactos",
-  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "En el globo: los satélites sobre la Tierra, más lejos cuanto más altos, con una línea hasta el lugar que tienen debajo. Las órbitas bajas se dibujan más altas que a escala, para separarlas del suelo. A 0,65× o menos, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Settings (Map Display) has the heights: representative, or true to scale. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "En el globo: los satélites sobre la Tierra, más lejos cuanto más altos, con una línea hasta el lugar que tienen debajo. Las alturas se eligen en Ajustes (Presentación del mapa): representativas o a escala real. A 0,65× o menos, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
   "Propagation": "Propagación",
   "Satellite Coverage": "Cobertura de satélites",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "La huella de cada satélite mostrado, en el color de su tipo (lineal, FM, digital): dónde de la Tierra está ahora sobre el horizonte",
@@ -4348,6 +4348,14 @@
   "coverage: where each is up": "cobertura: dónde está visible cada uno",
   "digital, APRS": "digital, APRS",
   "grey line (dawn and dusk)": "línea gris (amanecer y anochecer)",
-  "linear (SSB, CW)": "lineal (SSB, CW)"
+  "linear (SSB, CW)": "lineal (SSB, CW)",
+  "Representative": "Representativa",
+  "True to scale": "A escala real",
+  "Height over the globe": "Altura sobre el globo",
+  "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)": "Representativa: cada satélite al triple de su altura, para separarlos del suelo y mantener sus proporciones. A escala real: tan altos como están, la mayoría cerca del suelo (la ISS a una quinceava parte del radio terrestre)",
+  "With the Map's Satellites and At their height on the globe on (in its sidebar).": "Con Satélites y la opción de su altura en el globo activadas en el mapa (en su barra lateral).",
+  "Launched": "Lanzamiento",
+  "Launched: {date}": "Lanzamiento: {date}",
+  "released from the ISS": "liberado desde la ISS"
  }
 }
