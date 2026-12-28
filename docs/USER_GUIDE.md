@@ -2408,8 +2408,8 @@ On the globe:
 
 - **Zoom** with a pinch, the mouse wheel, Option and a two-finger scroll, a double-click,
   or the **+** and **−** buttons (at the map's top left) or keys, up to 1,024×, where a
-  kilometre is some 30 points across, and on the globe out to 0.25×, the whole Earth small in
-  the window (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
+  kilometre is some 30 points across, and on the globe out to 0.15×, the Earth small in the
+  window with the orbit of every satellite round it (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
   View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and On the Air to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
@@ -2726,10 +2726,12 @@ transmitter SatNOGS lists as working.
 - **Footprint** shades where on the Earth the chosen satellite is above the horizon. With your station in it,
   the satellite is up for you.
 - **Track** draws the chosen satellite's next orbit over the ground dashed, and its last ten minutes faint.
-- **At their height on the globe**: with the Globe projection, the satellites stand above the Earth at their true height, to
-  the globe's scale, with a line down to the place under each. Straight over the middle of the globe you look down that
+- **At their height on the globe**: with the Globe projection, the satellites stand above the Earth, the higher the farther
+  out, with a line down to the place under each. Low orbits are drawn higher than to scale: the ISS, 420 km up, is really only 7% of the
+  Earth's radius above the ground, and is drawn at 26%; QO-100, at 5.6 radii, is drawn at 2.4. The height in km is in the selected panel. Straight over the middle of the globe you look down that
   line, so turn the globe to see the height. At 0.65× and less their orbits show as rings, and those behind the globe are
-  faint. An arrow at the edge points to one too far out to fit, such as QO-100. The flat maps have no height to show:
+  faint. An arrow at the edge points to one too far out to fit, such as QO-100:
+  zoom out to 0.25× or less for its whole orbit. The flat maps have no height to show:
   there each is over its place on the ground.
 
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with

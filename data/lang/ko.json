@@ -4192,7 +4192,7 @@
   "Coverage of all": "전체 커버리지",
   "Map Views": "지도 보기",
   "My Contacts": "내 교신",
-  "On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "지구본에서: 위성을 실제 고도에 비례해 지구 위에 표시하고, 바로 아래 지점까지 선을 긋습니다. 0.65× 이하에서는 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "지구본에서: 위성을 지구 위에, 높을수록 더 바깥에 표시하고, 바로 아래 지점까지 선을 긋습니다. 낮은 궤도는 지면과 떨어져 보이도록 실제 비율보다 높게 그립니다. 0.65× 이하에서는 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다",
   "Propagation": "전파 상태",
   "Satellite Coverage": "위성 커버리지",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "표시된 모든 위성의 풋프린트를 종류별 색(리니어, FM, 디지털)으로: 지금 지평선 위에 있는 지역",

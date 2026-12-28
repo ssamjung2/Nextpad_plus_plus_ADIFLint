@@ -334,15 +334,15 @@ void satellites() {
     [findButton(mapw.contentView, @"World") performClick:nil];
     pump(1.2);
     {
-        // At the whole globe already above the ground: as far from the middle as its place on the ground, times its height over the Earth's
-        // middle. Turned until the ISS is well off the middle, so that its height shows sideways.
+        // At the whole globe already above the ground: as far from the middle as its place on the ground, times the distance its height is
+        // drawn at (adif::liftedPoint). Turned until the ISS is well off the middle, so that its height shows sideways.
         ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, NSSelectorFromString(@"centerOnLon:lat:"), std::remainder(shown()["ISS"].lon + 50, 360), 0);
         pump(0.3);
         const Seen s = shown()["ISS"];
         const NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)),
                       ground = [mapView convertPoint:pointFor(s.lon, s.lat) fromView:nil];
         const double ratio = std::hypot(s.x - mid.x, s.y - mid.y) / std::hypot(ground.x - mid.x, ground.y - mid.y);
-        CHECK(s.how == "here" && std::fabs(ratio - (1 + s.height / 6371)) < 0.01, "the ISS %.0f km up stands %.3f radii out over its place (%s, zoom %s)",
+        CHECK(s.how == "here" && std::fabs(ratio - (1 + std::sqrt(s.height / 6371))) < 0.01, "the ISS %.0f km up stands %.3f radii out over its place (%s, zoom %s)",
               s.height, ratio, s.how.c_str(), zoomShown().c_str());
         snapshot(mapw, "map-satellites-height");
     }
@@ -354,13 +354,31 @@ void satellites() {
     const double issOut = std::hypot(orbit["ISS"].x - middle.x, orbit["ISS"].y - middle.y) / radius;
     int ringed = 0, placed = 0;
     for (const auto &[name, s] : orbit) ringed += s.ring > 100, placed += s.how == "here" || s.how == "behind" || s.how == "edge";
-    CHECK(orbit.size() == 5 && ringed == 5 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.08,
+    CHECK(orbit.size() == 5 && ringed == 5 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.29,
           "in orbit at %s: %d rings, %d placed, QO-100 at the %s, the ISS %.2f radii from the middle", zoomShown().c_str(), ringed, placed,
           orbit["QO-100"].how.c_str(), issOut);
     const NSRect legend = ((NSRect(*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"legendFrame"));
     CHECK(!NSIsEmptyRect(legend) && !NSPointInRect(NSMakePoint(orbit["QO-100"].x, orbit["QO-100"].y), legend),
           "QO-100's arrow is clear of the legend (%.0f, %.0f)", orbit["QO-100"].x, orbit["QO-100"].y);
     snapshot(mapw, "map-satellites-orbit");
+    {   // Zoomed out as far as it goes: QO-100's whole orbit in view, no arrow for any.
+        for (int i = 0; i < 6; ++i) zoomMap(0.6);
+        pump(1.2);
+        const std::map<std::string, Seen> far = shown();
+        const double least = std::atof(zoomShown().c_str());
+        const double out = std::hypot(far.at("QO-100").x - middle.x, far.at("QO-100").y - middle.y);
+        const double ringRadius = (1 + std::sqrt(far.at("QO-100").height / 6371)) * least * std::min(NSWidth(mapView.bounds), NSHeight(mapView.bounds)) / 2;
+        int edge = 0;
+        for (const auto &[name, s] : far) edge += s.how == "edge";
+        CHECK(std::fabs(least - 0.15) < 1e-6 && edge == 0 && out < ringRadius + 2 && ringRadius < NSHeight(mapView.bounds) / 2 - 20,
+              "the globe at its least zoom (%s): %d arrows, QO-100's orbit %.0f points out in a view %.0f high", zoomShown().c_str(), edge, ringRadius,
+              NSHeight(mapView.bounds));
+        snapshot(mapw, "map-satellites-far");
+        [findButton(mapw.contentView, @"World") performClick:nil];
+        pump(0.5);
+        zoomMap(0.6);
+        pump(0.5);
+    }
 
     // Turned with the globe: their layer drawn at each step of a drag, over the turn, while the marks are hidden.
     [mapView displayIfNeeded];

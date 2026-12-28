@@ -4192,7 +4192,7 @@
   "Coverage of all": "すべてのカバー範囲",
   "Map Views": "マップビュー",
   "My Contacts": "自分の交信",
-  "On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "地球儀で: 衛星を実際の高度の縮尺で地球の上に表示し、真下の地点まで線を引きます。0.65× 以下では軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "地球儀で: 衛星を地球の上に、高いものほど外側に表示し、真下の地点まで線を引きます。低い軌道は地面から離れて見えるよう、縮尺より高く描きます。0.65× 以下では軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
   "Propagation": "伝搬",
   "Satellite Coverage": "衛星のカバー範囲",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "表示中のすべての衛星のフットプリントを種類ごとの色 (リニア、FM、デジタル) で: いま地平線より上に見える地域",

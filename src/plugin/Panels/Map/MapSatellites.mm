@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The amateur satellites on the Map: each where it is now, moving every second, in its type's colour (linear, FM, digital, none to
-// work); every one's footprint as coverage; the chosen one's footprint and track; and on the globe each in space at its true height, a
+// work); every one's footprint as coverage; the chosen one's footprint and track; and on the globe each in space at its height (drawn larger, adif::liftedPoint), a
 // line down to the place under it, zoomed out its orbit as a ring. Its parts: the markers, the shapes, the legend and the hit
 // test (MapView.h, the category Satellites); then what the Map follows: the timer and the places it works out (MapInternal.h).
 //
@@ -491,7 +491,7 @@ void placeSatellites() {
         ADIFMapSatellite m;
         m.catalog = s.elements.catalog, m.name = s.name;
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
-        m.at = inSpace(r, jd);
+        m.at = adif::liftedPoint(inSpace(r, jd));
         if (const adif::sat::Transmitter *main = adif::sat::mainTransmitter(s.transmitters)) m.kind = adif::sat::kindOf(*main);
         if (home) m.fromStation = true, m.look = adif::sat::lookFrom(station, r, v, jd);
         // One chosen stays when it sets: "above my horizon" says which come, not that the one you follow goes.
@@ -500,7 +500,7 @@ void placeSatellites() {
             continue;
         }
         if (rounds)
-            for (const std::array<double, 3> &p : ringOf(s, now)) m.orbit.push_back(inSpace(p.data(), jd));  // turned as the Earth is now
+            for (const std::array<double, 3> &p : ringOf(s, now)) m.orbit.push_back(adif::liftedPoint(inSpace(p.data(), jd)));  // turned as the Earth is now
         if (m.catalog == chosen && mw.view.look.satelliteTrack) {
             const double period = s.orbit.periodMinutes();
             track.catalog = chosen;
@@ -607,8 +607,9 @@ NSView *satelliteBoxes() {
                                     @"the horizon now"),
                                   @"map.satellites.coverage");
     mw.satelliteOrbitBox = box(@"At their height on the globe", &settings::mapSatellitesInOrbit,
-                               N(@"On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At "
-                                 @"0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit"),
+                               N(@"On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are "
+                                 @"drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at "
+                                 @"the edge points to one too far out to fit"),
                                @"map.satellites.orbit");
     NSStackView *rows = controlRows(@[ mw.satelliteFootprintBox, mw.satelliteTrackBox, mw.satelliteCoverageBox, mw.satelliteOrbitBox ], 4);
     rows.edgeInsets = NSEdgeInsetsMake(0, 14, 0, 0);  // under Satellites, the row above

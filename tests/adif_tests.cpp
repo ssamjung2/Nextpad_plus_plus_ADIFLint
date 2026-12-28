@@ -4717,6 +4717,13 @@ static void testSatelliteShapes() {
     CHECK(adif::projectSpacePoint(globe, {1.5, 0, 0}, &x, &y) && std::fabs(x) < 1e-9 && std::fabs(y) < 1e-9, "space: over the middle, in front");
     CHECK(!adif::projectSpacePoint(globe, {-1.5, 0.2, 0}, &x, &y) && std::fabs(x - 0.2 * 180 / M_PI) < 1e-9, "space: behind the globe, hidden");
     CHECK(adif::projectSpacePoint(globe, {-1.5, 0, 1.2}, &x, &y) && std::fabs(y - 1.2 * 180 / M_PI) < 1e-9, "space: behind, past its edge, seen");
+    {  // A satellite's height as drawn: over the same place, the lowest well clear of the ground, the order kept.
+        const adif::SpacePoint iss = adif::liftedPoint({0, 0.6 * (1 + 420 / 6371.0), 0.8 * (1 + 420 / 6371.0)});
+        auto out = [](double km) { return adif::liftedPoint({1 + km / 6371, 0, 0}).x; };
+        CHECK(iss.x == 0 && std::fabs(iss.y / iss.z - 0.75) < 1e-9 && std::fabs(std::hypot(iss.y, iss.z) - 1.257) < 0.001 && out(420) < out(800) &&
+                  out(800) < out(1400) && out(1400) < out(8000) && out(8000) < out(35786) && std::fabs(out(35786) - 3.37) < 0.01 && out(0) == 1,
+              "a satellite's height as drawn: the ISS %.3f radii out, QO-100 %.2f", std::hypot(iss.y, iss.z), out(35786));
+    }
     // Whether a place is in the shapes (an odd number of edges crossed going east), against its distance from the middle.
     auto inside = [](const std::vector<std::vector<std::pair<double, double>>> &shapes, double lon, double lat) {
         bool in = false;

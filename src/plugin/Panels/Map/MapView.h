@@ -265,8 +265,8 @@ struct ADIFMapSatellite {
     double lat = 0, lon = 0;              ///< the place under it
     double heightKm = 0;                  ///< its height over it
     double footprintKm = 0;               ///< its footprint's radius over the ground
-    adif::SpacePoint at{0, 0, 0};         ///< where it is in space, turning with the Earth
-    std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, as the Earth is turned now; empty on the flat maps
+    adif::SpacePoint at{0, 0, 0};         ///< where it is drawn in space (adif::liftedPoint), turning with the Earth
+    std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, drawn so too, as the Earth is turned now; empty on the flat maps
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
     unsigned kind = 0;                    ///< its type, which colours it: the adif::sat::Kind of its main transmitter, 0 none to work
@@ -634,7 +634,7 @@ struct OsmCache;
 @property(nonatomic) std::map<std::string, size_t> qsosPerBand;
 /// How the map looks; set, only the layers that draw from the fields that changed are marked (MapLayerTable.h's lookChanges).
 @property(nonatomic) ADIFMapLook look;
-/// The zoom: 1 the whole world, more closer in (to kMaxZoom, more where Map Detail is downloaded); on the globe down to 0.25.
+/// The zoom: 1 the whole world, more closer in (to kMaxZoom, more where Map Detail is downloaded); on the globe down to 0.15.
 @property(nonatomic, readonly) double zoom;
 /// Told what is under the pointer whenever that changes (a hit of kind None: nothing).
 @property(nonatomic, copy) void (^onHover)(const ADIFMapHit &hit);
@@ -914,7 +914,7 @@ enum class SatelliteSeen : uint8_t {
 /// The globe turned so its surface moves (dx, dy) plane units: exactly with the pointer at the centre, where a unit is a degree of
 /// arc. North stays up, so it stops with a pole in the middle; near a pole, sideways moves spin the globe about it.
 - (void)rotateBy:(double)dx y:(double)dy;
-/// The least zoom: 0.25 on the globe, 1 on the flat maps.
+/// The least zoom: 0.15 on the globe, 1 on the flat maps.
 - (double)minZoom;
 /// Whether the projection in use is centred as chosen (the globe facing home).
 - (BOOL)atHome;

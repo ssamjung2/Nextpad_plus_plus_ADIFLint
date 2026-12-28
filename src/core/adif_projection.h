@@ -84,6 +84,10 @@ struct SpacePoint {
 /// the surface half-way, and leans `leanDeg` to the left of travel (its plane tilts about the chord). The lean is what
 /// makes it an arch from above its start: seen from there a great circle, lifted or not, is a straight line.
 std::vector<SpacePoint> archedPath(double lat1, double lon1, double lat2, double lon2, double rise, double leanDeg, double stepDeg = 2);
+/// Where a satellite at `p` is drawn: over the same place, its height the square root of its own (both in Earth radii). To scale, most
+/// amateur satellites would lie on the ground: the ISS (0.07 up) goes to 0.26, one at 1,400 km to 0.47, QO-100 (5.6) in to 2.4, each
+/// still farther out than any lower one. A point on or under the ground stays.
+SpacePoint liftedPoint(const SpacePoint &p);
 /// Points in space on the globe's plane (as Projector::forward draws the surface), cut into the pieces that show: a point
 /// is hidden when it is on the far side and inside the globe's disc, so an arch can be seen over the horizon. Empty unless
 /// `globe` is the Globe.

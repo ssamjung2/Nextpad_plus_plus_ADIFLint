@@ -4340,7 +4340,7 @@
   "Coverage of all": "Cobertura de todos",
   "Map Views": "Vistas del mapa",
   "My Contacts": "Mis contactos",
-  "On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "En el globo: los satélites sobre la Tierra a su altura real, a escala, con una línea hasta el lugar que tienen debajo. A 0,65× o menos, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "En el globo: los satélites sobre la Tierra, más lejos cuanto más altos, con una línea hasta el lugar que tienen debajo. Las órbitas bajas se dibujan más altas que a escala, para separarlas del suelo. A 0,65× o menos, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
   "Propagation": "Propagación",
   "Satellite Coverage": "Cobertura de satélites",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "La huella de cada satélite mostrado, en el color de su tipo (lineal, FM, digital): dónde de la Tierra está ahora sobre el horizonte",

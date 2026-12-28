@@ -351,6 +351,13 @@ std::vector<SpacePoint> archedPath(double lat1, double lon1, double lat2, double
     return out;
 }
 
+SpacePoint liftedPoint(const SpacePoint &p) {
+    const double r = std::sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+    if (!(r > 1)) return p;
+    const double k = (1 + std::sqrt(r - 1)) / r;
+    return {p.x * k, p.y * k, p.z * k};
+}
+
 std::vector<ShapePiece> projectSpace(const Projector &globe, const std::vector<SpacePoint> &pts) {
     std::vector<ShapePiece> out;
     if (globe.kind() != Projection::Globe) return out;

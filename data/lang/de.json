@@ -4340,7 +4340,7 @@
   "Coverage of all": "Abdeckung aller",
   "Map Views": "Kartenansichten",
   "My Contacts": "Meine Verbindungen",
-  "On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "Auf dem Globus: die Satelliten maßstäblich in ihrer wahren Höhe über der Erde, mit einer Linie zum Ort darunter. Bei 0,65× und weniger ihre Bahnen als Ringe. Ein Pfeil am Rand zeigt auf einen, der zu weit draußen ist",
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Low orbits are drawn higher than to scale, to stand clear of the ground. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": "Auf dem Globus: die Satelliten über der Erde, je höher, desto weiter außen, mit einer Linie zum Ort darunter. Niedrige Bahnen sind höher als maßstäblich gezeichnet, damit sie sich vom Boden abheben. Bei 0,65× und weniger ihre Bahnen als Ringe. Ein Pfeil am Rand zeigt auf einen, der zu weit draußen ist",
   "Propagation": "Ausbreitung",
   "Satellite Coverage": "Satellitenabdeckung",
   "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": "Die Ausleuchtzone jedes gezeigten Satelliten in der Farbe seines Typs (linear, FM, digital): wo auf der Erde er jetzt über dem Horizont steht",
