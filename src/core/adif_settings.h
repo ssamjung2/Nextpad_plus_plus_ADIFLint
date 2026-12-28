@@ -499,6 +499,8 @@ inline constexpr Number satelliteCatalogNextAt{"satelliteCatalogNextAt", 0, unbo
 /// When AMSAT may be asked again for what operators hear, and for its list of satellites (seconds since 1970).
 inline constexpr Number satelliteReportsNextAt{"satelliteReportsNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
 inline constexpr Number satelliteReportNamesNextAt{"satelliteReportNamesNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
+/// When CelesTrak may be asked again for the satellites its amateur group lacks (seconds since 1970).
+inline constexpr Number satelliteMoreNextAt{"satelliteMoreNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
 /// When SatNOGS DB may be asked for their transmitters again (seconds since 1970).
 inline constexpr Number satelliteTransmittersNextAt{"satelliteTransmittersNextAt", 0, unbounded, kInternal, Owner::satellites, page::none,
                                                     panel::none};

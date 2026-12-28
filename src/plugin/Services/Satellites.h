@@ -49,7 +49,7 @@ const Satellite *named(const std::string &name);
 const std::string &inHand();
 /// The Map's: sets it, and posts ADIFSatelliteInHandChangedNotification when it is another.
 void setInHand(const std::string &name);
-/// Every satellite in CelesTrak's amateur group that SGP4 can place, in the group's order; empty before the first answer or copy.
+/// Every satellite in CelesTrak's amateur group that SGP4 can place, in the group's order, then those only AMSAT lists; empty before the first answer or copy.
 const std::vector<Satellite> &all();
 /// When a satellite was launched ("1974-11-15"); only the year until CelesTrak's catalog is known or has it; for one released from the
 /// ISS, which the catalog dates by the station's own launch, that it was, in words. "" when nothing says.

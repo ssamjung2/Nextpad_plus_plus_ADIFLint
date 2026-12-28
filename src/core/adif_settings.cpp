@@ -447,7 +447,7 @@ const std::vector<const Spec *> &all() {
         // The checks and the ADIF specification
         &adifVersion.spec, &adifCheckWeekly.spec, &adifCheckedAt.spec, &adifUpdateNote.spec,
         // The satellites' data
-        &satelliteElementsNextAt.spec, &satelliteCatalogNextAt.spec, &satelliteReportsNextAt.spec, &satelliteReportNamesNextAt.spec, &satelliteTransmittersNextAt.spec,
+        &satelliteElementsNextAt.spec, &satelliteCatalogNextAt.spec, &satelliteReportsNextAt.spec, &satelliteReportNamesNextAt.spec, &satelliteMoreNextAt.spec, &satelliteTransmittersNextAt.spec,
         // The Record Panel
         &panelSort.spec,
         // QSO (New QSO)

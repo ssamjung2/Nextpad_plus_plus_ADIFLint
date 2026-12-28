@@ -58,6 +58,8 @@ struct Heard {
 };
 /// AMSAT's summary.php, a row a mode, numbered from its catalog.php; empty when the summary isn't one.
 std::vector<Heard> parseAmsat(std::string_view summaryJson, std::string_view catalogJson);
+/// The satellites in AMSAT's catalog.php that have a catalog number, by it, with the name operators use ("SO-131").
+std::map<long long, std::string> parseAmsatSatellites(std::string_view catalogJson);
 
 /// Whether a satellite can be used. Unknown: nothing says yet. NotHeard: listed as working, but operators don't hear it.
 enum class State { Unknown, Active, Partial, Telemetry, NotHeard, Inactive };
@@ -173,12 +175,13 @@ std::string mhzText(long long lowHz, long long highHz = 0);
 std::string nameKey(std::string_view name);
 
 /// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters, CelesTrak's catalog (launch
-/// dates, states), AMSAT's reports of what is heard and its list of satellites (their catalog numbers).
-enum class Source { Elements, Transmitters, Catalog, Reports, ReportNames };
+/// dates, states), AMSAT's reports of what is heard and its list of satellites (their catalog numbers); More: CelesTrak's
+/// elements for those of AMSAT's that its amateur group lacks.
+enum class Source { Elements, Transmitters, Catalog, Reports, ReportNames, More };
 /// When `source` may be asked again (seconds since 1970) after answering `httpStatus` (0: no answer came) at `now`. CelesTrak checks
 /// for new elements every 2 hours and asks clients to stop on errors, waiting 15 minutes after a 500 or 503; SatNOGS's list changes
-/// slowly and is big, so once a day, as are the catalog (launch dates and states) and AMSAT's
-/// list; AMSAT's reports once an hour (it asks for 5 minutes at least, and to be left alone for a while on errors). No answer at all (no network) is tried again in 10
+/// slowly and is big, so once a day, as are the catalog (launch dates and states) AMSAT's
+/// list and the elements asked for one by one; AMSAT's reports once an hour (it asks for 5 minutes at least, and to be left alone for a while on errors). No answer at all (no network) is tried again in 10
 /// minutes.
 long long askAgainAt(Source source, int httpStatus, long long now);
 

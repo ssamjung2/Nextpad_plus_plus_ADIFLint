@@ -31,6 +31,7 @@ using Transmitters = std::vector<adif::sat::Transmitter>;
 
 constexpr double kLookEvery = 600;            // what is due is looked for this often while wanted
 constexpr long long kLongestWait = 24 * 3600;  // no wait is longer: one that is was kept while the clock was wrong
+constexpr size_t kMostMore = 20;              // satellites asked for one by one, a day
 constexpr double kReportsLast = 24 * 3600;    // AMSAT's reports older than this no longer say how things are
 constexpr double kStaleAfter = 24 * 3600;     // elements older than this say why they are
 
@@ -44,10 +45,11 @@ struct {
     bool wanted = false, loaded = false;
     bool client[2] = {false, false};  // who wants them, by Client
     std::string inHand;
-    bool askingElements = false, askingTransmitters = false, askingCatalog = false, askingReports = false, askingReportNames = false;
+    bool askingElements = false, askingTransmitters = false, askingCatalog = false, askingReports = false, askingReportNames = false, askingMore = false;
     std::vector<Satellite> list;
     std::map<long long, Transmitters> transmitters;  // by catalog number
     std::map<long long, adif::sat::CatalogEntry> catalog;  // by catalog number
+    NSData *group = nil, *more = nil;                 // CelesTrak's elements: its amateur group's, and those it lacks
     NSData *reports = nil, *reportNames = nil;        // AMSAT's answers: the first is read with the second's numbers
     double reportsAt = 0;                             // when the first came
     std::string problem;                              // why CelesTrak's last request brought nothing
@@ -66,6 +68,7 @@ std::string pathOf(Source source) {
                   : source == Source::Catalog ? "/ADIFLint-satellite-launches.csv"
                   : source == Source::Reports ? "/ADIFLint-amsat-reports.json"
                   : source == Source::ReportNames ? "/ADIFLint-amsat-satellites.json"
+                  : source == Source::More ? "/ADIFLint-satellites-more.csv"
                                               : "/ADIFLint-satnogs.json");
 }
 
@@ -103,16 +106,27 @@ void giveReports() {
     }
 }
 
-// The satellites from CelesTrak's CSV; false, the ones there kept, when it holds none.
-bool useElements(NSData *body) {
+std::string_view textOf(NSData *body) { return std::string_view((const char *)body.bytes, body.length); }
+
+// The satellites from CelesTrak's CSV: the amateur group's, or (`more`) those it lacks, which go by AMSAT's names; false, the ones there
+// kept, when the group's holds none.
+bool useElements(NSData *body, bool more = false) {
     std::vector<Satellite> fresh;
-    for (adif::sat::Elements &e : adif::sat::parseOmmCsv(std::string_view((const char *)body.bytes, body.length))) {
-        adif::sat::Orbit orbit(e);
-        if (!orbit.ok()) continue;
-        std::string name = adif::sat::shortName(e.name);
-        fresh.push_back({std::move(e), std::move(name), std::move(orbit), {}, {}});
-    }
+    const std::map<long long, std::string> names = adif::sat::parseAmsatSatellites(textOf(s.reportNames));
+    auto add = [&](NSData *csv, bool named) {
+        for (adif::sat::Elements &e : adif::sat::parseOmmCsv(textOf(csv))) {
+            if (named && std::any_of(fresh.begin(), fresh.end(), [&](const Satellite &one) { return one.elements.catalog == e.catalog; })) continue;
+            adif::sat::Orbit orbit(e);
+            if (!orbit.ok()) continue;
+            auto known = names.find(e.catalog);
+            std::string name = named && known != names.end() ? known->second : adif::sat::shortName(e.name);
+            fresh.push_back({std::move(e), std::move(name), std::move(orbit), {}, {}});
+        }
+    };
+    add(more ? s.group : body, false);
     if (fresh.empty()) return false;
+    (more ? s.more : s.group) = body;
+    add(s.more, true);
     s.list = std::move(fresh);
     giveTransmitters();
     giveReports();
@@ -149,6 +163,7 @@ void load() {
     s.reports = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Reports))];
     s.reportNames = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::ReportNames))];
     s.reportsAt = (double)downloadedAt(Source::Reports);
+    s.more = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::More))];
     if (NSData *elements = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Elements))]) useElements(elements);
     if (NSData *catalog = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Catalog))]) useCatalog(catalog);
     NSData *transmitters = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Transmitters))];
@@ -166,12 +181,57 @@ const settings::Number &nextAt(Source source) {
            : source == Source::Catalog ? settings::satelliteCatalogNextAt
            : source == Source::Reports ? settings::satelliteReportsNextAt
            : source == Source::ReportNames ? settings::satelliteReportNamesNextAt
+           : source == Source::More ? settings::satelliteMoreNextAt
                                        : settings::satelliteTransmittersNextAt;
 }
 
 bool due(Source source) {
     const long long now = (long long)time(nullptr), next = nextAt(source).get64();
     return now >= next || next > now + kLongestWait;
+}
+
+// The satellites AMSAT lists that CelesTrak's amateur group lacks, one after another (it has no one request for them): `left` still to
+// ask for, `csv` what came. Any error ends it, the ones there kept, as CelesTrak asks.
+void askMoreNext(std::vector<long long> left, std::string csv) {
+    if (left.empty()) {
+        s.askingMore = false;
+        nextAt(Source::More).set(adif::sat::askAgainAt(Source::More, 200, (long long)time(nullptr)));
+        if (csv.empty()) return;
+        NSData *body = [NSData dataWithBytes:csv.data() length:csv.size()];
+        keep(Source::More, body);
+        if (useElements(body, true)) changed();
+        return;
+    }
+    const long long number = left.back();
+    left.pop_back();
+    NSString *url = [NSString stringWithFormat:@"https://celestrak.org/NORAD/elements/gp.php?CATNR=%lld&FORMAT=csv", number];
+    ADIFFetchDataStatus([NSURL URLWithString:url], [NSString stringWithFormat:@"satellites/%lld", number], ^(NSData *body, NSInteger status, NSString *error) {
+        if (error) {
+            s.askingMore = false;
+            nextAt(Source::More).set(adif::sat::askAgainAt(Source::More, (int)status, (long long)time(nullptr)));
+            return;
+        }
+        std::string all = csv;
+        const std::string_view text = textOf(body);
+        if (!adif::sat::parseOmmCsv(text).empty()) {  // "No GP data found" isn't one
+            if (all.empty()) all = text;
+            else all += text.substr(text.find('\n') + 1);
+            if (all.back() != '\n') all += '\n';
+        }
+        askMoreNext(left, all);
+    });
+}
+
+void askMore() {
+    if (s.askingMore || !s.group || !s.reportNames || !s.wanted || !due(Source::More)) return;
+    std::vector<long long> missing;
+    const std::vector<adif::sat::Elements> group = adif::sat::parseOmmCsv(textOf(s.group));
+    for (const auto &[number, name] : adif::sat::parseAmsatSatellites(textOf(s.reportNames)))
+        if (missing.size() < kMostMore && std::none_of(group.begin(), group.end(), [&](const adif::sat::Elements &e) { return e.catalog == number; }))
+            missing.push_back(number);
+    if (missing.empty()) return;
+    s.askingMore = true;
+    askMoreNext(std::move(missing), "");
 }
 
 void askElements() {
@@ -184,6 +244,7 @@ void askElements() {
         else if (!useElements(body)) s.problem = tr("the answer held no satellites");
         else keep(Source::Elements, body);
         changed();
+        askMore();
     });
 }
 
@@ -228,6 +289,7 @@ void askAmsat(Source source) {
         keep(source, body);
         giveReports();
         changed();
+        askMore();
     });
 }
 
@@ -241,6 +303,7 @@ void askWhatIsDue() {
     if (ADIFOffline() || ADIFSlowNetwork()) return;
     if (!s.askingReportNames && due(Source::ReportNames)) askAmsat(Source::ReportNames);
     if (!s.askingReports && due(Source::Reports)) askAmsat(Source::Reports);
+    askMore();
     if (!s.askingElements && due(Source::Elements)) askElements();
     if (!s.askingCatalog && due(Source::Catalog)) askCatalog();
     if (!s.askingTransmitters && due(Source::Transmitters)) askTransmitters();

@@ -49,6 +49,7 @@ The columns:
 | `satelliteCatalogNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `satelliteReportsNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `satelliteReportNamesNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
+| `satelliteMoreNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `satelliteTransmittersNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `panelSort` | view state | text |  |  | Record Panel |  | Record Panel |  |  |  |
 | `qsoLookup` | setting | choice |  | off\|country\|qrz\|hamqth | QSO (New QSO) |  | newqso |  |  |  |

@@ -172,15 +172,20 @@ void coverageChecks() {
     NSButton *box = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.satellites.coverage");
     std::map<std::string, Seen> all = shown();
     const bool kinds = all["SO-50"].kind == 1 && all["RS-44"].kind == 2;
-    // Six degrees north and south of RS-44, 1,500 km up and more: well inside its footprint, clear of its marker.
+    // Four places round RS-44, 1,200 km up and more: well inside its footprint, clear of its marker. The clearest of them counts, as
+    // on ground near its colour the shade hardly shows.
     const Seen rs = all["RS-44"];
-    const double at = rs.lat > 0 ? rs.lat - 6 : rs.lat + 6;
     NSBitmapImageRep *plain = mapImage();
     const bool off = box && box.state == NSControlStateValueOff;
     setBox(box, true);
     pump(0.3);
     NSBitmapImageRep *with = mapImage();
-    const double shade = colourGap(colourAt(plain, pointFor(rs.lon, at)), colourAt(with, pointFor(rs.lon, at)));
+    double shade = 0;
+    for (const double north : {-6.0, 6.0})
+        for (const double east : {-6.0, 6.0}) {
+            const double lon = std::remainder(rs.lon + east, 360), lat = rs.lat + (rs.lat > 0 ? north - 7 : north + 7);
+            shade = std::max(shade, colourGap(colourAt(plain, pointFor(lon, lat)), colourAt(with, pointFor(lon, lat))));
+        }
     const std::string legend = legendLines(@"Satellites");
     snapshot(mapw, "map-satellites-coverage");
     CHECK(off && kinds && shade > 0.03 && iniValue("mapSatelliteCoverage") == "1" && legend.find("linear (SSB, CW)") != std::string::npos &&
@@ -274,6 +279,11 @@ void satellites() {
     const long long reports = std::atoll(iniValue("satelliteReportsNextAt").c_str()) - now;
     CHECK([fm fileExistsAtPath:[tmp stringByAppendingPathComponent:@"ADIFLint-amsat-reports.json"]] && reports > 3400 && reports <= 3600,
           "AMSAT's reports kept too, asked for again in an hour (%lld s)", reports);
+    NSString *more = [NSString stringWithContentsOfFile:[tmp stringByAppendingPathComponent:@"ADIFLint-satellites-more.csv"]
+                                               encoding:NSUTF8StringEncoding
+                                                  error:nil];
+    CHECK([more containsString:@",101101,"] && ![more containsString:@",7530,"] && std::atoll(iniValue("satelliteMoreNextAt").c_str()) - now > 86000,
+          "SO-131, on AMSAT's list and not in CelesTrak's amateur group, asked for by its number and kept (%zu characters)", (size_t)more.length);
     const Seen iss = first["ISS"], qo = first["QO-100"];
     CHECK(iss.height > 380 && iss.height < 450 && std::fabs(iss.lat) < 52 && qo.height > 35600 && qo.height < 35950 && std::fabs(qo.lat) < 1,
           "their places: the ISS %.0f km up at %.1f, QO-100 %.0f km up over the equator (%.2f)", iss.height, iss.lat, qo.height, qo.lat);
@@ -593,7 +603,7 @@ void satellites() {
         const bool canClear = clear.enabled;
         [clear performClick:nil];
         CHECK(there && [states hasPrefix:@"Working satellites|"] && active == "ISS QO-100 RS-44" && activeFm == "ISS" && unheard == "SO-50" && partly == "AO-7" &&
-                  silent == "AO-85" && any == 6 && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
+                  silent == "AO-85 SO-131" && any == 7 && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
               "the state filter (%s): active %s, of them FM %s; not heard %s; partly %s; not active %s; any %zu; Clear, the working ones (%zu)", states.UTF8String,
               active.c_str(), activeFm.c_str(), unheard.c_str(), partly.c_str(), silent.c_str(), any, shown().size());
         CHECK(listed == "Not active" && fact && said.find("Status: Not active | SatNOGS DB lists no working transmitter.") == 0,

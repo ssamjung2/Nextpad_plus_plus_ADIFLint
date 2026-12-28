@@ -531,6 +531,24 @@ std::vector<Transmitter> parseSatnogsTransmitters(std::string_view text, std::ve
     return out;
 }
 
+std::map<long long, std::string> parseAmsatSatellites(std::string_view catalogJson) {
+    std::map<long long, std::string> out;
+    json::Value root;
+    std::string why;
+    if (!json::parse(catalogJson, &root, &why, 200'000) || !root.isObject()) return out;
+    const json::Value *data = root.get("data");
+    if (!data || !data->isArray()) return out;
+    for (const json::Value &o : data->items) {
+        const json::Value *n = o.isObject() ? o.get("norad_cat_id") : nullptr;
+        if (!n || !n->isNumber() || !(n->number >= 1 && n->number < 1e9)) continue;
+        std::string name = o.str("name");
+        name = name.substr(0, name.find("_["));
+        std::replace(name.begin(), name.end(), '_', ' ');
+        if (!name.empty()) out.emplace((long long)n->number, name);
+    }
+    return out;
+}
+
 // MARK: - When to ask
 
 long long askAgainAt(Source source, int httpStatus, long long now) {
@@ -538,7 +556,7 @@ long long askAgainAt(Source source, int httpStatus, long long now) {
     if (httpStatus == 0) return now + 10 * kMinute;
     if (httpStatus >= 500) return now + 15 * kMinute;
     if (httpStatus == 200 && source == Source::Transmitters) return now + 24 * kHour;
-    if (httpStatus == 200 && (source == Source::Catalog || source == Source::ReportNames)) return now + 24 * kHour;
+    if (httpStatus == 200 && (source == Source::Catalog || source == Source::ReportNames || source == Source::More)) return now + 24 * kHour;
     if (httpStatus == 200 && source == Source::Reports) return now + kHour;
     return now + 2 * kHour;  // CelesTrak's own interval, and after any refusal (403, 404, 429)
 }

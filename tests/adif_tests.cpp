@@ -4818,6 +4818,12 @@ static void testSatellites() {
               heard[2].name == "KNACKSAT-2" && heard[2].mode == "VHF Digi" && heard[2].telemetry == 2 && heard[2].last.empty() &&
               sat::parseAmsat("<html>", "").empty() && sat::parseAmsat(R"({"data":{}})", "").empty(),
           "satellites: AMSAT's reports, a row a mode (%zu)", heard.size());
+    const std::map<long long, std::string> listed = sat::parseAmsatSatellites(
+        R"({"data":[{"name":"SO-131_[V/u_FM]","norad_cat_id":101101},{"name":"AO-7_[U/v]","norad_cat_id":7530},{"name":"AO-7_[V/a]","norad_cat_id":7530},
+            {"name":"HC1PX_[SSTV]","norad_cat_id":null},3]})");
+    CHECK(listed.size() == 2 && listed.at(101101) == "SO-131" && listed.at(7530) == "AO-7" && sat::parseAmsatSatellites("no").empty() &&
+              sat::askAgainAt(sat::Source::More, 200, 1000) == 1000 + 86400 && sat::askAgainAt(sat::Source::More, 403, 1000) == 1000 + 7200,
+          "satellites: AMSAT's own list, by catalog number (%zu)", listed.size());
     auto one = [](int yes, int telemetry, int no) { return sat::Heard{1, "A", "FM", yes, telemetry, no, ""}; };
     CHECK(sat::stateOf('P', true, true, {one(35, 0, 3)}) == State::Active && sat::stateOf('+', true, true, {heard[0], heard[1]}) == State::Partial &&
               sat::stateOf('+', true, true, {one(1, 0, 8)}) == State::Partial && sat::stateOf('+', true, true, {one(0, 2, 5)}) == State::Telemetry &&
@@ -8709,6 +8715,7 @@ static void testSettingsPinned() {
         {"satelliteCatalogNextAt", "", "0", ""},
         {"satelliteReportsNextAt", "", "0", ""},
         {"satelliteReportNamesNextAt", "", "0", ""},
+        {"satelliteMoreNextAt", "", "0", ""},
         {"satelliteTransmittersNextAt", "", "0", ""},
         {"panelSort", "", "", ""},
         {"qsoLookup", "", "", "off|country|qrz|hamqth"},

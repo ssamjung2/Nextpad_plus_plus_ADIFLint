@@ -2767,7 +2767,8 @@ filter bar's status menu has the others.
   **Active**, **Partly working**, **Telemetry only**, **Not heard lately**, **Not active** (drawn faint) or **Any status**. It works together with the menu before it: FM satellites that are Active, say.
 
 The places are worked out on your Mac from the orbits [CelesTrak](https://celestrak.org) publishes, asked for at
-most every 2 hours; the transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
+most every 2 hours: its amateur group, and at most once a day the satellites on AMSAT's status page that the group lacks (such as
+SO-131; of these only the year of launch is known). The transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
 day; the launch dates and part of the status are from CelesTrak's satellite catalog, also at most once a day. What
 operators hear is from AMSAT (Satellite status data: AMSAT, https://status.amsat.org, CC BY 4.0), at most once an hour, and is
 left out once a day old. All are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
