@@ -332,11 +332,17 @@ void satellites() {
     pump(1.2);
     CHECK(kinds.selectedSegment == 0, "another tab chosen stays, the ISS still chosen on the map (%ld)", (long)kinds.selectedSegment);
     const Seen chosen = shown()["ISS"];
-    // Eight degrees north or south of it (whichever stays on the map): inside its footprint of about 20 degrees, clear of its marker.
-    const double inside = chosen.lat > 0 ? chosen.lat - 8 : chosen.lat + 8;
+    // Round it, 8 to 10 degrees off: inside its footprint of about 20, clear of its marker. The middle one of eight, since the ground under
+    // any one of them, wherever the ISS is now, can be near the shading's own colour. Not shaded, nearly all of them stay as they were.
     NSBitmapImageRep *with = mapImage();
-    const double shade = colourGap(colourAt(plain, pointFor(chosen.lon, inside)), colourAt(with, pointFor(chosen.lon, inside)));
-    CHECK(shade > 0.03, "chosen: its footprint shaded round it (%.3f)", shade);
+    std::vector<double> shades;
+    for (int i = 0; i < 8; ++i) {
+        const double turn = (i + 0.5) * M_PI / 4, lat = chosen.lat + 8 * std::sin(turn);
+        const double lon = std::remainder(chosen.lon + 8 * std::cos(turn) / std::cos(chosen.lat * M_PI / 180), 360);
+        shades.push_back(colourGap(colourAt(plain, pointFor(lon, lat)), colourAt(with, pointFor(lon, lat))));
+    }
+    std::sort(shades.begin(), shades.end());
+    CHECK(shades[4] > 0.015, "chosen: its footprint shaded round it (%.3f; %.3f to %.3f)", shades[4], shades.front(), shades.back());
     [findButton(mapw.contentView, @"World") performClick:nil];
     pump(0.3);
     snapshot(mapw, "map-satellites");
@@ -392,6 +398,10 @@ void satellites() {
         pump(0.3);
         CHECK(grounded && how != "edge" && iniValue("mapSatelliteHeight") != "2" && out > 1.1 * r && colourGap(lit, dark) > 0.03, "the chosen satellite's cone down to its footprint (%.3f; the ISS %.2f radii off the middle)",
               colourGap(lit, dark), out / r);
+    }
+    {  // Turned until QO-100 is a quarter of the way round, on the ISS's side: seen in line with the Earth, it would need no arrow.
+        const double qo = shown()["QO-100"].lon, side = std::remainder(shown()["ISS"].lon - qo, 360) > 0 ? 90 : -90;
+        ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, NSSelectorFromString(@"centerOnLon:lat:"), std::remainder(qo + side, 360), 0);
     }
     zoomMap(0.6);
     pump(1.2);
