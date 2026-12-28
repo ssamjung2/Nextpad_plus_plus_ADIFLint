@@ -4224,6 +4224,14 @@
   "CelesTrak lists it as not working.": "CelesTrak에는 작동하지 않는 것으로 나옵니다.",
   "SatNOGS DB lists no working transmitter.": "SatNOGS DB에 작동하는 송신기가 없습니다.",
   "SatNOGS DB's list of working transmitters hasn't come yet.": "SatNOGS DB의 송신기 목록이 아직 오지 않았습니다.",
-  "The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working transmitter, or CelesTrak lists them as not working": "상태별 위성입니다. ‘작동 중인 위성’은 비활성 위성(SatNOGS DB에 작동하는 송신기가 없거나 CelesTrak에 작동하지 않는 것으로 나온 위성)을 뺍니다"
+  "The satellites by status, from what operators reported to AMSAT in the last 3 days, else from the lists of SatNOGS DB and CelesTrak. Working satellites leaves out those not active": "상태별 위성입니다. 최근 3일 동안 AMSAT에 들어온 보고를 따르고, 없으면 SatNOGS DB와 CelesTrak의 목록을 따릅니다. ‘작동 중인 위성’은 비활성 위성을 뺍니다",
+  "Telemetry only": "텔레메트리만",
+  "Not heard lately": "최근 들리지 않음",
+  "heard {n}": "들림 {n}",
+  "telemetry only {n}": "텔레메트리만 {n}",
+  "not heard {n}": "들리지 않음 {n}",
+  "Reports to AMSAT, last 3 days: {counts}.": "AMSAT 보고, 최근 3일: {counts}.",
+  "Reports, last 3 days": "보고, 최근 3일",
+  "Last heard: {time}": "마지막 수신: {time}"
  }
 }

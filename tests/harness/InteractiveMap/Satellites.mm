@@ -116,9 +116,11 @@ std::string legendLines(NSString *name) {
 void legendChecks() {
     pump(0.2);
     const std::string closed = legendLines(@"ISS");
-    CHECK(closed.find("Status: Active | Uplink: 145.800 FM") == 0 && closed.find("Downlink: 437.800 FM") != std::string::npos &&
+    CHECK(closed.find("Status: Active | Reports to AMSAT, last 3 days: heard 5, not heard 1. | Last heard: 2026-12-28 02:10 UTC | AMSAT, "
+                          "status.amsat.org, CC BY 4.0 | Uplink: 145.800 FM") == 0 && closed.find("Downlink: 437.800 FM") != std::string::npos &&
               closed.find("SatNOGS DB, CC BY-SA 4.0") != std::string::npos && closed.find("Period: 92.9 min") != std::string::npos &&
               closed.find("Inclination: 51.6°") != std::string::npos && closed.find("Launched: 1998-11-20") != std::string::npos && closed.find("The six elements") != std::string::npos &&
+              labelContaining(mapw.contentView, @"12-28 02:10 UTC").length &&
               closed.find("RAAN") == std::string::npos,
           "the legend's section for the ISS, its elements closed: %s", closed.c_str());
     auto press = [] {  // a click on the row, where the legend drew it
@@ -269,6 +271,9 @@ void satellites() {
               [fm fileExistsAtPath:[tmp stringByAppendingPathComponent:@"ADIFLint-satnogs.json"]] && orbits > 7000 && orbits <= 7200 &&
               transmitters > 86000 && transmitters <= 86400,
           "both kept in the config folder; CelesTrak asked again in 2 hours (%lld s), SatNOGS in a day (%lld s)", orbits, transmitters);
+    const long long reports = std::atoll(iniValue("satelliteReportsNextAt").c_str()) - now;
+    CHECK([fm fileExistsAtPath:[tmp stringByAppendingPathComponent:@"ADIFLint-amsat-reports.json"]] && reports > 3400 && reports <= 3600,
+          "AMSAT's reports kept too, asked for again in an hour (%lld s)", reports);
     const Seen iss = first["ISS"], qo = first["QO-100"];
     CHECK(iss.height > 380 && iss.height < 450 && std::fabs(iss.lat) < 52 && qo.height > 35600 && qo.height < 35950 && std::fabs(qo.lat) < 1,
           "their places: the ISS %.0f km up at %.1f, QO-100 %.0f km up over the equator (%.2f)", iss.height, iss.lat, qo.height, qo.lat);
@@ -546,7 +551,7 @@ void satellites() {
         const std::string one = names(shown());
         pump(0.2);
         const std::string byName = legendLines(@"AO-7");  // the filter's one: in hand without being chosen
-        CHECK(byName.find("Status: Partly working | CelesTrak lists it as partly working") == 0 && byName.find("Downlink: 145.900 CW") != std::string::npos && byName.find("Period: 114.9 min") != std::string::npos && !legendSection(@"ISS"),
+        CHECK(byName.find("Status: Partly working | Reports to AMSAT, last 3 days: heard 4, not heard 6.") == 0 && byName.find("Downlink: 145.900 CW") != std::string::npos && byName.find("Period: 114.9 min") != std::string::npos && !legendSection(@"ISS"),
               "the filter names AO-7: the legend has its section (%s)", byName.c_str());
         NSButton *clear = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
         const bool on = clear.enabled;
@@ -564,6 +569,8 @@ void satellites() {
         pick(by, @"FM satellites");
         const std::string activeFm = names(shown());
         pick(by, @"All satellites");
+        pick(state, @"Not heard lately");
+        const std::string unheard = names(shown());
         pick(state, @"Partly working");
         const std::string partly = names(shown());
         pick(by, @"AO-7");
@@ -585,10 +592,10 @@ void satellites() {
         const size_t any = shown().size();
         const bool canClear = clear.enabled;
         [clear performClick:nil];
-        CHECK(there && [states hasPrefix:@"Working satellites|"] && active == "ISS QO-100 RS-44 SO-50" && activeFm == "ISS SO-50" && partly == "AO-7" &&
+        CHECK(there && [states hasPrefix:@"Working satellites|"] && active == "ISS QO-100 RS-44" && activeFm == "ISS" && unheard == "SO-50" && partly == "AO-7" &&
                   silent == "AO-85" && any == 6 && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
-              "the state filter (%s): active %s, of them FM %s; partly %s; not active %s; any %zu; Clear, the working ones (%zu)", states.UTF8String,
-              active.c_str(), activeFm.c_str(), partly.c_str(), silent.c_str(), any, shown().size());
+              "the state filter (%s): active %s, of them FM %s; not heard %s; partly %s; not active %s; any %zu; Clear, the working ones (%zu)", states.UTF8String,
+              active.c_str(), activeFm.c_str(), unheard.c_str(), partly.c_str(), silent.c_str(), any, shown().size());
         CHECK(listed == "Not active" && fact && said.find("Status: Not active | SatNOGS DB lists no working transmitter.") == 0,
               "AO-85 chosen says it is not active: the list (%s), the selected panel (%d), the legend (%s)", listed.c_str(), fact, said.c_str());
         flow.selectedSegment = 0;

@@ -152,11 +152,65 @@ std::map<long long, CatalogEntry> parseCatalog(std::string_view csv) {
     return out;
 }
 
-State stateOf(char catalogStatus, bool known, bool transmits) {
-    if (catalogStatus == '-' || catalogStatus == 'D') return State::Inactive;
+State stateOf(char catalogStatus, bool known, bool transmits, const std::vector<Heard> &reports) {
+    if (catalogStatus == 'D') return State::Inactive;
+    int heard = 0, telemetry = 0, notHeard = 0;
+    size_t works = 0;
+    for (const Heard &r : reports) {
+        heard += r.heard, telemetry += r.telemetry, notHeard += r.notHeard;
+        works += r.heard > 0 && r.heard >= r.notHeard;
+    }
+    if (heard) return works == reports.size() ? State::Active : State::Partial;
+    if (telemetry) return State::Telemetry;
+    if (catalogStatus == '-' || (known && !transmits)) return State::Inactive;
+    if (notHeard >= 2) return State::NotHeard;
     if (!known) return State::Unknown;
-    if (!transmits) return State::Inactive;
     return catalogStatus == 'P' ? State::Partial : State::Active;
+}
+
+std::vector<Heard> parseAmsat(std::string_view summaryJson, std::string_view catalogJson) {
+    std::vector<Heard> out;
+    auto rows = [](std::string_view text, json::Value *root) -> const json::Value * {
+        std::string why;
+        if (!json::parse(text, root, &why, 200'000) || !root->isObject()) return nullptr;
+        const json::Value *data = root->get("data");
+        return data && data->isArray() ? data : nullptr;
+    };
+    json::Value summary, catalog;
+    const json::Value *reports = rows(summaryJson, &summary), *satellites = rows(catalogJson, &catalog);
+    if (!reports) return out;
+    std::map<std::string, long long> numbers;
+    if (satellites)
+        for (const json::Value &o : satellites->items) {
+            const json::Value *n = o.isObject() ? o.get("norad_cat_id") : nullptr;
+            if (n && n->isNumber() && n->number >= 1 && n->number < 1e9) numbers[o.str("name")] = (long long)n->number;
+        }
+    std::map<std::string, size_t> at;
+    for (const json::Value &o : reports->items) {
+        const json::Value *n = o.isObject() ? o.get("report_count") : nullptr;
+        const std::string key = o.isObject() ? o.str("name") : "";
+        if (key.empty() || !n || !n->isNumber() || !(n->number >= 1 && n->number < 1e6)) continue;
+        const auto [row, fresh] = at.emplace(key, out.size());
+        if (fresh) {  // "AO-7_[V/a]": the satellite, then its mode
+            Heard one;
+            const size_t open = key.find("_["), close = key.rfind(']');
+            one.name = key.substr(0, open);
+            if (open != std::string::npos && close != std::string::npos && close > open) one.mode = key.substr(open + 2, close - open - 2);
+            std::replace(one.name.begin(), one.name.end(), '_', ' '), std::replace(one.mode.begin(), one.mode.end(), '_', ' ');
+            if (auto number = numbers.find(key); number != numbers.end()) one.catalog = number->second;
+            out.push_back(std::move(one));
+        }
+        Heard &one = out[row->second];
+        const std::string report = o.str("report"), when = o.str("latest_observation_time");
+        const int count = (int)n->number;
+        double jd = 0;
+        if (report == "Not Heard") one.notHeard += count;
+        else if (report == "Heard" || report == "Crew Active") one.heard += count;
+        else if (report == "Telemetry Only") one.telemetry += count;
+        else continue;
+        if (report != "Not Heard" && when.size() == 20 && parseIsoTime(when, &jd)) one.last = std::max(one.last, when);
+    }
+    return out;
 }
 
 std::string launchYear(std::string_view objectId) {
@@ -484,7 +538,8 @@ long long askAgainAt(Source source, int httpStatus, long long now) {
     if (httpStatus == 0) return now + 10 * kMinute;
     if (httpStatus >= 500) return now + 15 * kMinute;
     if (httpStatus == 200 && source == Source::Transmitters) return now + 24 * kHour;
-    if (httpStatus == 200 && source == Source::Catalog) return now + 24 * kHour;
+    if (httpStatus == 200 && (source == Source::Catalog || source == Source::ReportNames)) return now + 24 * kHour;
+    if (httpStatus == 200 && source == Source::Reports) return now + kHour;
     return now + 2 * kHour;  // CelesTrak's own interval, and after any refusal (403, 404, 429)
 }
 

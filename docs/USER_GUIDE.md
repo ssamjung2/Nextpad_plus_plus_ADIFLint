@@ -2718,11 +2718,17 @@ filter bar's status menu has the others.
 - **Click one** to choose it: the selected panel says what it is over, its height, its footprint's radius and, with
   your grid known, how high it is in your sky and in which direction, or that it is below your horizon; and when it was
   **launched**. A satellite released from the ISS says so instead: the catalog has only the station's own launch for it.
-- **Its status** comes first in the selected panel and in the legend, and has a column in the list: **Active** (SatNOGS DB lists a
-  working transmitter), **Partly working** (CelesTrak says so, and a transmitter works), **Not active** (no working transmitter
-  listed, or CelesTrak lists it as not working or no longer in orbit) or **Not known yet**, until SatNOGS DB's list has come. The
-  reason is under Details, and in the legend for one that isn't active. These are lists kept by people, not a live report: a satellite may
-  be off for a while, or work only in sunlight, and still be listed as active.
+- **Its status** comes first in the selected panel and in the legend, and has a column in the list. It goes by what operators
+  reported to [AMSAT's status page](https://status.amsat.org) in the last three days, with when it was last heard:
+  - **Active**: heard, in every mode reported.
+  - **Partly working**: heard in some modes but not in others, or by fewer than didn't hear it.
+  - **Telemetry only**: its beacon or telemetry is heard, nothing else.
+  - **Not heard lately**: two or more reports, none of hearing it. A repeater may only be switched off for now.
+  - **Not active**: SatNOGS DB lists no working transmitter, or CelesTrak lists it as not working or no longer in orbit.
+  - **Not known yet**, until the lists have come.
+
+  Most satellites have no reports, and theirs is from the lists of SatNOGS DB and CelesTrak alone, which may call one working long after it
+  fell silent. The reason and the reports of each mode are under Details.
 - **Its colour is its type**: blue for a linear transponder (SSB, CW), green for FM, purple for digital and APRS, grey for
   one with only a beacon or telemetry; one with several takes the first of these. The chosen one is yellow. The legend
   names them.
@@ -2757,12 +2763,14 @@ filter bar's status menu has the others.
 - **All satellites**, in the filter bar: **On the Air**, keep those above your horizon now, the FM, linear, or
   digital and APRS ones, or one by name; choosing some turns the layer on. In **Log History**, it keeps your QSOs made by
   satellite, or by one satellite, from SAT_NAME (LoTW's ARISS counts as the ISS).
-- **Working satellites**, beside it while the layer shows, keeps them by status: **Active**, **Partly working**, **Not active** (drawn
-  faint) or **Any status**. It works together with the menu before it: FM satellites that are Active, say.
+- **Working satellites**, beside it while the layer shows, keeps them by status: at first all but the **Not active**; or
+  **Active**, **Partly working**, **Telemetry only**, **Not heard lately**, **Not active** (drawn faint) or **Any status**. It works together with the menu before it: FM satellites that are Active, say.
 
 The places are worked out on your Mac from the orbits [CelesTrak](https://celestrak.org) publishes, asked for at
 most every 2 hours; the transmitters are from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), at most once a
-day; the launch dates and part of the status are from CelesTrak's satellite catalog, also at most once a day. All are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
+day; the launch dates and part of the status are from CelesTrak's satellite catalog, also at most once a day. What
+operators hear is from AMSAT (Satellite status data: AMSAT, https://status.amsat.org, CC BY 4.0), at most once an hour, and is
+left out once a day old. All are kept, so the satellites work in Offline Mode too; orbits grow less exact as they age.
 
 ### Map Detail: streets and buildings
 
@@ -3753,7 +3761,8 @@ operating or to be sure nothing is sent:
 
 - callbook lookups (the QSO panel, the Map, Enrich) and sign-in tests;
 - the Spots panel, and the Map's spots (Spothole, the DX cluster and PSKReporter), space
-  weather and aurora (NOAA SWPC); the satellites' orbits (CelesTrak) and transmitters (SatNOGS DB);
+  weather and aurora (NOAA SWPC); the satellites' orbits (CelesTrak), transmitters (SatNOGS DB) and
+  reported status (AMSAT);
 - the QSO panel's Spot when logging (its boxes are dimmed);
 - uploads, TQSL included, and imports from the online services; Sync's uploads wait, and
   the Sync page says how many;

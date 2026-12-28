@@ -560,6 +560,10 @@ gives the details. Nextpad++, its host, is under the GPL v3 too.
   2006-6753, released without restriction); see
   [`third_party/README.md`](third_party/README.md).
 - HamQTH data is credited in the Enrich window, as HamQTH asks.
+- The Map's satellites: orbits, launch dates and states from [CelesTrak](https://celestrak.org),
+  transmitters from [SatNOGS DB](https://db.satnogs.org) (CC BY-SA 4.0), and satellite status
+  data: AMSAT, <https://status.amsat.org> (CC BY 4.0). None is included; the Map fetches them
+  once its Satellites layer is ticked.
 - Operating Aids' band plans are the IARU Regions' own (Region 1, October 2020; Region 2,
   September 2020; Region 3, November 2024), and its Q-codes those that the IARU's *Ethics and
   Operating Procedures for the Radio Amateur* lists for use on the air, with their meanings

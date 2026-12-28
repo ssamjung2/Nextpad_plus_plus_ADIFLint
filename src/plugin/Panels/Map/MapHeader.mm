@@ -352,8 +352,8 @@ MapHeader makeHeader() {
     mw.satellitePopup.identifier = @"map.filter.satellite";
     ADIFOnAction(mw.satellitePopup, ^{ satelliteFilterChosen(); });
     mw.satelliteStatePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-    mw.satelliteStatePopup.toolTip = T(@"The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working "
-                                       @"transmitter, or CelesTrak lists them as not working");
+    mw.satelliteStatePopup.toolTip = T(@"The satellites by status, from what operators reported to AMSAT in the last 3 days, else from the lists of "
+                                       @"SatNOGS DB and CelesTrak. Working satellites leaves out those not active");
     mw.satelliteStatePopup.identifier = @"map.filter.satellitestate";
     mw.satelliteStatePopup.accessibilityLabel = T(@"Status");
     ADIFOnAction(mw.satelliteStatePopup, ^{ satelliteStateChosen(); });

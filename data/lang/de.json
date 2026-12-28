@@ -4372,6 +4372,14 @@
   "CelesTrak lists it as not working.": "CelesTrak führt ihn als außer Betrieb.",
   "SatNOGS DB lists no working transmitter.": "SatNOGS DB führt keinen funktionierenden Sender.",
   "SatNOGS DB's list of working transmitters hasn't come yet.": "Die Liste funktionierender Sender von SatNOGS DB ist noch nicht da.",
-  "The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working transmitter, or CelesTrak lists them as not working": "Die Satelliten nach Status. „Arbeitende Satelliten“ lässt die nicht aktiven weg: SatNOGS DB führt keinen funktionierenden Sender, oder CelesTrak führt sie als außer Betrieb"
+  "The satellites by status, from what operators reported to AMSAT in the last 3 days, else from the lists of SatNOGS DB and CelesTrak. Working satellites leaves out those not active": "Die Satelliten nach Status, nach dem, was Funkamateure AMSAT in den letzten 3 Tagen gemeldet haben, sonst nach den Listen von SatNOGS DB und CelesTrak. „Arbeitende Satelliten“ lässt die nicht aktiven weg",
+  "Telemetry only": "Nur Telemetrie",
+  "Not heard lately": "Zuletzt nicht gehört",
+  "heard {n}": "gehört {n}",
+  "telemetry only {n}": "nur Telemetrie {n}",
+  "not heard {n}": "nicht gehört {n}",
+  "Reports to AMSAT, last 3 days: {counts}.": "Meldungen an AMSAT, letzte 3 Tage: {counts}.",
+  "Reports, last 3 days": "Meldungen, letzte 3 Tage",
+  "Last heard: {time}": "Zuletzt gehört: {time}"
  }
 }

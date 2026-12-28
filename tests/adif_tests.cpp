@@ -4805,6 +4805,26 @@ static void testSatellites() {
               sat::stateOf('-', true, true) == State::Inactive && sat::stateOf('D', false, false) == State::Inactive &&
               sat::stateOf('+', false, false) == State::Unknown,
           "satellites: a state from the catalog's code and whether a transmitter works, unknown until that is known");
+    // What operators report to AMSAT (status.amsat.org/api/v1, 1.5, read 2026-12-28) comes before the lists.
+    const std::vector<sat::Heard> heard = sat::parseAmsat(
+        R"({"data":[{"name":"AO-7_[U/v]","report":"Not Heard","report_count":14,"latest_observation_time":"2026-12-28T03:00:00Z"},
+            {"name":"AO-7_[V/a]","report":"Heard","report_count":22,"latest_observation_time":"2026-12-28T01:06:00Z"},
+            {"name":"AO-7_[V/a]","report":"Not Heard","report_count":3,"latest_observation_time":"2026-12-28T02:00:00Z"},
+            {"name":"KNACKSAT-2_[VHF_Digi]","report":"Telemetry Only","report_count":2,"latest_observation_time":"bad"},
+            {"name":"X","report":"Heard","report_count":"many"},{"report":"Heard","report_count":1},7],"meta":{}})",
+        R"({"data":[{"name":"AO-7_[U/v]","norad_cat_id":7530},{"name":"AO-7_[V/a]","norad_cat_id":7530},{"name":"KNACKSAT-2_[VHF_Digi]","norad_cat_id":null}]})");
+    CHECK(heard.size() == 3 && heard[0].catalog == 7530 && heard[0].mode == "U/v" && heard[0].notHeard == 14 && heard[0].last.empty() &&
+              heard[1].heard == 22 && heard[1].notHeard == 3 && heard[1].last == "2026-12-28T01:06:00Z" && heard[2].catalog == 0 &&
+              heard[2].name == "KNACKSAT-2" && heard[2].mode == "VHF Digi" && heard[2].telemetry == 2 && heard[2].last.empty() &&
+              sat::parseAmsat("<html>", "").empty() && sat::parseAmsat(R"({"data":{}})", "").empty(),
+          "satellites: AMSAT's reports, a row a mode (%zu)", heard.size());
+    auto one = [](int yes, int telemetry, int no) { return sat::Heard{1, "A", "FM", yes, telemetry, no, ""}; };
+    CHECK(sat::stateOf('P', true, true, {one(35, 0, 3)}) == State::Active && sat::stateOf('+', true, true, {heard[0], heard[1]}) == State::Partial &&
+              sat::stateOf('+', true, true, {one(1, 0, 8)}) == State::Partial && sat::stateOf('+', true, true, {one(0, 2, 5)}) == State::Telemetry &&
+              sat::stateOf('+', true, true, {one(0, 0, 23)}) == State::NotHeard && sat::stateOf('+', true, true, {one(0, 0, 1)}) == State::Active &&
+              sat::stateOf('+', true, false, {one(0, 0, 5)}) == State::Inactive && sat::stateOf('-', true, false, {one(3, 0, 0)}) == State::Active &&
+              sat::stateOf('D', true, true, {one(3, 0, 0)}) == State::Inactive,
+          "satellites: what operators hear comes before the lists; one report of not hearing it changes nothing");
 
     // SGP4 (Vallado's code) against its published ephemeris for 00005 (TestSGP4/00005.e: TEME km, km/s, at 0 and 360 minutes).
     sat::Orbit vanguard(els[0]);
@@ -4904,7 +4924,8 @@ static void testSatellites() {
 
     using sat::Source;
     CHECK(sat::askAgainAt(Source::Elements, 200, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 200, 1000) == 1000 + 86400 &&
-              sat::askAgainAt(Source::Catalog, 200, 1000) == 1000 + 86400 && sat::askAgainAt(Source::Catalog, 403, 1000) == 1000 + 7200 &&
+              sat::askAgainAt(Source::Reports, 200, 1000) == 1000 + 3600 && sat::askAgainAt(Source::Reports, 429, 1000) == 1000 + 7200 &&
+              sat::askAgainAt(Source::ReportNames, 200, 1000) == 1000 + 86400 && sat::askAgainAt(Source::Catalog, 200, 1000) == 1000 + 86400 && sat::askAgainAt(Source::Catalog, 403, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 403, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 429, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 503, 1000) == 1000 + 900 && sat::askAgainAt(Source::Elements, 0, 1000) == 1000 + 600,
           "satellites: CelesTrak asked every 2 hours at most, SatNOGS once a day; 2 hours after a refusal, 15 minutes after a server's "
@@ -8686,6 +8707,8 @@ static void testSettingsPinned() {
         {"adifUpdateNote", "", "", ""},
         {"satelliteElementsNextAt", "", "0", ""},
         {"satelliteCatalogNextAt", "", "0", ""},
+        {"satelliteReportsNextAt", "", "0", ""},
+        {"satelliteReportNamesNextAt", "", "0", ""},
         {"satelliteTransmittersNextAt", "", "0", ""},
         {"panelSort", "", "", ""},
         {"qsoLookup", "", "", "off|country|qrz|hamqth"},

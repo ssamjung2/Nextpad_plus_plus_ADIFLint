@@ -4224,6 +4224,14 @@
   "CelesTrak lists it as not working.": "CelesTrak では動作していません。",
   "SatNOGS DB lists no working transmitter.": "SatNOGS DB に動作中の送信機がありません。",
   "SatNOGS DB's list of working transmitters hasn't come yet.": "SatNOGS DB の送信機の一覧はまだ届いていません。",
-  "The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working transmitter, or CelesTrak lists them as not working": "衛星を状態で絞り込みます。「動作中の衛星」は停止中のもの (SatNOGS DB に動作中の送信機がないか、CelesTrak で動作していないもの) を除きます"
+  "The satellites by status, from what operators reported to AMSAT in the last 3 days, else from the lists of SatNOGS DB and CelesTrak. Working satellites leaves out those not active": "衛星を状態で絞り込みます。過去 3 日に AMSAT へ寄せられた報告、なければ SatNOGS DB と CelesTrak の一覧によります。「動作中の衛星」は停止中のものを除きます",
+  "Telemetry only": "テレメトリーのみ",
+  "Not heard lately": "最近聞こえない",
+  "heard {n}": "聞こえた {n}",
+  "telemetry only {n}": "テレメトリーのみ {n}",
+  "not heard {n}": "聞こえない {n}",
+  "Reports to AMSAT, last 3 days: {counts}.": "AMSAT への報告、過去 3 日: {counts}。",
+  "Reports, last 3 days": "報告、過去 3 日",
+  "Last heard: {time}": "最後に聞こえた時刻: {time}"
  }
 }

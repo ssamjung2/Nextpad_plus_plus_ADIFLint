@@ -31,20 +31,25 @@ using Transmitters = std::vector<adif::sat::Transmitter>;
 
 constexpr double kLookEvery = 600;            // what is due is looked for this often while wanted
 constexpr long long kLongestWait = 24 * 3600;  // no wait is longer: one that is was kept while the clock was wrong
+constexpr double kReportsLast = 24 * 3600;    // AMSAT's reports older than this no longer say how things are
 constexpr double kStaleAfter = 24 * 3600;     // elements older than this say why they are
 
 NSString *const kElementsUrl = @"https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=csv";
 NSString *const kCatalogUrl = @"https://celestrak.org/satcat/records.php?GROUP=amateur&FORMAT=csv";
+NSString *const kReportsUrl = @"https://status.amsat.org/api/v1/summary.php?hours=72";
+NSString *const kReportNamesUrl = @"https://status.amsat.org/api/v1/catalog.php";
 NSString *const kTransmittersUrl = @"https://db.satnogs.org/api/transmitters/?format=json&alive=true";
 
 struct {
     bool wanted = false, loaded = false;
     bool client[2] = {false, false};  // who wants them, by Client
     std::string inHand;
-    bool askingElements = false, askingTransmitters = false, askingCatalog = false;
+    bool askingElements = false, askingTransmitters = false, askingCatalog = false, askingReports = false, askingReportNames = false;
     std::vector<Satellite> list;
     std::map<long long, Transmitters> transmitters;  // by catalog number
     std::map<long long, adif::sat::CatalogEntry> catalog;  // by catalog number
+    NSData *reports = nil, *reportNames = nil;        // AMSAT's answers: the first is read with the second's numbers
+    double reportsAt = 0;                             // when the first came
     std::string problem;                              // why CelesTrak's last request brought nothing
     NSTimer *timer = nil;
     id observer = nil;
@@ -59,13 +64,15 @@ std::string pathOf(Source source) {
     if (dir.empty()) return "";
     return dir + (source == Source::Elements  ? "/ADIFLint-satellites.csv"
                   : source == Source::Catalog ? "/ADIFLint-satellite-launches.csv"
+                  : source == Source::Reports ? "/ADIFLint-amsat-reports.json"
+                  : source == Source::ReportNames ? "/ADIFLint-amsat-satellites.json"
                                               : "/ADIFLint-satnogs.json");
 }
 
-// When the elements were downloaded (their copy's date), 0 with none.
-long long downloadedAt() {
+// When a source's answer was downloaded (its copy's date), 0 with none.
+long long downloadedAt(Source source = Source::Elements) {
     struct stat st{};
-    const std::string path = pathOf(Source::Elements);
+    const std::string path = pathOf(source);
     return path.empty() || stat(path.c_str(), &st) != 0 ? 0 : (long long)st.st_mtime;
 }
 
@@ -83,6 +90,19 @@ void giveTransmitters() {
     }
 }
 
+// AMSAT's reports given to the satellites, by catalog number, else by name.
+void giveReports() {
+    std::vector<adif::sat::Heard> all;
+    if (s.reports && std::fabs(difftime(time(nullptr), (time_t)s.reportsAt)) < kReportsLast)
+        all = adif::sat::parseAmsat(std::string_view((const char *)s.reports.bytes, s.reports.length),
+                                    std::string_view((const char *)s.reportNames.bytes, s.reportNames.length));
+    for (Satellite &one : s.list) {
+        one.reports.clear();
+        for (const adif::sat::Heard &r : all)
+            if (r.catalog ? r.catalog == one.elements.catalog : adif::sat::nameKey(r.name) == adif::sat::nameKey(one.name)) one.reports.push_back(r);
+    }
+}
+
 // The satellites from CelesTrak's CSV; false, the ones there kept, when it holds none.
 bool useElements(NSData *body) {
     std::vector<Satellite> fresh;
@@ -90,11 +110,12 @@ bool useElements(NSData *body) {
         adif::sat::Orbit orbit(e);
         if (!orbit.ok()) continue;
         std::string name = adif::sat::shortName(e.name);
-        fresh.push_back({std::move(e), std::move(name), std::move(orbit), {}});
+        fresh.push_back({std::move(e), std::move(name), std::move(orbit), {}, {}});
     }
     if (fresh.empty()) return false;
     s.list = std::move(fresh);
     giveTransmitters();
+    giveReports();
     return true;
 }
 
@@ -125,6 +146,9 @@ void useTransmitters(NSData *body, void (^done)(bool any)) {
 void load() {
     if (s.loaded) return;
     s.loaded = true;
+    s.reports = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Reports))];
+    s.reportNames = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::ReportNames))];
+    s.reportsAt = (double)downloadedAt(Source::Reports);
     if (NSData *elements = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Elements))]) useElements(elements);
     if (NSData *catalog = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Catalog))]) useCatalog(catalog);
     NSData *transmitters = [NSData dataWithContentsOfFile:ADIFString(pathOf(Source::Transmitters))];
@@ -140,6 +164,8 @@ void load() {
 const settings::Number &nextAt(Source source) {
     return source == Source::Elements  ? settings::satelliteElementsNextAt
            : source == Source::Catalog ? settings::satelliteCatalogNextAt
+           : source == Source::Reports ? settings::satelliteReportsNextAt
+           : source == Source::ReportNames ? settings::satelliteReportNamesNextAt
                                        : settings::satelliteTransmittersNextAt;
 }
 
@@ -189,8 +215,32 @@ void askCatalog() {
     });
 }
 
+// AMSAT's reports, or its list of satellites: one request for every satellite, as its guidelines ask.
+void askAmsat(Source source) {
+    const bool names = source == Source::ReportNames;
+    (names ? s.askingReportNames : s.askingReports) = true;
+    ADIFFetchDataStatus([NSURL URLWithString:names ? kReportNamesUrl : kReportsUrl], @"satellites", ^(NSData *body, NSInteger status, NSString *error) {
+        (names ? s.askingReportNames : s.askingReports) = false;
+        nextAt(source).set(adif::sat::askAgainAt(source, (int)status, (long long)time(nullptr)));
+        if (error || !body.length) return;  // the ones there stay in use for a day; the next look asks when due
+        if (names) s.reportNames = body;
+        else s.reports = body, s.reportsAt = (double)time(nullptr);
+        keep(source, body);
+        giveReports();
+        changed();
+    });
+}
+
 void askWhatIsDue() {
-    if (!s.wanted || ADIFOffline() || ADIFSlowNetwork()) return;
+    if (!s.wanted) return;
+    if (s.reports && difftime(time(nullptr), (time_t)s.reportsAt) >= kReportsLast) {  // too old to go by, Offline Mode or not
+        s.reports = nil;
+        giveReports();
+        changed();
+    }
+    if (ADIFOffline() || ADIFSlowNetwork()) return;
+    if (!s.askingReportNames && due(Source::ReportNames)) askAmsat(Source::ReportNames);
+    if (!s.askingReports && due(Source::Reports)) askAmsat(Source::Reports);
     if (!s.askingElements && due(Source::Elements)) askElements();
     if (!s.askingCatalog && due(Source::Catalog)) askCatalog();
     if (!s.askingTransmitters && due(Source::Transmitters)) askTransmitters();
@@ -261,26 +311,56 @@ static char catalogStatus(const Satellite &one) {
     return it == s.catalog.end() ? '?' : it->second.status;
 }
 
-adif::sat::State stateOf(const Satellite &one) { return adif::sat::stateOf(catalogStatus(one), transmittersKnown(), !one.transmitters.empty()); }
+adif::sat::State stateOf(const Satellite &one) { return adif::sat::stateOf(catalogStatus(one), transmittersKnown(), !one.transmitters.empty(), one.reports); }
 
 std::string stateName(adif::sat::State state) {
     switch (state) {
         case adif::sat::State::Active: return tr("Active");
         case adif::sat::State::Partial: return tr("Partly working");
+        case adif::sat::State::Telemetry: return tr("Telemetry only");
+        case adif::sat::State::NotHeard: return tr("Not heard lately");
         case adif::sat::State::Inactive: return tr("Not active");
         case adif::sat::State::Unknown: break;
     }
     return tr("Not known yet");
 }
 
+std::string lastHeard(const Satellite &one) {
+    std::string last;
+    for (const adif::sat::Heard &r : one.reports) last = std::max(last, r.last);
+    return last.size() < 16 ? "" : last.substr(0, 10) + " " + last.substr(11, 5) + " UTC";
+}
+
+static std::string countsText(int heard, int telemetry, int notHeard) {
+    std::string out;
+    auto add = [&](const char *text, int n) {
+        if (n) out += (out.empty() ? "" : ", ") + trf(text, {{"n", std::to_string(n)}});
+    };
+    add(N_("heard {n}"), heard), add(N_("telemetry only {n}"), telemetry), add(N_("not heard {n}"), notHeard);
+    return out;
+}
+
+std::vector<std::string> reportLines(const Satellite &one) {
+    std::vector<std::string> out;
+    for (const adif::sat::Heard &r : one.reports)
+        out.push_back((r.mode.empty() ? r.name : r.mode) + ": " + countsText(r.heard, r.telemetry, r.notHeard));
+    return out;
+}
+
 std::string stateReason(const Satellite &one) {
-    switch (stateOf(one)) {
+    int heard = 0, telemetry = 0, notHeard = 0;
+    for (const adif::sat::Heard &r : one.reports) heard += r.heard, telemetry += r.telemetry, notHeard += r.notHeard;
+    const adif::sat::State state = stateOf(one);
+    // Operators' reports, where the state is by them (adif::sat::stateOf).
+    if (state == adif::sat::State::NotHeard || (state != adif::sat::State::Inactive && heard + telemetry))
+        return trf("Reports to AMSAT, last 3 days: {counts}.", {{"counts", countsText(heard, telemetry, notHeard)}});
+    switch (state) {
         case adif::sat::State::Active: return tr("SatNOGS DB lists a working transmitter.");
         case adif::sat::State::Partial: return tr("CelesTrak lists it as partly working; SatNOGS DB lists a working transmitter.");
         case adif::sat::State::Inactive:
             if (catalogStatus(one) == 'D') return tr("CelesTrak lists it as no longer in orbit.");
             return catalogStatus(one) == '-' ? tr("CelesTrak lists it as not working.") : tr("SatNOGS DB lists no working transmitter.");
-        case adif::sat::State::Unknown: break;
+        default: break;
     }
     return tr("SatNOGS DB's list of working transmitters hasn't come yet.");
 }

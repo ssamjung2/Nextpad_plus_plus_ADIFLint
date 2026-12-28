@@ -129,6 +129,7 @@ struct StateChoice {
     const char *id, *title;
 };
 static constexpr StateChoice kStateChoices[] = {{"", N_("Working satellites")}, {"active", N_("Active")}, {"partial", N_("Partly working")},
+                                                {"telemetry", N_("Telemetry only")}, {"notheard", N_("Not heard lately")},
                                                 {"inactive", N_("Not active")}, {"all", N_("Any status")}};
 
 bool satelliteStatePasses(const satellites::Satellite &s) {
@@ -137,6 +138,8 @@ bool satelliteStatePasses(const satellites::Satellite &s) {
     if (v == "all") return true;
     if (v == "active") return state == adif::sat::State::Active;
     if (v == "partial") return state == adif::sat::State::Partial;
+    if (v == "telemetry") return state == adif::sat::State::Telemetry;
+    if (v == "notheard") return state == adif::sat::State::NotHeard;
     if (v == "inactive") return state == adif::sat::State::Inactive;
     return state != adif::sat::State::Inactive;
 }
@@ -280,7 +283,13 @@ std::string passClock(const adif::sat::Pass &p) { return p.rise <= nowJd() ? tr(
 #pragma mark - What the selected panel says
 
 void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &facts, std::string &details) {
-    if (const satellites::Satellite *s = satelliteOf(catalog)) details += "# " + tr("Status") + "\n" + satellites::stateReason(*s) + "\n";
+    if (const satellites::Satellite *s = satelliteOf(catalog)) {
+        details += "# " + tr("Status") + "\n" + satellites::stateReason(*s) + "\n";
+        if (!s->reports.empty()) {
+            details += "# " + tr("Reports, last 3 days") + " (AMSAT, status.amsat.org, CC BY 4.0)\n";
+            for (const std::string &line : satellites::reportLines(*s)) details += line + "\n";
+        }
+    }
     const std::vector<adif::sat::Pass> *next = passesOf(catalog);
     std::string pass;
     std::vector<std::string> then;
@@ -331,7 +340,9 @@ ADIFMapSatelliteNotes notesFor(const satellites::Satellite &s) {
     const bool up = placed && placed->fromStation && placed->look.elevation > 0;
     const adif::sat::State state = satellites::stateOf(s);
     out.lines.push_back(trf("Status: {status}", {{"status", satellites::stateName(state)}}));
-    if (state != adif::sat::State::Active) out.lines.push_back(satellites::stateReason(s));
+    if (state != adif::sat::State::Active || !s.reports.empty()) out.lines.push_back(satellites::stateReason(s));
+    if (const std::string when = satellites::lastHeard(s); !when.empty()) out.lines.push_back(trf("Last heard: {time}", {{"time", when}}));
+    if (!s.reports.empty()) out.lines.push_back("AMSAT, status.amsat.org, CC BY 4.0");
     // Those it can be worked by; with none, the first heard.
     std::vector<const adif::sat::Transmitter *> list;
     for (const adif::sat::Transmitter &t : s.transmitters)

@@ -1,14 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The amateur satellites for the Map and Operating Aids: orbits, launch dates and states from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
-// never bundled, credited where shown). All are kept in the plugin config folder, so they work in Offline Mode too. Asked only
-// while wanted: CelesTrak every 2 hours at most (its catalog once a day), SatNOGS once a day (adif::sat::askAgainAt), across restarts.
+// The amateur satellites for the Map and Operating Aids: orbits, launch dates and states from CelesTrak's amateur group, transmitters
+// from SatNOGS DB (CC BY-SA 4.0) and what operators hear from AMSAT's status page (CC BY 4.0): never bundled, credited where shown.
+// All are kept in the plugin config folder, so they work in Offline Mode too, and asked for only while wanted, no more often than
+// adif::sat::askAgainAt says, across restarts.
 //
-// Settings:      satelliteElementsNextAt, satelliteCatalogNextAt, satelliteTransmittersNextAt (when each may be asked again).
+// Settings:      satellite…NextAt (when each source may be asked again).
 // Notifications: ADIFSatellitesChangedNotification, ADIFSatelliteInHandChangedNotification.
-// Network:       GET requests to celestrak.org and db.satnogs.org through Foundation/Network.h's downloads session; none in Offline
-//                Mode or on a slow network connection.
+// Network:       GET to celestrak.org, db.satnogs.org and status.amsat.org by Network.h's downloads session; not offline or on a slow link.
 // Threading:     called on the main thread; SatNOGS's answer (2.3 MB on 2026-12-26) is read on a background queue.
 #pragma once
 
@@ -33,6 +33,7 @@ struct Satellite {
     std::string name;
     adif::sat::Orbit orbit;
     std::vector<adif::sat::Transmitter> transmitters;
+    std::vector<adif::sat::Heard> reports;  ///< what operators told AMSAT in the last three days, a row a mode; empty once a day old
 };
 
 /// Who wants the satellites: the Map, open with the layer; Operating Aids, showing one while the Map's layer is ticked.
@@ -57,6 +58,9 @@ std::string launched(const Satellite &satellite);
 adif::sat::State stateOf(const Satellite &satellite);
 std::string stateName(adif::sat::State state);
 std::string stateReason(const Satellite &satellite);
+/// When operators last heard it, to the minute ("2026-12-28 04:45 UTC"), "" not in the last three days; and their reports, a line a mode.
+std::string lastHeard(const Satellite &satellite);
+std::vector<std::string> reportLines(const Satellite &satellite);
 /// Whether SatNOGS's transmitters are known: until they are, a satellite without one may only not have been asked about.
 bool transmittersKnown();
 /// The status line: how many and when their orbits were downloaded, or why there are none (Offline Mode, asking, a problem).

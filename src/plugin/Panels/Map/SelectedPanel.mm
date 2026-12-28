@@ -515,10 +515,11 @@ void showChosenFacts(const ADIFMapHit &h) {
             if (const satellites::Satellite *known = satelliteOf(s.catalog)) {
                 const adif::sat::State state = satellites::stateOf(*known);
                 NSString *symbol = state == adif::sat::State::Active     ? @"checkmark.circle"
-                                   : state == adif::sat::State::Partial  ? @"exclamationmark.circle"
-                                   : state == adif::sat::State::Inactive ? @"xmark.circle"
+                                   : state == adif::sat::State::Partial || state == adif::sat::State::Telemetry ? @"exclamationmark.circle"
+                                   : state == adif::sat::State::Inactive || state == adif::sat::State::NotHeard ? @"xmark.circle"
                                                                          : @"questionmark.circle";
                 facts.push_back({symbol, tr("Status"), satellites::stateName(state)});
+                if (const std::string when = satellites::lastHeard(*known); !when.empty()) facts.push_back({@"ear", tr("Last heard"), when.substr(5)});  // no year: the panel is narrow
             }
             char at[64];
             snprintf(at, sizeof at, "%.1f° %c, %.1f° %c", std::fabs(s.lat), s.lat < 0 ? 'S' : 'N', std::fabs(s.lon), s.lon < 0 ? 'W' : 'E');

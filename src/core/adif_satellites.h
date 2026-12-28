@@ -46,11 +46,26 @@ struct CatalogEntry {
 };
 /// The catalog's CSV by catalog number. A row with no catalog number is left out.
 std::map<long long, CatalogEntry> parseCatalog(std::string_view csv);
-/// Whether a satellite can be used. Unknown: SatNOGS's list hasn't come yet.
-enum class State { Unknown, Active, Partial, Inactive };
-/// Its state from the catalog's code ('?' none) and whether SatNOGS lists a working transmitter (`known`: its list has come). The code
-/// alone won't do: the catalog calls amateur satellites long silent working (AO-85, 2026-12-27).
-State stateOf(char catalogStatus, bool known, bool transmits);
+/// What operators told AMSAT of one of a satellite's modes over some days (status.amsat.org, CC BY 4.0), as numbers of reports.
+struct Heard {
+    long long catalog = 0;  ///< norad_cat_id, 0 when AMSAT has none
+    std::string name;       ///< "AO-7"
+    std::string mode;       ///< "V/a"
+    int heard = 0;          ///< Heard, and Crew Active
+    int telemetry = 0;      ///< Telemetry Only
+    int notHeard = 0;       ///< Not Heard
+    std::string last;       ///< when it was last heard, its telemetry too: "2026-12-28T04:45:00Z", "" never
+};
+/// AMSAT's summary.php, a row a mode, numbered from its catalog.php; empty when the summary isn't one.
+std::vector<Heard> parseAmsat(std::string_view summaryJson, std::string_view catalogJson);
+
+/// Whether a satellite can be used. Unknown: nothing says yet. NotHeard: listed as working, but operators don't hear it.
+enum class State { Unknown, Active, Partial, Telemetry, NotHeard, Inactive };
+/// Its state. What operators report comes first: a mode works when at least as many heard it as not; every mode reported working is
+/// Active, some of them or fewer reports for than against Partial, telemetry alone Telemetry, and two or more reports of not hearing it
+/// NotHeard (one may be a poor pass). With no such reports, from the lists: the catalog's code ('?' none) and whether SatNOGS lists a
+/// working transmitter (`known`: its list has come). The lists alone won't do: they call long silent ones working (AO-91, 2026-12-28).
+State stateOf(char catalogStatus, bool known, bool transmits, const std::vector<Heard> &reports = {});
 /// Whether a satellite was released from the ISS: its international designator is the station's launch (1998-067) and not the
 /// station itself (1998-067A), so the catalog gives the station's launch date for it, not its own.
 bool releasedFromIss(std::string_view objectId);
@@ -158,11 +173,12 @@ std::string mhzText(long long lowHz, long long highHz = 0);
 std::string nameKey(std::string_view name);
 
 /// Where the satellites' data comes from: CelesTrak's elements, SatNOGS DB's transmitters, CelesTrak's catalog (launch
-/// dates, states).
-enum class Source { Elements, Transmitters, Catalog };
+/// dates, states), AMSAT's reports of what is heard and its list of satellites (their catalog numbers).
+enum class Source { Elements, Transmitters, Catalog, Reports, ReportNames };
 /// When `source` may be asked again (seconds since 1970) after answering `httpStatus` (0: no answer came) at `now`. CelesTrak checks
 /// for new elements every 2 hours and asks clients to stop on errors, waiting 15 minutes after a 500 or 503; SatNOGS's list changes
-/// slowly and is big, so once a day, as is the catalog (launch dates and states). No answer at all (no network) is tried again in 10
+/// slowly and is big, so once a day, as are the catalog (launch dates and states) and AMSAT's
+/// list; AMSAT's reports once an hour (it asks for 5 minutes at least, and to be left alone for a while on errors). No answer at all (no network) is tried again in 10
 /// minutes.
 long long askAgainAt(Source source, int httpStatus, long long now);
 

@@ -496,6 +496,9 @@ inline constexpr Text adifUpdateNote{"adifUpdateNote", kText, "", "", kInternal,
 inline constexpr Number satelliteElementsNextAt{"satelliteElementsNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
 /// When CelesTrak may be asked for its catalog (the satellites' launch dates and states) again (seconds since 1970).
 inline constexpr Number satelliteCatalogNextAt{"satelliteCatalogNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
+/// When AMSAT may be asked again for what operators hear, and for its list of satellites (seconds since 1970).
+inline constexpr Number satelliteReportsNextAt{"satelliteReportsNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
+inline constexpr Number satelliteReportNamesNextAt{"satelliteReportNamesNextAt", 0, unbounded, kInternal, Owner::satellites, page::none, panel::none};
 /// When SatNOGS DB may be asked for their transmitters again (seconds since 1970).
 inline constexpr Number satelliteTransmittersNextAt{"satelliteTransmittersNextAt", 0, unbounded, kInternal, Owner::satellites, page::none,
                                                     panel::none};
@@ -898,7 +901,8 @@ inline constexpr Number mapFilterRecords{"mapFilterRecords", 0, {0, 3}, kView, O
 /// one's name.
 inline constexpr Text mapFilterSatellite{"mapFilterSatellite", kText, "", "", kView, Owner::map, page::none, panel::map,
                                          kKeptByView | kResetByMapClear};
-/// The satellites shown by whether they work: "" those not known to be silent, "active", "partial", "inactive", "all".
+/// The satellites shown by whether they work: "" all but the inactive, "active", "partial",
+/// "telemetry", "notheard", "inactive", "all".
 inline constexpr Text mapFilterSatelliteState{"mapFilterSatelliteState", kText, "", "", kView, Owner::map, page::none, panel::map,
                                               kKeptByView | kResetByMapClear};
 /// The place filters limit the POTA parks not worked too (POTA's Overlay).
