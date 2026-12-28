@@ -320,15 +320,16 @@ void drawing() {
               "night shaded where the sun is down, day left alone (night %.3f to %.3f, day %.3f to %.3f)", brightness(before, night),
               brightness(after, night), brightness(before, day), brightness(after, day));
         snapshot(mapw, "map-day-night");
-        {   // The grey line alone, where the border crosses the equator in the Indian Ocean (the sun over 3.2 W: at 86.8 E): strongest on
+        {   // The grey line alone, where the border crosses the equator in the Pacific, clear of the legend (the sun over 3.2 W: at 93.2 W): strongest on
             // the border, as strong on either side of it, gone 5.5 degrees from it.
             mapDisplaySet(@"daynight", false);
             NSBitmapImageRep *gold = mapImage();
             auto tint = [&](double off) {
-                const NSPoint p = pointFor(86.8 + off, 0.6);
+                const NSPoint p = pointFor(-93.2 + off, 0.6);
                 return colourGap(colourAt(before, p), colourAt(gold, p));
             };
-            const double on = tint(0), dayside = tint(-2), nightside = tint(2);
+            snapshot(mapw, "map-grey-line");
+            const double on = tint(0), dayside = tint(2), nightside = tint(-2);
             CHECK(on > 0.08 && dayside > 0.03 && dayside < on && nightside < on && std::fabs(dayside - nightside) < 0.25 * on && tint(-5.5) < 0.01 &&
                       tint(5.5) < 0.01,
                   "the grey line is on the border between day and night: %.3f there, %.3f 2 degrees into the day, %.3f into the night, %.3f and %.3f past "
