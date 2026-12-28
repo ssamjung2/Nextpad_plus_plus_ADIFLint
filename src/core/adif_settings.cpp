@@ -458,10 +458,10 @@ const std::vector<const Spec *> &all() {
         &aidsLevel.of.spec, &aidsTiming.of.spec, &aidsTopicsOff.of.spec, &aidsHistory.of.spec,
         // Static Map
         &contactMapSpotInfo.spec, &staticMapSize.spec, &staticMapShow.spec, &staticMapOverlays.spec, &staticMapRegion.spec,
-        &staticMapMyRegion.spec,
+        &staticMapMyRegion.spec, &staticMapSpotsColour.spec, &staticMapChosenColour.spec, &staticMapHistoryColour.spec,
         // Log Table
         &tableHidden.spec, &tableLotw.spec, &tableSort.spec, &tableButtonsHidden.spec, &tableFiltersHidden.spec, &tablePanels.spec,
-        &tableToolbarAdded.spec, &tableSideWidth.spec, &tableRecent.spec,
+        &tableToolbarAdded.spec, &tableSideWidth.spec, &tableSidePlace.spec, &tableSideShare.spec, &tableRecent.spec,
         // Spots
         &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec, &spotsFiltersHidden.spec,
         &spotsButtonsHidden.spec, &spotsColumns.spec,

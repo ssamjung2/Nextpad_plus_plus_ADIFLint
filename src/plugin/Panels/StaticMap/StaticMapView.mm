@@ -200,7 +200,8 @@ NSString *regionTitle(const std::string &id) {
         if (staticmap::showing("history")) [me setNeedsDisplay:YES];
     });
     settings::observe({&settings::staticMapSize.spec, &settings::staticMapShow.spec, &settings::staticMapOverlays.spec,
-                       &settings::staticMapRegion.spec, &settings::staticMapMyRegion.spec},
+                       &settings::staticMapRegion.spec, &settings::staticMapMyRegion.spec, &settings::staticMapSpotsColour.spec,
+                       &settings::staticMapChosenColour.spec, &settings::staticMapHistoryColour.spec},
                       self, ^(NSNotification *) { [me setNeedsDisplay:YES]; });
     _minute = [NSTimer scheduledTimerWithTimeInterval:60 repeats:YES block:^(NSTimer *timer) {
         if (!me) return [timer invalidate];
@@ -419,6 +420,29 @@ NSString *regionTitle(const std::string &id) {
     item(show, N(@"Spots (the Hunt's)"), @selector(showToggled:), @"staticmap.show.spots", staticmap::showing("spots"), @"spots");
     item(show, N(@"Log History (Your QSOs)"), @selector(showToggled:), @"staticmap.show.history", staticmap::showing("history"),
          @"history");
+    // The colours of its dots, each with its swatch.
+    static const std::pair<const char *, NSString *> kColours[] = {
+        {"", N(@"Standard")},   {"red", N(@"Red")},   {"orange", N(@"Orange##colour")}, {"yellow", N(@"Yellow")},
+        {"green", N(@"Green")}, {"mint", N(@"Mint")}, {"teal", N(@"Teal")},             {"blue", N(@"Blue")},
+        {"purple", N(@"Purple")}, {"pink", N(@"Pink")}, {"brown", N(@"Brown")},         {"gray", N(@"Grey")}};
+    auto colours = [&](NSString *title, const char *what, const settings::Text &kept) {
+        NSMenuItem *holder = [show addItemWithTitle:T(title) action:nil keyEquivalent:@""];
+        holder.submenu = [[NSMenu alloc] initWithTitle:T(title)];
+        for (const auto &[key, name] : kColours) {
+            NSMenuItem *mi = item(holder.submenu, name, @selector(colourChosen:),
+                                  [NSString stringWithFormat:@"staticmap.colour.%s.%s", what, *key ? key : "standard"], kept.get() == key,
+                                  [NSString stringWithFormat:@"%s %s", what, key]);
+            if (NSColor *colour = staticmap::dotColour(key))
+                mi.image = [NSImage imageWithSize:NSMakeSize(12, 12) flipped:NO drawingHandler:^BOOL(NSRect r) {
+                    [colour setFill];
+                    [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(r, 1, 1)] fill];
+                    return YES;
+                }];
+        }
+    };
+    colours(N(@"Spots' Colour"), "spots", settings::staticMapSpotsColour);
+    colours(N(@"Chosen Spot's Colour"), "chosen", settings::staticMapChosenColour);
+    colours(N(@"Log History's Colour"), "history", settings::staticMapHistoryColour);
     if (!compact) [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *overlays = [menu addItemWithTitle:T(@"Overlays") action:nil keyEquivalent:@""];
     overlays.submenu = [[NSMenu alloc] initWithTitle:T(@"Overlays")];
@@ -458,6 +482,14 @@ NSString *regionTitle(const std::string &id) {
 }
 - (void)showToggled:(NSMenuItem *)sender {
     staticmap::toggleShow([sender.representedObject UTF8String]);
+    self.needsDisplay = YES;
+}
+- (void)colourChosen:(NSMenuItem *)sender {  // "spots red"; "spots " the standard one
+    NSArray<NSString *> *part = [sender.representedObject componentsSeparatedByString:@" "];
+    const settings::Text &kept = [part[0] isEqualToString:@"spots"]    ? settings::staticMapSpotsColour
+                                 : [part[0] isEqualToString:@"chosen"] ? settings::staticMapChosenColour
+                                                                       : settings::staticMapHistoryColour;
+    kept.set(part[1].UTF8String);
     self.needsDisplay = YES;
 }
 - (void)overlayToggled:(NSMenuItem *)sender {

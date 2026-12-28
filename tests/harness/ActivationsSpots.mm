@@ -254,6 +254,33 @@ void spots() {
               "refresh keeps WG0Y selected (%ld of %ld)", (long)spt.selectedRow, (long)rowsOf(spt));
         CHECK([labelWithLines(spw.contentView, 4) containsString:@"spots.wwff.co did not answer"],
               "a site that doesn't answer is named: %s", labelWithLines(spw.contentView, 4).UTF8String);
+        {   // The Static Map with Spots ticked: the one chosen here is its pink dot, standing out from the others.
+            NSWindow *map = showPanel(@"contactmap", @"Static Map");
+            NSView *mv = map.contentView;
+            auto toggleSpots = [&] {
+                NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:NSMakePoint(40, 40) modifierFlags:0 timestamp:0
+                                                windowNumber:map.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+                NSMenu *held = [mv menuForEvent:click];
+                choose(menuItemWith(held, @"staticmap.show.spots"));
+            };
+            auto pinks = [&] {
+                NSBitmapImageRep *rep = [mv bitmapImageRepForCachingDisplayInRect:mv.bounds];
+                [mv cacheDisplayInRect:mv.bounds toBitmapImageRep:rep];
+                int n = 0;
+                for (NSInteger y = 0; y < rep.pixelsHigh; ++y)
+                    for (NSInteger x = 0; x < rep.pixelsWide; ++x) {
+                        NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+                        n += c.redComponent > 0.9 && c.greenComponent < 0.4 && c.blueComponent > 0.25 && c.blueComponent < 0.65;
+                    }
+                return n;
+            };
+            const int before = map ? pinks() : -1;
+            if (map) toggleSpots();
+            const int marked = map ? pinks() : -1;
+            if (map) snapshot(map, "static-map-chosen-spot"), toggleSpots();
+            [map performClose:nil];
+            CHECK(before == 0 && marked > 40, "the spot chosen: a pink dot on the Static Map (%d pixels, %d without Spots)", marked, before);
+        }
         [findButton(spw.contentView, @"Use in New QSO") performClick:nil];
         pump(0.3);
         NSWindow *qw4 = qsoWindow();
@@ -310,6 +337,29 @@ void spots() {
                   [[bands labelForSegment:forty] isEqualToString:@"40m (2)"],
               "the band strip: All, then each band with its count (40m: %s)",
               forty > 0 ? [bands labelForSegment:forty].UTF8String : "none");
+        // A panel too narrow for the strip: the same bands in a menu, the panel no wider than it is given; wide again, the strip.
+        {
+            NSPopUpButton *menu = (NSPopUpButton *)viewWithIdentifier(spw.contentView, @"spots.bandmenu");
+            const NSRect was = spw.frame;
+            const NSSize least = spw.contentMinSize;
+            const NSInteger had = bands.segmentCount;
+            const bool same = menu.numberOfItems == had;
+            bands.segmentCount = 14;  // a busy evening's bands, wider than the panel
+            for (NSInteger i = had; i < 14; ++i) [bands setLabel:@"160m (12)" forSegment:i];
+            const CGFloat narrow = 420;
+            spw.contentMinSize = NSMakeSize(100, 100);
+            [spw setContentSize:NSMakeSize(narrow, 400)];
+            pump(0.3);
+            const CGFloat got = NSWidth(spw.contentView.frame);
+            const bool asMenu = bands.hidden && !menu.hidden && same;
+            snapshot(spw, "spots-narrow");
+            spw.contentMinSize = least;
+            bands.segmentCount = had;
+            [spw setFrame:was display:YES];
+            pump(0.3);
+            CHECK(asMenu && got <= narrow + 1 && !bands.hidden && menu.hidden,
+                  "narrow: the bands as a menu, %.0f wide of the %.0f given; wide again: the strip", got, narrow);
+        }
         if (forty > 0) segment(bands, forty);
         bool fortyOnly = rowsOf(spt) == 2;
         for (NSInteger r = 0; r < rowsOf(spt); ++r)

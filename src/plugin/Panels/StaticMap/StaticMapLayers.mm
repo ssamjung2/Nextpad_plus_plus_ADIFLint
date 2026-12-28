@@ -242,6 +242,15 @@ const std::vector<Dot> &logDots() {
 }
 }  // namespace
 
+NSColor *dotColour(const std::string &name) {
+    static NSDictionary<NSString *, NSColor *> *const colours = @{
+        @"red" : NSColor.systemRedColor, @"orange" : NSColor.systemOrangeColor, @"yellow" : NSColor.systemYellowColor,
+        @"green" : NSColor.systemGreenColor, @"mint" : NSColor.systemMintColor, @"teal" : NSColor.systemTealColor,
+        @"blue" : NSColor.systemBlueColor, @"purple" : NSColor.systemPurpleColor, @"pink" : NSColor.systemPinkColor,
+        @"brown" : NSColor.systemBrownColor, @"gray" : NSColor.systemGrayColor};
+    return colours[@(name.c_str())];
+}
+
 size_t drawHistory(const Projection &p) {
     const std::vector<Dot> &dots = logDots();
     NSBezierPath *solid = [NSBezierPath bezierPath], *open = [NSBezierPath bezierPath];
@@ -252,7 +261,7 @@ size_t drawHistory(const Projection &p) {
         if (d.confirmed) [solid appendBezierPathWithOvalInRect:r];
         else [open appendBezierPathWithOvalInRect:NSInsetRect(r, 0.5, 0.5)];
     }
-    NSColor *colour = [NSColor.systemOrangeColor colorWithAlphaComponent:0.85];
+    NSColor *colour = [(dotColour(settings::staticMapHistoryColour.get()) ?: NSColor.systemOrangeColor) colorWithAlphaComponent:0.85];
     [colour setFill];
     [solid fill];
     [colour setStroke];
@@ -265,22 +274,36 @@ size_t drawSpots(const Projection &p) {
     const std::vector<hunt::Placed> &spots = hunt::placed();
     const std::string chosen = hunt::chosen();
     NSBezierPath *needed = [NSBezierPath bezierPath], *others = [NSBezierPath bezierPath];
-    NSPoint ringed = NSMakePoint(NAN, NAN);
+    NSPoint marked = NSMakePoint(NAN, NAN);
     for (const hunt::Placed &s : spots) {
         NSPoint at = p.point(s.lon, s.lat);
         if (!NSPointInRect(at, p.map)) continue;
         [(s.needed ? needed : others) appendBezierPathWithOvalInRect:NSMakeRect(at.x - 2.5, at.y - 2.5, 5, 5)];
-        if (!chosen.empty() && s.call == chosen) ringed = at;
+        if (!chosen.empty() && s.call == chosen) marked = at;
     }
-    [[theme::faint() colorWithAlphaComponent:0.8] setFill];
+    NSColor *own = dotColour(settings::staticMapSpotsColour.get());
+    [(own ? [own colorWithAlphaComponent:0.5] : [theme::faint() colorWithAlphaComponent:0.8]) setFill];
     [others fill];
-    [theme::fine() setFill];
+    [(own ?: theme::fine()) setFill];
     [needed fill];
-    if (!std::isnan(ringed.x)) {
-        NSBezierPath *ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(ringed.x - 5.5, ringed.y - 5.5, 11, 11)];
-        ring.lineWidth = 1.5;
-        [NSColor.labelColor setStroke];
-        [ring stroke];
+    if (!std::isnan(marked.x)) {  // as the contact is marked, in a colour of its own, and named
+        NSBezierPath *dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(marked.x - 6, marked.y - 6, 12, 12)];
+        NSShadow *halo = [[NSShadow alloc] init];
+        halo.shadowColor = NSColor.controlBackgroundColor;
+        halo.shadowBlurRadius = 3;
+        NSColor *colour = dotColour(settings::staticMapChosenColour.get()) ?: NSColor.systemPinkColor;
+        [colour setFill];
+        [dot fill];
+        dot.lineWidth = 2;
+        [NSColor.whiteColor setStroke];
+        [dot stroke];
+        NSString *call = @(chosen.c_str());
+        NSDictionary *font = @{NSFontAttributeName : theme::small(NSFontWeightSemibold), NSForegroundColorAttributeName : NSColor.labelColor,
+                               NSShadowAttributeName : halo};
+        const NSSize size = [call sizeWithAttributes:font];
+        const bool left = marked.x + 10 + size.width > NSMaxX(p.map);
+        const CGFloat y = std::clamp(marked.y - size.height / 2, NSMinY(p.map), std::max(NSMinY(p.map), NSMaxY(p.map) - size.height));
+        [call drawAtPoint:NSMakePoint(left ? marked.x - 10 - size.width : marked.x + 10, y) withAttributes:font];
     }
     return spots.size();
 }

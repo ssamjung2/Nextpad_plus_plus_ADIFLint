@@ -580,6 +580,14 @@ inline constexpr Text staticMapRegion{"staticMapRegion", kChoice, "", "|world|na
                                       page::none, panel::staticMap};
 /// The region chosen by dragging a box: west,south,east,north in degrees (east past 180 when it crosses the date line).
 inline constexpr Text staticMapMyRegion{"staticMapMyRegion", kText, "", "", kView, Owner::staticMap, page::none, panel::staticMap};
+/// The colours of its dots, "" the standard one: the hunt's spots, the spot chosen in the Spots panel, your log's QSOs.
+inline constexpr const char *kDotColours = "|red|orange|yellow|green|mint|teal|blue|purple|pink|brown|gray";
+inline constexpr Text staticMapSpotsColour{"staticMapSpotsColour", kChoice, "", kDotColours, kView, Owner::staticMap, page::none,
+                                           panel::staticMap};
+inline constexpr Text staticMapChosenColour{"staticMapChosenColour", kChoice, "", kDotColours, kView, Owner::staticMap, page::none,
+                                            panel::staticMap};
+inline constexpr Text staticMapHistoryColour{"staticMapHistoryColour", kChoice, "", kDotColours, kView, Owner::staticMap, page::none,
+                                             panel::staticMap};
 
 // MARK: - Log Table
 
@@ -593,13 +601,17 @@ inline constexpr Text tableSort{"tableSort", kText, "", "", kView, Owner::logTab
 inline constexpr Flag tableButtonsHidden{"tableButtonsHidden", kOff, kView, Owner::logTable, page::none, panel::logTable};
 /// The Log Table's filter bar hidden by its Filters button (its choices last the session; the search stays).
 inline constexpr Flag tableFiltersHidden{"tableFiltersHidden", kOff, kView, Owner::logTable, page::none, panel::logTable};
-/// The Logbook's panels shown at the table's right, by name ("details", "map", "summary", "awards"), in no order; "none" with every
-/// one off (empty reads as its default).
-inline constexpr Text tablePanels{"tablePanels", kList, "details", ",", kView, Owner::logTable, page::none, panel::logTable};
+/// The Logbook's panels shown at the table's right, by name ("details", "map", "summary", "awards"): details, and the first named of
+/// the other three; "none" with every one off (empty reads as its default).
+inline constexpr Text tablePanels{"tablePanels", kList, "details,map", ",", kView, Owner::logTable, page::none, panel::logTable};
 /// The toolbar items added once to an arrangement kept before they were in the default set (LogbookToolbar.mm), by identifier.
 inline constexpr Text tableToolbarAdded{"tableToolbarAdded", kList, "", ",", kInternal, Owner::logTable, page::none, panel::logTable};
 /// Their column's width, in points.
 inline constexpr Number tableSideWidth{"tableSideWidth", 300, {200, 900}, kView, Owner::logTable, page::none, panel::logTable};
+/// Where the Map, Summary or Awards is, from the Details: above them or below.
+inline constexpr Text tableSidePlace{"tableSidePlace", kChoice, "above", "above|below", kView, Owner::logTable, page::none, panel::logTable};
+/// Its share of the column's height, in percent.
+inline constexpr Number tableSideShare{"tableSideShare", 40, {15, 85}, kView, Owner::logTable, page::none, panel::logTable};
 /// The logs the Logbook showed last, newest first (its Log pop-up's Recent), by path; at most ten.
 inline constexpr Text tableRecent{"tableRecent", kList, "", "|", kInternal, Owner::logTable, page::none, panel::none};
 

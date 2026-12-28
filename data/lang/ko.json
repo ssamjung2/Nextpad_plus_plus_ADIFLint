@@ -4269,6 +4269,20 @@
   "{speed} away": "{speed} 멀어짐",
   "{speed} closer": "{speed} 가까워짐",
   "{what}: no longer watched.": "{what}: 더 이상 주시하지 않습니다.",
-  "{what}: you are told 10 minutes before it passes over.": "{what}: 통과 10분 전에 알립니다."
+  "{what}: you are told 10 minutes before it passes over.": "{what}: 통과 10분 전에 알립니다.",
+  "Spots' Colour": "스폿 색상",
+  "Chosen Spot's Colour": "선택한 스폿 색상",
+  "Log History's Colour": "로그 기록 색상",
+  "Orange##colour": "주황",
+  "Yellow": "노랑",
+  "Mint": "민트",
+  "Teal": "청록",
+  "Purple": "보라",
+  "Pink": "분홍",
+  "Brown": "갈색",
+  "Grey": "회색",
+  "Panel": "패널",
+  "Put this panel above the Details": "이 패널을 세부 정보 위에 놓기",
+  "Put this panel under the Details": "이 패널을 세부 정보 아래에 놓기"
  }
 }

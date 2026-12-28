@@ -4269,6 +4269,20 @@
   "{speed} away": "{speed}で離れる",
   "{speed} closer": "{speed}で近づく",
   "{what}: no longer watched.": "{what}：ウォッチを終了しました。",
-  "{what}: you are told 10 minutes before it passes over.": "{what}：通過の10分前に通知します。"
+  "{what}: you are told 10 minutes before it passes over.": "{what}：通過の10分前に通知します。",
+  "Spots' Colour": "スポットの色",
+  "Chosen Spot's Colour": "選択したスポットの色",
+  "Log History's Colour": "ログ履歴の色",
+  "Orange##colour": "オレンジ",
+  "Yellow": "黄",
+  "Mint": "ミント",
+  "Teal": "ティール",
+  "Purple": "紫",
+  "Pink": "ピンク",
+  "Brown": "茶",
+  "Grey": "グレー",
+  "Panel": "パネル",
+  "Put this panel above the Details": "このパネルを詳細の上に置く",
+  "Put this panel under the Details": "このパネルを詳細の下に置く"
  }
 }

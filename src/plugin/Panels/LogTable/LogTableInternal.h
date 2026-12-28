@@ -185,7 +185,7 @@ const std::vector<adif::logfilter::Facts> &tableFacts();
 
 // In LogbookPanels.mm.
 
-/// The Logbook's panels, in the order the column shows them.
+/// The Logbook's panels, in their buttons' order: Details, and the three of which one shows at a time.
 enum PanelKind { kDetailsPanel, kMapPanel, kSummaryPanel, kAwardsPanel, kPanelKinds };
 /// The column of panels at the table's right (the pane's sideView), made once, with the table.
 void makePanels();
@@ -195,9 +195,9 @@ void panelsFollow(bool counts = false);
 /// Whether a panel is on (tablePanels), and its name ("Details").
 bool panelShown(PanelKind kind);
 NSString *panelTitle(PanelKind kind);
-/// A panel shown or hidden (its toolbar button).
+/// A panel shown or hidden (its toolbar button); Map, Summary and Awards each in place of the other two.
 void togglePanel(PanelKind kind);
-/// A panel on, if it isn't, and the column scrolled to it (the rows' menu's Show in Details, Log Summary and Awards).
+/// A panel on, if it isn't, from its top (the rows' menu's Show in Details, Log Summary and Awards).
 void showPanel(PanelKind kind);
 /// Whether the panels belong where the table is: the Logbook view or the table's own window, not a console frame of Operating or
 /// Activation (those have their own QSO Details and Static Map).

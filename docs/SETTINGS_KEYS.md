@@ -76,14 +76,19 @@ The columns:
 | `staticMapOverlays` | view state | list |  | separator "," | Static Map |  | contactmap |  |  |  |
 | `staticMapRegion` | view state | choice |  | \|world\|na\|sa\|eu\|af\|as\|oc\|mine | Static Map |  | contactmap |  |  |  |
 | `staticMapMyRegion` | view state | text |  |  | Static Map |  | contactmap |  |  |  |
+| `staticMapSpotsColour` | view state | choice |  | \|red\|orange\|yellow\|green\|mint\|teal\|blue\|purple\|pink\|brown\|gray | Static Map |  | contactmap |  |  |  |
+| `staticMapChosenColour` | view state | choice |  | \|red\|orange\|yellow\|green\|mint\|teal\|blue\|purple\|pink\|brown\|gray | Static Map |  | contactmap |  |  |  |
+| `staticMapHistoryColour` | view state | choice |  | \|red\|orange\|yellow\|green\|mint\|teal\|blue\|purple\|pink\|brown\|gray | Static Map |  | contactmap |  |  |  |
 | `tableHidden` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableLotw` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableSort` | view state | text |  |  | Log Table |  | logtable |  |  |  |
 | `tableButtonsHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableFiltersHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
-| `tablePanels` | view state | list | details | separator "," | Log Table |  | logtable |  |  |  |
+| `tablePanels` | view state | list | details,map | separator "," | Log Table |  | logtable |  |  |  |
 | `tableToolbarAdded` | internal | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableSideWidth` | view state | number | 300 | 200...900 | Log Table |  | logtable |  |  |  |
+| `tableSidePlace` | view state | choice | above | above\|below | Log Table |  | logtable |  |  |  |
+| `tableSideShare` | view state | number | 40 | 15...85 | Log Table |  | logtable |  |  |  |
 | `tableRecent` | internal | list |  | separator "\|" | Log Table |  |  |  |  |  |
 | `spotsProgram` | internal | text |  | the program the Spots panel listed | Spots |  |  |  |  | stored |
 | `spotsSpotholeProgram` | internal | text |  | Spothole's program the Spots panel showed | Spots |  |  |  |  | stored |

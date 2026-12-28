@@ -27,8 +27,9 @@ NSTextField *ADIFLabel(NSString *text) { return [NSTextField labelWithString:T(t
 @implementation ADIFWrapLabel
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
-    if (size.width > 0 && std::fabs(self.preferredMaxLayoutWidth - size.width) >= 0.5) {
-        self.preferredMaxLayoutWidth = size.width;
+    const CGFloat text = size.width - 4;  // its cell draws the text 2 points in at either side: measured wider, a last word is cut off
+    if (text > 0 && std::fabs(self.preferredMaxLayoutWidth - text) >= 0.5) {
+        self.preferredMaxLayoutWidth = text;
         [self invalidateIntrinsicContentSize];
     }
 }

@@ -1,13 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Logbook's panels (LogTableInternal.h): Details, Map, Summary and Awards, one above another in a column at the table's right
-// (the pane's sideView), each shown by its toolbar button, all following the rows shown (the search and the filter bar) and the
-// rows chosen. In the Logbook view and the table's own window; in a frame of Operating or Activation, which have QSO Details and
+// The Logbook's panels (LogTableInternal.h) in a column at the table's right (the pane's sideView): Details, and above or under it one
+// of Map, Summary and Awards, chosen by its toolbar button or the tabs over it, each part scrolling on its own; all following the
+// rows shown (the search and the filter bar) and the rows chosen. In the Logbook view and the table's own window; in a frame of Operating or Activation, which have QSO Details and
 // the Static Map of their own, the column hides.
 //
-// Settings:    tablePanels, tableSideWidth.
-// Identifiers: table.panels (the column), table.panel.{details,map,summary,awards} and their .title; table.fields, table.field.<field>
+// Settings:    tablePanels, tableSideWidth, tableSidePlace, tableSideShare.
+// Identifiers: table.panels (the column), table.panel.{details,map,summary,awards}, table.panel.details.title, table.side.tabs,
+//              table.side.place; table.fields, table.field.<field>
 //              (lower case), table.fields.add and its popover's table.fields.add.*; table.map; table.summary.<row>; table.awards.<row>.
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
@@ -129,19 +130,72 @@ struct Dot {
 
 @end
 
-// The column's content, flipped: its sections from the top.
-@interface ADIFPanelsColumn : NSView
+// A part's content, flipped: from its top.
+@interface ADIFPanelsContent : NSView
 @end
-@implementation ADIFPanelsColumn
+@implementation ADIFPanelsContent
 - (BOOL)isFlipped {
     return YES;
 }
 @end
 
-// The column: taken into another window with the table (a frame, the Logbook view, its own window), it asks again whether it belongs.
-@interface ADIFPanelsScroll : NSScrollView
+// The line between the two parts, dragged to share the column's height another way.
+@interface ADIFPanelsEdge : NSView
+@property(nonatomic, copy) void (^onDrag)(CGFloat y, BOOL done);  // how far down the column the pointer is
 @end
-@implementation ADIFPanelsScroll
+@implementation ADIFPanelsEdge
+- (void)resetCursorRects {
+    [self addCursorRect:self.bounds cursor:NSCursor.resizeUpDownCursor];
+}
+- (void)drawRect:(NSRect)dirty {
+    [theme::separator() setFill];
+    NSRectFill(NSMakeRect(0, std::floor(NSMidY(self.bounds)), NSWidth(self.bounds), 1));
+}
+- (void)mouseDown:(NSEvent *)event {
+}
+- (void)drag:(NSEvent *)event done:(BOOL)done {
+    if (self.onDrag) self.onDrag([self.superview convertPoint:event.locationInWindow fromView:nil].y, done);
+}
+- (void)mouseDragged:(NSEvent *)event {
+    [self drag:event done:NO];
+}
+- (void)mouseUp:(NSEvent *)event {
+    [self drag:event done:YES];
+}
+@end
+
+// The column: Details' part and the other panel's, one over the other, by frames; one alone has it all. Taken into another window with
+// the table (a frame, the Logbook view, its own window), it asks again whether it belongs.
+@interface ADIFPanelsColumn : NSView
+@property(nonatomic, strong) NSView *details, *other;  // hidden: not placed
+@property(nonatomic) BOOL otherUnder;                  // the other panel under Details, not above
+@property(nonatomic) CGFloat share;                    // the other's part of the height, 0 to 1
+@property(nonatomic, readonly) ADIFPanelsEdge *edge;
+@end
+@implementation ADIFPanelsColumn
+- (instancetype)initWithFrame:(NSRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _edge = [[ADIFPanelsEdge alloc] initWithFrame:NSZeroRect];
+    return self;
+}
+- (BOOL)isFlipped {
+    return YES;
+}
+- (void)layout {
+    [super layout];
+    const CGFloat w = NSWidth(self.bounds), h = NSHeight(self.bounds), gap = 9;
+    const bool both = !_details.hidden && !_other.hidden;
+    _edge.hidden = !both;
+    if (!both) {
+        _details.frame = _other.frame = self.bounds;
+        return;
+    }
+    const CGFloat room = std::max<CGFloat>(0, h - gap), least = std::min<CGFloat>(110, room / 2);
+    const CGFloat other = std::round(std::clamp(room * _share, least, room - least)), first = _otherUnder ? room - other : other;
+    (_otherUnder ? _details : _other).frame = NSMakeRect(0, 0, w, first);
+    _edge.frame = NSMakeRect(0, first, w, gap);
+    (_otherUnder ? _other : _details).frame = NSMakeRect(0, first + gap, w, room - first);
+}
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
     logtable::internal::panelsFollow();
@@ -151,9 +205,11 @@ struct Dot {
 namespace {
 
 struct Panels {
-    NSScrollView *column = nil;               // the pane's sideView
-    NSStackView *stack = nil;                 // its sections
-    NSView *sections[kPanelKinds] = {};       // each: its title, its content
+    ADIFPanelsColumn *column = nil;           // the pane's sideView
+    NSScrollView *scrolls[kPanelKinds] = {};  // each panel's content, scrolling on its own; the Map's none
+    NSView *sections[kPanelKinds] = {};       // each panel
+    NSSegmentedControl *tabs = nil;           // over the other panel: Map, Summary, Awards
+    NSButton *place = nil;                    // beside them: under Details, or above
     ADIFQsoDetailsView *details = nil;
     NSStackView *fieldsBox = nil;             // All Fields: its heading, the grid, Add Field…
     NSGridView *fields = nil;
@@ -169,11 +225,18 @@ struct Panels {
 };
 Panels panels;
 
-// The panels on: tablePanels read with its default ("details"); "none", none.
+// The panels on: tablePanels read with its default; "none", none. Of Map, Summary and Awards the first named: one at a time.
 std::vector<std::string> shownList() {
-    std::vector<std::string> items = settings::splitItems(settings::tablePanels.get(), ',');
-    items.erase(std::remove(items.begin(), items.end(), std::string("none")), items.end());
-    return items;
+    std::vector<std::string> out;
+    bool other = false;
+    for (const std::string &item : settings::splitItems(settings::tablePanels.get(), ',')) {
+        if (item == "none") continue;
+        const bool details = item == "details";
+        if (!details && other) continue;
+        other |= !details;
+        out.push_back(item);
+    }
+    return out;
 }
 
 std::set<std::string> shownSet() {
@@ -435,22 +498,25 @@ NSView *inset(NSView *v) {
     return s;
 }
 
-NSView *section(PanelKind kind, NSView *content) {
-    NSTextField *title = [NSTextField labelWithString:[ADIFString(tr(kTitles[kind])) uppercaseString]];
-    title.font = theme::footnote(NSFontWeightSemibold);
-    title.textColor = theme::faint();
-    title.identifier = [NSString stringWithFormat:@"table.panel.%@.title", kNames[kind]];
-    NSBox *rule = [[NSBox alloc] init];
-    rule.boxType = NSBoxSeparator;
-    NSView *heading = inset(title);
-    NSStackView *s = [NSStackView stackViewWithViews:@[ rule, heading, content ]];
-    s.orientation = NSUserInterfaceLayoutOrientationVertical;
-    s.alignment = NSLayoutAttributeLeading;
-    s.spacing = 6;
-    s.edgeInsets = NSEdgeInsetsMake(6, 0, 12, 0);
-    s.identifier = [@"table.panel." stringByAppendingString:kNames[kind]];
-    for (NSView *v in @[ rule, heading, content ]) [v.widthAnchor constraintEqualToAnchor:s.widthAnchor].active = YES;
-    return s;
+// A panel's content in a scroll view of its own, from its top and as wide as it.
+NSScrollView *scrolling(NSView *content) {
+    ADIFPanelsContent *page = [[ADIFPanelsContent alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    scroll.hasVerticalScroller = scroll.autohidesScrollers = YES;
+    scroll.drawsBackground = NO;
+    scroll.documentView = page;
+    [page addSubview:content];
+    page.translatesAutoresizingMaskIntoConstraints = content.translatesAutoresizingMaskIntoConstraints = NO;
+    NSClipView *clip = scroll.contentView;
+    [NSLayoutConstraint activateConstraints:@[
+        [page.topAnchor constraintEqualToAnchor:clip.topAnchor], [page.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
+        [page.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
+        [content.topAnchor constraintEqualToAnchor:page.topAnchor constant:6],
+        [content.leadingAnchor constraintEqualToAnchor:page.leadingAnchor],
+        [content.trailingAnchor constraintEqualToAnchor:page.trailingAnchor],
+        [content.bottomAnchor constraintEqualToAnchor:page.bottomAnchor constant:-12],
+    ]];
+    return scroll;
 }
 
 NSView *viewWithIdentifierIn(NSView *v, NSString *ident) {
@@ -470,14 +536,6 @@ NSGridView *grid(NSInteger columns) {
 }
 
 void make() {
-    ADIFPanelsColumn *content = [[ADIFPanelsColumn alloc] initWithFrame:NSMakeRect(0, 0, 300, 400)];
-    panels.stack = [[NSStackView alloc] initWithFrame:NSZeroRect];
-    panels.stack.orientation = NSUserInterfaceLayoutOrientationVertical;
-    panels.stack.alignment = NSLayoutAttributeLeading;
-    panels.stack.spacing = 0;
-    panels.stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [content addSubview:panels.stack];
-
     // Details: QSO Details' view (the chosen QSO: who, why it was worth having, your QSOs with the call), then All Fields.
     panels.details = [[ADIFQsoDetailsView alloc] initWithFrame:NSMakeRect(0, 0, 300, 120)];
     panels.details.chosenOnly = YES;
@@ -510,7 +568,6 @@ void make() {
 
     panels.map = [[ADIFLogbookMap alloc] initWithFrame:NSMakeRect(0, 0, 300, 190)];
     panels.map.identifier = @"table.map";
-    [panels.map.heightAnchor constraintEqualToConstant:190].active = YES;
     panels.summary = grid(2);
     panels.summary.identifier = @"table.summary";
     panels.awards = grid(3);
@@ -529,49 +586,102 @@ void make() {
     awards.edgeInsets = NSEdgeInsetsMake(0, theme::kMargin, 0, theme::kMargin);
     [rules.widthAnchor constraintEqualToAnchor:awards.widthAnchor constant:-2 * theme::kMargin].active = YES;
 
-    NSView *contents[kPanelKinds] = {details, inset(panels.map), inset(panels.summary), awards};
+    NSTextField *title = [NSTextField labelWithString:[ADIFString(tr(kTitles[kDetailsPanel])) uppercaseString]];
+    title.font = theme::footnote(NSFontWeightSemibold);
+    title.textColor = theme::faint();
+    title.identifier = @"table.panel.details.title";
+    NSView *heading = inset(title);
+    NSStackView *detailsPage = [NSStackView stackViewWithViews:@[ heading, details ]];
+    detailsPage.orientation = NSUserInterfaceLayoutOrientationVertical;
+    detailsPage.alignment = NSLayoutAttributeLeading;
+    detailsPage.spacing = 6;
+    for (NSView *v in @[ heading, details ]) [v.widthAnchor constraintEqualToAnchor:detailsPage.widthAnchor].active = YES;
+    NSView *contents[kPanelKinds] = {detailsPage, nil, inset(panels.summary), awards};
     for (int k = 0; k < kPanelKinds; ++k) {
-        panels.sections[k] = section((PanelKind)k, contents[k]);
-        [panels.stack addArrangedSubview:panels.sections[k]];
-        [panels.sections[k].widthAnchor constraintEqualToAnchor:panels.stack.widthAnchor].active = YES;
+        panels.scrolls[k] = contents[k] ? scrolling(contents[k]) : nil;
+        panels.sections[k] = panels.scrolls[k] ?: panels.map;
+        if (k != kMapPanel) panels.sections[k].identifier = [@"table.panel." stringByAppendingString:kNames[k]];
     }
 
-    panels.column = [[ADIFPanelsScroll alloc] initWithFrame:NSMakeRect(0, 0, 300, 400)];
-    panels.column.identifier = @"table.panels";
-    panels.column.hasVerticalScroller = YES;
-    panels.column.autohidesScrollers = YES;
-    panels.column.drawsBackground = NO;
-    panels.column.documentView = content;
-    content.translatesAutoresizingMaskIntoConstraints = NO;
-    NSClipView *clip = panels.column.contentView;
-    [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:clip.topAnchor], [content.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
-        [content.widthAnchor constraintEqualToAnchor:clip.widthAnchor],
-        [panels.stack.topAnchor constraintEqualToAnchor:content.topAnchor], [panels.stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [panels.stack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
-        [panels.stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+    // The other panel: its tabs and its place, over whichever of the three shows.
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (int k = kMapPanel; k < kPanelKinds; ++k) [names addObject:ADIFString(tr(kTitles[k]))];
+    panels.tabs = [NSSegmentedControl segmentedControlWithLabels:names trackingMode:NSSegmentSwitchTrackingSelectOne target:nil action:nil];
+    panels.tabs.identifier = @"table.side.tabs";
+    panels.tabs.controlSize = NSControlSizeSmall;
+    panels.tabs.accessibilityLabel = T(@"Panel");
+    [panels.tabs setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    ADIFOnAction(panels.tabs, ^{
+        const PanelKind kind = (PanelKind)(kMapPanel + panels.tabs.selectedSegment);
+        if (!panelShown(kind)) togglePanel(kind);
+    });
+    panels.place = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"arrow.up.arrow.down" accessibilityDescription:nil] target:nil
+                                      action:nil];
+    panels.place.identifier = @"table.side.place";
+    panels.place.bordered = NO;
+    panels.place.contentTintColor = theme::faint();
+    ADIFOnAction(panels.place, ^{ settings::tableSidePlace.set(settings::tableSidePlace.get() == "below" ? "above" : "below"); });
+    NSView *mapBox = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 160)];
+    mapBox.identifier = @"table.panel.map";
+    panels.map.frame = mapBox.bounds;
+    panels.map.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [mapBox addSubview:panels.map];
+    panels.sections[kMapPanel] = mapBox;
+    NSView *other = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+    for (NSView *v in @[ panels.tabs, panels.place, mapBox, panels.sections[kSummaryPanel], panels.sections[kAwardsPanel] ]) {
+        v.translatesAutoresizingMaskIntoConstraints = NO;
+        [other addSubview:v];
+    }
+    NSMutableArray<NSLayoutConstraint *> *c = [NSMutableArray arrayWithArray:@[
+        [panels.tabs.topAnchor constraintEqualToAnchor:other.topAnchor constant:4],
+        [panels.tabs.leadingAnchor constraintEqualToAnchor:other.leadingAnchor constant:theme::kMargin],
+        [panels.tabs.trailingAnchor constraintLessThanOrEqualToAnchor:panels.place.leadingAnchor constant:-6],
+        [panels.place.centerYAnchor constraintEqualToAnchor:panels.tabs.centerYAnchor],
+        [panels.place.trailingAnchor constraintEqualToAnchor:other.trailingAnchor constant:-theme::kMargin],
     ]];
+    for (NSView *v in @[ mapBox, panels.sections[kSummaryPanel], panels.sections[kAwardsPanel] ]) {
+        NSLayoutConstraint *bottom = [v.bottomAnchor constraintEqualToAnchor:other.bottomAnchor];
+        bottom.priority = NSLayoutPriorityRequired - 1;  // while the column has no height yet
+        [c addObjectsFromArray:@[
+            [v.topAnchor constraintEqualToAnchor:panels.tabs.bottomAnchor constant:6], [v.leadingAnchor constraintEqualToAnchor:other.leadingAnchor],
+            [v.trailingAnchor constraintEqualToAnchor:other.trailingAnchor], bottom
+        ]];
+    }
+    [NSLayoutConstraint activateConstraints:c];
+
+    panels.column = [[ADIFPanelsColumn alloc] initWithFrame:NSMakeRect(0, 0, 300, 400)];
+    panels.column.identifier = @"table.panels";
+    panels.column.details = panels.sections[kDetailsPanel];
+    panels.column.other = other;
+    for (NSView *v in @[ panels.column.details, other, panels.column.edge ]) [panels.column addSubview:v];
+    panels.column.edge.onDrag = ^(CGFloat y, BOOL done) {
+        const CGFloat h = std::max<CGFloat>(1, NSHeight(panels.column.bounds));
+        const double share = std::clamp((panels.column.otherUnder ? h - y : y) / h, 0.15, 0.85);
+        panels.column.share = share;
+        panels.column.needsLayout = YES;
+        if (done) settings::tableSideShare.set(std::lround(share * 100));
+    };
 }
 
-// Each panel shown as tablePanels says, the column while one is and it belongs where the table is; then what they show.
+// Each panel shown as tablePanels says, the column while one is and it belongs where the table is.
 void place() {
     if (!panels.column || !table.w) return;
     const std::set<std::string> on = shownSet();
-    bool any = false;
+    int other = -1;
     for (int k = 0; k < kPanelKinds; ++k) {
         const BOOL hide = !on.count(ADIFStd(kNames[k]));
         if (panels.sections[k].hidden != hide) panels.sections[k].hidden = hide;
-        any |= !hide;
+        if (k != kDetailsPanel && !hide) other = k;
     }
-    // The first shown has no rule above it.
-    bool first = true;
-    for (int k = 0; k < kPanelKinds; ++k) {
-        if (panels.sections[k].hidden) continue;
-        NSStackView *s = (NSStackView *)panels.sections[k];
-        s.arrangedSubviews.firstObject.hidden = first;
-        first = false;
-    }
-    const BOOL hideColumn = !any || !wanted();
+    const BOOL under = settings::tableSidePlace.get() == "below";
+    panels.column.other.hidden = other < 0;
+    if (other >= 0) panels.tabs.selectedSegment = other - kMapPanel;
+    panels.column.otherUnder = under;
+    panels.column.share = settings::tableSideShare.get() / 100.0;
+    panels.place.hidden = panels.column.details.hidden;
+    panels.place.toolTip = panels.place.accessibilityLabel = under ? T(@"Put this panel above the Details") : T(@"Put this panel under the Details");
+    panels.column.needsLayout = YES;
+    const BOOL hideColumn = on.empty() || !wanted();
     if (panels.column.hidden != hideColumn) panels.column.hidden = hideColumn;
 }
 
@@ -640,9 +750,8 @@ void makePanels() {
     table.w.sideWidth = settings::tableSideWidth.get();
     table.w.onSideWidth = ^(CGFloat width) { settings::tableSideWidth.set(std::lround(width)); };
     table.w.sideView = panels.column;
-    ui::observe(ADIFSettingChangedNotification, nil, panels.column, ^(NSNotification *note) {
-        if (settings::changed(note, {&settings::tablePanels.spec})) panelsFollow(true);
-    });
+    settings::observe({&settings::tablePanels.spec, &settings::tableSidePlace.spec, &settings::tableSideShare.spec}, panels.column,
+                      ^(NSNotification *) { panelsFollow(true); });
     ui::observe(ADIFViewChangedNotification, nil, panels.column, ^(NSNotification *) { panelsFollow(); });
     place();
 }
@@ -661,8 +770,14 @@ void togglePanel(PanelKind kind) {
     std::vector<std::string> items = shownList();
     const std::string name = ADIFStd(kNames[kind]);
     auto it = std::find(items.begin(), items.end(), name);
-    if (it == items.end()) items.push_back(name);
-    else items.erase(it);
+    if (it != items.end()) {
+        items.erase(it);
+    } else if (kind == kDetailsPanel) {
+        items.insert(items.begin(), name);
+    } else {  // in place of the other of the three that showed
+        items.erase(std::remove_if(items.begin(), items.end(), [](const std::string &i) { return i != "details"; }), items.end());
+        items.push_back(name);
+    }
     if (items.empty()) items.push_back("none");  // empty would read as its default
     settings::tablePanels.setItems(items);
 }
@@ -671,11 +786,9 @@ NSString *panelTitle(PanelKind kind) { return ADIFString(tr(kTitles[kind])); }
 
 void showPanel(PanelKind kind) {
     if (!panelShown(kind)) togglePanel(kind);  // the column follows the setting (its observer), this turn
-    dispatch_async(dispatch_get_main_queue(), ^{  // after that pass: the section shown and laid out
-        NSView *section = panels.sections[kind];
-        if (!section || section.hidden || !panels.column) return;
+    dispatch_async(dispatch_get_main_queue(), ^{  // after that pass: the panel shown and laid out
         [panels.column layoutSubtreeIfNeeded];
-        [section scrollRectToVisible:section.bounds];
+        if (NSView *page = panels.scrolls[kind].documentView) [page scrollPoint:NSZeroPoint];  // from its top
     });
 }
 

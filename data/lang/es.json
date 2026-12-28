@@ -4417,6 +4417,20 @@
   "{speed} away": "{speed}, se aleja",
   "{speed} closer": "{speed}, se acerca",
   "{what}: no longer watched.": "{what}: ya no se vigila.",
-  "{what}: you are told 10 minutes before it passes over.": "{what}: recibirá un aviso 10 minutos antes de que pase."
+  "{what}: you are told 10 minutes before it passes over.": "{what}: recibirá un aviso 10 minutos antes de que pase.",
+  "Spots' Colour": "Color de los spots",
+  "Chosen Spot's Colour": "Color del spot elegido",
+  "Log History's Colour": "Color del historial del log",
+  "Orange##colour": "Naranja",
+  "Yellow": "Amarillo",
+  "Mint": "Menta",
+  "Teal": "Verde azulado",
+  "Purple": "Morado",
+  "Pink": "Rosa",
+  "Brown": "Marrón",
+  "Grey": "Gris",
+  "Panel": "Panel",
+  "Put this panel above the Details": "Poner este panel encima de los detalles",
+  "Put this panel under the Details": "Poner este panel debajo de los detalles"
  }
 }

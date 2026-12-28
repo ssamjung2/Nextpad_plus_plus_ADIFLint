@@ -1154,9 +1154,11 @@ Right-click the map for its menu; a frame's ⋯ menu has the same items. Each ch
 - **Show**: **The Contact** (with your station and the way between, at first), **Spots (the Hunt's)** and **Log History (Your
   QSOs)**, each a tick.
   - Spots are the stations the Spots panel lists (else the Interactive Map's On the Air), as small dots. Those you need are
-    green, and the one chosen in the Spots panel is ringed.
+    green, and the one chosen in the Spots panel is a larger pink dot, rimmed in white, with its call.
   - Log History draws your QSOs, each where its record says (LAT and LON, a grid square), else in its country. Confirmed
     QSOs are solid dots, the others rings.
+  - **Spots' Colour**, **Chosen Spot's Colour** and **Log History's Colour** give each a colour of your own (**Standard** puts
+    the first one back). With a colour of your own, the spots you need are in it and the others are fainter.
   - With The Contact unticked, the caption names the region and what is shown.
 - **Overlays**: **Grid Squares** (fields across much of the world, squares closer in), **Countries** (their names, where there is room; the borders are always drawn), **US States**,
   **CQ Zones**, **ITU Zones** and **Day and Night** (where it is night now, shaded and drawn again each minute).
@@ -1556,7 +1558,8 @@ and it is kept for next time.
 show only it, **All** for every band. It is the Map's band filter too. The **mode** pop-up keeps one mode group (CW, Phone
 or Data, a submode with its mode: USB is Phone, FT4 Data) or every mode; the Activation view's mode buttons set it as
 well. **Submode** then keeps one of the group's modes (SSB, FT8, FT4...), each listed with how many spots it has now; it
-is dimmed under All modes. The search field filters by call, park or country.
+is dimmed under All modes. The search field filters by call, park or country. In a panel too narrow
+for every band on one line, the strip is a menu of the same bands.
 
 **Filters**, beside the search field, hides the hunt's ticks, the mode and the band strip, and the search field stays;
 while they are hidden the button counts those that are on ("Filters (2)"). The **ⓘ** beside it says what the colours
@@ -1626,10 +1629,12 @@ Filters…**. **Filters** hides the bar, and says how many filters are still on 
 quits; whether the bar shows is remembered. With a filter on and no row chosen, Bulk Edit and Shift QSO Times act on the rows
 shown (**Bulk Edit 12 Rows Shown…**).
 
-At the table's right, in the Logbook view and the Log Table's own window, are the Logbook's panels, one above another. The
-toolbar's **Details**, **Map**, **Summary** and **Awards** buttons show and hide them (also in the toolbar's **Panels** menu when
-the window is narrow); Details shows as it comes. Drag the column's left edge to make it wider or narrower. They follow the rows
-the filters and the filter box show, and the rows you choose:
+At the table's right, in the Logbook view and the Log Table's own window, are the Logbook's panels: **Details**, and one of
+**Map**, **Summary** and **Awards** above it (the Map as it comes). Choose which one with the tabs over it, or the toolbar's
+buttons, which also hide it, or Details (in the toolbar's **Panels** menu when the window is narrow). The arrows button beside the
+tabs puts it under the Details, or above again; drag the line between the two to share the height, and the column's left edge to
+make it wider or narrower. Each part scrolls on its own. They follow the rows the filters and the filter box show, and the rows
+you choose:
 
 - **Details**: the first row chosen, as QSO Details shows it (who it was, why it was worth having, your QSOs with the call),
   then **All Fields**: every field of the record, each to type in. Return, or leaving the field, writes it, one undo step each;

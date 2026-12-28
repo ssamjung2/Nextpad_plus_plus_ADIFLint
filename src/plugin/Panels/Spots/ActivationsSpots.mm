@@ -59,7 +59,7 @@ struct Spots {
     ADIFToolPane *w = nil;      // the panel's content: the hunt's controls, the table, buttons and status line
     ADIFPanelHost *host = nil;  // w in a panel host, shown through it (in its own window or a console frame), which has the window
     NSSearchField *search = nil;
-    NSPopUpButton *mode = nil, *submode = nil;
+    NSPopUpButton *mode = nil, *submode = nil, *bandMenu = nil;  // bandMenu: the strip as a menu, in a panel too narrow for it
     NSSegmentedControl *needed = nil, *bands = nil;
     std::string submodeChosen;          // the Submode chosen, upper case ("" Any), in the mode group it was chosen in
     int submodeGroup = -1;
@@ -213,6 +213,16 @@ static void ticked() {
 
 #pragma mark - The band strip
 
+// The strip where the panel is wide enough for every band on one line, else the same bands as a menu. The strip never widens the
+// panel (its compression resistance, in open()): in a frame of the console, that would put the panel's right side past the screen.
+static void fitBands() {
+    const CGFloat room = NSWidth(spots.bands.superview.bounds);
+    if (room < 1) return;
+    const BOOL narrow = spots.bands.fittingSize.width > room;
+    if (spots.bands.hidden != narrow) spots.bands.hidden = narrow;
+    if (spots.bandMenu.hidden == narrow) spots.bandMenu.hidden = !narrow;
+}
+
 // Every band the hunt has spots on, with how many in brackets ("40m (2)"), after "All" and its count; the band chosen kept there
 // with none.
 static void fillBands(const std::vector<std::pair<std::string, size_t>> &counts, size_t total) {
@@ -233,6 +243,10 @@ static void fillBands(const std::vector<std::pair<std::string, size_t>> &counts,
         if (adif::equalsNoCase(bands[i], chosen)) g.selectedSegment = (NSInteger)i;
     }
     spots.strip = bands;
+    [spots.bandMenu removeAllItems];
+    for (const std::string &l : labels) [spots.bandMenu.menu addItemWithTitle:ADIFString(l) action:nil keyEquivalent:@""];
+    [spots.bandMenu selectItemAtIndex:g.selectedSegment];
+    fitBands();
 }
 
 // The Submode: "Any", then each mode the group's spots on the band carry, with how many ("FT8 (12)"); the one chosen kept there with
@@ -688,7 +702,19 @@ void open() {
             NSInteger i = spots.bands.selectedSegment;
             if (i >= 0 && (size_t)i < spots.strip.size()) hunt::setBand(spots.strip[(size_t)i]);
         });
-        NSView *bandFilters = [w addOptionRow:@[ spots.bands ]];
+        [spots.bands setContentCompressionResistancePriority:200 forOrientation:NSLayoutConstraintOrientationHorizontal];  // fitBands
+        spots.bandMenu = ADIFPopup(@[]);
+        spots.bandMenu.identifier = @"spots.bandmenu";
+        spots.bandMenu.toolTip = spots.bands.toolTip;
+        spots.bandMenu.accessibilityLabel = T(@"Band");
+        spots.bandMenu.hidden = YES;
+        ADIFOnAction(spots.bandMenu, ^{
+            NSInteger i = spots.bandMenu.indexOfSelectedItem;
+            if (i >= 0 && (size_t)i < spots.strip.size()) hunt::setBand(spots.strip[(size_t)i]);
+        });
+        NSView *bandFilters = [w addOptionRow:@[ spots.bands, spots.bandMenu ]];
+        bandFilters.postsFrameChangedNotifications = YES;
+        ui::observe(NSViewFrameDidChangeNotification, bandFilters, nil, ^(NSNotification *) { fitBands(); });
         w.filterRows = @[ huntFilters, modeFilters, bandFilters ];
         w.filtersShown = !settings::spotsFiltersHidden.get();
         w.onFiltersShown = ^(BOOL on) { settings::spotsFiltersHidden.set(!on); };

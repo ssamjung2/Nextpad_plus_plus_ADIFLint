@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Logbook's panels (src/plugin/Panels/LogTable/LogbookPanels.mm) in the Log Table's own window: the column at the table's right,
-// Details in it as it comes, its button lit; Details following the chosen row, every field to edit (one undo step each) and Add
-// Field…; the Map, Summary and Awards shown by their buttons and the Panels menu, counting the QSOs shown (the filters followed) or
-// chosen; the column hidden with every panel off.
+// the Map over Details in it as it comes, their buttons lit; Details following the chosen row, every field to edit (one undo step
+// each) and Add Field…; the Map, Summary and Awards one at a time, by their buttons, the Panels menu and the tabs, counting the QSOs
+// shown (the filters followed) or chosen; under Details and back; the column hidden with every panel off.
 //
 // Needs:    nothing; it leaves the log, the panels and the window as it found them.
 
@@ -89,12 +89,12 @@ void panels() {
         return done;
     };
 
-    // As it comes: Details alone, its button lit; with none chosen, the hint to choose a row.
+    // As it comes: the Map over Details, their buttons lit; with none chosen, the hint to choose a row.
     std::string labels;
     for (NSToolbarItem *b in buttons.subitems) labels += (labels.empty() ? "" : ", ") + std::string(b.label.UTF8String);
     choose(@"DL1BBB");  // a row chosen and let go: nothing chosen, whatever a part before left chosen
     choose(nil);
-    CHECK(buttons && labels == "Details, Map, Summary, Awards" && lit() == "1000" && shown(@"table.panels") && sections() == "details",
+    CHECK(buttons && labels == "Details, Map, Summary, Awards" && lit() == "1100" && shown(@"table.panels") && sections() == "details map",
           "Logbook panels: the buttons %s, lit %s; the column shown (%d) with %s", labels.c_str(), lit().c_str(), shown(@"table.panels"),
           sections().c_str());
     NSView *hint = view(@"qsodetails.hint");
@@ -159,27 +159,57 @@ void panels() {
 
     // The Map, Summary and Awards: by their buttons, and the Panels menu.
     click(@"log.toolbar.map");
+    const bool mapOff = sections() == "details" && lit() == "1000" && iniValue("tablePanels") == "details";
+    click(@"log.toolbar.map");
     NSString *caption = view(@"table.map").accessibilityLabel;
+    // One over the other, neither over the other's room: the Map above, then under Details, then above again.
+    auto top = [&](NSString *ident) {  // how far down the column it starts, and its height
+        NSView *v = view(ident), *column = view(@"table.panels");
+        const NSRect r = [v convertRect:v.bounds toView:column];
+        return NSMakePoint(NSMinY(r), NSHeight(r));
+    };
+    const NSPoint map1 = top(@"table.panel.map"), details1 = top(@"table.panel.details");
+    snapshot(lw, "logbook-map-above");
+    NSButton *place = (NSButton *)view(@"table.side.place");
+    [place sendAction:place.action to:place.target];
+    pump(0.3);
+    const NSPoint map2 = top(@"table.panel.map"), details2 = top(@"table.panel.details");
+    const std::string under = iniValue("tableSidePlace");
+    [place sendAction:place.action to:place.target];
+    pump(0.3);
+    CHECK(mapOff && map1.x + map1.y <= details1.x && details2.x + details2.y <= map2.x && map1.y > 60 && details1.y > 60 && under == "below" &&
+              top(@"table.panel.map").x == map1.x,
+          "Logbook panels: the Map above Details (%.0f+%.0f, %.0f), under it (%.0f+%.0f, %.0f; %s), above again", map1.x, map1.y, details1.x,
+          details2.x, details2.y, map2.x, under.c_str());
     CHECK(sections() == "details map" && lit() == "1100" && iniValue("tablePanels") == "details,map" &&
               [caption isEqualToString:@"1 QSO chosen"],
           "Logbook panels: the Map's button shows it (%s; lit %s; %s), its caption %s", sections().c_str(), lit().c_str(),
           iniValue("tablePanels").c_str(), caption.UTF8String);
     NSMenu *menu = buttons.menuFormRepresentation.submenu;
-    for (NSString *k in @[ @"summary", @"awards" ]) {
-        for (NSInteger i = 0; i < menu.numberOfItems; ++i)
-            if ([[menu itemAtIndex:i].identifier isEqualToString:[@"log.toolbar.panels." stringByAppendingString:k]])
-                [menu performActionForItemAtIndex:i];
-    }
-    pump(0.3);
+    auto tab = [&](NSInteger i) {  // the tabs over the panel: Map, Summary, Awards
+        NSSegmentedControl *tabs = (NSSegmentedControl *)view(@"table.side.tabs");
+        tabs.selectedSegment = i;
+        [tabs sendAction:tabs.action to:tabs.target];
+        pump(0.3);
+    };
     choose(nil);
     caption = view(@"table.map").accessibilityLabel;
-    CHECK(sections() == "details map summary awards" && lit() == "1111" && [caption hasPrefix:@"4 QSOs shown"],
-          "Logbook panels: the Panels menu shows Summary and Awards (%s; lit %s); none chosen, the Map counts the QSOs shown (%s)",
+    for (NSInteger i = 0; i < menu.numberOfItems; ++i)
+        if ([[menu itemAtIndex:i].identifier isEqualToString:@"log.toolbar.panels.summary"]) [menu performActionForItemAtIndex:i];
+    pump(0.3);
+    CHECK(sections() == "details summary" && lit() == "1010" && [caption hasPrefix:@"4 QSOs shown"],
+          "Logbook panels: the Panels menu puts Summary in the Map's place (%s; lit %s); none chosen, the Map counted the QSOs shown (%s)",
           sections().c_str(), lit().c_str(), caption.UTF8String);
     CHECK(text(@"table.summary.qsos") == "4" && text(@"table.summary.confirmed").rfind("3 (LoTW 1", 0) == 0 &&
               text(@"table.summary.bands").find("20m 2") != std::string::npos,
           "Logbook panels: Summary counts 4 QSOs (%s), 3 confirmed (%s), 20m 2 (%s)", text(@"table.summary.qsos").c_str(),
           text(@"table.summary.confirmed").c_str(), text(@"table.summary.bands").c_str());
+    snapshot(lw, "logbook-summary");
+    NSTextField *said = (NSTextField *)view(@"qsodetails.hint");
+    const CGFloat needs = [said.cell cellSizeForBounds:NSMakeRect(0, 0, NSWidth(said.frame), 1000)].height;
+    CHECK(NSHeight(said.frame) + 0.5 >= needs, "Logbook panels: the hint whole, %.0f high of the %.0f its text takes", NSHeight(said.frame), needs);
+    tab(2);
+    CHECK(sections() == "details awards" && lit() == "1001", "Logbook panels: the Awards tab (%s; lit %s)", sections().c_str(), lit().c_str());
     // DXCC and WAS take LoTW and cards, not eQSL; WAZ takes eQSL's Authenticity Guaranteed too.
     CHECK(text(@"table.awards.dxcc.worked") == "4" && text(@"table.awards.dxcc.confirmed") == "2" &&
               text(@"table.awards.was.worked") == "1 of 50" && text(@"table.awards.was.confirmed") == "1" &&
@@ -190,7 +220,6 @@ void panels() {
           text(@"table.awards.waz.worked").c_str(), text(@"table.awards.waz.confirmed").c_str(), text(@"table.awards.pota.worked").c_str());
 
     snapshot(lw, "logbook-panels");
-    snapshotView(((NSScrollView *)view(@"table.panels")).documentView, "logbook-panels-all");
 
     // The filters followed: Band 20m, two QSOs.
     NSPopUpButton *band = (NSPopUpButton *)view(@"table.filter.band");
@@ -198,20 +227,24 @@ void panels() {
     NSInteger at = [band indexOfItemWithRepresentedObject:@"20m"];
     if (at >= 0) [band selectItemAtIndex:at], [band sendAction:band.action to:band.target];
     pump(0.3);
+    const std::string dxcc = text(@"table.awards.dxcc.worked");
+    tab(1);
+    const std::string qsos = text(@"table.summary.qsos");
+    tab(0);
     caption = view(@"table.map").accessibilityLabel;
-    CHECK(at >= 0 && text(@"table.summary.qsos") == "2" && text(@"table.awards.dxcc.worked") == "2" && [caption hasPrefix:@"2 QSOs shown"],
-          "Logbook panels: Band 20m: Summary %s, DXCC %s, the Map %s", text(@"table.summary.qsos").c_str(),
-          text(@"table.awards.dxcc.worked").c_str(), caption.UTF8String);
+    CHECK(at >= 0 && qsos == "2" && dxcc == "2" && [caption hasPrefix:@"2 QSOs shown"],
+          "Logbook panels: Band 20m: Summary %s, DXCC %s, the Map %s", qsos.c_str(), dxcc.c_str(), caption.UTF8String);
     NSButton *clear = (NSButton *)view(@"table.filter.clear");
     [clear sendAction:clear.action to:clear.target];
     pump(0.3);
 
-    // Every panel off: the column hides; Details back on, as it came.
-    for (NSString *k in @[ @"details", @"map", @"summary", @"awards" ]) click([@"log.toolbar." stringByAppendingString:k]);
+    // Every panel off: the column hides; Details and the Map back on, as it came.
+    for (NSString *k in @[ @"details", @"map" ]) click([@"log.toolbar." stringByAppendingString:k]);
     const bool hidden = !shown(@"table.panels") && lit() == "0000" && iniValue("tablePanels") == "none";
     click(@"log.toolbar.details");
-    CHECK(hidden && shown(@"table.panels") && sections() == "details" && iniValue("tablePanels") == "details",
-          "Logbook panels: every panel off hides the column (%d); Details back on shows it again (%s, %s)", hidden, sections().c_str(),
+    click(@"log.toolbar.map");
+    CHECK(hidden && shown(@"table.panels") && sections() == "details map" && iniValue("tablePanels") == "details,map",
+          "Logbook panels: every panel off hides the column (%d); Details and the Map back on show it again (%s, %s)", hidden, sections().c_str(),
           iniValue("tablePanels").c_str());
 
     H.doc = was;

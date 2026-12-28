@@ -4417,6 +4417,20 @@
   "{speed} away": "{speed} weg",
   "{speed} closer": "{speed} näher",
   "{what}: no longer watched.": "{what}: wird nicht mehr beobachtet.",
-  "{what}: you are told 10 minutes before it passes over.": "{what}: Sie werden 10 Minuten vor dem Überflug benachrichtigt."
+  "{what}: you are told 10 minutes before it passes over.": "{what}: Sie werden 10 Minuten vor dem Überflug benachrichtigt.",
+  "Spots' Colour": "Farbe der Spots",
+  "Chosen Spot's Colour": "Farbe des gewählten Spots",
+  "Log History's Colour": "Farbe des Log-Verlaufs",
+  "Orange##colour": "Orange",
+  "Yellow": "Gelb",
+  "Mint": "Mint",
+  "Teal": "Blaugrün",
+  "Purple": "Violett",
+  "Pink": "Rosa",
+  "Brown": "Braun",
+  "Grey": "Grau",
+  "Panel": "Bereich",
+  "Put this panel above the Details": "Diesen Bereich über die Details setzen",
+  "Put this panel under the Details": "Diesen Bereich unter die Details setzen"
  }
 }

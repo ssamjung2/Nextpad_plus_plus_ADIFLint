@@ -203,13 +203,13 @@ void managing() {
     // Show in Details, Log Summary and Awards: their panels on.
     clickToolbarItem(lw, @"log.toolbar.details");  // Details off
     pump(0.3);
-    const bool detailsOff = iniValue("tablePanels") == "none";
+    const bool detailsOff = iniValue("tablePanels") == "map";
     choose(@[ @"K1AAA" ]);
     perform(item(rowsMenu(), @"table.row.details"));
     perform(item(rowsMenu(), @"table.row.summary"));
     perform(item(rowsMenu(), @"table.row.awards"));
-    CHECK(detailsOff && iniValue("tablePanels") == "details,summary,awards",
-          "Logbook rows: Show in Details, Log Summary and Awards turn their panels on: %s", iniValue("tablePanels").c_str());
+    CHECK(detailsOff && iniValue("tablePanels") == "details,awards",
+          "Logbook rows: Show in Details, Log Summary and Awards turn their panels on, Awards in the Summary's place: %s", iniValue("tablePanels").c_str());
 
     // Renumber Serials…: asked, then each contest from 1 in time order (the rows shown, none chosen), one undo step.
     const std::string contest = head +
@@ -233,11 +233,10 @@ void managing() {
           "Logbook rows: Renumber Serials… asks (%s: %s / %s), then W1A 2 (after W2B), W2B 1, W3C 1; one undo step (%d):\n%s",
           asked.said.c_str(), asked.message.c_str(), asked.details.c_str(), H.undoActions - undo, H.doc.c_str());
 
-    // The panels as they came (Details alone, as the panels' part leaves them).
-    clickToolbarItem(lw, @"log.toolbar.summary");
-    clickToolbarItem(lw, @"log.toolbar.awards");
+    // The panels as they came (Details and the Map).
+    clickToolbarItem(lw, @"log.toolbar.map");
     pump(0.3);
-    CHECK(iniValue("tablePanels") == "details" || iniValue("tablePanels") == wasPanels, "Logbook rows: the panels back as they came: %s",
+    CHECK(iniValue("tablePanels") == "details,map" || iniValue("tablePanels") == wasPanels, "Logbook rows: the panels back as they came: %s",
           iniValue("tablePanels").c_str());
     H.doc = was;
     follow();

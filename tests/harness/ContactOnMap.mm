@@ -264,6 +264,14 @@ void staticMapMenu() {
           "nothing ticked: a hint (%s), kept as %s; The Contact again: %s", none.c_str(), kept.c_str(),
           iniValue("staticMapShow").c_str());
 
+    // The dots' colours: each its own, kept; Standard keeps nothing.
+    for (NSString *c in @[ @"spots.teal", @"chosen.yellow", @"history.purple" ]) choose([@"staticmap.colour." stringByAppendingString:c]);
+    const std::string dots = iniValue("staticMapSpotsColour") + " " + iniValue("staticMapChosenColour") + " " + iniValue("staticMapHistoryColour");
+    const bool ticked = on(@"staticmap.colour.spots.teal") && !on(@"staticmap.colour.spots.standard");
+    for (NSString *c in @[ @"spots.standard", @"chosen.standard", @"history.standard" ]) choose([@"staticmap.colour." stringByAppendingString:c]);
+    CHECK(dots == "teal yellow purple" && ticked && iniValue("staticMapSpotsColour").empty() && on(@"staticmap.colour.history.standard"),
+          "a colour for the spots, the chosen spot and Log History: kept (%s); Standard again", dots.c_str());
+
     // Overlays: each kept, each drawn.
     for (NSString *o in @[ @"grids", @"countries", @"states", @"cqzones", @"ituzones", @"daynight" ])
         choose([@"staticmap.overlay." stringByAppendingString:o]);

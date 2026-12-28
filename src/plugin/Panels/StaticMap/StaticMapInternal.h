@@ -4,7 +4,8 @@
 // What the Static Map's view (StaticMapView.mm) and its layers (StaticMapLayers.mm) share: where a place falls on the map drawn,
 // what its menu has chosen (Show, Overlays, Region, Size), and the layers under the contact.
 //
-// Settings:  staticMapSize, staticMapShow, staticMapOverlays, staticMapRegion, staticMapMyRegion (adif_settings.h).
+// Settings:  staticMapSize, staticMapShow, staticMapOverlays, staticMapRegion, staticMapMyRegion, staticMapSpotsColour,
+//            staticMapChosenColour, staticMapHistoryColour (adif_settings.h).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
@@ -45,9 +46,12 @@ double sizeHeight(const std::string &size);
 
 /// The overlays on, drawn thin over the land; Countries: their names.
 void drawOverlays(const Projection &p);
+/// A dot colour by its kept name ("red"), or nil for "" (the standard one).
+NSColor *dotColour(const std::string &name);
 /// Your QSOs (Show's Log History) as small dots, the confirmed ones solid; how many were placed.
 size_t drawHistory(const Projection &p);
-/// The hunt's spots (Show's Spots) as small dots, those you need green, the one chosen in the Spots panel ringed; how many.
+/// The hunt's spots (Show's Spots) as small dots, those you need green (in a colour of your own: the others fainter);
+/// the one chosen in the Spots panel a larger dot, rimmed in white, with its call. How many.
 size_t drawSpots(const Projection &p);
 
 }  // namespace staticmap
