@@ -211,6 +211,18 @@ void filters() {
     NSPopUpButton *power = nil;
     for (NSWindow *w in NSApp.windows)
         if (!power) power = (NSPopUpButton *)viewWithIdentifier(w.contentView, @"table.filter.power.more");
+    // Every row whole, a margin round them all.
+    NSView *content = power;
+    while (content && ![content.identifier isEqualToString:@"table.filter.more.content"]) content = content.superview;
+    CGFloat margin = content ? 1000 : -1;
+    for (NSString *kind in @[ @"program", @"country", @"grid", @"zone", @"distance", @"power", @"problems" ]) {
+        NSView *one = content ? viewWithIdentifier(content, [NSString stringWithFormat:@"table.filter.%@.more", kind]) : nil;
+        const NSRect at = one ? [one convertRect:one.bounds toView:content] : NSZeroRect, all = content.bounds;
+        margin = one ? std::min({margin, NSMinY(at) - NSMinY(all), NSMaxY(all) - NSMaxY(at), NSMinX(at) - NSMinX(all), NSMaxX(all) - NSMaxX(at)}) : -1;
+        if (margin < 0) break;
+    }
+    if (content) snapshot(content.window, "table-more-filters");
+    CHECK(margin >= 8, "Log Table: More Filters shows every row whole, %.0f points or more round them", margin);
     bool chosen = power && choose(power, @"3");
     CHECK(chosen && calls() == "JA1CCC" && [more.title isEqualToString:@"More Filters (1)…"],
           "Log Table: More Filters' Power over 100 W keeps JA1CCC (%s), the button says %s", calls().c_str(), more.title.UTF8String);

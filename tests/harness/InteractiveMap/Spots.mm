@@ -333,7 +333,11 @@ void spots() {
     CHECK(mapBox(@"show", @"spots").state == NSControlStateValueOn && mapBox(@"show", @"grid").state == NSControlStateValueOff &&
               mapBox(@"show", @"countries").state == NSControlStateValueOn && shown(@"map.group.spots") &&
               ((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind")).selectedSegment == 3,
-          "On the Air, the first time: the spots and their list, the countries worked, no squares");
+          "On the Air, the first time: the spots (%d) and their list (tab %ld), the countries worked (%d), no squares (%d); the Spots group shown %d, "
+          "the workflow %s, kept before: %s",
+          (int)mapBox(@"show", @"spots").state, (long)((NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind")).selectedSegment,
+          (int)mapBox(@"show", @"countries").state, (int)mapBox(@"show", @"grid").state, shown(@"map.group.spots"),
+          iniValue("mapWorkflow").c_str(), iniValue("mapWf1Saved").c_str());
     {  // On the Air's find: a grid is zoomed to and outlined; a call is placed (no callbook here: by its spot or country) and marked
         NSView *foundMap = nil;
         std::function<void(NSView *)> seek = [&](NSView *v) {

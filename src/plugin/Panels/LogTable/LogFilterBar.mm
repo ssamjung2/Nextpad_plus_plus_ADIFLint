@@ -430,6 +430,7 @@ void showMore() {
     NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
     grid.rowSpacing = 8;
     grid.columnSpacing = 8;
+    grid.rowAlignment = NSGridRowAlignmentFirstBaseline;
     [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
     for (NSInteger k = kFirstSecondary; k < kKinds; ++k) {
         NSTextField *label = [NSTextField labelWithString:ADIFString(tr(kLabels[k]) + ":")];
@@ -439,9 +440,12 @@ void showMore() {
         [grid addRowWithViews:@[ label, control ]];
     }
     NSStackView *stack = [NSStackView stackViewWithViews:@[ grid ]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;  // a horizontal one doesn't hold its insets above and below: rows cut off
     stack.edgeInsets = NSEdgeInsetsMake(14, 14, 14, 14);
     stack.identifier = @"table.filter.more.content";
     bar.morePopover = ui::popover(NSPopoverBehaviorTransient, stack);
+    [stack layoutSubtreeIfNeeded];
+    bar.morePopover.contentSize = stack.fittingSize;
     [bar.morePopover showRelativeToRect:bar.more.bounds ofView:bar.more preferredEdge:NSRectEdgeMaxY];
 }
 

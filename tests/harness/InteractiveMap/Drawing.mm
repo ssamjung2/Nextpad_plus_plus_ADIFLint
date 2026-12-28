@@ -117,8 +117,8 @@ void drawing() {
             NSView *reset = viewWithIdentifier(page, @"settings.mapdisplay.reset"),
                    *last = viewWithIdentifier(page, @"settings.mapdisplay.map");
             bool foot = reset && last && NSMaxY([reset convertRect:reset.bounds toView:nil]) < NSMinY([last convertRect:last.bounds toView:nil]);
-            CHECK(summed && popups.count == 18 && switches.count == 14 && off.empty() && foot,
-                  "Map Display in Settings' look: its 8 groups open, each heading its popups' choices (%s); %zu popups and %zu mini switches, "
+            CHECK(summed && popups.count == 19 && switches.count == 14 && off.empty() && foot,
+                  "Map Display in Settings' look: its 9 groups open, each heading its popups' choices (%s); %zu popups and %zu mini switches, "
                   "each in a row beside its name (not:%s); Reset at the foot (%d)",
                   said.c_str(), (size_t)popups.count, (size_t)switches.count, off.c_str(), foot);
         }
