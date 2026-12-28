@@ -3927,7 +3927,6 @@
   "Show or hide {panel} at the table's right": "Afficher ou masquer {panel} à droite du tableau",
   "Summary": "Résumé",
   "US states (DC counts for Maryland); confirmed by LoTW or QSL card": "États américains (DC compte pour le Maryland) ; confirmés par LoTW ou carte QSL",
-  "VUCC Satellite": "VUCC Satellite",
   "Years": "Années",
   "{n} QSO chosen|{n} QSOs chosen": {
    "one": "{n} QSO choisi",
@@ -3937,10 +3936,8 @@
    "one": "{n} QSO affiché",
    "other": "{n} QSO affichés"
   },
-  "{n} of {of}": "{n} sur {of}",
   "{what}, {n} placed": "{what}, {n} placés",
   "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "Choisissez une ligne : son QSO s’affiche ici en entier, qui c’était et pourquoi il valait la peine, avec chaque champ à modifier.",
-  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "Confirmés compte ce que chaque organisateur accepte : LoTW et cartes QSL, et pour le WAZ aussi eQSL Authenticity Guaranteed. Pointez un diplôme pour voir sa règle.",
   "Added a copy of the QSO at the end, without its upload and QSL statuses. Command-Z takes it away.|Added copies of the {n} QSOs at the end, without their upload and QSL statuses. Command-Z takes them away.": {
    "one": "{n} copie du QSO ajoutée à la fin, sans ses statuts d’envoi et de QSL. Commande-Z la retire.",
    "other": "Copies des {n} QSO ajoutées à la fin, sans leurs statuts d’envoi et de QSL. Commande-Z les retire."
@@ -4464,6 +4461,25 @@
   "In Order": "Dans l’ordre",
   "Copy as Picture": "Copier en image",
   "Copy as Text": "Copier en texte",
-  "Standard Summary": "Résumé standard"
+  "Standard Summary": "Résumé standard",
+  "From this log": "De ce journal",
+  "the QSOs shown": "les QSO affichés",
+  "{n} confirmed": "{n} confirmés",
+  "{n} worked": "{n} contactés",
+  "Missing: {n}": "Manquants : {n}",
+  "ARRL (LoTW credits)": "ARRL (crédits LoTW)",
+  "QRZ.com (estimated)": "QRZ.com (estimation)",
+  "asking…": "demande en cours…",
+  "Ask {site} again": "Redemander à {site}",
+  "Nothing yet.": "Rien pour l’instant.",
+  "Add Source": "Ajouter une source",
+  "This Log": "Ce journal",
+  "Accounts…": "Comptes…",
+  "Awards Shown": "Diplômes affichés",
+  "Each Band": "Par bande",
+  "Show What Is Missing": "Afficher ce qui manque",
+  "Show These QSOs": "Afficher ces QSO",
+  "Open Awards Window…": "Ouvrir la fenêtre des diplômes…",
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Click an award to filter the table to its QSOs; right-click to add sources and choose awards.": "Confirmé compte ce que chaque organisme accepte : LoTW et cartes QSL, et pour le WAZ aussi eQSL avec Authenticity Guaranteed. Cliquez sur un diplôme pour filtrer le tableau sur ses QSO ; clic droit pour ajouter des sources et choisir les diplômes."
  }
 }

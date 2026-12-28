@@ -77,5 +77,18 @@ struct Distances {
 Distances distances(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
 /// The awards' tallies for the same QSOs.
 Awards awards(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
+/// How many squares VUCC takes on a band ("SAT" for satellites): 100 on 50 and 144 MHz and by satellite, 50 on 222 and 432, 25 on
+/// 902 and 1296, 10 on 2.3 GHz, 5 above (ARRL's VUCC Rules, March 2023, read 2026-12-28); 0 under 50 MHz.
+size_t vuccNeeds(const std::string &band);
+/// A line of the Awards panel: an award, or it on one band.
+struct AwardLine {
+    std::string id, award, band;       ///< "was.20m", "was", "20m"; the band "" for the award itself
+    Tally tally;                       ///< `of` what it takes: DXCC 100 (the first award), WAS 50, WAZ 40, VUCC vuccNeeds; POTA 0
+    std::vector<std::string> missing;  ///< WAS's states and WAZ's zones not worked yet
+};
+/// The lines of `awards` (dxcc, was, waz, vucc, pota) in that order, for the same QSOs; those in `byBand` (dxcc, was) with a line
+/// for each band worked under them; VUCC only by band.
+std::vector<AwardLine> awardLines(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted,
+                                  const std::vector<std::string> &awards, const std::vector<std::string> &byBand);
 
 }  // namespace adif::logcounts

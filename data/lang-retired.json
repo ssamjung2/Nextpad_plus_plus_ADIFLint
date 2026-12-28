@@ -753,6 +753,22 @@
     "ko": "Quick View"
    }
   },
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": {
+   "translations": {
+    "de": "„Bestätigt“ zählt, was der jeweilige Herausgeber anerkennt: LoTW und QSL-Karten, für WAZ auch eQSL Authenticity Guaranteed. Zeigen Sie auf ein Diplom, um seine Regel zu sehen.",
+    "es": "Confirmados cuenta lo que acepta cada patrocinador: LoTW y tarjetas QSL, y para el WAZ también eQSL Authenticity Guaranteed. Señale un diploma para ver su regla.",
+    "fr": "Confirmés compte ce que chaque organisateur accepte : LoTW et cartes QSL, et pour le WAZ aussi eQSL Authenticity Guaranteed. Pointez un diplôme pour voir sa règle.",
+    "ja": "「確認済み」は各主催者が認めるものだけを数えます。LoTW と QSL カード、WAZ では eQSL Authenticity Guaranteed も対象です。アワードにポインタを置くと規則が表示されます。",
+    "ko": "'확인됨'은 각 주관 단체가 인정하는 것만 셉니다. LoTW와 QSL 카드, WAZ는 eQSL Authenticity Guaranteed도 포함합니다. 어워드에 포인터를 올리면 규칙이 표시됩니다."
+   },
+   "after": {
+    "de": "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.",
+    "es": "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.",
+    "fr": "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.",
+    "ja": "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.",
+    "ko": "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit."
+   }
+  },
   "Console": {
    "translations": {
     "de": "Konsole",
@@ -6401,6 +6417,22 @@
     "ko": "The rules ADIF Lint checks"
    }
   },
+  "VUCC Satellite": {
+   "translations": {
+    "de": "VUCC Satellit",
+    "es": "VUCC Satélite",
+    "fr": "VUCC Satellite",
+    "ja": "VUCC 衛星",
+    "ko": "VUCC 위성"
+   },
+   "after": {
+    "de": "US states (DC counts for Maryland); confirmed by LoTW or QSL card",
+    "es": "US states (DC counts for Maryland); confirmed by LoTW or QSL card",
+    "fr": "US states (DC counts for Maryland); confirmed by LoTW or QSL card",
+    "ja": "US states (DC counts for Maryland); confirmed by LoTW or QSL card",
+    "ko": "US states (DC counts for Maryland); confirmed by LoTW or QSL card"
+   }
+  },
   "WSJT-X (FT8, FT4...)": {
    "translations": {
     "de": "WSJT-X (FT8, FT4...)",
@@ -7161,6 +7193,22 @@
     "fr": "{n} byte|{n} bytes",
     "ja": "{n} byte|{n} bytes",
     "ko": "{n} byte|{n} bytes"
+   }
+  },
+  "{n} of {of}": {
+   "translations": {
+    "de": "{n} von {of}",
+    "es": "{n} de {of}",
+    "fr": "{n} sur {of}",
+    "ja": "{n} / {of}",
+    "ko": "{n} / {of}"
+   },
+   "after": {
+    "de": "{n} QSO shown|{n} QSOs shown",
+    "es": "{n} QSO shown|{n} QSOs shown",
+    "fr": "{n} QSO shown|{n} QSOs shown",
+    "ja": "{n} QSO shown|{n} QSOs shown",
+    "ko": "{n} QSO shown|{n} QSOs shown"
    }
   },
   "{n} sent": {

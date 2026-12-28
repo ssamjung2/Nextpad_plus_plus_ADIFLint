@@ -253,6 +253,7 @@ def registry():
 NOTIFICATIONS = {
     'ADIFAccountsChangedNotification': 'the accounts (ADIFLint-integrations.json, not the ini)',
     'ADIFApplicationsChangedNotification': "the applications and each one's status, one a turn",
+    'ADIFAwardSitesChangedNotification': "what the sites with awards say of yours",
     'ADIFChosenQsoChangedNotification': 'the logged QSOs chosen in the Log Table, shown in QSO Details and the Static Map',
     'ADIFCurrentQsoChangedNotification': 'the QSO New QSO is making',
     'ADIFDatabaseChangedNotification': 'the local database',

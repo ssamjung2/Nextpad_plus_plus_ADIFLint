@@ -4665,6 +4665,26 @@ static void testLogFilter() {
           "logfilter: a Summary bar's QSOs; the weekday and hour a QSO counts under");
 }
 
+// The awards sites' last answers, kept and read back.
+static void testAwardsAnswers() {
+    namespace sv = adif::services;
+    sv::AwardsAnswer a;
+    a.at = 1798416000.5, a.who = "K1AB", a.message = "10 \"parks\"", a.severity = 0;
+    sv::Award won, next;
+    won.name = "Hunter Bronze", won.earned = true, won.earnedOn = "2026-03-14";
+    next.name = "Hunter Silver", next.threshold = 20, next.progress = 16;
+    a.awards = {won, next};
+    const auto back = sv::parseAwardsAnswers(sv::awardsAnswersJson({{"pota", a}}));
+    const auto it = back.find("pota");
+    CHECK(back.size() == 1 && it != back.end() && it->second.at == a.at && it->second.who == "K1AB" && it->second.message == a.message &&
+              it->second.severity == 0 && it->second.awards.size() == 2 && it->second.awards[0].earned &&
+              it->second.awards[0].earnedOn == "2026-03-14" && it->second.awards[1].threshold == 20 && it->second.awards[1].progress == 16 &&
+              it->second.awards[1].percent == -1,
+          "services: the awards sites' answers kept and read back");
+    CHECK(sv::parseAwardsAnswers("nonsense").empty() && sv::parseAwardsAnswers("{\"pota\": 3}").empty(),
+          "services: an unreadable file of answers gives none");
+}
+
 static void testLogCounts() {
     namespace lf = adif::logfilter;
     namespace lc = adif::logcounts;
@@ -4723,6 +4743,19 @@ static void testLogCounts() {
     CHECK(a.vucc.size() == 2 && a.vucc[0].first == "6m" && a.vucc[0].second.worked == 2 && a.vucc[0].second.confirmed == 1 &&
               a.vucc[1].first == "SAT" && a.vucc[1].second.worked == 1 && a.vucc[1].second.confirmed == 1,
           "logcounts: VUCC per band of 50 MHz and up, by 4-character square, satellites apart (%zu)", a.vucc.size());
+    // The Awards panel's lines: DXCC and its bands, WAS with what is missing, VUCC with what each band takes.
+    const std::vector<lc::AwardLine> lines = lc::awardLines(q, {}, {"dxcc", "was", "waz", "vucc", "pota"}, {"dxcc"});
+    std::string said;
+    for (const lc::AwardLine &l : lines)
+        said += (said.empty() ? "" : " ") + l.id + "=" + std::to_string(l.tally.confirmed) + "/" + std::to_string(l.tally.worked) + "/" +
+                std::to_string(l.tally.of) + (l.missing.empty() ? "" : "-" + std::to_string(l.missing.size()));
+    CHECK(said == "dxcc=2/4/100 dxcc.40m=0/1/100 dxcc.20m=1/1/100 dxcc.15m=0/1/100 dxcc.6m=1/1/100 dxcc.2m=2/2/100 was=5/5/50-45 "
+                  "waz=4/5/40-35 vucc.6m=1/2/100 vucc.sat=1/1/100 pota=0/2/0" &&
+              lc::vuccNeeds("70cm") == 50 && lc::vuccNeeds("23cm") == 25 && lc::vuccNeeds("20m") == 0,
+          "logcounts: the award lines %s", said.c_str());
+    lf::Filter line;
+    line.pickWhat = "awards", line.pick = "vucc.sat";
+    CHECK(lf::matches(line, q[7]) && !lf::matches(line, q[2]), "logfilter: the QSOs an award line counts");
     // Only the QSOs counted: the first two (MA twice, one square).
     lc::Awards two = lc::awards(q, {true, true, false, false, false, false});
     lc::Summary twoS = lc::summarize(q, {true, true});
@@ -8777,6 +8810,9 @@ static void testSettingsPinned() {
         {"tableFiltersHidden", "", "off", ""},
         {"tablePanels", "", "details,map", "separator \",\""},
         {"tableSummary", "", "glance,confirmed,overtime,bands,entities", "separator \",\""},
+        {"tableAwards", "", "auto", "separator \",\""},
+        {"tableAwardsShown", "", "dxcc,was,waz,vucc,pota", "separator \",\""},
+        {"tableAwardsBands", "", "", "separator \",\""},
         {"tableToolbarAdded", "", "", "separator \",\""},
         {"tableSideWidth", "", "300", "200...900"},
         {"tableSidePlace", "", "above", "above|below"},
@@ -9159,6 +9195,7 @@ int main(int argc, char **argv) {
     testSatelliteShapes();
     testLogFilter();
     testLogCounts();
+    testAwardsAnswers();
     testWorked();
     testRegionsAndSun();
     testPmtiles();

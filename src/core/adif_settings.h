@@ -607,6 +607,12 @@ inline constexpr Text tablePanels{"tablePanels", kList, "details,map", ",", kVie
 /// The Summary's blocks, from its top, by name ("bands"), each with its form ("bands:table", "numbers"; bars) and its sort (":most",
 /// ":order") when not its own; one arrangement for every log; "none" with none (empty reads as its default).
 inline constexpr Text tableSummary{"tableSummary", kList, "glance,confirmed,overtime,bands,entities", ",", kView, Owner::logTable, page::none, panel::logTable};
+/// The Awards' sources, from its top: "log", "lotw", "pota", "qrz-logbook", "clubsota", "eqsl-info"; "auto", this log and each site
+/// whose account is set up; "none" with none.
+inline constexpr Text tableAwards{"tableAwards", kList, "auto", ",", kView, Owner::logTable, page::none, panel::logTable};
+/// This log's awards shown ("none" none), and those with a line for each band.
+inline constexpr Text tableAwardsShown{"tableAwardsShown", kList, "dxcc,was,waz,vucc,pota", ",", kView, Owner::logTable, page::none, panel::logTable};
+inline constexpr Text tableAwardsBands{"tableAwardsBands", kList, "", ",", kView, Owner::logTable, page::none, panel::logTable};
 /// The toolbar items added once to an arrangement kept before they were in the default set (LogbookToolbar.mm), by identifier.
 inline constexpr Text tableToolbarAdded{"tableToolbarAdded", kList, "", ",", kInternal, Owner::logTable, page::none, panel::logTable};
 /// Their column's width, in points.

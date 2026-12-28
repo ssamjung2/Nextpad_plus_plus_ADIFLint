@@ -938,6 +938,63 @@ void sortAwards(std::vector<Award> *awards) {
     });
 }
 
+// MARK: - The answers kept
+
+std::string awardsAnswersJson(const std::map<std::string, AwardsAnswer> &answers) {
+    auto number = [](double v) {
+        char out[40];
+        std::snprintf(out, sizeof out, "%.15g", v);
+        return std::string(out);
+    };
+    std::string out = "{";
+    for (const auto &[site, a] : answers) {
+        out += (out.size() > 1 ? ",\n" : "\n") + jsonQuote(site) + ": {\"at\": " + number(a.at) + ", \"who\": " + jsonQuote(a.who) +
+               ", \"message\": " + jsonQuote(a.message) + ", \"severity\": " + std::to_string(a.severity) + ", \"awards\": [";
+        bool first = true;
+        for (const Award &w : a.awards) {
+            out += first ? "\n  {" : ",\n  {";
+            first = false;
+            const std::pair<const char *, const std::string *> texts[] = {
+                {"id", &w.id}, {"code", &w.code}, {"name", &w.name}, {"description", &w.description}, {"category", &w.category},
+                {"metric", &w.metric}, {"colour", &w.colour}, {"earnedOn", &w.earnedOn}, {"status", &w.status}, {"certificate", &w.certificate}};
+            for (const auto &[name, value] : texts)
+                if (!value->empty()) out += jsonQuote(name) + ": " + jsonQuote(*value) + ", ";
+            out += "\"threshold\": " + std::to_string(w.threshold) + ", \"tier\": " + std::to_string(w.tier) + ", \"progress\": " +
+                   number(w.progress) + ", \"percent\": " + number(w.percent) + ", \"earned\": " + (w.earned ? "true" : "false") + "}";
+        }
+        out += "]}";
+    }
+    return out + "\n}\n";
+}
+
+std::map<std::string, AwardsAnswer> parseAwardsAnswers(std::string_view text) {
+    std::map<std::string, AwardsAnswer> out;
+    json::Value root;
+    std::string why;
+    if (!json::parse(text, &root, &why, 1'000'000) || !root.isObject()) return out;
+    auto real = [](const json::Value *v, double none) { return v && v->isNumber() ? v->number : none; };
+    for (const auto &[site, v] : root.members) {
+        const json::Value *list = v.get("awards");
+        if (!list || !list->isArray()) continue;
+        AwardsAnswer a;
+        a.at = real(v.get("at"), 0), a.who = v.str("who"), a.message = v.str("message"), a.severity = (int)real(v.get("severity"), -1);
+        for (const json::Value &i : list->items) {
+            if (!i.isObject()) continue;
+            Award w;
+            w.id = i.str("id"), w.code = i.str("code"), w.name = i.str("name"), w.description = i.str("description");
+            w.category = i.str("category"), w.metric = i.str("metric"), w.colour = i.str("colour"), w.earnedOn = i.str("earnedOn");
+            w.status = i.str("status"), w.certificate = i.str("certificate");
+            w.threshold = (long long)real(i.get("threshold"), -1), w.tier = (int)real(i.get("tier"), 0);
+            w.progress = real(i.get("progress"), -1), w.percent = real(i.get("percent"), -1);
+            const json::Value *earned = i.get("earned");
+            w.earned = earned && earned->boolean;
+            a.awards.push_back(std::move(w));
+        }
+        out[site] = std::move(a);
+    }
+    return out;
+}
+
 // MARK: - Wavelog
 
 std::string wavelogQsoJson(std::string_view key, std::string_view stationId, std::string_view adifRecord) {

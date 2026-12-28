@@ -45,20 +45,6 @@ Tally tally(const std::map<Key, bool> &units, size_t of) {
     return t;
 }
 
-const std::set<std::string> &fiftyStates() {
-    static const std::set<std::string> states = {"AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL",
-                                                 "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT",
-                                                 "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI",
-                                                 "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"};
-    return states;
-}
-
-// VUCC's bands: 50 MHz and up.
-bool vuccBand(const std::string &band) {
-    const BandDef *b = findBand(band);
-    return b && b->lowerMHz >= 50;
-}
-
 }  // namespace
 
 Summary summarize(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted) {
@@ -146,12 +132,11 @@ Awards awards(const std::vector<logfilter::Facts> &qsos, const std::vector<bool>
         if (!counts(counted, i)) continue;
         const logfilter::Facts &q = qsos[i];
         if (q.dxcc > 0) dxcc[q.dxcc] |= accepted(kDxcc, q);
-        const std::string state = q.state == "DC" ? "MD" : q.state;  // WAS: DC counts for Maryland
-        if (fiftyStates().count(state)) was[state] |= accepted(kWas, q);
+        if (const std::string state = logfilter::wasState(q); !state.empty()) was[state] |= accepted(kWas, q);
         if (q.cq >= 1 && q.cq <= 40) waz[q.cq] |= accepted(kWaz, q);
         for (const std::string &park : q.parks) pota[park] |= false;
-        if (q.grid.size() >= 4 && (q.satellite || vuccBand(q.band)))
-            vucc[q.satellite ? "SAT" : q.band][q.grid.substr(0, 4)] |= accepted(kVucc, q);
+        if (const std::string band = logfilter::vuccBand(q); !band.empty())
+            vucc[band][q.grid.substr(0, 4)] |= accepted(kVucc, q);
     }
     Awards a;
     a.dxcc = tally(dxcc, 0);
@@ -164,6 +149,63 @@ Awards awards(const std::vector<logfilter::Facts> &qsos, const std::vector<bool>
         return compareFieldValues("BAND", x.first, y.first) < 0;
     });
     return a;
+}
+
+size_t vuccNeeds(const std::string &band) {
+    if (band == "SAT") return 100;
+    const BandDef *b = findBand(band);
+    const double mhz = b ? b->lowerMHz : 0;
+    return mhz < 50 ? 0 : mhz < 200 ? 100 : mhz < 900 ? 50 : mhz < 2000 ? 25 : mhz < 3000 ? 10 : 5;
+}
+
+std::vector<AwardLine> awardLines(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted,
+                                  const std::vector<std::string> &awards, const std::vector<std::string> &byBand) {
+    std::map<std::string, std::map<std::string, bool>> units;  // a line: its entities, states, zones, squares or parks
+    for (size_t i = 0; i < qsos.size(); ++i) {
+        if (!counts(counted, i)) continue;
+        const logfilter::Facts &q = qsos[i];
+        for (const std::string &line : logfilter::keysOf("awards", q)) {
+            const std::string award = line.substr(0, line.find('.'));
+            if (award == "dxcc") units[line][std::to_string(q.dxcc)] |= accepted(kDxcc, q);
+            if (award == "was") units[line][logfilter::wasState(q)] |= accepted(kWas, q);
+            if (award == "waz") units[line][std::to_string(q.cq)] |= accepted(kWaz, q);
+            if (award == "vucc") units[line][q.grid.substr(0, 4)] |= accepted(kVucc, q);
+            if (award == "pota")
+                for (const std::string &park : q.parks) units[line][park] |= false;
+        }
+    }
+    std::vector<AwardLine> out;
+    auto add = [&](const std::string &id, const std::string &award, const std::string &band, size_t of) {
+        const std::map<std::string, bool> &have = units[id];
+        AwardLine l{id, award, band, tally(have, of), {}};
+        if (award == "was")
+            for (const char *s : {"AK", "AL", "AR", "AZ", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "IA", "ID", "IL", "IN", "KS", "KY",
+                                  "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY",
+                                  "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY"})
+                if (!have.count(s)) l.missing.push_back(s);
+        if (award == "waz")
+            for (int z = 1; z <= 40; ++z)
+                if (!have.count(std::to_string(z))) l.missing.push_back(std::to_string(z));
+        out.push_back(std::move(l));
+    };
+    for (const std::string &award : awards) {
+        if (award != "dxcc" && award != "was" && award != "waz" && award != "vucc" && award != "pota") continue;  // "none"
+        const size_t of = award == "dxcc" ? 100 : award == "was" ? 50 : award == "waz" ? 40 : 0;
+        if (award != "vucc") add(award, award, "", of);
+        if (award != "vucc" && std::find(byBand.begin(), byBand.end(), award) == byBand.end()) continue;
+        std::vector<std::string> bands;  // of this award's lines, by frequency, then satellites
+        for (const auto &[line, have] : units)
+            if (line.rfind(award + ".", 0) == 0) bands.push_back(line.substr(award.size() + 1));
+        std::sort(bands.begin(), bands.end(), [](const std::string &a, const std::string &b) {
+            if ((a == "sat") != (b == "sat")) return b == "sat";
+            return compareFieldValues("BAND", a, b) < 0;
+        });
+        for (const std::string &band : bands) {
+            const std::string shown = band == "sat" ? "SAT" : band;
+            add(award + "." + band, award, shown, award == "vucc" ? vuccNeeds(shown) : of);
+        }
+    }
+    return out;
 }
 
 }  // namespace adif::logcounts

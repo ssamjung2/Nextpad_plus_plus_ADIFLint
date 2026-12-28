@@ -13,6 +13,7 @@
 #include "adif_country.h"
 #include "adif_lint.h"
 
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -315,6 +316,18 @@ struct LotwDxccRecord {
 /// The awards with the entities credited toward each; empty with `error` (LoTW's own explanation from its HTML page,
 /// when it gave one) when the text isn't a credit report.
 std::vector<Award> parseLotwDxccCredits(std::string_view adif, LotwDxccRecord *record, std::string *error);
+
+/// What a site last answered of its awards, kept so it isn't asked again the same day.
+struct AwardsAnswer {
+    double at = 0;             ///< when (Unix seconds); 0 never
+    std::string who;           ///< whose: the callsign it was asked for
+    std::string message;       ///< what the site's section says besides
+    int severity = -1;         ///< the message's
+    std::vector<Award> awards;
+};
+/// The answers by site, as the JSON kept; read back, an unreadable text or entry left out.
+std::string awardsAnswersJson(const std::map<std::string, AwardsAnswer> &answers);
+std::map<std::string, AwardsAnswer> parseAwardsAnswers(std::string_view json);
 
 // MARK: - Wavelog
 

@@ -1771,6 +1771,8 @@ void clicks() {
         realClick(middleOf(logPanels, i));
         if (!turned || [logPanels isSelectedAtIndex:i] != was) wrong += " " + str(section);
     }
+    // One of Map, Summary and Awards shows at a time: each took the Map's place, so the Map is put back for the parts after.
+    if (logPanels && ![logPanels isSelectedAtIndex:1]) realClick(middleOf(logPanels, 1));
     CHECK(logPanels && wrong.empty(), "the Logbook's panel buttons, clicked: each panel shown or hidden, and back (not:%s)", wrong.c_str());
 
     // A QSO clicked is chosen; clicked again, in a cell that is edited too, none is; a double-click edits its cell.

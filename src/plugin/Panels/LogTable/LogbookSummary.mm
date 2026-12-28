@@ -14,6 +14,7 @@
 #import "Foundation/SettingChanged.h"
 #import "Foundation/Strings.h"
 #import "Services/Country.h"
+#import "UI/Blocks.h"
 #import "UI/Charts.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
@@ -68,7 +69,7 @@ struct Arranged {
 
 std::vector<Arranged> arrangement() {
     std::vector<Arranged> out;
-    for (const std::string &item : settings::tableSummary.items()) {
+    for (const std::string &item : settings::splitItems(settings::tableSummary.get(), ',')) {
         std::vector<std::string> parts = settings::splitItems(item, ':');
         const BlockDef *d = parts.empty() ? nullptr : blockDef(parts[0]);
         if (!d || std::any_of(out.begin(), out.end(), [&](const Arranged &a) { return a.def == d; })) continue;
@@ -111,15 +112,11 @@ struct Shown {
     std::vector<std::vector<std::string>> cells;  // a table of its own, its headings first (New Ones, Distance, At a glance)
 };
 
-// Where a click does something, or the pointer has something to read.
-struct Mark {
-    enum Does { nothing, filters, expands, years } does = nothing;
-    NSRect rect;
-    std::string name, said;
-};
+// What a click on a block's mark does (blocks::Mark's `does`).
+enum Does { kNothing, kFilters, kExpands, kYears };
 
 struct State {
-    NSView *page = nil;
+    ADIFBlocksPage *page = nil;
     std::vector<bool> mask;        // the rows shown
     std::vector<bool> before;      // those shown before a bar was clicked: its block goes on showing every bar
     std::string pickedWhat, picked;
@@ -207,7 +204,9 @@ Shown workOut(const Arranged &as, const std::vector<lf::Facts> &qsos) {
     if (as.def->kind == Kind::overTime) {
         const std::vector<lc::Count> years = lc::countBy("years", qsos, state.mask);
         const bool span = years.size() > 2 || (years.size() == 2 && std::stoi(years[1].key) - std::stoi(years[0].key) > 1);
-        s.what = state.year.empty() && span ? "years" : "months";
+        // A year clicked leaves one year in the table: the block goes on showing the years.
+        const bool clicked = state.pickedWhat == "years" && barFiltered("years", state.picked);
+        s.what = state.year.empty() && (span || clicked) ? "years" : "months";
         s.note = (state.year.empty() ? tr("All Years") : state.year) + " \u25be";
     }
     const std::vector<bool> &rows = rowsFor(s.what, qsos, &s.picked);
@@ -277,99 +276,38 @@ std::string asText(const Shown &s) {
 
 void again();                                                      // the blocks worked out and laid out again
 void barClicked(const std::string &what, const std::string &name);
-NSMenu *menuFor(const std::string &what, NSView *block);           // the right-click menu; "" away from the blocks
+NSMenu *menuFor(std::string what, NSView *block);           // the right-click menu; "" away from the blocks
 void showYears(NSView *from, NSRect at);
 
 }  // namespace
 
-// A row of a block, for VoiceOver: read as "20m, 120 QSOs, 25%"; pressed, as a click on it.
-@interface ADIFSummaryElement : NSAccessibilityElement
-@property(nonatomic, weak) NSView *block;
-@property(nonatomic) NSRect rect;
-@property(nonatomic, copy) void (^press)(void);
-@end
-@implementation ADIFSummaryElement
-- (NSRect)accessibilityFrame {
-    NSView *v = self.block;
-    return v.window ? [v.window convertRectToScreen:[v convertRect:self.rect toView:nil]] : NSZeroRect;
-}
-- (BOOL)accessibilityPerformPress {
-    if (!self.press) return NO;
-    self.press();
-    return YES;
-}
-@end
-
-// One block, drawn in one pass that also measures it and says where its marks are (as Log Summary's charts, Charts.mm).
-@interface ADIFSummaryBlock : NSView
-- (void)show:(const Shown &)shown;
-- (CGFloat)heightFor:(CGFloat)width;
+@interface ADIFSummaryBlock : ADIFBlock
+- (instancetype)initWithShown:(const Shown &)shown;
 @end
 
 @implementation ADIFSummaryBlock {
     Shown _s;
-    std::vector<Mark> _marks;
-    NSArray *_elements;
 }
 
-- (BOOL)isFlipped {
-    return YES;
-}
-
-- (void)show:(const Shown &)shown {
+- (instancetype)initWithShown:(const Shown &)shown {
+    if (!(self = [super initWithFrame:NSZeroRect])) return nil;
     _s = shown;
     self.identifier = [@"table.summary." stringByAppendingString:ADIFString(_s.as.def->what)];
+    return self;
 }
 
-- (CGFloat)heightFor:(CGFloat)width {
-    return [self paint:NO width:width];
-}
-
-- (void)setFrame:(NSRect)frame {
-    [super setFrame:frame];
-    [self paint:NO width:NSWidth(frame)];
-    [self removeAllToolTips];
-    for (size_t i = 0; i < _marks.size(); ++i) [self addToolTipRect:_marks[i].rect owner:self userData:(void *)(intptr_t)i];
-    _elements = nil;
-    self.needsDisplay = YES;
-}
-
-- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data {
-    const size_t i = (size_t)(intptr_t)data;
-    return i < _marks.size() ? ADIFString(_marks[i].said) : @"";
-}
-
-- (void)viewDidChangeEffectiveAppearance {
-    [super viewDidChangeEffectiveAppearance];
-    self.needsDisplay = YES;
-}
-
-- (void)drawRect:(NSRect)dirty {
-    [self paint:YES width:NSWidth(self.bounds)];
-}
-
-- (CGFloat)paint:(BOOL)draw width:(CGFloat)width {
+- (CGFloat)paint:(const blocks::Pen &)pen {
     using adif::i18n::tr;
-    _marks.clear();
-    const bool dark = charts::isDark(self);
+    using blocks::widthOf;
+    const bool dark = pen.dark;
+    const CGFloat width = pen.width;
     NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *blue = charts::series(dark);
     NSFont *plain = theme::small(), *figures = theme::digits(NSFont.smallSystemFontSize);
-    // `align` -1 from x on, 1 up to x; cut with "…" at `most` points wide. Its width.
     auto text = [&](const std::string &str, CGFloat x, CGFloat y, NSFont *font, NSColor *colour, int align, CGFloat most) {
-        NSMutableParagraphStyle *cut = [[NSMutableParagraphStyle alloc] init];
-        cut.lineBreakMode = NSLineBreakByTruncatingTail;
-        NSDictionary *attrs = @{NSFontAttributeName : font, NSForegroundColorAttributeName : colour, NSParagraphStyleAttributeName : cut};
-        NSString *t = ADIFString(str);
-        const NSSize size = [t sizeWithAttributes:attrs];
-        const CGFloat w = std::min<CGFloat>(std::ceil(size.width), std::max<CGFloat>(most, 0));
-        if (draw) [t drawInRect:NSMakeRect(align > 0 ? x - w : x, y, w, std::ceil(size.height)) withAttributes:attrs];
-        return w;
+        return pen.text(str, x, y, font, colour, align, most);
     };
-    auto widthOf = [&](const std::string &str, NSFont *font) { return std::ceil([ADIFString(str) sizeWithAttributes:@{NSFontAttributeName : font}].width); };
-    auto hairline = [&](CGFloat y) {
-        if (!draw) return;
-        [theme::separator() setFill];
-        NSRectFill(NSMakeRect(0, y, width, 1));
+    auto mark = [&](Does does, NSRect rect, const std::string &name, const std::string &words) {
+        [self mark:{rect, words, name, does, does == kFilters && !_s.picked.empty() && name == _s.picked}];
     };
     auto said = [&](const Item &i) { return i.shown + ": " + qsosSaid(i.n) + " (" + percent(i.n, _s.total) + ")"; };
     auto faded = [&](const Item &i, NSColor *c) { return _s.picked.empty() || _s.picked == i.name ? c : [c colorWithAlphaComponent:0.35]; };
@@ -379,7 +317,7 @@ void showYears(NSView *from, NSRect at);
     text(tr(_s.as.def->title), 0, y, theme::small(NSFontWeightSemibold), ink, -1, width - noteWide - 8);
     if (noteWide) {
         text(_s.note, width, y + 1, theme::footnote(), quiet, 1, width);
-        if (_s.as.def->kind == Kind::overTime) _marks.push_back({Mark::years, NSMakeRect(width - noteWide - 4, y, noteWide + 4, 16), "", tr("Choose a year")});
+        if (_s.as.def->kind == Kind::overTime) mark(kYears, NSMakeRect(width - noteWide - 4, y, noteWide + 4, 16), "", tr("Choose a year"));
     }
     y += 20;
     if (_s.items.empty() && _s.cells.empty()) {
@@ -392,7 +330,7 @@ void showYears(NSView *from, NSRect at);
         for (size_t i = 0; i < _s.cells.size(); ++i) {
             text(_s.cells[i][1], w * i, y, theme::title2(NSFontWeightSemibold), ink, -1, w - 6);
             text(_s.cells[i][0], w * i, y + 22, theme::footnote(), quiet, -1, w - 6);
-            _marks.push_back({Mark::nothing, NSMakeRect(w * i, y, w - 6, 36), "", _s.cells[i][1] + " " + _s.cells[i][0]});
+            mark(kNothing, NSMakeRect(w * i, y, w - 6, 36), "", _s.cells[i][1] + " " + _s.cells[i][0]);
         }
         return y + 38;
     }
@@ -410,13 +348,13 @@ void showYears(NSView *from, NSRect at);
                 const std::string name = std::to_string(d) + "-" + std::to_string(h);
                 const NSRect cell = NSMakeRect(axis + h * cellW, y, cellW, cellH);
                 auto it = by.find(name);
-                if (draw) {
+                if (pen.draw) {
                     NSColor *fill = it == by.end() ? [theme::separator() colorWithAlphaComponent:0.12]
                                                    : faded(*it->second, charts::ramp((double)it->second->n / (double)top, dark));
                     [fill setFill];
                     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(cell, 1, 1) xRadius:2 yRadius:2] fill];
                 }
-                if (it != by.end()) _marks.push_back({Mark::filters, cell, name, said(*it->second)});
+                if (it != by.end()) mark(kFilters, cell, name, said(*it->second));
             }
             y += cellH;
         }
@@ -435,22 +373,15 @@ void showYears(NSView *from, NSRect at);
         for (size_t i = 0; i < _s.items.size(); ++i) {
             const Item &it = _s.items[i];
             const CGFloat h = it.n ? std::max<CGFloat>(2, plot * (CGFloat)it.n / (CGFloat)top) : 0, x = step * i + (step - wide) / 2;
-            if (draw && h > 0) {
-                [NSGraphicsContext saveGraphicsState];
-                NSRectClip(NSMakeRect(x, base - h, wide, h));  // rounded at its top, square at the baseline
-                const CGFloat r = std::min<CGFloat>({4, wide / 2, h});
-                [faded(it, blue) setFill];
-                [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x, base - h, wide, h + r) xRadius:r yRadius:r] fill];
-                [NSGraphicsContext restoreGraphicsState];
-            }
+            pen.column(x, base, wide, h, faded(it, blue));
             if (i == peak) {
                 const std::string n = ADIFCount((double)it.n);
                 const CGFloat half = widthOf(n, theme::footnote()) / 2;
                 text(n, std::clamp(x + wide / 2, half, std::max(half, width - half)) - half, base - h - 13, theme::footnote(), quiet, -1, 80);
             }
-            _marks.push_back({it.n ? Mark::filters : Mark::nothing, NSMakeRect(step * i, y, step, 14 + plot), it.name, said(it)});
+            mark(it.n ? kFilters : kNothing, NSMakeRect(step * i, y, step, 14 + plot), it.name, said(it));
         }
-        hairline(base);
+        pen.hairline(base);
         text(_s.items.front().shown, 0, base + 3, theme::footnote(), quiet, -1, width / 2);
         if (_s.items.size() > 1) text(_s.items.back().shown, width, base + 3, theme::footnote(), quiet, 1, width / 2);
         return base + 18;
@@ -468,10 +399,10 @@ void showYears(NSView *from, NSRect at);
             if (r) {
                 std::string line = row[0];
                 for (size_t c = 1; c < row.size(); ++c) line += (c > 1 ? ", " : ": ") + row[c] + (columns > 2 ? " " + _s.cells[0][c] : "");
-                _marks.push_back({Mark::nothing, NSMakeRect(0, y, width, 17), "", line});
+                mark(kNothing, NSMakeRect(0, y, width, 17), "", line);
             }
             y += 17;
-            if (!r) hairline(y - 2);
+            if (!r) pen.hairline(y - 2);
         }
         return y;
     }
@@ -489,7 +420,7 @@ void showYears(NSView *from, NSRect at);
             if (x > 0 && x + wide > width) x = 0, y += 18;
             text(it.shown, x, y, plain, faded(it, quiet), -1, nameWide);
             text(n, x + nameWide + 4, y, figures, faded(it, ink), -1, 80);
-            _marks.push_back({it.n ? Mark::filters : Mark::nothing, NSMakeRect(x - 3, y - 1, wide + 6, 17), it.name, said(it)});
+            mark(it.n ? kFilters : kNothing, NSMakeRect(x - 3, y - 1, wide + 6, 17), it.name, said(it));
             x += wide + 14;
         }
         y += 18;
@@ -500,7 +431,7 @@ void showYears(NSView *from, NSRect at);
             text(tr("QSOs"), width - 44, y, theme::footnote(NSFontWeightSemibold), quiet, 1, 80);
             text("%", width, y, theme::footnote(NSFontWeightSemibold), quiet, 1, 40);
             y += 16;
-            hairline(y - 2);
+            pen.hairline(y - 2);
         }
         CGFloat label = 0, number = 0;
         size_t top = 1;
@@ -517,155 +448,49 @@ void showYears(NSView *from, NSRect at);
             text(it.shown, 0, y + 1, plain, faded(it, ink), -1, label);
             text(ADIFCount((double)it.n), width - right, y + 1, figures, faded(it, ink), 1, 80);
             if (percents) text(percent(it.n, _s.total), width, y + 1, figures, quiet, 1, 40);
-            if (draw && !table && it.n) {  // square at its start, rounded at its end
-                const NSRect bar = NSMakeRect(from, y + 4, std::max<CGFloat>(2, room * (CGFloat)it.n / (CGFloat)top), 10);
-                const CGFloat r = std::min<CGFloat>(4, NSWidth(bar) / 2);
-                [NSGraphicsContext saveGraphicsState];
-                NSRectClip(bar);
-                [faded(it, blue) setFill];
-                [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(NSMinX(bar) - r, NSMinY(bar), NSWidth(bar) + r, 10) xRadius:r yRadius:r] fill];
-                [NSGraphicsContext restoreGraphicsState];
-            }
-            _marks.push_back({it.n ? Mark::filters : Mark::nothing, NSMakeRect(0, y, width, rowH), it.name, said(it)});
+            if (!table && it.n) pen.bar(from, y + 4, std::max<CGFloat>(2, room * (CGFloat)it.n / (CGFloat)top), 10, faded(it, blue));
+            mark(it.n ? kFilters : kNothing, NSMakeRect(0, y, width, rowH), it.name, said(it));
             y += rowH;
         }
     }
     if (!all || (state.longer.count(_s.as.def->what) && _s.items.size() > few + 1)) {
         const std::string more = all ? tr("Show Fewer") : adif::i18n::trf("{n} more\u2026", {{"n", ADIFCount((double)(_s.items.size() - shown))}});
         const CGFloat w = text(more, 0, y + 1, plain, NSColor.linkColor, -1, width);
-        _marks.push_back({Mark::expands, NSMakeRect(0, y, w + 4, 17), "", all ? tr("Show Fewer") : tr("Show them all")});
+        mark(kExpands, NSMakeRect(0, y, w + 4, 17), "", all ? tr("Show Fewer") : tr("Show them all"));
         y += 18;
     }
     return y;
 }
 
-- (void)does:(const Mark &)mark {
+- (void)does:(const blocks::Mark &)mark {
     const std::string what = _s.as.def->what;
-    switch (mark.does) {
-        case Mark::filters: barClicked(_s.what, mark.name); break;
-        case Mark::expands:
-            if (!state.longer.erase(what)) state.longer.insert(what);
-            again();
-            break;
-        case Mark::years: showYears(self, mark.rect); break;
-        case Mark::nothing: break;
+    if (mark.does == kFilters) barClicked(_s.what, mark.name);
+    if (mark.does == kYears) showYears(self, mark.rect);
+    if (mark.does == kExpands) {
+        if (!state.longer.erase(what)) state.longer.insert(what);
+        again();
     }
 }
-
-- (void)mouseDown:(NSEvent *)event {  // a click is done as the button comes up
-}
-- (void)mouseUp:(NSEvent *)event {
-    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    for (const Mark &m : std::vector<Mark>(_marks))  // a copy: what it does lays the block out again
-        if (NSPointInRect(p, m.rect)) return [self does:m];
-}
-- (void)resetCursorRects {
-    for (const Mark &m : _marks)
-        if (m.does != Mark::nothing) [self addCursorRect:m.rect cursor:NSCursor.pointingHandCursor];
-}
-- (NSMenu *)menuForEvent:(NSEvent *)event {
+- (NSMenu *)menuAt:(const blocks::Mark *)at {
     return menuFor(_s.as.def->what, self);
 }
-
+- (NSString *)title {
+    return ADIFString(adif::i18n::tr(_s.as.def->title) + (_s.note.empty() ? "" : ", " + _s.note));
+}
 - (std::string)text {
     return asText(_s);
 }
 
-- (BOOL)isAccessibilityElement {
-    return YES;
-}
-- (NSAccessibilityRole)accessibilityRole {
-    return NSAccessibilityGroupRole;
-}
-- (NSString *)accessibilityLabel {
-    return ADIFString(adif::i18n::tr(_s.as.def->title) + (_s.note.empty() ? "" : ", " + _s.note));
-}
-- (NSArray *)accessibilityChildren {
-    if (_elements) return _elements;
-    NSMutableArray *all = [NSMutableArray array];
-    for (const Mark &m : _marks) {
-        ADIFSummaryElement *e = [[ADIFSummaryElement alloc] init];
-        e.accessibilityParent = self;
-        e.accessibilityRole = m.does == Mark::nothing ? NSAccessibilityStaticTextRole : NSAccessibilityButtonRole;
-        e.accessibilityLabel = ADIFString(m.said);
-        e.accessibilitySelected = m.does == Mark::filters && !_s.picked.empty() && m.name == _s.picked;
-        e.block = self;
-        e.rect = m.rect;
-        const Mark mark = m;
-        __weak ADIFSummaryBlock *weak = self;
-        if (m.does != Mark::nothing) e.press = ^{ [weak does:mark]; };
-        [all addObject:e];
-    }
-    return _elements = all;
-}
-- (BOOL)accessibilityPerformShowMenu {
-    [menuFor(_s.as.def->what, self) popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, 18) inView:self];
-    return YES;
-}
-
-@end
-
-// The page: the blocks from its top, each as high as it needs at the page's width; then a line saying how to change them.
-@interface ADIFSummaryPage : NSView
-- (void)fill;
-@end
-@implementation ADIFSummaryPage {
-    CGFloat _height, _width;
-    NSTextField *_hint;
-}
-- (BOOL)isFlipped {
-    return YES;
-}
-- (NSSize)intrinsicContentSize {
-    return NSMakeSize(NSViewNoIntrinsicMetric, _height);
-}
-- (void)fill {
-    const std::vector<lf::Facts> &qsos = tableFacts();
-    for (NSView *v in self.subviews.copy)
-        if (v != _hint) [v removeFromSuperview];
-    for (const Arranged &a : arrangement()) {
-        ADIFSummaryBlock *b = [[ADIFSummaryBlock alloc] initWithFrame:NSZeroRect];
-        [b show:workOut(a, qsos)];
-        [self addSubview:b];
-    }
-    if (!_hint) {
-        _hint = [NSTextField wrappingLabelWithString:T(@"Click a bar to filter the table to it. Right-click to add, change or move the blocks.")];
-        _hint.font = theme::footnote();
-        _hint.textColor = theme::faint();
-        _hint.selectable = NO;
-        _hint.identifier = @"table.summary.hint";
-        [self addSubview:_hint];
-    }
-    [self arrange];
-}
-- (void)arrange {
-    _width = NSWidth(self.bounds);
-    const CGFloat margin = theme::kMargin, w = std::max<CGFloat>(120, _width - 2 * margin);
-    CGFloat y = 2;
-    for (NSView *v in self.subviews) {
-        if (v == _hint) continue;
-        ADIFSummaryBlock *b = (ADIFSummaryBlock *)v;
-        const CGFloat h = [b heightFor:w];
-        b.frame = NSMakeRect(margin, y, w, h);
-        y += h + 14;
-    }
-    const CGFloat h = std::ceil([_hint.cell cellSizeForBounds:NSMakeRect(0, 0, w, 1000)].height);
-    _hint.frame = NSMakeRect(margin, y, w, h);
-    y += h;
-    if (std::fabs(y - _height) > 0.5) _height = y, [self invalidateIntrinsicContentSize];
-}
-- (void)setFrameSize:(NSSize)size {
-    [super setFrameSize:size];
-    if (_hint && size.width != _width) [self arrange];
-}
-- (NSMenu *)menuForEvent:(NSEvent *)event {
-    return menuFor("", nil);
-}
 @end
 
 namespace {
 
-void again() { [(ADIFSummaryPage *)state.page fill]; }
+void again() {
+    const std::vector<lf::Facts> &qsos = tableFacts();
+    NSMutableArray *made = [NSMutableArray array];
+    for (const Arranged &a : arrangement()) [made addObject:[[ADIFSummaryBlock alloc] initWithShown:workOut(a, qsos)]];
+    [state.page setBlocks:made];
+}
 
 void barClicked(const std::string &what, const std::string &name) {
     if (barFiltered(what, name)) {
@@ -682,7 +507,7 @@ void barClicked(const std::string &what, const std::string &name) {
 void showYears(NSView *from, NSRect at) {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
     menu.autoenablesItems = NO;
-    auto add = [&](NSString *title, const std::string &year) {
+    auto add = [&](NSString *title, std::string year) {
         NSMenuItem *mi = [menu addItemWithTitle:title action:nil keyEquivalent:@""];
         mi.identifier = [@"table.summary.year." stringByAppendingString:year.empty() ? @"all" : ADIFString(year)];
         mi.state = state.year == year ? NSControlStateValueOn : NSControlStateValueOff;
@@ -697,7 +522,7 @@ void showYears(NSView *from, NSRect at) {
     [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(at), NSMaxY(at)) inView:from];
 }
 
-NSMenu *menuFor(const std::string &what, NSView *block) {
+NSMenu *menuFor(std::string what, NSView *block) {
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
     menu.autoenablesItems = NO;
     const std::vector<Arranged> now = arrangement();
@@ -729,9 +554,11 @@ NSMenu *menuFor(const std::string &what, NSView *block) {
     if (!add.numberOfItems) menu.itemArray.firstObject.enabled = NO;
     if (here != now.end()) {
         auto change = [&](NSMenu *in, NSString *title, const std::string &ident, bool on, void (^does)(std::vector<Arranged> &blocks)) {
+            const std::string mine = what;  // the block's own copies: a lambda's captures are gone when it runs
+            const size_t place = at;
             return item(in, title, ident, on, ^{
                 std::vector<Arranged> blocks = arrangement();
-                if (at < blocks.size() && what == blocks[at].def->what) does(blocks), keep(blocks);
+                if (place < blocks.size() && mine == blocks[place].def->what) does(blocks), keep(blocks);
             });
         };
         const Kind kind = here->def->kind;
@@ -791,8 +618,10 @@ namespace logtable::internal {
 
 NSView *makeSummary() {
     if (!state.page) {
-        state.page = [[ADIFSummaryPage alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+        state.page = [[ADIFBlocksPage alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
         state.page.identifier = @"table.summary";
+        state.page.hint = T(@"Click a bar to filter the table to it. Right-click to add, change or move the blocks.");
+        state.page.pageMenu = ^{ return menuFor("", nil); };
     }
     return state.page;
 }

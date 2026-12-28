@@ -9,7 +9,8 @@
 // Settings:    tablePanels, tableSideWidth, tableSidePlace, tableSideShare.
 // Identifiers: table.panels (the column), table.panel.{details,map,summary,awards}, table.panel.details.title, table.side.tabs,
 //              table.side.place; table.fields, table.field.<field>
-//              (lower case), table.fields.add and its popover's table.fields.add.*; table.map; table.summary (LogbookSummary.mm); table.awards.<row>.
+//              (lower case), table.fields.add and its popover's table.fields.add.*; table.map; table.summary (LogbookSummary.mm); table.awards
+//              (LogbookAwards.mm).
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -214,8 +215,7 @@ struct Panels {
     NSStackView *fieldsBox = nil;             // All Fields: its heading, the grid, Add Field…
     NSGridView *fields = nil;
     ADIFLogbookMap *map = nil;
-    NSView *summary = nil;                    // LogbookSummary.mm's
-    NSGridView *awards = nil;
+    NSView *summary = nil, *awards = nil;     // LogbookSummary.mm's and LogbookAwards.mm's
     std::string fieldsShape;                  // the record All Fields shows, and its fields' names
     NSPopover *addPopover = nil;
     bool pending = false;                     // a follow asked for this turn
@@ -260,14 +260,6 @@ bool wanted() {
     return [toolbar isEqualToString:@"log.view.toolbar"] || [toolbar isEqualToString:@"log.window.toolbar"];
 }
 
-NSTextField *label(NSString *text, NSFont *font, NSColor *colour) {
-    NSTextField *t = [NSTextField wrappingLabelWithString:text ?: @""];
-    t.font = font;
-    t.textColor = colour;
-    t.selectable = YES;
-    return t;
-}
-
 NSString *number(size_t n) {
     return [NSNumberFormatter localizedStringFromNumber:@(n) numberStyle:NSNumberFormatterDecimalStyle];
 }
@@ -278,39 +270,6 @@ std::vector<bool> shownMask() {
     for (NSInteger row : [table.w.table shownRows])
         if (row >= 0 && (size_t)row < mask.size()) mask[(size_t)row] = true;
     return mask;
-}
-
-void fillAwards(const std::vector<lf::Facts> &qsos, const std::vector<bool> &mask) {
-    const lc::Awards a = lc::awards(qsos, mask);
-    auto worked = [](const lc::Tally &t) { return t.of ? TF(@"{n} of {of}", @{@"n" : number(t.worked), @"of" : number(t.of)}) : number(t.worked); };
-    NSGridView *g = panels.awards;
-    clearGrid(g);
-    auto row = [&](NSString *ident, NSString *name, NSString *w, NSString *c, NSString *tip) {
-        NSTextField *l = [NSTextField labelWithString:name];
-        l.font = theme::small(NSFontWeightMedium);
-        l.toolTip = tip;
-        NSTextField *wv = [NSTextField labelWithString:w], *cv = [NSTextField labelWithString:c];
-        for (NSTextField *t : {wv, cv}) t.font = theme::digits(NSFont.smallSystemFontSize, NSFontWeightRegular);
-        wv.identifier = [ident stringByAppendingString:@".worked"];
-        cv.identifier = [ident stringByAppendingString:@".confirmed"];
-        [g addRowWithViews:@[ l, wv, cv ]];
-    };
-    NSTextField *h1 = [NSTextField labelWithString:@""], *h2 = [NSTextField labelWithString:T(@"Worked")],
-                *h3 = [NSTextField labelWithString:T(@"Confirmed")];
-    for (NSTextField *t : {h1, h2, h3}) t.font = theme::footnote(NSFontWeightSemibold), t.textColor = theme::faint();
-    [g addRowWithViews:@[ h1, h2, h3 ]];
-    row(@"table.awards.dxcc", @"DXCC", worked(a.dxcc), number(a.dxcc.confirmed),
-        T(@"DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)"));
-    row(@"table.awards.was", @"WAS", worked(a.was), number(a.was.confirmed),
-        T(@"US states (DC counts for Maryland); confirmed by LoTW or QSL card"));
-    row(@"table.awards.waz", @"WAZ", worked(a.waz), number(a.waz.confirmed),
-        T(@"CQ zones; confirmed by LoTW, QSL card or eQSL Authenticity Guaranteed (EQSL_AG)"));
-    for (const auto &[band, t] : a.vucc)
-        row([@"table.awards.vucc." stringByAppendingString:ADIFString(band).lowercaseString],
-            band == "SAT" ? T(@"VUCC Satellite") : TF(@"VUCC {band}", @{@"band" : ADIFString(band)}), worked(t), number(t.confirmed),
-            T(@"Grid squares (4 characters) on this band; confirmed by LoTW or QSL card"));
-    row(@"table.awards.pota", T(@"POTA parks"), worked(a.pota), @"—",
-        T(@"Parks hunted: POTA gives the credit from the activators' logs, so there is nothing to confirm"));
 }
 
 void fillMap(const std::vector<lf::Facts> &qsos, const std::vector<bool> &mask) {
@@ -520,21 +479,7 @@ void make() {
     panels.map = [[ADIFLogbookMap alloc] initWithFrame:NSMakeRect(0, 0, 300, 190)];
     panels.map.identifier = @"table.map";
     panels.summary = makeSummary();
-    panels.awards = grid(3);
-    panels.awards.identifier = @"table.awards";
-    for (NSInteger c = 1; c < 3; ++c) [panels.awards columnAtIndex:c].xPlacement = NSGridCellPlacementTrailing;
-    [panels.awards columnAtIndex:0].xPlacement = NSGridCellPlacementLeading;
-    // Why an eQSL confirmation may not count: said under the counts, each award's rule in its tooltip.
-    NSTextField *rules = label(T(@"Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity "
-                                 @"Guaranteed too. Point at an award for its rule."),
-                               theme::footnote(NSFontWeightRegular), theme::faint());
-    rules.identifier = @"table.awards.rules";
-    NSStackView *awards = [NSStackView stackViewWithViews:@[ panels.awards, rules ]];
-    awards.orientation = NSUserInterfaceLayoutOrientationVertical;
-    awards.alignment = NSLayoutAttributeLeading;
-    awards.spacing = 6;
-    awards.edgeInsets = NSEdgeInsetsMake(0, theme::kMargin, 0, theme::kMargin);
-    [rules.widthAnchor constraintEqualToAnchor:awards.widthAnchor constant:-2 * theme::kMargin].active = YES;
+    panels.awards = makeAwards();
 
     NSTextField *title = [NSTextField labelWithString:[ADIFString(tr(kTitles[kDetailsPanel])) uppercaseString]];
     title.font = theme::footnote(NSFontWeightSemibold);
@@ -546,7 +491,7 @@ void make() {
     detailsPage.alignment = NSLayoutAttributeLeading;
     detailsPage.spacing = 6;
     for (NSView *v in @[ heading, details ]) [v.widthAnchor constraintEqualToAnchor:detailsPage.widthAnchor].active = YES;
-    NSView *contents[kPanelKinds] = {detailsPage, nil, panels.summary, awards};
+    NSView *contents[kPanelKinds] = {detailsPage, nil, panels.summary, panels.awards};
     for (int k = 0; k < kPanelKinds; ++k) {
         panels.scrolls[k] = contents[k] ? scrolling(contents[k]) : nil;
         panels.sections[k] = panels.scrolls[k] ?: panels.map;
@@ -685,7 +630,7 @@ void followNow() {
     if (on.count("map")) fillMap(qsos, mask);
     if (!panels.countsStale && mask == panels.countedMask) return;
     if (on.count("summary")) fillSummary(mask);
-    if (on.count("awards")) fillAwards(qsos, mask);
+    if (on.count("awards")) fillAwards(mask, panels.countsStale);
     panels.countsStale = false;
     panels.countedMask = std::move(mask);
 }
@@ -700,7 +645,8 @@ void makePanels() {
     table.w.sideWidth = settings::tableSideWidth.get();
     table.w.onSideWidth = ^(CGFloat width) { settings::tableSideWidth.set(std::lround(width)); };
     table.w.sideView = panels.column;
-    settings::observe({&settings::tablePanels.spec, &settings::tableSidePlace.spec, &settings::tableSideShare.spec, &settings::tableSummary.spec},
+    settings::observe({&settings::tablePanels.spec, &settings::tableSidePlace.spec, &settings::tableSideShare.spec, &settings::tableSummary.spec,
+                       &settings::tableAwards.spec, &settings::tableAwardsShown.spec, &settings::tableAwardsBands.spec},
                       panels.column,
                       ^(NSNotification *) { panelsFollow(true); });
     ui::observe(ADIFViewChangedNotification, nil, panels.column, ^(NSNotification *) { panelsFollow(); });

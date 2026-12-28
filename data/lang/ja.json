@@ -3818,7 +3818,6 @@
   "Show or hide {panel} at the table's right": "表の右に {panel} を表示/非表示",
   "Summary": "概要",
   "US states (DC counts for Maryland); confirmed by LoTW or QSL card": "米国の州 (DC はメリーランドとして数えます)。LoTW か QSL カードで確認",
-  "VUCC Satellite": "VUCC 衛星",
   "Years": "年",
   "{n} QSO chosen|{n} QSOs chosen": {
    "other": "選んだ QSO {n} 件"
@@ -3826,10 +3825,8 @@
   "{n} QSO shown|{n} QSOs shown": {
    "other": "表示中の QSO {n} 件"
   },
-  "{n} of {of}": "{n} / {of}",
   "{what}, {n} placed": "{what}、位置あり {n}",
   "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "行を選んでください。その QSO の相手、価値のあった理由、すべてのフィールドがここに表示され、編集できます。",
-  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "「確認済み」は各主催者が認めるものだけを数えます。LoTW と QSL カード、WAZ では eQSL Authenticity Guaranteed も対象です。アワードにポインタを置くと規則が表示されます。",
   "Added a copy of the QSO at the end, without its upload and QSL statuses. Command-Z takes it away.|Added copies of the {n} QSOs at the end, without their upload and QSL statuses. Command-Z takes them away.": {
    "other": "{n} 件の QSO のコピーを末尾に追加しました (アップロードと QSL の状態は除きます)。Command-Z で取り消せます。"
   },
@@ -4316,6 +4313,25 @@
   "In Order": "順番どおり",
   "Copy as Picture": "画像としてコピー",
   "Copy as Text": "テキストとしてコピー",
-  "Standard Summary": "標準の概要"
+  "Standard Summary": "標準の概要",
+  "From this log": "このログから",
+  "the QSOs shown": "表示中の QSO",
+  "{n} confirmed": "確認済み {n}",
+  "{n} worked": "交信済み {n}",
+  "Missing: {n}": "未交信: {n}",
+  "ARRL (LoTW credits)": "ARRL（LoTW クレジット）",
+  "QRZ.com (estimated)": "QRZ.com（推定）",
+  "asking…": "問い合わせ中…",
+  "Ask {site} again": "{site} に再度問い合わせる",
+  "Nothing yet.": "まだありません。",
+  "Add Source": "情報源を追加",
+  "This Log": "このログ",
+  "Accounts…": "アカウント…",
+  "Awards Shown": "表示するアワード",
+  "Each Band": "バンドごと",
+  "Show What Is Missing": "未交信を表示",
+  "Show These QSOs": "これらの QSO を表示",
+  "Open Awards Window…": "アワードのウインドウを開く…",
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Click an award to filter the table to its QSOs; right-click to add sources and choose awards.": "確認済みは各主催者が認めるものを数えます: LoTW と QSL カード、WAZ では eQSL の Authenticity Guaranteed も含みます。アワードをクリックすると表をその QSO で絞り込みます。右クリックで情報源の追加とアワードの選択ができます。"
  }
 }

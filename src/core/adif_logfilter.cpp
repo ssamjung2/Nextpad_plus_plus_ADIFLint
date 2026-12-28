@@ -6,6 +6,7 @@
 
 #include "adif_enrich.h"
 #include "adif_geo.h"
+#include "adif_spec.h"
 #include "adif_tools.h"
 
 #include <algorithm>
@@ -58,6 +59,22 @@ int Filter::count() const {
     return n;
 }
 
+std::string wasState(const Facts &q) {
+    static const std::set<std::string> fifty = {"AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL",
+                                                "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT",
+                                                "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI",
+                                                "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"};
+    if (q.state == "DC") return "MD";
+    return fifty.count(q.state) ? q.state : "";
+}
+
+std::string vuccBand(const Facts &q) {
+    if (q.grid.size() < 4) return "";
+    if (q.satellite) return "SAT";
+    const BandDef *b = findBand(q.band);
+    return b && b->lowerMHz >= 50 ? q.band : "";
+}
+
 std::vector<std::string> keysOf(std::string_view what, const Facts &q) {
     using Keys = std::vector<std::string>;
     auto one = [](const std::string &name) { return name.empty() ? Keys() : Keys{name}; };
@@ -85,6 +102,18 @@ std::vector<std::string> keysOf(std::string_view what, const Facts &q) {
         if (hour > 23) return {};
         const long weekday = (((day - epoch) % 7 + 7) % 7 + 3) % 7;  // 1970-01-01 was a Thursday
         return {std::to_string(weekday) + "-" + std::to_string(hour)};
+    }
+    if (what == "awards") {
+        Keys lines;
+        if (q.dxcc > 0) lines.push_back("dxcc");
+        if (q.dxcc > 0 && !q.band.empty()) lines.push_back("dxcc." + q.band);
+        const bool state = !wasState(q).empty();
+        if (state) lines.push_back("was");
+        if (state && !q.band.empty()) lines.push_back("was." + q.band);
+        if (q.cq >= 1 && q.cq <= 40) lines.push_back("waz");
+        if (const std::string band = vuccBand(q); !band.empty()) lines.push_back("vucc." + lower(band));
+        if (!q.parks.empty()) lines.push_back("pota");
+        return lines;
     }
     if (what == "confirmed") {
         Keys by;

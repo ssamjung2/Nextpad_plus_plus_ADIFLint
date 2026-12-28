@@ -1654,11 +1654,20 @@ you choose:
 
   QRZ.com's count is of QSOs its Logbook marks confirmed (in a log imported from it); **confirmed** in At a glance counts LoTW,
   eQSL and cards.
-- **Awards**: DXCC, WAS (of 50; DC counts for Maryland), WAZ (of 40), VUCC by band (50 MHz and up, and satellites) and the POTA
-  parks hunted, each worked and confirmed. Each counts only the confirmations its sponsor accepts: DXCC, WAS and VUCC take LoTW
-  and QSL cards, not eQSL; WAZ also takes eQSL's Authenticity Guaranteed QSLs (EQSL_AG). POTA's hunter credit comes from the
-  activators' logs, so the parks have nothing to confirm. These are the log's counts, not an award application: the sponsors'
-  rules and their own records decide.
+- **Awards**: progress toward awards, a section for each source.
+  - **From this log** counts the QSOs shown: DXCC (the first award's 100), WAS (of 50; DC counts for Maryland), WAZ (of 40), VUCC
+    by band (50 MHz and up, and satellites; each band what ARRL asks of it) and the POTA parks hunted. A bar's strong part is
+    confirmed, its faint part worked. Each counts only the confirmations its sponsor accepts: DXCC, WAS and VUCC take LoTW and QSL
+    cards, not eQSL; WAZ also takes eQSL's Authenticity Guaranteed QSLs (EQSL_AG). POTA's hunter credit comes from the activators'
+    logs, so the parks have nothing to confirm. Click an award to filter the table to its QSOs, again to undo; click **Missing**
+    for the states or zones not worked yet. These are the log's counts, not an award application.
+  - The other sources are the sites the [Awards](#awards) window asks: **ARRL (LoTW credits)**, **Parks on the Air**, **QRZ.com
+    (estimated)** (from the whole open log), **ClubsOTA** and **eQSL.info**. Those whose account is set up show from the start
+    (Parks on the Air once your callsign is set). One sponsor's count is never mixed with another's.
+  - A site is asked when Awards shows and its last answer is over a day old, and when you click its **↻**; never in Offline Mode.
+    Its last answer is kept on this Mac, with the time it came.
+  - Right-click for **Add Source**, **Awards Shown**, **Each Band** (DXCC and WAS by band), **Show What Is Missing**, **Show
+    These QSOs**, **Move Up** and **Move Down**, **Remove**, **Refresh**, **Open Awards Page** and **Open Awards Window…**.
 
 In a frame of Operating or Activation the column hides: those views have QSO Details and the Static Map as panels of their own.
 

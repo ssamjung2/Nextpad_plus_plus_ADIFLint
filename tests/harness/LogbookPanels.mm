@@ -13,6 +13,11 @@
 
 #include <cmath>
 
+// A block's right-click menu, as the plugin's ADIFBlock declares it (UI/Blocks.h).
+@interface ADIFBlockLike : NSView
+- (NSMenu *)menuAt:(const void *)at;
+@end
+
 namespace logtable {
 
 void panels() {
@@ -212,7 +217,7 @@ void panels() {
         NSArray *blocks = [view(@"table.summary").subviews sortedArrayUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
             return [@(NSMinY(a.frame)) compare:@(NSMinY(b.frame))];
         }];
-        for (NSView *b in blocks) out += (out.empty() ? "" : " ") + std::string([b.identifier substringFromIndex:14].UTF8String);
+        for (NSView *b in blocks) out += (out.empty() ? "" : " ") + std::string([b.identifier hasPrefix:@"table.summary."] ? [b.identifier substringFromIndex:14].UTF8String : "hint");
         return out;
     };
     auto press = [&](const char *what, NSString *starts) {
@@ -280,6 +285,16 @@ void panels() {
           read("activations").c_str());
     [view(@"table.panel.summary") layoutSubtreeIfNeeded];
     snapshot(view(@"table.summary").window, "logbook-summary-more");
+    auto whole = [&](const char *name) {  // the panel with the column to itself, in a tall window
+        const NSRect was = lw.frame;
+        click(@"log.toolbar.details");
+        [lw setFrame:NSMakeRect(NSMinX(was), NSMinY(was), NSWidth(was), 1000) display:YES];
+        pump(0.3);
+        snapshot(lw, name);
+        [lw setFrame:was display:YES];
+        click(@"log.toolbar.details");
+    };
+    whole("logbook-summary-whole");
     const bool copied = pick("bands", @"text");
     const std::string pasted = [gClipboard stringForType:NSPasteboardTypeString].UTF8String ?: "";
     const bool drawn = pick("bands", @"picture") && [gClipboard dataForType:NSPasteboardTypePNG].length > 500;
@@ -294,14 +309,64 @@ void panels() {
     CHECK(NSHeight(said.frame) + 0.5 >= needs, "Logbook panels: the hint whole, %.0f high of the %.0f its text takes", NSHeight(said.frame), needs);
     tab(2);
     CHECK(sections() == "details awards" && lit() == "1001", "Logbook panels: the Awards tab (%s; lit %s)", sections().c_str(), lit().c_str());
-    // DXCC and WAS take LoTW and cards, not eQSL; WAZ takes eQSL's Authenticity Guaranteed too.
-    CHECK(text(@"table.awards.dxcc.worked") == "4" && text(@"table.awards.dxcc.confirmed") == "2" &&
-              text(@"table.awards.was.worked") == "1 of 50" && text(@"table.awards.was.confirmed") == "1" &&
-              text(@"table.awards.waz.worked") == "4 of 40" && text(@"table.awards.waz.confirmed") == "3" &&
-              text(@"table.awards.pota.worked") == "1",
-          "Logbook panels: Awards DXCC %s/%s, WAS %s/%s, WAZ %s/%s, POTA %s", text(@"table.awards.dxcc.worked").c_str(),
-          text(@"table.awards.dxcc.confirmed").c_str(), text(@"table.awards.was.worked").c_str(), text(@"table.awards.was.confirmed").c_str(),
-          text(@"table.awards.waz.worked").c_str(), text(@"table.awards.waz.confirmed").c_str(), text(@"table.awards.pota.worked").c_str());
+    // DXCC and WAS take LoTW and cards, not eQSL; WAZ takes eQSL's Authenticity Guaranteed too. What each site answers is its own.
+    auto award = [&](NSString *starts) {  // a line of this log's, as VoiceOver reads it, its rule left out
+        for (NSAccessibilityElement *e in view(@"table.awards.log").accessibilityChildren)
+            if ([e.accessibilityLabel hasPrefix:starts]) return std::string([e.accessibilityLabel componentsSeparatedByString:@". "].firstObject.UTF8String);
+        return std::string("(none)");
+    };
+    auto pickAward = [&](NSString *section, NSString *ident) {
+        NSMenu *m = [(ADIFBlockLike *)view([@"table.awards." stringByAppendingString:section]) menuAt:nullptr];
+        for (NSMenuItem *mi in m.itemArray)
+            for (NSMenu *in in mi.submenu ? @[ m, mi.submenu ] : @[ m ])
+                for (NSInteger k = 0; k < in.numberOfItems; ++k)
+                    if ([[in itemAtIndex:k].identifier isEqualToString:[@"table.awards." stringByAppendingString:ident]]) {
+                        [in performActionForItemAtIndex:k];
+                        pump(0.4);
+                        return true;
+                    }
+        return false;
+    };
+    CHECK(award(@"DXCC") == "DXCC: 2 confirmed \u00b7 4 worked \u00b7 of 100" && award(@"WAS") == "WAS: 1 confirmed \u00b7 1 worked \u00b7 of 50" &&
+              award(@"WAZ") == "WAZ: 3 confirmed \u00b7 4 worked \u00b7 of 40" && award(@"POTA parks") == "POTA parks: 1 worked" &&
+              award(@"WAS, Missing") == "WAS, Missing: 49",
+          "Logbook panels: Awards from this log: %s | %s | %s | %s | %s", award(@"DXCC").c_str(), award(@"WAS").c_str(), award(@"WAZ").c_str(),
+          award(@"POTA parks").c_str(), award(@"WAS, Missing").c_str());
+    pickAward(@"log", @"missing");
+    const std::string missing = award(@"WAS, Missing");
+    pickAward(@"log", @"bands.dxcc");
+    const std::string onBand = award(@"DXCC 20m");
+    pickAward(@"log", @"bands.dxcc");
+    pickAward(@"log", @"shown.waz");
+    CHECK(missing.rfind("WAS, Missing: AK, AL, AR", 0) == 0 && missing.find("MA,") == std::string::npos &&
+              onBand == "DXCC 20m: 1 confirmed \u00b7 2 worked \u00b7 of 100" && award(@"WAZ") == "(none)" &&
+              iniValue("tableAwardsShown") == "dxcc,was,vucc,pota",
+          "Logbook panels: what is missing (%s), DXCC on 20m (%s), WAZ left out (%s)", missing.c_str(), onBand.c_str(), award(@"WAZ").c_str());
+    pickAward(@"log", @"shown.waz");
+    auto pressAward = [&](NSString *starts) {
+        for (NSAccessibilityElement *e in [view(@"table.awards.log").accessibilityChildren copy])
+            if ([e.accessibilityLabel hasPrefix:starts]) {
+                [e accessibilityPerformPress];
+                break;
+            }
+        pump(0.3);
+    };
+    pressAward(@"POTA parks:");
+    const int hunted = rowsShown();
+    const std::string others = award(@"DXCC");
+    pressAward(@"POTA parks:");
+    CHECK(hunted == 1 && others.rfind("DXCC: 2 confirmed", 0) == 0 && rowsShown() == 4,
+          "Logbook panels: POTA parks clicked shows %d row, the other awards as they were (%s), again %d", hunted, others.c_str(), rowsShown());
+    // A site added: asked, its own awards under its own name; removed again.
+    const bool had = view(@"table.awards.clubsota") != nil;
+    if (!had) pickAward(@"log", @"source.clubsota");
+    pump(0.5);
+    NSView *club = view(@"table.awards.clubsota");
+    const size_t clubRows = club.accessibilityChildren.count;
+    whole("logbook-awards-whole");
+    pickAward(@"clubsota", @"remove");
+    CHECK(club && clubRows > 3 && !view(@"table.awards.clubsota"), "Logbook panels: ClubsOTA added with %zu marks, then removed (%d)", clubRows,
+          view(@"table.awards.clubsota") == nil);
 
     snapshot(lw, "logbook-panels");
 
@@ -311,12 +376,12 @@ void panels() {
     NSInteger at = [band indexOfItemWithRepresentedObject:@"20m"];
     if (at >= 0) [band selectItemAtIndex:at], [band sendAction:band.action to:band.target];
     pump(0.3);
-    const std::string dxcc = text(@"table.awards.dxcc.worked");
+    const std::string dxcc = award(@"DXCC");
     tab(1);
     const std::string qsos = read("glance");
     tab(0);
     caption = view(@"table.map").accessibilityLabel;
-    CHECK(at >= 0 && qsos.rfind("2 QSOs", 0) == 0 && dxcc == "2" && [caption hasPrefix:@"2 QSOs shown"],
+    CHECK(at >= 0 && qsos.rfind("2 QSOs", 0) == 0 && dxcc.find("2 worked") != std::string::npos && [caption hasPrefix:@"2 QSOs shown"],
           "Logbook panels: Band 20m: Summary %s, DXCC %s, the Map %s", qsos.c_str(), dxcc.c_str(), caption.UTF8String);
     NSButton *clear = (NSButton *)view(@"table.filter.clear");
     [clear sendAction:clear.action to:clear.target];

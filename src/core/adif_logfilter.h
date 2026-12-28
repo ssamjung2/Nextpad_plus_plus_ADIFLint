@@ -51,12 +51,18 @@ struct Facts {
 
 /// What a QSO counts under in a block of the Logbook's Summary (`what`): bands, modes, entities, continents, states, cqzones,
 /// ituzones, grids, years, months ("202612"), hours (UTC, "0-14": Monday, 14:00), confirmed (lotw, eqsl, card, qrz), contests,
-/// satellites, activations (your parks) or calls. Empty when it has none.
+/// satellites, activations (your parks) or calls. "awards": the award lines it counts toward (adif_logcounts.h): dxcc, was, waz,
+/// pota and vucc.<band or sat>, the first two on its band too ("dxcc.20m"). Empty when it has none.
 std::vector<std::string> keysOf(std::string_view what, const Facts &q);
 
 enum class Confirmation { any, confirmed, notConfirmed, lotw, eqsl, card, notUploaded };
 enum class Power { any, qrp, upTo100, over100, notRecorded };
 enum class Problems { any, checkLog, incomplete };
+
+/// The state a QSO counts for toward WAS: one of the fifty, DC for Maryland (arrl.org/was); "" none.
+std::string wasState(const Facts &q);
+/// The VUCC award a QSO with a square counts toward: its band, of 50 MHz and up, or "SAT" by satellite; "" none.
+std::string vuccBand(const Facts &q);
 
 /// The filters chosen: each left empty (or any) passes every QSO; those set must all pass.
 struct Filter {

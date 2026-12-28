@@ -3818,7 +3818,6 @@
   "Show or hide {panel} at the table's right": "표 오른쪽에 {panel} 보기/숨기기",
   "Summary": "요약",
   "US states (DC counts for Maryland); confirmed by LoTW or QSL card": "미국 주(DC는 메릴랜드로 셈). LoTW 또는 QSL 카드로 확인",
-  "VUCC Satellite": "VUCC 위성",
   "Years": "연도",
   "{n} QSO chosen|{n} QSOs chosen": {
    "other": "선택한 QSO {n}건"
@@ -3826,10 +3825,8 @@
   "{n} QSO shown|{n} QSOs shown": {
    "other": "표시된 QSO {n}건"
   },
-  "{n} of {of}": "{n} / {of}",
   "{what}, {n} placed": "{what}, 위치 있음 {n}",
   "Choose a row: its QSO shows here in full, who it was and why it was worth having, with every field to edit.": "행을 선택하세요. 그 QSO의 상대, 가치가 있었던 이유, 모든 필드가 여기에 표시되며 편집할 수 있습니다.",
-  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Point at an award for its rule.": "'확인됨'은 각 주관 단체가 인정하는 것만 셉니다. LoTW와 QSL 카드, WAZ는 eQSL Authenticity Guaranteed도 포함합니다. 어워드에 포인터를 올리면 규칙이 표시됩니다.",
   "Added a copy of the QSO at the end, without its upload and QSL statuses. Command-Z takes it away.|Added copies of the {n} QSOs at the end, without their upload and QSL statuses. Command-Z takes them away.": {
    "other": "QSO {n}건의 사본을 끝에 추가했습니다(업로드와 QSL 상태는 제외). Command-Z로 없앨 수 있습니다."
   },
@@ -4316,6 +4313,25 @@
   "In Order": "순서대로",
   "Copy as Picture": "그림으로 복사",
   "Copy as Text": "텍스트로 복사",
-  "Standard Summary": "기본 요약"
+  "Standard Summary": "기본 요약",
+  "From this log": "이 로그에서",
+  "the QSOs shown": "표시된 QSO",
+  "{n} confirmed": "확인 {n}",
+  "{n} worked": "교신 {n}",
+  "Missing: {n}": "남은 것: {n}",
+  "ARRL (LoTW credits)": "ARRL (LoTW 크레딧)",
+  "QRZ.com (estimated)": "QRZ.com (추정)",
+  "asking…": "요청 중…",
+  "Ask {site} again": "{site}에 다시 요청",
+  "Nothing yet.": "아직 없습니다.",
+  "Add Source": "출처 추가",
+  "This Log": "이 로그",
+  "Accounts…": "계정…",
+  "Awards Shown": "표시할 어워드",
+  "Each Band": "밴드별",
+  "Show What Is Missing": "남은 항목 표시",
+  "Show These QSOs": "이 QSO 표시",
+  "Open Awards Window…": "어워드 창 열기…",
+  "Confirmed counts what each sponsor accepts: LoTW and QSL cards, and for WAZ eQSL's Authenticity Guaranteed too. Click an award to filter the table to its QSOs; right-click to add sources and choose awards.": "확인은 각 주관 기관이 인정하는 것을 셉니다: LoTW와 QSL 카드, WAZ는 eQSL의 Authenticity Guaranteed도 포함합니다. 어워드를 클릭하면 표가 그 QSO로 필터링됩니다. 오른쪽 클릭으로 출처를 추가하고 어워드를 선택합니다."
  }
 }

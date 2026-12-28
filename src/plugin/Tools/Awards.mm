@@ -1,15 +1,15 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Awards: see Awards.h. Its parts: what a card says, the view of the badges, the sites, asking each site, and the window.
+// Awards: see Awards.h. Its parts: what a card says, the view of the badges, and the window. The sites are asked by
+// Services/AwardSites.h, whose answers it shows.
 #import "Tools/Awards.h"
 
 #import "UI/BadgeArt.h"
-#import "Services/Country.h"
+#import "Services/AwardSites.h"
+#import "Foundation/Observe.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Network.h"
-#import "Services/Integrations.h"
-#import "Services/Lookup.h"
 #import "Foundation/PluginHost.h"
 #import "UI/Theme.h"
 #import "Foundation/Strings.h"
@@ -254,43 +254,13 @@ std::string standing(const Award &a) {
 
 @end
 
-#pragma mark - The sites
+#pragma mark - What the window shows
 
 namespace {
 
-// The sites with awards, in the order shown. eQSL.cc's eAwards, HamAward's and HAMLOG's awards are not among them: each is
-// shown only on its website, and none documents an interface for programs (eqsl.cc/QSLcard/Programming.cfm, hamaward.cloud
-// and hamlog.online, read 2026-11-07, as docs/USER_GUIDE.md's "Awards" says).
-struct Site {
-    const char *id = "";       // the catalog's integration ("pota": none, Your Station's callsign is enough)
-    const char *name = "";
-    const char *note = "";     // whose awards they are
-    std::string website;       // its awards page
-    std::vector<Award> awards;
-    std::string message;  // what is missing, or what went wrong ("" fine)
-    int severity = -1;    // the message's, as Section's
-    bool loading = false, asked = false;
-    std::string fetched;  // HH:MM UTC of the last answer
-    unsigned run = 0;     // the round of asking an answer belongs to: an answer from an earlier round is ignored
-};
-Site site(const char *id, const char *name, const char *note, const char *website) {
-    Site s;
-    s.id = id, s.name = name, s.note = note, s.website = website;
-    return s;
-}
-Site sites[] = {
-    site("clubsota", "ClubsOTA", N_("ClubsOTA's own awards: an independent club programme, not affiliated with Parks on the Air."),
-         "https://clubsota.app/awards"),
-    site("eqsl-info", "eQSL.info", N_("eQSL.info's own awards: not ARRL's, CQ's or eQSL.cc's."), "https://www.eqsl.info/awards"),
-    site("lotw", "LoTW", N_("ARRL's DXCC awards, from the credits LoTW has granted to your DXCC record."),
-         "https://lotw.arrl.org/"),
-    site("pota", "POTA", N_("Parks on the Air's awards for Your Station's callsign: those earned, then the next tiers."),
-         "https://pota.app/user/achievements/earned"),
-    site("qrz-logbook", "QRZ.com", N_("QRZ.com's own awards, counted from the open log's QSOs that QRZ.com confirmed: an estimate."),
-         "https://www.qrz.com/"),
-};
-constexpr size_t kSites = sizeof sites / sizeof sites[0];
-enum { kClubsota, kEqslInfo, kLotw, kPota, kQrz };
+using awardsites::kPota;
+using awardsites::kSites;
+using awardsites::Site;
 
 struct {
     ADIFTaskWindow *w = nil;
@@ -312,7 +282,7 @@ void refreshView() {
     int worst = -1;
     for (size_t k = 0; k < kSites; ++k) {
         if (which >= 0 && (size_t)which != k) continue;
-        const Site &s = sites[k];
+        const Site &s = awardsites::site(k);
         Section sec;
         sec.title = s.name;
         size_t earned = (size_t)std::count_if(s.awards.begin(), s.awards.end(), [](const Award &a) { return a.earned; });
@@ -331,241 +301,19 @@ void refreshView() {
                                                 : "";
         if (!line.empty()) status += (status.empty() ? "" : "; ") + line;
         if (!s.loading && !s.message.empty()) worst = std::max(worst, s.severity);
-        if (!s.fetched.empty() && !s.loading) status += " " + trf("(at {time} UTC)", {{"time", s.fetched}});
+        if (s.at > 0 && !s.loading) status += " " + trf("(at {time} UTC)", {{"time", awardsites::answeredAt(s)}});
     }
     [win.view setSections:secs];
     status += std::string(status.empty() ? "" : ". ") +
               tr("Each site's awards are its own. Hover over a badge for what it takes; Refresh asks the sites again.");
     [win.w.pane setStatus:ADIFString(status) severity:worst >= 2 ? 1 : -1];
     win.website.enabled = which >= 0;
-    win.website.toolTip = which >= 0 ? ADIFString(sites[which].website) : T(@"Choose a site to open its awards page");
-}
-
-#pragma mark - Asking each site
-
-void finish(Site &s, std::vector<Award> awards, std::string message, int severity) {
-    adif::services::sortAwards(&awards);
-    s.awards = std::move(awards);
-    s.message = std::move(message);
-    s.severity = s.message.empty() ? -1 : severity;
-    s.loading = false;
-    s.fetched = utcNow("%H:%M");
-    refreshView();
-}
-
-void failed(Site &s, const std::string &message) {
-    s.loading = false;
-    s.message = message;
-    s.severity = 2;
-    s.fetched = utcNow("%H:%M");
-    refreshView();
-}
-
-std::string httpWhy(NSInteger status, NSString *error, const std::string &parsed) {
-    if (error) return ADIFStd(error);
-    if (!parsed.empty() && parsed.rfind("not a ", 0) != 0) return parsed;
-    return "HTTP " + std::to_string(status);
-}
-
-// ClubsOTA: its definitions (public), then, with a token, the ones you earned.
-void fetchClubsota() {
-    Site &s = sites[kClubsota];
-    unsigned run = ++s.run;
-    s.loading = true;
-    s.asked = true;
-    refreshView();
-    ADIFClubsotaGet(@"/awards/definitions", NO, ^(NSInteger status, NSString *body, NSString *error) {
-        if (run != s.run) return;
-        std::string why;
-        std::vector<Award> defs;
-        if (!error && status == 200) defs = adif::services::parseClubsotaAwardDefinitions(ADIFStd(body), &why);
-        if (defs.empty()) return failed(s, trf("ClubsOTA's awards didn't come: {why}", {{"why", httpWhy(status, error, why)}}));
-        if (!integrations::usableUser("clubsota"))
-            return finish(s, std::move(defs),
-                          tr("To see which you have earned, add a ClubsOTA token with the awards:read and profile:read scopes in Settings."), 1);
-        auto kept = std::make_shared<std::vector<Award>>(std::move(defs));
-        ADIFClubsotaGet(@"/me/awards", YES, ^(NSInteger st, NSString *mine, NSString *err) {
-            if (run != s.run) return;
-            std::string why2, msg;
-            int sev = -1;
-            if (err || st != 200) {
-                adif::services::ClubsotaReply r = adif::services::parseClubsotaReply(ADIFStd(mine));
-                msg = st == 401   ? tr("ClubsOTA didn't accept the token: it is wrong, expired or revoked.")
-                      : st == 403 ? tr("The ClubsOTA token lacks the awards:read and profile:read scopes the awards you earned need.")
-                                  : trf("The awards you earned didn't come: {why}", {{"why", httpWhy(st, err, r.error)}});
-                sev = st == 403 ? 1 : 2;
-            } else if (adif::services::applyClubsotaEarned(ADIFStd(mine), kept.get(), &why2) < 0) {
-                msg = trf("The awards you earned didn't come: {why}", {{"why", why2}});
-                sev = 2;
-            }
-            finish(s, std::move(*kept), msg, sev);
-        });
-    });
-}
-
-// An eQSL.info refusal, in words.
-std::string eqslInfoWhy(NSInteger status, NSString *error, NSString *body, const char *scope) {
-    if (error) return ADIFStd(error);
-    if (status == 401) return tr("eQSL.info didn't accept the key: it is wrong or revoked.");
-    if (status == 403) return trf("the key lacks the {scope} scope", {{"scope", scope}});
-    if (status == 429) return tr("too many requests (it takes 120 a minute); Refresh in a minute");
-    adif::services::EqslInfoReply e = adif::services::parseEqslInfoReply(ADIFStd(body));
-    return httpWhy(status, nil, e.message);
-}
-
-// eQSL.info: its catalogue, your progress toward each award, then the certificates issued to you.
-void fetchEqslInfo() {
-    Site &s = sites[kEqslInfo];
-    unsigned run = ++s.run;
-    s.asked = true;
-    if (!integrations::usableUser("eqsl-info")) {
-        s.awards.clear();
-        s.loading = false;
-        s.message = tr("Add your eQSL.info API key, with the awards:read scope, in Settings to see its awards and your progress.");
-        s.severity = 1;
-        s.fetched.clear();
-        return refreshView();
-    }
-    s.loading = true;
-    refreshView();
-    ADIFEqslInfoGet(@"/awards", ^(NSInteger status, NSString *body, NSString *error) {
-        if (run != s.run) return;
-        std::string why;
-        std::vector<Award> catalogue;
-        if (!error && status == 200) catalogue = adif::services::parseEqslInfoAwards(ADIFStd(body), &why);
-        if (error || status != 200 || !why.empty())
-            return failed(s, trf("eQSL.info's awards didn't come: {why}",
-                                 {{"why", why.empty() ? eqslInfoWhy(status, error, body, "awards:read") : why}}));
-        auto kept = std::make_shared<std::vector<Award>>(std::move(catalogue));
-        ADIFEqslInfoGet(@"/awards/progress", ^(NSInteger st, NSString *progress, NSString *err) {
-            if (run != s.run) return;
-            auto msg = std::make_shared<std::string>();
-            std::string why2;
-            if (err || st != 200) *msg = trf("Your progress didn't come: {why}", {{"why", eqslInfoWhy(st, err, progress, "awards:read")}});
-            else if (adif::services::applyEqslInfoProgress(ADIFStd(progress), kept.get(), &why2) < 0)
-                *msg = trf("Your progress didn't come: {why}", {{"why", why2}});
-            ADIFEqslInfoGet(@"/certificates", ^(NSInteger cs, NSString *certs, NSString *cerr) {
-                if (run != s.run) return;
-                std::string why3;
-                int sev = msg->empty() ? -1 : 2;
-                if (cs == 403 && !cerr) {  // optional: the key may leave certificates out
-                    if (msg->empty()) *msg = tr("Certificates aren't shown: the key lacks the certificates:read scope."), sev = 0;
-                } else if (cerr || cs != 200) {
-                    if (msg->empty())
-                        *msg = trf("Your certificates didn't come: {why}", {{"why", eqslInfoWhy(cs, cerr, certs, "certificates:read")}}), sev = 1;
-                } else {
-                    adif::services::applyEqslInfoCertificates(ADIFStd(certs), kept.get(), &why3);
-                }
-                finish(s, std::move(*kept), *msg, sev);
-            });
-        });
-    });
-}
-
-// LoTW: the DXCC credits on your DXCC record (qslcards.php), with the LoTW account of Your Station's log.
-void fetchLotw() {
-    Site &s = sites[kLotw];
-    unsigned run = ++s.run;
-    s.asked = true;
-    const integrations::Integration *lotw = integrations::find("lotw");
-    NSString *label = lotw ? integrations::logbookLabel(*lotw, ADIFString(settings::stationCall.get())) : nil;
-    if (!label || !integrations::savedUser(*lotw, label)) {
-        s.awards.clear();
-        s.loading = false;
-        s.message = tr("Add your LoTW account in Settings to see your DXCC credits.");
-        s.severity = 1;
-        s.fetched.clear();
-        return refreshView();
-    }
-    s.loading = true;
-    refreshView();
-    ADIFLotwDxccCredits(^(NSInteger status, NSString *body, NSString *error) {
-        if (run != s.run) return;
-        if (error || status != 200) return failed(s, trf("LoTW's DXCC credits didn't come: {why}", {{"why", httpWhy(status, error, "")}}));
-        std::string why;
-        adif::services::LotwDxccRecord rec;
-        std::vector<Award> got = adif::services::parseLotwDxccCredits(ADIFStd(body), &rec, &why);
-        if (got.empty()) return failed(s, trf("LoTW didn't send your DXCC credits: {why}", {{"why", why}}));
-        std::string msg = trf("DXCC record {call}, {credits}",
-                              {{"call", rec.call.empty() ? "?" : rec.call}, {"credits", plural(rec.records, "credit")}});
-        if (!rec.updated.empty()) msg += ", " + trf("updated {date}", {{"date", rec.updated}});
-        msg += ". " + tr("Honor Roll isn't shown: its mark moves with the current DXCC list.");
-        int sev = 0;
-        if (!rec.complete) msg = tr("The reply was cut short, so some credits may be missing; Refresh to ask again.") + " " + msg, sev = 1;
-        finish(s, std::move(got), msg, sev);
-    });
-}
-
-// POTA: Your Station's public profile (no sign-in).
-void fetchPota() {
-    Site &s = sites[kPota];
-    unsigned run = ++s.run;
-    s.asked = true;
-    std::string call = settings::stationCall.get();
-    if (call.find_first_not_of(" \t") == std::string::npos) {
-        s.awards.clear();
-        s.loading = false;
-        s.message = tr("Set Your Station's callsign in Settings to see its POTA awards.");
-        s.severity = 1;
-        s.fetched.clear();
-        return refreshView();
-    }
-    s.loading = true;
-    refreshView();
-    ADIFPotaProfileGet(ADIFString(call), ^(NSInteger status, NSString *body, NSString *error) {
-        if (run != s.run) return;
-        if (!error && status == 404) return failed(s, trf("POTA has no profile for {call}.", {{"call", call}}));
-        std::string why;
-        adif::services::PotaStats stats;
-        std::vector<Award> got;
-        if (!error && status == 200) got = adif::services::parsePotaProfile(ADIFStd(body), &stats, &why);
-        if (error || status != 200 || !why.empty())
-            return failed(s, trf("POTA's profile didn't come: {why}", {{"why", httpWhy(status, error, why)}}));
-        std::string msg = trf("{call}: {parks} activated, {hunted} hunted.",
-                              {{"call", stats.callsign}, {"parks", plural(stats.activatedParks < 0 ? 0 : (size_t)stats.activatedParks, "park")},
-                               {"hunted", plural(stats.huntedParks < 0 ? 0 : (size_t)stats.huntedParks, "park")}}) +
-                          " " + tr("POTA documents no interface for programs: this is the profile pota.app's own pages read, and it may change.");
-        finish(s, std::move(got), msg, 0);
-    });
-}
-
-// QRZ.com: its four awards counted from the open log's QSOs QRZ.com confirmed (no interface reads QRZ.com's own count).
-void countQrz() {
-    Site &s = sites[kQrz];
-    s.asked = true;
-    std::string call = settings::stationCall.get();
-    s.website = call.empty() ? "https://www.qrz.com/" : "https://www.qrz.com/db/" + call;  // the Awards tab of your page
-    size_t confirmed = 0;
-    std::vector<Award> got;
-    try {
-        NppHandle h = scintilla();
-        const adif::LintResult &r = lint(h);
-        got = adif::services::qrzLogAwards(text(h), r.model, &ADIFCountries(), &confirmed);
-    } catch (...) {
-    }
-    if (!confirmed) {
-        s.awards.clear();
-        s.message = trf("No QSOs in {log} are confirmed on QRZ.com (APP_QRZLOG_STATUS C). Import from QRZ.com Logbook writes it.",
-                        {{"log", documentName()}});
-        s.severity = 1;
-    } else {
-        s.awards = std::move(got);
-        s.message = trf("Counted from the {qsos} in {log} that QRZ.com confirmed. QRZ.com has no interface for programs to read your "
-                        "awards, so its own Awards tab decides.",
-                        {{"qsos", plural(confirmed, "QSO")}, {"log", documentName()}});
-        s.severity = 0;
-    }
-    s.loading = false;
-    s.fetched = utcNow("%H:%M");
+    win.website.toolTip = which >= 0 ? ADIFString(awardsites::site((size_t)which).website) : T(@"Choose a site to open its awards page");
 }
 
 void fetchAll() {
     win.asked = CFAbsoluteTimeGetCurrent();
-    fetchClubsota();
-    fetchEqslInfo();
-    fetchLotw();
-    fetchPota();
-    countQrz();
+    for (size_t k = 0; k < kSites; ++k) awardsites::ask(k);
     refreshView();
 }
 
@@ -580,19 +328,19 @@ void cmdAwards() {
         ADIFTaskWindow *w = [[ADIFTaskWindow alloc] initWithTitle:@"Awards" identifier:@"awards.window" size:NSMakeSize(860, 620) headline:NO];
         win.w = w;
         NSMutableArray<NSString *> *names = [NSMutableArray arrayWithObject:@"All sites"];
-        for (size_t k = 0; k < kSites; ++k) [names addObject:@(sites[k].name)];
+        for (size_t k = 0; k < kSites; ++k) [names addObject:@(awardsites::site((size_t)k).name)];
         win.site = ADIFPopup(names);
         win.site.identifier = @"awards.site";
         win.site.toolTip = T(@"Show one site's awards, or all of them");
         std::string saved = settings::awardsSite.get();
         for (size_t k = 0; k < kSites; ++k)
-            if (saved == sites[k].id) [win.site selectItemAtIndex:(NSInteger)k + 1];
+            if (saved == awardsites::site((size_t)k).id) [win.site selectItemAtIndex:(NSInteger)k + 1];
         win.show = ADIFPopup(@[ @"All awards", @"Earned", @"Not yet earned" ]);
         win.show.identifier = @"awards.show";
         [win.show selectItemAtIndex:settings::awardsShow.get()];
         ADIFOnAction(win.site, ^{
             int k = chosenSite();
-            settings::awardsSite.set(k >= 0 ? sites[k].id : "");
+            settings::awardsSite.set(k >= 0 ? awardsites::site((size_t)k).id : "");
             refreshView();
         });
         ADIFOnAction(win.show, ^{
@@ -600,6 +348,7 @@ void cmdAwards() {
             refreshView();
         });
         [w.pane addOptionRow:@[ ADIFLabel(@"Site:"), win.site, ADIFLabel(@"Show:"), win.show ]];
+        ui::observe(ADIFAwardSitesChangedNotification, nil, w, ^(NSNotification *) { refreshView(); });
         win.view = [[ADIFAwardsView alloc] initWithFrame:NSMakeRect(0, 0, 820, 400)];
         win.view.identifier = @"awards.view";
         [w.pane setDocumentView:win.view];
@@ -608,16 +357,16 @@ void cmdAwards() {
             int k = chosenSite();
             if (k < 0)  // all: the first site with something to set up, else the first
                 for (size_t i = 0; i < kSites && k < 0; ++i)
-                    if (sites[i].severity == 1 && !sites[i].message.empty()) k = (int)i;
+                    if (awardsites::site((size_t)i).severity == 1 && !awardsites::site((size_t)i).message.empty()) k = (int)i;
             if (k == kPota) return openSettings(-1);  // Your Station's callsign is all it needs
-            openAccount(sites[k < 0 ? 0 : k].id);
+            openAccount(awardsites::site((size_t)(k < 0 ? 0 : k)).id);
         }];
         win.settings.toolTip = T(@"The site's account in Settings (its token, key or sign-in), or Your Station for POTA");
         win.website = [w.pane addButton:@"Open Awards Page" trailing:YES action:^{
             int k = chosenSite();
             // Through Offline Mode, as every page the plugin opens (Foundation/Network.h); refused, said in the status line.
             if (k >= 0)
-                ADIFOpenURL(ADIFString(sites[k].website), ^(NSString *why) {
+                ADIFOpenURL(ADIFString(awardsites::site((size_t)k).website), ^(NSString *why) {
                     [win.w.pane setStatus:why severity:1];
                     [win.w.pane announce:why];
                 });
@@ -626,7 +375,7 @@ void cmdAwards() {
     [win.w show];
     // The sites asked again only after ten minutes (Refresh asks at once); QRZ.com's count, the open log's, made again each time.
     if (!win.asked || CFAbsoluteTimeGetCurrent() - win.asked > 600) fetchAll();
-    else countQrz(), refreshView();
+    else awardsites::ask(awardsites::kQrz);
 }
 
 void documentChanged() {
@@ -635,8 +384,7 @@ void documentChanged() {
     int64_t mine = ++token;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (mine != token || !win.w.window.visible) return;
-        countQrz();
-        refreshView();
+        awardsites::ask(awardsites::kQrz);
     });
 }
 

@@ -195,6 +195,14 @@ NSView *makeSummary();
 /// Its blocks counted again, for the rows the table shows (by model row).
 void fillSummary(const std::vector<bool> &shown);
 
+// In LogbookAwards.mm.
+
+/// The Awards' page: this log's awards and the chosen sites'; made once.
+NSView *makeAwards();
+/// Counted again for the rows the table shows (by model row); `refreshed` when the log changed. Sites whose answer is over a day
+/// old are asked.
+void fillAwards(const std::vector<bool> &shown, bool refreshed);
+
 // In LogbookPanels.mm.
 
 /// The Logbook's panels, in their buttons' order: Details, and the three of which one shows at a time.

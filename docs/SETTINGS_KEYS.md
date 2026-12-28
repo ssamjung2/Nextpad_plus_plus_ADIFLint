@@ -86,6 +86,9 @@ The columns:
 | `tableFiltersHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tablePanels` | view state | list | details,map | separator "," | Log Table |  | logtable |  |  |  |
 | `tableSummary` | view state | list | glance,confirmed,overtime,bands,entities | separator "," | Log Table |  | logtable |  |  |  |
+| `tableAwards` | view state | list | auto | separator "," | Log Table |  | logtable |  |  |  |
+| `tableAwardsShown` | view state | list | dxcc,was,waz,vucc,pota | separator "," | Log Table |  | logtable |  |  |  |
+| `tableAwardsBands` | view state | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableToolbarAdded` | internal | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableSideWidth` | view state | number | 300 | 200...900 | Log Table |  | logtable |  |  |  |
 | `tableSidePlace` | view state | choice | above | above\|below | Log Table |  | logtable |  |  |  |

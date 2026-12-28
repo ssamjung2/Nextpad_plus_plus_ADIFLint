@@ -461,7 +461,7 @@ const std::vector<const Spec *> &all() {
         &staticMapMyRegion.spec, &staticMapSpotsColour.spec, &staticMapChosenColour.spec, &staticMapHistoryColour.spec,
         // Log Table
         &tableHidden.spec, &tableLotw.spec, &tableSort.spec, &tableButtonsHidden.spec, &tableFiltersHidden.spec, &tablePanels.spec,
-        &tableSummary.spec,
+        &tableSummary.spec, &tableAwards.spec, &tableAwardsShown.spec, &tableAwardsBands.spec,
         &tableToolbarAdded.spec, &tableSideWidth.spec, &tableSidePlace.spec, &tableSideShare.spec, &tableRecent.spec,
         // Spots
         &spotsProgram.spec, &spotsSpotholeProgram.spec, &huntTicks.spec, &huntNeeded.spec, &spotsFiltersHidden.spec,

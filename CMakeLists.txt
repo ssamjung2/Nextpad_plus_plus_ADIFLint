@@ -251,6 +251,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogTableEditing.mm
         src/plugin/Panels/LogTable/LogbookToolbar.mm
         src/plugin/Panels/LogTable/LogFilterBar.mm
+        src/plugin/Panels/LogTable/LogbookAwards.mm
         src/plugin/Panels/LogTable/LogbookPanels.mm
         src/plugin/Panels/LogTable/LogbookSummary.mm
         src/plugin/Panels/LogTable/LogbookRows.mm
@@ -310,6 +311,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/PanelTable.mm
         src/plugin/Services/AidScripts.mm
         src/plugin/Services/Applications.mm
+        src/plugin/Services/AwardSites.mm
         src/plugin/Services/Capture.mm
         src/plugin/Services/ChosenQso.mm
         src/plugin/Services/Country.mm
@@ -389,6 +391,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/UI/BadgeArt.mm
         src/plugin/UI/BaseMap.mm
         src/plugin/UI/Cards.mm
+        src/plugin/UI/Blocks.mm
         src/plugin/UI/Charts.mm
         src/plugin/UI/Controls.mm
         src/plugin/UI/Night.mm

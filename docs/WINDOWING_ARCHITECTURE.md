@@ -447,7 +447,7 @@ A small set of **tokens**, defined once (`src/plugin/UI/Theme.{h,mm}`), used by 
   view under the search's row, with a drag edge whose width `tableSideWidth` keeps; `tablePanels` lists the panels on. Details
   reuses QSO Details' view (`UI/QsoDetailsView.mm`, `chosenOnly`) and adds All Fields, written through `tableEditField`; the
   Map draws the shown or chosen QSOs over Natural Earth's land; the Summary (`LogbookSummary.mm`: its blocks, arranged by
-  `tableSummary`, drawn in one pass each) and Awards are `adif::logcounts` (core) over the filter
+  `tableSummary`) and Awards (`LogbookAwards.mm`, with the sites' answers from `Services/AwardSites.mm`), both `UI/Blocks` pages, are `adif::logcounts` (core) over the filter
   bar's facts and the table's shown rows. They follow once per turn (`panelsFollow`, coalesced) after a refresh, a filter, the
   search or the selection. The column shows only where the window's toolbar is the Logbook's (the Logbook view, the table's own
   window); the panel buttons are a select-any `NSToolbarItemGroup` (`log.toolbar.panels`), as Operating's. The same pass works
