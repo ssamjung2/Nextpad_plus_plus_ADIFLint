@@ -160,7 +160,8 @@ struct MapWindowState {
     NSTextField *hover = nil, *summaryLabel = nil;  ///< the status bar's: what is under the pointer; the log and its QSOs
     NSTextField *scopeLabel = nil;  ///< the status bar's: what the map shows; On the Air a dot of the feeds' health, clicked their state
     NSPopUpButton *continentPopup = nil;  ///< the toolbar's continent (one of More Filters' continents)
-    NSPopUpButton *satellitePopup = nil;  ///< the filter bar's satellite
+    NSPopUpButton *satellitePopup = nil;       ///< the filter bar's satellite
+    NSPopUpButton *satelliteStatePopup = nil;  ///< and whether it works, there while the Satellites layer shows
     NSPopUpButton *spotAgeBar = nil, *spotSourceBar = nil;  ///< On the Air's: how new the spots, from which source (as Sources and Filters)
     NSStackView *huntBox = nil;                          ///< On the Air's hunt, atop the Quick Views card: its ticks and Needed
     std::vector<std::pair<unsigned, NSButton *>> huntTicks;  ///< its tick boxes, a hunt tick each (adif_hunt.h)
@@ -538,9 +539,13 @@ std::string satelliteFilter();
 std::string satelliteFilterName();
 /// Whether the filter keeps a satellite, `elevation` degrees up now from your station (`home`: there is one).
 bool satellitePasses(const satellites::Satellite &s, double elevation, bool home);
-/// The filter bar's satellite menu made afresh; a choice made in it.
+/// The filter bar's satellite menus made afresh; a choice made in one.
 void fillSatellitePopup();
 void satelliteFilterChosen();
+void satelliteStateChosen();
+/// Whether the filter bar's state keeps a satellite (mapFilterSatelliteState); how that filter reads, "" at first.
+bool satelliteStatePasses(const satellites::Satellite &s);
+std::string satelliteStateFilterName();
 /// The passes not known yet, or ended, worked out in the background; the list and the facts follow.
 void workOutPasses();
 /// A satellite's passes over your station in the next 24 hours; null while they are not known.

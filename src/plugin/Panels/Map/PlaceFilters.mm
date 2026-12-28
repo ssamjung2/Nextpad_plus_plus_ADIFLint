@@ -222,6 +222,7 @@ void updateFilterButton() {
     static const char *const kModeGroups[] = {N_("CW"), N_("Phone"), N_("Data")};  // the toolbar's Mode
     if (const int group = modeGroupNow(); group >= 0 && group < 3) active.push_back(tr(kModeGroups[group]));
     if (const std::string satellite = satelliteFilterName(); !satellite.empty()) active.push_back(satellite);
+    if (const std::string state = satelliteStateFilterName(); !state.empty()) active.push_back(state);
     if (!onAir()) {
         for (NSPopUpButton *p : {mw.dates, mw.confirmed})
             if (p.indexOfSelectedItem > 0) active.push_back(ADIFStd(p.titleOfSelectedItem));

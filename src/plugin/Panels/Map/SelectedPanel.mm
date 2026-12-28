@@ -512,6 +512,14 @@ void showChosenFacts(const ADIFMapHit &h) {
             kind = {N_("Satellite"), NSColor.systemYellowColor};
             if (h.index >= mw.view.satellites.size()) break;
             const ADIFMapSatellite &s = mw.view.satellites[h.index];
+            if (const satellites::Satellite *known = satelliteOf(s.catalog)) {
+                const adif::sat::State state = satellites::stateOf(*known);
+                NSString *symbol = state == adif::sat::State::Active     ? @"checkmark.circle"
+                                   : state == adif::sat::State::Partial  ? @"exclamationmark.circle"
+                                   : state == adif::sat::State::Inactive ? @"xmark.circle"
+                                                                         : @"questionmark.circle";
+                facts.push_back({symbol, tr("Status"), satellites::stateName(state)});
+            }
             char at[64];
             snprintf(at, sizeof at, "%.1f° %c, %.1f° %c", std::fabs(s.lat), s.lat < 0 ? 'S' : 'N', std::fabs(s.lon), s.lon < 0 ? 'W' : 'E');
             facts.push_back({@"mappin", tr("Now over"), at});
@@ -848,7 +856,8 @@ std::string describe(const ADIFMapHit &h) {
             if (h.index >= mw.view.satellites.size()) break;
             const ADIFMapSatellite &s = mw.view.satellites[h.index];
             const std::string here = satelliteFromHere(s);
-            return trf("{name}, a satellite {height} up", {{"name", s.name}, {"height", roundDistance(s.heightKm)}}) + (here.empty() ? "" : ": " + here) + ".";
+            return trf("{name}, a satellite {height} up", {{"name", s.name}, {"height", roundDistance(s.heightKm)}}) + (here.empty() ? "" : ": " + here) + "." +
+                   (s.inactive ? " " + tr("Not active") + "." : "");
         }
         case ADIFMapHit::None: break;
     }

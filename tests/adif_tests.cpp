@@ -4790,14 +4790,21 @@ static void testSatellites() {
           "satellites: OMM CSV read, a six-digit catalog number kept, a row with no epoch said (%zu rows, %zu problems)", els.size(),
           problems.size());
 
-    // The catalog's launch dates (celestrak.org/satcat, read 2026-12-27); one released from the ISS has the station's.
-    const std::map<long long, std::string> launches = sat::parseLaunchDates(
+    // The catalog's launch dates and states (celestrak.org/satcat, read 2026-12-27); one released from the ISS has the station's date.
+    const std::map<long long, sat::CatalogEntry> catalog = sat::parseCatalog(
         "OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,OBJECT_TYPE,OPS_STATUS_CODE,OWNER,LAUNCH_DATE,LAUNCH_SITE\r\nOSCAR 7 (AO-7),1974-089B,7530,PAY,P,US,1974-11-15,AFWTR"
-        "\r\nKNACKSAT-2,1998-067YA,67683,PAY,+,THAI,1998-11-20,TYMSC\r\nNO DATE,2000-001A,99999,PAY,+,US,,AFWTR\r\nBAD,2000-001B,x,PAY,+,US,2000-01-01\r\n");
-    CHECK(launches.size() == 2 && launches.at(7530) == "1974-11-15" && sat::releasedFromIss("1998-067YA") && !sat::releasedFromIss("1998-067A") &&
-              !sat::releasedFromIss("1974-089B") && sat::launchYear("1974-089B") == "1974" && sat::launchYear("").empty() &&
-              sat::launchYear("UNKNOWN-1").empty() && sat::parseLaunchDates("<html>no</html>").empty(),
-          "satellites: launch dates from the catalog (%zu), and the ones released from the ISS told apart", launches.size());
+        "\r\nKNACKSAT-2,1998-067YA,67683,PAY,+,THAI,1998-11-20,TYMSC\r\nNO DATE,2000-001A,99999,PAY,,US,,AFWTR\r\nBAD,2000-001B,x,PAY,+,US,2000-01-01\r\n");
+    CHECK(catalog.size() == 3 && catalog.at(7530).launched == "1974-11-15" && catalog.at(7530).status == 'P' && catalog.at(67683).status == '+' &&
+              catalog.at(99999).launched.empty() && catalog.at(99999).status == '?' && sat::releasedFromIss("1998-067YA") &&
+              !sat::releasedFromIss("1998-067A") && !sat::releasedFromIss("1974-089B") && sat::launchYear("1974-089B") == "1974" &&
+              sat::launchYear("").empty() && sat::launchYear("UNKNOWN-1").empty() && sat::parseCatalog("<html>no</html>").empty(),
+          "satellites: launch dates and states from the catalog (%zu), and the ones released from the ISS told apart", catalog.size());
+    using sat::State;
+    CHECK(sat::stateOf('+', true, true) == State::Active && sat::stateOf('?', true, true) == State::Active && sat::stateOf('P', true, true) == State::Partial &&
+              sat::stateOf('+', true, false) == State::Inactive && sat::stateOf('P', true, false) == State::Inactive &&
+              sat::stateOf('-', true, true) == State::Inactive && sat::stateOf('D', false, false) == State::Inactive &&
+              sat::stateOf('+', false, false) == State::Unknown,
+          "satellites: a state from the catalog's code and whether a transmitter works, unknown until that is known");
 
     // SGP4 (Vallado's code) against its published ephemeris for 00005 (TestSGP4/00005.e: TEME km, km/s, at 0 and 360 minutes).
     sat::Orbit vanguard(els[0]);
@@ -4897,7 +4904,7 @@ static void testSatellites() {
 
     using sat::Source;
     CHECK(sat::askAgainAt(Source::Elements, 200, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 200, 1000) == 1000 + 86400 &&
-              sat::askAgainAt(Source::Catalog, 200, 1000) == 1000 + 7 * 86400 && sat::askAgainAt(Source::Catalog, 403, 1000) == 1000 + 7200 &&
+              sat::askAgainAt(Source::Catalog, 200, 1000) == 1000 + 86400 && sat::askAgainAt(Source::Catalog, 403, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 403, 1000) == 1000 + 7200 && sat::askAgainAt(Source::Transmitters, 429, 1000) == 1000 + 7200 &&
               sat::askAgainAt(Source::Elements, 503, 1000) == 1000 + 900 && sat::askAgainAt(Source::Elements, 0, 1000) == 1000 + 600,
           "satellites: CelesTrak asked every 2 hours at most, SatNOGS once a day; 2 hours after a refusal, 15 minutes after a server's "
@@ -8463,7 +8470,7 @@ static void testSettingsFollow() {
     std::vector<std::string> more = kPlaces;
     more.push_back("mapSpotsStations"), more.push_back("mapSpotsSpotters");
     std::vector<std::string> cleared = kPlaces;
-    cleared.push_back("mapFilterSatellite");  // views 2's, in the filter bar rather than More Filters
+    cleared.push_back("mapFilterSatellite"), cleared.push_back("mapFilterSatelliteState");  // views 2's, in the filter bar rather than More Filters
     CHECK(keysOf(st::inGroup(st::kResetByMapClear)) == cleared && sorted(keysOf(st::inGroup(st::kResetByMoreFilters))) == sorted(more) &&
               keysOf(st::inGroup(st::kResetByListColumns)) == std::vector<std::string>({"mapListColumns", "mapListSort"}),
           "settings: the Map's Clear, More Filters' Clear These Filters and Reset Columns put back base40's keys");
@@ -8504,7 +8511,7 @@ static void testSettingsFollow() {
           "settings: a set-up's keys are base40's styleKeys, in key order (%zu)", st::setupKeys().size());
     const std::vector<std::string> kViewWas = {"mapFilterContinents", "mapFilterDxcc",    "mapFilterCq",   "mapFilterItu",      "mapFilterStates",
                                                "mapFilterCounties",   "mapFilterRegions", "mapFilterPota", "mapFilterWithinKm", "mapFilterRecords",
-                                               "mapFilterSatellite", "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
+                                               "mapFilterSatellite", "mapFilterSatelliteState", "mapFilterParks",      "mapDateFrom",      "mapDateTo"};
     CHECK(keysOf(st::inGroup(st::kKeptByView)) == kViewWas,
           "settings: what a Quick View keeps besides its workflow's is base40's kViewFilters, in order");
     // The workflows' first values, pinned.
@@ -8835,6 +8842,7 @@ static void testSettingsPinned() {
         {"mapFilterWithinKm", "", "", ""},
         {"mapFilterRecords", "", "0", "0...3"},
         {"mapFilterSatellite", "", "", ""},
+        {"mapFilterSatelliteState", "", "", ""},
         {"mapFilterParks", "", "off", ""},
         {"mapDateFrom", "", "", ""},
         {"mapDateTo", "", "", ""},

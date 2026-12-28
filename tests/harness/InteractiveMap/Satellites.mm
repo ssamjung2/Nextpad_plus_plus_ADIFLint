@@ -116,7 +116,7 @@ std::string legendLines(NSString *name) {
 void legendChecks() {
     pump(0.2);
     const std::string closed = legendLines(@"ISS");
-    CHECK(closed.find("Uplink: 145.800 FM") == 0 && closed.find("Downlink: 437.800 FM") != std::string::npos &&
+    CHECK(closed.find("Status: Active | Uplink: 145.800 FM") == 0 && closed.find("Downlink: 437.800 FM") != std::string::npos &&
               closed.find("SatNOGS DB, CC BY-SA 4.0") != std::string::npos && closed.find("Period: 92.9 min") != std::string::npos &&
               closed.find("Inclination: 51.6°") != std::string::npos && closed.find("Launched: 1998-11-20") != std::string::npos && closed.find("The six elements") != std::string::npos &&
               closed.find("RAAN") == std::string::npos,
@@ -546,7 +546,7 @@ void satellites() {
         const std::string one = names(shown());
         pump(0.2);
         const std::string byName = legendLines(@"AO-7");  // the filter's one: in hand without being chosen
-        CHECK(byName.find("Downlink: 145.900 CW") == 0 && byName.find("Period: 114.9 min") != std::string::npos && !legendSection(@"ISS"),
+        CHECK(byName.find("Status: Partly working | CelesTrak lists it as partly working") == 0 && byName.find("Downlink: 145.900 CW") != std::string::npos && byName.find("Period: 114.9 min") != std::string::npos && !legendSection(@"ISS"),
               "the filter names AO-7: the legend has its section (%s)", byName.c_str());
         NSButton *clear = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
         const bool on = clear.enabled;
@@ -555,6 +555,42 @@ void satellites() {
                   fm == "ISS SO-50" && linear == "RS-44" && one == "AO-7" && on && shown().size() == 5 && iniValue("mapFilterSatellite").empty(),
               "On the Air: %s; FM %s; linear %s; by name %s; Clear brings all back (%zu)", air.UTF8String, fm.c_str(), linear.c_str(), one.c_str(),
               shown().size());
+        // The state, with the kinds: AO-7 is partly working, AO-85 has no transmitter that works.
+        NSPopUpButton *state = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.satellitestate");
+        NSString *states = [state.itemTitles componentsJoinedByString:@"|"];
+        const bool there = state && !state.hidden;
+        pick(state, @"Active");
+        const std::string active = names(shown());
+        pick(by, @"FM satellites");
+        const std::string activeFm = names(shown());
+        pick(by, @"All satellites");
+        pick(state, @"Partly working");
+        const std::string partly = names(shown());
+        pick(by, @"AO-7");
+        pick(state, @"Not active");  // AO-7's name gives way
+        const std::string silent = names(shown());
+        SEL choose = NSSelectorFromString(@"centerOnLon:lat:");
+        ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, choose, shown()["AO-85"].lon, shown()["AO-85"].lat);
+        pump(0.3);
+        const NSPoint on85 = inWindow(shown()["AO-85"]);
+        [mapView mouseDown:mouse(NSEventTypeLeftMouseDown, on85, 1)];
+        [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, on85, 1)];
+        pump(0.3);
+        waitUntil([] { return rowOf("AO-85") >= 0; });
+        const std::string listed = cell("AO-85", @"status").UTF8String;
+        const std::string said = legendLines(@"AO-85");
+        const bool fact = labelContaining(mapw.contentView, @"Not active").length > 0 && [text(@"map.contact.title") hasSuffix:@"AO-85"];
+        snapshot(mapw, "map-satellites-inactive");
+        pick(state, @"Any status");
+        const size_t any = shown().size();
+        const bool canClear = clear.enabled;
+        [clear performClick:nil];
+        CHECK(there && [states hasPrefix:@"Working satellites|"] && active == "ISS QO-100 RS-44 SO-50" && activeFm == "ISS SO-50" && partly == "AO-7" &&
+                  silent == "AO-85" && any == 6 && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
+              "the state filter (%s): active %s, of them FM %s; partly %s; not active %s; any %zu; Clear, the working ones (%zu)", states.UTF8String,
+              active.c_str(), activeFm.c_str(), partly.c_str(), silent.c_str(), any, shown().size());
+        CHECK(listed == "Not active" && fact && said.find("Status: Not active | SatNOGS DB lists no working transmitter.") == 0,
+              "AO-85 chosen says it is not active: the list (%s), the selected panel (%d), the legend (%s)", listed.c_str(), fact, said.c_str());
         flow.selectedSegment = 0;
         [flow sendAction:flow.action to:flow.target];
         pump(0.3);

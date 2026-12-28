@@ -183,6 +183,8 @@ static adif::sat::Coaching satelliteCoaching(const std::string &grid) {
             any = adif::sat::passAt(s->orbit, in.station, in.now, &pass), passFor = key, passAt = in.now;
     }
     out = adif::sat::coach(in, s && in.home && any ? &pass : nullptr);
+    if (s && satellites::stateOf(*s) == adif::sat::State::Inactive)
+        out.facts.insert(out.facts.begin(), tr("Not active") + ": " + satellites::stateReason(*s));
     if (!s && satellites::all().empty())
         out.steps = {tr("Its orbit and frequencies come with the Map's Satellites layer: tick it once, and they are kept on this Mac")};
     gAids.satelliteFields = adif::sat::qsoFields(in.name, in.transmitters ? adif::sat::transmitterFor(*in.transmitters, mode) : nullptr, mode);

@@ -4356,6 +4356,22 @@
   "With the Map's Satellites and At their height on the globe on (in its sidebar).": "Wenn auf der Karte Satelliten und „Auf dem Globus in ihrer Höhe“ eingeschaltet sind (in ihrer Seitenleiste).",
   "Launched": "Gestartet",
   "Launched: {date}": "Gestartet: {date}",
-  "released from the ISS": "von der ISS ausgesetzt"
+  "released from the ISS": "von der ISS ausgesetzt",
+  "Working satellites": "Arbeitende Satelliten",
+  "Partly working": "Teilweise in Betrieb",
+  "Not active": "Nicht aktiv",
+  "Any status": "Jeder Status",
+  "Not known yet": "Noch unbekannt",
+  "Active": "Aktiv",
+  "not active": "nicht aktiv",
+  "Status: {status}": "Status: {status}",
+  "Satellites: {status}": "Satelliten: {status}",
+  "SatNOGS DB lists a working transmitter.": "SatNOGS DB führt einen funktionierenden Sender.",
+  "CelesTrak lists it as partly working; SatNOGS DB lists a working transmitter.": "CelesTrak führt ihn als teilweise in Betrieb; SatNOGS DB führt einen funktionierenden Sender.",
+  "CelesTrak lists it as no longer in orbit.": "CelesTrak führt ihn als nicht mehr im Orbit.",
+  "CelesTrak lists it as not working.": "CelesTrak führt ihn als außer Betrieb.",
+  "SatNOGS DB lists no working transmitter.": "SatNOGS DB führt keinen funktionierenden Sender.",
+  "SatNOGS DB's list of working transmitters hasn't come yet.": "Die Liste funktionierender Sender von SatNOGS DB ist noch nicht da.",
+  "The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working transmitter, or CelesTrak lists them as not working": "Die Satelliten nach Status. „Arbeitende Satelliten“ lässt die nicht aktiven weg: SatNOGS DB führt keinen funktionierenden Sender, oder CelesTrak führt sie als außer Betrieb"
  }
 }

@@ -270,6 +270,7 @@ struct ADIFMapSatellite {
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
     unsigned kind = 0;                    ///< its type, which colours it: the adif::sat::Kind of its main transmitter, 0 none to work
+    bool inactive = false;                ///< it doesn't work now: drawn faint
 };
 /// What the legend says of the satellite in hand (SatellitePasses.mm): its name, its frequencies and orbit in words, a line each, and
 /// its six Keplerian elements, shown while `open`.

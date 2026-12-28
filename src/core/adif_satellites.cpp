@@ -127,26 +127,36 @@ std::vector<Elements> parseOmmCsv(std::string_view csv, std::vector<std::string>
     return out;
 }
 
-std::map<long long, std::string> parseLaunchDates(std::string_view csv) {
-    std::map<long long, std::string> out;
-    size_t catalogAt = 0, dateAt = 0;
+std::map<long long, CatalogEntry> parseCatalog(std::string_view csv) {
+    std::map<long long, CatalogEntry> out;
+    size_t catalogAt = 0, dateAt = 0, statusAt = 0;
     bool header = false;
     while (!csv.empty()) {
         const size_t end = csv.find('\n');
         const std::vector<std::string> f = csvFields(csv.substr(0, end));
         csv.remove_prefix(end == std::string_view::npos ? csv.size() : end + 1);
         if (!header) {
-            const auto catalog = std::find(f.begin(), f.end(), "NORAD_CAT_ID"), date = std::find(f.begin(), f.end(), "LAUNCH_DATE");
-            if (catalog == f.end() || date == f.end()) return out;
-            catalogAt = (size_t)(catalog - f.begin()), dateAt = (size_t)(date - f.begin()), header = true;
+            auto at = [&](const char *name) { return (size_t)(std::find(f.begin(), f.end(), name) - f.begin()); };
+            catalogAt = at("NORAD_CAT_ID"), dateAt = at("LAUNCH_DATE"), statusAt = at("OPS_STATUS_CODE"), header = true;
+            if (std::max({catalogAt, dateAt, statusAt}) >= f.size()) return out;
             continue;
         }
         double catalog = 0, jd = 0;
-        if (f.size() <= std::max(catalogAt, dateAt) || !number(f[catalogAt], &catalog) || !(catalog >= 1 && catalog < 1e9)) continue;
-        const std::string date = trimmed(f[dateAt]);
-        if (date.size() == 10 && parseIsoTime(date + "T00:00:00", &jd)) out[(long long)catalog] = date;
+        if (f.size() <= std::max({catalogAt, dateAt, statusAt}) || !number(f[catalogAt], &catalog) || !(catalog >= 1 && catalog < 1e9)) continue;
+        CatalogEntry one;
+        const std::string date = trimmed(f[dateAt]), status = trimmed(f[statusAt]);
+        if (date.size() == 10 && parseIsoTime(date + "T00:00:00", &jd)) one.launched = date;
+        if (status.size() == 1) one.status = status[0];
+        out[(long long)catalog] = one;
     }
     return out;
+}
+
+State stateOf(char catalogStatus, bool known, bool transmits) {
+    if (catalogStatus == '-' || catalogStatus == 'D') return State::Inactive;
+    if (!known) return State::Unknown;
+    if (!transmits) return State::Inactive;
+    return catalogStatus == 'P' ? State::Partial : State::Active;
 }
 
 std::string launchYear(std::string_view objectId) {
@@ -474,7 +484,7 @@ long long askAgainAt(Source source, int httpStatus, long long now) {
     if (httpStatus == 0) return now + 10 * kMinute;
     if (httpStatus >= 500) return now + 15 * kMinute;
     if (httpStatus == 200 && source == Source::Transmitters) return now + 24 * kHour;
-    if (httpStatus == 200 && source == Source::Catalog) return now + 7 * 24 * kHour;
+    if (httpStatus == 200 && source == Source::Catalog) return now + 24 * kHour;
     return now + 2 * kHour;  // CelesTrak's own interval, and after any refusal (403, 404, 429)
 }
 

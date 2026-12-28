@@ -187,6 +187,7 @@ static const std::vector<ListColumn> &listColumns(int kind) {
     };
     static const std::vector<ListColumn> kSatellites = {
         {"name", N_("Satellite"), 96, 0, true, false},     {"now", N_("Now"), 104, 1, true, false},
+        {"status", N_("Status"), 92, 0, true, false},
         {"next", N_("Next pass"), 86, 2, true, true},      {"highest", N_("Highest"), 58, 2, true, true},
         {"downlink", N_("Downlink"), 118, 1, true, false}, {"mode", N_("Mode"), 52, 0, true, false},
         {"uplink", N_("Uplink"), 118, 1, false, false},    {"height", N_("Height"), 64, 2, false, true},
@@ -583,6 +584,10 @@ static std::string cellText(int kind, const ADIFViewRow &r, const std::string &i
         const ADIFMapSatellite &s = mw.view.satellites[r.item];
         if (id == "name") return s.name;
         if (id == "now") return satelliteNow(s.catalog);
+        if (id == "status") {
+            const satellites::Satellite *known = satelliteOf(s.catalog);
+            return known ? satellites::stateName(satellites::stateOf(*known)) : "";
+        }
         if (id == "height") return adif::distanceText(std::round(s.heightKm / 10) * 10, mw.listUnits.selectedSegment == 0);
         if (id == "next" || id == "highest") {
             const std::vector<adif::sat::Pass> *next = passesOf(s.catalog);

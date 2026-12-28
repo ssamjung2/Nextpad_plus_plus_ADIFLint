@@ -203,6 +203,7 @@ The columns:
 | `mapFilterWithinKm` | view state | decimal |  |  | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
 | `mapFilterRecords` | view state | number | 0 | 0...3 | Interactive Map |  | map | Quick View | the Map's Clear, More Filters' Clear |  |
 | `mapFilterSatellite` | view state | text |  |  | Interactive Map |  | map | Quick View | the Map's Clear |  |
+| `mapFilterSatelliteState` | view state | text |  |  | Interactive Map |  | map | Quick View | the Map's Clear |  |
 | `mapFilterParks` | view state | flag | off |  | Interactive Map |  | map | Quick View |  |  |
 | `mapDateFrom` | view state | text |  |  | Interactive Map |  | map | Quick View |  |  |
 | `mapDateTo` | view state | text |  |  | Interactive Map |  | map | Quick View |  |  |

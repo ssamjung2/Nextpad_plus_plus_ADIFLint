@@ -4,7 +4,7 @@
 // What the Map does with its satellites besides drawing them: which are shown (the filter bar's satellite), their passes over your
 // station, what the selected panel and the legend say of one, Use in New QSO, Show Its Passes, and Follow, which keeps one in the middle.
 //
-// Settings:  mapFilterSatellite (its values: adif_settings.h), mapSatellites (a satellite chosen in the filter shows the layer).
+// Settings:  mapFilterSatellite, mapFilterSatelliteState (their values: adif_settings.h), mapSatellites (a satellite chosen in the filter shows the layer).
 // Threading: the main thread; the passes are worked out on a background queue (about 100 satellites, a day each).
 // See:       MapSatellites.mm (the layer and its timer); src/core/adif_satellites.h (passes, kinds).
 
@@ -124,7 +124,55 @@ bool satellitePasses(const satellites::Satellite &s, double elevation, bool home
     return adif::sat::nameKey(s.name) == adif::sat::nameKey(v);
 }
 
+// The states to keep; the first, without the silent ones, is as the Map opens.
+struct StateChoice {
+    const char *id, *title;
+};
+static constexpr StateChoice kStateChoices[] = {{"", N_("Working satellites")}, {"active", N_("Active")}, {"partial", N_("Partly working")},
+                                                {"inactive", N_("Not active")}, {"all", N_("Any status")}};
+
+bool satelliteStatePasses(const satellites::Satellite &s) {
+    const std::string v = settings::mapFilterSatelliteState.get();
+    const adif::sat::State state = satellites::stateOf(s);
+    if (v == "all") return true;
+    if (v == "active") return state == adif::sat::State::Active;
+    if (v == "partial") return state == adif::sat::State::Partial;
+    if (v == "inactive") return state == adif::sat::State::Inactive;
+    return state != adif::sat::State::Inactive;
+}
+
+std::string satelliteStateFilterName() {
+    if (!settings::mapSatellites.get()) return "";  // it filters nothing shown
+    const std::string v = settings::mapFilterSatelliteState.get();
+    for (const StateChoice &c : kStateChoices)
+        if (!v.empty() && v == c.id) return trf("Satellites: {status}", {{"status", tr(c.title)}});
+    return "";
+}
+
+static void fillSatelliteStatePopup() {
+    NSPopUpButton *p = mw.satelliteStatePopup;
+    if (!p) return;
+    [p removeAllItems];
+    for (const StateChoice &c : kStateChoices) {
+        [p.menu addItemWithTitle:ADIFString(tr(c.title)) action:nil keyEquivalent:@""].representedObject = @(c.id);
+        if (!*c.id) [p.menu addItem:NSMenuItem.separatorItem];
+    }
+    [p selectItemAtIndex:std::max<NSInteger>(0, [p indexOfItemWithRepresentedObject:ADIFString(settings::mapFilterSatelliteState.get())])];
+    p.hidden = !settings::mapSatellites.get();
+}
+
+void satelliteStateChosen() {
+    NSString *value = mw.satelliteStatePopup.selectedItem.representedObject;
+    settings::mapFilterSatelliteState.set(ADIFStd(value ?: @""));
+    // One satellite kept by name that this leaves out: the name gives way, or the map would show none.
+    const std::string one = satelliteFilter();
+    if (onAir() && !one.empty() && !choiceOf(one))
+        if (const satellites::Satellite *s = satellites::named(one); s && !satelliteStatePasses(*s)) settings::mapFilterSatellite.set("");
+    refresh();
+}
+
 void fillSatellitePopup() {
+    fillSatelliteStatePopup();
     NSPopUpButton *p = mw.satellitePopup;
     if (!p) return;
     const std::string now = satelliteFilter();
@@ -139,7 +187,7 @@ void fillSatellitePopup() {
     std::vector<std::string> names;
     if (onAir()) {
         for (const satellites::Satellite &s : satellites::all())
-            if (!satellites::transmittersKnown() || !s.transmitters.empty()) names.push_back(s.name);
+            if (satelliteStatePasses(s)) names.push_back(s.name);
     } else {
         names.assign(mw.data.satellites.begin(), mw.data.satellites.end());
     }
@@ -232,6 +280,7 @@ std::string passClock(const adif::sat::Pass &p) { return p.rise <= nowJd() ? tr(
 #pragma mark - What the selected panel says
 
 void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &facts, std::string &details) {
+    if (const satellites::Satellite *s = satelliteOf(catalog)) details += "# " + tr("Status") + "\n" + satellites::stateReason(*s) + "\n";
     const std::vector<adif::sat::Pass> *next = passesOf(catalog);
     std::string pass;
     std::vector<std::string> then;
@@ -280,6 +329,9 @@ ADIFMapSatelliteNotes notesFor(const satellites::Satellite &s) {
     out.name = s.name, out.open = elementsOpen;
     const ADIFMapSatellite *placed = shownSatellite(s.elements.catalog);
     const bool up = placed && placed->fromStation && placed->look.elevation > 0;
+    const adif::sat::State state = satellites::stateOf(s);
+    out.lines.push_back(trf("Status: {status}", {{"status", satellites::stateName(state)}}));
+    if (state != adif::sat::State::Active) out.lines.push_back(satellites::stateReason(s));
     // Those it can be worked by; with none, the first heard.
     std::vector<const adif::sat::Transmitter *> list;
     for (const adif::sat::Transmitter &t : s.transmitters)

@@ -4208,6 +4208,22 @@
   "With the Map's Satellites and At their height on the globe on (in its sidebar).": "地図の「衛星」と地球儀での高さの表示がオンのとき (サイドバー)。",
   "Launched": "打ち上げ",
   "Launched: {date}": "打ち上げ: {date}",
-  "released from the ISS": "ISS から放出"
+  "released from the ISS": "ISS から放出",
+  "Working satellites": "動作中の衛星",
+  "Partly working": "一部動作",
+  "Not active": "停止中",
+  "Any status": "すべての状態",
+  "Not known yet": "まだ不明",
+  "Active": "動作中",
+  "not active": "停止中",
+  "Status: {status}": "状態: {status}",
+  "Satellites: {status}": "衛星: {status}",
+  "SatNOGS DB lists a working transmitter.": "SatNOGS DB に動作中の送信機があります。",
+  "CelesTrak lists it as partly working; SatNOGS DB lists a working transmitter.": "CelesTrak では一部動作、SatNOGS DB には動作中の送信機があります。",
+  "CelesTrak lists it as no longer in orbit.": "CelesTrak ではすでに軌道上にありません。",
+  "CelesTrak lists it as not working.": "CelesTrak では動作していません。",
+  "SatNOGS DB lists no working transmitter.": "SatNOGS DB に動作中の送信機がありません。",
+  "SatNOGS DB's list of working transmitters hasn't come yet.": "SatNOGS DB の送信機の一覧はまだ届いていません。",
+  "The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working transmitter, or CelesTrak lists them as not working": "衛星を状態で絞り込みます。「動作中の衛星」は停止中のもの (SatNOGS DB に動作中の送信機がないか、CelesTrak で動作していないもの) を除きます"
  }
 }

@@ -351,11 +351,17 @@ MapHeader makeHeader() {
                                   @"by satellite, as SAT_NAME has it");
     mw.satellitePopup.identifier = @"map.filter.satellite";
     ADIFOnAction(mw.satellitePopup, ^{ satelliteFilterChosen(); });
+    mw.satelliteStatePopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    mw.satelliteStatePopup.toolTip = T(@"The satellites by status. Working satellites leaves out those not active: SatNOGS DB lists no working "
+                                       @"transmitter, or CelesTrak lists them as not working");
+    mw.satelliteStatePopup.identifier = @"map.filter.satellitestate";
+    mw.satelliteStatePopup.accessibilityLabel = T(@"Status");
+    ADIFOnAction(mw.satelliteStatePopup, ^{ satelliteStateChosen(); });
     fillSatellitePopup();
     mw.chips = [[NSStackView alloc] initWithFrame:NSZeroRect];
     mw.chips.spacing = 4;
     mw.chips.identifier = @"map.chips";
-    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.satellitePopup, mw.moreFilters,
+    for (NSControl *c in @[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup, mw.satellitePopup, mw.satelliteStatePopup, mw.moreFilters,
                             mw.clearFilters ]) {
         c.controlSize = NSControlSizeSmall;
         c.font = theme::small();
@@ -374,7 +380,7 @@ MapHeader makeHeader() {
     // The filters, then their tags and Clear. The workflows and the panes' buttons are the toolbar's (MapToolbar.mm);
     // Save View, Copy Map and Focus Map are in its More.
     for (NSView *v in @[ cluster(@[ mw.band, mw.mode, mw.dates, mw.confirmed, mw.spotAgeBar, mw.spotSourceBar, mw.continentPopup,
-                                    mw.satellitePopup, mw.moreFilters ]),
+                                    mw.satellitePopup, mw.satelliteStatePopup, mw.moreFilters ]),
                          cluster(@[ mw.chips, mw.clearFilters ]) ])
         [toolbar addSubview:v];
     return MapHeader{nil, toolbar};

@@ -1,9 +1,9 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The amateur satellites for the Map and Operating Aids: orbits and launch dates from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
+// The amateur satellites for the Map and Operating Aids: orbits, launch dates and states from CelesTrak's amateur group, and transmitters from SatNOGS DB (CC BY-SA 4.0:
 // never bundled, credited where shown). All are kept in the plugin config folder, so they work in Offline Mode too. Asked only
-// while wanted: CelesTrak every 2 hours at most (its catalog once a week), SatNOGS once a day (adif::sat::askAgainAt), across restarts.
+// while wanted: CelesTrak every 2 hours at most (its catalog once a day), SatNOGS once a day (adif::sat::askAgainAt), across restarts.
 //
 // Settings:      satelliteElementsNextAt, satelliteCatalogNextAt, satelliteTransmittersNextAt (when each may be asked again).
 // Notifications: ADIFSatellitesChangedNotification, ADIFSatelliteInHandChangedNotification.
@@ -53,6 +53,10 @@ const std::vector<Satellite> &all();
 /// When a satellite was launched ("1974-11-15"); only the year until CelesTrak's catalog is known or has it; for one released from the
 /// ISS, which the catalog dates by the station's own launch, that it was, in words. "" when nothing says.
 std::string launched(const Satellite &satellite);
+/// Whether a satellite can be used now (adif::sat::stateOf), as it reads ("Partly working"), and why, in a sentence naming who says so.
+adif::sat::State stateOf(const Satellite &satellite);
+std::string stateName(adif::sat::State state);
+std::string stateReason(const Satellite &satellite);
 /// Whether SatNOGS's transmitters are known: until they are, a satellite without one may only not have been asked about.
 bool transmittersKnown();
 /// The status line: how many and when their orbits were downloaded, or why there are none (Offline Mode, asking, a problem).

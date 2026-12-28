@@ -37,6 +37,7 @@ constexpr double kOrbitZoom = 0.65;      // the globe at this zoom and less show
 constexpr double kArrowZoom = 1;         // and at this zoom and less an arrow to each one past the edge; closer, to the chosen one alone
 constexpr double kEarthKm = 6371;        // the globe's radius, for heights over it
 constexpr double kMarker = 4.5;          // a marker's half-width, times the look's marker size
+constexpr CGFloat kInactive = 0.45;     // one that doesn't work, faint
 constexpr CGFloat kEdge = 14;            // a satellite too far out to fit: its arrow this far inside the view
 constexpr CGFloat kBehind = 0.3;         // behind the globe: this faint
 
@@ -268,7 +269,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     [m fill];
 }
 
-// Every satellite's footprint but the chosen one's (drawn over them), in its type's colour: a type's are shaded as one, so that where
+// Every working satellite's footprint but the chosen one's (drawn over them), in its type's colour: a type's are shaded as one, so that where
 // many overlap the map still shows, and each one's edge is a line. While the map is moved, the edges alone and rougher: a hundred of
 // them shaded take 40 ms, their edges so 8.
 - (void)drawSatelliteCoverage:(size_t)chosen {
@@ -284,7 +285,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         for (size_t i = 0; i < _satellites.size(); ++i) {
             const ADIFMapSatellite &s = _satellites[i];
             const double radius = footprintDegrees(s);
-            if (i == chosen || s.kind != kind || !(radius > 0)) continue;
+            if (i == chosen || s.inactive || s.kind != kind || !(radius > 0)) continue;
             const auto edge = adif::capCircle(s.lat, s.lon, radius, moving ? 6 : 3);
             if (!moving && globe) [area appendBezierPath:[self viewPath:edge close:YES wraps:NO]];
             else if (!moving)
@@ -394,7 +395,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         if (inOrbit && seen == SatelliteSeen::Here && *it == chosen && _look.satelliteFootprint) [self drawSatelliteCone:_satellites[*it] from:p colour:typeInk(pal, _satellites[*it].kind)];
         if (inOrbit && seen == SatelliteSeen::Here && (!ringed || lit)) [self drawSatelliteHeight:_satellites[*it] from:p colour:colour];
         if (seen == SatelliteSeen::PastEdge) [self drawSatelliteArrowAt:p size:r turned:turned colour:colour];
-        else [self drawSatelliteAt:p size:lit ? 1.25 * r : r colour:colour alpha:seen == SatelliteSeen::Behind ? kBehind : 1];
+        else [self drawSatelliteAt:p size:lit ? 1.25 * r : r colour:colour alpha:seen == SatelliteSeen::Behind ? kBehind : _satellites[*it].inactive ? kInactive : 1];
     }
     for (const Name &n : names)
         [ADIFString(_satellites[n.of].name) drawAtPoint:n.box.origin withAttributes:n.of == chosen || n.of == hovered ? bold : plain];
@@ -410,8 +411,10 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     if (_satellites.empty()) return;
     const MapPalette &pal = paletteAt(_look.palette);
     for (const unsigned kind : kTypes)
-        if (std::any_of(_satellites.begin(), _satellites.end(), [&](const ADIFMapSatellite &s) { return s.kind == kind; }))
+        if (std::any_of(_satellites.begin(), _satellites.end(), [&](const ADIFMapSatellite &s) { return s.kind == kind && !s.inactive; }))
             rows.push_back({LegendMark::Satellite, typeInk(pal, kind), typeName(kind)});
+    if (std::any_of(_satellites.begin(), _satellites.end(), [](const ADIFMapSatellite &s) { return s.inactive; }))
+        rows.push_back({LegendMark::Satellite, [typeInk(pal, 0) colorWithAlphaComponent:kInactive], tr("not active")});
     if (_look.satelliteCoverage) rows.push_back({LegendMark::SatelliteFootprint, ink(pal, 0.75), tr("coverage: where each is up")});
     else if (_look.satelliteFootprint) rows.push_back({LegendMark::SatelliteFootprint, nil, tr("chosen: its footprint")});
     if (_look.satelliteTrack) rows.push_back({LegendMark::SatelliteTrack, nil, tr("chosen: its next orbit")});
@@ -528,7 +531,7 @@ std::vector<std::pair<double, double>> pathOf(const adif::sat::Orbit &orbit, dou
     return out;
 }
 
-// Every satellite shown, where it is now: those with a transmitter SatNOGS says is still heard; all, until its list is known.
+// Every satellite the filters keep, where it is now: at first those that work (all, until SatNOGS's list is known).
 void placeSatellites() {
     const double now = unixNow(), jd = adif::sat::julianOfUnix(now);
     adif::sat::Geo station;
@@ -540,7 +543,10 @@ void placeSatellites() {
     std::vector<ADIFMapSatellite> list;
     ADIFMapSatelliteTrack track;
     for (const satellites::Satellite &s : satellites::all()) {
-        if (satellites::transmittersKnown() && s.transmitters.empty()) continue;
+        if (!satelliteStatePasses(s)) {
+            left = true;
+            continue;
+        }
         double r[3], v[3];
         if (!s.orbit.teme(jd, r, v)) continue;  // decayed, or its elements too old to place it
         const adif::sat::Geo at = adif::sat::subPoint(r, jd);
@@ -550,6 +556,7 @@ void placeSatellites() {
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
         m.at = inSpace(r, jd, toScale);
         if (const adif::sat::Transmitter *main = adif::sat::mainTransmitter(s.transmitters)) m.kind = adif::sat::kindOf(*main);
+        m.inactive = satellites::stateOf(s) == adif::sat::State::Inactive;
         if (home) m.fromStation = true, m.look = adif::sat::lookFrom(station, r, v, jd);
         // One chosen stays when it sets: "above my horizon" says which come, not that the one you follow goes.
         if (!satellitePasses(s, m.look.elevation, home) && !(m.catalog == chosen && satelliteFilter() == "above")) {
