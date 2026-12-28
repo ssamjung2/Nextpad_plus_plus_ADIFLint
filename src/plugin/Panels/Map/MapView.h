@@ -189,8 +189,9 @@ struct ADIFMapLook {
     bool flags = true;  ///< the DXCC entities' flags beside their names and calls (the list, the selected panel)
     /// Propagation: the OVATION aurora (solar::aurora), the NCDXF beacons, the spots shown as a heat map.
     bool aurora = false, beacons = false, spotHeat = false;
-    /// Satellites: the chosen one's footprint and track; at their height on the globe; every one's footprint (coverage).
-    bool satelliteFootprint = true, satelliteTrack = true, satelliteOrbits = true, satelliteCoverage = false;
+    /// Satellites: at their height on the globe; every one's track and footprint (coverage), the chosen one's always.
+    bool satelliteOrbits = true, satelliteTracks = false, satelliteCoverage = false;
+    int trackStyle = 1, trackWidth = 1, trackColour = 0;  ///< their tracks' line (Map Display)
     /// Each layer's boxes, by MapLayerId. Squares: Show the worked squares, Overlay the Maidenhead grid, Labels its names.
     /// Countries: Show each worked DXCC entity's land. POTA and IOTA need their lists (downloaded in Settings).
     std::array<LayerState, kLayerCount> layer;
@@ -266,7 +267,6 @@ struct ADIFMapSatellite {
     double heightKm = 0;                  ///< its height over it
     double footprintKm = 0;               ///< its footprint's radius over the ground
     adif::SpacePoint at{0, 0, 0};         ///< where it is drawn in space (mapSatelliteHeight), turning with the Earth
-    std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, drawn so too, as the Earth is turned now; empty on the flat maps
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
     unsigned kind = 0;                    ///< its type, which colours it: the adif::sat::Kind of its main transmitter, 0 none to work
@@ -282,10 +282,11 @@ struct ADIFMapSatelliteNotes {
     /// Whether they read the same.
     bool operator==(const ADIFMapSatelliteNotes &o) const { return name == o.name && lines == o.lines && elements == o.elements && open == o.open; }
 };
-/// The chosen satellite's path over the ground, (lon, lat) points.
+/// A satellite's track: its path over the ground, (lon, lat) points.
 struct ADIFMapSatelliteTrack {
     long long catalog = -1;                             ///< whose
-    std::vector<std::pair<double, double>> past, next;  ///< the last ten minutes; the next orbit
+    unsigned kind = 0;                                  ///< its type, as ADIFMapSatellite's
+    std::vector<std::pair<double, double>> past, next;  ///< the last ten minutes; as far ahead as Map Display says
 };
 
 /// What colours a square or a DXCC dot, over its QSOs.
@@ -557,7 +558,7 @@ struct OsmCache;
     std::vector<ADIFInfoRow> _info;         ///< the information box, bottom right; empty: none
     ADIFMapInHand _inHand;                  ///< the contact in hand; none: no marker (ContactInHand.mm)
     std::vector<ADIFMapSatellite> _satellites;  ///< the satellites shown, where they are now (MapSatellites.mm)
-    ADIFMapSatelliteTrack _satelliteTrack;      ///< the chosen one's track
+    std::vector<ADIFMapSatelliteTrack> _satelliteTracks;  ///< the tracks drawn
     ADIFMapSatelliteNotes _satelliteNotes;      ///< the legend's section for the one in hand
     adif::WorkedIndex _worked;              ///< what the whole log has worked, for the spots
     long long _spotsNow;             ///< when the spots were given, for their age
@@ -823,9 +824,9 @@ enum class SatelliteSeen : uint8_t {
 /// The amateur satellites: their markers, the chosen one's footprint and track, their orbits, the legend's section and the hit test's
 /// part (MapSatellites.mm).
 @interface ADIFMapView (Satellites)
-/// The satellites shown, where they are now, and the chosen one's track. Only their own layer is drawn again. The one under the pointer
+/// The satellites shown, where they are now, and the tracks to draw. Only their own layer is drawn again. The one under the pointer
 /// and the one chosen stay so; when the chosen one goes, nothing is chosen.
-- (void)setSatellites:(std::vector<ADIFMapSatellite>)list track:(ADIFMapSatelliteTrack)track;
+- (void)setSatellites:(std::vector<ADIFMapSatellite>)list tracks:(std::vector<ADIFMapSatelliteTrack>)tracks;
 /// None shown because the filter keeps none, which the legend says.
 @property(nonatomic) BOOL satellitesFiltered;
 /// The legend's section for the satellite in hand; the legend is drawn again only when it reads otherwise.
@@ -834,8 +835,8 @@ enum class SatelliteSeen : uint8_t {
 - (const std::vector<ADIFMapSatellite> &)satellites;
 /// They show in space at their height: on the globe, while the look says so.
 - (BOOL)satellitesInOrbit;
-/// In space, and the globe zoomed out (0.65 and less): every orbit a ring, those behind the globe faint.
-- (BOOL)satellitesRinged;
+/// In space, and the globe zoomed out (0.65 and less): those behind the globe show too, faint.
+- (BOOL)satellitesFar;
 /// Where a satellite is in the view and how it is seen; `turned`, an arrow's direction (radians).
 - (NSPoint)satellitePoint:(const ADIFMapSatellite &)s seen:(mapview::SatelliteSeen *)seen turned:(double *)turned;
 /// All of the layer.

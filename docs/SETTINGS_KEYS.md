@@ -185,10 +185,11 @@ The columns:
 | `mapShowNewQso` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapSatellites` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSatelliteLabels` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
-| `mapSatelliteFootprint` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
-| `mapSatelliteTrack` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteTracks` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSatelliteCoverage` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
-| `mapSatellitesInOrbit` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteFootprint` | internal | text |  | whether the chosen satellite's footprint showed | Interactive Map |  |  |  |  | stored |
+| `mapSatelliteTrack` | internal | text |  | whether the chosen satellite's track showed | Interactive Map |  |  |  |  | stored |
+| `mapSatellitesInOrbit` | internal | text |  | whether satellites stood at their height | Interactive Map |  |  |  |  | stored |
 | `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
 | `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
 | `mapSolar` | view state | flag | off |  | Interactive Map |  | map | set-up |  |  |
@@ -244,7 +245,11 @@ The columns:
 | `mapSpotters` | setting | number | 0 | 0...2 | Map Display |  |  |  | Map Display | moved |
 | `mapParkOutlines` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
 | `mapSunTime` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
-| `mapSatelliteHeight` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteHeight` | setting | number | 0 | 0...2 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteTrackLength` | setting | number | 0 | 0...2 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteTrackStyle` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteTrackWidth` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
+| `mapSatelliteTrackColour` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |
 | `mapReference` | setting | number | 1 | 0...2 | Map Display | map-display |  |  | Map Display |  |
 | `mapLegend` | setting | number | 1 | 0...4 | Map Display | map-display | map |  | Map Display |  |
 | `mapLegendLayout` | setting | number | 0 | 0...1 | Map Display | map-display |  |  | Map Display |  |

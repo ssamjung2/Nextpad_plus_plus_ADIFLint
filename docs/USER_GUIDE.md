@@ -1837,7 +1837,7 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
   Map**, with the log under it), in the order Apple's guidelines give: at the left the **sidebar** button (beside the sidebar it shows or hides),
   **Log History** or **On the Air**, and **Mode** (below); at the right **Space weather** (see
   [Space weather and propagation](#space-weather-and-propagation)), the **bell** (see
-  [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity or a POTA park: Return
+  [The watch list](#the-watch-list)), **Find** (a call, a grid square, a DXCC entity, a POTA park or a satellite: Return
   chooses it on the map, or offers a menu when several match; a call chooses your QSOs with it, and On the Air
   goes to the station's place (from the callbook, else from what is known); **⌥⌘F**, or **⌘F** in the Map; when the field
   is out of sight, it opens in a popover), **Offline** and **Night** (below),
@@ -1969,11 +1969,11 @@ with the card above it, and is where it was when it shows again.
 
 ### Layers: Worked, All and Labels
 
-Each layer in the sidebar's **Layers** card has up to three boxes, in three groups
-(**Worked areas**, **Programs**, **Places**, each a card of its own, closed with its heading);
+Each layer in the sidebar's **Layers** card has up to three boxes, in four groups
+(**Worked areas**, **Programs**, **Places**, **Satellites**, each a card of its own, closed with its heading);
 the Spots layer's boxes are in **Places**, with Cities (see [Spots on the map](#spots-on-the-map)), and so
 is **New QSO**, the contact you are logging, with one box, All (see [The contact you are
-logging](#the-contact-you-are-logging)) and **Satellites**, with All and Labels (see
+logging](#the-contact-you-are-logging)). **Satellites** has All and Labels, with Tracks and Coverage areas under them (see
 [Satellites](#satellites)). **Legend**, at the top of the card and in the map's right-click, shows or hides the legend:
 
 - **Worked** marks what you worked on that layer: the worked grid squares, countries, states,
@@ -2409,7 +2409,7 @@ On the globe:
 - **Zoom** with a pinch, the mouse wheel, Option and a two-finger scroll, a double-click,
   or the **+** and **−** buttons (at the map's top left) or keys, up to 1,024×, where a
   kilometre is some 30 points across, and on the globe out to 0.05×, the Earth small in the
-  window with the orbit of every satellite round it (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
+  window with even the farthest satellites round it (a Home view set there opens at 1× on a flat map). **Home** (the house) puts your station in the middle
   at the zoom the map has, or goes to the view you set as Home (right-click it: **Set Home
   View to This**, and **Forget Home View (Your Station)** to go back to your station); **Fit Log** (the frame) zooms to the log's QSOs, and On the Air to
   the spots shown; **World** (the globe, or the 0 key) shows the whole world; and
@@ -2711,7 +2711,7 @@ notifications.
 
 ### Satellites
 
-Tick **Satellites** under **Places** in the Layers card to see the amateur satellites where they are
+Tick **Satellites** in the Layers card to see the amateur satellites where they are
 now, moving each second. It is off at first, and nothing is fetched until you tick it. At first those that work show; the
 filter bar's status menu has the others.
 
@@ -2733,21 +2733,22 @@ filter bar's status menu has the others.
 - **Its colour is its type**: blue for a linear transponder (SSB, CW), green for FM, purple for digital and APRS, grey for
   one with only a beacon or telemetry; one with several takes the first of these. The chosen one is yellow. The legend
   names them.
-- **Coverage of all** draws the footprint of every satellite shown (those the filter keeps) in its type's colour. It is
-  **Satellite Coverage** in the map's right-click, which turns the satellites on too. While you move the map only the
-  edges show.
-- **Footprint** shades where on the Earth the chosen satellite is above the horizon. With your station in it,
-  the satellite is up for you. On the globe a light cone joins the satellite to it: the higher the satellite, the wider its coverage.
-- **Track** draws the chosen satellite's next orbit over the ground dashed, and its last ten minutes faint.
-- **At their height on the globe**: with the Globe projection, the satellites stand above the Earth, the higher the farther
-  out, with a line down to the place under each. At first every one is drawn at
-  three times its height, so that they stand clear of the ground and keep their proportions: the ISS, 420 km up, is really only 7% of
-  the Earth's radius above the ground, and is drawn at 20%. **Height over the
-  globe** in Settings → Map Display changes this **Representative** height for **True to scale**. The height in km is in the selected panel. Straight over the middle of the globe you look down that
-  line, so turn the globe to see the height. At 0.65× and less their orbits show as rings, and those behind the globe are
-  faint. An arrow at the edge points to one too far out to fit, such as QO-100:
-  zoom out to 0.05× for its whole orbit (true to scale, 0.14× is enough). The flat maps have no height to show:
-  there each is over its place on the ground.
+- **Coverage areas** shades where on the Earth every satellite shown (those the filter keeps) is above the horizon now, in its
+  type's colour: with your station in one, that satellite is up for you. It is **Satellite Coverage** in the map's right-click,
+  which turns the satellites on too. While you move the map only the edges show.
+- **Tracks** draws where every satellite shown goes next over the ground, at any zoom, its last ten minutes fainter. Settings →
+  Map Display → **Satellite tracks** has their length (the next orbit, 3 orbits or 24 hours), line, width and colour.
+- **The satellite you choose** shows its own coverage and track with both boxes off. On the globe a light cone joins it to its
+  coverage: the higher the satellite, the wider.
+- **On the globe the satellites stand above the Earth**, the higher the farther out, with a line down to the place under each.
+  **Height over the globe** in Settings → Map Display has **Representative** (at first: every one at three times its height, so
+  that they stand clear of the ground and keep their proportions; the ISS, 420 km up, is really only 7% of the Earth's radius
+  above the ground, and is drawn at 20%), **True to scale** and **On the ground**. The height in km is in the selected panel.
+  Straight over the middle of the globe you look down that line, so turn the globe to see the height. At 0.65× and less those
+  behind the globe show too, faint. An arrow at the edge points to one too far out to fit, such as QO-100: zoom out to 0.05× to
+  see it (true to scale, 0.14× is enough).
+- **Find**, in the toolbar, takes a satellite's name (AO-91, ISS): the map goes to where it is and chooses it, turning the layer
+  on, and clearing a filter that hid it. AO91 without the hyphen is a grid square too, so Find asks which.
 
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
   the frequencies to use, every working transmitter under Details, and how old its orbit is. **Show Its Passes** lists
@@ -2761,8 +2762,8 @@ filter bar's status menu has the others.
 - **The list's Satellites tab**, there while the layer shows, has each satellite's state now, next pass, highest
   elevation, downlink and mode. A green dot marks those up now. Click a satellite on the map and the list turns to
   this tab, its row chosen.
-- **All satellites**, in the filter bar: **On the Air**, keep those above your horizon now, the FM, linear, or
-  digital and APRS ones, or one by name; choosing some turns the layer on. In **Log History**, it keeps your QSOs made by
+- **All satellites**, in the filter bar: **On the Air**, keep those above your horizon now, the FM, linear,
+  APRS or other digital ones, or one by name; choosing some turns the layer on. In **Log History**, it keeps your QSOs made by
   satellite, or by one satellite, from SAT_NAME (LoTW's ARISS counts as the ISS).
 - **Working satellites**, beside it while the layer shows, keeps them by status: at first all but the **Not active**; or
   **Active**, **Partly working**, **Telemetry only**, **Not heard lately**, **Not active** (drawn faint) or **Any status**. It works together with the menu before it: FM satellites that are Active, say.
@@ -2874,7 +2875,8 @@ back, and the Map's toolbar as it came (the layers stay as they are).
   squares, countries and areas not yet confirmed, so confirmation shows without colour).
 - **Sun**: **Day and night**, **Grey line** (the same as the sidebar's boxes), and **Sun at**
   now or at the selected QSO's time.
-- **Satellites**: **Height over the globe**, **Representative** (at first: every one at three times its height) or **True to scale**.
+- **Satellites**: **Height over the globe**, **Representative** (at first: every one at three times its height), **True to scale** or **On the ground**.
+- **Satellite tracks**: their **Length**, **Line**, **Width** and **Colour** (by type, or the highlight's).
 
 **Day and night** shades the side of the Earth where the sun is down, deeper as it goes
 further down (to astronomical twilight, 18° below the horizon, where it is 65% black), draws the line between day

@@ -134,10 +134,17 @@ std::vector<DisplayRow> displayRows() {
     add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});
     group(@"satellites", N(@"Satellites"), @"dot.radiowaves.up.forward");
-    add({settings::mapSatelliteHeight, @"settings.mapdisplay.satelliteheight", @[ N(@"Representative"), N(@"True to scale") ],
+    add({settings::mapSatelliteHeight, @"settings.mapdisplay.satelliteheight", @[ N(@"Representative"), N(@"True to scale"), N(@"On the ground") ],
          N(@"Height over the globe"),
          N(@"Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to "
-         @"scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)")});
+         @"scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up). On the ground: each at the place under it")});
+    group(@"satellitetracks", N(@"Satellite tracks"), @"point.topleft.down.to.point.bottomright.curvepath");
+    add({settings::mapSatelliteTrackLength, @"settings.mapdisplay.tracklength", @[ N(@"Next orbit"), N(@"Next 3 orbits"), N(@"Next 24 hours") ],
+         N(@"Length"), N(@"How far ahead a satellite's track over the ground goes. Its last ten minutes show fainter")});
+    add({settings::mapSatelliteTrackStyle, @"settings.mapdisplay.trackstyle", @[ N(@"Solid##line"), N(@"Dashed"), N(@"Dotted") ], N(@"Line"), nil});
+    add({settings::mapSatelliteTrackWidth, @"settings.mapdisplay.trackwidth", @[ N(@"Thin"), N(@"Medium##width"), N(@"Thick") ], N(@"Width"), nil});
+    add({settings::mapSatelliteTrackColour, @"settings.mapdisplay.trackcolour", @[ N(@"By type"), N(@"Highlight") ], N(@"Colour"),
+         N(@"By type: linear, FM, APRS or digital, as the satellite's marker. Highlight: the chosen satellite's colour for all")});
     group(@"map", N(@"On the map"), @"map");
     add({settings::mapReference, @"settings.mapdisplay.reference", @[ N(@"Strong##reference"), N(@"Subtle"), N(@"Faint##reference") ],
          N(@"Reference layers"),
@@ -257,8 +264,9 @@ bool noted(NSString *ident) {
     available(@"arcs", s.paths || s.spots, T(@"With the Map's Contact paths or Show Spots on (in its sidebar)."));  // the spots' lines arch too
     available(@"rings", !opportunities::stationHome().empty(), T(@"your grid first (Settings)"));  // round the Map's home
     available(@"suntime", s.dayNight || s.greyLine, T(@"With Day and night or Grey line on (above)."));
-    available(@"satelliteheight", settings::mapSatellites.get() && settings::mapSatellitesInOrbit.get(),
-              T(@"With the Map's Satellites and At their height on the globe on (in its sidebar)."));
+    available(@"satelliteheight", settings::mapSatellites.get(), T(@"With the Map's Satellites on (in its sidebar)."));
+    for (NSString *name in @[ @"tracklength", @"trackstyle", @"trackwidth", @"trackcolour" ])
+        available(name, settings::mapSatellites.get(), T(@"With the Map's Satellites on (in its sidebar)."));
     available(@"palette", !ADIFNightMode(), T(@"Night Mode sets the Night (red) palette while it is on (General)."));  // Night Mode sets it
     available(@"parkoutlines", !parkoutlines::all().empty(), T(@"No park outlines downloaded yet (Settings, Reference Data, Park outlines)."));
     for (NSString *name in @[ @"spotters", @"spotlines", @"spotmode", @"spotfreq", @"spotage", @"spottime", @"spotsnr", @"spotfade", @"spotrate" ])

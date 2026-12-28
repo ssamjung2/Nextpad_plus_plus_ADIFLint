@@ -487,7 +487,7 @@ const std::vector<const Spec *> &all() {
         &mapCqLabels.spec, &mapShowItu.spec, &mapItuZones.spec, &mapItuLabels.spec, &mapShowPota.spec, &mapPota.spec, &mapPotaLabels.spec,
         &mapParks.spec, &mapShowIota.spec, &mapIota.spec, &mapIotaLabels.spec, &mapCities.spec, &mapCityLabels.spec, &mapShowSpots.spec,
         &mapSpotLines.spec, &mapSpotLabels.spec, &mapShowNewQso.spec, &mapSatellites.spec, &mapSatelliteLabels.spec,
-        &mapSatelliteFootprint.spec, &mapSatelliteTrack.spec, &mapSatelliteCoverage.spec, &mapSatellitesInOrbit.spec, &mapGreyLine.spec, &mapDayNight.spec,
+        &mapSatelliteTracks.spec, &mapSatelliteCoverage.spec, &mapSatelliteFootprint.spec, &mapSatelliteTrack.spec, &mapSatellitesInOrbit.spec, &mapGreyLine.spec, &mapDayNight.spec,
         &mapSolar.spec, &mapAurora.spec, &mapBeacons.spec, &mapSpotHeat.spec,
         // Interactive Map: More Filters, the dates and the spots' filters
         &mapFilterContinents.spec, &mapFilterDxcc.spec, &mapFilterCq.spec, &mapFilterItu.spec, &mapFilterStates.spec, &mapFilterCounties.spec,
@@ -499,7 +499,8 @@ const std::vector<const Spec *> &all() {
         &mapPalette.spec, &mapMarkerSize.spec, &mapMarkerShape.spec, &mapContactMarker.spec, &mapSquareFill.spec, &mapAreaShade.spec,
         &mapHatch.spec, &mapLineStyle.spec, &mapLineWidth.spec, &mapLineOpacity.spec, &mapArcs.spec, &mapSpotterStyle.spec, &mapSpotLineStyle.spec,
         &mapSpotLabelMode.spec, &mapSpotLabelFreq.spec, &mapSpotLabelAge.spec, &mapSpotLabelTime.spec, &mapSpotLabelSnr.spec, &mapSpotFade.spec,
-        &mapSpotRate.spec, &mapSpotsKept.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapSatelliteHeight.spec, &mapReference.spec,
+        &mapSpotRate.spec, &mapSpotsKept.spec, &mapSpotters.spec, &mapParkOutlines.spec, &mapSunTime.spec, &mapSatelliteHeight.spec, &mapSatelliteTrackLength.spec, &mapSatelliteTrackStyle.spec, &mapSatelliteTrackWidth.spec,
+        &mapSatelliteTrackColour.spec, &mapReference.spec,
         &mapLegend.spec, &mapLegendLayout.spec,
         &mapTextSize.spec, &mapFlags.spec, &mapSpotlight.spec, &mapRings.spec, &mapStyleGroupsOpen.spec,
         // Sync Activity and capture (Applications, Sync)

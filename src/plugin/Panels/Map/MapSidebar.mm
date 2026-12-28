@@ -256,7 +256,8 @@ NSMutableArray<NSView *> *layerGroupCards() {
     };
     std::vector<LayerGroup> layerGroups = {{@"areas", N(@"Worked areas"), @"square.grid.3x3.fill", [NSMutableArray array]},
                                            {@"programs", N(@"Programs"), @"leaf", [NSMutableArray array]},
-                                           {@"places", N(@"Places"), @"mappin.and.ellipse", [NSMutableArray array]}};
+                                           {@"places", N(@"Places"), @"mappin.and.ellipse", [NSMutableArray array]},
+                                           {@"satellites", N(@"Satellites"), @"dot.radiowaves.up.forward", [NSMutableArray array]}};
     for (const MapLayerSpec &l : mapLayers()) {
         bool spots = l.boxes == LayerBoxes::AllLabelsLines;  // spots are never "worked": All shows them, Labels their calls
         bool worked = l.boxes == LayerBoxes::WorkedAllLabels;
@@ -311,7 +312,7 @@ NSMutableArray<NSView *> *layerGroupCards() {
         for (NSInteger r = 0; r < grid.numberOfRows; ++r) [grid rowAtIndex:r].yPlacement = NSGridCellPlacementCenter;
         grid.identifier = [@"map.layers." stringByAppendingString:g.name];
         NSView *body = grid;
-        if ([g.name isEqualToString:@"places"]) {  // Satellites, the last row, has boxes of its own under it
+        if ([g.name isEqualToString:@"satellites"]) {  // boxes of their own under the row
             NSStackView *both = controlRows(@[ grid, satelliteBoxes() ], 4);
             body = both;
         }

@@ -182,7 +182,7 @@ struct MapWindowState {
     NSTimer *satelliteTimer = nil;  ///< places the satellites each second while they show
     NSButton *legendBox = nil;     ///< the Layers card's Legend
     NSView *satelliteBoxes = nil;   ///< the boxes under Satellites in the Layers card, there while it is ticked
-    NSButton *satelliteFootprintBox = nil, *satelliteTrackBox = nil, *satelliteCoverageBox = nil, *satelliteOrbitBox = nil;  ///< those boxes
+    NSButton *satelliteTrackBox = nil, *satelliteCoverageBox = nil;  ///< those boxes
     // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
     // for a spot why it's worth working.
     NSTextField *chosenBadge = nil, *chosenSubtitle = nil;  ///< what kind of thing is chosen; the line under its name
@@ -523,7 +523,7 @@ void updateSatellites();
 void stopSatellites();
 /// What the satellites follow besides the look: their data arriving.
 void observeSatellites();
-/// The boxes under Satellites in the Layers card (Footprint, Track, Coverage of all, At their height on the globe), made once.
+/// The boxes under Satellites in the Layers card (Tracks, Coverage areas), made once.
 NSView *satelliteBoxes();
 /// Those boxes as the settings have them, there while the layer is on.
 void satelliteBoxesFollow();
@@ -532,6 +532,8 @@ void satelliteFactsChanged();
 /// The satellite chosen on the map, by its catalog number (-1: none), and one chosen again after the log was read again.
 long long chosenSatellite();
 void chooseSatellite(long long catalog);
+/// A satellite found by name: its layer on, a filter that leaves it out cleared, chosen, the map moved to where it is.
+void showSatellite(long long catalog);
 
 // SatellitePasses.mm
 /// The filter bar's satellite as this workflow uses it ("" all; mapFilterSatellite), and as it reads.

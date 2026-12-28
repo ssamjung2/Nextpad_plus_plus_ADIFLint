@@ -369,6 +369,22 @@
     "ko": "Save Layout As…"
    }
   },
+  "At their height on the globe": {
+   "translations": {
+    "de": "Auf dem Globus in ihrer Höhe",
+    "es": "A su altura en el globo",
+    "fr": "À leur altitude sur le globe",
+    "ja": "地球儀では実際の高度に表示",
+    "ko": "지구본에서 실제 고도로 표시"
+   },
+   "after": {
+    "de": "A band of gold along the border between day and night, where the sun is rising or setting: a common time for long-distance openings",
+    "es": "A band of gold along the border between day and night, where the sun is rising or setting: a common time for long-distance openings",
+    "fr": "A band of gold along the border between day and night, where the sun is rising or setting: a common time for long-distance openings",
+    "ja": "A band of gold along the border between day and night, where the sun is rising or setting: a common time for long-distance openings",
+    "ko": "A band of gold along the border between day and night, where the sun is rising or setting: a common time for long-distance openings"
+   }
+  },
   "Bring back every dismissed suggestion, in every operating style": {
    "translations": {
     "de": "Alle ausgeblendeten Vorschläge zurückholen, in jedem Betriebsstil",
@@ -945,6 +961,22 @@
     "ko": "{h} h {m} min"
    }
   },
+  "Coverage of all": {
+   "translations": {
+    "de": "Abdeckung aller",
+    "es": "Cobertura de todos",
+    "fr": "Couverture de tous",
+    "ja": "すべてのカバー範囲",
+    "ko": "전체 커버리지"
+   },
+   "after": {
+    "de": "At their height on the globe",
+    "es": "At their height on the globe",
+    "fr": "At their height on the globe",
+    "ja": "At their height on the globe",
+    "ko": "At their height on the globe"
+   }
+  },
   "Custom Range...": {
    "translations": {
     "de": "Eigener Zeitraum...",
@@ -1135,6 +1167,22 @@
     "fr": "Digital",
     "ja": "Digital",
     "ko": "Digital"
+   }
+  },
+  "Digital and APRS": {
+   "translations": {
+    "de": "Digital und APRS",
+    "es": "Digital y APRS",
+    "fr": "Numérique et APRS",
+    "ja": "デジタルと APRS",
+    "ko": "디지털 및 APRS"
+   },
+   "after": {
+    "de": "Always up from {grid}.",
+    "es": "Always up from {grid}.",
+    "fr": "Always up from {grid}.",
+    "ja": "Always up from {grid}.",
+    "ko": "Always up from {grid}."
    }
   },
   "Double-click one, or select it and Use in New QSO. Green NEW: a park not in your logs; blue: that station worked today on that band.": {
@@ -1921,6 +1969,38 @@
     "ko": "Filter: call, park, state…"
    }
   },
+  "Find a call, grid, DXCC entity or park": {
+   "translations": {
+    "de": "Rufzeichen, Locator, DXCC-Gebiet oder Park suchen",
+    "es": "Buscar un indicativo, cuadrícula, entidad DXCC o parque",
+    "fr": "Chercher un indicatif, un locator, une entité DXCC ou un parc",
+    "ja": "コールサイン、グリッド、DXCCエンティティ、公園を検索",
+    "ko": "호출부호, 그리드, DXCC 엔티티, 공원 찾기"
+   },
+   "after": {
+    "de": "Find Duplicates",
+    "es": "Find Duplicates",
+    "fr": "Find Duplicates",
+    "ja": "Find Duplicates",
+    "ko": "Find Duplicates"
+   }
+  },
+  "Find on the map: a call (your QSOs with it, or its spot), a grid square, a DXCC entity you worked, a POTA park (by reference or name). Return chooses it; more than one, a menu of them": {
+   "translations": {
+    "de": "Auf der Karte suchen: ein Rufzeichen (Ihre QSOs damit oder sein Spot), ein Locator-Feld, ein gearbeitetes DXCC-Gebiet, einen POTA-Park (nach Referenz oder Name). Return wählt es; bei mehreren ein Menü",
+    "es": "Buscar en el mapa: un indicativo (tus QSO con él, o su spot), una cuadrícula, una entidad DXCC trabajada, un parque POTA (por referencia o nombre). Retorno lo elige; si hay varios, un menú",
+    "fr": "Chercher sur la carte : un indicatif (vos QSO avec lui, ou son spot), un carré locator, une entité DXCC contactée, un parc POTA (par référence ou nom). Retour le choisit ; s'il y en a plusieurs, un menu les propose",
+    "ja": "マップで検索: コールサイン(その局とのQSOやスポット)、グリッドスクエア、交信済みDXCCエンティティ、POTA公園(リファレンスか名前)。Returnで選択、複数ならメニュー",
+    "ko": "지도에서 찾기: 호출부호(그 국과의 QSO 또는 스팟), 그리드 스퀘어, 교신한 DXCC 엔티티, POTA 공원(참조 번호나 이름). Return으로 선택하고, 여러 개면 메뉴로 보입니다"
+   },
+   "after": {
+    "de": "Find on Map",
+    "es": "Find on Map",
+    "fr": "Find on Map",
+    "ja": "Find on Map",
+    "ko": "Find on Map"
+   }
+  },
   "Finish...": {
    "translations": {
     "de": "Beenden...",
@@ -1999,6 +2079,22 @@
     "fr": "Fix Field Lengths corrects it.",
     "ja": "Fix Field Lengths corrects it.",
     "ko": "Fix Field Lengths corrects it."
+   }
+  },
+  "Footprint": {
+   "translations": {
+    "de": "Ausleuchtzone",
+    "es": "Huella",
+    "fr": "Empreinte",
+    "ja": "フットプリント",
+    "ko": "풋프린트"
+   },
+   "after": {
+    "de": "Each satellite's name, where there's room",
+    "es": "Each satellite's name, where there's room",
+    "fr": "Each satellite's name, where there's room",
+    "ja": "Each satellite's name, where there's room",
+    "ko": "Each satellite's name, where there's room"
    }
   },
   "For the parks whose outlines you downloaded (Settings, POTA Parks, Park Outlines): a badge on the outline, or the outline and the park's label alone once it is big enough to see (zoomed further out, the badge again)": {
@@ -3441,6 +3537,22 @@
     "ko": "Now over"
    }
   },
+  "On the globe: the satellites above the Earth, the higher the farther out, a line down to the place under each. Settings (Map Display) has the heights: representative, or true to scale. At 0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit": {
+   "translations": {
+    "de": "Auf dem Globus: die Satelliten über der Erde, je höher, desto weiter außen, mit einer Linie zum Ort darunter. Die Höhen stehen in den Einstellungen (Kartenanzeige): anschaulich oder maßstäblich. Bei 0,65× und weniger ihre Bahnen als Ringe. Ein Pfeil am Rand zeigt auf einen, der zu weit draußen ist",
+    "es": "En el globo: los satélites sobre la Tierra, más lejos cuanto más altos, con una línea hasta el lugar que tienen debajo. Las alturas se eligen en Ajustes (Presentación del mapa): representativas o a escala real. A 0,65× o menos, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
+    "fr": "Sur le globe : les satellites au-dessus de la Terre, d’autant plus loin qu’ils sont hauts, avec une ligne jusqu’au point situé dessous. Les hauteurs se choisissent dans Réglages (Affichage de la carte) : représentatives ou à l’échelle. À 0,65× et moins, leurs orbites en anneaux. Une flèche au bord indique celui qui est trop loin pour tenir",
+    "ja": "地球儀で: 衛星を地球の上に、高いものほど外側に表示し、真下の地点まで線を引きます。高さは設定（地図の表示）で、見やすい高さか実際の縮尺かを選べます。0.65× 以下では軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
+    "ko": "지구본에서: 위성을 지구 위에, 높을수록 더 바깥에 표시하고, 바로 아래 지점까지 선을 긋습니다. 높이는 설정(지도 표시)에서 보기 쉬운 높이나 실제 비율로 고릅니다. 0.65× 이하에서는 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다"
+   },
+   "after": {
+    "de": "My Contacts",
+    "es": "My Contacts",
+    "fr": "My Contacts",
+    "ja": "My Contacts",
+    "ko": "My Contacts"
+   }
+  },
   "On##summary": {
    "translations": {
     "de": "An",
@@ -4447,6 +4559,22 @@
     "fr": "Reports",
     "ja": "Reports",
     "ko": "Reports"
+   }
+  },
+  "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)": {
+   "translations": {
+    "de": "Anschaulich: jeder Satellit in dreifacher Höhe, damit sie sich vom Boden abheben und ihre Verhältnisse behalten. Maßstäblich: so hoch, wie sie sind, die meisten dicht über dem Boden (die ISS bei einem Fünfzehntel des Erdradius)",
+    "es": "Representativa: cada satélite al triple de su altura, para separarlos del suelo y mantener sus proporciones. A escala real: tan altos como están, la mayoría cerca del suelo (la ISS a una quinceava parte del radio terrestre)",
+    "fr": "Représentative : chaque satellite à trois fois sa hauteur, pour les détacher du sol en gardant leurs proportions. À l’échelle : aussi hauts qu’ils sont, la plupart près du sol (l’ISS à un quinzième du rayon terrestre)",
+    "ja": "見やすい高さ: どの衛星も実際の 3 倍の高さで描き、地面から離しながら互いの比率を保ちます。実際の縮尺: 実際の高さどおりで、ほとんどが地面の近くになります (ISS は地球半径の 15 分の 1)",
+    "ko": "보기 쉬운 높이: 모든 위성을 실제 높이의 3배로 그려 지면과 떨어뜨리면서 서로의 비율을 유지합니다. 실제 비율: 실제 높이 그대로이며 대부분 지면 가까이 있습니다(ISS는 지구 반지름의 15분의 1)"
+   },
+   "after": {
+    "de": "Height over the globe",
+    "es": "Height over the globe",
+    "fr": "Height over the globe",
+    "ja": "Height over the globe",
+    "ko": "Height over the globe"
    }
   },
   "Reset": {
@@ -5665,6 +5793,38 @@
     "ko": "The calls, references and DXCC entities you watch for: when one is spotted, it shows in My watch list, first among the spots, and under the bell"
    }
   },
+  "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you": {
+   "translations": {
+    "de": "Die Ausleuchtzone des gewählten Satelliten: wo auf der Erde er jetzt über dem Horizont steht. Liegt Ihre Station darin, ist er für Sie sichtbar",
+    "es": "La huella del satélite elegido: dónde de la Tierra está ahora sobre el horizonte. Si su estación está dentro, el satélite está a su alcance",
+    "fr": "L’empreinte du satellite choisi : là où il est au-dessus de l’horizon en ce moment. Si votre station s’y trouve, il est visible pour vous",
+    "ja": "選択した衛星のフットプリント: 地球上で今その衛星が地平線より上にある範囲。自局がその中にあれば、衛星は見えています",
+    "ko": "선택한 위성의 풋프린트: 지구에서 지금 그 위성이 지평선 위에 있는 범위. 내 무선국이 그 안에 있으면 위성이 떠 있는 것입니다"
+   },
+   "after": {
+    "de": "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too",
+    "es": "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too",
+    "fr": "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too",
+    "ja": "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too",
+    "ko": "The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too"
+   }
+  },
+  "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint": {
+   "translations": {
+    "de": "Der Weg des gewählten Satelliten über den Boden: der nächste Umlauf gestrichelt, die letzten zehn Minuten blass",
+    "es": "La trayectoria del satélite elegido sobre el suelo: la próxima órbita a trazos, los últimos diez minutos tenues",
+    "fr": "La trace au sol du satellite choisi : la prochaine orbite en tirets, les dix dernières minutes estompées",
+    "ja": "選択した衛星の地表の軌跡: 次の 1 周は破線、直前の 10 分は薄い線",
+    "ko": "선택한 위성의 지상 경로: 다음 한 바퀴는 점선, 지난 10분은 흐린 선"
+   },
+   "after": {
+    "de": "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you",
+    "es": "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you",
+    "fr": "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you",
+    "ja": "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you",
+    "ko": "The chosen satellite's footprint: where on the Earth it is above the horizon now. With your station in it, the satellite is up for you"
+   }
+  },
   "The data ends with a line break, so length {length} is probably too long; it should be {want}. Fix Lengths corrects it.": {
    "translations": {
     "de": "Die Daten enden mit einem Zeilenumbruch, daher ist Länge {length} wohl zu lang; sie sollte {want} sein. Längen korrigieren berichtigt sie.",
@@ -5711,6 +5871,22 @@
     "fr": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
     "ja": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid",
     "ko": "The POTA parks you hunted (a badge with a tree, in the map's colours) and activated (with a star), at the parks themselves with POTA's park list (Settings, Reference Data, POTA parks), else at the QSO's grid"
+   }
+  },
+  "The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above the horizon now": {
+   "translations": {
+    "de": "Die Ausleuchtzone jedes gezeigten Satelliten in der Farbe seines Typs (linear, FM, digital): wo auf der Erde er jetzt über dem Horizont steht",
+    "es": "La huella de cada satélite mostrado, en el color de su tipo (lineal, FM, digital): dónde de la Tierra está ahora sobre el horizonte",
+    "fr": "L’empreinte de chaque satellite affiché, dans la couleur de son type (linéaire, FM, numérique) : où sur la Terre il est maintenant au-dessus de l’horizon",
+    "ja": "表示中のすべての衛星のフットプリントを種類ごとの色 (リニア、FM、デジタル) で: いま地平線より上に見える地域",
+    "ko": "표시된 모든 위성의 풋프린트를 종류별 색(리니어, FM, 디지털)으로: 지금 지평선 위에 있는 지역"
+   },
+   "after": {
+    "de": "Satellite Coverage",
+    "es": "Satellite Coverage",
+    "fr": "Satellite Coverage",
+    "ja": "Satellite Coverage",
+    "ko": "Satellite Coverage"
    }
   },
   "The layout chosen as it comes: your changes to it (its panels, tabs, splits and frame sizes) forgotten": {
@@ -6049,6 +6225,22 @@
     "ko": "Those repairs wait for Fix Field Lengths (their records have wrong lengths)."
    }
   },
+  "Track": {
+   "translations": {
+    "de": "Bahnspur",
+    "es": "Trayectoria",
+    "fr": "Trace au sol",
+    "ja": "軌跡",
+    "ko": "경로"
+   },
+   "after": {
+    "de": "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint",
+    "es": "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint",
+    "fr": "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint",
+    "ja": "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint",
+    "ko": "The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint"
+   }
+  },
   "Undo the last change of style: the map's settings, and the style chosen, as they were before it": {
    "translations": {
     "de": "Den letzten Stilwechsel rückgängig machen: die Einstellungen der Karte und der gewählte Stil wie vorher",
@@ -6337,6 +6529,22 @@
     "ko": "Arrange Panels"
    }
   },
+  "With the Map's Satellites and At their height on the globe on (in its sidebar).": {
+   "translations": {
+    "de": "Wenn auf der Karte Satelliten und „Auf dem Globus in ihrer Höhe“ eingeschaltet sind (in ihrer Seitenleiste).",
+    "es": "Con Satélites y la opción de su altura en el globo activadas en el mapa (en su barra lateral).",
+    "fr": "Avec Satellites et leur hauteur sur le globe activés sur la carte (dans sa barre latérale).",
+    "ja": "地図の「衛星」と地球儀での高さの表示がオンのとき (サイドバー)。",
+    "ko": "지도의 위성과 지구본에서의 높이 표시가 켜져 있을 때(사이드바)."
+   },
+   "after": {
+    "de": "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)",
+    "es": "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)",
+    "fr": "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)",
+    "ja": "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)",
+    "ko": "Representative: every satellite at three times its height, so that they stand clear of the ground and keep their proportions. True to scale: as high as they are, most of them close to the ground (the ISS a fifteenth of the Earth's radius up)"
+   }
+  },
   "World Radio League has queued the import...": {
    "translations": {
     "de": "World Radio League hat den Import eingereiht...",
@@ -6527,6 +6735,54 @@
     "fr": "as named in TQSL",
     "ja": "as named in TQSL",
     "ko": "as named in TQSL"
+   }
+  },
+  "chosen: its footprint": {
+   "translations": {
+    "de": "gewählt: seine Ausleuchtzone",
+    "es": "elegido: su huella",
+    "fr": "choisi : son empreinte",
+    "ja": "選択中: フットプリント",
+    "ko": "선택: 풋프린트"
+   },
+   "after": {
+    "de": "below your horizon",
+    "es": "below your horizon",
+    "fr": "below your horizon",
+    "ja": "below your horizon",
+    "ko": "below your horizon"
+   }
+  },
+  "chosen: its next orbit": {
+   "translations": {
+    "de": "gewählt: sein nächster Umlauf",
+    "es": "elegido: su próxima órbita",
+    "fr": "choisi : sa prochaine orbite",
+    "ja": "選択中: 次の周回",
+    "ko": "선택: 다음 궤도"
+   },
+   "after": {
+    "de": "chosen: its footprint",
+    "es": "chosen: its footprint",
+    "fr": "chosen: its footprint",
+    "ja": "chosen: its footprint",
+    "ko": "chosen: its footprint"
+   }
+  },
+  "digital, APRS": {
+   "translations": {
+    "de": "digital, APRS",
+    "es": "digital, APRS",
+    "fr": "numérique, APRS",
+    "ja": "デジタル、APRS",
+    "ko": "디지털, APRS"
+   },
+   "after": {
+    "de": "coverage: where each is up",
+    "es": "coverage: where each is up",
+    "fr": "coverage: where each is up",
+    "ja": "coverage: where each is up",
+    "ko": "coverage: where each is up"
    }
   },
   "grey line (twilight)": {

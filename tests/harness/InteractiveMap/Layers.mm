@@ -171,7 +171,7 @@ static const char *const kLayersKept[][6] = {
     {"cities", "Cities", "places", "-", "mapCities", "mapCityLabels"},
     {"spots", "Spots", "places", "mapShowSpots", "mapSpotLines", "mapSpotLabels"},
     {"newqso", "New QSO", "places", "mapShowNewQso", "-", "-"},
-    {"satellites", "Satellites", "places", "mapSatellites", "-", "mapSatelliteLabels"},
+    {"satellites", "Satellites", "satellites", "mapSatellites", "-", "mapSatelliteLabels"},
 };
 
 // The layer table's lines (+[ADIFMapView layerTableForTests]), each split at its tabs.
@@ -216,7 +216,7 @@ static void layerTableBoxes() {
 
     // The sidebar's rows: the layers' names in the table's order, each in its sub-card (the programs' Others row after them).
     std::string order, expected;
-    for (NSString *card in @[ @"areas", @"programs", @"places" ]) {
+    for (NSString *card in @[ @"areas", @"programs", @"places", @"satellites" ]) {
         NSGridView *grid = (NSGridView *)viewWithIdentifier(mapw.contentView, [@"map.layers." stringByAppendingString:card]);
         order += std::string(order.empty() ? "" : "; ") + card.UTF8String + ":";
         expected += std::string(expected.empty() ? "" : "; ") + card.UTF8String + ":";

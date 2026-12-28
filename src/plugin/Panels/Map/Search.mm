@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's Home and Find: the Home view and its menu; a call, grid square, DXCC entity or POTA park found on the map from the
+// The Map's Home and Find: the Home view and its menu; a call, grid square, DXCC entity, POTA park or satellite found on the map from the
 // toolbar's search field; and the status bar's last confirmations download and the filter bar's DXCC and POTA menus (On the Air's). Its
 // parts: Home, Find, the last download, On the Air's menus (interface in MapInternal.h).
 //
@@ -17,6 +17,7 @@
 #import "Services/Lookup.h"
 #import "Foundation/Network.h"
 #import "Services/PotaParks.h"
+#import "Services/Satellites.h"
 #import "Foundation/PluginHost.h"
 #import "Foundation/Strings.h"
 #import "UI/Controls.h"
@@ -204,6 +205,22 @@ static std::vector<ADIFFound> findOnMap(const std::string &typed) {
                            [mw.view selectHit:h];
                        }});
     }
+    satellites::readKept();
+    const std::string satellite = adif::sat::nameKey(typed);
+    const satellites::Satellite *exact = satellites::named(typed);
+    int others = 0;
+    if (exact) {
+        const long long catalog = exact->elements.catalog;
+        out.push_back({trf("Satellite {name}", {{"name", exact->name}}), @"dot.radiowaves.up.forward", ^{ showSatellite(catalog); }});
+    }
+    if (satellite.size() >= 2)
+        for (const satellites::Satellite &s : satellites::all()) {
+            if (&s == exact || others == 6) continue;
+            if (adif::sat::nameKey(s.name).find(satellite) == std::string::npos && adif::sat::nameKey(s.elements.name).find(satellite) == std::string::npos) continue;
+            const long long catalog = s.elements.catalog;
+            ++others;
+            out.push_back({trf("Satellite {name}", {{"name", s.name}}), @"dot.radiowaves.up.forward", ^{ showSatellite(catalog); }});
+        }
     if (onAir() && callLike(q)) {
         std::string call = q;
         out.push_back({trf("Locate {call} on the map", {{"call", call}}), @"mappin.and.ellipse", ^{ locateCall(call); }});
@@ -290,6 +307,9 @@ void fillFindMenu(NSMenu *menu) {
 void findTyped() {
     [mw.view clearFound];
     std::string q = findQuery(ADIFStd(mw.findField.stringValue));
+    satellites::readKept();
+    double lat, lon;  // "AO91" is a grid square too: then the menu has both
+    if (const satellites::Satellite *s = satellites::named(q); s && !adif::gridToLatLon(q, &lat, &lon)) return showSatellite(s->elements.catalog);
     if (onAir() && callLike(q)) return locateCall(q);  // On the Air: a call goes to its place, not a menu
     std::vector<ADIFFound> found = findOnMap(ADIFStd(mw.findField.stringValue));
     if (found.empty()) {

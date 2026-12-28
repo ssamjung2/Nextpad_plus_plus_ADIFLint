@@ -311,8 +311,8 @@ MapHeader makeHeader() {
     ADIFOnAction(mw.bell, ^{ [mw.bellMenu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSMaxY(mw.bell.bounds) + 4) inView:mw.bell]; });
     fillBell();
     mw.findField = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-    mw.findField.placeholderString = T(@"Find a call, grid, DXCC entity or park");
-    mw.findField.toolTip = T(@"Find on the map: a call (your QSOs with it, or its spot), a grid square, a DXCC entity you worked, a POTA park "
+    mw.findField.placeholderString = T(@"Find a call, grid, entity, park or satellite");
+    mw.findField.toolTip = T(@"Find on the map: a call (your QSOs with it, or its spot), a grid square, a DXCC entity you worked, a satellite, a POTA park "
                              @"(by reference or name). Return chooses it; more than one, a menu of them");
     mw.findField.identifier = @"map.find";
     mw.findField.toolTip = [mw.findField.toolTip stringByAppendingString:@"  (\u2318F, \u2325\u2318F)"];  // in the Map; from anywhere

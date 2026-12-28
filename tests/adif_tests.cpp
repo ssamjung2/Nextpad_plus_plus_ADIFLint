@@ -4914,13 +4914,16 @@ static void testSatellites() {
         };
         const sat::Transmitter beacon = made("Transmitter", "CW", 0, 435605000, 0), fm = made("Transceiver", "FM", 145850000, 436795000, 0),
                                linear = made("Transponder", "USB", 145935000, 435610000, 435670000),
-                               packet = made("Transceiver", "AFSK", 145825000, 145825000, 0);
-        CHECK(sat::kindOf(beacon) == 0 && sat::kindOf(fm) == sat::kFm && sat::kindOf(linear) == sat::kLinear && sat::kindOf(packet) == sat::kDigital &&
-                  sat::kindOf(made("Transceiver", "USB", 1, 2, 0)) == 0 && sat::kindsOf({beacon, fm, packet}) == (sat::kFm | sat::kDigital) &&
+                               packet = made("Transceiver", "AFSK", 145825000, 145825000, 0), data = made("Transceiver", "GFSK", 436785000, 436785000, 0);
+        sat::Transmitter named = made("Transceiver", "AFSK", 437825000, 437825000, 0);
+        named.description = "Mode U APRS test";
+        CHECK(sat::kindOf(beacon) == 0 && sat::kindOf(fm) == sat::kFm && sat::kindOf(linear) == sat::kLinear && sat::kindOf(packet) == sat::kAprs && sat::kindOf(named) == sat::kAprs && sat::kindOf(data) == sat::kDigital &&
+                  sat::mainTransmitter({data, packet})->mode == "AFSK" &&
+                  sat::kindOf(made("Transceiver", "USB", 1, 2, 0)) == 0 && sat::kindsOf({beacon, fm, packet, data}) == (sat::kFm | sat::kAprs | sat::kDigital) &&
                   sat::mainTransmitter({beacon, packet, fm})->mode == "FM" && sat::mainTransmitter({beacon})->mode == "CW" &&
                   !sat::mainTransmitter({}) && sat::mhzText(436795000) == "436.795" && sat::mhzText(435610000, 435670000) == "435.610\u2013435.670" &&
                   sat::mhzText(437812500) == "437.8125" && sat::mhzText(0).empty() && sat::nameKey("ao-7") == "AO7" && sat::nameKey("ARISS") == "ISS",
-              "a satellite's kinds: FM, linear, digital, a beacon none; the one to name first; its frequencies; names compared");
+              "a satellite's kinds: FM, linear, APRS, other digital, a beacon none; the one to name first; its frequencies; names compared");
     }
     std::vector<sat::Transmitter> tx = sat::parseSatnogsTransmitters(kTransmitters, &problems);
     CHECK(tx.size() == 2 && problems.size() == 1 && tx[0].alive && tx[0].uplinkLow == 145850000 && tx[0].uplinkHigh == 0 &&
@@ -8477,7 +8480,8 @@ static void testSettingsFollow() {
         "mapLineWidth",     "mapLineOpacity",  "mapArcs",          "mapLegend",        "mapLegendLayout",  "mapSpotRate",      "mapTextSize",
         "mapHatch",         "mapRings",        "mapDayNight",      "mapGreyLine",      "mapSunTime",       "mapSpotters",      "mapSpotterStyle",
         "mapSpotLineStyle", "mapSpotLabelMode", "mapSpotLabelFreq", "mapSpotLabelAge", "mapSpotLabelTime", "mapSpotLabelSnr",  "mapSpotFade",
-        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags",         "mapSpotsKept",    "mapSatelliteHeight"};
+        "mapParkOutlines",  "mapReference",    "mapSpotlight",     "mapFlags",         "mapSpotsKept",    "mapSatelliteHeight",
+        "mapSatelliteTrackLength", "mapSatelliteTrackStyle", "mapSatelliteTrackWidth", "mapSatelliteTrackColour"};
     std::vector<std::string> missing, extra, was = sorted(kMapDisplayWas), now = sorted(emptied);
     std::set_difference(was.begin(), was.end(), now.begin(), now.end(), std::back_inserter(missing));
     std::set_difference(now.begin(), now.end(), was.begin(), was.end(), std::back_inserter(extra));
@@ -8848,10 +8852,11 @@ static void testSettingsPinned() {
         {"mapShowNewQso", "", "on", ""},
         {"mapSatellites", "", "off", ""},
         {"mapSatelliteLabels", "", "on", ""},
-        {"mapSatelliteFootprint", "", "on", ""},
-        {"mapSatelliteTrack", "", "on", ""},
+        {"mapSatelliteTracks", "", "off", ""},
         {"mapSatelliteCoverage", "", "off", ""},
-        {"mapSatellitesInOrbit", "", "on", ""},
+        {"mapSatelliteFootprint", "", "", "whether the chosen satellite's footprint showed"},
+        {"mapSatelliteTrack", "", "", "whether the chosen satellite's track showed"},
+        {"mapSatellitesInOrbit", "", "", "whether satellites stood at their height"},
         {"mapContacts", "", "off", ""},
         {"mapPaths", "", "off", ""},
         {"mapMine", "", "on", ""},
@@ -8910,7 +8915,11 @@ static void testSettingsPinned() {
         {"mapSpotters", "", "0", "0...2"},
         {"mapParkOutlines", "", "0", "0...1"},
         {"mapSunTime", "", "0", "0...1"},
-        {"mapSatelliteHeight", "", "0", "0...1"},
+        {"mapSatelliteHeight", "", "0", "0...2"},
+        {"mapSatelliteTrackLength", "", "0", "0...2"},
+        {"mapSatelliteTrackStyle", "", "1", "0...2"},
+        {"mapSatelliteTrackWidth", "", "1", "0...2"},
+        {"mapSatelliteTrackColour", "", "0", "0...1"},
         {"mapReference", "", "1", "0...2"},
         {"mapLegend", "", "1", "0...4"},
         {"mapLegendLayout", "", "0", "0...1"},

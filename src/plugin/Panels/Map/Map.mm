@@ -127,9 +127,10 @@ ADIFMapLook savedLook() {
     s.aurora = settings::mapAurora.get();
     s.beacons = settings::mapBeacons.get();
     s.spotHeat = settings::mapSpotHeat.get();
-    s.satelliteFootprint = settings::mapSatelliteFootprint.get();
-    s.satelliteTrack = settings::mapSatelliteTrack.get();
-    s.satelliteOrbits = settings::mapSatellitesInOrbit.get();
+    s.satelliteOrbits = settings::mapSatelliteHeight.get() != 2;
+    s.satelliteTracks = settings::mapSatelliteTracks.get();
+    s.trackStyle = settings::mapSatelliteTrackStyle.get(), s.trackWidth = settings::mapSatelliteTrackWidth.get();
+    s.trackColour = settings::mapSatelliteTrackColour.get();
     s.satelliteCoverage = settings::mapSatelliteCoverage.get();
     return s;
 }

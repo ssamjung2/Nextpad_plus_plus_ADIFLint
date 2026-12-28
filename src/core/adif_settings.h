@@ -843,14 +843,14 @@ inline constexpr Flag mapShowNewQso{"mapShowNewQso", kOn, kView, Owner::map, pag
 inline constexpr Flag mapSatellites{"mapSatellites", kOff, kView, Owner::map, page::none, panel::map};
 /// Satellites' Labels: their names.
 inline constexpr Flag mapSatelliteLabels{"mapSatelliteLabels", kOn, kView, Owner::map, page::none, panel::map};
-/// The chosen satellite's footprint: where it is above the horizon.
-inline constexpr Flag mapSatelliteFootprint{"mapSatelliteFootprint", kOn, kView, Owner::map, page::none, panel::map};
-/// The chosen satellite's track over the ground: its next orbit, its last ten minutes.
-inline constexpr Flag mapSatelliteTrack{"mapSatelliteTrack", kOn, kView, Owner::map, page::none, panel::map};
+/// The tracks of every satellite shown: its next orbits over the ground. The chosen one's always shows.
+inline constexpr Flag mapSatelliteTracks{"mapSatelliteTracks", kOff, kView, Owner::map, page::none, panel::map};
 /// The coverage of every satellite shown: each one's footprint, in its type's colour.
 inline constexpr Flag mapSatelliteCoverage{"mapSatelliteCoverage", kOff, kView, Owner::map, page::none, panel::map};
-/// The globe: the satellites in space at their height; zoomed out (0.65x and less), their orbits as rings.
-inline constexpr Flag mapSatellitesInOrbit{"mapSatellitesInOrbit", kOn, kView, Owner::map, page::none, panel::map};
+/// The boxes under Satellites until the chosen one's footprint, track and height always showed.
+inline constexpr Retired mapSatelliteFootprint{"mapSatelliteFootprint", State::stored, Owner::map, "whether the chosen satellite's footprint showed"};
+inline constexpr Retired mapSatelliteTrack{"mapSatelliteTrack", State::stored, Owner::map, "whether the chosen satellite's track showed"};
+inline constexpr Retired mapSatellitesInOrbit{"mapSatellitesInOrbit", State::stored, Owner::map, "whether satellites stood at their height"};
 /// The grey line (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,
                                   kKeptByWorkflow | kResetByMapDisplay};
@@ -1009,8 +1009,21 @@ inline constexpr Number mapParkOutlines{"mapParkOutlines", 0, {0, 1}, kSetting, 
 /// The sun at: 0 now, 1 the selected QSO's time.
 inline constexpr Number mapSunTime{"mapSunTime", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                    kResetByMapDisplay};
-/// The satellites' height over the globe: 0 representative (every one three times its own, adif::liftedPoint), 1 true to scale.
-inline constexpr Number mapSatelliteHeight{"mapSatelliteHeight", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+/// The satellites' height over the globe: 0 representative (every one three times its own, adif::liftedPoint), 1 true to scale,
+/// 2 none: on the ground.
+inline constexpr Number mapSatelliteHeight{"mapSatelliteHeight", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                           kResetByMapDisplay};
+/// A satellite's track: how far ahead (the next orbit, three, a day).
+inline constexpr Number mapSatelliteTrackLength{"mapSatelliteTrackLength", 0, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                           kResetByMapDisplay};
+/// Its line: solid, dashed, dotted.
+inline constexpr Number mapSatelliteTrackStyle{"mapSatelliteTrackStyle", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                           kResetByMapDisplay};
+/// Its width: thin, medium, thick.
+inline constexpr Number mapSatelliteTrackWidth{"mapSatelliteTrackWidth", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
+                                           kResetByMapDisplay};
+/// Its colour: its type's, or the highlight's.
+inline constexpr Number mapSatelliteTrackColour{"mapSatelliteTrackColour", 0, {0, 1}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,
                                            kResetByMapDisplay};
 /// The base map's lines: 0 strong, 1 subtle, 2 faint.
 inline constexpr Number mapReference{"mapReference", 1, {0, 2}, kSetting, Owner::mapDisplay, page::mapDisplay, panel::none,

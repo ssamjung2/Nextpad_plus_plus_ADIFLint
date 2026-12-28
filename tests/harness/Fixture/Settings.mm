@@ -606,7 +606,7 @@ NSString *groupSummary(NSView *page, NSString *g) {
 bool groupsSaid(NSView *page, std::string *said) {
     bool all = page != nil;
     [page.window.contentView layoutSubtreeIfNeeded];
-    for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"map" ]) {
+    for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"satellitetracks", @"map" ]) {
         NSStackView *group = (NSStackView *)viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:g]);
         NSView *content = [group isKindOfClass:NSStackView.class] && group.arrangedSubviews.count > 1 ? group.arrangedSubviews[1] : nil;
         NSMutableArray *popups = [NSMutableArray array];

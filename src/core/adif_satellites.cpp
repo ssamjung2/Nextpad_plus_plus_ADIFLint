@@ -238,7 +238,9 @@ unsigned kindOf(const Transmitter &t) {
     if (t.type == "Transponder" && t.downlinkLow > 0 && t.downlinkHigh > t.downlinkLow) return kLinear;
     if (mode == "FM" || mode == "FMN") return kFm;
     const bool voiceOrMorse = mode.empty() || mode == "USB" || mode == "LSB" || mode == "SSB" || mode == "AM" || mode == "CW";
-    return voiceOrMorse ? 0 : kDigital;
+    if (voiceOrMorse) return 0;
+    const bool channel = t.uplinkLow == 145825000 && mode.rfind("AFSK", 0) == 0;
+    return channel || nameKey(t.description).find("APRS") != std::string::npos ? kAprs : kDigital;
 }
 
 unsigned kindsOf(const std::vector<Transmitter> &transmitters) {
@@ -248,7 +250,7 @@ unsigned kindsOf(const std::vector<Transmitter> &transmitters) {
 }
 
 const Transmitter *mainTransmitter(const std::vector<Transmitter> &transmitters) {
-    for (const unsigned kind : {(unsigned)kLinear, (unsigned)kFm, (unsigned)kDigital})
+    for (const unsigned kind : {(unsigned)kLinear, (unsigned)kFm, (unsigned)kAprs, (unsigned)kDigital})
         for (const Transmitter &t : transmitters)
             if (kindOf(t) == kind) return &t;
     for (const Transmitter &t : transmitters)

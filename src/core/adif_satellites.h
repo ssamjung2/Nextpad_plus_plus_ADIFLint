@@ -161,13 +161,14 @@ struct Transmitter {
 std::vector<Transmitter> parseSatnogsTransmitters(std::string_view json, std::vector<std::string> *problems = nullptr);
 
 /// What a satellite can be worked with, as bits: an FM repeater (FM with an uplink), a linear transponder (a band of frequencies down),
-/// a digipeater (a data mode with an uplink: packet, APRS). A beacon or telemetry alone is none of them.
-enum Kind : unsigned { kFm = 1, kLinear = 2, kDigital = 4 };
+/// a digipeater of APRS (SatNOGS calls it so, or 1200-baud AFSK on 145.825 MHz, the channel the ISS and others share), another
+/// data mode with an uplink. A beacon or telemetry alone is none of them.
+enum Kind : unsigned { kFm = 1, kLinear = 2, kDigital = 4, kAprs = 8 };
 /// A transmitter's kind; 0 for one that can't be worked.
 unsigned kindOf(const Transmitter &transmitter);
 /// Every kind among a satellite's transmitters.
 unsigned kindsOf(const std::vector<Transmitter> &transmitters);
-/// The transmitter to name first: a linear transponder, else FM, else a digipeater, else the first with a downlink; null when none.
+/// The transmitter to name first: a linear transponder, else FM, else APRS, else another digipeater, else the first with a downlink; null when none.
 const Transmitter *mainTransmitter(const std::vector<Transmitter> &transmitters);
 /// A frequency or a band of them in MHz ("436.795", "435.610–435.670"), "" for none.
 std::string mhzText(long long lowHz, long long highHz = 0);

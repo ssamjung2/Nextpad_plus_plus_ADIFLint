@@ -87,7 +87,7 @@ void drawing() {
         [mapDisplayWindow().contentView layoutSubtreeIfNeeded];
         NSRect within = [page convertRect:page.bounds toView:nil];
         std::string outside;
-        for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"map" ]) {
+        for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"satellitetracks", @"map" ]) {
             NSView *group = viewWithIdentifier(sp, [@"settings.mapdisplay." stringByAppendingString:g]);
             NSRect at = [group convertRect:group.bounds toView:nil];
             if (!group || NSMinX(at) < NSMinX(within) - 0.5 || NSMaxX(at) > NSMaxX(within) + 0.5) outside += std::string(" ") + g.UTF8String;
@@ -117,8 +117,8 @@ void drawing() {
             NSView *reset = viewWithIdentifier(page, @"settings.mapdisplay.reset"),
                    *last = viewWithIdentifier(page, @"settings.mapdisplay.map");
             bool foot = reset && last && NSMaxY([reset convertRect:reset.bounds toView:nil]) < NSMinY([last convertRect:last.bounds toView:nil]);
-            CHECK(summed && popups.count == 19 && switches.count == 14 && off.empty() && foot,
-                  "Map Display in Settings' look: its 9 groups open, each heading its popups' choices (%s); %zu popups and %zu mini switches, "
+            CHECK(summed && popups.count == 23 && switches.count == 14 && off.empty() && foot,
+                  "Map Display in Settings' look: its 10 groups open, each heading its popups' choices (%s); %zu popups and %zu mini switches, "
                   "each in a row beside its name (not:%s); Reset at the foot (%d)",
                   said.c_str(), (size_t)popups.count, (size_t)switches.count, off.c_str(), foot);
         }
@@ -151,7 +151,7 @@ void drawing() {
                 NSRect at = [reset convertRect:reset.bounds toView:nil], row = [reset.superview convertRect:reset.superview.bounds toView:nil];
                 CGFloat edge = -1;  // the groups' trailing edge, when the eight share it
                 bool shared = true;
-                for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"map" ]) {
+                for (NSString *g in @[ @"colours", @"markers", @"areas", @"lines", @"spots", @"parks", @"sun", @"satellites", @"satellitetracks", @"map" ]) {
                     NSView *group = viewWithIdentifier(page, [@"settings.mapdisplay." stringByAppendingString:g]);
                     CGFloat x = group ? NSMaxX([group convertRect:group.bounds toView:nil]) : -1;
                     if (edge < 0) edge = x;

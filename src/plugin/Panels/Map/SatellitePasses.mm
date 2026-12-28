@@ -71,7 +71,8 @@ struct Choice {
 constexpr Choice kChoices[] = {{"above", N_("Above my horizon now"), 0},
                                {"fm", N_("FM satellites"), adif::sat::kFm},
                                {"linear", N_("Linear satellites"), adif::sat::kLinear},
-                               {"digital", N_("Digital and APRS"), adif::sat::kDigital}};
+                               {"aprs", N_("APRS satellites"), adif::sat::kAprs},
+                               {"digital", N_("Digital satellites"), adif::sat::kDigital}};
 
 const Choice *choiceOf(const std::string &id) {
     for (const Choice &c : kChoices)

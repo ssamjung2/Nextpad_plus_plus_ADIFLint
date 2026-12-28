@@ -34,7 +34,8 @@ namespace mapview {
 enum class LayerCard : uint8_t {
     Areas,     ///< worked areas: grid squares, countries, states, counties, the zones
     Programs,  ///< POTA and IOTA
-    Places     ///< cities, spots and the contact in hand
+    Places,    ///< cities, spots and the contact in hand
+    Satellites ///< the satellites, their tracks and coverage
 };
 
 /// A layer's boxes in its row.
@@ -181,7 +182,7 @@ inline const std::array<MapLayerSpec, kLayerCount> &mapLayers() {
          nil, nil, false, nil, K::None, {4, @selector(inHandLegend:)},
          {{{5, H::InHand, @selector(hitInHand:layer:at:lon:lat:)}, {65, H::InHand, @selector(hitInsideInHand:layer:at:lon:lat:)}}}},
         // Before all else: they are drawn over the rest, and move.
-        {kLayerSatellites, @"satellites", N(@"Satellites"), C::Places, B::AllLabels, &settings::mapSatellites, nullptr,
+        {kLayerSatellites, @"satellites", N(@"Satellites"), C::Satellites, B::AllLabels, &settings::mapSatellites, nullptr,
          &settings::mapSatelliteLabels, nullptr,
          N(@"The amateur satellites where they are now, moving as they do: those with a transmitter still heard. Orbits from CelesTrak, "
          @"transmitters from SatNOGS DB (CC BY-SA 4.0), kept on this Mac so that they work off line too"),
@@ -428,7 +429,7 @@ inline PictureLayers layersShowing(uint32_t changes) {
 
 // A field added to the look changes its size: name it in the entry below of each layer that draws from it, then set the size here.
 // (The same on both of the Mac's 64-bit architectures, as libc++'s set is.)
-static_assert(sizeof(ADIFMapLook) == 184, "a new field of ADIFMapLook: add it to lookChanges for the layers that draw from it");
+static_assert(sizeof(ADIFMapLook) == 192, "a new field of ADIFMapLook: add it to lookChanges for the layers that draw from it");
 
 /// The look's fields each layer draws from: a change of the look marks the layers whose fields changed. Hover, the selection and
 /// the chrome draw from nearly all of it (their items as the layers below draw them; the legend says what every field shows) and
@@ -453,7 +454,8 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
     };
     auto inHand = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker); };
     auto satellites = [](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.textScale, l.marker, l.satelliteFootprint, l.satelliteTrack, l.satelliteOrbits, l.satelliteCoverage);
+        return std::make_tuple(l.palette, l.textScale, l.marker, l.satelliteOrbits, l.satelliteTracks, l.satelliteCoverage,
+                               l.trackStyle, l.trackWidth, l.trackColour);
     };
     // The boxes of the sidebar's layers an entry draws or reads differ between the two looks.
     auto boxesDiffer = [&](PictureLayer p) {

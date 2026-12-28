@@ -24,8 +24,8 @@ struct Seen {
     long long catalog = 0;
     std::string name, how;  // how it is seen: "here", "behind", "edge", "no"
     double lon = 0, lat = 0, height = 0, x = 0, y = 0;
-    int ring = 0;  // its orbit's points
-    unsigned kind = 0;  // 1 FM, 2 linear, 4 digital
+    int track = 0;  // its track's points, 0 none drawn
+    unsigned kind = 0;  // 1 FM, 2 linear, 4 digital, 8 APRS
 };
 
 // The satellites as the Map draws them, by name.
@@ -39,7 +39,7 @@ std::map<std::string, Seen> shown() {
         if (f.count < 9) continue;
         Seen s;
         s.catalog = f[0].longLongValue, s.name = f[1].UTF8String, s.lon = f[2].doubleValue, s.lat = f[3].doubleValue, s.height = f[4].doubleValue;
-        s.how = f[5].UTF8String, s.x = f[6].doubleValue, s.y = f[7].doubleValue, s.ring = f[8].intValue;
+        s.how = f[5].UTF8String, s.x = f[6].doubleValue, s.y = f[7].doubleValue, s.track = f[8].intValue;
         if (f.count > 9) s.kind = (unsigned)f[9].intValue;
         out[s.name] = s;
     }
@@ -190,7 +190,7 @@ void coverageChecks() {
     snapshot(mapw, "map-satellites-coverage");
     CHECK(off && kinds && shade > 0.03 && iniValue("mapSatelliteCoverage") == "1" && legend.find("linear (SSB, CW)") != std::string::npos &&
               legend.find("FM") != std::string::npos && legend.find("coverage") != std::string::npos,
-          "Coverage of all: RS-44's shaded without being chosen (%.3f), SO-50 FM and RS-44 linear (%d); the legend: %s", shade, kinds, legend.c_str());
+          "Coverage areas: RS-44's shaded without being chosen (%.3f), SO-50 FM and RS-44 linear (%d); the legend: %s", shade, kinds, legend.c_str());
     pick(proj, [proj itemAtIndex:3].title);
     pump(0.3);
     snapshot(mapw, "map-satellites-coverage-globe");
@@ -344,7 +344,7 @@ void satellites() {
     pump(0.3);
     snapshot(mapw, "map-satellites-equal-earth");
 
-    // On the globe zoomed out, in orbit: at their height, with rings; QO-100 an arrow at the edge.
+    // On the globe zoomed out, in orbit: at their height; QO-100 an arrow at the edge.
     pick(proj, [proj itemAtIndex:3].title);
     [findButton(mapw.contentView, @"World") performClick:nil];
     pump(1.2);
@@ -384,13 +384,13 @@ void satellites() {
         const NSPoint within = [mapView convertPoint:NSMakePoint(mid.x + 1.06 * r * ux - 0.04 * r * uy, mid.y + 1.06 * r * uy + 0.04 * r * ux) toView:nil];
         NSColor *lit = colourAt(mapImage(), within);
         snapshot(mapw, "map-satellites-cone");
-        NSButton *footprint = findButton(mapw.contentView, @"Footprint");
-        [footprint performClick:nil];
+        const bool grounded = mapDisplayPick(@"satelliteheight", @"On the ground");
         pump(0.5);
         NSColor *dark = colourAt(mapImage(), within);
-        [footprint performClick:nil];
+        const std::string how = shown()["QO-100"].how;
+        mapDisplayPick(@"satelliteheight", @"Representative");
         pump(0.3);
-        CHECK(footprint && out > 1.1 * r && colourGap(lit, dark) > 0.03, "the chosen satellite's cone down to its footprint (%.3f; the ISS %.2f radii off the middle)",
+        CHECK(grounded && how != "edge" && iniValue("mapSatelliteHeight") != "2" && out > 1.1 * r && colourGap(lit, dark) > 0.03, "the chosen satellite's cone down to its footprint (%.3f; the ISS %.2f radii off the middle)",
               colourGap(lit, dark), out / r);
     }
     zoomMap(0.6);
@@ -399,15 +399,35 @@ void satellites() {
     const NSPoint middle = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
     const double radius = std::min(NSWidth(mapView.bounds), NSHeight(mapView.bounds)) / 2 * std::atof(zoomShown().c_str());
     const double issOut = std::hypot(orbit["ISS"].x - middle.x, orbit["ISS"].y - middle.y) / radius;
-    int ringed = 0, placed = 0;
-    for (const auto &[name, s] : orbit) ringed += s.ring > 100, placed += s.how == "here" || s.how == "behind" || s.how == "edge";
-    CHECK(orbit.size() == 5 && ringed == 5 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.22,
-          "in orbit at %s: %d rings, %d placed, QO-100 at the %s, the ISS %.2f radii from the middle", zoomShown().c_str(), ringed, placed,
+    int tracks = 0, placed = 0;
+    for (const auto &[name, s] : orbit) tracks += s.track > 80, placed += s.how == "here" || s.how == "behind" || s.how == "edge";
+    CHECK(orbit.size() == 5 && tracks == 1 && orbit["ISS"].track > 80 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.22,
+          "in orbit at %s: %d track (the chosen ISS's, no rings), %d placed, QO-100 at the %s, the ISS %.2f radii from the middle", zoomShown().c_str(), tracks, placed,
           orbit["QO-100"].how.c_str(), issOut);
     const NSRect legend = ((NSRect(*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"legendFrame"));
     CHECK(!NSIsEmptyRect(legend) && !NSPointInRect(NSMakePoint(orbit["QO-100"].x, orbit["QO-100"].y), legend),
           "QO-100's arrow is clear of the legend (%.0f, %.0f)", orbit["QO-100"].x, orbit["QO-100"].y);
     snapshot(mapw, "map-satellites-orbit");
+    {  // Tracks: every satellite's, at this zoom too, drawn; as far ahead as Map Display says; off, the chosen one's alone.
+        NSButton *box = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.satellites.track");
+        setBox(box, true);
+        pump(0.3);
+        int all = 0;
+        for (const auto &[name, s] : shown()) all += s.track > 80;
+        const int one = shown()["ISS"].track;
+        snapshot(mapw, "map-satellites-tracks");
+        const bool longer = mapDisplayPick(@"tracklength", @"Next 24 hours");
+        pump(1.2);
+        const int day = shown()["ISS"].track;
+        snapshot(mapw, "map-satellites-tracks-day");
+        mapDisplayPick(@"tracklength", @"Next orbit");
+        setBox(box, false);
+        pump(1.2);
+        int left = 0;
+        for (const auto &[name, s] : shown()) left += s.track > 0;
+        CHECK(box && all == 5 && longer && day > 10 * one && left == 1,
+              "Tracks: %d of 5 at %s, the ISS's %d points for an orbit, %d for a day; off, %d", all, zoomShown().c_str(), one, day, left);
+    }
     {   // Zoomed out as far as it goes: QO-100's whole orbit in view, no arrow for any.
         for (int i = 0; i < 8; ++i) zoomMap(0.6);
         pump(1.2);
@@ -450,13 +470,29 @@ void satellites() {
     CHECK(steps >= 5 && most > 5 && visible, "the globe turned: they turn with it (%.0f points at most), drawn at %d of 6 steps (%d in all)", most,
           steps, draws()["satellites"] - drawnBefore);
 
-    // Its box off: on the ground at any zoom.
-    NSButton *orbitBox = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.satellites.orbit");
-    setBox(orbitBox, false);
-    std::map<std::string, Seen> ground = shown();
-    CHECK(orbitBox && iniValue("mapSatellitesInOrbit") == "0" && ground["ISS"].ring == 0 && ground["QO-100"].how != "edge",
-          "In orbit off: over the ground, no rings");
-    setBox(orbitBox, true);
+    {  // Found by name, as amateurs write it: chosen, in the middle, though a filter left it out.
+        NSSearchField *find = (NSSearchField *)mapControl(@"map.find");
+        auto lookFor = [&](NSString *name) {
+            find.stringValue = name;
+            [find sendAction:find.action to:find.target];
+            pump(0.4);
+        };
+        lookFor(@"rs-44");
+        const Seen rs = shown()["RS-44"];
+        double lon = 0, lat = 0;
+        const NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds));
+        ((BOOL(*)(id, SEL, NSPoint, double *, double *))objc_msgSend)(mapView, NSSelectorFromString(@"lonLatAt:lon:lat:"), mid, &lon, &lat);
+        const bool there = [text(@"map.contact.title") hasSuffix:@"RS-44"] && std::fabs(std::remainder(lon - rs.lon, 360)) < 2 && std::fabs(lat - rs.lat) < 2;
+        NSPopUpButton *state = (NSPopUpButton *)viewWithIdentifier(mapw.contentView, @"map.filter.satellitestate");
+        const bool hidden = !shown().count("AO-85");
+        lookFor(@"AO-85");
+        const bool brought = shown().count("AO-85") && [text(@"map.contact.title") hasSuffix:@"AO-85"];
+        pick(state, @"Working satellites");
+        lookFor(@"ISS");
+        find.stringValue = @"";
+        CHECK(there && hidden && brought && [text(@"map.contact.title") hasSuffix:@"ISS"],
+              "Find: RS-44 chosen and in the middle (%d: %.1f, %.1f), AO-85, which the status filter left out, brought (%d)", there, lon, lat, brought);
+    }
 
     // Offline Mode: placed from what is kept.
     run("Offline Mode");
@@ -566,7 +602,7 @@ void satellites() {
         NSButton *clear = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.filter.clear");
         const bool on = clear.enabled;
         [clear performClick:nil];
-        CHECK([air hasPrefix:@"All satellites|Above my horizon now|FM satellites|Linear satellites|Digital and APRS|"] && [air hasSuffix:@"SO-50"] &&
+        CHECK([air hasPrefix:@"All satellites|Above my horizon now|FM satellites|Linear satellites|APRS satellites|Digital satellites|"] && [air hasSuffix:@"SO-50"] &&
                   fm == "ISS SO-50" && linear == "RS-44" && one == "AO-7" && on && shown().size() == 5 && iniValue("mapFilterSatellite").empty(),
               "On the Air: %s; FM %s; linear %s; by name %s; Clear brings all back (%zu)", air.UTF8String, fm.c_str(), linear.c_str(), one.c_str(),
               shown().size());
@@ -613,6 +649,9 @@ void satellites() {
               active.c_str(), activeFm.c_str(), unheard.c_str(), partly.c_str(), silent.c_str(), any, old.c_str(), oldChosen.c_str(), shown().size());
         CHECK(listed == "Not active" && fact && said.find("Status: Not active | SatNOGS DB lists no working transmitter.") == 0,
               "AO-85 chosen says it is not active: the list (%s), the selected panel (%d), the legend (%s)", listed.c_str(), fact, said.c_str());
+        NSSegmentedControl *list = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+        list.selectedSegment = 3;  // On the Air's list as it first was, the spots: a satellite clicked above turned it
+        [list sendAction:list.action to:list.target];
         flow.selectedSegment = 0;
         [flow sendAction:flow.action to:flow.target];
         pump(0.3);
