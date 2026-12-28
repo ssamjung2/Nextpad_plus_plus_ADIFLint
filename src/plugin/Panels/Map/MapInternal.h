@@ -490,6 +490,11 @@ void showContact(const ADIFMapHit &h, const std::string &text);
 std::string describe(const ADIFMapHit &h);
 /// The information box for a spot or spotter: everything known about the station, as rows.
 std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
+/// A spot's, on the map or not.
+std::vector<ADIFInfoRow> spotInfo(const ADIFMapSpot &spot);
+/// The newest spot of a station the feeds have, whatever the hunt and the Map's filters leave out (only its age counts), placed and read
+/// against the log; `closely`: one that says where the station is, not its country's place. Its spotters aren't filled in.
+std::optional<ADIFMapSpot> newestSpotOf(const std::string &call, bool closely);
 /// Something chosen on the map (`h`; None when nothing is): its QSOs to the list, the selected panel's facts, description and
 /// actions, and Band conditions.
 void selected(const ADIFMapHit &h);

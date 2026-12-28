@@ -91,6 +91,25 @@ void staticMap() {
     enter(@"SIG_INFO", @"US-1234");
     enter(@"GRIDSQUARE", @"EM28");
     CHECK(staticMapSays(map) == "W0TEST · EM28", "a grid typed over the callbook's: there, the park or not: %s", staticMapSays(map).c_str());
+    {  // Its surroundings: near your station too, a few states across, both in view.
+        auto shown = [&] {
+            [map.contentView display];
+            return ((NSRect(*)(id, SEL))objc_msgSend)(panelView(map), NSSelectorFromString(@"degreesShown"));
+        };
+        const NSRect far = shown();
+        enter(@"GRIDSQUARE", @"EN52xa");
+        const NSRect near = shown();
+        snapshot(map, "static-map-near");
+        enter(@"GRIDSQUARE", @"KP99xx");
+        const NSRect north = shown();
+        snapshot(map, "static-map-north");
+        enter(@"GRIDSQUARE", @"EM28");
+        const double across = NSWidth(near) * std::cos(NSMidY(near) * M_PI / 180);
+        CHECK(NSHeight(far) >= 21.9 && NSHeight(near) >= 21.9 && across >= 21.9 && NSHeight(near) < 60 &&
+                  NSPointInRect(NSMakePoint(-88.1, 42), near) && NSMaxY(north) <= 85.01 && NSPointInRect(NSMakePoint(39.96, 69.98), north),
+              "a contact 10 km away: the map still shows its surroundings (%.0f by %.0f degrees, %.0f as wide on the ground)", NSWidth(near),
+              NSHeight(near), across);
+    }
     enter(@"LAT", @"N034 14.074");
     enter(@"LON", @"W112 20.614");
     CHECK(staticMapSays(map) == "W0TEST · 34.23°, -112.34°", "LAT and LON typed, the grid there too: where they say: %s", staticMapSays(map).c_str());

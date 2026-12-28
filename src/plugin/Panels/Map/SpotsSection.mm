@@ -129,6 +129,24 @@ static adif::SpotFilter spotFilter() {
     return f;
 }
 
+std::optional<ADIFMapSpot> newestSpotOf(const std::string &call, bool closely) {
+    const long long now = (long long)time(nullptr), maxAge = kSpotAges[spotAgeChoice()];
+    const adif::CountryTable *countries = &ADIFCountries();
+    for (const adif::Spot &sp : spotfeeds::spots().spots()) {  // newest first
+        if (maxAge > 0 && sp.epoch > 0 && now - sp.epoch > maxAge) continue;
+        if (sp.heardMe || !adif::sameStation(sp.activator, call)) continue;
+        const adif::SpotPlace at = adif::spotPlace(sp, countries);
+        const bool rough = !at.exact && sp.grid.empty();
+        if (!at.ok || (closely && rough)) continue;
+        ADIFMapSpot m;
+        m.spot = sp;
+        m.lat = at.lat, m.lon = at.lon, m.exact = at.exact, m.rough = rough;
+        m.status = adif::spotStatus(mw.view.worked, sp, countries);
+        return m;
+    }
+    return std::nullopt;
+}
+
 void fillSpotsPopover() {
     if (!mw.spotsPopover) return;
     spotfeeds::Config c = spotfeeds::config();

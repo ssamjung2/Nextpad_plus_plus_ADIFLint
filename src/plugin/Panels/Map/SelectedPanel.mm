@@ -897,8 +897,8 @@ static std::string spotNeedLine(const adif::SpotStatus &st, const std::string &b
     return out;
 }
 
-std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h);
-std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
+// A spot's rows, or a spotter's (the other null).
+static std::vector<ADIFInfoRow> infoRows(const ADIFMapSpot *spot, const ADIFMapSpotter *spotter) {
     std::vector<ADIFInfoRow> rows;
     auto row = [&](const char *label, const std::string &value) {
         if (!value.empty()) rows.push_back({tr(label), value, false});
@@ -946,8 +946,8 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         for (size_t i = 0; i < items.size() && i < 15; ++i) rows.push_back({i ? "" : tr(label), items[i], false});
         if (items.size() > 15) rows.push_back({"", trf("and {n} more", {{"n", std::to_string(items.size() - 15)}}), false});
     };
-    if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) {
-        const ADIFMapSpot &ms = mw.view.spots[h.index];
+    if (spot) {
+        const ADIFMapSpot &ms = *spot;
         const adif::Spot &sp = ms.spot;
         // In the order you work a station: what to tune, why it's worth it, what to log (its
         // park), how fresh the spot is, where to point; then whether you have it, the facts of
@@ -981,8 +981,8 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         std::vector<std::string> by;
         for (const ADIFSpotHeard &hd : ms.heard) by.push_back(heard(hd.call, hd.hasSnr, hd.snr, hd.epoch));
         list(sp.hearer ? N_("It heard") : N_("Heard by"), by);
-    } else if (h.kind == ADIFMapHit::Spotter && h.index < mw.view.spotters.size()) {
-        const ADIFMapSpotter &st = mw.view.spotters[h.index];
+    } else if (spotter) {
+        const ADIFMapSpotter &st = *spotter;
         rows.push_back({st.call, "", true});
         if (st.call.size() > 2 && st.call.compare(st.call.size() - 2, 2, "-#") == 0) row(N_("Station"), tr("A Reverse Beacon Network skimmer."));
         std::string grid, from = "country data";
@@ -1007,6 +1007,14 @@ std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
         list(N_("Heard"), items);
     }
     return rows;
+}
+
+std::vector<ADIFInfoRow> spotInfo(const ADIFMapSpot &spot) { return infoRows(&spot, nullptr); }
+
+std::vector<ADIFInfoRow> spotInfo(const ADIFMapHit &h) {
+    if (h.kind == ADIFMapHit::Spot && h.index < mw.view.spots.size()) return infoRows(&mw.view.spots[h.index], nullptr);
+    if (h.kind == ADIFMapHit::Spotter && h.index < mw.view.spotters.size()) return infoRows(nullptr, &mw.view.spotters[h.index]);
+    return {};
 }
 
 void showListRow(const ADIFMapHit &h);

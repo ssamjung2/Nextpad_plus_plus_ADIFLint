@@ -356,7 +356,7 @@ struct OverlayCache {
 };
 /// An overlay's areas, read the first time they are asked for and kept while the plugin runs (their addresses don't change).
 const OverlayCache &overlay(adif::Overlay o);
-/// Natural Earth's 1:10m detail, read once from map-detail.bin beside the plugin; empty without it (the map then stays on the 1:50m
+/// Natural Earth's 1:10m detail (basemap::detail); empty without its file (the map then stays on the 1:50m
 /// maps).
 const adif::MapDetail &mapDetail();
 /// The web map zoom level the map's zoom matches (Natural Earth's zoom levels are a web map's: the whole world is about 2 at 1x).

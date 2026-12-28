@@ -9,6 +9,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#import "UI/BaseMap.h"
+
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,7 +25,9 @@ struct Projection {
     NSPoint point(double lon, double lat) const;
     /// The longitude and latitude at a point of the view (the longitude as the map spans it).
     void place(NSPoint p, double *lon, double *lat) const;
-    /// A ring of (lon, lat), broken where it crosses the map's seam rather than drawn across it; closed when asked.
+    /// The same map, as the world under it is drawn (basemap::draw).
+    basemap::Frame frame() const;
+    /// A ring of (lon, lat) wherever the map shows it; closed when asked.
     NSBezierPath *path(const std::vector<std::pair<double, double>> &ring, bool closed) const;
 };
 
@@ -39,7 +43,7 @@ bool regionBox(double *west, double *south, double *east, double *north);
 /// The map's height for the size chosen (Small, Medium, Large); 0 for Fill the Frame.
 double sizeHeight(const std::string &size);
 
-/// The overlays on, drawn thin over the land.
+/// The overlays on, drawn thin over the land; Countries: their names.
 void drawOverlays(const Projection &p);
 /// Your QSOs (Show's Log History) as small dots, the confirmed ones solid; how many were placed.
 size_t drawHistory(const Projection &p);

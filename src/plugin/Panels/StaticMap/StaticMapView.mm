@@ -19,6 +19,7 @@
 #import "Services/CurrentQso.h"
 #import "Services/Hunt.h"
 #import "Services/Opportunities.h"
+#import "UI/BaseMap.h"
 #import "UI/Controls.h"
 #import "UI/Theme.h"
 #include "adif_geo.h"
@@ -148,6 +149,12 @@ bool countryBounds(const std::string &call, double *west, double *south, double 
 #pragma mark - The view
 
 namespace {
+// Following a contact, the least the map shows across and down, in degrees of latitude (about 2,400 km): a few states or countries.
+constexpr double kLeastSpan = 22;
+
+// How much narrower a degree of longitude is than one of latitude.
+double cosOf(double lat) { return std::max(0.2, std::cos(lat * M_PI / 180)); }
+
 // The region's name in the menu and the caption, by its kept value.
 NSString *regionTitle(const std::string &id) {
     return id == "world" ? T(@"Whole World") : id == "na" ? T(@"North America") : id == "sa" ? T(@"South America")
@@ -200,6 +207,9 @@ NSString *regionTitle(const std::string &id) {
         if (me.window && staticmap::overlayOn("daynight")) [me setNeedsDisplay:YES];
     }];
     return self;
+}
+- (NSRect)degreesShown {
+    return NSMakeRect(_drawn.west, _drawn.south, _drawn.east - _drawn.west, _drawn.north - _drawn.south);
 }
 - (void)spotInfoToggled:(NSButton *)sender {
     settings::contactMapSpotInfo.set(sender.state == NSControlStateValueOn);
@@ -273,11 +283,17 @@ NSString *regionTitle(const std::string &id) {
         }
         double dx = std::max(8.0, east - west) * 0.14, dy = std::max(5.0, north - south) * 0.14;
         west -= dx, east += dx, south -= dy, north += dy;
+        // Never closer than its surroundings: coasts, borders and states round it say where it is.
+        const double shortLat = kLeastSpan - (north - south), shortLon = kLeastSpan / cosOf((south + north) / 2) - (east - west);
+        if (shortLat > 0) south -= shortLat / 2, north += shortLat / 2;
+        if (shortLon > 0) west -= shortLon / 2, east += shortLon / 2;
+        if (north > 85) south -= north - 85, north = 85;  // near a pole: the map moved, not squeezed
+        if (south < -85) north += -85 - south, south = -85;
     }
     south = std::max(-85.0, south); north = std::min(85.0, north);
     double centerLat = (south + north) / 2;
     double centerLon = (west + east) / 2;
-    double cosLat = std::max(0.2, std::cos(centerLat * 3.14159265358979323846 / 180.0));
+    double cosLat = cosOf(centerLat);
     double aspect = NSWidth(map) / std::max<CGFloat>(1, NSHeight(map));
     double lonSpan = std::max(1.0, east - west), latSpan = std::max(1.0, north - south);
     if (lonSpan * cosLat / latSpan > aspect)
@@ -291,6 +307,9 @@ NSString *regionTitle(const std::string &id) {
     _drawn = p;
     auto mapPoint = [&](double x, double y) { return p.point(x, y); };
 
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(map);
+    basemap::draw(p.frame());
     [[theme::fainter() colorWithAlphaComponent:0.25] setStroke];
     for (int i = 1; i < 6 && !staticmap::overlayOn("grids"); ++i) {  // a plain grid, unless the Maidenhead grid is drawn
         CGFloat x = NSMinX(map) + NSWidth(map) * i / 6.0;
@@ -299,21 +318,6 @@ NSString *regionTitle(const std::string &id) {
         [grid moveToPoint:NSMakePoint(x, NSMinY(map))]; [grid lineToPoint:NSMakePoint(x, NSMaxY(map))];
         [grid moveToPoint:NSMakePoint(NSMinX(map), y)]; [grid lineToPoint:NSMakePoint(NSMaxX(map), y)];
         [grid stroke];
-    }
-    [NSGraphicsContext saveGraphicsState];
-    NSRectClip(map);
-    [[theme::mapLand() colorWithAlphaComponent:0.28] setFill];
-    for (size_t i = 0; i < adif::layerShapeCount(adif::MapLayer::Land110); ++i) {
-        auto points = adif::layerShape(adif::MapLayer::Land110, i);
-        // Antarctica only when the contact is there: its outline runs round the date line, and closed
-        // across the map it would draw a band over the southern ocean.
-        if (!(located && lat < -60) &&
-            std::all_of(points.begin(), points.end(), [](const std::pair<double, double> &pt) { return pt.second < -60; }))
-            continue;
-        NSBezierPath *land = p.path(points, true);
-        [land fill];
-        [[theme::separator() colorWithAlphaComponent:0.35] setStroke];
-        [land stroke];
     }
     staticmap::drawOverlays(p);
     if (staticmap::showing("history")) staticmap::drawHistory(p);
@@ -351,6 +355,11 @@ NSString *regionTitle(const std::string &id) {
         marker.lineWidth = 1.5;
         [marker appendBezierPathWithOvalInRect:NSMakeRect(at.x - 5.5, at.y - 5.5, 11, 11)];
         [NSColor.whiteColor setStroke]; [marker stroke];
+        const NSPoint h = mapPoint(hlon, hlat);
+        if (home && std::hypot(h.x - at.x, h.y - at.y) < 9) {  // close by: your station's square on the contact, not under it
+            [theme::mapYourStation() setFill];
+            NSRectFill(NSMakeRect(h.x - 2.5, h.y - 2.5, 5, 5));
+        }
     }
     if (_choosing && !NSEqualPoints(_from, _to)) {  // Choose Region's box
         NSBezierPath *box = [NSBezierPath bezierPathWithRect:NSIntersectionRect(map, [self boxRect])];

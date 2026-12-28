@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Static Map's layers: see StaticMapInternal.h. Its parts: the projection, what the menu has chosen, the overlays (each
-// overlay's rings decoded once and kept), your QSOs (placed again only when the log changes) and the hunt's spots.
+// overlay's areas decoded once and kept), your QSOs (placed again only when the log changes) and the hunt's spots.
 #import "Panels/StaticMap/StaticMapInternal.h"
 
 #import "Foundation/PluginHost.h"
@@ -45,24 +45,10 @@ void Projection::place(NSPoint p, double *lon, double *lat) const {
 }
 
 NSBezierPath *Projection::path(const std::vector<std::pair<double, double>> &ring, bool closed) const {
-    NSBezierPath *path = [NSBezierPath bezierPath];
-    bool started = false;
-    double previous = 0;
-    const double centre = centreOf(*this);
-    for (const auto &[lon, lat] : ring) {
-        const double x = near(lon, centre);
-        if (started && std::abs(x - previous) > 180) {  // across the seam: a new piece
-            if (closed) [path closePath];
-            started = false;
-        }
-        NSPoint at = point(lon, lat);
-        if (!started) [path moveToPoint:at], started = true;
-        else [path lineToPoint:at];
-        previous = x;
-    }
-    if (started && closed) [path closePath];
-    return path;
+    return basemap::path(frame(), ring, closed);
 }
+
+basemap::Frame Projection::frame() const { return {map, west, south, east, north, true}; }
 
 #pragma mark - What the menu has chosen
 
@@ -117,28 +103,62 @@ double sizeHeight(const std::string &size) { return size == "small" ? 180 : size
 #pragma mark - The overlays
 
 namespace {
-// An overlay's rings, decoded the first time it is drawn and kept.
-const std::vector<std::vector<std::pair<double, double>>> &ringsOf(adif::Overlay o) {
-    static std::map<int, std::vector<std::vector<std::pair<double, double>>>> kept;
+// An overlay's areas, decoded the first time it is drawn and kept.
+const std::vector<adif::OverlayArea> &areasOf(adif::Overlay o) {
+    static std::map<int, std::vector<adif::OverlayArea>> kept;
     auto found = kept.find((int)o);
     if (found != kept.end()) return found->second;
-    std::vector<std::vector<std::pair<double, double>>> rings;
-    for (size_t i = 0; i < adif::overlayCount(o); ++i)
-        for (auto &ring : adif::overlayArea(o, i).rings) rings.push_back(std::move(ring));
-    return kept.emplace((int)o, std::move(rings)).first->second;
+    std::vector<adif::OverlayArea> areas;
+    for (size_t i = 0; i < adif::overlayCount(o); ++i) areas.push_back(adif::overlayArea(o, i));
+    return kept.emplace((int)o, std::move(areas)).first->second;
+}
+
+// The countries' names, each where the map has it: those whose land is about as wide as the name, the widest first, none over
+// another.
+void nameCountries(const Projection &p) {
+    struct Name {
+        NSString *text;
+        NSPoint at;
+        CGFloat wide;
+    };
+    std::vector<Name> names;
+    for (const adif::OverlayArea &a : areasOf(adif::Overlay::Countries)) {
+        const NSPoint at = p.point(a.labelLon, a.labelLat);
+        if (!NSPointInRect(at, p.map)) continue;
+        double widest = 0;  // its widest ring: a country in two parts across the date line isn't as wide as the world
+        for (const auto &ring : a.rings) {
+            double w = 999, e = -999;
+            for (const auto &pt : ring) w = std::min(w, pt.first), e = std::max(e, pt.first);
+            widest = std::max(widest, e - w);
+        }
+        names.push_back({@(a.name.c_str()), at, widest / std::max(1e-6, p.east - p.west) * NSWidth(p.map)});
+    }
+    std::stable_sort(names.begin(), names.end(), [](const Name &a, const Name &b) { return a.wide > b.wide; });
+    NSDictionary *font = @{NSFontAttributeName : theme::small(), NSForegroundColorAttributeName : theme::faint()};
+    std::vector<NSRect> taken;
+    for (const Name &n : names) {
+        const NSSize size = [n.text sizeWithAttributes:font];
+        const NSRect r = NSMakeRect(n.at.x - size.width / 2, n.at.y - size.height / 2, size.width, size.height);
+        if (n.wide < size.width * 0.9 || !NSContainsRect(p.map, r) ||
+            std::any_of(taken.begin(), taken.end(), [&](const NSRect &t) { return NSIntersectsRect(t, NSInsetRect(r, -3, -1)); }))
+            continue;
+        [n.text drawInRect:r withAttributes:font];
+        taken.push_back(r);
+    }
 }
 
 void strokeOverlay(const Projection &p, adif::Overlay o, NSColor *colour, CGFloat width, bool dashed) {
     [colour setStroke];
-    for (const auto &ring : ringsOf(o)) {
-        NSBezierPath *path = p.path(ring, true);
-        path.lineWidth = width;
-        if (dashed) {
-            CGFloat dash[] = {3, 2};
-            [path setLineDash:dash count:2 phase:0];
+    for (const adif::OverlayArea &area : areasOf(o))
+        for (const auto &ring : area.rings) {
+            NSBezierPath *path = p.path(ring, true);
+            path.lineWidth = width;
+            if (dashed) {
+                CGFloat dash[] = {3, 2};
+                [path setLineDash:dash count:2 phase:0];
+            }
+            [path stroke];
         }
-        [path stroke];
-    }
 }
 
 // The Maidenhead grid: its fields (20° by 10°) while much of the world shows, its squares (2° by 1°) closer in.
@@ -178,10 +198,10 @@ void shadeNight(const Projection &p) {
 void drawOverlays(const Projection &p) {
     if (overlayOn("daynight")) shadeNight(p);
     if (overlayOn("grids")) strokeGrid(p);
-    if (overlayOn("countries")) strokeOverlay(p, adif::Overlay::Countries, [theme::separator() colorWithAlphaComponent:0.9], 0.6, false);
     if (overlayOn("states")) strokeOverlay(p, adif::Overlay::UsStates, [theme::separator() colorWithAlphaComponent:0.7], 0.5, false);
     if (overlayOn("cqzones")) strokeOverlay(p, adif::Overlay::CqZones, [NSColor.systemPurpleColor colorWithAlphaComponent:0.6], 0.7, true);
     if (overlayOn("ituzones")) strokeOverlay(p, adif::Overlay::ItuZones, [NSColor.systemTealColor colorWithAlphaComponent:0.6], 0.7, true);
+    if (overlayOn("countries")) nameCountries(p);  // their borders are the map's own
 }
 
 #pragma mark - Your QSOs and the hunt's spots

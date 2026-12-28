@@ -820,8 +820,24 @@ void spots() {
     [mapView mouseUp:mouse(NSEventTypeLeftMouseUp, berlin, 1)];
     [useSpot performClick:nil];
     pump(0.3);
-    if (getenv("ADIFLINT_SNAPSHOT_DIR"))  // the Static Map of the spotted station, its Spot Info card on
-        if (NSWindow *cm = showPanel(@"contactmap", @"Static Map")) {
+    {  // the Static Map of the spotted station, its Spot Info card on: kept, and its place, when the hunt leaves the station out
+        NSWindow *cm = showPanel(@"contactmap", @"Static Map");
+        if (cm) {
+            auto said = [&] { return std::string((panelView(cm).accessibilityLabel ?: @"").UTF8String); };
+            NSButton *pota = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.hunt.pota");
+            const std::string before = said();
+            const std::string scope = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue.UTF8String;
+            [pota performClick:nil];
+            pump(0.3);
+            const std::string hunting = said();
+            const std::string scoped = ((NSTextField *)viewWithIdentifier(mapw.contentView, @"map.scope")).stringValue.UTF8String;
+            [pota performClick:nil];
+            pump(0.3);
+            CHECK(pota && before.find("DL1ABC spotted") != std::string::npos && hunting == before && scoped != scope && said() == before,
+                  "the hunt ticked to parks (%s; then %s): the station in hand keeps its card and its place (%s; then %s)", scope.c_str(),
+                  scoped.c_str(), before.c_str(), hunting.c_str());
+        }
+        if (cm && getenv("ADIFLINT_SNAPSHOT_DIR")) {
             [cm setContentSize:NSMakeSize(560, 380)];
             [panelView(cm) display];
             snapshot(cm, "contact-map-spot");
@@ -833,7 +849,8 @@ void spots() {
             };
             if (panelShown(cm)) hide(NSApp.mainMenu);
             pump(0.2);
-        }
+        } else if (cm && panelShown(cm)) [cm performClose:nil];
+    }
     NSWindow *qwLog = qsoWindow();
     NSButton *spotCluster = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.cluster");
     NSButton *spotPota = (NSButton *)viewWithIdentifier(panelView(qwLog), @"qso.spot.pota");

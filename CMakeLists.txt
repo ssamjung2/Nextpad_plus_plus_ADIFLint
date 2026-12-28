@@ -385,6 +385,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Tools/WorkedBefore.mm
         src/plugin/UI/AidsView.mm
         src/plugin/UI/BadgeArt.mm
+        src/plugin/UI/BaseMap.mm
         src/plugin/UI/Cards.mm
         src/plugin/UI/Charts.mm
         src/plugin/UI/Controls.mm

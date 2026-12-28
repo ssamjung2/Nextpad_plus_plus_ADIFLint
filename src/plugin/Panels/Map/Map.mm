@@ -924,27 +924,19 @@ std::string stationHome() {
 bool spotPlaceFor(const std::string &call, double *lat, double *lon, std::string *grid) {
     ADIF_ASSERT_MAIN("the Map's spots read (opportunities::spotPlaceFor)");
     if (call.empty() || !mw.view) return false;  // no view: the Map not opened yet, so no spots
-    for (const ADIFMapSpot &m : mw.view.spots)  // newest first
-        if (!m.spot.heardMe && !m.rough && adif::sameStation(m.spot.activator, call)) {  // rough: at its country, which the caller knows
-            *lat = m.lat, *lon = m.lon, *grid = m.spot.grid;
-            return true;
-        }
-    return false;
+    const std::optional<ADIFMapSpot> spot = newestSpotOf(call, true);  // at its country only: the caller knows that
+    if (!spot) return false;
+    *lat = spot->lat, *lon = spot->lon, *grid = spot->spot.grid;
+    return true;
 }
 
 std::vector<std::pair<std::string, std::string>> spotInfoFor(const std::string &call, size_t most) {
     ADIF_ASSERT_MAIN("the Map's spots read (opportunities::spotInfoFor)");
     std::vector<std::pair<std::string, std::string>> out;
     if (call.empty() || !mw.view) return out;  // no view: the Map not opened yet, so no spots
-    const std::vector<ADIFMapSpot> &spots = mw.view.spots;  // newest first
-    for (size_t i = 0; i < spots.size(); ++i) {
-        if (spots[i].spot.heardMe || !adif::sameStation(spots[i].spot.activator, call)) continue;
-        ADIFMapHit h;
-        h.kind = ADIFMapHit::Spot, h.index = i;
-        for (const ADIFInfoRow &r : spotInfo(h))
+    if (const std::optional<ADIFMapSpot> spot = newestSpotOf(call, false))
+        for (const ADIFInfoRow &r : spotInfo(*spot))
             if (!r.heading && !r.label.empty() && out.size() < most) out.push_back({r.label, r.value});
-        break;
-    }
     return out;
 }
 

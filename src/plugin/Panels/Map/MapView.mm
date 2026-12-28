@@ -9,6 +9,7 @@
 #import "Panels/Map/MapCaches.h"
 #import "Panels/Map/MapLayerTable.h"
 #import "Foundation/MainThread.h"
+#import "UI/BaseMap.h"
 #import "UI/Theme.h"
 #import "Services/Solar.h"
 #include "adif_beacons.h"
@@ -26,8 +27,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <dlfcn.h>
-#include <fstream>
 #include <list>
 #include <optional>
 #include <sstream>
@@ -112,24 +111,7 @@ const OverlayCache &overlay(adif::Overlay o) {
     return c;
 }
 
-// map-detail.bin is found beside the plugin's own binary (dladdr).
-const adif::MapDetail &mapDetail() {
-    static adif::MapDetail detail;
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
-        Dl_info info{};
-        if (dladdr((const void *)&mapDetail, &info) && info.dli_fname) {
-            std::string path = info.dli_fname;
-            path = path.substr(0, path.find_last_of('/')) + "/map-detail.bin";
-            std::ifstream in(path, std::ios::binary);
-            std::stringstream bytes;
-            bytes << in.rdbuf();
-            detail.load(bytes.str());
-        }
-    }
-    return detail;
-}
+const adif::MapDetail &mapDetail() { return basemap::detail(); }
 
 double webZoom(double zoom) { return std::log2(std::max(1.0, zoom)) + 2; }
 

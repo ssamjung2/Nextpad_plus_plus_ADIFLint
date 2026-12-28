@@ -16,6 +16,7 @@
 #import "Foundation/Strings.h"
 #import "Services/ChosenQso.h"
 #import "Services/Country.h"
+#import "UI/BaseMap.h"
 #import "UI/Controls.h"
 #import "UI/Presenting.h"
 #import "UI/QsoDetailsView.h"
@@ -106,19 +107,7 @@ struct Dot {
     };
     [NSGraphicsContext saveGraphicsState];
     NSRectClip(map);
-    [[theme::mapLand() colorWithAlphaComponent:0.28] setFill];
-    [[theme::separator() colorWithAlphaComponent:0.35] setStroke];
-    for (size_t i = 0; i < adif::layerShapeCount(adif::MapLayer::Land110); ++i) {
-        auto points = adif::layerShape(adif::MapLayer::Land110, i);
-        if (points.empty() || (south > -60 && std::all_of(points.begin(), points.end(), [](const auto &p) { return p.second < -60; })))
-            continue;  // Antarctica, unless the map reaches it (its ring runs round the date line)
-        NSBezierPath *land = [NSBezierPath bezierPath];
-        [land moveToPoint:at(points[0].first, points[0].second)];
-        for (size_t k = 1; k < points.size(); ++k) [land lineToPoint:at(points[k].first, points[k].second)];
-        [land closePath];
-        [land fill];
-        [land stroke];
-    }
+    basemap::draw({map, west, south, east, north, false});
     NSBezierPath *solid = [NSBezierPath bezierPath], *open = [NSBezierPath bezierPath];
     const CGFloat r = _dots.size() < 50 ? 3.5 : 2.5;
     for (const Dot &d : _dots) {

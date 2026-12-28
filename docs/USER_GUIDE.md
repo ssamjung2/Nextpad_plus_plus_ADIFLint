@@ -1122,7 +1122,9 @@ QSO**, typing in the QSO panel, or making another log active brings back the con
 ### The Static Map
 
 The **Static Map** shows the contact in the QSO panel and your station on a small map, with the way
-between them and the distance and bearing under it. Both are always in view.
+between them and the distance and bearing under it. Both are always in view, with their surroundings: however
+near the contact is, the map shows about 2,400 km across and down. Coasts, lakes and international borders are
+Natural Earth's (1:50 million, and 1:10 million when you choose a small region); closer in, so are the lines of states and provinces.
 
 - **The contact** is where its details put it, the best first: the LAT and LON you typed; a grid
   square you typed (four characters or more); a park you typed, when POTA's park list (Settings →
@@ -1136,7 +1138,7 @@ between them and the distance and bearing under it. Both are always in view.
   or a park's), else at Your Station's grid in Settings, else at the grid the log uses most (as
   the Map's home).
 - **Spot Info** (the ⓘ button, on at first): while the station is spotted, a card of its spot:
-  what to tune, why it is worth having, its park, and how fresh the spot is. The card sits in a
+  what to tune, why it is worth having, its park, and how fresh the spot is, whatever the hunt's ticks and the Map's filters leave out. The card sits in a
   corner clear of both stations.
 - After **Log QSO** it keeps the contact just logged, its caption marked **Logged**, until you type the next call or make another log
   active.
@@ -1156,7 +1158,7 @@ Right-click the map for its menu; a frame's ⋯ menu has the same items. Each ch
   - Log History draws your QSOs, each where its record says (LAT and LON, a grid square), else in its country. Confirmed
     QSOs are solid dots, the others rings.
   - With The Contact unticked, the caption names the region and what is shown.
-- **Overlays**: **Grid Squares** (fields across much of the world, squares closer in), **Countries**, **US States**,
+- **Overlays**: **Grid Squares** (fields across much of the world, squares closer in), **Countries** (their names, where there is room; the borders are always drawn), **US States**,
   **CQ Zones**, **ITU Zones** and **Day and Night** (where it is night now, shaded and drawn again each minute).
 - **Region**: **Follow the Contact** (at first: the contact and your station in view), **Whole World**, a continent, or
   **Choose Region…**: drag a box on the map (Esc to stop). The box is kept as **My Region**, there to choose again.

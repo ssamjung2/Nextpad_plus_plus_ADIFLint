@@ -21,4 +21,6 @@
 @interface ADIFStaticMapView : NSView
 /// The menu's items added to `menu`: Size and Show under their headings, or as submenus when `compact` (the frame's ⋯ menu).
 - (void)addOptionsTo:(NSMenu *)menu compact:(BOOL)compact;
+/// The longitudes (x) and latitudes (y) the map last drawn shows, in degrees.
+- (NSRect)degreesShown;
 @end
