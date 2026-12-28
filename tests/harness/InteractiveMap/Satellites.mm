@@ -538,7 +538,44 @@ void satellites() {
     CHECK(times && times.numberOfRows >= 3 && times.numberOfRows <= 12, "Show Its Passes: %ld passes of the ISS in 24 hours",
           (long)times.numberOfRows - 1);
     if (times) snapshot(times.window, "map-satellites-passes");
+    const NSRect grid = [times convertRect:times.bounds toView:nil], room = times.window.contentView.frame;
+    const NSPoint station = pointFor(-88.1, 42.0);
+    CHECK(times && NSMaxX(grid) <= NSMaxX(room) - 8 && NSPointInRect(station, [mapView convertRect:mapView.bounds toView:nil]),
+          "the passes' list clear of its window's edge (%.0f of %.0f), your station in the map's view", NSMaxX(grid), NSMaxX(room));
+    // Each pass marked on the map: its path, with the time it rises; and Lasts in the list.
+    SEL each = NSSelectorFromString(@"satellitesForTests");
+    auto marks = [&](const char *name) {
+        for (NSString *line in [((NSString * (*)(id, SEL)) objc_msgSend)(mapView, each) componentsSeparatedByString:@"\n"]) {
+            NSArray<NSString *> *f = [line componentsSeparatedByString:@"\t"];
+            if (f.count > 10 && [f[1] isEqualToString:@(name)]) return f[10].intValue;
+        }
+        return -1;
+    };
+    NSTextField *lasts = times.numberOfRows > 1 ? (NSTextField *)[times cellAtColumnIndex:3 rowIndex:1].contentView : nil;
+    const int marked = marks("ISS");
     [times.window close];
+    snapshot(mapw, "map-satellites-pass-paths");
+    CHECK(marked == (int)times.numberOfRows - 1 && [lasts.stringValue hasSuffix:@" min"], "the map marks the ISS's %d passes; the first lasts %s", marked,
+          lasts.stringValue.UTF8String);
+
+    // Selected: speed, how it moves from here, how long the pass is; Details as pairs; Situation's next passes; Watch.
+    NSTextField *details = (NSTextField *)viewWithIdentifier(mapw.contentView, @"map.details");
+    NSString *pairs = details.stringValue, *line = text(@"map.situation.passes");
+    CHECK(labelContaining(mapw.contentView, @"km/s").length && labelContaining(mapw.contentView, @"Relative to you").length &&
+              labelContaining(mapw.contentView, @"Pass lasts").length && [pairs containsString:@"Uplink\t145.800 MHz"] &&
+              [pairs containsString:@"Period\t92.9 min"] && [pairs containsString:@"Listed as\tISS (ZARYA)"],
+          "ISS chosen: its speed, the pass's length; Details in pairs: %s", pairs.UTF8String);
+    CHECK([line hasPrefix:@"Next satellite passes (UTC):"] && [line containsString:@"ISS"], "Situation: %s", line.UTF8String);
+    NSButton *watch = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.watch");
+    const bool offered = watch && !watch.hidden && [watch.title isEqualToString:@"Watch"];
+    [watch performClick:nil];
+    const bool on = [watch.title isEqualToString:@"Watching"] && iniValue("mapWatchSatellites") == "25544";
+    [watch performClick:nil];
+    CHECK(offered && on && [watch.title isEqualToString:@"Watch"] && iniValue("mapWatchSatellites").empty(), "Watch on the ISS: offered (%d), kept (%d), stopped",
+          offered, on);
+    [viewWithIdentifier(mapw.contentView, @"map.details.section") setValue:@YES forKey:@"open"];
+    pump(0.3);
+    snapshot(mapw, "map-satellites-details");
 
     // Follow: in the middle, after it as it moves; moving the map ends it.
     pick(proj, @"Equirectangular");

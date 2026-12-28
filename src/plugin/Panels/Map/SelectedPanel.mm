@@ -525,6 +525,18 @@ void showChosenFacts(const ADIFMapHit &h) {
             snprintf(at, sizeof at, "%.1f° %c, %.1f° %c", std::fabs(s.lat), s.lat < 0 ? 'S' : 'N', std::fabs(s.lon), s.lon < 0 ? 'W' : 'E');
             facts.push_back({@"mappin", tr("Now over"), at});
             facts.push_back({@"arrow.up.to.line", tr("Height"), roundDistance(s.heightKm)});
+            const bool miles = settings::mapListUnits.get() == "mi";
+            auto speed = [&](double kmS) {
+                char text[32];
+                snprintf(text, sizeof text, miles ? "%.1f mi/s" : "%.1f km/s", miles ? kmS / 1.609344 : kmS);
+                return std::string(text);
+            };
+            facts.push_back({@"speedometer", tr("Speed"), speed(s.speedKmS)});
+            if (s.fromStation)
+                facts.push_back({@"arrow.left.and.right", tr("Relative to you"),
+                                 std::fabs(s.look.rangeRateKmS) < 0.05 ? tr("passing by")
+                                 : s.look.rangeRateKmS < 0             ? trf("{speed} closer", {{"speed", speed(-s.look.rangeRateKmS)}})
+                                                                       : trf("{speed} away", {{"speed", speed(s.look.rangeRateKmS)}})});
             facts.push_back({@"circle.dashed", tr("Footprint's radius"), roundDistance(s.footprintKm)});
             facts.push_back({@"antenna.radiowaves.left.and.right", tr("From your station"), satelliteFromHere(s)});
             std::vector<std::array<std::string, 3>> more;
@@ -557,6 +569,7 @@ void showChosenFacts(const ADIFMapHit &h) {
         v.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize + 1 weight:f.value.empty() ? NSFontWeightRegular : NSFontWeightMedium];
         v.textColor = f.value.empty() ? faintInk() : NSColor.labelColor;
         v.lineBreakMode = NSLineBreakByTruncatingTail;
+        v.alignment = l.alignment = NSTextAlignmentLeft;  // both columns from the left, at any width
         v.toolTip = v.stringValue;
         [v setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
         [mw.chosenFacts addRowWithViews:@[ name, v ]];
@@ -602,17 +615,38 @@ void showChosenFacts(const ADIFMapHit &h) {
     if (!details.empty()) {
         NSMutableAttributedString *out = [[NSMutableAttributedString alloc] init];
         NSFont *plain = theme::small(), *head = theme::small(NSFontWeightSemibold);
+        // Pairs (a label, a tab, its value) as a table: the values in a column of their own, a long one wrapping under itself.
+        CGFloat column = 60;
+        for (size_t at = 0; at < details.size();) {
+            const size_t end = std::min(details.find('\n', at), details.size()), tab = details.find('\t', at);
+            if (tab < end)
+                column = std::max(column, std::ceil([ADIFString(details.substr(at, tab - at)) sizeWithAttributes:@{NSFontAttributeName : plain}].width) + 12);
+            at = end + 1;
+        }
+        column = std::min<CGFloat>(column, 130);
+        NSMutableParagraphStyle *pairs = [[NSMutableParagraphStyle alloc] init], *above = [[NSMutableParagraphStyle alloc] init];
+        pairs.tabStops = @[ [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:column options:@{}] ];
+        pairs.headIndent = column;
+        above.paragraphSpacingBefore = 6;
         std::string rest = details;
         while (!rest.empty()) {
             size_t nl = rest.find('\n');
             std::string line = rest.substr(0, nl);
             rest = nl == std::string::npos ? "" : rest.substr(nl + 1);
-            bool heading = line.rfind("# ", 0) == 0;
+            const bool heading = line.rfind("# ", 0) == 0, item = line.rfind("## ", 0) == 0;
+            const size_t tab = line.find('\t');
             if (out.length) [out appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
             [out appendAttributedString:[[NSAttributedString alloc]
-                                            initWithString:ADIFString(heading ? line.substr(2) : line)
-                                                attributes:@{NSFontAttributeName : heading ? head : plain,
-                                                             NSForegroundColorAttributeName : heading ? theme::faint() : NSColor.labelColor}]];
+                                            initWithString:ADIFString(heading ? line.substr(2) : item ? line.substr(3) : line)
+                                                attributes:@{NSFontAttributeName : heading || item ? head : plain,
+                                                             NSForegroundColorAttributeName : heading ? theme::faint() : NSColor.labelColor,
+                                                             NSParagraphStyleAttributeName : tab != std::string::npos ? pairs
+                                                                                             : heading || item        ? above
+                                                                                                                      : NSParagraphStyle.defaultParagraphStyle}]];
+            if (tab != std::string::npos)  // a pair's label, faint
+                [out addAttribute:NSForegroundColorAttributeName
+                            value:theme::faint()
+                            range:NSMakeRange(out.length - ADIFString(line).length, ADIFString(line.substr(0, tab)).length)];
         }
         mw.detailsText.attributedStringValue = out;
     }
@@ -1376,6 +1410,7 @@ void showSituation() {
         air += (air.empty() ? "" : "  ") + sun + ".";
     }
     mw.air.stringValue = ADIFString(air);
+    showPassesLine();
     fillAwards();
 }
 
@@ -1417,6 +1452,8 @@ NSView *makeSelectedPanel() {
     mw.today.hidden = YES;      // a row says it
     mw.statHost = [[NSView alloc] initWithFrame:NSZeroRect];
     mw.air = small(@"map.air", 4);
+    mw.passesLine = small(@"map.situation.passes", 8);
+    mw.passesLine.hidden = YES;
     mw.wantedLabel = [NSTextField wrappingLabelWithString:@""];
     mw.wantedLabel.font = theme::small();
     mw.wanted = [NSStackView stackViewWithViews:@[ mw.wantedLabel ]];
@@ -1445,7 +1482,10 @@ NSView *makeSelectedPanel() {
     mw.viewQso.imagePosition = NSImageLeading;
     mw.viewQso.identifier = @"map.viewqso";
     mw.viewQso.hidden = YES;
-    mw.watchButton = smallButton(@"Watch", @"Watch this station", ^{ toggleWatch(watchTokenFor(mw.view.selectedHit)); });
+    mw.watchButton = smallButton(@"Watch", @"Watch this station", ^{
+        if (chosenSatellite() >= 0) return toggleSatelliteWatch(chosenSatellite());
+        toggleWatch(watchTokenFor(mw.view.selectedHit));
+    });
     mw.watchButton.image = [NSImage imageWithSystemSymbolName:@"star" accessibilityDescription:nil];
     mw.watchButton.imagePosition = NSImageLeading;
     mw.watchButton.identifier = @"map.watch";
@@ -1496,6 +1536,7 @@ NSView *makeSelectedPanel() {
     mw.chosenFacts = [NSGridView gridViewWithNumberOfColumns:2 rows:0];
     mw.chosenFacts.rowSpacing = 6;
     mw.chosenFacts.columnSpacing = 12;
+    for (NSInteger c = 0; c < 2; ++c) [mw.chosenFacts columnAtIndex:c].xPlacement = NSGridCellPlacementLeading;
     mw.chosenFacts.identifier = @"map.chosen.facts";
     mw.chosenFacts.hidden = YES;
     mw.whyList = controlRows(@[], 5);
@@ -1598,8 +1639,8 @@ NSView *makeSelectedPanel() {
     [chosenBody setCustomSpacing:8 afterView:mw.useSpot];
     [chosenBody setCustomSpacing:12 afterView:actions];
     [chosenBody setCustomSpacing:8 afterView:mw.status];
-    NSStackView *situationBody = controlRows(@[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, bandSection, recentSection ], 6);
-    for (NSView *v in @[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, bandSection, recentSection ])
+    NSStackView *situationBody = controlRows(@[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, mw.passesLine, bandSection, recentSection ], 6);
+    for (NSView *v in @[ mw.statHost, mw.situation, mw.today, mw.wanted, mw.air, mw.passesLine, bandSection, recentSection ])
         [v.widthAnchor constraintEqualToAnchor:situationBody.widthAnchor].active = YES;
     [situationBody setCustomSpacing:10 afterView:mw.air];
     NSView *chosenCard = sectionCard(@"selected", N(@"Selected"), @"scope", chosenBody);

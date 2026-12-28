@@ -265,6 +265,7 @@ struct ADIFMapSatellite {
     std::string name;                     ///< the name amateurs know it by
     double lat = 0, lon = 0;              ///< the place under it
     double heightKm = 0;                  ///< its height over it
+    double speedKmS = 0;                  ///< its speed along its orbit
     double footprintKm = 0;               ///< its footprint's radius over the ground
     adif::SpacePoint at{0, 0, 0};         ///< where it is drawn in space (mapSatelliteHeight), turning with the Earth
     bool fromStation = false;             ///< `look` is known: your station has a place
@@ -287,6 +288,8 @@ struct ADIFMapSatelliteTrack {
     long long catalog = -1;                             ///< whose
     unsigned kind = 0;                                  ///< its type, as ADIFMapSatellite's
     std::vector<std::pair<double, double>> past, next;  ///< the last ten minutes; as far ahead as Map Display says
+    /// Its passes over your station, while Show Its Passes marks them: when each rises, and its path meanwhile.
+    std::vector<std::pair<std::string, std::vector<std::pair<double, double>>>> passes;
 };
 
 /// What colours a square or a DXCC dot, over its QSOs.

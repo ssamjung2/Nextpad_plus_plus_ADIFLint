@@ -479,7 +479,7 @@ const std::vector<const Spec *> &all() {
         &mapSidebarWidth.spec, &mapSelectedWidth.spec, &mapSectionsClosed.spec, &mapSectionsOpen.spec, &mapSidebarOrder.spec, &mapPanelOrder.spec,
         &mapLayerGroupsClosed.spec, &mapDetailsOpen.spec, &mapRecentClosed.spec, &mapBandsClosed.spec, &mapAwardsClosed.spec, &mapLegendHidden.spec,
         &mapFilterBar.spec, &mapToolbarAdded.spec,
-        &mapHomeView.spec, &mapWatch.spec, &mapProjection.spec, &mapTerrain.spec, &mapTerrainStrength.spec, &mapHiddenPrograms.spec,
+        &mapHomeView.spec, &mapWatch.spec, &mapWatchSatellites.spec, &mapProjection.spec, &mapTerrain.spec, &mapTerrainStrength.spec, &mapHiddenPrograms.spec,
         &mapHiddenProgramsSet.spec, &mapHiddenProgramsBefore.spec,
         // Interactive Map: its layers (Layers' Show, Overlay and Labels boxes)
         &mapSquares.spec, &mapGrid.spec, &mapLabels.spec, &mapDxcc.spec, &mapCountries.spec, &mapCountryLabels.spec, &mapShowStates.spec,

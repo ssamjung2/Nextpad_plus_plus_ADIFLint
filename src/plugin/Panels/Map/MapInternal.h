@@ -12,6 +12,7 @@
 #import "Services/Hunt.h"
 #import "Services/MapDisplay.h"
 #import "Services/Lookup.h"
+#import "Services/PassAlerts.h"
 #import "Services/Satellites.h"
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
@@ -170,6 +171,7 @@ struct MapWindowState {
     NSButton *synced = nil;  ///< the status bar's last confirmations download; a click opens Uploads & Confirmations
     NSStackView *chips = nil;             ///< the filters on that the toolbar doesn't show, each a tag that removes it
     NSButton *centerButton = nil;         ///< the selected panel's Center
+    NSTextField *passesLine = nil;  ///< Situation's next passes
     NSButton *passesButton = nil, *followButton = nil;  ///< its Show Its Passes and Follow, for a satellite
     NSPopover *passesPopover = nil;                     ///< Show Its Passes
     NSButton *greyLineBox = nil, *dayNightBox = nil;  ///< the sidebar's Sun boxes (Map Display has them too)
@@ -325,6 +327,8 @@ std::string watchTokenFor(const ADIFMapHit &h);
 bool onWatchList(const std::string &token);
 /// `token` put on the watch list, or taken off it; saved ("" does nothing).
 void toggleWatch(const std::string &token);
+/// Watches a satellite for its passes (passalerts), or stops.
+void toggleSatelliteWatch(long long catalog);
 /// The selected panel's Watch, as whether what is chosen is on the list.
 void showWatchButton(const ADIFMapHit &h);
 /// The watch list's editor, beside `anchor` (Watch List... in Spots, or the bell).
@@ -387,6 +391,8 @@ void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind = ADIFMapHi
 void listTabsFollow(int kind);
 /// The Satellites list's cells in sight again, in place.
 void refreshSatelliteCells();
+/// Situation's line of passes, again.
+void showPassesLine();
 /// The list switched to `kind` (ListKind), kept (`mapListKind`) and filled.
 void showListKind(int kind);
 /// A Quick View chosen. On the Air: only those spots. History: the layer's worked areas among all of it, named, the other layers' worked
@@ -568,6 +574,13 @@ void toggleSatelliteElements();
 void useSelectedSatellite();
 /// Show Its Passes and Follow, there for a satellite; another thing chosen ends Follow.
 void showSatelliteButtons(const ADIFMapHit &h);
+/// Whether Show Its Passes marks the passes of a satellite on the map: until another thing is chosen.
+bool passesMarked(long long catalog);
+/// Situation's line of the next passes of the satellites shown; "" with the layer off or no grid.
+std::string nextPassesLine();
+/// The watched satellites' passes: their notifications made afresh; those rising within the hour or up now, for the bell.
+void schedulePassAlerts();
+std::vector<passalerts::Pass> passesSoon();
 /// Show Its Passes: the chosen satellite's passes, beside the button.
 void showPassesPopover();
 /// Follow the chosen satellite, or stop; and each second, the map moved after it.

@@ -358,6 +358,46 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
     for (int last = 0; last < 2; ++last)
         for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
             if ((t.catalog == one) == (last == 1)) draw(t, t.kind, last == 1);
+    // The passes over your station: each path solid and in the highlight's colour, the time it rises where it does.
+    NSShadow *halo = [[NSShadow alloc] init];
+    halo.shadowColor = paper(pal, 0.95);
+    halo.shadowBlurRadius = 3;
+    NSDictionary *said = @{NSFontAttributeName : [NSFont monospacedDigitSystemFontOfSize:11 * _look.textScale weight:NSFontWeightSemibold],
+                           NSForegroundColorAttributeName : chosenInk(pal), NSShadowAttributeName : halo};
+    std::vector<NSRect> times;
+    for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
+        for (const auto &[rises, path] : t.passes) {
+            NSBezierPath *line = [self viewPath:path close:NO wraps:YES];
+            line.lineCapStyle = NSLineCapStyleRound;
+            line.lineWidth = 1.5 * width + 2;
+            [paper(pal, 0.7) setStroke];
+            [line stroke];
+            line.lineWidth = 1.5 * width;
+            [chosenInk(pal) setStroke];
+            [line stroke];
+        }
+    // Each time beyond its path's start, or further along where another time is there; over every path.
+    for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
+        for (const auto &[rises, path] : t.passes) {
+            NSString *time = ADIFString(rises);
+            const NSSize size = [time sizeWithAttributes:said];
+            for (size_t i = 0; i + 1 < path.size(); i += 3) {
+                const NSPoint at = [self viewPointForLon:path[i].first lat:path[i].second];
+                const NSPoint then = [self viewPointForLon:path[i + 1].first lat:path[i + 1].second];
+                if (at.x <= -1e5 || then.x <= -1e5) continue;
+                const NSRect box = NSMakeRect(then.x >= at.x ? at.x - size.width - 5 : at.x + 5, at.y - size.height / 2, size.width, size.height);
+                if (std::any_of(times.begin(), times.end(), [&](const NSRect &one) { return NSIntersectsRect(one, box); })) continue;
+                times.push_back(box);
+                [time drawAtPoint:box.origin withAttributes:said];
+                break;
+            }
+        }
+}
+
+- (size_t)satellitePassesMarked:(long long)catalog {
+    for (const ADIFMapSatelliteTrack &t : _satelliteTracks)
+        if (t.catalog == catalog) return t.passes.size();
+    return 0;
 }
 
 - (size_t)satelliteTrackPoints:(long long)catalog {
@@ -488,7 +528,7 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
 }
 
 // Each satellite drawn: its catalog number, name, place, height, how it is seen ("here", "behind", "edge", "no"), where in the view, its
-// track's points (0: none drawn) and its type.
+// track's points (0: none drawn), its type and the passes marked.
 - (NSString *)satellitesForTests {
     static const char *const kSeen[] = {"no", "here", "behind", "edge"};
     NSMutableArray<NSString *> *out = [NSMutableArray array];
@@ -496,8 +536,9 @@ double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEar
         SatelliteSeen seen = SatelliteSeen::No;
         double turned = 0;
         const NSPoint p = [self satellitePoint:s seen:&seen turned:&turned];
-        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu\t%u", s.catalog, s.name.c_str(), s.lon, s.lat,
-                                                  s.heightKm, kSeen[(int)seen], p.x, p.y, [self satelliteTrackPoints:s.catalog], s.kind]];
+        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu\t%u\t%zu", s.catalog, s.name.c_str(), s.lon, s.lat,
+                                                  s.heightKm, kSeen[(int)seen], p.x, p.y, [self satelliteTrackPoints:s.catalog], s.kind,
+                                                  [self satellitePassesMarked:s.catalog]]];
     }
     return [out componentsJoinedByString:@"\n"];
 }
@@ -517,7 +558,7 @@ constexpr int kFactsEvery = 5;        // the selected panel's facts, in seconds
 
 struct Track {
     double at = 0, epoch = 0;  // Unix seconds when worked out; its elements' epoch
-    int length = -1;
+    int length = -1, marked = -1;
     ADIFMapSatelliteTrack line;
 };
 std::map<long long, Track> tracks;
@@ -544,15 +585,20 @@ std::vector<std::pair<double, double>> pathOf(const adif::sat::Orbit &orbit, dou
 
 // A satellite's track from now, as far as Map Display says; one that keeps its place in the sky has none.
 const ADIFMapSatelliteTrack &trackOf(const satellites::Satellite &s, unsigned kind, double now) {
+    const std::vector<adif::sat::Pass> *passes = passesMarked(s.elements.catalog) ? passesOf(s.elements.catalog) : nullptr;
+    const int marked = passes ? (int)passes->size() : -1;
     Track &t = tracks[s.elements.catalog];
     const int length = settings::mapSatelliteTrackLength.get();
-    if (t.length == length && t.epoch == s.elements.epochJd && t.line.kind == kind && std::fabs(now - t.at) < kTracksFor) return t.line;
+    if (t.length == length && t.marked == marked && t.epoch == s.elements.epochJd && t.line.kind == kind && std::fabs(now - t.at) < kTracksFor) return t.line;
     const double jd = adif::sat::julianOfUnix(now), period = s.orbit.periodMinutes() / 1440;
     const double ahead = length == 0 ? period : length == 1 ? 3 * period : 1;
-    t = {now, s.elements.epochJd, length, {}};
+    t = {now, s.elements.epochJd, length, marked, {}};
     t.line.catalog = s.elements.catalog, t.line.kind = kind;
     t.line.past = pathOf(s.orbit, jd - kPastMinutes / 1440, jd, kPastSteps);
     t.line.next = pathOf(s.orbit, jd, jd + ahead, std::clamp((int)std::lround(kOrbitSteps * ahead / period), kOrbitSteps, 1600));
+    if (passes)
+        for (const adif::sat::Pass &p : *passes)
+            if (p.set > p.rise) t.line.passes.emplace_back(utcAt((long long)std::llround((p.rise - 2440587.5) * 86400), "%H:%M"), pathOf(s.orbit, p.rise, p.set, 24));
     return t.line;
 }
 
@@ -578,6 +624,7 @@ void placeSatellites() {
         ADIFMapSatellite m;
         m.catalog = s.elements.catalog, m.name = s.name;
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
+        m.speedKmS = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         m.at = inSpace(r, jd, toScale);
         if (const adif::sat::Transmitter *main = adif::sat::mainTransmitter(s.transmitters)) m.kind = adif::sat::kindOf(*main);
         m.inactive = satellites::stateOf(s) == adif::sat::State::Inactive;
@@ -607,6 +654,8 @@ void tick() {
     workOutPasses();
     satelliteFactsChanged();
     refreshSatelliteCells();
+    if (!passalerts::watched().empty()) fillBell();
+    showPassesLine();
 }
 
 }  // namespace
@@ -677,6 +726,7 @@ void stopSatellites() {
     tracks.clear();
     [mw.view setSatellites:{} tracks:{}];
     satelliteInHand();
+    showPassesLine();
 }
 
 void observeSatellites() {

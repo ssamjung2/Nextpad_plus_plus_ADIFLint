@@ -2751,8 +2751,15 @@ filter bar's status menu has the others.
   on, and clearing a filter that hid it. AO91 without the hyphen is a grid square too, so Find asks which.
 
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
-  the frequencies to use, every working transmitter under Details, and how old its orbit is. **Show Its Passes** lists
-  the next 24 hours: where it rises and sets, and how high it goes.
+  the frequencies to use and how old its orbit is. **Show Its Passes** lists
+  the next 24 hours: where it rises and sets, how high it goes and how long it lasts, and the map marks each one's path over the
+  ground with the time it rises, until you choose something else.
+- **Selected** has its speed too, and how fast it comes closer or moves away. **Details** has every working transmitter with its
+  frequencies, mode and tone, what operators reported by mode, and its orbit.
+- **Watch** tells you 10 minutes before the satellite passes over your station, for passes that reach 10° or more, with a macOS
+  notification (macOS asks you to allow them the first time) even with the Map closed. The notifications go as far ahead as the
+  passes were last worked out: 24 hours from when the Satellites layer last showed. The bell lists the passes of the next hour.
+- **Situation** lists the next five passes of the satellites shown that reach 10°, while the layer shows.
 - **The legend** has a section for the satellite chosen, or named by the filter: its frequencies, with an FM or CW
   downlink as Doppler has it now while it is up (a linear one: how far it has moved), its period, height and
   inclination, and the age of its elements. Click **The six elements** to open or close the Keplerian ones, with their

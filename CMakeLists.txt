@@ -329,6 +329,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Services/Radio.mm
         src/plugin/Services/RunningContest.mm
         src/plugin/Services/Shortcuts.mm
+        src/plugin/Services/PassAlerts.mm
         src/plugin/Services/Satellites.mm
         src/plugin/Services/Solar.mm
         src/plugin/Services/SpecUpdate.mm
@@ -412,7 +413,7 @@ if(NOT ADIF_SANITIZE)
         third_party/nextpad
         third_party/scintilla/include)
     target_link_libraries(ADIFLint PRIVATE adif_adx adif_tqsl "-framework Cocoa" "-framework Security"
-        "-framework UniformTypeIdentifiers" "-framework Network" "-framework CoreImage" "-framework QuartzCore" "-framework Metal")
+        "-framework UniformTypeIdentifiers" "-framework UserNotifications" "-framework Network" "-framework CoreImage" "-framework QuartzCore" "-framework Metal")
     target_compile_definitions(ADIFLint PRIVATE ADIFLINT_VERSION="${PROJECT_VERSION}")
     target_compile_options(ADIFLint PRIVATE ${WARNINGS} $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     # A method declared in a class's interface and never implemented, or a protocol's required one, fails the build.

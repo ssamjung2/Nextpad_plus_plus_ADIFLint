@@ -8813,6 +8813,7 @@ static void testSettingsPinned() {
         {"mapToolbarAdded", "", "", "separator \",\""},
         {"mapHomeView", "", "", "separator \",\""},
         {"mapWatch", "", "", ""},
+        {"mapWatchSatellites", "", "", "separator \",\""},
         {"mapProjection", "", "0", "0...3"},
         {"mapTerrain", "", "0", "0...2"},
         {"mapTerrainStrength", "", "0", "0...1"},

@@ -762,6 +762,8 @@ inline constexpr Text mapToolbarAdded{"mapToolbarAdded", kList, "", ",", kIntern
 inline constexpr Text mapHomeView{"mapHomeView", kList, "", ",", kSetting, Owner::map, page::none, panel::map};
 /// The watch list: calls, prefixes and references (adif_world's watchList).
 inline constexpr Text mapWatch{"mapWatch", kText, "", "", kSetting, Owner::map, page::none, panel::map};
+/// The satellites watched for their passes, by catalog number.
+inline constexpr Text mapWatchSatellites{"mapWatchSatellites", kList, "", ",", kSetting, Owner::map, page::none, panel::map};
 /// The projection: 0 Equirectangular ... 3 the globe.
 inline constexpr Number mapProjection{"mapProjection", 0, {0, 3}, kSetting, Owner::map, page::none, panel::map};
 /// The base map's terrain: 0 none, 1 shaded, 2 strong (Layers → Base map).

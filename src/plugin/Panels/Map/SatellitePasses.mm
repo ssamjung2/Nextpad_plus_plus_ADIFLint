@@ -50,6 +50,8 @@ struct Following {
     NSPoint at = NSZeroPoint;
 } following;
 
+long long marked = 0;  // whose passes Show Its Passes marks on the map, 0 none
+
 bool elementsOpen = false;  // the legend's six elements, until ADIF Lint starts again
 
 double nowJd() { return adif::sat::julianOfUnix([[NSDate date] timeIntervalSince1970]); }
@@ -264,6 +266,8 @@ void workOutPasses() {
             for (const auto &[catalog, k] : found) known[catalog] = k;
             queueViewList();
             satelliteFactsChanged();
+            schedulePassAlerts();
+            showPassesLine();
         });
     });
 }
@@ -285,6 +289,68 @@ std::string passLine(const adif::sat::Pass &p) {
 
 std::string passClock(const adif::sat::Pass &p) { return p.rise <= nowJd() ? tr("now") : clockOf(p.rise); }
 
+// How long a pass lasts: "9 min".
+std::string passLength(const adif::sat::Pass &p) {
+    return trf("{minutes} min", {{"minutes", std::to_string(std::max(1L, std::lround((p.set - p.rise) * 1440)))}});
+}
+
+bool passesMarked(long long catalog) { return marked && marked == catalog; }
+
+#pragma mark - The next passes, and the satellites watched
+
+namespace {
+double unixOf(double jd) { return (jd - 2440587.5) * 86400; }
+}  // namespace
+
+std::string nextPassesLine() {
+    if (!settings::mapSatellites.get() || !mw.satelliteTimer) return "";
+    if (mw.home.empty()) return tr("Satellite passes: set your grid first (Settings, Your Station).");
+    std::vector<std::pair<const ADIFMapSatellite *, adif::sat::Pass>> all;
+    for (const ADIFMapSatellite &s : mw.view.satellites)
+        if (const std::vector<adif::sat::Pass> *next = passesOf(s.catalog); next && !s.inactive)
+            for (const adif::sat::Pass &p : *next)
+                if (p.set > nowJd() && p.maxElevation >= passalerts::kLeastElevation) {
+                    all.emplace_back(&s, p);
+                    break;
+                }
+    if (all.empty()) return "";
+    std::sort(all.begin(), all.end(), [](const auto &a, const auto &b) { return a.second.rise < b.second.rise; });
+    std::string out = tr("Next satellite passes (UTC)") + ":";
+    for (size_t i = 0; i < all.size() && i < 5; ++i)
+        out += "\n" + passClock(all[i].second) + "  " + all[i].first->name + ", " + passLength(all[i].second) + ", " + degrees(all[i].second.maxElevation);
+    return out;
+}
+
+void showPassesLine() {
+    if (!mw.passesLine) return;
+    NSString *line = ADIFString(nextPassesLine());
+    if (![mw.passesLine.stringValue isEqualToString:line]) mw.passesLine.stringValue = line;
+    if (mw.passesLine.hidden != !line.length) mw.passesLine.hidden = !line.length;
+}
+
+static std::vector<passalerts::Pass> watchedPasses() {
+    std::vector<passalerts::Pass> out;
+    for (const long long catalog : passalerts::watched()) {
+        const satellites::Satellite *s = satelliteOf(catalog);
+        const std::vector<adif::sat::Pass> *next = passesOf(catalog);
+        if (!s || !next) continue;
+        for (const adif::sat::Pass &p : *next)
+            if (p.set > nowJd()) out.push_back({catalog, s->name, unixOf(p.rise), unixOf(p.set), p.maxElevation});
+    }
+    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.rise < b.rise; });
+    return out;
+}
+
+void schedulePassAlerts() { passalerts::schedule(watchedPasses()); }
+
+std::vector<passalerts::Pass> passesSoon() {
+    std::vector<passalerts::Pass> out;
+    const double now = unixOf(nowJd());
+    for (const passalerts::Pass &p : watchedPasses())
+        if (p.highest >= passalerts::kLeastElevation && p.rise < now + 3600) out.push_back(p);
+    return out;
+}
+
 #pragma mark - What the selected panel says
 
 void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &facts, std::string &details) {
@@ -292,7 +358,10 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
         details += "# " + tr("Status") + "\n" + satellites::stateReason(*s) + "\n";
         if (!s->reports.empty()) {
             details += "# " + tr("Reports, last 3 days") + " (AMSAT, status.amsat.org, CC BY 4.0)\n";
-            for (const std::string &line : satellites::reportLines(*s)) details += line + "\n";
+            for (std::string line : satellites::reportLines(*s)) {
+                if (const size_t colon = line.find(": "); colon != std::string::npos) line.replace(colon, 2, "\t");
+                details += line + "\n";
+            }
         }
     }
     const std::vector<adif::sat::Pass> *next = passesOf(catalog);
@@ -306,6 +375,7 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
         for (size_t i = 1; i < next->size() && i < 3; ++i) then.push_back(passLine((*next)[i]));
     }
     facts.push_back({"clock", tr("Pass (UTC)"), pass});
+    if (next && !next->empty() && next->front().set > 0) facts.push_back({"timer", tr("Pass lasts"), passLength(next->front())});
     for (const std::string &t : then) facts.push_back({"clock.arrow.circlepath", tr("Then"), t});
     const satellites::Satellite *s = satelliteOf(catalog);
     if (!s) return;
@@ -316,13 +386,30 @@ void satelliteFacts(long long catalog, std::vector<std::array<std::string, 3>> &
     }
     if (const std::string when = satellites::launched(*s); !when.empty()) facts.push_back({"airplane.departure", tr("Launched"), when});
     facts.push_back({"calendar", tr("Elements"), elementsAge(s->elements)});
-    details += "# " + tr("Elements") + " (CelesTrak)\n" + s->elements.name + ", " + s->elements.objectId + ", " + std::to_string(s->elements.catalog);
-    if (s->transmitters.empty()) return;
-    details += "\n# " + tr("Transmitters") + " (SatNOGS DB, CC BY-SA 4.0)";
+    const adif::sat::Heights heights = adif::sat::heightsOf(s->elements);
+    const bool miles = settings::mapListUnits.get() == "mi";
+    auto row = [&](const std::string &label, const std::string &value) {
+        if (!value.empty()) details += label + "\t" + value + "\n";
+    };
+    if (!s->transmitters.empty()) details += "# " + tr("Transmitters") + " (SatNOGS DB, CC BY-SA 4.0)\n";
     for (const adif::sat::Transmitter &t : s->transmitters) {
         const std::string up = adif::sat::mhzText(t.uplinkLow, t.uplinkHigh), down = adif::sat::mhzText(t.downlinkLow, t.downlinkHigh);
-        details += "\n" + t.description + ":" + (up.empty() ? "" : " \u2191 " + up) + (down.empty() ? "" : " \u2193 " + down) + " MHz " + t.mode;
+        details += "## " + t.description + "\n";
+        row(tr("Uplink"), up.empty() ? "" : up + " MHz");
+        row(tr("Downlink"), down.empty() ? "" : down + " MHz");
+        row(tr("Mode"), t.uplinkMode.empty() || t.uplinkMode == t.mode ? t.mode : t.uplinkMode + " \u2191, " + t.mode + " \u2193");
+        row(tr("Tone"), adif::sat::toneOf(t).empty() ? "" : adif::sat::toneOf(t) + " Hz");
     }
+    char text[64];
+    details += "# " + tr("Orbit") + " (CelesTrak)\n";
+    std::snprintf(text, sizeof text, "%.1f min", s->orbit.periodMinutes());
+    row(tr("Period"), text);
+    row(tr("Heights"), adif::distanceText(std::round(heights.lowest), miles) + "\u2013" + adif::distanceText(std::round(heights.highest), miles));
+    std::snprintf(text, sizeof text, "%.1f\u00B0", s->elements.inclination);
+    row(tr("Inclination"), text);
+    row(tr("Listed as"), s->elements.name);
+    row(tr("Numbers"), std::to_string(s->elements.catalog) + ", " + s->elements.objectId);
+    while (!details.empty() && details.back() == '\n') details.pop_back();
 }
 
 #pragma mark - The satellite in hand
@@ -426,6 +513,7 @@ void useSelectedSatellite() {
 void showSatelliteButtons(const ADIFMapHit &h) {
     const bool satellite = h.kind == ADIFMapHit::Satellite && h.index < mw.view.satellites.size();
     mw.passesButton.hidden = mw.followButton.hidden = !satellite;
+    if (marked && (!satellite || mw.view.satellites[h.index].catalog != marked)) marked = 0;
     if (following.catalog && (!satellite || mw.view.satellites[h.index].catalog != following.catalog)) following = {};
     mw.followButton.state = following.catalog ? NSControlStateValueOn : NSControlStateValueOff;
     mw.actions.needsLayout = YES;
@@ -449,7 +537,7 @@ void showPassesPopover() {
     else if (next->empty()) note = trf("No pass over {grid}.", {{"grid", mw.home}});
     else if (next->front().set <= 0) note = trf("Always up from {grid}.", {{"grid", mw.home}});
     else {
-        NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:3 rows:0];
+        NSGridView *grid = [NSGridView gridViewWithNumberOfColumns:4 rows:0];
         grid.rowSpacing = 4;
         grid.columnSpacing = 18;
         grid.identifier = @"map.passes.list";
@@ -463,13 +551,13 @@ void showPassesPopover() {
             }
             [grid addRowWithViews:cells];
         };
-        row(@[ T(@"Rises"), T(@"Highest"), T(@"Sets") ], true);
+        row(@[ T(@"Rises"), T(@"Highest"), T(@"Sets"), T(@"Lasts") ], true);
         for (const adif::sat::Pass &p : *next)
             row(@[ ADIFString((p.rise <= nowJd() ? tr("now") : clockOf(p.rise)) + "  " + bearing(p.riseAzimuth)),
-                   ADIFString(clockOf(p.highest) + "  " + degrees(p.maxElevation)), ADIFString(clockOf(p.set) + "  " + bearing(p.setAzimuth)) ],
+                   ADIFString(clockOf(p.highest) + "  " + degrees(p.maxElevation)), ADIFString(clockOf(p.set) + "  " + bearing(p.setAzimuth)), ADIFString(passLength(p)) ],
                 false);
         [parts addObject:grid];
-        note = trf("Over {grid}, in UTC: where it rises and sets (from north), and how high it goes.", {{"grid", mw.home}});
+        note = trf("Over {grid}, in UTC: where it rises and sets (from north), and how high it goes. The map marks each one's path with the time it rises.", {{"grid", mw.home}});
     }
     NSTextField *under = [NSTextField wrappingLabelWithString:ADIFString(note)];
     under.font = theme::small();
@@ -482,10 +570,19 @@ void showPassesPopover() {
     content.alignment = NSLayoutAttributeLeading;
     content.spacing = 8;
     content.edgeInsets = NSEdgeInsetsMake(12, 14, 12, 14);
+    for (NSView *part in parts)  // the widest too keeps the margin
+        [part.trailingAnchor constraintLessThanOrEqualToAnchor:content.trailingAnchor constant:-14].active = YES;
     if (mw.passesPopover.shown) [mw.passesPopover close];
     mw.passesPopover = ui::popover(NSPopoverBehaviorTransient, content);
     [content layoutSubtreeIfNeeded];
     mw.passesPopover.contentSize = content.fittingSize;
+    marked = s.catalog;  // its passes on the map too
+    updateSatellites();
+    // The paths are over your station: turned to it when it isn't in view.
+    double lat = 0, lon = 0;
+    if (next && !next->empty() && adif::gridToLatLon(mw.home, &lat, &lon) &&
+        !NSPointInRect([mw.view viewPointForLon:lon lat:lat], NSInsetRect(mw.view.bounds, 60, 60)))
+        [mw.view centerOnLon:lon lat:lat];
     [mw.passesPopover showRelativeToRect:mw.passesButton.bounds ofView:mw.passesButton preferredEdge:NSRectEdgeMinX];
 }
 

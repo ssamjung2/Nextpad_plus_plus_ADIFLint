@@ -3953,6 +3953,22 @@
     "ko": "Other programs"
    }
   },
+  "Over {grid}, in UTC: where it rises and sets (from north), and how high it goes.": {
+   "translations": {
+    "de": "Über {grid}, in UTC: wo er auf- und untergeht (von Norden) und wie hoch er steigt.",
+    "es": "Sobre {grid}, en UTC: por dónde sale y se pone (desde el norte) y hasta qué altura llega.",
+    "fr": "Au-dessus de {grid}, en UTC : où il se lève et se couche (depuis le nord), et jusqu’où il monte.",
+    "ja": "{grid} 上空、UTC: 出没の方位（北から）と最大仰角。",
+    "ko": "{grid} 상공, UTC: 뜨고 지는 방위(북쪽 기준)와 최고 고도각."
+   },
+   "after": {
+    "de": "No satellite now that the filter keeps.",
+    "es": "No satellite now that the filter keeps.",
+    "fr": "No satellite now that the filter keeps.",
+    "ja": "No satellite now that the filter keeps.",
+    "ko": "No satellite now that the filter keeps."
+   }
+  },
   "POTA Activation": {
    "translations": {
     "de": "POTA-Aktivierung",

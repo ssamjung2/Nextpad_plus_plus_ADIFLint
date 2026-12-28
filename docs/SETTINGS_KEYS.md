@@ -146,6 +146,7 @@ The columns:
 | `mapToolbarAdded` | internal | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapHomeView` | setting | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapWatch` | setting | text |  |  | Interactive Map |  | map |  |  |  |
+| `mapWatchSatellites` | setting | list |  | separator "," | Interactive Map |  | map |  |  |  |
 | `mapProjection` | setting | number | 0 | 0...3 | Interactive Map |  | map |  |  |  |
 | `mapTerrain` | setting | number | 0 | 0...2 | Interactive Map |  | map |  |  |  |
 | `mapTerrainStrength` | setting | number | 0 | 0...1 | Interactive Map |  | map |  |  |  |

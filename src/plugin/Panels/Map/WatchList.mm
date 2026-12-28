@@ -5,7 +5,7 @@
 // list's editor (a popover) and the header's bell, with the watched stations spotted. Its parts: the list, what Watch watches for
 // what is chosen, the editor, a watched spot chosen, the bell and its menu (interface in MapInternal.h).
 //
-// Settings:     mapWatch (stored key: never renamed).
+// Settings:     mapWatch, mapWatchSatellites by Services/PassAlerts.h (stored keys: never renamed).
 // Identifiers:  map.watch (the editor's content), map.watch.tokens.
 // See:          docs/USER_GUIDE.md, "The watch list".
 #import "Panels/Map/MapInternal.h"
@@ -70,14 +70,23 @@ std::string watchTokenFor(const ADIFMapHit &h) {
 void showWatchButton(const ADIFMapHit &h) {
     if (!mw.watchButton) return;
     std::string token = watchTokenFor(h);
+    const bool satellite = h.kind == ADIFMapHit::Satellite && h.index < mw.view.satellites.size();
+    if (satellite) token = mw.view.satellites[h.index].name;
     mw.watchButton.hidden = token.empty();
     mw.actions.needsLayout = YES;
     if (token.empty()) return;
-    bool on = onWatchList(token);
+    bool on = satellite ? passalerts::watching(mw.view.satellites[h.index].catalog) : onWatchList(token);
     mw.watchButton.title = on ? T(@"Watching") : T(@"Watch");
     mw.watchButton.image = [NSImage imageWithSystemSymbolName:on ? @"star.fill" : @"star" accessibilityDescription:nil];
     mw.watchButton.contentTintColor = on ? theme::markColour(@"star.fill") : nil;  // the watch list's yellow
     mw.actions.needsLayout = YES;  // its title's width too
+    if (satellite) {
+        mw.watchButton.toolTip = ADIFString(
+            on ? trf("You are told before {what} passes over; click to stop", {{"what", token}})
+               : trf("Watch {what}: a notification 10 minutes before it passes over your station, 10° up or more; and its passes under the bell",
+                     {{"what", token}}));
+        return;
+    }
     mw.watchButton.toolTip =
         [ADIFString(on ? trf("{what} is on your watch list; click to stop watching it", {{"what", token}})
                        : trf("Watch {what}: when it is spotted, it shows in My watch list, first among the spots, and under the bell",
@@ -109,6 +118,21 @@ void toggleWatch(const std::string &token) {
     if (it != list.end()) list.erase(it);
     else list.push_back(token);
     saveWatchList(list);
+}
+
+void toggleSatelliteWatch(long long catalog) {
+    const satellites::Satellite *s = satelliteOf(catalog);
+    if (!s) return;
+    const bool on = !passalerts::watching(catalog);
+    passalerts::setWatching(catalog, on, ^{
+        setStatus(tr("macOS doesn't let Nextpad++ show notifications (System Settings, Notifications): the bell shows the passes"));
+    });
+    schedulePassAlerts();
+    showWatchButton(mw.view.selectedHit);
+    fillBell();
+    if (!on) setStatus(trf("{what}: no longer watched.", {{"what", s->name}}));
+    else if (mw.home.empty()) setStatus(tr("Its passes need your grid (Settings, Your Station)."));
+    else setStatus(trf("{what}: you are told 10 minutes before it passes over.", {{"what", s->name}}));
 }
 
 void showWatchList(NSView *anchor) {
@@ -190,6 +214,9 @@ void chooseStation(const std::string &call, const std::string &band) {
 
 #pragma mark - The bell
 
+// A pass as bellSeen has it: whose, and about when.
+static std::string passKey(const passalerts::Pass &p) { return "sat|" + std::to_string(p.catalog) + "|" + std::to_string((long long)(p.rise / 600)); }
+
 // Tinted (theme::warning) when a watched station came since the bell was last opened, or while Spots show and the feeds have sent
 // nothing for 15 minutes (900 s).
 void fillBell() {
@@ -197,14 +224,18 @@ void fillBell() {
     size_t n = mw.watchedSpots.size();
     bool unseen = false;
     for (const ADIFWatchedSpot &w : mw.watchedSpots) unseen |= !mw.bellSeen.count(w.call + "|" + w.band);
+    const std::vector<passalerts::Pass> passes = passesSoon();
+    for (const passalerts::Pass &p : passes) unseen |= p.rise < time(nullptr) + passalerts::kBefore && !mw.bellSeen.count(passKey(p));
+    n += passes.size();
     long long now = (long long)time(nullptr);
     bool stale = mw.view.look[kLayerSpots].show && mw.newestSpot > 0 && now - mw.newestSpot >= 900;
     mw.bell.image = [NSImage imageWithSystemSymbolName:unseen ? @"bell.badge.fill" : n ? @"bell.fill" : @"bell" accessibilityDescription:nil];
     mw.bell.title = n ? ADIFString(ADIFCount(n)) : @"";
     mw.bell.imagePosition = n ? NSImageLeading : NSImageOnly;
     mw.bell.contentTintColor = unseen || stale ? theme::warning() : nil;
-    std::string tip = n ? trp("{n} station on your watch list is spotted now", "{n} stations on your watch list are spotted now", (long long)n)
+    std::string tip = !mw.watchedSpots.empty() ? trp("{n} station on your watch list is spotted now", "{n} stations on your watch list are spotted now", (long long)mw.watchedSpots.size())
                         : tr("None of your watch list is spotted now");
+    for (const passalerts::Pass &p : passes) tip += "\n" + passalerts::titleOf(p);
     if (stale) tip += "\n" + tr("No new spots for 15 minutes or more: the feeds may have stopped");
     mw.bell.toolTip = ADIFString(tip + "\n" + tr("Click for them, and to edit the watch list"));
 }
@@ -233,6 +264,19 @@ void fillBellMenu(NSMenu *menu) {
                                accessibilityDescription:nil];
         std::string call = w.call, band = w.band;
         ADIFBlockMenuItem(item, ^{ chooseSpot(call, band); });
+    }
+    const std::vector<passalerts::Pass> passes = passesSoon();
+    if (!passes.empty()) {
+        [menu addItem:NSMenuItem.separatorItem];
+        heading(tr("Watched satellites, the next hour"));
+    }
+    for (const passalerts::Pass &p : passes) {
+        NSMenuItem *item = [menu addItemWithTitle:ADIFString(passalerts::titleOf(p)) action:nil keyEquivalent:@""];
+        item.image = [NSImage imageWithSystemSymbolName:@"dot.radiowaves.up.forward" accessibilityDescription:nil];
+        item.toolTip = ADIFString(passalerts::textOf(p));
+        const long long catalog = p.catalog;
+        ADIFBlockMenuItem(item, ^{ showSatellite(catalog); });
+        mw.bellSeen.insert(passKey(p));
     }
     if (show && mw.newestSpot > 0 && now - mw.newestSpot >= 900) {
         [menu addItem:NSMenuItem.separatorItem];
