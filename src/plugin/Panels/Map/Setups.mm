@@ -108,7 +108,11 @@ void chooseAgain(const ChosenThing &c) {
             break;
         default: break;
     }
-    if (found) [mw.view selectHit:h];
+    if (!found) return;
+    const bool was = mw.choosingFromList;
+    mw.choosingFromList = true;  // not a click: the list stays as it is
+    [mw.view selectHit:h];
+    mw.choosingFromList = was;
 }
 
 #pragma mark - The controls

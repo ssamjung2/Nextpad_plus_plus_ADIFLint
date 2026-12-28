@@ -890,6 +890,12 @@ void fillViewList() {
     // The page.
     size_t pageSize = (size_t)std::max<NSInteger>(10, mw.listPageSize.selectedTag);
     size_t pages = std::max<size_t>(1, (rows.size() + pageSize - 1) / pageSize);
+    if (mw.pageToChosen) {
+        const ADIFMapHit &h = mw.view.selectedHit;
+        for (size_t i = 0; i < order.size(); ++i)
+            if (rows[order[i]].hit.kind == h.kind && rows[order[i]].hit.index == h.index) mw.listPage[kind] = i / pageSize;
+        mw.pageToChosen = false;
+    }
     size_t page = std::min(mw.listPage[kind], pages - 1);
     mw.listPage[kind] = page;
     std::vector<ADIFViewRow> shown;

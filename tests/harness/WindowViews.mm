@@ -545,7 +545,7 @@ void mapDisplay() {
     NSButton *countriesBox = (NSButton *)viewWithIdentifier(frame, @"map.show.countries");
     NSMenuItem *countries = item(menu, @"map.menu.layer.countries");
     std::string missing;
-    for (NSString *ident in @[ @"map.menu.layer.grid", @"map.menu.layer.spots", @"map.menu.labels", @"map.menu.sun", @"map.menu.projection",
+    for (NSString *ident in @[ @"map.menu.views", @"map.menu.layer.coverage", @"map.menu.layer.grid", @"map.menu.layer.spots", @"map.menu.labels", @"map.menu.sun", @"map.menu.projection",
                                @"map.menu.region", @"map.menu.filterbar", @"map.menu.display" ])
         if (!item(menu, ident)) missing += " " + str(ident);
     const bool sameTick =
@@ -570,7 +570,7 @@ void mapDisplay() {
     // Each submenu also in the Interactive Map menu (HIG Context menus): the same items.
     std::string notInMenuBar;
     for (auto [command_, inside] :
-         {std::pair{@"map.command.layers", @"map.menu.layer.countries"}, std::pair{@"map.command.labels", @"map.menu.labels.grid"},
+         {std::pair{@"map.command.views", @"map.menu.view.pota"}, std::pair{@"map.command.layers", @"map.menu.layer.countries"}, std::pair{@"map.command.labels", @"map.menu.labels.grid"},
           std::pair{@"map.command.sun", @"map.menu.sun.daynight"}, std::pair{@"map.command.projection", @"map.menu.projection.3"},
           std::pair{@"map.command.region", @"map.menu.region.europe"}}) {
         NSMenuItem *c = command(command_);

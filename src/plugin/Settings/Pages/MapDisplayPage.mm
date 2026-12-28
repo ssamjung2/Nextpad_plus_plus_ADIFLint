@@ -129,7 +129,7 @@ std::vector<DisplayRow> displayRows() {
     add({settings::mapDayNight, @"settings.mapdisplay.daynight", N(@"Day and night"),
          N(@"The night side shaded, deeper as the sun goes further down, and the line between day and night; the sun where it is overhead")});
     add({settings::mapGreyLine, @"settings.mapdisplay.greyline", N(@"Grey line"),
-         N(@"The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for "
+         N(@"A band of gold along the border between day and night, where the sun is rising or setting: a common time for "
          @"long-distance openings")});
     add({settings::mapSunTime, @"settings.mapdisplay.suntime", @[ N(@"Now"), N(@"The selected QSO's time") ], N(@"Sun at"),
          N(@"Draw day and night for now (updated each minute), or for the time of the QSO you clicked")});

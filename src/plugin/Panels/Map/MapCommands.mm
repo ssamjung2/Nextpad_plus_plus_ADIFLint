@@ -96,6 +96,7 @@ const Command kCommands[] = {
     {@"map.command.filterbar", N(@"Show Filter Bar"), N(@"Hide Filter Bar"), kMenuBar | kFrame, nullptr, filterBarShown,
      [] { showFilterBar(!filterBarShown()); }},
     {},
+    {@"map.command.views", N(@"Map Views"), nil, kMenuBar, nullptr, nullptr, nullptr, fillMapViewsMenu},
     {@"map.command.layers", N(@"Layers"), nil, kMenuBar, nullptr, nullptr, nullptr, fillLayersMenu},
     {@"map.command.labels", N(@"Labels"), nil, kMenuBar, nullptr, nullptr, nullptr, fillLabelsMenu},
     {@"map.command.sun", N(@"Sun and Propagation"), nil, kMenuBar, nullptr, nullptr, nullptr, fillSunMenu},

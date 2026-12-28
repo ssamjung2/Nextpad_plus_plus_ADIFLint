@@ -804,7 +804,8 @@ rewriting it (H3 and H5, 2026-11-14).
   to have it back when it goes (malloc keeps a freed 32 MB block for its next one).
   The satellites (`MapSatellites.mm`, bv-21c, 2026-12-27) are the twelfth picture layer, above the frame and the
   globe's turn (`Follows::Stepped`): drawn again each second and at each step of a gesture, alone, since they are few
-  and stand at their own heights, which one turned image can't show.
+  and stand at their own heights, which one turned image can't show. The coverage (bv-24, 2026-12-27) is drawn in it too: a
+  type's footprints are one path, shaded once; during a gesture only their edges, since a hundred shaded take 40 ms.
   The satellite in hand (bv-22, 2026-12-27) goes from the Map to Operating Aids through `Services/Satellites`
   (`setInHand`, `ADIFSatelliteInHandChangedNotification`), since panels don't import each other. The service has two
   clients: the Map, whose layer may fetch, and the aids, which read what is kept and refresh it only while the Map's

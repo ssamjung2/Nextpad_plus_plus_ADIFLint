@@ -1654,7 +1654,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
         if (_look.dayNight)
             rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedWhite:pal.dark ? 0.3 : 0.45 alpha:1], tr("night (darker)")});
         if (_look.greyLine)
-            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (twilight)")});
+            rows.push_back({LegendMark::Swatch, [NSColor colorWithCalibratedRed:1 green:0.70 blue:0.25 alpha:0.6], tr("grey line (dawn and dusk)")});
     }
     if (_look.aurora) {
         const adif::AuroraGrid &g = solar::aurora();
@@ -1807,7 +1807,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
             [self drawInHandRingAt:NSMakePoint(at.x + 6, y + lineH / 2) radius:5.5 approximate:e.mark == LegendMark::InHandRough lit:NO];
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
         } else if (e.mark == LegendMark::Satellite || e.mark == LegendMark::SatelliteFootprint || e.mark == LegendMark::SatelliteTrack) {
-            [self drawSatelliteLegendMark:e.mark at:NSMakePoint(at.x + 6, y + lineH / 2)];
+            [self drawSatelliteLegendMark:e.mark colour:e.color at:NSMakePoint(at.x + 6, y + lineH / 2)];
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x + 18, y + textY) withAttributes:text];
         } else if (e.mark == LegendMark::Heading || e.mark == LegendMark::Text) {
             [ADIFString(e.text) drawAtPoint:NSMakePoint(at.x, y + textY) withAttributes:e.mark == LegendMark::Heading ? head : e.note ? soft : text];

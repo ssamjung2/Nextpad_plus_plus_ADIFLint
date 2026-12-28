@@ -130,6 +130,7 @@ ADIFMapLook savedLook() {
     s.satelliteFootprint = settings::mapSatelliteFootprint.get();
     s.satelliteTrack = settings::mapSatelliteTrack.get();
     s.satelliteOrbits = settings::mapSatellitesInOrbit.get();
+    s.satelliteCoverage = settings::mapSatelliteCoverage.get();
     return s;
 }
 

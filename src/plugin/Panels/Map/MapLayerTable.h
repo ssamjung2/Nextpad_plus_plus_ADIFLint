@@ -453,7 +453,7 @@ inline PictureLayers lookChanges(const ADIFMapLook &a, const ADIFMapLook &b) {
     };
     auto inHand = [](const ADIFMapLook &l) { return std::make_tuple(l.palette, l.textScale, l.marker); };
     auto satellites = [](const ADIFMapLook &l) {
-        return std::make_tuple(l.palette, l.textScale, l.marker, l.satelliteFootprint, l.satelliteTrack, l.satelliteOrbits);
+        return std::make_tuple(l.palette, l.textScale, l.marker, l.satelliteFootprint, l.satelliteTrack, l.satelliteOrbits, l.satelliteCoverage);
     };
     // The boxes of the sidebar's layers an entry draws or reads differ between the two looks.
     auto boxesDiffer = [&](PictureLayer p) {

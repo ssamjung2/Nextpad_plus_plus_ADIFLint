@@ -1,12 +1,12 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Map's display menus: the layers ticked as the sidebar's Layers card ticks them, their labels, the sun and propagation, the
+// The Map's display menus: the Map Views (MapViews.mm), the layers ticked as the sidebar's Layers card ticks them, their labels, the sun and propagation, the
 // projection; the map's right-click away from a marker holds them, with Region, the filter bar and Map Display…; the Interactive Map
 // menu has each as a submenu (MapCommands.mm), and Customize Toolbar offers them as items (Projection, Labels, Layers, Region, Legend,
 // Heat Map: displayControl). An item acts through the sidebar's own box or pop-up, so the two never disagree.
 //
-// Identifiers:  map.menu.layer.<layer>, map.menu.labels.<layer>, map.menu.sun.<daynight|greyline|aurora|beacons>,
+// Identifiers:  map.menu.views, map.menu.layer.<layer>, map.menu.layer.coverage, map.menu.labels.<layer>, map.menu.sun.<daynight|greyline|aurora|beacons>,
 //               map.menu.projection.<0-3>, map.menu.region.<world|continent>, map.menu.filterbar, map.menu.display; the toolbar's
 //               items map.display.<projection|labels|layers|region|legend|heatmap>, their forms <id>.form.
 // See:          HIG Context menus ("Always make context menu items available in the main interface, too"; read 2026-11-13).
@@ -71,6 +71,17 @@ void addLayerItems(NSMenu *menu) {
     for (const MapLayerSpec &l : mapLayers())
         if (NSButton *box = mw.show[l.id] ?: mw.overlay[l.id])
             [menu addItem:boxItem(menuTitle(l), [@"map.menu.layer." stringByAppendingString:l.ident], box)];
+    if (mw.satelliteCoverageBox) {
+        NSMenuItem *coverage = boxItem(T(@"Satellite Coverage"), @"map.menu.layer.coverage", mw.satelliteCoverageBox);
+        const bool shown = settings::mapSatellites.get() && settings::mapSatelliteCoverage.get();
+        coverage.state = shown ? NSControlStateValueOn : NSControlStateValueOff;
+        ADIFBlockMenuItem(coverage, ^{  // the satellites with it, which it is nothing without
+            settings::mapSatelliteCoverage.set(!shown);
+            if (!shown) settings::mapSatellites.set(true);
+            syncControls();
+        });
+        [menu addItem:coverage];
+    }
     if (mw.legendBox) [menu addItem:boxItem(T(@"Legend"), @"map.menu.layer.legend", mw.legendBox)];
 }
 
@@ -129,6 +140,8 @@ NSMenu *displayMenu(const ADIFMapHit &hit) {
     }
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
     menu.autoenablesItems = NO;
+    [menu addItem:submenuItem(T(@"Map Views"), @"map.menu.views", fillMapViewsMenu)];
+    [menu addItem:NSMenuItem.separatorItem];
     [menu addItem:ui::menuHeading(T(@"Layers"))];
     addLayerItems(menu);
     [menu addItem:NSMenuItem.separatorItem];

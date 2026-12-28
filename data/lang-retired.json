@@ -2257,6 +2257,22 @@
     "ko": "Import from QRZ.com Logbook"
    }
   },
+  "In orbit when zoomed out": {
+   "translations": {
+    "de": "Herausgezoomt: in der Umlaufbahn",
+    "es": "En órbita al alejar",
+    "fr": "En orbite en vue éloignée",
+    "ja": "縮小時は軌道上に表示",
+    "ko": "축소하면 궤도에 표시"
+   },
+   "after": {
+    "de": "Height",
+    "es": "Height",
+    "fr": "Height",
+    "ja": "Height",
+    "ko": "Height"
+   }
+  },
   "Info...": {
    "translations": {
     "de": "Info...",
@@ -3407,6 +3423,22 @@
     "fr": "Lines from the spotters",
     "ja": "Lines from the spotters",
     "ko": "Lines from the spotters"
+   }
+  },
+  "On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the edge points to one too far out to fit": {
+   "translations": {
+    "de": "Auf dem Globus bei 0,65× und weniger: die Satelliten im All in ihrer wahren Höhe, ihre Bahnen als Ringe. Ein Pfeil am Rand zeigt auf einen, der zu weit draußen ist",
+    "es": "En el globo a 0,65× o menos: los satélites en el espacio a su altura real, sus órbitas como anillos. Una flecha en el borde señala uno demasiado lejano para caber",
+    "fr": "Sur le globe à 0,65× et moins : les satellites dans l’espace à leur altitude réelle, leurs orbites en anneaux. Une flèche au bord indique celui qui est trop loin pour tenir",
+    "ja": "地球儀が 0.65× 以下のとき: 衛星を実際の高度で宇宙空間に、軌道を輪で表示します。端の矢印は、遠すぎて収まらない衛星の方向です",
+    "ko": "지구본이 0.65× 이하일 때: 위성을 실제 고도로 우주에, 궤도를 고리로 표시합니다. 가장자리의 화살표는 너무 멀어 들어오지 않는 위성을 가리킵니다"
+   },
+   "after": {
+    "de": "Now over",
+    "es": "Now over",
+    "fr": "Now over",
+    "ja": "Now over",
+    "ko": "Now over"
    }
   },
   "On##summary": {
@@ -5953,6 +5985,22 @@
     "ko": "The station, on the DX cluster"
    }
   },
+  "The twilight band, where the sun has set but is less than 6 degrees down (civil twilight), tinted gold: a common time for long-distance openings": {
+   "translations": {
+    "de": "Das Dämmerungsband, in dem die Sonne untergegangen, aber weniger als 6 Grad tief ist (bürgerliche Dämmerung), golden getönt: eine übliche Zeit für Weitverbindungen",
+    "es": "La franja del crepúsculo, donde el sol se ha puesto pero está a menos de 6 grados bajo el horizonte (crepúsculo civil), en dorado: un momento habitual de aperturas a larga distancia",
+    "fr": "La bande crépusculaire, où le soleil s'est couché mais est à moins de 6 degrés sous l'horizon (crépuscule civil), teintée d'or : un moment courant pour les ouvertures à longue distance",
+    "ja": "日没後で太陽が地平線下 6 度未満の薄明の帯 (常用薄明) を金色で: 遠距離のコンディションがよく開ける時間帯",
+    "ko": "해가 졌지만 6도 미만으로 내려간 박명 띠(시민 박명)를 금색으로: 장거리 전파가 자주 열리는 시간"
+   },
+   "after": {
+    "de": "The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.",
+    "es": "The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.",
+    "fr": "The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.",
+    "ja": "The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO.",
+    "ko": "The tracker counts records with MY_WWFF_REF, or MY_SIG WWFF and MY_SIG_INFO."
+   }
+  },
   "The user guide's Map section, in your browser": {
    "translations": {
     "de": "Der Kartenabschnitt der Anleitung, im Browser",
@@ -6481,6 +6529,22 @@
     "ko": "as named in TQSL"
    }
   },
+  "grey line (twilight)": {
+   "translations": {
+    "de": "Grey Line (Dämmerung)",
+    "es": "línea gris (crepúsculo)",
+    "fr": "ligne grise (crépuscule)",
+    "ja": "グレイライン (薄明)",
+    "ko": "그레이 라인(박명)"
+   },
+   "after": {
+    "de": "geomagnetic storms G{g} ({text})",
+    "es": "geomagnetic storms G{g} ({text})",
+    "fr": "geomagnetic storms G{g} ({text})",
+    "ja": "geomagnetic storms G{g} ({text})",
+    "ko": "geomagnetic storms G{g} ({text})"
+   }
+  },
   "hearing": {
    "translations": {
     "de": "empfängt",
@@ -6527,6 +6591,22 @@
     "fr": "none",
     "ja": "none",
     "ko": "none"
+   }
+  },
+  "where it is now": {
+   "translations": {
+    "de": "wo er jetzt ist",
+    "es": "dónde está ahora",
+    "fr": "où il est maintenant",
+    "ja": "現在位置",
+    "ko": "현재 위치"
+   },
+   "after": {
+    "de": "chosen: its next orbit",
+    "es": "chosen: its next orbit",
+    "fr": "chosen: its next orbit",
+    "ja": "chosen: its next orbit",
+    "ko": "chosen: its next orbit"
    }
   },
   "{count} at {time} UTC (refreshed every minute).": {

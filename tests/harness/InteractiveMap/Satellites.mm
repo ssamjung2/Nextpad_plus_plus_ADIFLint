@@ -25,6 +25,7 @@ struct Seen {
     std::string name, how;  // how it is seen: "here", "behind", "edge", "no"
     double lon = 0, lat = 0, height = 0, x = 0, y = 0;
     int ring = 0;  // its orbit's points
+    unsigned kind = 0;  // 1 FM, 2 linear, 4 digital
 };
 
 // The satellites as the Map draws them, by name.
@@ -39,6 +40,7 @@ std::map<std::string, Seen> shown() {
         Seen s;
         s.catalog = f[0].longLongValue, s.name = f[1].UTF8String, s.lon = f[2].doubleValue, s.lat = f[3].doubleValue, s.height = f[4].doubleValue;
         s.how = f[5].UTF8String, s.x = f[6].doubleValue, s.y = f[7].doubleValue, s.ring = f[8].intValue;
+        if (f.count > 9) s.kind = (unsigned)f[9].intValue;
         out[s.name] = s;
     }
     return out;
@@ -159,6 +161,77 @@ void legendChecks() {
           ticked, off);
 }
 
+// The coverage of all, on the flat map: each one's footprint shaded, in its type's colour; the types' names in the legend. Then the
+// right-click's Map Views: Satellites sets the layers and is ticked, My Contacts turns the satellites off; the layers back as they were.
+void coverageChecks() {
+    [mapView keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:mapw.windowNumber
+                                       context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53]];  // none chosen
+    pump(0.3);
+    NSButton *box = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.satellites.coverage");
+    std::map<std::string, Seen> all = shown();
+    const bool kinds = all["SO-50"].kind == 1 && all["RS-44"].kind == 2;
+    // Six degrees north and south of RS-44, 1,500 km up and more: well inside its footprint, clear of its marker.
+    const Seen rs = all["RS-44"];
+    const double at = rs.lat > 0 ? rs.lat - 6 : rs.lat + 6;
+    NSBitmapImageRep *plain = mapImage();
+    const bool off = box && box.state == NSControlStateValueOff;
+    setBox(box, true);
+    pump(0.3);
+    NSBitmapImageRep *with = mapImage();
+    const double shade = colourGap(colourAt(plain, pointFor(rs.lon, at)), colourAt(with, pointFor(rs.lon, at)));
+    const std::string legend = legendLines(@"Satellites");
+    snapshot(mapw, "map-satellites-coverage");
+    CHECK(off && kinds && shade > 0.03 && iniValue("mapSatelliteCoverage") == "1" && legend.find("linear (SSB, CW)") != std::string::npos &&
+              legend.find("FM") != std::string::npos && legend.find("coverage") != std::string::npos,
+          "Coverage of all: RS-44's shaded without being chosen (%.3f), SO-50 FM and RS-44 linear (%d); the legend: %s", shade, kinds, legend.c_str());
+    pick(proj, [proj itemAtIndex:3].title);
+    pump(0.3);
+    snapshot(mapw, "map-satellites-coverage-globe");
+    pick(proj, @"Equirectangular");
+    setBox(box, false);
+
+    NSArray<NSString *> *sets = @[
+        @"map.show.grid", @"map.overlay.grid", @"map.show.countries", @"map.overlay.countries", @"map.show.states", @"map.overlay.states",
+        @"map.show.counties", @"map.overlay.counties", @"map.show.cq", @"map.overlay.cq", @"map.show.itu", @"map.overlay.itu", @"map.show.pota",
+        @"map.overlay.pota", @"map.show.iota", @"map.overlay.iota", @"map.labels.grid", @"map.labels.countries", @"map.labels.pota", @"map.contacts",
+        @"map.lines", @"map.greyline", @"map.daynight", @"map.aurora", @"map.beacons", @"map.spotheat", @"map.satellites.coverage"
+    ];
+    std::map<std::string, bool> was;
+    for (NSString *i in sets) was[i.UTF8String] = ((NSButton *)viewWithIdentifier(mapw.contentView, i)).state == NSControlStateValueOn;
+    const std::string quickWas = iniValue("mapQuickView");
+    auto views = [] {
+        const NSPoint corner = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
+        for (NSMenuItem *mi in [mapView menuForEvent:mouse(NSEventTypeRightMouseDown, corner, 1)].itemArray)
+            if ([mi.identifier isEqualToString:@"map.menu.views"]) return mi.submenu;
+        return (NSMenu *)nil;
+    };
+    auto item = [](NSMenu *m, NSString *ident) {
+        for (NSMenuItem *mi in m.itemArray)
+            if ([mi.identifier isEqualToString:ident]) return mi;
+        return (NSMenuItem *)nil;
+    };
+    auto choose = [&](NSString *ident) {
+        NSMenu *m = views();
+        NSMenuItem *mi = item(m, ident);
+        if (mi) [m performActionForItemAtIndex:[m indexOfItem:mi]];
+        pump(0.4);
+        return mi != nil && item(views(), ident).state == NSControlStateValueOn;
+    };
+    const bool pota = choose(@"map.menu.view.pota") && iniValue("mapShowPota") == "1" && iniValue("mapSquares") == "0" && iniValue("mapSatellites") == "0" &&
+                      shown().empty();
+    const bool sats = choose(@"map.menu.view.satellites") && iniValue("mapSatellites") == "1" && iniValue("mapSatelliteCoverage") == "1" &&
+                      iniValue("mapShowPota") == "0" && iniValue("mapDayNight") == "1" && waitUntil([] { return shown().size() == 5; });
+    const bool potaLeft = item(views(), @"map.menu.view.pota").state == NSControlStateValueOff;
+    CHECK(pota && sats && potaLeft, "the right-click's Map Views: POTA sets its layers and turns the satellites off (%d), Satellites brings them with their "
+          "coverage (%d), the one in force alone ticked (%d)", pota, sats, potaLeft);
+    for (NSString *i in sets) setBox((NSButton *)viewWithIdentifier(mapw.contentView, i), was[i.UTF8String]);
+    if (!quickWas.empty() && std::atoi(quickWas.c_str()) >= 0) {
+        NSTableView *quick = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.views");
+        if (quick) [quick selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)std::atoi(quickWas.c_str())] byExtendingSelection:NO];
+    }
+    pump(0.3);
+}
+
 }  // namespace
 
 bool chooseSatellite(const char *name) {
@@ -187,7 +260,7 @@ void satellites() {
     waitUntil([] { return shown().size() == 5; });
     std::map<std::string, Seen> first = shown();
     CHECK(names(first) == "AO-7 ISS QO-100 RS-44 SO-50", "Satellites on: those with a transmitter heard, not AO-85 (%s)", names(first).c_str());
-    CHECK(!own.hidden, "Satellites on: Footprint, Track and In orbit under its row");
+    CHECK(!own.hidden, "Satellites on: its own boxes under its row");
     NSFileManager *fm = NSFileManager.defaultManager;
     const long long now = (long long)time(nullptr);
     const long long orbits = std::atoll(iniValue("satelliteElementsNextAt").c_str()) - now,
@@ -234,7 +307,15 @@ void satellites() {
               [text(@"map.contact.title") hasSuffix:@"ISS"] && labelContaining(mapw.contentView, @"Now over").length,
           "a click on the ISS: %s; %s; %s, %s", hit.UTF8String, said.UTF8String, text(@"map.chosen.kind").UTF8String,
           text(@"map.contact.title").UTF8String);
+    NSSegmentedControl *kinds = (NSSegmentedControl *)viewWithIdentifier(mapw.contentView, @"map.list.kind");
+    NSTableView *listed = (NSTableView *)viewWithIdentifier(mapw.contentView, @"map.list.table");
+    CHECK(kinds.selectedSegment == 7 && rowOf("ISS") >= 0 && listed.selectedRow == rowOf("ISS"),
+          "a click on the ISS turned the list to Satellites (%ld), its row chosen (%ld of %ld)", (long)kinds.selectedSegment, (long)listed.selectedRow,
+          (long)rowOf("ISS"));
+    kinds.selectedSegment = 0;
+    [kinds sendAction:kinds.action to:kinds.target];
     pump(1.2);
+    CHECK(kinds.selectedSegment == 0, "another tab chosen stays, the ISS still chosen on the map (%ld)", (long)kinds.selectedSegment);
     const Seen chosen = shown()["ISS"];
     // Eight degrees north or south of it (whichever stays on the map): inside its footprint of about 20 degrees, clear of its marker.
     const double inside = chosen.lat > 0 ? chosen.lat - 8 : chosen.lat + 8;
@@ -252,7 +333,19 @@ void satellites() {
     pick(proj, [proj itemAtIndex:3].title);
     [findButton(mapw.contentView, @"World") performClick:nil];
     pump(1.2);
-    const std::string onGround = shown()["QO-100"].how;
+    {
+        // At the whole globe already above the ground: as far from the middle as its place on the ground, times its height over the Earth's
+        // middle. Turned until the ISS is well off the middle, so that its height shows sideways.
+        ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, NSSelectorFromString(@"centerOnLon:lat:"), std::remainder(shown()["ISS"].lon + 50, 360), 0);
+        pump(0.3);
+        const Seen s = shown()["ISS"];
+        const NSPoint mid = NSMakePoint(NSMidX(mapView.bounds), NSMidY(mapView.bounds)),
+                      ground = [mapView convertPoint:pointFor(s.lon, s.lat) fromView:nil];
+        const double ratio = std::hypot(s.x - mid.x, s.y - mid.y) / std::hypot(ground.x - mid.x, ground.y - mid.y);
+        CHECK(s.how == "here" && std::fabs(ratio - (1 + s.height / 6371)) < 0.01, "the ISS %.0f km up stands %.3f radii out over its place (%s, zoom %s)",
+              s.height, ratio, s.how.c_str(), zoomShown().c_str());
+        snapshot(mapw, "map-satellites-height");
+    }
     zoomMap(0.6);
     pump(1.2);
     std::map<std::string, Seen> orbit = shown();
@@ -261,7 +354,7 @@ void satellites() {
     const double issOut = std::hypot(orbit["ISS"].x - middle.x, orbit["ISS"].y - middle.y) / radius;
     int ringed = 0, placed = 0;
     for (const auto &[name, s] : orbit) ringed += s.ring > 100, placed += s.how == "here" || s.how == "behind" || s.how == "edge";
-    CHECK(orbit.size() == 5 && ringed == 5 && placed == 5 && onGround != "edge" && orbit["QO-100"].how == "edge" && issOut < 1.08,
+    CHECK(orbit.size() == 5 && ringed == 5 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.08,
           "in orbit at %s: %d rings, %d placed, QO-100 at the %s, the ISS %.2f radii from the middle", zoomShown().c_str(), ringed, placed,
           orbit["QO-100"].how.c_str(), issOut);
     const NSRect legend = ((NSRect(*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"legendFrame"));
@@ -418,6 +511,8 @@ void satellites() {
     } else {
         CHECK(false, "the workflows' control found");
     }
+
+    coverageChecks();
 
     // Off: gone, and the one chosen let go.
     setBox(box, false);

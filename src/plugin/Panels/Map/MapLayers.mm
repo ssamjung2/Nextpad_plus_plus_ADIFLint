@@ -138,8 +138,8 @@ bool boxesMeet(NSRect a, NSRect b) {
 }
 
 // Day and night: the night side shaded, deeper towards astronomical twilight (the sun 18
-// degrees below the horizon), and the grey line, the twilight band from sunset until the sun is
-// 6 degrees down (civil twilight), tinted gold. Drawn as an image of the view at a quarter of its
+// degrees below the horizon), and the grey line, a band of gold along the border between them, as wide
+// on either side of it (adif::kGreyLineDegrees) and strongest on it. Drawn as an image of the view at a quarter of its
 // size, each pixel by the sun's height there (adif_sun), so it fits every projection.
 - (void)drawDayNight:(MapDrawCtx &)d {
     MAP_INTERVAL("drawDayNight");
@@ -158,8 +158,7 @@ bool boxesMeet(NSRect a, NSRect b) {
             double e = adif::solarElevation(sun, lat, lon);
             double dark = 0, gold = 0;
             if (_look.dayNight && e < 0) dark = 0.65 * std::min(1.0, -e / 18.0);  // black, up to 65% at 18 degrees down
-            if (_look.greyLine && e < 0.8 && e > -6) gold = 0.32 * (1 - std::fabs(e + 2.6) / 3.4);
-            gold = std::max(0.0, gold);
+            if (_look.greyLine) gold = std::max(0.0, 0.32 * (1 - std::fabs(e) / adif::kGreyLineDegrees));
             // Premultiplied RGBA: black for the night, gold (0xFFB340) for the grey line, over each other.
             double a = gold + dark * (1 - gold);
             uint8_t *o = &px[(y * w + x) * 4];

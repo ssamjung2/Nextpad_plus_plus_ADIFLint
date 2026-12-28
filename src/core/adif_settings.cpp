@@ -487,7 +487,7 @@ const std::vector<const Spec *> &all() {
         &mapCqLabels.spec, &mapShowItu.spec, &mapItuZones.spec, &mapItuLabels.spec, &mapShowPota.spec, &mapPota.spec, &mapPotaLabels.spec,
         &mapParks.spec, &mapShowIota.spec, &mapIota.spec, &mapIotaLabels.spec, &mapCities.spec, &mapCityLabels.spec, &mapShowSpots.spec,
         &mapSpotLines.spec, &mapSpotLabels.spec, &mapShowNewQso.spec, &mapSatellites.spec, &mapSatelliteLabels.spec,
-        &mapSatelliteFootprint.spec, &mapSatelliteTrack.spec, &mapSatellitesInOrbit.spec, &mapGreyLine.spec, &mapDayNight.spec,
+        &mapSatelliteFootprint.spec, &mapSatelliteTrack.spec, &mapSatelliteCoverage.spec, &mapSatellitesInOrbit.spec, &mapGreyLine.spec, &mapDayNight.spec,
         &mapSolar.spec, &mapAurora.spec, &mapBeacons.spec, &mapSpotHeat.spec,
         // Interactive Map: More Filters, the dates and the spots' filters
         &mapFilterContinents.spec, &mapFilterDxcc.spec, &mapFilterCq.spec, &mapFilterItu.spec, &mapFilterStates.spec, &mapFilterCounties.spec,

@@ -94,7 +94,7 @@ enum class LegendMark : uint8_t {
     InHand,         ///< the contact in New QSO
     InHandRough,    ///< the same, only its country known
     Satellite,           ///< an amateur satellite
-    SatelliteFootprint,  ///< the chosen satellite's footprint
+    SatelliteFootprint,  ///< a satellite's footprint
     SatelliteTrack,      ///< the chosen satellite's next orbit
     Disclosure,          ///< a triangle, open or closed (`off`): a click shows or hides the rows under it
 };
@@ -189,8 +189,8 @@ struct ADIFMapLook {
     bool flags = true;  ///< the DXCC entities' flags beside their names and calls (the list, the selected panel)
     /// Propagation: the OVATION aurora (solar::aurora), the NCDXF beacons, the spots shown as a heat map.
     bool aurora = false, beacons = false, spotHeat = false;
-    /// Satellites: the chosen one's footprint and track; in space on the globe zoomed out.
-    bool satelliteFootprint = true, satelliteTrack = true, satelliteOrbits = true;
+    /// Satellites: the chosen one's footprint and track; at their height on the globe; every one's footprint (coverage).
+    bool satelliteFootprint = true, satelliteTrack = true, satelliteOrbits = true, satelliteCoverage = false;
     /// Each layer's boxes, by MapLayerId. Squares: Show the worked squares, Overlay the Maidenhead grid, Labels its names.
     /// Countries: Show each worked DXCC entity's land. POTA and IOTA need their lists (downloaded in Settings).
     std::array<LayerState, kLayerCount> layer;
@@ -269,6 +269,7 @@ struct ADIFMapSatellite {
     std::vector<adif::SpacePoint> orbit;  ///< its orbit once round, as the Earth is turned now; empty on the flat maps
     bool fromStation = false;             ///< `look` is known: your station has a place
     adif::sat::Look look;                 ///< how it looks from your station
+    unsigned kind = 0;                    ///< its type, which colours it: the adif::sat::Kind of its main transmitter, 0 none to work
 };
 /// What the legend says of the satellite in hand (SatellitePasses.mm): its name, its frequencies and orbit in words, a line each, and
 /// its six Keplerian elements, shown while `open`.
@@ -828,16 +829,18 @@ enum class SatelliteSeen : uint8_t {
 - (void)setSatelliteNotes:(ADIFMapSatelliteNotes)notes;
 /// The satellites shown.
 - (const std::vector<ADIFMapSatellite> &)satellites;
-/// They show in space at their height: the globe at 0.65 and less, while the look says so.
+/// They show in space at their height: on the globe, while the look says so.
 - (BOOL)satellitesInOrbit;
+/// In space, and the globe zoomed out (0.65 and less): every orbit a ring, those behind the globe faint.
+- (BOOL)satellitesRinged;
 /// Where a satellite is in the view and how it is seen; `turned`, an arrow's direction (radians).
 - (NSPoint)satellitePoint:(const ADIFMapSatellite &)s seen:(mapview::SatelliteSeen *)seen turned:(double *)turned;
 /// All of the layer.
 - (void)drawSatellites:(MapDrawCtx &)d;
 /// Their section of the legend.
 - (void)satellitesLegend:(std::vector<ADIFLegendRow> &)rows;
-/// A legend row's picture: Satellite, SatelliteFootprint or SatelliteTrack.
-- (void)drawSatelliteLegendMark:(LegendMark)mark at:(NSPoint)p;
+/// A legend row's picture: Satellite, SatelliteFootprint or SatelliteTrack, in `colour` (nil: the chosen one's).
+- (void)drawSatelliteLegendMark:(LegendMark)mark colour:(NSColor *)colour at:(NSPoint)p;
 /// The hit test's part: the nearest marker or arrow within reach.
 - (BOOL)hitSatellite:(ADIFMapHit &)h layer:(MapLayerId)layer at:(NSPoint)p lon:(double)lon lat:(double)lat;
 /// The satellites as drawn, a line each, tab-separated. For the harness.

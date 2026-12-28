@@ -1,12 +1,14 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The amateur satellites on the Map: each where it is now, moving every second; the chosen one's footprint and track; and on the globe
-// zoomed out, each in space at its true height with its orbit as a ring. Its parts: the markers, the shapes, the legend and the hit
+// The amateur satellites on the Map: each where it is now, moving every second, in its type's colour (linear, FM, digital, none to
+// work); every one's footprint as coverage; the chosen one's footprint and track; and on the globe each in space at its true height, a
+// line down to the place under it, zoomed out its orbit as a ring. Its parts: the markers, the shapes, the legend and the hit
 // test (MapView.h, the category Satellites); then what the Map follows: the timer and the places it works out (MapInternal.h).
 //
 // Drawing:  a picture layer of its own (MapLayerTable.h's Satellites), over the marks and the globe's turn, drawn at each step.
-// Settings: mapSatellites, mapSatelliteLabels, mapSatelliteFootprint, mapSatelliteTrack, mapSatellitesInOrbit.
+// Settings: mapSatellites, mapSatelliteLabels, mapSatelliteFootprint, mapSatelliteTrack, mapSatelliteCoverage,
+//           mapSatellitesInOrbit.
 // See:      Services/Satellites.h (the data); src/core/adif_satellites.h (SGP4 and the frames).
 
 #import "Panels/Map/MapView.h"
@@ -31,7 +33,8 @@ using namespace mapview;
 
 namespace {
 
-constexpr double kOrbitZoom = 0.65;      // the globe at this zoom and less shows them in space
+constexpr double kOrbitZoom = 0.65;      // the globe at this zoom and less shows every orbit as a ring
+constexpr double kArrowZoom = 1;         // and at this zoom and less an arrow to each one past the edge; closer, to the chosen one alone
 constexpr double kEarthKm = 6371;        // the globe's radius, for heights over it
 constexpr double kMarker = 4.5;          // a marker's half-width, times the look's marker size
 constexpr CGFloat kEdge = 14;            // a satellite too far out to fit: its arrow this far inside the view
@@ -42,6 +45,27 @@ NSColor *paper(const MapPalette &pal, CGFloat alpha = 1) { return [NSColor color
 // The chosen one's: yellow on a dark map, a dark amber on a light one.
 NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.dark ? 0xFFD60A : 0x8A5A00, alpha); }
 
+// The types in the legend's order; a satellite's own is its main transmitter's.
+constexpr unsigned kTypes[] = {adif::sat::kLinear, adif::sat::kFm, adif::sat::kDigital, 0};
+// A type's colour: told apart by their lightness too, and none the chosen one's yellow.
+NSColor *typeInk(const MapPalette &pal, unsigned kind) {
+    switch (kind) {
+        case adif::sat::kLinear: return rgb(pal.dark ? 0x5AB4FF : 0x005FB8);
+        case adif::sat::kFm: return rgb(pal.dark ? 0x4BE08A : 0x0A7A3C);
+        case adif::sat::kDigital: return rgb(pal.dark ? 0xF08CFF : 0x9A1FB0);
+        default: return rgb(pal.dark ? 0xC8CDD2 : 0x5A6068);
+    }
+}
+std::string typeName(unsigned kind) {
+    switch (kind) {
+        case adif::sat::kLinear: return tr("linear (SSB, CW)");
+        case adif::sat::kFm: return tr("FM");
+        case adif::sat::kDigital: return tr("digital, APRS");
+        default: return tr("beacon or telemetry only");
+    }
+}
+double footprintDegrees(const ADIFMapSatellite &s) { return s.footprintKm / kEarthKm * 180 / M_PI; }
+
 }  // namespace
 
 @implementation ADIFMapView (Satellites)
@@ -51,7 +75,12 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
 - (void)setSatellites:(std::vector<ADIFMapSatellite>)list track:(ADIFMapSatelliteTrack)track {
     ADIF_ASSERT_MAIN("the Map's satellites set");
     if (list.empty() && _satellites.empty()) return;
-    const bool legend = list.empty() != _satellites.empty();
+    auto types = [](const std::vector<ADIFMapSatellite> &all) {  // those the legend names
+        unsigned seen = 0;
+        for (const ADIFMapSatellite &s : all) seen |= s.kind ? s.kind : 1u << 31;
+        return seen;
+    };
+    const bool legend = types(list) != types(_satellites);
     // The one under the pointer and the one chosen stay so, by their catalog numbers.
     auto follow = [&](ADIFMapHit &h) {
         if (h.kind != ADIFMapHit::Satellite) return true;
@@ -88,7 +117,11 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
 }
 
 - (BOOL)satellitesInOrbit {
-    return _look.satelliteOrbits && [self globe] && _zoom <= kOrbitZoom + 1e-6;
+    return _look.satelliteOrbits && [self globe];
+}
+
+- (BOOL)satellitesRinged {
+    return [self satellitesInOrbit] && _zoom <= kOrbitZoom + 1e-6;
 }
 
 - (NSPoint)satellitePoint:(const ADIFMapSatellite &)s seen:(SatelliteSeen *)seen turned:(double *)turned {
@@ -102,10 +135,15 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     const bool front = adif::projectSpacePoint(_pr, s.at, &x, &y);
     const NSPoint p = [self planeToView:x y:y];
     const NSRect room = NSInsetRect([self clearRect], kEdge, kEdge);
+    const bool chosen = _selected.kind == ADIFMapHit::Satellite && _selected.index < _satellites.size() &&
+                        _satellites[_selected.index].catalog == s.catalog;
+    // Closer in, one behind the globe would look as if it were in front of it: only the chosen one shows through.
+    if (!front && !chosen && ![self satellitesRinged]) return *seen = SatelliteSeen::No, p;
     if (NSPointInRect(p, room)) {
         *seen = front ? SatelliteSeen::Here : SatelliteSeen::Behind;
         return p;
     }
+    if (_zoom > kArrowZoom + 1e-6 && !chosen) return *seen = SatelliteSeen::No, p;
     // Too far out to fit: where the line to it from the globe's middle leaves the view.
     const NSPoint mid = [self planeToView:0 y:0];
     const double dx = p.x - mid.x, dy = p.y - mid.y;
@@ -145,6 +183,20 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     [m stroke];
 }
 
+// How high it stands: a line from it down to the place under it, marked by a dot.
+- (void)drawSatelliteHeight:(const ADIFMapSatellite &)s from:(NSPoint)p colour:(NSColor *)colour {
+    const NSPoint under = [self viewPointForLon:s.lon lat:s.lat];
+    if (under.x < -1e5) return;  // that place is behind the globe
+    NSBezierPath *line = [NSBezierPath bezierPath];
+    [line moveToPoint:p];
+    [line lineToPoint:under];
+    line.lineWidth = 1;
+    [[colour colorWithAlphaComponent:0.7] setStroke];
+    [line stroke];
+    [[colour colorWithAlphaComponent:0.9] setFill];
+    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(under.x - 1.5, under.y - 1.5, 3, 3)] fill];
+}
+
 // An arrow at the view's edge, toward a satellite too far out to show.
 - (void)drawSatelliteArrowAt:(NSPoint)p size:(double)r turned:(double)a colour:(NSColor *)colour {
     auto at = [&](double along, double across) {
@@ -163,25 +215,60 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     [m fill];
 }
 
+// Every satellite's footprint but the chosen one's (drawn over them), in its type's colour: a type's are shaded as one, so that where
+// many overlap the map still shows, and each one's edge is a line. While the map is moved, the edges alone and rougher: a hundred of
+// them shaded take 40 ms, their edges so 8.
+- (void)drawSatelliteCoverage:(size_t)chosen {
+    MAP_INTERVAL("drawSatelliteCoverage");
+    const MapPalette &pal = paletteAt(_look.palette);
+    const bool globe = [self globe], moving = self.gesturing;
+    NSGraphicsContext *context = NSGraphicsContext.currentContext;
+    const BOOL smooth = context.shouldAntialias;
+    context.shouldAntialias = !moving;
+    for (const unsigned kind : kTypes) {
+        NSBezierPath *area = [NSBezierPath bezierPath], *edges = [NSBezierPath bezierPath];
+        area.windingRule = NSWindingRuleNonZero;
+        for (size_t i = 0; i < _satellites.size(); ++i) {
+            const ADIFMapSatellite &s = _satellites[i];
+            const double radius = footprintDegrees(s);
+            if (i == chosen || s.kind != kind || !(radius > 0)) continue;
+            const auto edge = adif::capCircle(s.lat, s.lon, radius, moving ? 6 : 3);
+            if (!moving && globe) [area appendBezierPath:[self viewPath:edge close:YES wraps:NO]];
+            else if (!moving)
+                for (const auto &shape : adif::capShapes(s.lat, s.lon, radius)) [area appendBezierPath:[self viewPath:shape close:YES wraps:NO]];
+            [edges appendBezierPath:[self viewPath:edge close:NO wraps:YES]];
+        }
+        if (edges.empty) continue;
+        NSColor *colour = typeInk(pal, kind);
+        [[colour colorWithAlphaComponent:0.13] setFill];
+        [area fill];
+        edges.lineWidth = 1;
+        [[colour colorWithAlphaComponent:0.75] setStroke];
+        [edges stroke];
+    }
+    context.shouldAntialias = smooth;
+}
+
 // The chosen satellite's footprint (where it is above the horizon) and, on the ground, its track: the last ten minutes faint, the next
 // orbit dashed.
 - (void)drawSatelliteShapes:(const ADIFMapSatellite &)s {
     const MapPalette &pal = paletteAt(_look.palette);
-    const double radius = s.footprintKm / kEarthKm * 180 / M_PI;
-    if (_look.satelliteFootprint && radius > 0) {
+    const double radius = footprintDegrees(s);
+    if ((_look.satelliteFootprint || _look.satelliteCoverage) && radius > 0) {
+        NSColor *colour = typeInk(pal, s.kind);
         const auto edge = adif::capCircle(s.lat, s.lon, radius);
-        [chosenInk(pal, 0.13) setFill];
+        [[colour colorWithAlphaComponent:0.24] setFill];
         if ([self globe]) {
             [[self viewPath:edge close:YES wraps:NO] fill];
         } else {
             for (const auto &shape : adif::capShapes(s.lat, s.lon, radius)) [[self viewPath:shape close:YES wraps:NO] fill];
         }
         NSBezierPath *line = [self viewPath:edge close:NO wraps:YES];
-        line.lineWidth = 1.5;
-        [chosenInk(pal, 0.9) setStroke];
+        line.lineWidth = 2.5;
+        [colour setStroke];
         [line stroke];
     }
-    if (!_look.satelliteTrack || _satelliteTrack.catalog != s.catalog || [self satellitesInOrbit]) return;
+    if (!_look.satelliteTrack || _satelliteTrack.catalog != s.catalog || [self satellitesRinged]) return;
     NSBezierPath *past = [self viewPath:_satelliteTrack.past close:NO wraps:YES], *next = [self viewPath:_satelliteTrack.next close:NO wraps:YES];
     past.lineWidth = next.lineWidth = 1.5;
     [chosenInk(pal, 0.4) setStroke];
@@ -199,11 +286,14 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     const size_t none = (size_t)-1;
     const size_t chosen = _selected.kind == ADIFMapHit::Satellite && _selected.index < _satellites.size() ? _selected.index : none;
     const size_t hovered = _hover.kind == ADIFMapHit::Satellite && _hover.index < _satellites.size() ? _hover.index : none;
+    if (_look.satelliteCoverage) [self drawSatelliteCoverage:chosen];
     if (chosen != none) [self drawSatelliteShapes:_satellites[chosen]];
     CGContextRestoreGState(d.ctx);  // outside the world's clip: in space, and a marker or name at the world's edge
-    if ([self satellitesInOrbit])
+    const bool inOrbit = [self satellitesInOrbit], ringed = [self satellitesRinged];
+    if (inOrbit)
         for (size_t i = 0; i < _satellites.size(); ++i) {
             const bool lit = i == chosen || i == hovered;
+            if (!ringed && !lit) continue;  // closer in, a hundred rings would hide the map
             NSBezierPath *ring = [NSBezierPath bezierPath];
             [self appendPieces:adif::projectSpace(_pr, _satellites[i].orbit) to:ring transform:[self viewTransform]];
             ring.lineWidth = lit ? 1.6 : 0.7;
@@ -247,7 +337,8 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
         const NSPoint p = [self satellitePoint:_satellites[*it] seen:&seen turned:&turned];
         if (seen == SatelliteSeen::No) continue;
         const bool lit = *it == chosen || *it == hovered;
-        NSColor *colour = lit ? chosenInk(pal) : ink(pal);
+        NSColor *colour = lit ? chosenInk(pal) : typeInk(pal, _satellites[*it].kind);
+        if (inOrbit && seen == SatelliteSeen::Here && (!ringed || lit)) [self drawSatelliteHeight:_satellites[*it] from:p colour:colour];
         if (seen == SatelliteSeen::PastEdge) [self drawSatelliteArrowAt:p size:r turned:turned colour:colour];
         else [self drawSatelliteAt:p size:lit ? 1.25 * r : r colour:colour alpha:seen == SatelliteSeen::Behind ? kBehind : 1];
     }
@@ -263,8 +354,12 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     if (!_look[kLayerSatellites].show) return;
     rows.push_back({LegendMark::Heading, nil, _satellites.empty() ? self.satellitesFiltered ? tr("Satellites: none now") : tr("Satellites: not fetched yet") : tr("Satellites")});
     if (_satellites.empty()) return;
-    rows.push_back({LegendMark::Satellite, nil, tr("where it is now")});
-    if (_look.satelliteFootprint) rows.push_back({LegendMark::SatelliteFootprint, nil, tr("chosen: its footprint")});
+    const MapPalette &pal = paletteAt(_look.palette);
+    for (const unsigned kind : kTypes)
+        if (std::any_of(_satellites.begin(), _satellites.end(), [&](const ADIFMapSatellite &s) { return s.kind == kind; }))
+            rows.push_back({LegendMark::Satellite, typeInk(pal, kind), typeName(kind)});
+    if (_look.satelliteCoverage) rows.push_back({LegendMark::SatelliteFootprint, ink(pal, 0.75), tr("coverage: where each is up")});
+    else if (_look.satelliteFootprint) rows.push_back({LegendMark::SatelliteFootprint, nil, tr("chosen: its footprint")});
     if (_look.satelliteTrack) rows.push_back({LegendMark::SatelliteTrack, nil, tr("chosen: its next orbit")});
     const ADIFMapSatelliteNotes &n = _satelliteNotes;
     if (n.name.empty()) return;
@@ -276,14 +371,14 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
         for (const std::string &line : n.elements) rows.push_back({LegendMark::Text, nil, line});
 }
 
-- (void)drawSatelliteLegendMark:(LegendMark)mark at:(NSPoint)p {
+- (void)drawSatelliteLegendMark:(LegendMark)mark colour:(NSColor *)colour at:(NSPoint)p {
     const MapPalette &pal = paletteAt(_look.palette);
-    if (mark == LegendMark::Satellite) return [self drawSatelliteAt:p size:3.8 colour:ink(pal) alpha:1];
+    if (mark == LegendMark::Satellite) return [self drawSatelliteAt:p size:3.8 colour:colour ?: ink(pal) alpha:1];
     NSBezierPath *m = [NSBezierPath bezierPath];
     m.lineWidth = 1.5;
     if (mark == LegendMark::SatelliteFootprint) {
         [m appendBezierPathWithOvalInRect:NSMakeRect(p.x - 5, p.y - 5, 10, 10)];
-        [chosenInk(pal, 0.13) setFill];
+        [[colour ?: chosenInk(pal) colorWithAlphaComponent:0.13] setFill];
         [m fill];
     } else {
         [m moveToPoint:NSMakePoint(p.x - 6, p.y)];
@@ -291,7 +386,7 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
         const CGFloat dash[] = {3, 2};
         [m setLineDash:dash count:2 phase:0];
     }
-    [chosenInk(pal, 0.9) setStroke];
+    [colour ?: chosenInk(pal, 0.9) setStroke];
     [m stroke];
 }
 
@@ -310,7 +405,8 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
     return found;
 }
 
-// Each satellite drawn: its catalog number, name, place, height, how it is seen ("here", "behind", "edge", "no") and where in the view.
+// Each satellite drawn: its catalog number, name, place, height, how it is seen ("here", "behind", "edge", "no"), where in the view, its
+// orbit's points and its type.
 - (NSString *)satellitesForTests {
     static const char *const kSeen[] = {"no", "here", "behind", "edge"};
     NSMutableArray<NSString *> *out = [NSMutableArray array];
@@ -318,8 +414,8 @@ NSColor *chosenInk(const MapPalette &pal, CGFloat alpha = 1) { return rgb(pal.da
         SatelliteSeen seen = SatelliteSeen::No;
         double turned = 0;
         const NSPoint p = [self satellitePoint:s seen:&seen turned:&turned];
-        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu", s.catalog, s.name.c_str(), s.lon, s.lat,
-                                                  s.heightKm, kSeen[(int)seen], p.x, p.y, s.orbit.size()]];
+        [out addObject:[NSString stringWithFormat:@"%lld\t%s\t%.5f\t%.5f\t%.1f\t%s\t%.2f\t%.2f\t%zu\t%u", s.catalog, s.name.c_str(), s.lon, s.lat,
+                                                  s.heightKm, kSeen[(int)seen], p.x, p.y, s.orbit.size(), s.kind]];
     }
     return [out componentsJoinedByString:@"\n"];
 }
@@ -396,6 +492,7 @@ void placeSatellites() {
         m.catalog = s.elements.catalog, m.name = s.name;
         m.lat = at.lat, m.lon = at.lon, m.heightKm = at.heightKm, m.footprintKm = adif::sat::footprintKm(at.heightKm);
         m.at = inSpace(r, jd);
+        if (const adif::sat::Transmitter *main = adif::sat::mainTransmitter(s.transmitters)) m.kind = adif::sat::kindOf(*main);
         if (home) m.fromStation = true, m.look = adif::sat::lookFrom(station, r, v, jd);
         // One chosen stays when it sets: "above my horizon" says which come, not that the one you follow goes.
         if (!satellitePasses(s, m.look.elevation, home) && !(m.catalog == chosen && satelliteFilter() == "above")) {
@@ -439,12 +536,16 @@ long long chosenSatellite() {
 }
 
 void chooseSatellite(long long catalog) {
+    const bool was = mw.choosingFromList;
+    mw.choosingFromList = true;  // chosen again, not by a click: the list stays as it is
     for (size_t i = 0; i < mw.view.satellites.size(); ++i) {
         if (mw.view.satellites[i].catalog != catalog) continue;
         ADIFMapHit h;
         h.kind = ADIFMapHit::Satellite, h.index = i;
-        return [mw.view selectHit:h];
+        [mw.view selectHit:h];
+        break;
     }
+    mw.choosingFromList = was;
 }
 
 void satelliteFactsChanged() {
@@ -501,11 +602,15 @@ NSView *satelliteBoxes() {
     mw.satelliteTrackBox = box(@"Track", &settings::mapSatelliteTrack,
                                N(@"The chosen satellite's path over the ground: its next orbit dashed, its last ten minutes faint"),
                                @"map.satellites.track");
-    mw.satelliteOrbitBox = box(@"In orbit when zoomed out", &settings::mapSatellitesInOrbit,
-                               N(@"On the globe at 0.65× and less: the satellites in space at their true height, their orbits as rings. An arrow at the "
-                                 @"edge points to one too far out to fit"),
+    mw.satelliteCoverageBox = box(@"Coverage of all", &settings::mapSatelliteCoverage,
+                                  N(@"The footprint of every satellite shown, in its type's colour (linear, FM, digital): where on the Earth each is above "
+                                    @"the horizon now"),
+                                  @"map.satellites.coverage");
+    mw.satelliteOrbitBox = box(@"At their height on the globe", &settings::mapSatellitesInOrbit,
+                               N(@"On the globe: the satellites above the Earth at their true height, to scale, a line down to the place under each. At "
+                                 @"0.65× and less, their orbits as rings. An arrow at the edge points to one too far out to fit"),
                                @"map.satellites.orbit");
-    NSStackView *rows = controlRows(@[ mw.satelliteFootprintBox, mw.satelliteTrackBox, mw.satelliteOrbitBox ], 4);
+    NSStackView *rows = controlRows(@[ mw.satelliteFootprintBox, mw.satelliteTrackBox, mw.satelliteCoverageBox, mw.satelliteOrbitBox ], 4);
     rows.edgeInsets = NSEdgeInsetsMake(0, 14, 0, 0);  // under Satellites, the row above
     rows.identifier = @"map.satellites.boxes";
     mw.satelliteBoxes = rows;
@@ -518,6 +623,7 @@ void satelliteBoxesFollow() {
     mw.satelliteBoxes.hidden = !settings::mapSatellites.get();  // they say nothing while no satellite shows
     mw.satelliteFootprintBox.state = settings::mapSatelliteFootprint.get() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.satelliteTrackBox.state = settings::mapSatelliteTrack.get() ? NSControlStateValueOn : NSControlStateValueOff;
+    mw.satelliteCoverageBox.state = settings::mapSatelliteCoverage.get() ? NSControlStateValueOn : NSControlStateValueOff;
     mw.satelliteOrbitBox.state = settings::mapSatellitesInOrbit.get() ? NSControlStateValueOn : NSControlStateValueOff;
 }
 

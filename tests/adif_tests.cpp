@@ -3179,6 +3179,9 @@ static void testDatabase() {
     CHECK(out.find("<PROGRAMID:9>ADIF Lint") != std::string::npos && out.find("<EOH>") != std::string::npos &&
               out.find("<CALL:4>K1AB") != std::string::npos && out.find("<CALL:5>DL1XY") != std::string::npos,
           "exported as ADIF:\n%s", out.c_str());
+    CHECK(out.find("\n\n") == std::string::npos && out.size() > 6 && out.compare(out.size() - 6, 6, "<EOR>\n") == 0 &&
+              std::count(out.begin(), out.end(), '\n') == 8,
+          "a line each: the heading, the header's five and the two QSOs, no blank line between:\n%s", out.c_str());
     std::vector<dbn::Logbook> books = d.logbooks();
     CHECK(books.size() == 2 && books[0].name == "Home" && books[0].callsign == "KW9D" && books[0].qsos == 2 && books[0].lastQso == "20261108",
           "the logbooks, with counts");
@@ -8791,6 +8794,7 @@ static void testSettingsPinned() {
         {"mapSatelliteLabels", "", "on", ""},
         {"mapSatelliteFootprint", "", "on", ""},
         {"mapSatelliteTrack", "", "on", ""},
+        {"mapSatelliteCoverage", "", "off", ""},
         {"mapSatellitesInOrbit", "", "on", ""},
         {"mapContacts", "", "off", ""},
         {"mapPaths", "", "off", ""},

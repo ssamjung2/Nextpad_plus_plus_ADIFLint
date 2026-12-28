@@ -181,7 +181,7 @@ struct MapWindowState {
     NSTimer *satelliteTimer = nil;  ///< places the satellites each second while they show
     NSButton *legendBox = nil;     ///< the Layers card's Legend
     NSView *satelliteBoxes = nil;   ///< the boxes under Satellites in the Layers card, there while it is ticked
-    NSButton *satelliteFootprintBox = nil, *satelliteTrackBox = nil, *satelliteOrbitBox = nil;  ///< those boxes
+    NSButton *satelliteFootprintBox = nil, *satelliteTrackBox = nil, *satelliteCoverageBox = nil, *satelliteOrbitBox = nil;  ///< those boxes
     // The selected panel's parts: what kind of thing it is, a line under its name, its facts, and
     // for a spot why it's worth working.
     NSTextField *chosenBadge = nil, *chosenSubtitle = nil;  ///< what kind of thing is chosen; the line under its name
@@ -261,7 +261,8 @@ struct MapWindowState {
     int listColumnsFor = -1;          ///< the kind the table's columns are for
     size_t listPage[kListKinds] = {};  ///< each kind's page
     std::vector<ADIFIssue> issues;     ///< Check Log's errors and warnings in the QSOs shown
-    bool choosingFromList = false;    ///< a row chose it: the list stays as it is
+    bool choosingFromList = false;    ///< a row chose it, or it is chosen again: the list stays as it is
+    bool pageToChosen = false;        ///< the list as next filled turns to the page of what is chosen on the map
     // POTA parks in: the park filter's button (its popover ParkFilter.mm's).
     NSButton *parkPlacesButton = nil;  ///< the park filter's button (POTA parks in)
     /// Where a spot's New QSO sends its fields (New QSO's handler, map::setSpotHandler).
@@ -516,7 +517,7 @@ void updateSatellites();
 void stopSatellites();
 /// What the satellites follow besides the look: their data arriving.
 void observeSatellites();
-/// The boxes under Satellites in the Layers card (Footprint, Track, In orbit when zoomed out), made once.
+/// The boxes under Satellites in the Layers card (Footprint, Track, Coverage of all, At their height on the globe), made once.
 NSView *satelliteBoxes();
 /// Those boxes as the settings have them, there while the layer is on.
 void satelliteBoxesFollow();
@@ -634,6 +635,11 @@ void followModeAndSwitches();
 /// Offline Mode turned on or off: the toolbar's Offline follows; on while On the Air, the Map goes to Log History and says so; off,
 /// back to On the Air if Offline took it from there (a workflow chosen meanwhile stays).
 void offlineChanged();
+
+// MapViews.mm
+/// The Map Views menu: the ready-made views (DX, POTA, Satellites…), the one the map shows ticked, then your own Quick Views of the
+/// workflow. Choosing one sets the layers, the sun's shading and, On the Air, the hunt's ticks.
+void fillMapViewsMenu(NSMenu *menu);
 
 // MapDisplayMenu.mm
 /// The display's submenus, each filled as it opens (the Interactive Map menu's) or once (the map's right-click): the layers ticked as
@@ -854,6 +860,8 @@ adif::hunt::Hunt huntOfLens(int lens);
 void fillHunt();
 /// The hunt changed (ADIFHuntChangedNotification): the ticks shown, the band chosen, a view of yours let go of, the spots again.
 void huntChanged();
+/// Your own Quick Views of this workflow, an item each (map.menu.view.own), into `menu` after a separator; nothing when there are none.
+void addOwnViews(NSMenu *menu);
 /// Save View...: a popover for a name for the view as it is, beside `anchor`.
 void showSaveView(NSView *anchor);
 /// Your Quick Views as kept (`mapUserViews`): each its name, workflow (wf), lens, values and the filter bar's choices.

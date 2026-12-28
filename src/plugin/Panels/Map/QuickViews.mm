@@ -259,6 +259,22 @@ static void applyUserView(NSDictionary *v) {
     mw.applyingView = false;
 }
 
+void addOwnViews(NSMenu *menu) {
+    const std::vector<std::pair<NSUInteger, NSDictionary *>> mine = viewsHere();
+    if (mine.empty()) return;
+    [menu addItem:NSMenuItem.separatorItem];
+    for (size_t i = 0; i < mine.size(); ++i) {
+        NSMenuItem *item = [menu addItemWithTitle:mine[i].second[@"name"] action:nil keyEquivalent:@""];
+        item.identifier = @"map.menu.view.own";
+        const int view = (int)(builtinViews() + i);
+        item.state = quickView() == view ? NSControlStateValueOn : NSControlStateValueOff;
+        ADIFBlockMenuItem(item, ^{
+            chooseQuickView(rowOfView(view));
+            fillQuickViews();
+        });
+    }
+}
+
 void showSaveView(NSView *anchor) {
     if (!mw.saveViewPopover) {
         mw.saveViewName = ADIFTextField(@"Name, e.g. Evening on 40m", 220);

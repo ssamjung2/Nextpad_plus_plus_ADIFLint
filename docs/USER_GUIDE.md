@@ -1874,7 +1874,10 @@ The World Map view, from the top (the Map in a window of its own, by **Open in N
     **More** (a chevron in a circle, beside the frame's own **⋯**), which also lists what the frame is too narrow to show. The
     filter bar is under the row, as under the World Map view's toolbar. **Filters**, lit while the bar shows, hides or shows it;
     hidden while filters are on, it says how many (**Filters (2)**) and its tooltip which.
-- **The map's right-click** (or Control-click) away from a marker: the **layers**, each ticked as the sidebar's **Layers**
+- **The map's right-click** (or Control-click) away from a marker: **Map Views** ▸, ready-made sets of layers (**DX**, **POTA**,
+  **Satellites**, **Grid Squares**, **CQ Zones**, **IOTA**, **Propagation**, **My Contacts**, then your own Quick Views): choose one and
+  the layers change to it, the others off. On the Air, those with spots also set the hunt's ticks, which the Spots panel shares, so
+  that DX shows DX spots and POTA shows POTA's. Your filters, cities and projection stay. Then the **layers**, each ticked as the sidebar's **Layers**
   card ticks it (choose one to turn it on or off); **Labels** ▸, the same for their names; **Sun and Propagation** ▸ (Day and
   Night, Grey Line, Aurora, NCDXF Beacons); **Projection** ▸; **Region** ▸ (the whole world or a continent); **Show Filter Bar**
   or **Hide Filter Bar**; and **Map Display…**. The ADIF Lint menu's **Interactive Map** has each of them too.
@@ -2712,12 +2715,20 @@ transmitter SatNOGS lists as working.
 
 - **Click one** to choose it: the selected panel says what it is over, its height, its footprint's radius and, with
   your grid known, how high it is in your sky and in which direction, or that it is below your horizon.
+- **Its colour is its type**: blue for a linear transponder (SSB, CW), green for FM, purple for digital and APRS, grey for
+  one with only a beacon or telemetry; one with several takes the first of these. The chosen one is yellow. The legend
+  names them.
+- **Coverage of all** draws the footprint of every satellite shown (those the filter keeps) in its type's colour. It is
+  **Satellite Coverage** in the map's right-click, which turns the satellites on too. While you move the map only the
+  edges show.
 - **Footprint** shades where on the Earth the chosen satellite is above the horizon. With your station in it,
   the satellite is up for you.
 - **Track** draws the chosen satellite's next orbit over the ground dashed, and its last ten minutes faint.
-- **In orbit when zoomed out**: on the globe at 0.65× and less, the satellites are in space at their true height,
-  with their orbits as rings; those behind the globe are faint. An arrow at the edge points to one too far out to
-  fit, such as QO-100.
+- **At their height on the globe**: with the Globe projection, the satellites stand above the Earth at their true height, to
+  the globe's scale, with a line down to the place under each. Straight over the middle of the globe you look down that
+  line, so turn the globe to see the height. At 0.65× and less their orbits show as rings, and those behind the globe are
+  faint. An arrow at the edge points to one too far out to fit, such as QO-100. The flat maps have no height to show:
+  there each is over its place on the ground.
 
 - **Its passes**: the selected panel has the pass now or next over your grid and the two after it, in UTC, with
   the frequencies to use, every working transmitter under Details, and how old its orbit is. **Show Its Passes** lists
@@ -2729,7 +2740,8 @@ transmitter SatNOGS lists as working.
 - **New QSO** fills the QSO panel for it, as **Use in New QSO** in [“Elmer” Operating Aids](#a-satellites-pass) does.
 - **Follow** keeps the satellite in the middle as it moves. Moving the map yourself stops it; zooming doesn't.
 - **The list's Satellites tab**, there while the layer shows, has each satellite's state now, next pass, highest
-  elevation, downlink and mode. A green dot marks those up now.
+  elevation, downlink and mode. A green dot marks those up now. Click a satellite on the map and the list turns to
+  this tab, its row chosen.
 - **All satellites**, in the filter bar: **On the Air**, keep those above your horizon now, the FM, linear, or
   digital and APRS ones, or one by name; choosing some turns the layer on. In **Log History**, it keeps your QSOs made by
   satellite, or by one satellite, from SAT_NAME (LoTW's ARISS counts as the ISS).
@@ -2841,8 +2853,8 @@ back, and the Map's toolbar as it came (the layers stay as they are).
 
 **Day and night** shades the side of the Earth where the sun is down, deeper as it goes
 further down (to astronomical twilight, 18° below the horizon, where it is 65% black), draws the line between day
-and night, and marks the sun where it is overhead. **Grey line** tints the twilight band
-gold, from just before sunset until the sun is 6° down (civil twilight): a common time for
+and night, and marks the sun where it is overhead. **Grey line** tints a band of gold
+along that line, strongest on it and fading out where the sun is 4° up or 4° down: a common time for
 long-distance openings. Its edges are a convention, not a propagation prediction. **Sun at**
 draws them for now, updated each minute, or for the time of the QSO you clicked. The sun's
 place comes from NOAA's solar calculator equations (after Meeus), good to about a minute.

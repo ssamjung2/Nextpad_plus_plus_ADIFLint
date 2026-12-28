@@ -866,6 +866,10 @@ void showList(const std::vector<size_t> &qsos, ADIFMapHit::Kind kind) {
     mw.listed = qsos;
     mw.listPage[0] = 0;
     NSInteger shown = mw.listKind.selectedSegment;
+    if (kind == ADIFMapHit::Satellite && !mw.choosingFromList) {  // no QSOs of its own: its row in the Satellites tab
+        mw.pageToChosen = true;
+        return showListKind(kListSatellites);
+    }
     bool same = (shown == 2 && kind == ADIFMapHit::Pota) || (shown == 3 && (kind == ADIFMapHit::Spot || kind == ADIFMapHit::Spotter)) ||
                 (shown == 1 && (kind == ADIFMapHit::Contact || kind == ADIFMapHit::Square)) || (shown == kListDxcc && kind == ADIFMapHit::Dxcc) ||
                 (shown == kListSatellites && kind == ADIFMapHit::Satellite);
@@ -1350,7 +1354,7 @@ void showSituation() {
         std::string sun = up >= 0 ? trf("Sun at {grid}: up {deg}\u00B0", {{"grid", mw.home}, {"deg", deg}})
                                   : trf("Sun at {grid}: down {deg}\u00B0", {{"grid", mw.home}, {"deg", deg}});
         if (!next.empty()) sun += ", " + next;
-        if (up > -6 && up < 0.8) sun += " " + tr("(the grey line is here)");
+        if (std::fabs(up) < adif::kGreyLineDegrees) sun += " " + tr("(the grey line is here)");
         air += (air.empty() ? "" : "  ") + sun + ".";
     }
     mw.air.stringValue = ADIFString(air);

@@ -840,7 +840,9 @@ inline constexpr Flag mapSatelliteLabels{"mapSatelliteLabels", kOn, kView, Owner
 inline constexpr Flag mapSatelliteFootprint{"mapSatelliteFootprint", kOn, kView, Owner::map, page::none, panel::map};
 /// The chosen satellite's track over the ground: its next orbit, its last ten minutes.
 inline constexpr Flag mapSatelliteTrack{"mapSatelliteTrack", kOn, kView, Owner::map, page::none, panel::map};
-/// The globe at 0.65x and less: the satellites in space at their height, their orbits as rings.
+/// The coverage of every satellite shown: each one's footprint, in its type's colour.
+inline constexpr Flag mapSatelliteCoverage{"mapSatelliteCoverage", kOff, kView, Owner::map, page::none, panel::map};
+/// The globe: the satellites in space at their height; zoomed out (0.65x and less), their orbits as rings.
 inline constexpr Flag mapSatellitesInOrbit{"mapSatellitesInOrbit", kOn, kView, Owner::map, page::none, panel::map};
 /// The grey line (Settings → Map Display too).
 inline constexpr Flag mapGreyLine{"mapGreyLine", kOff, kView, Owner::mapDisplay, page::mapDisplay, panel::map,

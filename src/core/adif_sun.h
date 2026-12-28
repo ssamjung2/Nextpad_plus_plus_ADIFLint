@@ -18,6 +18,9 @@ struct SunPosition {
     double subLat = 0, subLon = 0;  ///< where the sun is overhead at that moment, degrees (longitude -180 to 180)
 };
 
+/// The grey line, as the Map draws it: this many degrees of the sun's elevation either side of the border between day and night.
+constexpr double kGreyLineDegrees = 4;
+
 /// Where the sun is at a time in seconds since 1970-01-01 00:00 UTC.
 SunPosition sunAt(double unixSeconds);
 /// The sun's elevation above the horizon at a place, in degrees (negative below it).

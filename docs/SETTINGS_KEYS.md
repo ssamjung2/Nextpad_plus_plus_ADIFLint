@@ -183,6 +183,7 @@ The columns:
 | `mapSatelliteLabels` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapSatelliteFootprint` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapSatelliteTrack` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
+| `mapSatelliteCoverage` | view state | flag | off |  | Interactive Map |  | map |  |  |  |
 | `mapSatellitesInOrbit` | view state | flag | on |  | Interactive Map |  | map |  |  |  |
 | `mapGreyLine` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |
 | `mapDayNight` | view state | flag | off |  | Map Display | map-display | map | workflow | Map Display |  |

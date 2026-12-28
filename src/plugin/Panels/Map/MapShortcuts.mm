@@ -65,7 +65,8 @@ void fillLayerMenu(NSMenu *menu) {
         if (mw.satelliteBoxes.hidden) return;
         toggle(N(@"Footprint"), mw.satelliteFootprintBox);
         toggle(N(@"Track"), mw.satelliteTrackBox);
-        return toggle(N(@"In orbit when zoomed out"), mw.satelliteOrbitBox);
+        toggle(N(@"Coverage of all"), mw.satelliteCoverageBox);
+        return toggle(N(@"At their height on the globe"), mw.satelliteOrbitBox);
     } else {
         toggle(N(@"Worked"), mw.show[id]);
         toggle(N(@"All"), mw.overlay[id]);

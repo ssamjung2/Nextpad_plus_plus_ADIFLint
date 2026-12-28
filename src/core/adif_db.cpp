@@ -527,7 +527,11 @@ std::string Database::exportAdif(long long logbook, const std::string &programVe
     if (!db_) return out;
     Stmt s(db_, "SELECT adif FROM qsos WHERE logbook = ?1 ORDER BY qso_date, time_on, id;");
     s.integer(1, logbook);
-    while (s.ok() && s.step() == SQLITE_ROW) out += s.str(0) + "\n";
+    while (s.ok() && s.step() == SQLITE_ROW) {
+        std::string record = s.str(0);  // kept with its own line break (addQsos): one is written, not two
+        while (!record.empty() && (record.back() == '\n' || record.back() == '\r')) record.pop_back();
+        out += record + "\n";
+    }
     return out;
 }
 
