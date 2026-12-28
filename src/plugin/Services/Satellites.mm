@@ -108,18 +108,18 @@ void giveReports() {
 
 std::string_view textOf(NSData *body) { return std::string_view((const char *)body.bytes, body.length); }
 
-// The satellites from CelesTrak's CSV: the amateur group's, or (`more`) those it lacks, which go by AMSAT's names; false, the ones there
+// The satellites from CelesTrak's CSV: the amateur group's, or (`more`) those it lacks. Each goes by AMSAT's name where it lists it; false, the ones there
 // kept, when the group's holds none.
 bool useElements(NSData *body, bool more = false) {
     std::vector<Satellite> fresh;
     const std::map<long long, std::string> names = adif::sat::parseAmsatSatellites(textOf(s.reportNames));
-    auto add = [&](NSData *csv, bool named) {
+    auto add = [&](NSData *csv, bool extra) {
         for (adif::sat::Elements &e : adif::sat::parseOmmCsv(textOf(csv))) {
-            if (named && std::any_of(fresh.begin(), fresh.end(), [&](const Satellite &one) { return one.elements.catalog == e.catalog; })) continue;
+            if (extra && std::any_of(fresh.begin(), fresh.end(), [&](const Satellite &one) { return one.elements.catalog == e.catalog; })) continue;
             adif::sat::Orbit orbit(e);
             if (!orbit.ok()) continue;
             auto known = names.find(e.catalog);
-            std::string name = named && known != names.end() ? known->second : adif::sat::shortName(e.name);
+            std::string name = known != names.end() ? known->second : adif::sat::shortName(e.name);
             fresh.push_back({std::move(e), std::move(name), std::move(orbit), {}, {}});
         }
     };
@@ -287,7 +287,7 @@ void askAmsat(Source source) {
         if (names) s.reportNames = body;
         else s.reports = body, s.reportsAt = (double)time(nullptr);
         keep(source, body);
-        giveReports();
+        if (!names || !s.group || !useElements(s.group)) giveReports();  // the names are the satellites' own
         changed();
         askMore();
     });
@@ -352,6 +352,14 @@ const Satellite *named(const std::string &name) {
     if (key.empty()) return nullptr;
     for (const Satellite &one : s.list)
         if (adif::sat::nameKey(one.name) == key) return &one;
+    // CelesTrak's name, which it went by before AMSAT's list came, or either part of it: "RADFXSAT (FOX-1B)".
+    for (const Satellite &one : s.list) {
+        const std::string &full = one.elements.name;
+        const size_t open = full.find('(');
+        if (adif::sat::nameKey(adif::sat::shortName(full)) == key || adif::sat::nameKey(full.substr(0, open)) == key ||
+            (open != std::string::npos && adif::sat::nameKey(full.substr(open)) == key))
+            return &one;
+    }
     return nullptr;
 }
 

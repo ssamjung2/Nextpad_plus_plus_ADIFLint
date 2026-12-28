@@ -30,7 +30,7 @@ namespace satellites {
 /// A satellite: its elements, the name amateurs know it by, SGP4 set up from them, and its transmitters SatNOGS says are still heard.
 struct Satellite {
     adif::sat::Elements elements;
-    std::string name;
+    std::string name;  ///< AMSAT's where it lists it, else from CelesTrak's (adif::sat::shortName)
     adif::sat::Orbit orbit;
     std::vector<adif::sat::Transmitter> transmitters;
     std::vector<adif::sat::Heard> reports;  ///< what operators told AMSAT in the last three days, a row a mode; empty once a day old
@@ -43,7 +43,7 @@ enum class Client { Map, Aids };
 void setWanted(Client client, bool wanted);
 /// Reads the copies kept, once, and asks for nothing: for one who may not fetch them (the Map's layer never ticked).
 void readKept();
-/// The satellite a name means (adif::sat::nameKey: "AO-7", "ao7", ARISS for the ISS), or null.
+/// The satellite a name means (adif::sat::nameKey: "AO-7", "ao7", ARISS for the ISS), CelesTrak's name for it too, or null.
 const Satellite *named(const std::string &name);
 /// The satellite in hand on the Map, by name: the one chosen there, else the one its filter names On the Air; "" none.
 const std::string &inHand();

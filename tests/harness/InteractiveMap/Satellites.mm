@@ -600,12 +600,17 @@ void satellites() {
         snapshot(mapw, "map-satellites-inactive");
         pick(state, @"Any status");
         const size_t any = shown().size();
+        // AMSAT's name for CelesTrak's RADFXSAT; a filter that kept the old one still finds it.
+        [by.menu addItemWithTitle:@"RADFXSAT" action:nil keyEquivalent:@""].representedObject = @"RADFXSAT";
+        pick(by, @"RADFXSAT");
+        pump(0.3);
+        const std::string old = names(shown()), oldChosen = by.titleOfSelectedItem.UTF8String;
         const bool canClear = clear.enabled;
         [clear performClick:nil];
         CHECK(there && [states hasPrefix:@"Working satellites|"] && active == "ISS QO-100 RS-44" && activeFm == "ISS" && unheard == "SO-50" && partly == "AO-7" &&
-                  silent == "AO-85 SO-131" && any == 7 && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
-              "the state filter (%s): active %s, of them FM %s; not heard %s; partly %s; not active %s; any %zu; Clear, the working ones (%zu)", states.UTF8String,
-              active.c_str(), activeFm.c_str(), unheard.c_str(), partly.c_str(), silent.c_str(), any, shown().size());
+                  silent == "AO-85 AO-91 SO-131" && any == 8 && old == "AO-91" && oldChosen == "AO-91" && canClear && shown().size() == 5 && iniValue("mapFilterSatelliteState").empty(),
+              "the state filter (%s): active %s, of them FM %s; not heard %s; partly %s; not active %s; any %zu; by the old name %s, chosen as %s; Clear, the working ones (%zu)", states.UTF8String,
+              active.c_str(), activeFm.c_str(), unheard.c_str(), partly.c_str(), silent.c_str(), any, old.c_str(), oldChosen.c_str(), shown().size());
         CHECK(listed == "Not active" && fact && said.find("Status: Not active | SatNOGS DB lists no working transmitter.") == 0,
               "AO-85 chosen says it is not active: the list (%s), the selected panel (%d), the legend (%s)", listed.c_str(), fact, said.c_str());
         flow.selectedSegment = 0;

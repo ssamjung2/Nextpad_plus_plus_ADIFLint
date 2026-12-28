@@ -121,7 +121,8 @@ bool satellitePasses(const satellites::Satellite &s, double elevation, bool home
     if (v.empty() || v == "*") return true;
     if (v == "above") return home && elevation > 0;
     if (const Choice *c = choiceOf(v)) return adif::sat::kindsOf(s.transmitters) & c->kind;
-    return adif::sat::nameKey(s.name) == adif::sat::nameKey(v);
+    const satellites::Satellite *one = satellites::named(v);
+    return one && one->elements.catalog == s.elements.catalog;
 }
 
 // The states to keep; the first, without the silent ones, is as the Map opens.
@@ -178,7 +179,7 @@ void fillSatellitePopup() {
     fillSatelliteStatePopup();
     NSPopUpButton *p = mw.satellitePopup;
     if (!p) return;
-    const std::string now = satelliteFilter();
+    const std::string kept = satelliteFilter();
     [p removeAllItems];
     auto add = [&](const std::string &title, const std::string &value) {
         [p.menu addItemWithTitle:ADIFString(title) action:nil keyEquivalent:@""].representedObject = ADIFString(value);
@@ -194,6 +195,9 @@ void fillSatellitePopup() {
     } else {
         names.assign(mw.data.satellites.begin(), mw.data.satellites.end());
     }
+    std::string now = kept;
+    if (const satellites::Satellite *one = onAir() && !kept.empty() && !choiceOf(kept) ? satellites::named(kept) : nullptr)
+        now = one->name;  // kept by CelesTrak's name
     const bool named = !now.empty() && now != "*" && !choiceOf(now);
     if (named && std::find(names.begin(), names.end(), now) == names.end()) names.push_back(now);  // kept from elsewhere: said, not dropped
     std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) { return ADIFNaturalCompare(a, b) < 0; });

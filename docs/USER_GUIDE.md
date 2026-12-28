@@ -2718,6 +2718,7 @@ filter bar's status menu has the others.
 - **Click one** to choose it: the selected panel says what it is over, its height, its footprint's radius and, with
   your grid known, how high it is in your sky and in which direction, or that it is below your horizon; and when it was
   **launched**. A satellite released from the ISS says so instead: the catalog has only the station's own launch for it.
+- **Its name** is AMSAT's where its status page lists the satellite (AO-91, PO-101), else CelesTrak's, which is always under Details.
 - **Its status** comes first in the selected panel and in the legend, and has a column in the list. It goes by what operators
   reported to [AMSAT's status page](https://status.amsat.org) in the last three days, with when it was last heard:
   - **Active**: heard, in every mode reported.
