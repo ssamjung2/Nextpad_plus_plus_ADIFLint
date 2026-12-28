@@ -21,19 +21,10 @@ namespace {
 
 #pragma mark - Colours and numbers
 
-// The guidance's blue: its light step on the light background, its dark step on the dark one
-// (both checked against this window's background: white and #1e1e1e, 3:1 and up).
-NSColor *seriesColour(bool dark) { return theme::srgb(dark ? 0x3987e5 : 0x2a78d6); }
-
 // Its sequential ramp, steps 100 to 700, for the heat grid: more is darker on light, lighter on dark.
 const unsigned kRamp[] = {0xcde2fb, 0xb7d3f6, 0x9ec5f4, 0x86b6ef, 0x6da7ec, 0x5598e7, 0x3987e5,
                           0x2a78d6, 0x256abf, 0x1c5cab, 0x184f95, 0x104281, 0x0d366b};
 constexpr size_t kRampSteps = sizeof kRamp / sizeof kRamp[0];
-
-NSColor *rampColour(double t, bool dark) {  // t in (0, 1]
-    size_t i = std::min(kRampSteps - 1, (size_t)std::lround(1 + std::clamp(t, 0.0, 1.0) * (kRampSteps - 2)));  // step 150 up
-    return theme::srgb((int)kRamp[dark ? kRampSteps - 1 - i : i]);
-}
 
 // "1,234", and from 10,000 "12.9K" (as the Mac's region writes them).
 std::string compact(double n) {
@@ -53,6 +44,24 @@ double niceMax(double v) {
 NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttributeName : font, NSForegroundColorAttributeName : colour}; }
 
 }  // namespace
+
+namespace charts {
+
+bool isDark(NSView *view) {
+    return [[view.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
+        isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+// The guidance's blue: its light step on the light background, its dark step on the dark one
+// (both checked against this window's background: white and #1e1e1e, 3:1 and up).
+NSColor *series(bool dark) { return theme::srgb(dark ? 0x3987e5 : 0x2a78d6); }
+
+NSColor *ramp(double t, bool dark) {  // t in (0, 1]
+    size_t i = std::min(kRampSteps - 1, (size_t)std::lround(1 + std::clamp(t, 0.0, 1.0) * (kRampSteps - 2)));  // step 150 up
+    return theme::srgb((int)kRamp[dark ? kRampSteps - 1 - i : i]);
+}
+
+}  // namespace charts
 
 #pragma mark - The view
 
@@ -116,8 +125,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
 }
 
 - (bool)dark {
-    return [[self.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]]
-        isEqualToString:NSAppearanceNameDarkAqua];
+    return charts::isDark(self);
 }
 
 #pragma mark - The charts
@@ -126,7 +134,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
 - (CGFloat)paint:(BOOL)draw {
     const CGFloat margin = 20, width = _laidOutWidth > 0 ? _laidOutWidth : NSWidth(self.bounds), plotW = width - 2 * margin;
     bool dark = [self dark];
-    NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *grid = theme::separator(), *blue = seriesColour(dark);
+    NSColor *ink = NSColor.labelColor, *quiet = theme::faint(), *grid = theme::separator(), *blue = charts::series(dark);
     CGFloat y = margin;
     auto text = [&](const std::string &s, NSPoint at, NSFont *font, NSColor *colour, int align) {  // align -1 left, 0 centre, 1 right
         NSString *str = ADIFString(s);
@@ -326,7 +334,7 @@ NSDictionary *textAttrs(NSFont *font, NSColor *colour) { return @{NSFontAttribut
                     size_t n = _s.hourWeekday[d][h];
                     NSRect cell = NSMakeRect(margin + axis + h * cellW, y + d * cellH, cellW, cellH);
                     if (draw) {  // a 2-point gap between cells; an empty one a faint neutral that recedes, never the scale's first step
-                        [(n ? rampColour((double)n / (double)most, dark) : [NSColor.labelColor colorWithAlphaComponent:dark ? 0.06 : 0.05]) set];
+                        [(n ? charts::ramp((double)n / (double)most, dark) : [NSColor.labelColor colorWithAlphaComponent:dark ? 0.06 : 0.05]) set];
                         [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(cell, 1, 1) xRadius:2 yRadius:2] fill];
                     }
                     char hours[32];

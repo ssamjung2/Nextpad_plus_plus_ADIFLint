@@ -4652,6 +4652,17 @@ static void testLogFilter() {
     both.confirmation = lf::Confirmation::card;
     both.kmFrom = 2000;
     CHECK(shown(both) == "2" && both.count() == 3, "logfilter: filters apply together, and are counted (%d)", both.count());
+    // A bar of the Summary clicked: the QSOs counting under it in its block. 2026-01-05 was a Monday.
+    lf::Filter month, park;
+    month.pickWhat = "months", month.pick = "202606";
+    park.pickWhat = "activations", park.pick = "US-0001";
+    lf::Facts monday = f.empty() ? lf::Facts() : f[0];
+    monday.time = "1405";
+    monday.myParks = {"US-0001", "US-0002"};
+    CHECK(shown(month) == "1" && month.count() == 1 && shown(park).empty() && lf::matches(park, monday) &&
+              lf::keysOf("hours", monday) == std::vector<std::string>{"0-14"} && lf::keysOf("hours", f[1]).empty() &&
+              lf::keysOf("confirmed", f[2]) == std::vector<std::string>{"card"},
+          "logfilter: a Summary bar's QSOs; the weekday and hour a QSO counts under");
 }
 
 static void testLogCounts() {
@@ -4691,6 +4702,16 @@ static void testLogCounts() {
               keys(s.years) == "2026=8 2025=1" && keys(s.entities) == "291=6 110=1 230=1 339=1",
           "logcounts: bands %s, modes %s, years %s, entities %s", keys(s.bands).c_str(), keys(s.modes).c_str(), keys(s.years).c_str(),
           keys(s.entities).c_str());
+    q[0].km = 1000, q[2].km = 3000;
+    const std::vector<lc::NewOnes> fresh = lc::newOnes(q, {});
+    const lc::Distances far = lc::distances(q, {});
+    const std::string zones = keys(lc::countBy("cqzones", q, {}));
+    CHECK(keys(lc::countBy("bands", q, {})) == keys(s.bands) && zones == "3=2 5=4 14=1 25=1 31=1" &&
+              keys(lc::countBy("confirmed", q, {})) == "card=2 eqsl=2 lotw=3",
+          "logcounts: a block's counts, bands and zones in their own order (%s)", zones.c_str());
+    CHECK(fresh.size() == 2 && fresh[0].year == "2025" && fresh[0].entities == 1 && fresh[0].states == 1 && fresh[1].entities == 3 &&
+              far.longest == 3000 && far.call == "W7XY" && far.average == 2000 && far.unknown == 7,
+          "logcounts: what was new each year; the longest and average distance");
     lc::Awards a = lc::awards(q, {});
     // DXCC: 4 entities; confirmed 291 (LoTW, card) and 110 (LoTW), not 339 (eQSL, which DXCC doesn't take). WAS: MA, AZ, HI, MD
     // (DC), VA: all confirmed by LoTW or card. WAZ: 5, 3, 14, 31, 25; confirmed 5, 3, 31 and 25 (eQSL AG). VUCC: 6m DM33, DM43
@@ -8755,6 +8776,7 @@ static void testSettingsPinned() {
         {"tableButtonsHidden", "", "off", ""},
         {"tableFiltersHidden", "", "off", ""},
         {"tablePanels", "", "details,map", "separator \",\""},
+        {"tableSummary", "", "glance,confirmed,overtime,bands,entities", "separator \",\""},
         {"tableToolbarAdded", "", "", "separator \",\""},
         {"tableSideWidth", "", "300", "200...900"},
         {"tableSidePlace", "", "above", "above|below"},

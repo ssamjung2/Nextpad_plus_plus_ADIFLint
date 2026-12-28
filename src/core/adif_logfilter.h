@@ -40,8 +40,19 @@ struct Facts {
     std::vector<std::string> parks;      ///< the POTA parks hunted (theirParks, as POTA's list writes them)
     bool placed = false;                 ///< where it was is known, as closely as the Map knows it (a place, a square, an entity)
     double lat = 0, lon = 0;             ///< that place, in degrees
+    // For the Summary's blocks (keysOf):
+    std::string time;                    ///< TIME_ON as written (HHMM or HHMMSS)
+    std::string cont;                    ///< the continent: CONT, else the country data's ("EU")
+    std::string contest, sat;            ///< CONTEST_ID and SAT_NAME, upper case
+    std::vector<std::string> myParks;    ///< the POTA parks you were at
+    bool byQrz = false;                  ///< confirmed in the QRZ.com Logbook (APP_QRZLOG_STATUS C); not one of confirmed()'s
     bool confirmed() const { return byLotw || byEqsl || byCard; }
 };
+
+/// What a QSO counts under in a block of the Logbook's Summary (`what`): bands, modes, entities, continents, states, cqzones,
+/// ituzones, grids, years, months ("202612"), hours (UTC, "0-14": Monday, 14:00), confirmed (lotw, eqsl, card, qrz), contests,
+/// satellites, activations (your parks) or calls. Empty when it has none.
+std::vector<std::string> keysOf(std::string_view what, const Facts &q);
 
 enum class Confirmation { any, confirmed, notConfirmed, lotw, eqsl, card, notUploaded };
 enum class Power { any, qrp, upTo100, over100, notRecorded };
@@ -62,6 +73,7 @@ struct Filter {
     double kmFrom = -1, kmTo = -1;   ///< a distance range in km, both included; -1 open
     Power power = Power::any;
     Problems problems = Problems::any;
+    std::string pickWhat, pick;      ///< a bar of the Summary clicked: the QSOs counting under `pick` in that block (keysOf)
     /// How many filters are set: the mode's group and its mode count as one, the dates as one, the distance as one.
     int count() const;
 };

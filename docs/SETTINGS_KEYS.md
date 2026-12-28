@@ -85,6 +85,7 @@ The columns:
 | `tableButtonsHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tableFiltersHidden` | view state | flag | off |  | Log Table |  | logtable |  |  |  |
 | `tablePanels` | view state | list | details,map | separator "," | Log Table |  | logtable |  |  |  |
+| `tableSummary` | view state | list | glance,confirmed,overtime,bands,entities | separator "," | Log Table |  | logtable |  |  |  |
 | `tableToolbarAdded` | internal | list |  | separator "," | Log Table |  | logtable |  |  |  |
 | `tableSideWidth` | view state | number | 300 | 200...900 | Log Table |  | logtable |  |  |  |
 | `tableSidePlace` | view state | choice | above | above\|below | Log Table |  | logtable |  |  |  |

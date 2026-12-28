@@ -1537,6 +1537,22 @@
     "ko": "Edit Scripts…"
    }
   },
+  "Entities ({n})": {
+   "translations": {
+    "de": "Gebiete ({n})",
+    "es": "Entidades ({n})",
+    "fr": "Entités ({n})",
+    "ja": "エンティティ ({n})",
+    "ko": "엔티티({n})"
+   },
+   "after": {
+    "de": "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)",
+    "es": "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)",
+    "fr": "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)",
+    "ja": "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)",
+    "ko": "DXCC entities; confirmed by LoTW or QSL card (ARRL takes no eQSL for DXCC)"
+   }
+  },
   "Every Map Display setting back as it was at first (the Map's layers stay as they are)": {
    "translations": {
     "de": "Alle Einstellungen der Kartenanzeige auf den Anfangszustand zurücksetzen (die Ebenen der Karte bleiben, wie sie sind)",
@@ -7084,6 +7100,22 @@
     "fr": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
     "ja": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from}).",
     "ko": "{location}: {have} of {n} park has an outline ({from}).|{location}: {have} of {n} parks have an outline ({from})."
+   }
+  },
+  "{n} (LoTW {lotw} · eQSL {eqsl} · card {card})": {
+   "translations": {
+    "de": "{n} (LoTW {lotw} · eQSL {eqsl} · Karte {card})",
+    "es": "{n} (LoTW {lotw} · eQSL {eqsl} · tarjeta {card})",
+    "fr": "{n} (LoTW {lotw} · eQSL {eqsl} · carte {card})",
+    "ja": "{n} (LoTW {lotw} · eQSL {eqsl} · カード {card})",
+    "ko": "{n}(LoTW {lotw} · eQSL {eqsl} · 카드 {card})"
+   },
+   "after": {
+    "de": "Years",
+    "es": "Years",
+    "fr": "Years",
+    "ja": "Years",
+    "ko": "Years"
    }
   },
   "{n} Queued QSO|{n} Queued QSOs": {

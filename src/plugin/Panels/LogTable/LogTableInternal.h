@@ -175,6 +175,11 @@ NSArray<NSView *> *filterBarRows();
 void filtersShownChanged();
 /// The rows of the log as `r` reads `text` the bar's filters let through, by model row; empty when none is on (every row).
 std::vector<bool> filterRowsFor(std::string_view text, const adif::LintResult &r);
+/// Whether the bar's filters keep just the QSOs counting under `name` in a block of the Summary (`what`, as logfilter::keysOf's):
+/// by the bar's own control for it (a band, a country, a zone, a year), else by Filter::pick.
+bool barFiltered(const std::string &what, const std::string &name);
+/// The table filtered to those QSOs; when it is already, that filter off again.
+void filterToBar(const std::string &what, const std::string &name);
 /// Every filter off (the search stays).
 void clearFilters();
 /// Find Incomplete QSOs (Log Tools): the rows without a name, QTH or grid, the bar shown.
@@ -182,6 +187,13 @@ void findIncomplete();
 /// Each record's facts for the rows as the table shows them (by model row; none before they are worked out, or for another log):
 /// worked out once for each refresh, as a filter or a panel first needs them.
 const std::vector<adif::logfilter::Facts> &tableFacts();
+
+// In LogbookSummary.mm.
+
+/// The Summary's page: its blocks from the top, as high as they need; made once.
+NSView *makeSummary();
+/// Its blocks counted again, for the rows the table shows (by model row).
+void fillSummary(const std::vector<bool> &shown);
 
 // In LogbookPanels.mm.
 

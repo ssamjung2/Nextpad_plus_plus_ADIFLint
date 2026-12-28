@@ -252,6 +252,7 @@ if(NOT ADIF_SANITIZE)
         src/plugin/Panels/LogTable/LogbookToolbar.mm
         src/plugin/Panels/LogTable/LogFilterBar.mm
         src/plugin/Panels/LogTable/LogbookPanels.mm
+        src/plugin/Panels/LogTable/LogbookSummary.mm
         src/plugin/Panels/LogTable/LogbookRows.mm
         src/plugin/Panels/LogTable/LogbookFiles.mm
         src/plugin/Panels/Map/ContactInHand.mm

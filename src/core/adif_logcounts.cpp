@@ -83,6 +83,61 @@ Summary summarize(const std::vector<logfilter::Facts> &qsos, const std::vector<b
     return s;
 }
 
+std::vector<Count> countBy(std::string_view what, const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted) {
+    std::map<std::string, size_t> by;
+    for (size_t i = 0; i < qsos.size(); ++i)
+        if (counts(counted, i))
+            for (const std::string &under : logfilter::keysOf(what, qsos[i])) ++by[under];
+    std::vector<Count> out;
+    for (const auto &[name, n] : by) out.push_back({name, n});
+    if (what == "bands")
+        std::sort(out.begin(), out.end(), [](const Count &a, const Count &b) { return compareFieldValues("BAND", a.key, b.key) < 0; });
+    if (what == "cqzones" || what == "ituzones")
+        std::sort(out.begin(), out.end(), [](const Count &a, const Count &b) { return std::stoi(a.key) < std::stoi(b.key); });
+    return out;
+}
+
+std::vector<NewOnes> newOnes(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted) {
+    static const char *const kWhat[] = {"entities", "states", "grids"};
+    std::map<std::string, std::string> first[3];  // each entity's, state's and square's first year
+    std::map<std::string, NewOnes> years;
+    for (size_t i = 0; i < qsos.size(); ++i) {
+        if (!counts(counted, i)) continue;
+        for (const std::string &year : logfilter::keysOf("years", qsos[i])) {
+            years[year].year = year;
+            for (int w = 0; w < 3; ++w)
+                for (const std::string &name : logfilter::keysOf(kWhat[w], qsos[i])) {
+                    auto [it, added] = first[w].emplace(name, year);
+                    if (!added && year < it->second) it->second = year;
+                }
+        }
+    }
+    for (const auto &[name, year] : first[0]) ++years[year].entities;
+    for (const auto &[name, year] : first[1]) ++years[year].states;
+    for (const auto &[name, year] : first[2]) ++years[year].grids;
+    std::vector<NewOnes> out;
+    for (const auto &[year, n] : years) out.push_back(n);
+    return out;
+}
+
+Distances distances(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted) {
+    Distances d;
+    double sum = 0;
+    size_t known = 0;
+    for (size_t i = 0; i < qsos.size(); ++i) {
+        if (!counts(counted, i)) continue;
+        const logfilter::Facts &q = qsos[i];
+        if (q.km < 0) {
+            ++d.unknown;
+            continue;
+        }
+        sum += q.km, ++known;
+        if (q.km > d.longest) d.longest = q.km, d.call = q.call;
+    }
+    if (known) d.average = sum / (double)known;
+    return d;
+}
+
 Awards awards(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted) {
     std::map<int, bool> dxcc, waz;
     std::map<std::string, bool> was, pota;

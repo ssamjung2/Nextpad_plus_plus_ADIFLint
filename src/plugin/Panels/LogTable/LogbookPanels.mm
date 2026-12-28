@@ -9,7 +9,7 @@
 // Settings:    tablePanels, tableSideWidth, tableSidePlace, tableSideShare.
 // Identifiers: table.panels (the column), table.panel.{details,map,summary,awards}, table.panel.details.title, table.side.tabs,
 //              table.side.place; table.fields, table.field.<field>
-//              (lower case), table.fields.add and its popover's table.fields.add.*; table.map; table.summary.<row>; table.awards.<row>.
+//              (lower case), table.fields.add and its popover's table.fields.add.*; table.map; table.summary (LogbookSummary.mm); table.awards.<row>.
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/L10n.h"
 #import "Foundation/Observe.h"
@@ -214,7 +214,8 @@ struct Panels {
     NSStackView *fieldsBox = nil;             // All Fields: its heading, the grid, Add Field…
     NSGridView *fields = nil;
     ADIFLogbookMap *map = nil;
-    NSGridView *summary = nil, *awards = nil;
+    NSView *summary = nil;                    // LogbookSummary.mm's
+    NSGridView *awards = nil;
     std::string fieldsShape;                  // the record All Fields shows, and its fields' names
     NSPopover *addPopover = nil;
     bool pending = false;                     // a follow asked for this turn
@@ -271,62 +272,12 @@ NSString *number(size_t n) {
     return [NSNumberFormatter localizedStringFromNumber:@(n) numberStyle:NSNumberFormatterDecimalStyle];
 }
 
-const std::map<int, std::string> &entityNames() {
-    static std::map<int, std::string> names;
-    if (names.empty())
-        for (const adif::CountryInfo &c : ADIFCountries().all())
-            if (!names.count(c.dxcc)) names[c.dxcc] = c.name;
-    return names;
-}
-
-// A grid's rows made again: label and value, the label faint and trailing (as QSO Details' facts).
-void fillGrid(NSGridView *grid, const std::vector<std::tuple<NSString *, NSString *, NSString *>> &rows) {
-    clearGrid(grid);
-    for (const auto &[ident, name, value] : rows) {
-        NSTextField *l = [NSTextField labelWithString:name];
-        l.font = theme::small();
-        l.textColor = theme::faint();
-        NSTextField *v = label(value, theme::small(), NSColor.labelColor);
-        v.identifier = ident;
-        [grid addRowWithViews:@[ l, v ]];
-    }
-}
-
-// "20m 120 · 40m 80 · 15m 20", the first few, then how many more.
-NSString *line(const std::vector<lc::Count> &counts, size_t few, std::function<std::string(const std::string &)> name) {
-    NSMutableArray *parts = [NSMutableArray array];
-    for (size_t i = 0; i < counts.size() && i < few; ++i)
-        [parts addObject:[NSString stringWithFormat:@"%@ %@", ADIFString(name ? name(counts[i].key) : counts[i].key), number(counts[i].qsos)]];
-    if (counts.size() > few) [parts addObject:TF(@"{n} more", @{@"n" : number(counts.size() - few)})];
-    return parts.count ? [parts componentsJoinedByString:@"  ·  "] : @"—";
-}
-
 // The rows the panels count: those shown (the search and the filters), by model row.
 std::vector<bool> shownMask() {
     std::vector<bool> mask(table.recs.size(), false);
     for (NSInteger row : [table.w.table shownRows])
         if (row >= 0 && (size_t)row < mask.size()) mask[(size_t)row] = true;
     return mask;
-}
-
-void fillSummary(const std::vector<lf::Facts> &qsos, const std::vector<bool> &mask) {
-    const lc::Summary s = lc::summarize(qsos, mask);
-    NSString *confirmed = s.qsos ? TF(@"{n} (LoTW {lotw} · eQSL {eqsl} · card {card})",
-                                      @{@"n" : number(s.confirmed), @"lotw" : number(s.lotw), @"eqsl" : number(s.eqsl), @"card" : number(s.card)})
-                                 : @"—";
-    auto entity = [](const std::string &key) {
-        auto it = entityNames().find(std::atoi(key.c_str()));
-        return it == entityNames().end() ? "DXCC " + key : it->second;
-    };
-    fillGrid(panels.summary, {
-                                 {@"table.summary.qsos", T(@"QSOs"), number(s.qsos)},
-                                 {@"table.summary.confirmed", T(@"Confirmed"), confirmed},
-                                 {@"table.summary.bands", T(@"Bands"), line(s.bands, 8, nullptr)},
-                                 {@"table.summary.modes", T(@"Modes"), line(s.modes, 6, nullptr)},
-                                 {@"table.summary.years", T(@"Years"), line(s.years, 6, nullptr)},
-                                 {@"table.summary.entities", TF(@"Entities ({n})", @{@"n" : number(s.entities.size())}),
-                                  line(s.entities, 5, entity)},
-                             });
 }
 
 void fillAwards(const std::vector<lf::Facts> &qsos, const std::vector<bool> &mask) {
@@ -568,8 +519,7 @@ void make() {
 
     panels.map = [[ADIFLogbookMap alloc] initWithFrame:NSMakeRect(0, 0, 300, 190)];
     panels.map.identifier = @"table.map";
-    panels.summary = grid(2);
-    panels.summary.identifier = @"table.summary";
+    panels.summary = makeSummary();
     panels.awards = grid(3);
     panels.awards.identifier = @"table.awards";
     for (NSInteger c = 1; c < 3; ++c) [panels.awards columnAtIndex:c].xPlacement = NSGridCellPlacementTrailing;
@@ -596,7 +546,7 @@ void make() {
     detailsPage.alignment = NSLayoutAttributeLeading;
     detailsPage.spacing = 6;
     for (NSView *v in @[ heading, details ]) [v.widthAnchor constraintEqualToAnchor:detailsPage.widthAnchor].active = YES;
-    NSView *contents[kPanelKinds] = {detailsPage, nil, inset(panels.summary), awards};
+    NSView *contents[kPanelKinds] = {detailsPage, nil, panels.summary, awards};
     for (int k = 0; k < kPanelKinds; ++k) {
         panels.scrolls[k] = contents[k] ? scrolling(contents[k]) : nil;
         panels.sections[k] = panels.scrolls[k] ?: panels.map;
@@ -734,7 +684,7 @@ void followNow() {
     std::vector<bool> mask = shownMask();
     if (on.count("map")) fillMap(qsos, mask);
     if (!panels.countsStale && mask == panels.countedMask) return;
-    if (on.count("summary")) fillSummary(qsos, mask);
+    if (on.count("summary")) fillSummary(mask);
     if (on.count("awards")) fillAwards(qsos, mask);
     panels.countsStale = false;
     panels.countedMask = std::move(mask);
@@ -750,7 +700,8 @@ void makePanels() {
     table.w.sideWidth = settings::tableSideWidth.get();
     table.w.onSideWidth = ^(CGFloat width) { settings::tableSideWidth.set(std::lround(width)); };
     table.w.sideView = panels.column;
-    settings::observe({&settings::tablePanels.spec, &settings::tableSidePlace.spec, &settings::tableSideShare.spec}, panels.column,
+    settings::observe({&settings::tablePanels.spec, &settings::tableSidePlace.spec, &settings::tableSideShare.spec, &settings::tableSummary.spec},
+                      panels.column,
                       ^(NSNotification *) { panelsFollow(true); });
     ui::observe(ADIFViewChangedNotification, nil, panels.column, ^(NSNotification *) { panelsFollow(); });
     place();

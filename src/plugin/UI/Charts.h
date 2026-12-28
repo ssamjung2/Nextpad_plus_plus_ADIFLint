@@ -9,12 +9,23 @@
 // thick with 4-point rounded ends, square at the baseline; 2-point lines; hairline grid lines in the separator colour; values in the
 // text colours, never the series colour; each mark's value in its tooltip; the Text view is the table behind them. AppKit only.
 //
-// Hosting: Log Summary's task window, its Charts view (Tools/Summary.mm).
+// Hosting: Log Summary's task window, its Charts view (Tools/Summary.mm). The Logbook's Summary shares its colours (charts::).
 #pragma once
 
 #import <Cocoa/Cocoa.h>
 
 #include "adif_stats.h"
+
+namespace charts {
+
+/// Whether a view is drawn dark.
+bool isDark(NSView *view);
+/// The one series' blue: its light step on a light background, its dark step on a dark one.
+NSColor *series(bool dark);
+/// The blue ramp for a heat grid, `t` in (0, 1]: more is darker on light, lighter on dark.
+NSColor *ramp(double t, bool dark);
+
+}  // namespace charts
 
 /// The charts of a log's summary, one under another, as tall as they need at the view's width (it sets its own height).
 @interface ADIFChartsView : NSView <NSViewToolTipOwner>

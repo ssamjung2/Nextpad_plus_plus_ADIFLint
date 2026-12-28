@@ -604,6 +604,9 @@ inline constexpr Flag tableFiltersHidden{"tableFiltersHidden", kOff, kView, Owne
 /// The Logbook's panels shown at the table's right, by name ("details", "map", "summary", "awards"): details, and the first named of
 /// the other three; "none" with every one off (empty reads as its default).
 inline constexpr Text tablePanels{"tablePanels", kList, "details,map", ",", kView, Owner::logTable, page::none, panel::logTable};
+/// The Summary's blocks, from its top, by name ("bands"), each with its form ("bands:table", "numbers"; bars) and its sort (":most",
+/// ":order") when not its own; one arrangement for every log; "none" with none (empty reads as its default).
+inline constexpr Text tableSummary{"tableSummary", kList, "glance,confirmed,overtime,bands,entities", ",", kView, Owner::logTable, page::none, panel::logTable};
 /// The toolbar items added once to an arrangement kept before they were in the default set (LogbookToolbar.mm), by identifier.
 inline constexpr Text tableToolbarAdded{"tableToolbarAdded", kList, "", ",", kInternal, Owner::logTable, page::none, panel::logTable};
 /// Their column's width, in points.

@@ -200,11 +200,95 @@ void panels() {
     CHECK(sections() == "details summary" && lit() == "1010" && [caption hasPrefix:@"4 QSOs shown"],
           "Logbook panels: the Panels menu puts Summary in the Map's place (%s; lit %s); none chosen, the Map counted the QSOs shown (%s)",
           sections().c_str(), lit().c_str(), caption.UTF8String);
-    CHECK(text(@"table.summary.qsos") == "4" && text(@"table.summary.confirmed").rfind("3 (LoTW 1", 0) == 0 &&
-              text(@"table.summary.bands").find("20m 2") != std::string::npos,
-          "Logbook panels: Summary counts 4 QSOs (%s), 3 confirmed (%s), 20m 2 (%s)", text(@"table.summary.qsos").c_str(),
-          text(@"table.summary.confirmed").c_str(), text(@"table.summary.bands").c_str());
+    // The Summary's blocks, as VoiceOver reads them; a bar pressed as VoiceOver presses it (what a click does); the menu's items.
+    auto block = [&](const char *what) { return view([@"table.summary." stringByAppendingString:@(what)]); };
+    auto read = [&](const char *what) {
+        std::string out;
+        for (NSAccessibilityElement *e in block(what).accessibilityChildren) out += (out.empty() ? "" : "; ") + std::string(e.accessibilityLabel.UTF8String);
+        return out;
+    };
+    auto order = [&]() {
+        std::string out;
+        NSArray *blocks = [view(@"table.summary").subviews sortedArrayUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+            return [@(NSMinY(a.frame)) compare:@(NSMinY(b.frame))];
+        }];
+        for (NSView *b in blocks) out += (out.empty() ? "" : " ") + std::string([b.identifier substringFromIndex:14].UTF8String);
+        return out;
+    };
+    auto press = [&](const char *what, NSString *starts) {
+        for (NSAccessibilityElement *e in [block(what).accessibilityChildren copy])
+            if ([e.accessibilityLabel hasPrefix:starts]) {
+                const bool done = [e accessibilityPerformPress];
+                pump(0.3);
+                return done;
+            }
+        return false;
+    };
+    auto pick = [&](const char *what, NSString *ident) {  // an item of the block's right-click menu, in it or a submenu
+        NSMenu *m = [block(what) menuForEvent:[NSEvent new]];
+        for (NSMenuItem *mi in m.itemArray)
+            for (NSMenu *in in mi.submenu ? @[ m, mi.submenu ] : @[ m ])
+                for (NSInteger i = 0; i < in.numberOfItems; ++i)
+                    if ([[in itemAtIndex:i].identifier isEqualToString:[@"table.summary." stringByAppendingString:ident]]) {
+                        if (![in itemAtIndex:i].enabled) return false;
+                        [in performActionForItemAtIndex:i];
+                        pump(0.3);
+                        return true;
+                    }
+        return false;
+    };
+    CHECK(order() == "glance confirmed overtime bands entities hint" && read("glance") == "4 QSOs; 4 calls; 4 entities; 75% confirmed" &&
+              read("confirmed") == "LoTW: 1 QSO (25%); eQSL: 1 QSO (25%); Card: 1 QSO (25%); QRZ.com: 0 QSOs (0%)" &&
+              read("bands") == "40m: 1 QSO (25%); 20m: 2 QSOs (50%); 15m: 1 QSO (25%)",
+          "Logbook panels: the Summary comes with five blocks (%s): %s | %s | %s", order().c_str(), read("glance").c_str(),
+          read("confirmed").c_str(), read("bands").c_str());
+    CHECK(read("overtime") == "Choose a year; 2024: 1 QSO (25%); 2025: 1 QSO (25%); 2026: 2 QSOs (50%)",
+          "Logbook panels: QSOs over time by year (%s)", read("overtime").c_str());
     snapshot(lw, "logbook-summary");
+    // A bar filters the table to it, by the bar's own control when it has one; the block keeps its other bars; again undoes it.
+    auto rowsShown = [&]() { return (int)[gt.dataSource numberOfRowsInTableView:gt]; };
+    NSPopUpButton *bandFilter = (NSPopUpButton *)view(@"table.filter.band");
+    const bool pressed = press("bands", @"20m");
+    const int on20 = rowsShown();
+    const std::string kept = read("bands"), tiles = read("glance"), popUp = bandFilter.titleOfSelectedItem.UTF8String;
+    press("bands", @"40m");
+    const int on40 = rowsShown();
+    press("bands", @"40m");
+    CHECK(pressed && on20 == 2 && popUp == "20m" && kept.find("40m: 1 QSO (25%)") != std::string::npos && tiles.rfind("2 QSOs", 0) == 0 &&
+              on40 == 1 && rowsShown() == 4,
+          "Logbook panels: 20m clicked shows %d rows (Band: %s; the other bars kept: %s; %s), 40m %d, again all %d", on20, popUp.c_str(),
+          kept.c_str(), tiles.c_str(), on40, rowsShown());
+    press("overtime", @"2026");
+    const int in2026 = rowsShown();
+    press("overtime", @"2026");
+    CHECK(in2026 == 2 && rowsShown() == 4, "Logbook panels: 2026 clicked shows %d rows, again %d", in2026, rowsShown());
+    // The menu: add (under the block clicked), a form, a sort, move, remove, copy; kept in the setting.
+    const bool added = pick("bands", @"add.modes") && pick("bands", @"form.table") && pick("bands", @"sort.most") && pick("modes", @"up");
+    const std::string arranged = iniValue("tableSummary"), sorted = read("bands"), modes = read("modes");
+    press("modes", @"FT8");
+    const int ft8 = rowsShown();
+    [(NSButton *)view(@"table.filter.clear") performClick:nil];
+    pump(0.3);
+    CHECK(added && arranged == "glance,confirmed,overtime,modes,bands:table:most,entities" && sorted.rfind("20m", 0) == 0 &&
+              modes.rfind("FT8: 2 QSOs", 0) == 0 && ft8 == 2 && rowsShown() == 4,
+          "Logbook panels: Modes added and moved up, Bands a table, most first (%s; %s; %s); FT8 clicked %d rows, Clear %d", arranged.c_str(),
+          sorted.c_str(), modes.c_str(), ft8, rowsShown());
+    pick("modes", @"add.hours"), pick("modes", @"add.new"), pick("modes", @"add.distance"), pick("modes", @"add.activations");
+    CHECK(read("hours").find("Thursday 12:00") != std::string::npos && read("new").find("2026: 2 Entities, 1 States") != std::string::npos &&
+              read("activations").empty(),
+          "Logbook panels: Hours of the Day (%s), New Ones (%s), Activations none (%s)", read("hours").c_str(), read("new").c_str(),
+          read("activations").c_str());
+    [view(@"table.panel.summary") layoutSubtreeIfNeeded];
+    snapshot(view(@"table.summary").window, "logbook-summary-more");
+    const bool copied = pick("bands", @"text");
+    const std::string pasted = [gClipboard stringForType:NSPasteboardTypeString].UTF8String ?: "";
+    const bool drawn = pick("bands", @"picture") && [gClipboard dataForType:NSPasteboardTypePNG].length > 500;
+    CHECK(copied && pasted == "Bands\n20m\t2\t50%\n40m\t1\t25%\n15m\t1\t25%\n" && drawn, "Logbook panels: Bands copied as text (%s) and a picture (%d)",
+          pasted.c_str(), drawn);
+    const bool removed = pick("distance", @"remove") && !block("distance");
+    pick("glance", @"standard");
+    CHECK(removed && order() == "glance confirmed overtime bands entities hint", "Logbook panels: Distance removed (%d); Standard Summary (%s)",
+          removed, order().c_str());
     NSTextField *said = (NSTextField *)view(@"qsodetails.hint");
     const CGFloat needs = [said.cell cellSizeForBounds:NSMakeRect(0, 0, NSWidth(said.frame), 1000)].height;
     CHECK(NSHeight(said.frame) + 0.5 >= needs, "Logbook panels: the hint whole, %.0f high of the %.0f its text takes", NSHeight(said.frame), needs);
@@ -229,10 +313,10 @@ void panels() {
     pump(0.3);
     const std::string dxcc = text(@"table.awards.dxcc.worked");
     tab(1);
-    const std::string qsos = text(@"table.summary.qsos");
+    const std::string qsos = read("glance");
     tab(0);
     caption = view(@"table.map").accessibilityLabel;
-    CHECK(at >= 0 && qsos == "2" && dxcc == "2" && [caption hasPrefix:@"2 QSOs shown"],
+    CHECK(at >= 0 && qsos.rfind("2 QSOs", 0) == 0 && dxcc == "2" && [caption hasPrefix:@"2 QSOs shown"],
           "Logbook panels: Band 20m: Summary %s, DXCC %s, the Map %s", qsos.c_str(), dxcc.c_str(), caption.UTF8String);
     NSButton *clear = (NSButton *)view(@"table.filter.clear");
     [clear sendAction:clear.action to:clear.target];

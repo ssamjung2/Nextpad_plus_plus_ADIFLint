@@ -581,6 +581,60 @@ std::vector<bool> filterRowsFor(std::string_view text, const adif::LintResult &r
     return out;
 }
 
+namespace {
+
+// The bar's control for a bar of the Summary, and its choice there; kKinds when it has none (Filter::pick). Modes have none: the
+// Mode filter's SSB takes USB and LSB too, the Summary counts them apart.
+std::pair<Kind, std::string> controlFor(const std::string &what, const std::string &name) {
+    if (what == "bands") return {kBand, name};
+    if (what == "entities") return {kCountry, name};
+    if (what == "cqzones") return {kZone, "c" + name};
+    if (what == "ituzones") return {kZone, "i" + name};
+    if (what == "grids") return {kGrid, name};
+    if (what == "years") return {kDate, name + "0101-" + name + "1231"};
+    if (what == "months") return {kDate, name + "01-" + name + "31"};  // compared as text: the 31st ends every month
+    if (what == "confirmed" && name != "qrz")
+        return {kConfirmation, std::to_string((int)(name == "lotw" ? lf::Confirmation::lotw : name == "eqsl" ? lf::Confirmation::eqsl : lf::Confirmation::card))};
+    return {kKinds, ""};
+}
+
+// The last day of a month of the filter's text dates ("20260231" is no day): for the date pickers and the bar's own text.
+NSDate *dayOf(const std::string &d, bool last) {
+    NSCalendar *utc = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
+    utc.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+    NSDateComponents *c = [[NSDateComponents alloc] init];
+    c.year = std::stoi(d.substr(0, 4)), c.month = std::stoi(d.substr(4, 2)) + (last ? 1 : 0), c.day = last ? 0 : 1;  // day 0: the one before
+    return [utc dateFromComponents:c];
+}
+
+}  // namespace
+
+bool barFiltered(const std::string &what, const std::string &name) {
+    const auto [kind, key] = controlFor(what, name);
+    const lf::Filter &f = table.filter;
+    if (kind == kKinds) return f.pickWhat == what && f.pick == name;
+    if (kind == kGrid) return f.grid == key;
+    if (kind == kDate)
+        return bar.date == "range" && f.from == key.substr(0, 8) && f.to == ADIFStd(day(dayOf(key.substr(9), true)));
+    return keyOf(kind) == key;
+}
+
+void filterToBar(const std::string &what, const std::string &name) {
+    const auto [kind, key] = controlFor(what, name);
+    const bool off = barFiltered(what, name);
+    if (kind == kKinds) {
+        table.filter.pickWhat = off ? "" : what, table.filter.pick = off ? "" : name;
+    } else if (kind == kGrid) {
+        table.filter.grid = off ? "" : key;
+    } else if (kind == kDate) {
+        bar.date = off ? "" : "range";
+        if (!off) bar.dateFrom = dayOf(key, false), bar.dateTo = dayOf(key.substr(9), true);
+    } else {
+        return choose(kind, off ? "" : key, nil);
+    }
+    follow();
+}
+
 void clearFilters() {
     table.filter = lf::Filter();
     bar.date.clear(), bar.distance.clear();

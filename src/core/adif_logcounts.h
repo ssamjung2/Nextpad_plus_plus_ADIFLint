@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -57,6 +58,23 @@ extern const Accepts kDxcc, kWas, kWaz, kVucc;
 
 /// The summary of the QSOs `counted` lets through (by index into `qsos`; empty counts every one).
 Summary summarize(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
+/// The same QSOs counted under one block's keys (logfilter::keysOf's `what`), in the keys' own order: bands by frequency, zones by
+/// number, the rest by name. A QSO at two of your parks counts under each.
+std::vector<Count> countBy(std::string_view what, const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
+/// The entities, US states and grid squares worked for the first time in a year.
+struct NewOnes {
+    std::string year;
+    size_t entities = 0, states = 0, grids = 0;
+};
+/// What was new in each year, oldest first, among the same QSOs (a QSO without a date counts nowhere).
+std::vector<NewOnes> newOnes(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
+/// How far the same QSOs were: the longest and whose it was, the average, and how many have no distance (longest -1: none has).
+struct Distances {
+    double longest = -1, average = -1;
+    std::string call;
+    size_t unknown = 0;
+};
+Distances distances(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
 /// The awards' tallies for the same QSOs.
 Awards awards(const std::vector<logfilter::Facts> &qsos, const std::vector<bool> &counted);
 

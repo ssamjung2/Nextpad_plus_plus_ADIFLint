@@ -8,6 +8,8 @@
 #include "adif_geo.h"
 #include "adif_tools.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <map>
 
@@ -52,10 +54,54 @@ int Filter::count() const {
     n += distanceUnknown || kmFrom >= 0 || kmTo >= 0;
     n += power != Power::any;
     n += problems != Problems::any;
+    n += !pick.empty();
     return n;
 }
 
+std::vector<std::string> keysOf(std::string_view what, const Facts &q) {
+    using Keys = std::vector<std::string>;
+    auto one = [](const std::string &name) { return name.empty() ? Keys() : Keys{name}; };
+    auto numbered = [](int n) { return n > 0 ? Keys{std::to_string(n)} : Keys(); };
+    if (what == "bands") return one(q.band);
+    if (what == "modes") return one(q.submode.empty() ? q.mode : q.submode);
+    if (what == "entities") return numbered(q.dxcc);
+    if (what == "continents") return one(q.cont);
+    if (what == "states") return one(q.state);
+    if (what == "cqzones") return numbered(q.cq);
+    if (what == "ituzones") return numbered(q.itu);
+    if (what == "grids") return one(q.grid.size() >= 4 ? q.grid.substr(0, 4) : "");
+    if (what == "years") return one(q.date.size() == 8 ? q.date.substr(0, 4) : "");
+    if (what == "months") return one(q.date.size() == 8 ? q.date.substr(0, 6) : "");
+    if (what == "contests") return one(q.contest);
+    if (what == "satellites") return one(q.sat);
+    if (what == "calls") return one(q.call);
+    if (what == "activations") return q.myParks;
+    if (what == "hours") {
+        long day = 0, epoch = 0;
+        if (q.time.size() < 4 || !std::isdigit((unsigned char)q.time[0]) || !std::isdigit((unsigned char)q.time[1]) ||
+            !parseAdifDate(q.date, &day) || !parseAdifDate("19700101", &epoch))
+            return {};
+        const int hour = (q.time[0] - '0') * 10 + (q.time[1] - '0');
+        if (hour > 23) return {};
+        const long weekday = (((day - epoch) % 7 + 7) % 7 + 3) % 7;  // 1970-01-01 was a Thursday
+        return {std::to_string(weekday) + "-" + std::to_string(hour)};
+    }
+    if (what == "confirmed") {
+        Keys by;
+        if (q.byLotw) by.push_back("lotw");
+        if (q.byEqsl) by.push_back("eqsl");
+        if (q.byCard) by.push_back("card");
+        if (q.byQrz) by.push_back("qrz");
+        return by;
+    }
+    return {};
+}
+
 bool matches(const Filter &f, const Facts &q) {
+    if (!f.pick.empty()) {
+        const std::vector<std::string> under = keysOf(f.pickWhat, q);
+        if (std::find(under.begin(), under.end(), f.pick) == under.end()) return false;
+    }
     if (!f.band.empty() && lower(f.band) != q.band) return false;
     if (f.modeGroup >= 0 && q.modeGroup != f.modeGroup) return false;
     if (!f.mode.empty() && upper(f.mode) != q.mode && upper(f.mode) != q.submode) return false;
@@ -126,6 +172,10 @@ std::vector<Facts> facts(std::string_view text, const LintResult &lint, const Ma
         f.call = upper(r.get("CALL"));
         f.eqslAg = upper(r.get("EQSL_AG")) == "Y";
         f.satellite = upper(r.get("PROP_MODE")) == "SAT";
+        f.time = r.get("TIME_ON");
+        f.contest = upper(r.get("CONTEST_ID"));
+        f.sat = upper(r.get("SAT_NAME"));
+        f.byQrz = upper(r.get("APP_QRZLOG_STATUS")) == "C";
         if (auto it = byGroup.find(r.group); it != byGroup.end()) {
             const MapQso &q = *it->second;
             if (!q.iota.empty()) f.programs.insert("IOTA");
@@ -134,6 +184,8 @@ std::vector<Facts> facts(std::string_view text, const LintResult &lint, const Ma
             f.itu = q.areas.itu;
             f.state = q.areas.state;
             f.parks = q.potaHunted;
+            f.myParks = q.potaActivated;
+            f.cont = q.areas.cont;
             f.placed = q.areas.placed, f.lat = q.areas.lat, f.lon = q.areas.lon;
             if (f.km < 0) {
                 // Where it was: its exact place, else its grid square's centre (a country's middle is too far out to say).

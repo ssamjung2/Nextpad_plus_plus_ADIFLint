@@ -1641,8 +1641,19 @@ you choose:
   emptying a field removes it. **Add Field…** adds one the record hasn't, with its value.
 - **Map**: the QSOs chosen, else every QSO shown, where they were: confirmed ones solid, the rest hollow. It fits round them,
   the whole world when they spread wide.
-- **Summary**: the QSOs shown, how many are confirmed (by LoTW, eQSL and card), and the busiest bands, modes, years and
-  entities.
+- **Summary**: blocks that count the QSOs shown. It starts with **At a glance** (QSOs, calls, entities and how many are
+  confirmed), **Confirmed by** (LoTW, eQSL, card and QRZ.com), **QSOs over time** (click **All Years** for one year, month by
+  month), **Bands** and **Entities**. Point at a bar for its numbers; click it to filter the table to it, and again to undo.
+  The block you clicked keeps its other bars, so you can go from one band to the next. Right-click a block for its menu:
+  - **Add** puts another block under it: Modes, Continents, US States, CQ and ITU Zones, Grid Squares, Years, Hours of the Day
+    (UTC, by weekday), New Ones (entities, states and squares first worked each year), Distance, Activations (your parks),
+    Contests, Satellites, Stations Worked Most.
+  - **Show as** Bars, Numbers or Table, and **Sort** by most first or in order.
+  - **Move Up**, **Move Down**, **Remove**, **Copy as Picture**, **Copy as Text**.
+  - **Standard Summary** puts back the five it starts with. The arrangement is the same for every log.
+
+  QRZ.com's count is of QSOs its Logbook marks confirmed (in a log imported from it); **confirmed** in At a glance counts LoTW,
+  eQSL and cards.
 - **Awards**: DXCC, WAS (of 50; DC counts for Maryland), WAZ (of 40), VUCC by band (50 MHz and up, and satellites) and the POTA
   parks hunted, each worked and confirmed. Each counts only the confirmations its sponsor accepts: DXCC, WAS and VUCC take LoTW
   and QSL cards, not eQSL; WAZ also takes eQSL's Authenticity Guaranteed QSLs (EQSL_AG). POTA's hunter credit comes from the
