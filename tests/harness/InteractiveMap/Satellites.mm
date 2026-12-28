@@ -383,26 +383,34 @@ void satellites() {
               "a zoom beside the chosen ISS keeps the globe as it is turned (%.2f points off)", turned);
         // Map Display's tracks: one colour for all, and the line ahead never the line behind.
         pump(0.3);
-        auto reds = [&] {  // pixels of the scheme's red
+        // On a dark map and on a light one, each with its own red, whichever the tests before left.
+        auto reds = [&](unsigned hex) {  // pixels of that red
             NSBitmapImageRep *rep = mapImage();
-            NSColor *red = [NSColor colorWithSRGBRed:1 green:0x6B / 255.0 blue:0x61 / 255.0 alpha:1];
+            NSColor *red = [NSColor colorWithSRGBRed:(hex >> 16) / 255.0 green:(hex >> 8 & 0xFF) / 255.0 blue:(hex & 0xFF) / 255.0 alpha:1];
             int n = 0;
             for (NSInteger y = 0; y < rep.pixelsHigh; y += 2)
                 for (NSInteger x = 0; x < rep.pixelsWide; x += 2) n += colourGap([rep colorAtX:x y:y], red) < 0.06;
             return n;
         };
-        const int none = reds();
-        const bool wide = mapDisplayPick(@"trackwidth", @"Thick"), picked = mapDisplayPick(@"trackcolour", @"Red");
-        pump(0.3);
-        const int dashedReds = reds();
-        const bool solid = mapDisplayPick(@"trackstyle", @"Solid");
-        pump(0.3);
-        const int solidReds = reds();
-        snapshot(mapw, "map-satellites-track-red-solid");
-        CHECK(wide && picked && solid && none < 20 && dashedReds > none + 50 && solidReds > 1.2 * dashedReds,
-              "Map Display's tracks in red: %d of its pixels before, %d dashed, %d solid", none, dashedReds, solidReds);
-        mapDisplayPick(@"trackstyle", @"Dashed");
-        mapDisplayPick(@"trackcolour", @"By type");
+        NSString *paletteWas = ((NSPopUpButton *)mapDisplayControl(@"palette")).titleOfSelectedItem;
+        const bool wide = mapDisplayPick(@"trackwidth", @"Thick");
+        for (const auto &[palette, hex] : {std::pair<NSString *, unsigned>{@"Standard", 0xFF6B61}, {@"Light (for printing)", 0xC4241A}}) {
+            const bool on = mapDisplayPick(@"palette", palette);
+            pump(0.3);
+            const int none = reds(hex);
+            const bool picked = mapDisplayPick(@"trackcolour", @"Red");
+            pump(0.3);
+            const int dashedReds = reds(hex);
+            const bool solid = mapDisplayPick(@"trackstyle", @"Solid");
+            pump(0.3);
+            const int solidReds = reds(hex);
+            snapshot(mapw, hex == 0xFF6B61 ? "map-satellites-track-red-solid" : "map-satellites-track-red-light");
+            CHECK(wide && on && picked && solid && dashedReds > none + 50 && solidReds - none > 1.2 * (dashedReds - none),
+                  "Map Display's tracks in red, palette %s: %d of its pixels before, %d dashed, %d solid", palette.UTF8String, none, dashedReds, solidReds);
+            mapDisplayPick(@"trackstyle", @"Dashed");
+            mapDisplayPick(@"trackcolour", @"By type");
+        }
+        mapDisplayPick(@"palette", paletteWas);
         const bool thin = mapDisplayPick(@"trackwidth", @"Thin");
         pump(0.3);
         snapshot(mapw, "map-satellites-track-thin");
