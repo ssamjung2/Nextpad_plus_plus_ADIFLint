@@ -1478,6 +1478,7 @@ void accounts() {
 void countryFile() {
     run("Settings...");
     NSWindow *setw = settingsWindow();
+    madeSettingsPage(@"data");  // a page is made the first time it is shown, or asked for
     NSView *country = setw ? viewWithIdentifier(setw.contentView, @"settings.country") : nil;
     CHECK(country && findButton(country, @"Update"), "Country Data section with Update");
     if (country) {

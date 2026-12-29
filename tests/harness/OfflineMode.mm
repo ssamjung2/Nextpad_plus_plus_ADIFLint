@@ -78,6 +78,7 @@ void offline() {
     [awards orderOut:nil];
     run("Settings...");
     NSWindow *setw = settingsWindow();
+    madeSettingsPage(@"general");  // a page is made the first time it is shown, or asked for
     NSSwitch *box = (NSSwitch *)viewWithIdentifier(setw.contentView, @"settings.offline.switch");
     CHECK(box.state == NSControlStateValueOn, "Settings shows Offline Mode on");
     {  // A window with no status line says why in an alert on it, a sheet (HIG, Sheets): Settings' link to the rules, refused.

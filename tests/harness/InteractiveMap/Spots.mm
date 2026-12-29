@@ -149,6 +149,7 @@ void spots() {
     // Settings → Spot Sources: the cluster on the loopback port, PSKReporter with an address.
     run("Settings...");
     NSWindow *setw = settingsWindow();
+    madeSettingsPage(@"spot-sources");  // a page is made the first time it is shown, or asked for
     auto setField = [&](NSString *ident, NSString *value) {
         NSTextField *f = (NSTextField *)viewWithIdentifier(setw.contentView, ident);
         f.stringValue = value;

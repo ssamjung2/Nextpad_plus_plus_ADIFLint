@@ -26,6 +26,7 @@ void button() {
     // More's item shows Settings at Map Display (settingsAtMapDisplay): first with Settings closed (made, at another page); then open at
     // Station, with a callsign typed there and not saved, which it keeps. Each time Settings put back as it was.
     {
+        if (!settingsWindow()) run("Settings..."), doneWithSettings();  // made, and closed
         auto atMapDisplay = [&](std::string *said) { return settingsAtMapDisplay(said); };
         NSString *pageWas = settingsPageShown();
         bool closedBefore = settingsWindow() && !settingsWindow().visible && pageWas && ![pageWas isEqualToString:@"map-display"];
