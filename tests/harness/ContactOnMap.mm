@@ -94,7 +94,7 @@ void staticMap() {
     {  // Its surroundings: near your station too, a few states across, both in view.
         auto shown = [&] {
             [map.contentView display];
-            return ((NSRect(*)(id, SEL))objc_msgSend)(panelView(map), NSSelectorFromString(@"degreesShown"));
+            return ((NSValue *)[panelView(map) valueForKey:@"degreesShown"]).rectValue;
         };
         const NSRect far = shown();
         enter(@"GRIDSQUARE", @"EN52xa");

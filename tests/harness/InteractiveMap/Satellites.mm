@@ -149,11 +149,18 @@ void legendChecks() {
 
     NSButton *box = (NSButton *)viewWithIdentifier(mapw.contentView, @"map.legend");
     const bool on = box && box.state == NSControlStateValueOn;
-    const NSPoint corner = [mapView convertPoint:NSMakePoint(NSMidX(mapView.bounds), NSMinY(mapView.bounds) + 12) toView:nil];
-    NSMenu *menu = [mapView menuForEvent:mouse(NSEventTypeRightMouseDown, corner, 1)];
+    // The Map's own menu, from a place along its bottom edge with no marker under it: the satellites are where they are now, and a
+    // right-click on one of them has that satellite's menu.
+    NSMenu *menu = nil;
     NSMenuItem *item = nil;
-    for (NSMenuItem *mi in menu.itemArray)
-        if ([mi.identifier isEqualToString:@"map.menu.layer.legend"]) item = mi;
+    for (const double across : {0.5, 0.4, 0.6, 0.3, 0.7}) {
+        if (item) break;
+        const NSRect b = mapView.bounds;
+        const NSPoint at = [mapView convertPoint:NSMakePoint(NSMinX(b) + NSWidth(b) * across, NSMinY(b) + 12) toView:nil];
+        menu = [mapView menuForEvent:mouse(NSEventTypeRightMouseDown, at, 1)];
+        for (NSMenuItem *mi in menu.itemArray)
+            if ([mi.identifier isEqualToString:@"map.menu.layer.legend"]) item = mi;
+    }
     const bool ticked = item && item.state == NSControlStateValueOn;
     if (item) [menu performActionForItemAtIndex:[menu indexOfItem:item]];
     pump(0.3);
@@ -463,7 +470,7 @@ void satellites() {
     CHECK(orbit.size() == 5 && tracks == 1 && orbit["ISS"].track > 80 && placed == 5 && orbit["QO-100"].how == "edge" && issOut < 1.22,
           "in orbit at %s: %d track (the chosen ISS's, no rings), %d placed, QO-100 at the %s, the ISS %.2f radii from the middle", zoomShown().c_str(), tracks, placed,
           orbit["QO-100"].how.c_str(), issOut);
-    const NSRect legend = ((NSRect(*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"legendFrame"));
+    const NSRect legend = ((NSValue *)[mapView valueForKey:@"legendFrame"]).rectValue;
     CHECK(!NSIsEmptyRect(legend) && !NSPointInRect(NSMakePoint(orbit["QO-100"].x, orbit["QO-100"].y), legend),
           "QO-100's arrow is clear of the legend (%.0f, %.0f)", orbit["QO-100"].x, orbit["QO-100"].y);
     snapshot(mapw, "map-satellites-orbit");

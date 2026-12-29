@@ -26,6 +26,12 @@
 #include "adif_world.h"
 #include "adif_worked.h"
 
+/// ADIFMapView's, declared for the compiler: on Intel a large struct comes back another way (objc_msgSend_stret), which a cast of
+/// objc_msgSend doesn't choose.
+@interface NSObject (ADIFMapViewForTests)
+- (std::map<std::string, size_t>)qsosPerBand;
+@end
+
 namespace interactivemap {
 
 namespace {
@@ -481,7 +487,7 @@ void pictureLayers() {
     }
     {  // Set again unchanged, the log's band counts, the parks' filter and park places mark nothing; set changed, their layers.
         using Counts = std::map<std::string, size_t>;
-        auto counts = [] { return ((Counts (*)(id, SEL))objc_msgSend)(mapView, NSSelectorFromString(@"qsosPerBand")); };
+        auto counts = [] { return [(NSObject *)mapView qsosPerBand]; };
         auto setCounts = [](const Counts &c) { ((void (*)(id, SEL, Counts))objc_msgSend)(mapView, NSSelectorFromString(@"setQsosPerBand:"), c); };
         auto setFilter = [](const adif::MapFilter &f) {
             ((void (*)(id, SEL, const adif::MapFilter &, BOOL))objc_msgSend)(mapView, NSSelectorFromString(@"setParkFilter:on:"), f, NO);

@@ -949,7 +949,7 @@ static_assert(sizeof(adif::MapFilter) == sizeof(std::string) * 5 + sizeof(int) *
             if (part.method && ![ADIFMapView instancesRespondToSelector:part.method]) return 0;
         return 1;
     };
-    static const char *const kCards[] = {"areas", "programs", "places", "satellites"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines", "all"},
+    static const char *const kCards[] = {"areas", "programs", "places", "satellites"}, *const kBoxes[] = {"worked-all-labels", "all-labels-lines", "all", "all-labels"},
                              *const kKeys[] = {"-", "worked", "dxcc"};
     auto keyOf = [](const adif::settings::Flag *s) { return s ? s->key() : "-"; };
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
