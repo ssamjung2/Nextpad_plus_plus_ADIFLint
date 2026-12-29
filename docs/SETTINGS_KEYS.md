@@ -52,6 +52,7 @@ The columns:
 | `satelliteMoreNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `satelliteTransmittersNextAt` | internal | number | 0 |  | Satellites |  |  |  |  |  |
 | `panelSort` | view state | text |  |  | Record Panel |  | Record Panel |  |  |  |
+| `qsoFoldsOpen` | view state | list |  | separator "," | QSO (New QSO) |  | newqso |  |  |  |
 | `qsoLookup` | setting | choice |  | off\|country\|qrz\|hamqth | QSO (New QSO) |  | newqso |  |  |  |
 | `qsoProfile` | setting | text |  |  | Your Station |  | newqso |  |  |  |
 | `spotClusterOnLog` | setting | flag | off |  | Posting spots |  | newqso |  |  |  |

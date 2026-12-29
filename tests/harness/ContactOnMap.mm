@@ -140,8 +140,8 @@ void staticMap() {
     NSTextField *gridTitle = (NSTextField *)qsoControl(qw, @"GRIDSQUARE").accessibilityTitleUIElement;
     [findButton(qw.contentView, @"Log QSO") performClick:nil];
     const std::string refused = lastAnnounced();
-    CHECK([callTitle isKindOfClass:NSTextField.class] && [callTitle.stringValue isEqualToString:@"CALL"] &&
-              [gridTitle.stringValue isEqualToString:@"GRIDSQUARE"] && refused == "Fix the fields marked in red, then log.",
+    CHECK([callTitle isKindOfClass:NSTextField.class] && [callTitle.stringValue isEqualToString:@"Call"] &&
+              [gridTitle.stringValue isEqualToString:@"Grid"] && refused.find("Still needed: Call") != std::string::npos,
           "VoiceOver: New QSO's fields named by their labels (%s, %s); Log QSO with no call refused, and said: %s", callTitle.stringValue.UTF8String,
           gridTitle.stringValue.UTF8String, refused.c_str());
     enter(@"BAND", @"20m"), enter(@"MODE", @"CW"), enter(@"GRIDSQUARE", @"JO62");

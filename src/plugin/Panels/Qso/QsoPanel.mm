@@ -20,8 +20,10 @@
 #import "Foundation/Timers.h"
 
 #include "adif_layout.h"
+#include "adif_qsoform.h"
 
 #include <ctime>
+#include <set>
 
 // Problems in their colour; plain text dimmed.
 static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint() : theme::severity(severity); }
@@ -35,6 +37,17 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 }
 @end
 
+// A group folded to a line: the line, and the fields it shows and hides.
+@interface ADIFQsoFold : NSObject
+@property(nonatomic, copy) NSString *ident;
+@property(nonatomic) adif::qsoform::Group group;
+@property(nonatomic) NSView *header, *fields;
+@property(nonatomic) NSButton *triangle;
+@property(nonatomic) NSTextField *says;
+@end
+@implementation ADIFQsoFold
+@end
+
 #pragma mark - The view
 
 @implementation ADIFQsoPanel {
@@ -43,8 +56,16 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSTextField *_target, *_summary, *_note;
     NSScrollView *_scroll;
     ADIFFlippedView *_document;
-    NSGridView *_grid;
-    NSLayoutConstraint *_scrollHeight;
+    NSStackView *_stationBox, *_stationFields, *_callBox, *_form;  // the station's fields, in a box closed with them; CALL; the fields that scroll, in lines
+    NSTextField *_verdict;                           // under CALL: a duplicate, or what the contact is new for
+    NSImageView *_verdictMark;
+    NSStackView *_verdictRow;
+    NSButton *_stationTriangle;
+    ADIFQsoFold *_lookupFold, *_statusFold;
+    BOOL _hasStationFields;
+    std::set<std::string> _open, _troubled;  // the folds left open; those open for a problem, or the keyboard, in them
+    std::vector<std::string> _exchange;      // a running contest's fields
+    NSLayoutConstraint *_scrollLeast, *_scrollRoom;
     NSButton *_currentTime, *_log, *_close, *_fields, *_spots, *_contest;
     NSButton *_cancelEdit;              // Cancel, while a logged QSO is edited
     NSString *_targetText;              // the line at the top as setTarget: last said it (kept while editing)
@@ -64,14 +85,12 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     NSTimer *_timer;
     std::vector<ADIFQsoRow> _rows;
     NSMutableArray<NSTextField *> *_controls;  // NSTextField or NSComboBox, per row
-    NSMutableArray<NSTextField *> *_status;
 }
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _timeDigits = 6;
     _controls = [NSMutableArray array];
-    _status = [NSMutableArray array];
 
     // A normal window, not a floating panel: Apple's guidelines keep typing out of panels, and a
     // window stays in sight when you switch to another app to look something up.
@@ -106,9 +125,37 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     _document = [[ADIFFlippedView alloc] initWithFrame:NSZeroRect];
     _document.translatesAutoresizingMaskIntoConstraints = NO;
     _scroll.documentView = _document;
+    _stationFields = [self foldedStack];
+    _stationFields.identifier = @"qso.station.fields";
+    _stationBox = [self foldedStack];
+    [_stationBox addArrangedSubview:_stationFields];  // hidden there, it takes no height
+    [_stationFields.widthAnchor constraintEqualToAnchor:_stationBox.widthAnchor].active = YES;
+    _callBox = [self foldedStack];
+    _form = [self foldedStack];
+    _form.spacing = 8;
+    _form.identifier = @"qso.form";
+    [_document addSubview:_form];
+    _verdict = [NSTextField labelWithString:@""];
+    _verdict.identifier = @"qso.verdict";
+    _verdict.font = theme::callout();
+    _verdictMark = [[NSImageView alloc] initWithFrame:NSZeroRect];
+    _verdictMark.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:12 weight:NSFontWeightRegular];
+    _verdictMark.accessibilityElement = NO;  // the words say it
+    _verdictMark.hidden = YES;
+    _verdictRow = [NSStackView stackViewWithViews:@[ _verdictMark, _verdict ]];
+    _verdictRow.spacing = 5;
+    _verdictRow.alignment = NSLayoutAttributeCenterY;
+    _verdictRow.translatesAutoresizingMaskIntoConstraints = NO;
+    _verdict.lineBreakMode = NSLineBreakByTruncatingTail;
+    // Cut short (its tooltip has it all) before it widens the panel.
+    [_verdict setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _lookupFold = [self foldNamed:@"lookup" title:T(@"Looked up") group:adif::qsoform::Group::Lookup];
+    _statusFold = [self foldNamed:@"status" title:T(@"Upload and QSL status") group:adif::qsoform::Group::Status];
+    _stationTriangle = [self triangleFor:@"station" name:T(@"Station fields")];
 
-    _currentTime = [NSButton checkboxWithTitle:T(@"Use the current UTC date and time when logging") target:self
-                                        action:@selector(currentTimeChanged:)];
+    _currentTime = [NSButton checkboxWithTitle:T(@"Now") target:self action:@selector(currentTimeChanged:)];
+    _currentTime.toolTip = T(@"Use the current UTC date and time when logging");
+    _currentTime.identifier = @"qso.now";
     _currentTime.state = NSControlStateValueOn;
     _currentTime.translatesAutoresizingMaskIntoConstraints = NO;
 
@@ -177,7 +224,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     // Cut short (its tooltip has it all) before it widens the panel: below a console frame's fit (Console.mm).
     [_stationSummary setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     _station.identifier = @"qso.station";
-    _stationRow = [NSStackView stackViewWithViews:@[ [NSTextField labelWithString:T(@"Station:")], _station, _stationSummary ]];
+    _stationRow = [NSStackView stackViewWithViews:@[ _stationTriangle, [NSTextField labelWithString:T(@"Station:")], _station, _stationSummary ]];
     _stationRow.spacing = 8;
     _stationRow.alignment = NSLayoutAttributeCenterY;
     _stationRow.translatesAutoresizingMaskIntoConstraints = NO;
@@ -233,24 +280,30 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     [buttons addLeading:_close];
     [buttons addLeading:_cancelEdit];
     [buttons addLeading:_log];
-    for (NSView *v in @[ _target, _stationRow, _scroll, _currentTime, _lookupRow, _facts, _note, _summary, _spotGrid, _spotStatus, buttons ])
+    for (NSView *v in @[ _target, _stationRow, _stationBox, _callBox, _verdictRow, _scroll, _lookupRow, _facts, _note, _spotGrid, _spotStatus,
+                         _summary, buttons ])
         [root addSubview:v];
     // The link follows QSO Details opening and closing.
     ui::observe(ADIFPanelShownNotification, nil, self, ^(NSNotification *) { [me showDetailsLink]; });
     const CGFloat m = theme::kMargin;
-    _logAfterGrid = [buttons.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
-    _logAfterStatus = [buttons.topAnchor constraintEqualToAnchor:_spotStatus.bottomAnchor constant:8];
-    // The window's spare height goes to the message under the notes, and nowhere else: the lookup's line no taller than its row
+    _logAfterGrid = [_summary.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:8];
+    _logAfterStatus = [_summary.topAnchor constraintEqualToAnchor:_spotStatus.bottomAnchor constant:8];
+    // The window's spare height goes to the fields that scroll, and nowhere else: the lookup's line no taller than its row
     // (with none, nothing), Look up's row and Spot when logging no taller than their controls (not a gap above Look up, or between
-    // the boxes), the message the loosest.
+    // the boxes).
     for (NSView *v in @[ _facts, _lookupRow, _spotGrid ]) {
         NSLayoutConstraint *tight = [v.heightAnchor constraintEqualToConstant:0];
         tight.priority = NSLayoutPriorityDefaultLow + 1;
         tight.active = YES;
     }
-    [_summary setContentHuggingPriority:NSLayoutPriorityDefaultLow - 1 forOrientation:NSLayoutConstraintOrientationVertical];
-    _scrollHeight = [_scroll.heightAnchor constraintEqualToConstant:300];
-    _scrollHeight.priority = NSLayoutPriorityDefaultHigh - 1;
+    // Room for its fields when there is some, and no more than it needs unless there is height to spare.
+    _scrollLeast = [_scroll.heightAnchor constraintGreaterThanOrEqualToConstant:300];
+    _scrollLeast.priority = NSLayoutPriorityDefaultHigh - 1;
+    _scrollRoom = [_scroll.heightAnchor constraintEqualToConstant:300];
+    _scrollRoom.priority = NSLayoutPriorityDefaultLow - 1;
+    // The station's fields, while they show, under the station's row: closed, they take no height.
+    NSLayoutConstraint *closed = [_stationBox.heightAnchor constraintEqualToConstant:0];
+    closed.priority = NSLayoutPriorityDefaultLow + 1;
     [NSLayoutConstraint activateConstraints:@[
         [_target.topAnchor constraintEqualToAnchor:root.topAnchor constant:m],
         [_target.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
@@ -258,17 +311,30 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
         [_stationRow.topAnchor constraintEqualToAnchor:_target.bottomAnchor constant:8],
         [_stationRow.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_stationRow.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-m],
-        [_scroll.topAnchor constraintEqualToAnchor:_stationRow.bottomAnchor constant:8],
+        closed,
+        [_stationBox.topAnchor constraintEqualToAnchor:_stationRow.bottomAnchor constant:6],
+        [_stationBox.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
+        [_stationBox.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
+        [_callBox.topAnchor constraintEqualToAnchor:_stationBox.bottomAnchor constant:4],
+        [_callBox.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
+        [_callBox.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
+        [_verdictRow.topAnchor constraintEqualToAnchor:_callBox.bottomAnchor constant:4],
+        [_verdictRow.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m + 1],
+        [_verdictRow.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-m],
+        [_verdictRow.heightAnchor constraintGreaterThanOrEqualToConstant:16],  // its place kept: the fields don't move as it comes
+        [_form.topAnchor constraintEqualToAnchor:_document.topAnchor constant:4],
+        [_form.leadingAnchor constraintEqualToAnchor:_document.leadingAnchor],
+        [_form.trailingAnchor constraintEqualToAnchor:_document.trailingAnchor],
+        [_form.bottomAnchor constraintEqualToAnchor:_document.bottomAnchor constant:-4],
+        [_scroll.topAnchor constraintEqualToAnchor:_verdictRow.bottomAnchor constant:4],
         [_scroll.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_scroll.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
-        _scrollHeight,
-        [_scroll.heightAnchor constraintGreaterThanOrEqualToConstant:120],
+        _scrollLeast, _scrollRoom,
+        [_scroll.heightAnchor constraintGreaterThanOrEqualToConstant:80],
         [_document.leadingAnchor constraintEqualToAnchor:_scroll.contentView.leadingAnchor],
         [_document.trailingAnchor constraintEqualToAnchor:_scroll.contentView.trailingAnchor],
         [_document.topAnchor constraintEqualToAnchor:_scroll.contentView.topAnchor],
-        [_currentTime.topAnchor constraintEqualToAnchor:_scroll.bottomAnchor constant:8],
-        [_currentTime.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
-        [_lookupRow.topAnchor constraintEqualToAnchor:_currentTime.bottomAnchor constant:6],
+        [_lookupRow.topAnchor constraintEqualToAnchor:_scroll.bottomAnchor constant:8],
         [_lookupRow.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_lookupRow.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-m],
         [_facts.topAnchor constraintEqualToAnchor:_lookupRow.bottomAnchor constant:6],
@@ -277,17 +343,17 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
         [_note.topAnchor constraintEqualToAnchor:_facts.bottomAnchor constant:6],
         [_note.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_note.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
-        [_summary.topAnchor constraintEqualToAnchor:_note.bottomAnchor constant:6],
         [_summary.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_summary.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
-        [_summary.heightAnchor constraintGreaterThanOrEqualToConstant:34],  // room for a two-line message
-        [_spotGrid.topAnchor constraintEqualToAnchor:_summary.bottomAnchor constant:6],
+        [_summary.heightAnchor constraintGreaterThanOrEqualToConstant:17],
+        [_spotGrid.topAnchor constraintEqualToAnchor:_note.bottomAnchor constant:6],
         [_spotGrid.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_spotGrid.trailingAnchor constraintLessThanOrEqualToAnchor:root.trailingAnchor constant:-m],
         [_spotStatus.topAnchor constraintEqualToAnchor:_spotGrid.bottomAnchor constant:4],
         [_spotStatus.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [_spotStatus.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
         _logAfterGrid,
+        [buttons.topAnchor constraintEqualToAnchor:_summary.bottomAnchor constant:8],
         [buttons.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:m],
         [buttons.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-m],
         [buttons.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-m],
@@ -331,51 +397,116 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     }
     control.stringValue = ADIFString(row.value);
     control.placeholderString = row.required ? T(@"required") : @"";
-    control.toolTip = ADIFString(row.description);
-    control.font = [NSFont monospacedSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular];
+    control.toolTip = [self tipFor:row];
+    control.font = theme::monospaced(row.name == "CALL" ? theme::title1(NSFontWeightSemibold) : theme::body());
+    control.identifier = [@"qso.field." stringByAppendingString:ADIFString(row.name)];
     control.translatesAutoresizingMaskIntoConstraints = NO;
-    [control.widthAnchor constraintGreaterThanOrEqualToConstant:190].active = YES;
+    // Its share of its line, whatever is typed in it.
+    [control setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [control setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
     return control;
 }
 
-- (void)setRows:(const std::vector<ADIFQsoRow> &)rows {
-    _rows = rows;
-    [_grid removeFromSuperview];
-    [_controls removeAllObjects];
-    [_status removeAllObjects];
-    NSMutableArray<NSArray<NSView *> *> *cells = [NSMutableArray array];
-    for (const ADIFQsoRow &row : rows) {
-        NSTextField *label = [NSTextField labelWithString:ADIFString(row.name)];
-        label.font = [NSFont monospacedSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightMedium];
-        label.alignment = NSTextAlignmentRight;
-        label.toolTip = ADIFString(row.description);
-        NSTextField *control = [self makeControlForRow:row];
-        control.accessibilityTitleUIElement = label;  // VoiceOver names the field by it
-        NSTextField *status = [NSTextField labelWithString:@""];
-        status.font = theme::small();
-        status.lineBreakMode = NSLineBreakByTruncatingTail;
-        // Cut short (its tooltip has it all), never wider than the panel: the rows' problems take the room left.
-        [status setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-        [_controls addObject:control];
-        [_status addObject:status];
-        [cells addObject:@[ label, control, status ]];
-    }
-    _grid = [NSGridView gridViewWithViews:cells];
-    _grid.translatesAutoresizingMaskIntoConstraints = NO;
-    _grid.rowSpacing = 6;
-    _grid.columnSpacing = 8;
-    _grid.rowAlignment = NSGridRowAlignmentFirstBaseline;
-    // The problems' column takes what is left of the width rather than a width of its own: a column 150 wide makes the panel 493
-    // wide, past the console's narrowest frame for it (420), and its notes are cut off at the edge.
-    if (_grid.numberOfColumns == 3) [_grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
-    [_document addSubview:_grid];
+// A field's tooltip: its ADIF name, which its label says in plain words, and what ADIF says of it.
+- (NSString *)tipFor:(const ADIFQsoRow &)row {
+    return ADIFString(row.name + (row.description.empty() ? "" : "\n" + row.description));
+}
+
+// A field with its name over it.
+- (NSView *)cellForRow:(size_t)row {
+    NSTextField *label = [NSTextField labelWithString:ADIFString(adif::qsoform::label(_rows[row].name))];
+    label.font = theme::small();
+    label.textColor = theme::faint();
+    label.lineBreakMode = NSLineBreakByTruncatingTail;
+    label.toolTip = [self tipFor:_rows[row]];
+    [label setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSTextField *control = _controls[row];
+    control.accessibilityTitleUIElement = label;  // VoiceOver names the field by it
+    NSView *cell = [[NSView alloc] initWithFrame:NSZeroRect];
+    cell.translatesAutoresizingMaskIntoConstraints = label.translatesAutoresizingMaskIntoConstraints = NO;
+    [cell addSubview:label];
+    [cell addSubview:control];
     [NSLayoutConstraint activateConstraints:@[
-        [_grid.topAnchor constraintEqualToAnchor:_document.topAnchor constant:4],
-        [_grid.leadingAnchor constraintEqualToAnchor:_document.leadingAnchor],
-        [_grid.trailingAnchor constraintEqualToAnchor:_document.trailingAnchor],
-        [_grid.bottomAnchor constraintEqualToAnchor:_document.bottomAnchor constant:-4],
+        [label.topAnchor constraintEqualToAnchor:cell.topAnchor],
+        [label.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor constant:1],
+        [label.trailingAnchor constraintLessThanOrEqualToAnchor:cell.trailingAnchor],
+        [control.topAnchor constraintEqualToAnchor:label.bottomAnchor constant:2],
+        [control.leadingAnchor constraintEqualToAnchor:cell.leadingAnchor],
+        [control.trailingAnchor constraintEqualToAnchor:cell.trailingAnchor],
+        [control.bottomAnchor constraintEqualToAnchor:cell.bottomAnchor],
     ]];
-    _scrollHeight.constant = MIN(520.0, 30.0 * rows.size() + 8);
+    return cell;
+}
+
+// A line of the form: its fields side by side, each with its share of the width; a line with little in it leaves the rest empty. The
+// time's line ends with Now.
+- (NSView *)viewForLine:(const adif::qsoform::Line &)line now:(BOOL)now {
+    NSView *view = [[NSView alloc] initWithFrame:NSZeroRect];
+    view.translatesAutoresizingMaskIntoConstraints = NO;
+    double total = now ? 1 : 0;
+    for (const adif::qsoform::Cell &c : line.cells) total += c.weight;
+    if (line.group != adif::qsoform::Group::Call) total = MAX(total, 2.6);
+    const CGFloat gap = theme::kSpacing;
+    NSView *before = nil;
+    for (const adif::qsoform::Cell &c : line.cells) {
+        NSView *cell = [self cellForRow:c.row];
+        [view addSubview:cell];
+        const CGFloat share = c.weight / total;
+        NSLayoutConstraint *width = [cell.widthAnchor constraintEqualToAnchor:view.widthAnchor multiplier:share constant:-gap * (1 - share)];
+        width.priority = NSLayoutPriorityRequired - 1;  // no conflict while the view has no width yet
+        [NSLayoutConstraint activateConstraints:@[
+            width, [cell.topAnchor constraintEqualToAnchor:view.topAnchor], [cell.bottomAnchor constraintEqualToAnchor:view.bottomAnchor],
+            before ? [cell.leadingAnchor constraintEqualToAnchor:before.trailingAnchor constant:gap]
+                   : [cell.leadingAnchor constraintEqualToAnchor:view.leadingAnchor]
+        ]];
+        before = cell;
+    }
+    if (now && before) {
+        [view addSubview:_currentTime];
+        [NSLayoutConstraint activateConstraints:@[
+            [_currentTime.leadingAnchor constraintEqualToAnchor:before.trailingAnchor constant:gap],
+            [_currentTime.centerYAnchor constraintEqualToAnchor:_controls[line.cells.back().row].centerYAnchor],
+            [_currentTime.trailingAnchor constraintLessThanOrEqualToAnchor:view.trailingAnchor],
+        ]];
+    }
+    return view;
+}
+
+- (void)setRows:(const std::vector<ADIFQsoRow> &)rows {
+    using adif::qsoform::Group;
+    _rows = rows;
+    [_currentTime removeFromSuperview];  // in the line of the time, made again
+    for (NSStackView *stack in @[ _stationFields, _callBox, _form ])
+        for (NSView *v in [stack.arrangedSubviews copy]) [v removeFromSuperview];
+    [_controls removeAllObjects];
+    std::vector<std::string> names;
+    for (const ADIFQsoRow &row : rows) {
+        names.push_back(row.name);
+        [_controls addObject:[self makeControlForRow:row]];
+    }
+    auto add = [](NSStackView *stack, NSView *v) {
+        [stack addArrangedSubview:v];
+        [v.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
+    };
+    _hasStationFields = NO;
+    NSStackView *lookup = [self foldedStack], *status = [self foldedStack];
+    BOOL timed = NO;
+    for (const adif::qsoform::Line &line : adif::qsoform::lines(names, _exchange)) {
+        const BOOL now = line.group == Group::Time && !timed;
+        NSView *view = [self viewForLine:line now:now];
+        timed |= now;
+        if (line.group == Group::Station) add(_stationFields, view), _hasStationFields = YES;
+        else if (line.group == Group::Call) add(_callBox, view);
+        else if (line.group == Group::Lookup) add(lookup, view);
+        else if (line.group == Group::Status) add(status, view);
+        else add(_form, view);
+    }
+    if (lookup.arrangedSubviews.count) add(_form, _lookupFold.header), add(_form, lookup);
+    if (status.arrangedSubviews.count) add(_form, _statusFold.header), add(_form, status);
+    _lookupFold.fields = lookup;
+    _statusFold.fields = status;
+    _troubled.clear();
+    [self showFolds];
     [self updateTimeEditability];
     // Fit the window to the rows (keeping any width the user gave it). In the console the content is in its frame, and the window,
     // hidden, keeps its own width rather than the frame's: it comes back as it was.
@@ -386,6 +517,109 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
     CGFloat width = root.window == own ? NSWidth(root.frame) : [own contentRectForFrameRect:own.frame].size.width;
     [own setContentSize:NSMakeSize(MAX(width, fit.width), fit.height)];
 }
+
+#pragma mark - The folded lines
+
+- (NSStackView *)foldedStack {
+    NSStackView *stack = [NSStackView stackViewWithViews:@[]];
+    stack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    stack.alignment = NSLayoutAttributeLeading;
+    stack.spacing = 6;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    return stack;
+}
+
+- (NSButton *)triangleFor:(NSString *)ident name:(NSString *)name {
+    NSButton *b = [NSButton buttonWithTitle:@"" target:self action:@selector(foldPressed:)];
+    b.bezelStyle = NSBezelStyleDisclosure;
+    [b setButtonType:NSButtonTypePushOnPushOff];
+    b.identifier = [@"qso.fold." stringByAppendingString:ident];
+    b.accessibilityLabel = name;
+    b.toolTip = T(@"Show or hide these fields");
+    return b;
+}
+
+// Lookup's and Status's line: the triangle, its name, and what its fields say.
+- (ADIFQsoFold *)foldNamed:(NSString *)ident title:(NSString *)title group:(adif::qsoform::Group)group {
+    ADIFQsoFold *fold = [[ADIFQsoFold alloc] init];
+    fold.ident = ident;
+    fold.group = group;
+    fold.triangle = [self triangleFor:ident name:title];
+    NSTextField *name = [NSTextField labelWithString:title];
+    name.font = theme::callout(NSFontWeightSemibold);
+    fold.says = [NSTextField labelWithString:@""];
+    fold.says.font = theme::callout();
+    fold.says.textColor = theme::faint();
+    fold.says.lineBreakMode = NSLineBreakByTruncatingTail;
+    fold.says.identifier = [NSString stringWithFormat:@"qso.fold.%@.says", ident];
+    [fold.says setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    NSStackView *header = [NSStackView stackViewWithViews:@[ fold.triangle, name, fold.says ]];
+    header.spacing = 6;
+    header.alignment = NSLayoutAttributeCenterY;
+    fold.header = header;
+    return fold;
+}
+
+- (void)foldPressed:(NSButton *)sender {
+    NSString *ident = [sender.identifier substringFromIndex:@"qso.fold.".length];
+    const std::string key = ident.UTF8String;
+    if (sender.state == NSControlStateValueOn) _open.insert(key);
+    else _open.erase(key), _troubled.erase(key);
+    [self showFolds];
+    if (self.onFoldsChanged) self.onFoldsChanged();
+}
+
+- (std::set<std::string>)openFolds {
+    return _open;
+}
+
+- (void)setOpenFolds:(std::set<std::string>)open {
+    _open = std::move(open);
+    [self showFolds];
+}
+
+// Each folded group open as it was left, or while a field in it has a problem; and what its line says.
+- (void)showFolds {
+    auto isOpen = [&](const char *key) { return _open.count(key) || _troubled.count(key); };
+    const BOOL station = _hasStationFields && isOpen("station");
+    _stationTriangle.hidden = !_hasStationFields;
+    _stationTriangle.state = station ? NSControlStateValueOn : NSControlStateValueOff;
+    _stationFields.hidden = !station;
+    for (ADIFQsoFold *fold in @[ _lookupFold, _statusFold ]) {
+        const BOOL open = isOpen(fold.ident.UTF8String);
+        fold.triangle.state = open ? NSControlStateValueOn : NSControlStateValueOff;
+        fold.fields.hidden = !open;
+        [self sayFold:fold];
+    }
+    _scrollLeast.constant = _scrollRoom.constant = MIN(520.0, MAX(90.0, _form.fittingSize.height + 8));
+}
+
+- (void)sayFold:(ADIFQsoFold *)fold {
+    std::string text = adif::qsoform::foldedText(fold.group, [self values]);
+    fold.says.stringValue = text.empty() ? T(@"nothing yet") : ADIFString(text);
+    fold.says.toolTip = text.empty() ? nil : ADIFString(text);
+}
+
+// A field changed: the line of the group it is folded in says so.
+- (void)fieldSet:(const std::string &)name {
+    for (ADIFQsoFold *fold in @[ _lookupFold, _statusFold ])
+        if (adif::qsoform::groupOf(name, _exchange) == fold.group) [self sayFold:fold];
+}
+
+// The field's group unfolded, if it is folded: the keyboard is going to it.
+- (void)unfoldFor:(const std::string &)name {
+    const adif::qsoform::Group group = adif::qsoform::groupOf(name, _exchange);
+    if (!adif::qsoform::folds(group)) return;
+    _troubled.insert(group == adif::qsoform::Group::Station ? "station" : group == adif::qsoform::Group::Lookup ? "lookup" : "status");
+    [self showFolds];
+    [_root layoutSubtreeIfNeeded];
+}
+
+- (void)setExchange:(const std::vector<std::string> &)fields {
+    _exchange = fields;
+}
+
+#pragma mark - Values, problems and the lines that say them
 
 - (std::vector<std::pair<std::string, std::string>>)values {
     std::vector<std::pair<std::string, std::string>> out;
@@ -401,7 +635,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 
 - (void)setValue:(const std::string &)value forField:(const std::string &)name {
     NSInteger i = [self indexOf:name];
-    if (i >= 0) _controls[(NSUInteger)i].stringValue = ADIFString(value);
+    if (i < 0) return;
+    _controls[(NSUInteger)i].stringValue = ADIFString(value);
+    [self fieldSet:name];
 }
 
 - (void)setChoices:(const std::vector<std::string> &)choices forField:(const std::string &)name {
@@ -415,11 +651,36 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 }
 
 - (void)setRowStatus:(const std::vector<std::pair<int, std::string>> &)status {
-    for (size_t i = 0; i < _status.count && i < status.size(); ++i) {
-        _status[i].stringValue = ADIFString(status[i].second);
-        _status[i].toolTip = ADIFString(status[i].second);
-        _status[i].textColor = severityColor(status[i].first);
+    std::set<std::string> troubled;
+    for (size_t i = 0; i < _controls.count && i < status.size(); ++i) {
+        const auto &[severity, message] = status[i];
+        NSTextField *control = _controls[i];
+        NSString *tip = [self tipFor:_rows[i]];
+        control.toolTip = message.empty() ? tip : [NSString stringWithFormat:@"%@\n\n%@", ADIFString(message), tip];
+        control.accessibilityHelp = message.empty() ? nil : ADIFString(message);
+        const BOOL edged = severity >= 1;  // a note has no edge
+        control.wantsLayer = YES;
+        control.layer.cornerRadius = 5;
+        control.layer.borderWidth = edged ? 1.5 : 0;
+        control.layer.borderColor = edged ? severityColor(severity).CGColor : nil;
+        if (!edged) continue;
+        const adif::qsoform::Group group = adif::qsoform::groupOf(_rows[i].name, _exchange);
+        if (group == adif::qsoform::Group::Station) troubled.insert("station");
+        if (group == adif::qsoform::Group::Lookup) troubled.insert("lookup");
+        if (group == adif::qsoform::Group::Status) troubled.insert("status");
     }
+    if (troubled == _troubled) return;
+    _troubled = std::move(troubled);
+    [self showFolds];
+}
+
+- (void)setVerdict:(const std::string &)text symbol:(NSString *)symbol colour:(NSColor *)colour {
+    _verdictMark.image = text.empty() || !symbol ? nil : [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+    _verdictMark.hidden = !_verdictMark.image;
+    _verdictMark.contentTintColor = colour ?: theme::faint();
+    _verdict.textColor = colour ?: theme::faint();
+    _verdict.stringValue = ADIFString(text);
+    _verdict.toolTip = text.empty() ? nil : ADIFString(text);
 }
 
 - (void)setSummary:(const std::string &)text severity:(int)severity {
@@ -625,6 +886,7 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 - (void)appendText:(const std::string &)text toField:(const std::string &)name {
     NSInteger i = [self indexOf:name];
     if (i < 0) return;
+    [self unfoldFor:name];
     NSTextField *f = _controls[(NSUInteger)i];
     NSString *now = [f.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     f.stringValue = now.length ? [NSString stringWithFormat:@"%@; %@", now, ADIFString(text)] : ADIFString(text);
@@ -723,6 +985,8 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 #pragma mark - Editing and showing
 
 - (void)controlTextDidChange:(NSNotification *)notification {
+    const NSUInteger at = [_controls indexOfObjectIdenticalTo:notification.object];
+    if (at != NSNotFound) [self fieldSet:_rows[at].name];
     if (self.onChange) self.onChange();
 }
 
@@ -735,7 +999,9 @@ static NSColor *severityColor(int severity) { return severity < 0 ? theme::faint
 
 - (void)focusField:(const std::string &)name {
     NSInteger i = [self indexOf:name];
-    if (i >= 0) [self makeFirstResponder:_controls[(NSUInteger)i]];
+    if (i < 0) return;
+    [self unfoldFor:name];
+    [self makeFirstResponder:_controls[(NSUInteger)i]];
 }
 
 // The keyboard in its content, through its host: in the window its content is in (in the console, the console's).

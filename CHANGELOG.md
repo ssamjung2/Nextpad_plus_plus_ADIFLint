@@ -9,6 +9,14 @@ Versions before 0.8.0 were development builds and were not published.
 
 ## [Unreleased]
 
+### Added
+
+- **The QSO panel's fields in groups.** What you type for a contact is in the middle, side by side: the reports and the rest of the
+  contact, the radio, the time. Your station's fields, what the lookup fills and the upload and QSL status fold to a line each.
+  Names are in plain words, with the ADIF name in the tooltip. A line under the call says whether it is a duplicate or what it is
+  new for, and a line over **Log QSO** says **Ready to log** (and where it will also spot) or what is still needed. The record
+  written is the same, in the log's own field order.
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

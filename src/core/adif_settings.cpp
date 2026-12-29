@@ -451,7 +451,7 @@ const std::vector<const Spec *> &all() {
         // The Record Panel
         &panelSort.spec,
         // QSO (New QSO)
-        &qsoLookup.spec, &qsoProfile.spec, &spotClusterOnLog.spec, &spotPotaOnLog.spec, &spotClubsotaOnLog.spec, &spotHrdlogOnLog.spec,
+        &qsoFoldsOpen.spec, &qsoLookup.spec, &qsoProfile.spec, &spotClusterOnLog.spec, &spotPotaOnLog.spec, &spotClubsotaOnLog.spec, &spotHrdlogOnLog.spec,
         &spotOpenHamClockOnLog.spec,
         // Operating Aids
         &aidsOpportunities.spec, &aidsScriptsMode.spec, &aidsDismissed.spec, &aidsTextSize.spec, &aidsLayout.spec, &aidsFont.spec, &aidsColour.spec,

@@ -18,6 +18,8 @@
 #include "adif_lint.h"
 #include "adif_profiles.h"
 
+#include "adif_needs.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
@@ -100,6 +102,9 @@ void loadQsoRows(NppHandle h, const adif::LintResult &r, bool keepValues, bool k
 std::string qsoValue(const char *name);
 /// What the lookup says, under Look up, and its facts for QSO Details; DISTANCE filled when asked for. Then the aids, as at a pause.
 void showLookupInfo();
+/// Why the contact being typed is worth having (adif::contactInterest, against the active log): QSO Details' reasons, and the line
+/// under the call. Empty with no call.
+std::vector<adif::Interest> contactReasons();
 /// Looks CALL up a moment after the last change (a later call replaces it).
 void scheduleLookup();
 /// Looks CALL up unless it was looked up last: takes back what the last lookup filled and you haven't changed, fills the country

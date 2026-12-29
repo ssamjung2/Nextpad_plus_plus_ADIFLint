@@ -37,6 +37,7 @@
 #include "adif_parks.h"
 #include "adif_place.h"
 #include "adif_needs.h"
+#include "adif_qsoform.h"
 #include "adif_worked.h"
 #include "adif_regions.h"
 #include "adif_reference.h"
@@ -8776,6 +8777,7 @@ static void testSettingsPinned() {
         {"satelliteMoreNextAt", "", "0", ""},
         {"satelliteTransmittersNextAt", "", "0", ""},
         {"panelSort", "", "", ""},
+        {"qsoFoldsOpen", "", "", "separator \",\""},
         {"qsoLookup", "", "", "off|country|qrz|hamqth"},
         {"qsoProfile", "", "", ""},
         {"spotClusterOnLog", "", "off", ""},
@@ -9135,6 +9137,60 @@ static void testSettingsPinned() {
 
 // MARK: - Running the tests
 
+// The QSO panel's form: groups, lines, plain names, the folded lines, the line under the call and the line over Log QSO.
+static void testQsoForm() {
+    using namespace adif::qsoform;
+    CHECK(groupOf("call") == Group::Call && groupOf("RST_SENT") == Group::Contact && groupOf("SAT_NAME") == Group::Radio &&
+              groupOf("TIME_ON") == Group::Time && groupOf("MY_RIG") == Group::Station && groupOf("CONTEST_ID") == Group::Station &&
+              groupOf("CQZ") == Group::Lookup && groupOf("QRZCOM_QSO_UPLOAD_STATUS") == Group::Status && groupOf("ANYTHING_ELSE") == Group::Contact,
+          "each field in the group of who fills it");
+    CHECK(groupOf("CQZ", {"CQZ"}) == Group::Contact, "a contest's exchange is typed, so it is with the contact");
+    const std::vector<std::string> fields = {"QSO_DATE", "TIME_ON", "CALL",     "MODE", "BAND", "NOTES", "STATION_CALLSIGN", "GRIDSQUARE",
+                                             "RST_RCVD", "FREQ",    "RST_SENT", "DXCC", "CQZ",  "LOTW_QSL_SENT"};
+    auto names = [&](const std::vector<Line> &ls) {
+        std::string out;
+        for (const Line &l : ls) {
+            out += out.empty() ? "" : " | ";
+            for (size_t i = 0; i < l.cells.size(); ++i) out += (i ? " " : "") + fields[l.cells[i].row];
+        }
+        return out;
+    };
+    std::string plain = names(lines(fields));
+    CHECK(plain == "STATION_CALLSIGN | CALL | RST_SENT RST_RCVD GRIDSQUARE | NOTES | BAND FREQ MODE | QSO_DATE TIME_ON | DXCC CQZ | LOTW_QSL_SENT",
+          "the form's lines, a note on its own: %s", plain.c_str());
+    std::string contest = names(lines(fields, {"CQZ"}));
+    CHECK(contest.find("RST_SENT RST_RCVD CQZ GRIDSQUARE") != std::string::npos, "the exchange after the reports: %s", contest.c_str());
+    size_t cells = 0;
+    std::vector<std::string> every;
+    for (const char *f : {"NAME", "QTH", "STATE", "CNTY", "IOTA", "QSL_VIA", "POTA_REF", "SIG", "SIG_INFO", "COMMENT", "NOTES", "CALL"}) every.push_back(f);
+    std::set<size_t> seen;
+    for (const Line &l : lines(every)) {
+        double w = 0;
+        for (const Cell &c : l.cells) ++cells, seen.insert(c.row), w += c.weight;
+        CHECK(!l.cells.empty() && w <= 4.6, "no empty line, none too full (%.1f)", w);
+    }
+    CHECK(cells == every.size() && seen.size() == every.size(), "every field once");
+    CHECK(lines({}).empty(), "no fields, no lines");
+    CHECK(label("rst_sent") == "Report sent" && label("APP_X_Y") == "APP_X_Y", "plain words, or the ADIF name");
+
+    CHECK(foldedText(Group::Lookup, {{"DXCC", "230"}, {"COUNTRY", "GERMANY"}, {"CQZ", "14"}, {"ITUZ", ""}, {"CONT", "EU"}}) ==
+              "GERMANY \u00B7 CQ 14 \u00B7 EU",
+          "the lookup's line");
+    CHECK(foldedText(Group::Lookup, {{"DXCC", "230"}}) == "DXCC 230" && foldedText(Group::Lookup, {}).empty(), "with no country's name; with nothing");
+    CHECK(foldedText(Group::Status, {{"LOTW_QSL_SENT", "Y"}, {"QSL_SENT", ""}, {"CALL", "K1ABC"}}) == "LOTW_QSL_SENT Y", "the status fields that are set");
+
+    using K = adif::InterestKind;
+    CHECK(!verdict({}), "no reasons, no line");
+    CHECK(verdict({{K::NewDxcc, "a"}, {K::Duplicate, "b"}})->text == "b", "a duplicate before everything");
+    CHECK(verdict({{K::NewForActivation, "a"}, {K::ParkToPark, "b"}, {K::FirstQso, "c"}})->text == "b", "park to park before new for the activation");
+    CHECK(verdict({{K::Worked, "a"}, {K::Before, "b"}})->text == "b", "your QSOs with the call before the entity's");
+
+    CHECK(!ready({"MODE"}, "x", {}).ok && ready({"MODE"}, "x", {}).text == "Still needed: Mode", "what is missing, first");
+    CHECK(!ready({}, "Bad grid", {"pota.app"}).ok && ready({}, "Bad grid", {"pota.app"}).text == "Bad grid", "then the problem, and no spot promised");
+    CHECK(ready({}, "", {}).ok && ready({}, "", {}).text == "Ready to log", "ready");
+    CHECK(ready({}, "", {"pota.app", "DX cluster"}).text == "Ready to log. Will also spot: pota.app, DX cluster", "the spots, before they are sent");
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && std::string(argv[1]) == "--settings-table") return printSettingsTable();
     testStructure();
@@ -9203,6 +9259,7 @@ int main(int argc, char **argv) {
     testI18n();
     testSpotsCore();
     testHunt();
+    testQsoForm();
     testCluster();
     testJson();
     testOutlines();

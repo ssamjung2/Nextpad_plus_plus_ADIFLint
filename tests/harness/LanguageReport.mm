@@ -270,18 +270,9 @@ void report() {
         closeAll();
         runItemShown("Start Logging");
         pump(0.5);
-        NSTextField *call = nil;  // New QSO's CALL field, by its row's name (a field's, in any language), in the panel round its facts
-        for (NSView *up = show(@"newqso", @"qso.facts"); up && !call; up = up.superview) {
-            NSMutableArray<NSGridView *> *grids = [NSMutableArray array];
-            collect(up, NSGridView.class, grids);
-            for (NSGridView *grid in grids)
-                for (NSInteger r = 0; r < grid.numberOfRows && grid.numberOfColumns > 1 && !call; ++r) {
-                    NSView *name = [grid cellAtColumnIndex:0 rowIndex:r].contentView, *field = [grid cellAtColumnIndex:1 rowIndex:r].contentView;
-                    if ([name isKindOfClass:NSTextField.class] && [((NSTextField *)name).stringValue isEqualToString:@"CALL"] &&
-                        [field isKindOfClass:NSTextField.class])
-                        call = (NSTextField *)field;
-                }
-        }
+        NSTextField *call = nil;  // New QSO's CALL field, in the panel round its facts
+        for (NSView *up = show(@"newqso", @"qso.facts"); up && !call; up = up.superview)
+            call = (NSTextField *)viewWithIdentifier(up, @"qso.field.CALL");
         if (call) {
             call.stringValue = @"K1ABC";
             [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:call];

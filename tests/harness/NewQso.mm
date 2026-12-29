@@ -29,6 +29,22 @@ void logging() {
         [qw.contentView layoutSubtreeIfNeeded];
         CHECK(overlaps(qw.contentView) == 0, "New QSO controls do not overlap (%d overlaps)", overlaps(qw.contentView));
         snapshot(qw, "new-qso");
+        {  // The form: CALL the panel's width, just under the station's row while its fields are folded; the triangle opens them.
+            NSTextField *c = qsoControl(qw, @"CALL");
+            NSView *row = viewWithIdentifier(qw.contentView, @"qso.station"), *fields = viewWithIdentifier(qw.contentView, @"qso.station.fields");
+            auto top = [](NSView *v) { return NSMaxY([v convertRect:v.bounds toView:nil]); };
+            auto bottom = [](NSView *v) { return NSMinY([v convertRect:v.bounds toView:nil]); };
+            const CGFloat gap = bottom(row) - top(c), wide = NSWidth(c.frame) / NSWidth(qw.contentView.frame);
+            CHECK(fields.hidden && gap > 0 && gap < 45 && wide > 0.85, "the call the panel's width (%.2f), %.0f points under the station", wide, gap);
+            NSButton *open = (NSButton *)viewWithIdentifier(qw.contentView, @"qso.fold.station");
+            if (!open.hidden) {
+                [open performClick:nil];
+                [qw.contentView layoutSubtreeIfNeeded];
+                const bool shown = !fields.hidden && overlaps(qw.contentView) == 0 && ::ini().find("qsoFoldsOpen=station") != std::string::npos;
+                [open performClick:nil];
+                CHECK(shown && fields.hidden, "the station's fields open and fold by their triangle, and stay as left");
+            }
+        }
         NSTextField *call = qsoControl(qw, @"CALL"), *band = qsoControl(qw, @"BAND"), *freq = qsoControl(qw, @"FREQ");
         NSTextField *date = qsoControl(qw, @"QSO_DATE"), *rst = qsoControl(qw, @"RST_SENT");
         CHECK(call && band && freq && date && rst, "core rows present");
@@ -43,7 +59,8 @@ void logging() {
         std::string before = H.doc;
         [logButton performClick:nil];
         CHECK(H.doc == before, "nothing logged without CALL and MODE");
-        CHECK([summaryLabel(qw.contentView).stringValue containsString:@"marked in red"], "summary asks for the fields");
+        CHECK([summaryLabel(qw.contentView).stringValue containsString:@"Still needed: Call"] && band.superview && call.layer.borderWidth > 0,
+              "the line over Log QSO names what is missing, and its field is edged: %s", summaryLabel(qw.contentView).stringValue.UTF8String);
 
         call.stringValue = @"n0call";
         freq.stringValue = @"7.074";

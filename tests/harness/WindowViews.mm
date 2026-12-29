@@ -700,10 +700,10 @@ void activation() {
               "Activation's panel buttons, Offline and Night, and Park-to-Park never collapse into a pop-up (%ld, %ld, %ld)",
               (long)panels.controlRepresentation, (long)switches.controlRepresentation, (long)p2p.controlRepresentation);
     }
-    {  // New QSO's spare height, however tall its frame, goes to the message under the notes: Look up just under the time's box,
-       // Spot when logging's boxes one under the other.
+    {  // New QSO's spare height, however tall its frame, goes to the fields that scroll: Look up just under them, Spot when
+       // logging's boxes one under the other.
         NSView *qsoView = panelView(qsoWindow());
-        NSButton *now = findButton(qsoView, @"Use the current UTC date and time when logging");
+        NSView *now = viewWithIdentifier(qsoView, @"qso.form").enclosingScrollView;
         NSPopUpButton *lookUp = findPopupWith(qsoView, @"Country data");
         const CGFloat under = now && lookUp ? NSMinY([now convertRect:now.bounds toView:nil]) -
                                                   NSMaxY([lookUp convertRect:lookUp.bounds toView:nil])
@@ -717,7 +717,7 @@ void activation() {
         CGFloat gap = 0;
         for (size_t i = 1; i < boxes.size(); ++i) gap = std::max(gap, NSMinY(boxes[i - 1]) - NSMaxY(boxes[i]));
         CHECK(under >= 0 && under <= 16 && boxes.size() >= 2 && gap <= 12,
-              "Activation's New QSO: Look up just under the time's box (%.0f points), Spot when logging's %zu boxes one under the other "
+              "Activation's New QSO: Look up just under the fields (%.0f points), Spot when logging's %zu boxes one under the other "
               "(%.0f points apart at most)",
               under, boxes.size(), gap);
     }

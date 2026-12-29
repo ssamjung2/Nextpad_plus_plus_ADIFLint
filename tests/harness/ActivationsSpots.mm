@@ -308,11 +308,8 @@ void spots() {
             pump(0.2);
             if (getenv("ADIFLINT_DEBUG")) {
                 std::printf("after Log QSO: %s\n", summaryLabel(qw4.contentView).stringValue.UTF8String);
-                NSGridView *grid = findGrid(qw4.contentView);
-                for (NSInteger gr = 0; gr < grid.numberOfRows; ++gr)
-                    std::printf("  %s = [%s] %s\n", ((NSTextField *)[grid cellAtColumnIndex:0 rowIndex:gr].contentView).stringValue.UTF8String,
-                                ((NSTextField *)[grid cellAtColumnIndex:1 rowIndex:gr].contentView).stringValue.UTF8String,
-                                ((NSTextField *)[grid cellAtColumnIndex:2 rowIndex:gr].contentView).stringValue.UTF8String);
+                for (const std::string &name : qsoRowNames(qw4))
+                    std::printf("  %s = [%s]\n", name.c_str(), qsoControl(qw4, @(name.c_str())).stringValue.UTF8String);
             }
             auto summaryFor = [&](NSString *park) {
                 qsoControl(qw4, @"CALL").stringValue = @"WG0Y";
@@ -320,7 +317,7 @@ void spots() {
                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification
                                                                     object:qsoControl(qw4, @"CALL")];
                 pump(0.4);
-                return str(summaryLabel(qw4.contentView).stringValue);
+                return str(((NSTextField *)viewWithIdentifier(qw4.contentView, @"qso.verdict")).stringValue);
             };
             std::string other = summaryFor(@"US-99999"), same = summaryFor(@"US-12593");
             CHECK(other.find("already in this log") == std::string::npos, "another park is not a repeat: %s", other.c_str());

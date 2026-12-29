@@ -158,16 +158,19 @@ The Log Table is `cmdLogTable` in `src/plugin/LogTools.mm`.
   - **Today:** no presets. Fields… (`src/plugin/QsoFieldsPanel.mm`) edits the list, and Use the Log's Fields resets it. Activation fields exist for POTA, WWFF and SOTA (`activationFields` in `src/core/adif_profiles.h`). IOTA has no activation program in the code.
   - **Decide:** the field list for each preset (for example SIG, SIG_INFO and POTA_REF for POTA, SOTA_REF for SOTA, and the IOTA field for IOTA), and whether presets apply only to New QSO.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Program presets. Proposes a field list for each preset (Everyday, DX, POTA hunting, POTA activating, SOTA, WWFF, IOTA), applying to the QSO panel only.
-- [ ] Group the form's fields by who fills them: your station, the call, this contact, the radio, the time, the lookup. *(Added 2026-11-18.)*
+- [x] Group the form's fields by who fills them: your station, the call, this contact, the radio, the time, the lookup. *(Added 2026-11-18.)*
+  - **Done 2026-12-28** (bv-39; `adif_qsoform`), as the owner approved the preview.
   - **Today:** one list of rows in the log's own field order (`src/plugin/Panels/Qso/QsoPanel.mm`; USER_GUIDE, Logging with the QSO panel). The fields scroll; the options and buttons under them stay in view and take about 190 points. An activation's fifteen fields need about 690 points to show without scrolling.
   - **Constraint:** the record must still be written in the log's own field order, with every field it writes now. Only the display is grouped.
   - **Build:** the station's fields (STATION_CALLSIGN, OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields) and the fields the lookup filled each fold to one line that opens to rows; BAND, FREQ, MODE and SUBMODE share a row, as do QSO_DATE and TIME_ON, and RST_SENT and RST_RCVD. Tab skips a folded line.
   - **Decide:** ADIF names as the labels, as now, or plain words with the ADIF name in the tooltip.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design. About 450 points for everyday logging and 390 for an activation.
-- [ ] Keep one status line at the form's foot: what stops Log QSO, or "Ready to log", and what logging will also spot. *(Added 2026-11-18.)*
+- [x] Keep one status line at the form's foot: what stops Log QSO, or "Ready to log", and what logging will also spot. *(Added 2026-11-18.)*
+  - **Done 2026-12-28** (bv-39; `adif_qsoform`), as the owner approved the preview.
   - **Today:** each field is checked as you type and a duplicate gets a warning (USER_GUIDE). While activating, Operating Aids says "Ready to log" or what is missing; the form itself has no one place that does.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, The foot.
-- [ ] Show the verdict in one line under the call: a duplicate, or what the contact is new for. *(Added 2026-11-18.)*
+- [x] Show the verdict in one line under the call: a duplicate, or what the contact is new for. *(Added 2026-11-18.)*
+  - **Done 2026-12-28** (bv-39; `adif_qsoform`), as the owner approved the preview.
   - **Today:** the reasons are in QSO Details (Why this contact), which may be closed or behind a tab.
   - **Decide:** whether the line stays while QSO Details is in view in the console.
   - **Design:** docs/PANEL_PRESENTATIONS.md, QSO, Design (Call).

@@ -2129,6 +2129,22 @@
     "ko": "Fix Field Lengths corrects it."
    }
   },
+  "Fix the fields marked in red, then log.": {
+   "translations": {
+    "de": "Korrigieren Sie die rot markierten Felder, dann loggen.",
+    "es": "Corrige los campos marcados en rojo y luego registra.",
+    "fr": "Corrigez les champs marqués en rouge, puis enregistrez le QSO.",
+    "ja": "赤で示されたフィールドを直してから記録してください。",
+    "ko": "빨간색으로 표시된 필드를 고친 뒤 기록하세요."
+   },
+   "after": {
+    "de": "Fix Field Lengths corrects it.",
+    "es": "Fix Field Lengths corrects it.",
+    "fr": "Fix Field Lengths corrects it.",
+    "ja": "Fix Field Lengths corrects it.",
+    "ko": "Fix Field Lengths corrects it."
+   }
+  },
   "Footprint": {
    "translations": {
     "de": "Ausleuchtzone",

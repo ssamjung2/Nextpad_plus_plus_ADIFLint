@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Andrew Blessing
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The QSO panel's view ("New QSO" in the code, after its command): a row for each field with a status column, the station and
-// Look up rows, the spot boxes, Log QSO and Close. AppKit only, as the Record Panel is: New QSO (NewQso.mm) gives it the rows,
+// The QSO panel's view ("New QSO" in the code, after its command): the fields in groups (adif_qsoform.h), some folded to a line, the
+// station and Look up rows, the line under the call, the spot boxes, the line over Log QSO, and the buttons. AppKit only, as the Record Panel is: New QSO (NewQso.mm) gives it the rows,
 // checks the values whenever they change, and appends the record when Log QSO is pressed.
 //
 // Hosting:      a panel of the console (Windowing/Panels.h, id newqso); its own window a normal window (HostKind::Window): its
@@ -15,6 +15,7 @@
 
 #import "UI/Controls.h"
 
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -106,9 +107,19 @@ struct ADIFQsoRow {
 - (void)setValue:(const std::string &)value forField:(const std::string &)name;
 /// Replaces the values a field's list offers, keeping what is typed; only for a row with a list.
 - (void)setChoices:(const std::vector<std::string> &)choices forField:(const std::string &)name;
-/// Each row's status, in row order: its severity (-1 none, 0 note, 1 warning, 2 error) and message, in its colour.
+/// A running contest's exchange, for the next setRows: these fields are with the contact's, whatever they are.
+- (void)setExchange:(const std::vector<std::string> &)fields;
+/// The folded groups left open: "station", "lookup", "status". A group also opens while a field in it has a problem.
+@property(nonatomic) std::set<std::string> openFolds;
+/// Called when a group is folded or unfolded by its triangle.
+@property(nonatomic, copy) void (^onFoldsChanged)(void);
+/// The line under the call: a duplicate, or what the contact is new for, with its SF Symbol (nil none) and colour (nil dimmed); ""
+/// empties it.
+- (void)setVerdict:(const std::string &)text symbol:(NSString *)symbol colour:(NSColor *)colour;
+/// Each row's status, in row order: its severity (-1 none, 0 note, 1 warning, 2 error) and message. A warning or an error edges its
+/// field in its colour; the message is in its tooltip.
 - (void)setRowStatus:(const std::vector<std::pair<int, std::string>> &)status;
-/// The summary line, in its severity's colour (-1 plain, dimmed). `text` is translated when the language's table has it.
+/// The line over Log QSO, in its severity's colour (-1 plain, dimmed; 3 fine). `text` is translated when the language's table has it.
 - (void)setSummary:(const std::string &)text severity:(int)severity;
 /// Says the summary line to VoiceOver: Log QSO's result or refusal, which a beep alone doesn't say.
 - (void)announceSummary;

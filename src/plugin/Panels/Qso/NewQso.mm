@@ -38,6 +38,7 @@
 #import "Foundation/SettingChanged.h"
 #import "Foundation/Signposts.h"
 #import "UI/Presenting.h"
+#import "UI/Theme.h"
 #include "Scintilla.h"
 #include "adif_apps.h"
 #include "adif_contest.h"
@@ -46,6 +47,7 @@
 #include "adif_layout.h"
 #include "adif_lint.h"
 #include "adif_profiles.h"
+#include "adif_qsoform.h"
 #include "adif_spec.h"
 #include "adif_tools.h"
 
@@ -77,6 +79,7 @@ struct QsoCheck {
     std::vector<std::pair<int, std::string>> rows;  // per row: severity, message
     std::string summary;
     int severity = -1;
+    std::string repeats;  // what it is a duplicate of
     std::string worked;  // the call in this log on other bands, modes or days, and in the logs folder (the lookup's facts)
     bool duplicate = false;            // the same contact already in the log (or the contest)
     std::vector<std::string> missing;  // the required fields still empty
@@ -177,11 +180,10 @@ static QsoCheck checkQso(NppHandle h) {
         std::string cat = adif::modeCategory(get("MODE"));
         if (!dup.empty()) {
             c.duplicate = true;
-            c.summary = trf("{call} is already in the contest on {band} {mode} (record {n}): {rule}.",
+            c.repeats = trf("{call} is already in the contest on {band} {mode} (record {n}): {rule}.",
                             {{"call", call}, {"band", adif::effectiveBand(qso)},
                              {"mode", cat == "CW" ? "CW" : cat == "PH" ? tr("Phone") : tr("Digital")},
                              {"n", std::to_string(dup.back())}, {"rule", adif::dupeRuleText(contestNow)}});
-            c.severity = 1;
         }
         std::string rule = adif::contestRuleProblem(contestNow, qso);
         if (!rule.empty()) {
@@ -194,9 +196,8 @@ static QsoCheck checkQso(NppHandle h) {
         std::vector<int> same = adif::sameContactAs(text, doc.model, qso);
         if (!same.empty()) {
             c.duplicate = true;
-            c.summary = trf("{call} is already in this log on {band} {mode} this UTC day (record {n}).",
+            c.repeats = trf("{call} is already in this log on {band} {mode} this UTC day (record {n}).",
                             {{"call", call}, {"band", get("BAND")}, {"mode", get("MODE")}, {"n", std::to_string(same.back())}});
-            c.severity = 1;
         } else if (size_t n = adif::timesWorkedAs(text, doc.model, call)) {
             c.worked = trp("{n} time in this log on other bands, modes or days", "{n} times in this log on other bands, modes or days", (long long)n);
         }
@@ -259,10 +260,65 @@ static void refreshSpotBoxes(const adif::FieldList &shown) {
 QsoState gQsoState;
 DetailsLookup gDetailsLookup;
 
-static void showQsoCheck(const QsoCheck &c) {
-    [gNewQso.qso setRowStatus:c.rows];
-    [gNewQso.qso setSummary:c.summary severity:c.severity];
+// The spots Log QSO will also send, by name.
+static std::vector<std::string> spotsToSend() {
+    std::vector<std::string> out;
+    ADIFQsoPanel *p = gNewQso.qso;
+    if (p.spotCluster && p.spotClusterReady) out.push_back(tr("the station, on the DX cluster"));
+    if (p.spotPota && p.spotPotaReady) out.push_back(tr("you, on pota.app"));
+    if (p.spotClubsota && p.spotClubsotaReady) out.push_back(tr("you, on ClubsOTA"));
+    if (p.spotHrdlog && p.spotHrdlogReady) out.push_back(tr("your frequency, on HRDLog.net"));
+    if (p.spotOpenHamClock && p.spotOpenHamClockReady) out.push_back(tr("the QSO, on OpenHamClock"));
+    return out;
+}
+
+// The line over Log QSO: with no call yet, only a problem that is not of the contact; then what stops it, or that it is ready.
+static void sayReady(const QsoCheck &c, bool asked) {
+    const bool empty = qsoValue("CALL").empty();
+    if (empty && !asked) {
+        [gNewQso.qso setSummary:c.summary severity:c.severity];
+        return;
+    }
+    std::string problem, warned;
+    for (const auto &[severity, message] : c.rows) {
+        if (severity == 2 && problem.empty()) problem = message;
+        if (severity == 1) warned += (warned.empty() ? "" : "\n") + message;
+    }
+    std::vector<std::string> missing;
+    for (const std::string &m : c.missing) missing.push_back(m == tr("BAND or FREQ") ? tr("Band or frequency") : m);
+    if (!c.summary.empty()) warned = c.summary + (warned.empty() ? "" : "\n" + warned);
+    const adif::qsoform::Ready r = adif::qsoform::ready(missing, problem, spotsToSend());
+    std::string text = (r.ok ? "\u2713 " : "\u2715 ") + r.text;
+    if (r.ok && !warned.empty()) text += "\n" + warned;
+    [gNewQso.qso setSummary:text severity:!r.ok ? 2 : warned.empty() ? 3 : 1];
+}
+
+// The line under the call: a duplicate (here, or in the contest), else the first of the reasons to have the contact.
+static void sayVerdict(const QsoCheck &c) {
+    if (qsoValue("CALL").empty() || editingLogged()) return [gNewQso.qso setVerdict:"" symbol:nil colour:nil];
+    using K = adif::InterestKind;
+    if (c.duplicate) {
+        NSString *mark = theme::interestSymbol((int)K::Duplicate);
+        return [gNewQso.qso setVerdict:c.repeats symbol:mark colour:theme::markColour(mark)];
+    }
+    if (contestRuns()) {
+        std::string where = qsoValue("BAND") + (qsoValue("MODE").empty() ? "" : " " + qsoValue("MODE"));
+        NSString *mark = theme::interestSymbol((int)K::NewForActivation);
+        return [gNewQso.qso setVerdict:trf("New in the contest on {where}", {{"where", where}}) symbol:mark colour:theme::markColour(mark)];
+    }
+    const std::vector<adif::Interest> why = contactReasons();
+    const adif::Interest *one = adif::qsoform::verdict(why);
+    NSString *mark = one ? theme::interestSymbol((int)one->kind) : nil;
+    [gNewQso.qso setVerdict:one ? one->text : "" symbol:mark colour:mark ? theme::markColour(mark) : nil];
+}
+
+// The check shown. With no call typed nothing is marked, unless Log QSO was pressed (`asked`): an empty form has no mistakes yet.
+static void showQsoCheck(const QsoCheck &c, bool asked = false) {
+    const bool empty = qsoValue("CALL").empty();
+    [gNewQso.qso setRowStatus:empty && !asked ? std::vector<std::pair<int, std::string>>(c.rows.size(), {-1, std::string()}) : c.rows];
     refreshSpotBoxes(c.fields);
+    sayReady(c, asked);
+    sayVerdict(c);
     gQsoState = {c.duplicate, c.missing};
     if (c.worked != gNewQso.lookup.worked) {
         gNewQso.lookup.worked = c.worked;
@@ -316,9 +372,8 @@ static void logQso() {
             return;
         }
         QsoCheck c = checkQso(h);
-        showQsoCheck(c);
-        if (!c.ok) {
-            [gNewQso.qso setSummary:"Fix the fields marked in red, then log." severity:2];
+        showQsoCheck(c, true);
+        if (!c.ok) {  // the line says what stops it
             [gNewQso.qso announceSummary];
             NSBeep();
             return;
@@ -387,6 +442,7 @@ static void logQso() {
             if (f.first == "MODE") mode = f.second;
         }
         std::string done = trf("Logged {call} as record {n}.", {{"call", call}, {"n", std::to_string(adif::recordCount(after.model))}});
+        if (c.duplicate) done += " " + c.repeats;
         if (c.severity == 1) done += " " + c.summary;
         // Ready for the next contact: carried fields keep their values.
         for (const adif::QsoField &q : gNewQso.qsoFields) {
@@ -397,7 +453,8 @@ static void logQso() {
         forgetLookup();
         if (gNewQso.qso.useCurrentTime) [gNewQso.qso refreshTime];
         [gNewQso.qso setRowStatus:std::vector<std::pair<int, std::string>>(gNewQso.qsoFields.size(), {-1, std::string()})];
-        [gNewQso.qso setSummary:done severity:c.severity == 1 ? 1 : -1];
+        [gNewQso.qso setSummary:done severity:c.severity == 1 || c.duplicate ? 1 : -1];
+        [gNewQso.qso setVerdict:"" symbol:nil colour:nil];
         [gNewQso.qso announceSummary];
         refreshQsoTarget();
         console::setStatus(done + "  ·  " + gNewQso.qsoTargetLine);
@@ -575,7 +632,17 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
             w.cluster = gNewQso.qso.spotCluster, w.pota = gNewQso.qso.spotPota, w.clubsota = gNewQso.qso.spotClubsota;
             w.hrdlog = gNewQso.qso.spotHrdlog, w.openhamclock = gNewQso.qso.spotOpenHamClock;
             logspot::setWanted(w);
+            if (!qsoValue("CALL").empty()) scheduleQsoCheck();  // what Log QSO will spot, in the line over it
         };
+        {
+            const std::vector<std::string> open = settings::qsoFoldsOpen.items();
+            gNewQso.qso.openFolds = std::set<std::string>(open.begin(), open.end());
+            gNewQso.qso.onFoldsChanged = ^{
+                std::string left;
+                for (const std::string &f : gNewQso.qso.openFolds) left += (left.empty() ? "" : ",") + f;
+                settings::qsoFoldsOpen.set(left);
+            };
+        }
         // The cluster connecting or dropping changes what its box can do. Only while New QSO is shown: shown again, its check
         // refreshes them (cmdNewQso).
         ui::observe(ADIFSpotsChangedNotification, nil, nil, ^(NSNotification *) {
@@ -588,6 +655,7 @@ static void showQsoRows(NppHandle h, const adif::LintResult &r) {
     }
     gNewQso.qso.timeDigits = timeDigits;
     gNewQso.qsoMode = mode;
+    [gNewQso.qso setExchange:adif::contestRows(runningcontest::setup())];
     [gNewQso.qso setRows:rows];
     // Say which station details will be written without being shown.
     std::string note, fromStation;

@@ -11,12 +11,7 @@
 #pragma mark - New QSO, QSO Details and the Panels menu
 
 NSTextField *qsoControl(NSWindow *w, NSString *name) {
-    NSGridView *grid = findGrid(panelView(w));
-    for (NSInteger r = 0; r < grid.numberOfRows; ++r) {
-        NSTextField *label = (NSTextField *)[grid cellAtColumnIndex:0 rowIndex:r].contentView;
-        if ([label.stringValue isEqualToString:name]) return (NSTextField *)[grid cellAtColumnIndex:1 rowIndex:r].contentView;
-    }
-    return nil;
+    return (NSTextField *)viewWithIdentifier(panelView(w), [@"qso.field." stringByAppendingString:name]);
 }
 
 NSWindow *qsoWindow() {
@@ -220,9 +215,10 @@ void watchFront() {
 
 std::vector<std::string> qsoRowNames(NSWindow *w) {  // asked of the panel, as qsoControl does
     std::vector<std::string> out;
-    NSGridView *grid = findGrid(panelView(w));
-    for (NSInteger r = 0; r < grid.numberOfRows; ++r)
-        out.push_back(((NSTextField *)[grid cellAtColumnIndex:0 rowIndex:r].contentView).stringValue.UTF8String);
+    NSMutableArray<NSTextField *> *fields = [NSMutableArray array];
+    collect(panelView(w), NSTextField.class, fields);
+    for (NSTextField *f in fields)
+        if ([f.identifier hasPrefix:@"qso.field."]) out.push_back([f.identifier substringFromIndex:@"qso.field.".length].UTF8String);
     return out;
 }
 

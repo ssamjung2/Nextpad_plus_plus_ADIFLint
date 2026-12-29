@@ -53,7 +53,7 @@ void fieldDay() {
         if (sect) qsoControl(qwc, @"ARRL_SECT").stringValue = sect;
         [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(qwc, @"CALL")];
         pump(0.3);
-        std::string summary = summaryLabel(panelView(qwc)).stringValue.UTF8String;
+        std::string summary = ((NSTextField *)viewWithIdentifier(panelView(qwc), @"qso.verdict")).stringValue.UTF8String;  // the line under the call
         [findButton(panelView(qwc), @"Log QSO") performClick:nil];
         pump(0.3);
         return summary;

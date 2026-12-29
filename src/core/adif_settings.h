@@ -513,6 +513,8 @@ inline constexpr Text panelSort{"panelSort", kText, "", "", kView, Owner::record
 // MARK: - QSO (New QSO)
 
 /// Where New QSO looks a call up: off, country (data), qrz, hamqth; anything else the country data.
+/// The QSO panel's folded groups left open: station, lookup, status.
+inline constexpr Text qsoFoldsOpen{"qsoFoldsOpen", kList, "", ",", kView, Owner::qso, page::none, panel::newQso};
 inline constexpr Text qsoLookup{"qsoLookup", kChoice, "", "off|country|qrz|hamqth", kSetting, Owner::qso, page::none, panel::newQso};
 /// The station profile New QSO uses (its name); empty none.
 inline constexpr Text qsoProfile{"qsoProfile", kText, "", "", kSetting, Owner::station, page::none, panel::newQso};

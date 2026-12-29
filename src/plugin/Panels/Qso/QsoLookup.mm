@@ -131,6 +131,62 @@ void showLookupInfo() {
 
 #pragma mark - QSO Details
 
+// The active log: its QSOs, and what has been worked (kept until the log changes).
+struct LogKnown {
+    intptr_t buffer = 0;
+    uint64_t edit = UINT64_MAX;
+    std::vector<adif::MapQso> qsos;
+    adif::WorkedIndex worked;
+};
+static const LogKnown &logKnown() {
+    static LogKnown log;
+    try {
+        NppHandle h = adifhost::scintilla();
+        if (log.buffer != adifhost::buffer() || log.edit != adifhost::editCount()) {
+            const adif::LintResult &r = adifhost::lint(h);
+            adif::MapContext context;
+            context.countries = &ADIFCountries();
+            context.parks = &ADIFPotaParks();
+            log.qsos = adif::mapData(adifhost::text(h), r.model, adif::MapFilter(), context).qsos;
+            log.worked = adif::workedIndex(log.qsos, &ADIFCountries());
+            log.buffer = adifhost::buffer(), log.edit = adifhost::editCount();
+        }
+    } catch (...) {
+    }
+    return log;
+}
+
+// The contact as contactInterest needs it, its fields' values from `value`; `now`: on today's UTC day.
+template <class Value>
+static adif::ContactSubject subjectOf(const std::string &call, Value value, bool now) {
+    adif::ContactSubject c;
+    c.call = call, c.band = value("BAND"), c.mode = value("MODE");
+    c.date8 = value("QSO_DATE");
+    if (c.date8.empty() || now) c.date8 = adifhost::utcNow("%Y%m%d");
+    std::string refs = value("POTA_REF"), sig = value("SIG");
+    c.program = !refs.empty() ? "POTA" : sig;
+    if (refs.empty()) refs = value("SIG_INFO");
+    for (size_t start = 0; start < refs.size();) {
+        size_t comma = refs.find(',', start);
+        std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
+        ref.erase(0, ref.find_first_not_of(' '));
+        if (!ref.empty()) c.refs.push_back(ref);
+        start = comma == std::string::npos ? refs.size() : comma + 1;
+    }
+    if (c.program.empty() && !c.refs.empty() && adif::isPotaRef(c.refs[0])) c.program = "POTA";
+    c.activating = settings::activationActive.get();
+    return c;
+}
+
+std::vector<adif::Interest> contactReasons() {
+    std::string call = qsoValue("CALL");
+    for (char &c : call) c = (char)std::toupper((unsigned char)c);
+    if (call.empty()) return {};
+    const LogKnown &log = logKnown();
+    return adif::contactInterest(log.worked, log.qsos, subjectOf(call, qsoValue, gNewQso.qso.useCurrentTime), &ADIFCountries(),
+                                 adif::watchList(settings::mapWatch.get()));
+}
+
 // Who New QSO's call is and where, why the contact is worth having (adif::contactInterest, against this log, as the Map's selected
 // panel says it for a spot), the lookup's facts, this QSO, and your QSOs with the call. After Log QSO, until the next call: the QSO
 // as logged, marked so, with no reasons to have it (it is in the log, so what made it new is worked).
@@ -162,45 +218,10 @@ void updateQsoDetails() {
         for (const adif::LookupFact &f : gDetailsLookup.facts)
             if (f.label != tr("Operator")) d.facts.push_back({f.label, f.value});  // the operator is the heading
 
-    // The log: its QSOs, and what has been worked (kept until the log changes).
-    static struct {
-        intptr_t buffer = 0;
-        uint64_t edit = UINT64_MAX;
-        std::vector<adif::MapQso> qsos;
-        adif::WorkedIndex worked;
-    } log;
-    try {
-        NppHandle h = adifhost::scintilla();
-        if (log.buffer != adifhost::buffer() || log.edit != adifhost::editCount()) {
-            const adif::LintResult &r = adifhost::lint(h);
-            adif::MapContext context;
-            context.countries = &ADIFCountries();
-            context.parks = &ADIFPotaParks();
-            log.qsos = adif::mapData(adifhost::text(h), r.model, adif::MapFilter(), context).qsos;
-            log.worked = adif::workedIndex(log.qsos, &ADIFCountries());
-            log.buffer = adifhost::buffer(), log.edit = adifhost::editCount();
-        }
-    } catch (...) {
-    }
-    adif::ContactSubject c;
-    c.call = call, c.band = value("BAND"), c.mode = value("MODE");
-    c.date8 = value("QSO_DATE");
-    if (c.date8.empty() || (gNewQso.qso.useCurrentTime && !d.logged)) c.date8 = adifhost::utcNow("%Y%m%d");
-    std::string refs = value("POTA_REF"), sig = value("SIG");
-    c.program = !refs.empty() ? "POTA" : sig;
-    if (refs.empty()) refs = value("SIG_INFO");
-    for (size_t start = 0; start < refs.size();) {
-        size_t comma = refs.find(',', start);
-        std::string ref = refs.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
-        ref.erase(0, ref.find_first_not_of(' '));
-        if (!ref.empty()) c.refs.push_back(ref);
-        start = comma == std::string::npos ? refs.size() : comma + 1;
-    }
-    if (c.program.empty() && !c.refs.empty() && adif::isPotaRef(c.refs[0])) c.program = "POTA";
-    c.activating = settings::activationActive.get();
+    const LogKnown &log = logKnown();
+    const adif::ContactSubject c = subjectOf(call, value, gNewQso.qso.useCurrentTime && !d.logged);
     if (!d.logged)
-        for (const adif::Interest &i : adif::contactInterest(log.worked, log.qsos, c, &ADIFCountries(), adif::watchList(settings::mapWatch.get())))
-            d.why.push_back({(int)i.kind, i.text});
+        for (const adif::Interest &i : contactReasons()) d.why.push_back({(int)i.kind, i.text});
 
     // This QSO, as it will be logged (or was).
     std::string freq = value("FREQ"), rstS = value("RST_SENT"), rstR = value("RST_RCVD");

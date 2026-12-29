@@ -101,9 +101,8 @@ Each walkthrough is a task from start to finish, with links to where its windows
 3. Check **QSO Details** for who it is and why the contact is worth having: a new DXCC, band or
    mode, a park you haven't hunted, a duplicate. No QSO Details in the view? The QSO panel's **View Contact
    Details** opens it.
-4. Fill in the band (or frequency), mode and reports. QSO_DATE and TIME_ON are the current UTC
-   time when you log, unless you untick **Use the current UTC date and time when logging** (for a
-   paper log).
+4. Fill in the band (or frequency), mode and reports. The date and time are the current UTC
+   time when you log, unless you untick **Now** (for a paper log).
 5. Press **Log QSO** (Return). The record is added to the log in its own layout, the Map selects it
    (as the Log Table does, wherever it is open), and the QSO panel is ready for the next call. Save the file when you're
    done (⌘S).
@@ -427,14 +426,22 @@ switch to another app or start Nextpad++ again, and it minimises to the Dock. It
 
 ![QSO with a call looked up in the country data: DXCC, country, zones and continent filled in, and View Contact Details for the rest of what it found](images/qso-lookup.png)
 
-- **Fields:** the window keeps the log's field order, then adds CALL, QSO_DATE, TIME_ON,
-  BAND, FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD if the log doesn't have them.
+- **Fields:** the log's own, and CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE, SUBMODE, RST_SENT and RST_RCVD if the log
+  doesn't have them. They show in groups, by who fills them: the call, this contact (the reports first, and a contest's
+  exchange after them), the radio, then the time. Their names are in plain words; point at one for its ADIF name. The
+  record is written in the log's own field order, whatever the order on screen.
+- **Folded lines:** your station's fields (the triangle beside **Station**), **Looked up** (country, zones and continent) and
+  **Upload and QSL status** are a line each. Click a triangle to open one; it stays as you leave it, and opens by itself while a
+  field in it has a problem.
+- **Under the call,** one line says whether the contact is a duplicate, or what it is new for, as QSO Details does.
+- **Over Log QSO,** one line says **Ready to log**, or what is still needed. When logging will also send a spot it says where,
+  since a spot can't be taken back. A field with a problem has a coloured edge, and its tooltip says why.
 - **Carry-over:** your station's fields come from the last record (STATION_CALLSIGN,
   OPERATOR, OWNER_CALLSIGN, TX_PWR, the MY_ fields such as MY_SIG_INFO and MY_STATE, BAND, FREQ, MODE and
   SUBMODE, a satellite's PROP_MODE, SAT_NAME and SAT_MODE, and CONTEST_ID). Per-contact fields start empty each time.
   A satellite's fields that the window doesn't show are carried only to a QSO on the same band.
 - **Date and time:** QSO_DATE and TIME_ON are the current UTC time when you log. Untick
-  **Use the current UTC date and time when logging** to type them, for example when entering a paper log.
+  **Now** to type them, for example when entering a paper log.
 - **As you type:** BAND follows FREQ, the SUBMODE list follows MODE, reports default to 59
   (phone) or 599 (CW, RTTY), and every field is checked. CALL, QSO_DATE, TIME_ON, MODE, and
   BAND or FREQ are required.
@@ -458,7 +465,7 @@ switch to another app or start Nextpad++ again, and it minimises to the Dock. It
 Double-click a row's **#** in the Log Table, or right-click the row and choose **Edit in QSO Panel**, to correct a QSO
 already logged in the QSO panel's own rows. A line above them names it ("Editing logged QSO #2: K7BKV, 2026-10-02 15:04").
 
-- The rows hold the record's fields as logged; **Use the current UTC date and time when logging** is off, so its date and
+- The rows hold the record's fields as logged; **Now** is off, so its date and
   time stay as they were unless you change them, and the call isn't looked up again.
 - **Save Changes** (Return; it stands in for Log QSO) writes the fields you changed into the record as one undo step, and the
   summary names them ("Record 2 saved: BAND changed (one undo step)."). An empty row removes its field. A QSO already
