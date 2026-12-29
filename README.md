@@ -380,7 +380,7 @@ the file.
 ## Privacy and network
 
 ADIF Lint goes online only for what you use or turn on (the table says when), and every request
-uses HTTPS, except a DX cluster's telnet connection and an OpenHamClock or Wavelog you run at an
+uses HTTPS, except PSKReporter's live feed (MQTT over TLS), a DX cluster's telnet connection and an OpenHamClock or Wavelog you run at an
 `http://` address (below).
 The radio link to Hamlib's rigctld (its card in Settings → Applications, none at first) asks it only for the frequency, mode
 and PTT, at the host and port you give (127.0.0.1:4532), and sets nothing on the radio. **Offline Mode** (Settings → General) stops every request below, TQSL and
@@ -410,6 +410,7 @@ your Mac, and the radio link to rigctld stays up.
 | Spothole | `spothole.app` | The Map's Spots layer and the Spots panel, with Spothole on in Settings → Spot Sources (it is at first): every 2 minutes while the Map is open or the panel shows | The programs asked for and the time of the last spot received (never a login) |
 | DX cluster nodes | The nodes you add in Settings → Spot Sources (none at first) | The Map's Spots layer and the Spots panel: a telnet connection to each node that is on, while the Map is open or the panel shows | Your callsign as the login, then the commands you set; and, only when you log a QSO with the QSO panel's "The station, on the DX cluster" box ticked (off at first), a spot of the station you worked (unencrypted) |
 | PSKReporter | `retrieve.pskreporter.info` | The Map's Spots layer and the Spots panel, with PSKReporter on in Settings → Spot Sources (it is at first): no more than every 5 minutes while the Map is open or the panel shows | Your callsign, or your 4-character grid square (Around my grid square), and your email if you give one |
+| PSKReporter's live feed | `mqtt.pskreporter.info` (MQTT over TLS, port 1884) | The same: one connection while the Map's Spots layer or the Spots panel shows, for the reports as they are made | What it subscribes to: your callsign or the call you ask who hears, or a grid square or area |
 | Country files | `www.country-files.com` | Settings → Reference Data → Country data → Update | Nothing but the request |
 | LoTW user list | `lotw.arrl.org` | Settings → Reference Data → LoTW users → Update, and weekly while it is on | Nothing but the request |
 | POTA park list | `pota.app` | Settings → Reference Data → POTA parks → Download | Nothing but the request |
@@ -420,6 +421,9 @@ your Mac, and the radio link to rigctld stays up.
 | Protomaps build list | `build-metadata.protomaps.dev` | Settings → Reference Data → Offline map regions → Manage… → Check Size | Nothing but the request |
 | Protomaps build | `build.protomaps.com` | Settings → Reference Data → Offline map regions: Check Size (the region's index), Download (its tiles) | The byte ranges asked for |
 | NOAA SWPC space weather | `services.swpc.noaa.gov` | Map → Space weather, once you tick Get space weather from NOAA SWPC, and Map → Aurora: every 15 minutes while the Map is open | Nothing but the request |
+| CelesTrak | `celestrak.org` | The Map's Satellites layer, once you tick it, while the Map is open or “Elmer” Operating Aids show a satellite: the orbits every 2 hours at most, the satellite catalog once a day | Nothing but the request (for a satellite outside its amateur group, its catalog number) |
+| SatNOGS DB | `db.satnogs.org` | The same: the satellites' transmitters, once a day at most | Nothing but the request |
+| AMSAT satellite status | `status.amsat.org` | The same: what operators heard in the last three days, once an hour at most | Nothing but the request |
 
 - **Credentials** are stored only in your macOS Keychain ("ADIF Lint: …" items), never in
   a file, and a saved password is never shown again. HamQTH's sign-in, LoTW's report API

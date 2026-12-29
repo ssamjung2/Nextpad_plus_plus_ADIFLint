@@ -9,6 +9,8 @@ Versions before 0.8.0 were development builds and were not published.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
 ### Added
 
 - **The Interactive Map in the menu bar.** The ADIF Lint menu has an **Interactive Map** submenu with everything the Map's toolbar, its More menu and its keys do, each key beside its command: the opportunities, the list's rows, Find on Map, Center on Selection, Add to Watch List, New QSO from Spot, the workflows, Space Weather…, Watch List Alerts, Focus Map, the sidebar, list and selected panel, Save View…, Copy Map, Export PNG…, Map Display…, and Show Toolbar and Customize Toolbar… for the Map's own window. They work wherever the Map is, and are dimmed when they can't be used. The Map's frame in the Operating view has the main ones in its ⋯ menu too.
@@ -1234,7 +1236,8 @@ First public release.
 - **Fix Lengths**, as one undo step, and **Count Lengths in Characters**.
 - The `adiflint` command-line tool.
 
-[Unreleased]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/ssamjung2/Nextpad_plus_plus_ADIFLint/compare/v1.7.0...v1.8.0

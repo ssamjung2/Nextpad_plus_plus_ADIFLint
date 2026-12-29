@@ -103,7 +103,7 @@
 
 
 #ifndef ADIFLINT_VERSION
-#define ADIFLINT_VERSION "1.10.0"
+#define ADIFLINT_VERSION "2.0.0"
 #endif
 
 static const char kPluginName[] = "ADIF Lint";
