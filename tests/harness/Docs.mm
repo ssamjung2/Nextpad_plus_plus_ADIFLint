@@ -177,6 +177,14 @@ const Scene kScenes[] = {
          [findButton(one().contentView, @"Center") performClick:nil];
          pump(1);
      }},
+    {"map-satellites-all", "mapProjection=3\nmapSatellites=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapLegend=0\nmapFilterSatelliteState=active\n", [] {
+         show("World Map"), mapHere();
+         waitUntil([] { return ((NSSegmentedControl *)named(@"map.list.kind")).segmentCount > 7; }, 10);
+         list(7, 0);  // the one up now, or the next
+         centerOn(-95, 30);
+         zoomMap(0.72);
+         pump(1);
+     }},
     {"map-propagation", "mapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapBeacons=1\nmapSolar=1\nmapDayNight=1\nmapGreyLine=1\nmapTerrain=1\nmapListKind=4\n", [] {
          show("World Map", kLow), mapHere();
          pump(1.5);

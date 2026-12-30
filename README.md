@@ -25,6 +25,13 @@ log: a new country, a new band, a new park.
 
 ![The Operating view: the live map and its spots on the left, the QSO panel on the right with the call looked up](docs/guide/images/operating.png)
 
+### Work satellites
+
+See every amateur satellite where it is now, moving round the globe, with its next passes over your station, its
+frequencies, and whether operators have heard it lately.
+
+![Dozens of amateur satellites round the globe, one passing over the Midwest with its coverage, track and next passes](docs/guide/images/map-satellites-all.png)
+
 ### Activate a park or summit
 
 The **Activation** view has what you need in the field: the QSO panel, who you're working, the log and the spots.
@@ -46,13 +53,6 @@ The **Logbook** edits like a spreadsheet, with each contact's details, a summary
 it. Import, export, merge logs, and send contacts to LoTW, QRZ.com, Club Log, eQSL and more.
 
 ![The Logbook: the log as a table, with the chosen contact's place on a map and its details at the right](docs/guide/images/logbook.png)
-
-### Work satellites
-
-See every amateur satellite where it is now, with its next passes over your station, its frequencies, and whether
-operators have heard it lately.
-
-![The International Space Station chosen on the globe, with its coverage, its track and its next passes](docs/guide/images/map-satellites.png)
 
 ### Operate in the dark
 

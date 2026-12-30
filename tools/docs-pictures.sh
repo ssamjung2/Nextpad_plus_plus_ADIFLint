@@ -17,8 +17,14 @@ shift 2
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 python3 "$root/tools/docs_sample.py" "$root/tests/fixtures/lookup" "$root/data/cty.csv" "$work/sample"
+# For the picture of every satellite: their lists as the Map downloads them (CelesTrak, AMSAT, SatNOGS DB), when kept there too; the
+# other scenes keep the fixtures' few.
+cp -R "$work/sample" "$work/sample-all"
+if [ -d "${ADIFLINT_DOCS_DATA:-}/satellites" ]; then cp "$ADIFLINT_DOCS_DATA"/satellites/* "$work/sample-all/satellites/"; fi
 printf '%s\n' "$@" | xargs -P 4 -n 1 sh -c '
-    if ADIFLINT_TEST_DOCS="$4" ADIFLINT_SNAPSHOT_DIR="$1" "$2/host_harness" "$2/ADIFLint.dylib" "$3/sample" >"$3/$4.txt" 2>&1; then echo "$4"
+    sample=sample
+    [ "$4" != map-satellites-all ] || sample=sample-all
+    if ADIFLINT_TEST_DOCS="$4" ADIFLINT_SNAPSHOT_DIR="$1" "$2/host_harness" "$2/ADIFLint.dylib" "$3/$sample" >"$3/$4.txt" 2>&1; then echo "$4"
     else echo "$4 failed:"; grep FAIL "$3/$4.txt" || tail -3 "$3/$4.txt"; exit 1; fi' sh "$out" "$build" "$work"
 # Wide enough for a page to show sharp, and half the size.
 for scene; do [ ! -f "$out/$scene.png" ] || sips -Z 2000 "$out/$scene.png" >/dev/null; done

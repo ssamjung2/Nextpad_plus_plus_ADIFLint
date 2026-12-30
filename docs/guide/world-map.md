@@ -168,6 +168,12 @@ The other projections are **Equirectangular** (grid squares as rectangles), **Me
 
 Tick **Satellites** in the Layers card. Every amateur satellite appears where it is now and moves as you watch.
 
+![Dozens of amateur satellites round the globe, each with a line down to the place under it](images/map-satellites-all.png)
+
+*Each satellite stands above the place it is over. The green dots in the list are the ones above your horizon now.*
+
+### One satellite
+
 ![The International Space Station chosen on the globe, with the circle it can be heard in, its track, and its next passes on the right](images/map-satellites.png)
 
 *The ISS: the circle is where it can be heard now, and the dashed line is where it goes next.*
@@ -180,8 +186,8 @@ Tick **Satellites** in the Layers card. Every amateur satellite appears where it
 - **New QSO** fills the QSO panel with its name and bands, and an FM satellite's frequencies. For a linear one, type
   the frequencies you used.
 
-**The colour is the type**: blue is linear (SSB and CW), green is FM, purple is digital and APRS, and grey sends only a
-beacon or telemetry. The chosen satellite is yellow.
+**The colour is the type**: blue is linear (SSB and CW), green is FM, orange is APRS, purple is other digital modes, and
+grey sends only a beacon or telemetry. The chosen satellite is yellow.
 
 **Its status** comes from operators' reports to [AMSAT](https://status.amsat.org) over the last three days, or from
 satellite lists when nobody has reported. **Not heard lately** may only mean a repeater is switched off for now.
