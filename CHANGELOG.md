@@ -9,6 +9,8 @@ Versions before 0.8.0 were development builds and were not published.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-29
+
 ### Added
 
 - **The QSO panel's fields in groups.** What you type for a contact is in the middle, side by side: the reports and the rest of the
@@ -16,16 +18,6 @@ Versions before 0.8.0 were development builds and were not published.
   Names are in plain words, with the ADIF name in the tooltip. A line under the call says whether it is a duplicate or what it is
   new for, and a line over **Log QSO** says **Ready to log** (and where it will also spot) or what is still needed. The record
   written is the same, in the log's own field order.
-
-### Changed
-
-- **New documentation.** A page for each job in `docs/guide/`, and every window and option in `docs/reference/`, with new pictures;
-  `docs/USER_GUIDE.md` lists the pages. The design plans are in `docs/design/`.
-
-## [2.0.0] - 2026-12-29
-
-### Added
-
 - **The Interactive Map in the menu bar.** The ADIF Lint menu has an **Interactive Map** submenu with everything the Map's toolbar, its More menu and its keys do, each key beside its command: the opportunities, the list's rows, Find on Map, Center on Selection, Add to Watch List, New QSO from Spot, the workflows, Space Weather…, Watch List Alerts, Focus Map, the sidebar, list and selected panel, Save View…, Copy Map, Export PNG…, Map Display…, and Show Toolbar and Customize Toolbar… for the Map's own window. They work wherever the Map is, and are dimmed when they can't be used. The Map's frame in the Operating view has the main ones in its ⋯ menu too.
 - **Satellites on the Interactive Map.** Tick **Satellites** in the Layers card to see the amateur satellites with a working transmitter where they are now, moving each second. Choose one for its **status** (Active, Partly working, Telemetry only, Not heard lately or Not active, from what operators reported to AMSAT in the last three days, also a filter in the filter bar), its height, its launch date, its place in your sky, its **footprint** and its **track**; on the globe they stand **above the Earth**, the higher the farther out (each at three times its height, a cone of light down to the chosen one's footprint; Settings, Map Display, **Height over the globe** has **True to scale** and **On the ground**). Each has its type's colour (linear, FM, APRS, digital). In the Layers card's **Satellites** group, **Tracks** draws where every one goes next, on the globe at its height, at any zoom, and **Coverage areas** where every one is above the horizon; Settings, Map Display, **Satellite tracks** has the tracks' length, line, width and colour scheme (by type, one for each satellite, or one colour for all). **Find** takes a satellite's name. Click one and the list turns to its row. The list has a **Satellites** tab with each one's next pass and downlink; **Show Its Passes** lists the next 24 hours over your grid and marks each path on the map, **Watch** has macOS tell you 10 minutes before each, Situation lists the next ones, and **Follow** keeps one in the middle. The filter bar's **All satellites** keeps the FM, linear, APRS or digital ones, those above your horizon, or one; in Log History, your QSOs by satellite. Orbits are from CelesTrak and transmitters from SatNOGS DB (CC BY-SA 4.0), kept on your Mac so that they work in Offline Mode; nothing is fetched until you tick the layer.
 - **The chosen satellite in the Map's legend.** Its frequencies (an FM or CW downlink as Doppler has it now, while it is up), its period, height and inclination, and how old its elements are; click **The six elements** for the Keplerian ones. **Legend** is now a box at the top of the Layers card, and in the map's right-click.
@@ -121,6 +113,8 @@ Versions before 0.8.0 were development builds and were not published.
 
 ### Changed
 
+- **New documentation.** A page for each job in `docs/guide/`, and every window and option in `docs/reference/`, with new pictures;
+  `docs/USER_GUIDE.md` lists the pages. The design plans are in `docs/design/`.
 - **The Static Map shows where a contact is.** It no longer zooms in on a near contact: at least about 2,400 km across and down stays in view. Its coasts, lakes and international borders are drawn with over ten times as many points as before (Natural Earth 1:50m, 1:10m for a small region), borders are always drawn, state and province lines appear closer in, and Overlays ▸ Countries writes the countries' names. The Logbook's Map has the same world.
 - **The Map has two workflows: Log History and On the Air.** **History** is now **Log History**, **Live** is now **On the Air**, and **DX Chase** and **POTA** are On the Air with the hunt they showed (the DX tick, or the POTA tick). A DX Chase or POTA set-up you had becomes a Quick View of your own under On the Air, named “DX Chase” or “POTA”, and if the Map was in one it opens On the Air with that hunt. **Live Map...** is **On the Air Map...**.
 - **The Spots panel hunts instead of choosing one program.** The program pop-up is gone: the hunt's ticks choose, and nothing ticked shows every spot. Spothole's other programs and ClubsOTA's board come through Settings → Spot Sources, as the Map's do, the last 30 minutes of them. The LoTW column is gone; Needed, Distance and Bearing are new, a POTA or WWFF station's from where the site says its park is (pota.app's and spots.wwff.co's latitude and longitude), and a POTA park's grid counts for the Grids tick. The Map's On the Air Quick Views (Needed on its band, New DXCC, POTA activators…), its filter bar's **DXCC** and **Spots** menus and Sources and Filters' **Program** pop-up are replaced by the same ticks, and **Start Logging** keeps the hunt as ticked (it showed plain DX only). **Clear** leaves the hunt alone. The Selected panel's arrow for a new DXCC or a new park sets the hunt (Needed only; POTA). The program you had chosen, and the operating style's Chasing, become ticks once (Chasing: DX with Needed first). Your own Quick Views are kept, and saving one keeps the hunt.
