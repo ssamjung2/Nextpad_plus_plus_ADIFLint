@@ -9,7 +9,7 @@
 // datagram is told apart by what it says (a WSJT-X message by its sender's Id), never by its port alone.
 //
 // Settings:  applications (the instances' ids) and application.<id>.<key> (stored keys: never renamed).
-// See:       docs/ADIF-Lint-macOS-application-integrations.md, section 6, "Port collision and protocol discrimination".
+// See:       docs/design/ADIF-Lint-macOS-application-integrations.md, section 6, "Port collision and protocol discrimination".
 #pragma once
 
 #include <cstdint>

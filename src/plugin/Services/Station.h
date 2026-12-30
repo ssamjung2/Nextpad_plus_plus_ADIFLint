@@ -7,7 +7,7 @@
 //
 // Settings: qsoProfile (the active profile) and profileDefault, written here; the running activation read from
 //           activationActive, activationProgram and activationRefs, which Start Activation writes.
-// See:      docs/USER_GUIDE.md, "Station profiles and activations".
+// See:      docs/reference/profiles-and-activations.md, "Station profiles and activations".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

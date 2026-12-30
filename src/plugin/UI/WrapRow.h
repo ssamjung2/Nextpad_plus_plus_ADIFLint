@@ -4,7 +4,7 @@
 // The wrapping row (ADIFWrapRow): a row of views that goes on to another line when it is too narrow for them all; the one way a row
 // of controls wraps.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.5 "Wrap a row of controls".
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Wrap a row of controls".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

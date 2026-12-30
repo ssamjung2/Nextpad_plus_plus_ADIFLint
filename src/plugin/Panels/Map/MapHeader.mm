@@ -9,7 +9,7 @@
 //               window's toolbar or that row (MapToolbar.mm).
 // Identifiers:  map.toolbar (the filter bar), map.filter.*, map.chips, map.workflow, the panes' map.*.toggle,
 //               map.solar, map.find, map.bell; More Filters' map.spots.only, map.spots.onlycall, map.parkplaces.open.
-// See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
+// See:          docs/design/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Services/Hunt.h"

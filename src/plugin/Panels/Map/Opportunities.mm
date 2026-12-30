@@ -7,7 +7,7 @@
 // MapInternal.h).
 //
 // Notifications:  posts ADIFOpportunitiesChangedNotification when Next Opportunity chooses a spot.
-// See:            docs/USER_GUIDE.md, "Chase DX" and "Operating styles".
+// See:            docs/reference/map-on-the-air.md, "Opportunities" and "Operating styles".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/MainThread.h"
 #import "Panels/Map/Map.h"

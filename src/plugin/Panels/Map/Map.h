@@ -8,7 +8,7 @@
 //
 // Hosting:    its own window, or a frame in the one window, through its host (windowing::makeHost).
 // Threading:  the main thread; the calls that read its spots check it in Debug builds (ADIF_ASSERT_MAIN).
-// See:        docs/USER_GUIDE.md, "Interactive Map".
+// See:        docs/reference/map.md, "The Interactive Map".
 #pragma once
 
 #ifdef __OBJC__

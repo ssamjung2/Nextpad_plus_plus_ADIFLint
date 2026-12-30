@@ -8,7 +8,7 @@
 // spot, then the call, the frequency and the spot's place in the list. A spot that meets no need is no opportunity, nor is one of
 // a station you worked today on its band and mode (a duplicate), nor your own signal.
 //
-// See:       docs/OPERATING_STYLES_PLAN.md, "Stage 4 — Chasing".
+// See:       docs/design/OPERATING_STYLES_PLAN.md, "Stage 4 — Chasing".
 #pragma once
 
 #include "adif_needs.h"
@@ -24,7 +24,7 @@ namespace adif::chase {
 /// A need a spot meets.
 enum class Reason { Watched, NewDxcc, NewBand, NewMode, NewIota, NewPark, Unconfirmed };
 
-/// How much each need counts (a goal's weight). Every caller uses these defaults; docs/OPERATING_STYLES_PLAN.md, Stage 7,
+/// How much each need counts (a goal's weight). Every caller uses these defaults; docs/design/OPERATING_STYLES_PLAN.md, Stage 7,
 /// plans letting the operator change them.
 struct Weights {
     int watched = 60, newDxcc = 100, newBand = 40, newMode = 25, newIota = 30, newPark = 20, unconfirmed = 10;

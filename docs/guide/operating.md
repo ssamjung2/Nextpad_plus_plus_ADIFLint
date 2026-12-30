@@ -22,16 +22,19 @@ contact. Open it with **⌘2**.
 
 - **The lookup** fills the fields you left empty. **Country data** works offline. **QRZ.com** and **HamQTH** need
   [an account](online-services.md#look-up-callsigns). Choose one beside **Look up**.
-- **BAND follows FREQ**, and the reports default to 59 or 599.
+- **The band follows the frequency**, and the reports default to 59 or 599.
 - **Your station's fields** (call, grid, power, rig) carry over from the last contact, or come from the profile you choose
   beside **Station**.
 - **A duplicate** gets a warning: the same call, band and mode on the same UTC day. The same activator at another park is
   not a duplicate.
-- **Parks** can be typed by name: type "yellowstone" in POTA_REF and choose it from the list. This needs
+- **Parks** can be typed by name: type "yellowstone" in **Their park** and choose it from the list. This needs
   [POTA's park list](world-map.md#offline-maps).
 
-**Fields…** chooses which fields the panel shows, and their order. To type in a paper log, untick **Use the current UTC
-date and time when logging**.
+Under the call, one line says whether the contact is a duplicate, or what it is new for. The line above **Log QSO** says
+**Ready to log**, or what is still missing.
+
+Your station's fields, what the lookup found, and the upload and QSL status are folded to a line each. Click a triangle to open
+one. **Fields…** chooses which fields the panel shows. To type in a paper log, untick **Now** beside the time.
 
 **To correct a logged contact**, double-click its **#** in the Log Table. It opens in the QSO panel; press **Save
 Changes** when it's right. A contact you were half way through typing is kept, and comes back.
@@ -169,4 +172,6 @@ never changes anything on it.
 - **Using a phone's hotspot?** Turn on **Slow Network Connection** in **Settings → General**. Spots then come every five
   minutes, and the heavy downloads wait.
 
-Every option of these panels is in the [full user guide](../USER_GUIDE.md#the-operating-view).
+In full detail: [the QSO panel](../reference/qso-panel.md), [Spots](../reference/spots.md),
+[Operating Aids](../reference/operating-aids.md), [contests](../reference/contests.md),
+[views and layouts](../reference/views-and-layouts.md), and [QSO Details, Static Map and Clocks](../reference/panels.md).

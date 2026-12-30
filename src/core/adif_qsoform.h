@@ -6,7 +6,7 @@
 // words, what a folded group's line says, the line under the call, and the line over Log QSO. The record keeps the log's own field order: nothing
 // here changes what is written.
 //
-// See:       docs/PANEL_PRESENTATIONS.md, "QSO"; docs/USER_GUIDE.md, "Logging with the QSO panel".
+// See:       docs/design/PANEL_PRESENTATIONS.md, "QSO"; docs/reference/qso-panel.md, "Logging a contact".
 #pragma once
 
 #include "adif_needs.h"

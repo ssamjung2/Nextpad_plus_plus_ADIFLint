@@ -9,7 +9,7 @@
 //            to press, nothing to type), hidden while Nextpad++ is inactive.
 // Settings:  aidsLevel, aidsTiming, aidsTopicsOff and aidsHistory for each activity ("aidsLevelSocial"); aidsOpportunities,
 //            aidsScriptsMode, aidsDismissed, aidsTextSize, aidsLayout, aidsFont, aidsColour (stored keys: never renamed).
-// See:       docs/USER_GUIDE.md, "“Elmer” Operating Aids".
+// See:       docs/reference/operating-aids.md, "“Elmer” Operating Aids".
 #pragma once
 
 #include "adif_scripts.h"

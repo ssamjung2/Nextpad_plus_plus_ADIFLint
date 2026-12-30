@@ -16,7 +16,7 @@
 namespace adif::apps {
 namespace {
 
-// Each setup line is the user guide's (docs/USER_GUIDE.md, "Setting up the other programs"), from: the WSJT-X User Guide
+// Each setup line is the user guide's (docs/reference/applications-and-sync.md, "Setting up the other programs"), from: the WSJT-X User Guide
 // 3.2.0-rc1, section 6.5 Reporting (PDF pp.41-42: the UDP Server, a multicast group in it); WSJT-X's log, wsjtx_log.adi
 // (the same guide, pp.45 and 120); JS8Call's Settings, Reporting; N1MM Logger+'s External UDP Broadcasts page
 // (n1mmwp.hamdocs.com, read 2026-10-10); GridTracker's DXKeeper and HRD commands (its source, lib/adif.js); MacLoggerDX's

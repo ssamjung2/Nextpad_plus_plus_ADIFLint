@@ -9,7 +9,7 @@
 // Settings:    contestActive, contestStopped, contestPreset, contestDef, contestId, contestParty, contestSent (stored
 //              keys: never renamed)
 // Identifiers: contest.window, contest.preset, contest.sent, contest.id, contest.rules
-// See:         docs/USER_GUIDE.md, "Contests and Field Day".
+// See:         docs/reference/contests.md, "Contests and Field Day".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

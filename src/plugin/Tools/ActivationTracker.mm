@@ -7,7 +7,7 @@
 // Hosting:     logtools::cmdActivationTracker (Tools/LogTools.h); what the log tools share is Tools/LogToolsInternal.h.
 // Settings:    trackerProgram (stored key: never renamed)
 // Identifiers: tracker.window
-// See:         docs/USER_GUIDE.md, "Activations: POTA, WWFF and SOTA".
+// See:         docs/reference/profiles-and-activations.md, "Activation Tracker".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"

@@ -10,7 +10,7 @@
 //                activation.toolbar.mode (.cw, .phone, .data, .all), .spotmyself, .p2p (.p2p.button), .switches (.offline, .night).
 // Notifications: follows ADIFPanelShownNotification, ADIFCurrentQsoChangedNotification, ADIFHuntChangedNotification and the offline,
 //                nightMode and contest settings.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

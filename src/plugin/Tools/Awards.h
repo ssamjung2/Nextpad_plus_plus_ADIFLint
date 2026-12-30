@@ -10,7 +10,7 @@
 // Network:     only when the window opens (again after ten minutes) or on Refresh, through Services/Lookup.h and
 //              Foundation/Network.h's sessions: ClubsOTA's and eQSL.info's APIs (your token or key), LoTW's DXCC credits
 //              (your LoTW sign-in) and POTA's profile (only the callsign); nothing to QRZ.com.
-// Sources:     adif_services.h, each fact with its page and the date read; docs/USER_GUIDE.md, "Awards".
+// Sources:     adif_services.h, each fact with its page and the date read; docs/reference/awards.md, "Awards".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

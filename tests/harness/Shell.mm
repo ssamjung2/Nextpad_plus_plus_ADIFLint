@@ -6,7 +6,7 @@
 // toolbar buttons and their icons; messageProc; and ADIFLint.ini saved whole or not at all.
 //
 // Modes:    the full run; sections() also in the language report's (ADIFLINT_TEST_LANG_REPORT).
-// See:      docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
+// See:      docs/design/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
 
 #import "Harness.h"
 #import "Parts.h"

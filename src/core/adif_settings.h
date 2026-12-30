@@ -7,7 +7,7 @@
 // Settings:  every key the plugin keeps in ADIFLint.ini (stored keys: never renamed), each family of keys built at run time, and
 //            the keys only read to move them or only removed.
 // Threading: the store isn't locked: read and write it on the main thread (the plugin's Debug build asserts it through ThreadCheck).
-// See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting"; docs/SETTINGS_KEYS.md, every key printed;
+// See:       docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting"; docs/SETTINGS_KEYS.md, every key printed;
 //            tools/check_layers.py, which keeps every key here.
 #pragma once
 
@@ -25,7 +25,7 @@ namespace adif::settings {
 
 // MARK: - What a declaration says
 
-/// What a key is for (docs/ADIF-Lint-Settings-Redesign-Plan.md, 3.1).
+/// What a key is for (docs/design/ADIF-Lint-Settings-Redesign-Plan.md, 3.1).
 enum class Kind {
     setting,  ///< a choice made once and kept as a default
     view,     ///< the state of a view, adjusted while working (a pane's size, a filter, a sort, the last thing used)
@@ -79,7 +79,7 @@ inline constexpr unsigned kResets = 0xff00u;
 /// A Reset's name, as the printed registry shows it ("Map Display"); "" for anything but one kResetBy… bit.
 const char *resetName(unsigned reset);
 
-/// The module that means a key, in the interface's words (docs/WINDOWING_ARCHITECTURE.md, 10.1).
+/// The module that means a key, in the interface's words (docs/design/WINDOWING_ARCHITECTURE.md, 10.1).
 enum class Owner {
     editor, checks, recordPanel, qso, aids, staticMap, logTable, activationsSpots, clocks, console, map, mapDisplay, syncActivity,
     sync, applications, radio, station, profiles, activations, contest, uploads, lookups, accounts, spotSources, postSpots, database,

@@ -8,7 +8,7 @@
 // Hosting:      a task window, a normal window (HostKind::Window): its search is typed in.
 // Settings:     New QSO keeps what it saves as qsoFields and qsoCarryHidden (stored keys: never renamed).
 // Identifiers:  qsofields.window.
-// See:          docs/USER_GUIDE.md, "Choosing the fields".
+// See:          docs/reference/qso-panel.md, "Choosing the fields".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

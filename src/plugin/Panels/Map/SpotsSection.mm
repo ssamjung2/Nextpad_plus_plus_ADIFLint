@@ -10,7 +10,7 @@
 // Identifiers:    map.spots (the popover's content) and map.spots.age, .source.<n>, .dxonly, .status; map.recent(.<n>),
 //                 map.bands, map.band.<band>.
 // Notifications:  posts ADIFOpportunitiesChangedNotification each time the spots are marked.
-// See:            docs/USER_GUIDE.md, "Spots on the map".
+// See:            docs/reference/map-on-the-air.md, "Spots on the map".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"
 #import "Foundation/L10n.h"

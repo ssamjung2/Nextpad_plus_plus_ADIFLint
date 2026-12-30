@@ -10,7 +10,7 @@
 // Network:      the operator's name, from the callbook New QSO looks calls up in (QRZ.com or HamQTH), once a call (operatorName).
 // Identifiers:  map.selected(.close), map.chosen.*, map.contact.*, map.why.<n>, map.details*, map.status, map.spots.use, map.center, map.viewqso,
 //               map.watch, map.next, map.actions, map.situation, map.stat*, map.today, map.wanted*, map.air, map.bands.*, map.recent.*, map.awards*.
-// See:          docs/USER_GUIDE.md, "The selected panel and the situation" and "Awards".
+// See:          docs/reference/map.md, "The selected panel and the situation" and "Awards".
 
 #import "Panels/Map/MapInternal.h"
 #import "Services/ParkOutlines.h"

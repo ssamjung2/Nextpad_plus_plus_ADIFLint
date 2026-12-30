@@ -318,7 +318,7 @@ std::string adiOf(const adif::FieldList &f) { return adif::buildRecord(f, adif::
 void sendQrz(const std::string &pipelineId, const dbn::OutboxQso &item) {
     std::string pipeline = pipelineId;
     struct { long long id; } q = {item.id};
-    // A plain INSERT: Sync never adds OPTION=REPLACE (docs/SYNC_PLAN.md, section 5).
+    // A plain INSERT: Sync never adds OPTION=REPLACE (docs/design/SYNC_PLAN.md, section 5).
     ADIFQrzLogbookInsert(ADIFString(adiOf(item.fields)), NO, ^(NSString *reply, NSString *error) {
         if (error) {
             finish(pipeline, "qrz-logbook", {{q.id, dbn::Delivery::Waiting, ""}}, sy::Outcome::Retry, ADIFStd(error), 0);

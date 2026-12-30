@@ -9,7 +9,7 @@
 //
 // Settings:     mapQuickView, mapUserViews (your own, as JSON) (stored keys: never renamed).
 // Identifiers:  map.views.saving (Save View...'s popover), map.views.name, map.views.saveok.
-// See:          docs/USER_GUIDE.md, "Interactive Map".
+// See:          docs/reference/map.md, "The Interactive Map".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"

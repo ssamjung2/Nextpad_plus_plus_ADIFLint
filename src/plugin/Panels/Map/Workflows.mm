@@ -8,7 +8,7 @@
 //
 // Settings:  mapWorkflow, mapQuickView; each workflow's own values as mapWf<n><key> (the Operating set-up's as
 //            mapSetupOperatingWf<n><key>), and their Saved once kept; mapUserViews (stored keys: never renamed).
-// See:       docs/USER_GUIDE.md, "Interactive Map".
+// See:       docs/reference/map.md, "The Interactive Map".
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/MapView.h"
 #import "Foundation/PluginHost.h"

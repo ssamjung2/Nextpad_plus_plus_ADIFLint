@@ -17,6 +17,11 @@ Versions before 0.8.0 were development builds and were not published.
   new for, and a line over **Log QSO** says **Ready to log** (and where it will also spot) or what is still needed. The record
   written is the same, in the log's own field order.
 
+### Changed
+
+- **New documentation.** A page for each job in `docs/guide/`, and every window and option in `docs/reference/`, with new pictures;
+  `docs/USER_GUIDE.md` lists the pages. The design plans are in `docs/design/`.
+
 ## [2.0.0] - 2026-12-29
 
 ### Added

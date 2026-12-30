@@ -8,7 +8,7 @@
 //
 // Identifiers: the panel ids (kMap…), the presets' ids and the Map's pane ids, kept in settings and layouts: never renamed.
 // Settings:    layoutPreset, layoutItemsV3, mapSidebar, mapList and mapSelected, read once by migrate (earlier versions').
-// See:         docs/WINDOWING_ARCHITECTURE.md.
+// See:         docs/design/WINDOWING_ARCHITECTURE.md.
 #pragma once
 
 #include <array>
@@ -213,7 +213,7 @@ std::vector<std::string> problems(const Arrangement &a, const std::vector<std::s
 // first: this build's own (kVersion) is read as it is; an earlier one is brought up to it one version at a time, by a
 // migration each, and then read; any other is another version (a newer build's), of which nothing is read and which the
 // plugin keeps as it is, never writing over it nor dropping it (keep), so a layout saved by a newer build survives a run of
-// this one (docs/WINDOWING_ARCHITECTURE.md, decision 11). In a list, each layout is read by its own version, and one that
+// this one (docs/design/WINDOWING_ARCHITECTURE.md, decision 11). In a list, each layout is read by its own version, and one that
 // can't be read is left out. Version 1 is the only one: the first migration, version 1's object made version 2's, goes in
 // versions().migrations, written and tested before kVersion becomes 2.
 

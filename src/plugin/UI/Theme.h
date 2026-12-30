@@ -6,7 +6,7 @@
 // Windowing/WindowHost.h) is hosted when it shows, with no call of its own; a panel in the one window takes the console's
 // look, so its content is themed once, by the console.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, section 6 "Theming".
+// See: docs/design/WINDOWING_ARCHITECTURE.md, section 6 "Theming".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

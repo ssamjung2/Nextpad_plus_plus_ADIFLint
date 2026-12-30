@@ -10,7 +10,7 @@
 // Modes:    the containment mode alone (ADIFLINT_TEST_CONTAINMENT, the test host_harness_containment), its ini seeded first (seedIni).
 // Never:    the network: what the panels fetch comes from the lookup fixtures (ADIFLINT_FAKE_LOOKUP_DIR; Spots' minute
 //           also from a copy in the run's folder).
-// See:      docs/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
+// See:      docs/design/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -2073,7 +2073,7 @@ void panelHosts() {
     }
     // Every repeating timer the panels made since New QSO first opened (ui::every's: New QSO's and the console's clocks, Clocks', the
     // Map's sun and beacons, the spot feeds', space weather's) may fire up to a tenth of its interval late (Apple's rule for a
-    // repeating timer; docs/WINDOWING_ARCHITECTURE.md, 10.5 "One way to do each common thing"), so the system can group their
+    // repeating timer; docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "One way to do each common thing"), so the system can group their
     // wake-ups.
     {
         size_t repeating = 0;

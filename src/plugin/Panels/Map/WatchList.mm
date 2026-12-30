@@ -7,7 +7,7 @@
 //
 // Settings:     mapWatch, mapWatchSatellites by Services/PassAlerts.h (stored keys: never renamed).
 // Identifiers:  map.watch (the editor's content), map.watch.tokens.
-// See:          docs/USER_GUIDE.md, "The watch list".
+// See:          docs/reference/map-on-the-air.md, "The watch list".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"

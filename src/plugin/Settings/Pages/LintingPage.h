@@ -10,7 +10,7 @@
 // Settings:    adifVersion, adifCheckWeekly, checkAdx, checkLogOnOpen (stored keys: never renamed).
 // Network:     the rules' link opens docs/RULES.md on the project's page in the browser (Foundation/Network.h's ADIFOpenURL, which
 //              Offline Mode refuses); Check Now and the weekly look read adif.org.uk (Services/SpecUpdate.h).
-// See:         docs/RULES.md; docs/ADIF-Lint-Settings-Redesign-Plan.md, Phase 6.
+// See:         docs/RULES.md; docs/design/ADIF-Lint-Settings-Redesign-Plan.md, Phase 6.
 #pragma once
 
 #import "Settings/SettingsPage.h"

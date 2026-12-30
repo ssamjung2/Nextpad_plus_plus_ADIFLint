@@ -8,7 +8,7 @@
 // per service (a token bucket each), retries back off exponentially with jitter (Building Secure and Reliable Systems,
 // 2020, "Client Retry Behavior"), and a refused credential stops that service until its account is fixed.
 // Settings:  syncPipelines and each pipeline's sync.<id>.… keys (declared in adif_settings.h), through load and save.
-// See:       docs/SYNC_PLAN.md, sections 5 and 6.
+// See:       docs/design/SYNC_PLAN.md, sections 5 and 6.
 #pragma once
 
 #include "adif_parks.h"
@@ -47,7 +47,7 @@ struct Schedule {
     int holdMinutes = 0;               ///< wait this long after a QSO before sending it, so a correction lands in the log first
 };
 
-/// What a service documents about how it may be sent to (docs/SYNC_PLAN.md, section 6, with their sources).
+/// What a service documents about how it may be sent to (docs/design/SYNC_PLAN.md, section 6, with their sources).
 struct Limits {
     const char *destination;    ///< the integration's id ("clublog", "qrz-logbook"...)
     double minSeconds;          ///< between two requests at least

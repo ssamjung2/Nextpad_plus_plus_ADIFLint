@@ -5,7 +5,7 @@
 // first opens.
 //
 // Hosting:   a panel of the console (Windowing/Panels.h): its own window (HostKind::Panel) or a console frame, through its host.
-// See:       docs/USER_GUIDE.md, "The Static Map".
+// See:       docs/reference/panels.md, "The Static Map".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

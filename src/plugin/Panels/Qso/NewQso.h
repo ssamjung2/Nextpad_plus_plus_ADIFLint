@@ -5,7 +5,7 @@
 // document, the station, the accounts, a logged QSO to edit). New QSO is the QSO panel's logic (NewQso.mm, its lookup in
 // QsoLookup.mm, the edit of a logged QSO in QsoEdit.mm); its view is QsoPanel.h.
 //
-// See:  docs/USER_GUIDE.md, "Logging with the QSO panel".
+// See:  docs/reference/qso-panel.md, "Logging a contact".
 #pragma once
 
 #include "adif_tools.h"

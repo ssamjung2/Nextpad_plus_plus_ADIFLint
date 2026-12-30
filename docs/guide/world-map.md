@@ -322,4 +322,5 @@ map, its legend and each spot, and its rotor has a **Spots** list.
 - **Turning on Offline Mode** takes the Map from On the Air to Log History, and back when you turn it off.
 - **What goes over the network**, and when, is in [Privacy and network](../reference/privacy-and-network.md).
 
-Every rule and option of the Map is in the [full user guide](../USER_GUIDE.md#interactive-map).
+Every option is in the reference: [the Map](../reference/map.md), [On the Air](../reference/map-on-the-air.md),
+[satellites](../reference/satellites.md), and [offline maps and parks](../reference/offline-maps-and-parks.md).

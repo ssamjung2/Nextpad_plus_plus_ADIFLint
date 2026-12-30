@@ -98,4 +98,5 @@ downloads. Everything that works on your own files carries on. Sync's contacts w
 - **LoTW confirmed a contact you can't find.** Choose **All your QSOs** in the download window: the contact may be outside
   this log's dates.
 
-Each service's details are in the [full user guide](../USER_GUIDE.md#uploading-and-confirmations).
+Each service in detail: [uploads](../reference/uploads.md), [imports](../reference/import-and-export.md) and
+[awards](../reference/awards.md).

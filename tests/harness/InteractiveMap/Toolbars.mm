@@ -8,7 +8,7 @@
 //
 // Shares:   wfBar, the Map's workflows (Operating Aids step through On the Air with it).
 // Needs:    for the panels left alone, the console and New QSO as Operating Aids' checks leave them (OperatingAids.aids).
-// See:      docs/USER_GUIDE.md, "The views".
+// See:      docs/reference/views-and-layouts.md, "The views".
 
 #import "Harness.h"
 #import "Parts.h"

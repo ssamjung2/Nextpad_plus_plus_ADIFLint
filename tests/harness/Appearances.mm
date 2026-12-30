@@ -5,7 +5,7 @@
 // window going full screen and coming out.
 //
 // Needs:    Sync Activity's capture (its window, and Settings' applications added), for its headline and the Add Application sheet.
-// See:      docs/WINDOWING_ARCHITECTURE.md, 6 "Theming".
+// See:      docs/design/WINDOWING_ARCHITECTURE.md, 6 "Theming".
 
 #import "Harness.h"
 #import "Parts.h"

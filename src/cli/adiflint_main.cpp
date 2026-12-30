@@ -10,7 +10,7 @@
 // when the file it wrote has), 2 on a usage or I/O failure or when a tool can't run on FILE, 0 otherwise. The log tools
 // write a new file and never change FILE. An ADX file (.adx, or XML whatever its name) is checked against its version's
 // published schemas as well as ADIF Lint's rules; the tools and fixes work on ADI only.
-// See:  docs/USER_GUIDE.md, "Command line"; README.md, "Command line".
+// See:  docs/reference/command-line.md, "Command line"; README.md, "Command line".
 #include "adif_adx.h"
 #include "adif_edit.h"
 #include "adif_formats.h"

@@ -9,7 +9,7 @@
 //              Edit Selected...; what the log tools share is Tools/LogToolsInternal.h.
 // Settings:    timeShiftZone (stored key: never renamed)
 // Identifiers: bulkedit.window
-// See:         docs/USER_GUIDE.md, "Editing the whole log".
+// See:         docs/reference/log-tools.md, "Tools for the whole log".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Foundation/PluginHost.h"

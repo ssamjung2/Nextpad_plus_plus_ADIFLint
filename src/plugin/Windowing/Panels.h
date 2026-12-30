@@ -10,7 +10,7 @@
 // Identifiers:   the Panels menu org.nextpad.adiflint.menu.panels, its items org.nextpad.adiflint.panels.<panel id> (none stored).
 // Notifications: ADIFPanelShownNotification.
 // Threading:     the main thread (its windows and views), asserted in a build without NDEBUG.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

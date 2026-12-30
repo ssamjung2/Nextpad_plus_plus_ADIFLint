@@ -10,7 +10,7 @@
 // Settings:     mapSidebarWidth, mapSelectedWidth, mapListHeight (each pane's size); mapSectionsClosed, mapSectionsOpen,
 //               mapLayerGroupsClosed (the cards open or closed). Stored keys: never renamed.
 // Identifiers:  map.body.split, map.middle.split (the controllers' split views).
-// See:          docs/WINDOWING_ARCHITECTURE.md 10.2 (a pane); HIG Split views and Sidebars.
+// See:          docs/design/WINDOWING_ARCHITECTURE.md 10.2 (a pane); HIG Split views and Sidebars.
 
 #import "Panels/Map/MapInternal.h"
 #import "UI/Cards.h"

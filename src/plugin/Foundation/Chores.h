@@ -9,7 +9,7 @@
 // Threading:   scheduled, stopped and run on the main thread: the scheduler calls its block on a queue of its own, which hands the
 //              work to the main queue; the scheduler is told when the work has ended.
 // Tests:       +[ADIFChores choreForTests:], runForTests:deferring:done: and setTimeForTests:to:, by the runtime (no header names them).
-// See:         CONTRIBUTING.md, "Threading"; docs/WINDOWING_ARCHITECTURE.md, 10.5 "Do a chore".
+// See:         CONTRIBUTING.md, "Threading"; docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Do a chore".
 #pragma once
 
 #import <Foundation/Foundation.h>

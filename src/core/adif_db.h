@@ -57,7 +57,7 @@ std::string qsoKey(const FieldList &fields);
 // The QSOs a Logs pipeline wrote into its log, each kept once per pipeline (by its identity), and what became of it at each of
 // the pipeline's destinations ("account:qrz-logbook"): waiting, sent, or dropped (the service refused it, or the log says not
 // to send it). Sync sends only what it took in itself, never a log's older QSOs. A sent QSO is marked in its log (the
-// service's upload status Y) as soon as the log can be changed; `marked` says it has been. See docs/SYNC_PLAN.md, sections 5
+// service's upload status Y) as soon as the log can be changed; `marked` says it has been. See docs/design/SYNC_PLAN.md, sections 5
 // and 6.
 
 /// What became of an outbox QSO at one destination (stored as its number: never renumbered).

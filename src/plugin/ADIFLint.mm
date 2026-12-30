@@ -10,7 +10,7 @@
 // Identifiers: the commands are Nextpad++'s, each one's shortcut kept under its English title (Services/Shortcuts.h): never renamed;
 //              the menu's sections org.nextpad.adiflint.section.*, its submenus org.nextpad.adiflint.menu.reformat, .menu.map
 //              and .menu.logbook.
-// See:         CONTRIBUTING.md, "Project layout"; docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
+// See:         CONTRIBUTING.md, "Project layout"; docs/design/WINDOWING_ARCHITECTURE.md, 10.3 "Layers".
 
 // What this relies on from Nextpad++ (Nextpad++ 1.1.2, NppPluginInterfaceMac.h, the plugin porting playbook in
 // nextpad-plus-plus/nppPluginList, and the host's source):

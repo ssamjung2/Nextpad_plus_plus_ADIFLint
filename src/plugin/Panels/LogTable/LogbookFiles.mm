@@ -7,7 +7,7 @@
 //
 // Hosting:     tableImportFile and tableExportShown (LogTableInternal.h), from the Logbook's Import and Export menus
 //              (LogbookToolbar.mm).
-// See:         docs/USER_GUIDE.md, "The Logbook".
+// See:         docs/reference/logbook.md, "Logbook".
 #import "Panels/LogTable/LogTableInternal.h"
 #import "Foundation/Files.h"
 #import "Foundation/L10n.h"

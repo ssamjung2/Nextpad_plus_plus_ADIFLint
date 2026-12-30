@@ -8,7 +8,7 @@
 // Hosting:     logtools::cmdCompareLogs, cmdCompareWith and cmdImportWsjtxLog (Tools/LogTools.h): the menu, the Logbook's
 //              Import, and Import... → WSJT-X log file; what the log tools share is Tools/LogToolsInternal.h.
 // Identifiers: compare.window
-// See:         docs/USER_GUIDE.md, "Editing the whole log".
+// See:         docs/reference/log-tools.md, "Tools for the whole log".
 #import "Tools/LogTools.h"
 #import "Foundation/L10n.h"
 #import "Services/Capture.h"

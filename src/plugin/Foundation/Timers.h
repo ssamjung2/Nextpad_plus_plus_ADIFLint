@@ -5,7 +5,7 @@
 // the second (ui::onTheSecond).
 //
 // Threading: the main thread: made there (asserted in a build without NDEBUG) and run on the main run loop.
-// See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Repeat work"; Foundation/Chores.h for work an hour or more apart.
+// See:       docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Repeat work"; Foundation/Chores.h for work an hour or more apart.
 #pragma once
 
 #import <Foundation/Foundation.h>

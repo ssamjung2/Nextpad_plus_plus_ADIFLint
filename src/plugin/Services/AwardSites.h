@@ -8,7 +8,7 @@
 // Network:   Services/Lookup.h's requests: ClubsOTA's and eQSL.info's APIs (your token or key), LoTW's DXCC credits (your LoTW
 //            sign-in), POTA's profile (only the callsign); nothing to QRZ.com. Refused in Offline Mode.
 // Threading: called on the main thread.
-// Sources:   adif_services.h, each fact with its page and the date read; docs/USER_GUIDE.md, "Awards".
+// Sources:   adif_services.h, each fact with its page and the date read; docs/reference/awards.md, "Awards".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

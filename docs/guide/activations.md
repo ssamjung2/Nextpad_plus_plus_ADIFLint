@@ -43,8 +43,8 @@ The toolbar has what you need in the field:
 | **Offline** | Stops every request, for when there is no signal |
 | **Night** | Turns everything red on black, to save your night vision |
 
-**Spot Myself** needs your frequency in the QSO panel first. Working another activator? Put their park in SIG_INFO or
-POTA_REF, and it counts as park to park.
+**Spot Myself** needs your frequency in the QSO panel first. Working another activator? Put their park in **Their park**
+or **Their reference**, and it counts as park to park.
 
 ## Finish
 
@@ -74,4 +74,4 @@ count, and says how many more you need.
 - **After a trip without signal**, turn **Offline** off. Anything [Sync](programs-and-sync.md#sync) was holding is sent
   then.
 
-Every rule and file name is in the [full user guide](../USER_GUIDE.md#activations-pota-wwff-and-sota).
+Every rule and file name is in the [reference](../reference/profiles-and-activations.md).

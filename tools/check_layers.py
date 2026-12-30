@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Andrew Blessing
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Checks that the plugin's files import only the layers below them (docs/WINDOWING_ARCHITECTURE.md, section 10.3), that
+"""Checks that the plugin's files import only the layers below them (docs/design/WINDOWING_ARCHITECTURE.md, section 10.3), that
 the log's text is written in one place only (section 10.5, "Write to the log"), and that every setting is read and written
 through its declaration in the settings registry (section 10.5, "Read or write a setting").
 
@@ -531,33 +531,33 @@ def vocabulary_check():
         for m in token.finditer(code):
             new, scope = names[m.group(1)]
             if scope is None or rel.startswith(scope):
-                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is retired: {new} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+                out.append(f'{rel}:{line(m.start())}: {m.group(1)} is retired: {new} (docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
         for rx, new in forms:
             for m in rx.finditer(code):
-                out.append(f'{rel}:{line(m.start())}: {m.group(0)} is retired: {new} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+                out.append(f'{rel}:{line(m.start())}: {m.group(0)} is retired: {new} (docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
         for m in private.finditer(code):
             if rel != PRIVATE[m.group(1)]:
                 out.append(f'{rel}:{line(m.start())}: {m.group(1)} is private to {PRIVATE[m.group(1)]}: '
                            f'{PRIVATE_USES.get(m.group(1), PRIVATE_USE)} '
-                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.2)')
+                           f'(docs/design/WINDOWING_ARCHITECTURE.md, 10.2)')
         for offset, s in literals(src):
             if s in RETIRED_KEYS:
                 out.append(f'{rel}:{line(offset)}: "{s}" is retired, asked by key or selector: "{RETIRED_KEYS[s]}" '
-                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+                           f'(docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
             new = RETIRED_IDENTIFIERS.get(s) or next((n + s[len(o):] for o, n in RETIRED_PREFIXES.items() if s.startswith(o)), None)
             if new and (rel, s) in STORED:
                 kept.add((rel, s))
             elif new:
-                out.append(f'{rel}:{line(offset)}: "{s}" is a retired identifier: "{new}" (lower case, docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+                out.append(f'{rel}:{line(offset)}: "{s}" is a retired identifier: "{new}" (lower case, docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
             elif rel.startswith(('src/plugin/', 'tests/harness/')) and VIEW_IDENT.match(s) and not DATA_IDENT.match(s) and \
                     '%' not in s and ' ' not in s:
                 out.append(f'{rel}:{line(offset)}: "{s}" is a view identifier not in lower case: "{s.lower()}" '
-                           f'(docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+                           f'(docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
     for rel, s in sorted(set(STORED) - kept):
         out.append(f'{rel}: "{s}" is kept in STORED but is no longer there: remove its line from tools/check_layers.py')
     for p in sorted(PLUGIN.rglob('*')):
         if p.stem in RETIRED_FILES and p.suffix in ('.h', '.mm'):
-            out.append(f'{p.relative_to(ROOT).as_posix()}: a retired file: {RETIRED_FILES[p.stem]} (docs/WINDOWING_ARCHITECTURE.md, 10.1)')
+            out.append(f'{p.relative_to(ROOT).as_posix()}: a retired file: {RETIRED_FILES[p.stem]} (docs/design/WINDOWING_ARCHITECTURE.md, 10.1)')
     return out
 
 
@@ -578,7 +578,7 @@ def network_check():
         line = lambda offset: src.count('\n', 0, offset) + 1
         for m in NETWORK_MAKERS.finditer(code_only(src)):
             out.append(f'{rel}:{line(m.start())}: {m.group(1)}: requests go through Network.h\'s sessions (ADIFSession), '
-                       f'which send the one User-Agent (docs/WINDOWING_ARCHITECTURE.md, 10.5)')
+                       f'which send the one User-Agent (docs/design/WINDOWING_ARCHITECTURE.md, 10.5)')
         for offset, text in literals(src):
             if 'user-agent' in text.lower():
                 out.append(f'{rel}:{line(offset)}: "{text}": the User-Agent is the sessions\' alone (Network.h, ADIFUserAgent)')

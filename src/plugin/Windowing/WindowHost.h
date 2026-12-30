@@ -5,7 +5,7 @@
 // (windowing::makeHost). It is themed as it shows and opens where it was left (WindowFrames.h); a panel's content shows in it through
 // its panel host (PanelHost.h), which takes the content into a console frame and gives it back.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

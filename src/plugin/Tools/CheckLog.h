@@ -9,7 +9,7 @@
 //              Linting asks for it (checkLogOnOpen).
 // Settings:    checkLogGroup (stored key: never renamed)
 // Identifiers: checklog.window, checklog.version
-// See:         docs/USER_GUIDE.md, "Checking and repairing a log".
+// See:         docs/reference/checking.md, "Checking and repairing".
 #pragma once
 
 namespace checklog {

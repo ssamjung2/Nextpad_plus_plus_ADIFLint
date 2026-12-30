@@ -85,4 +85,4 @@ how many are waiting, and **Send Now** tries at once.
 - **A contact without a call, time, mode or band** is listed as **Not logged**.
 - **WSJT-X's decodes** also show on the [World Map](world-map.md), as stations your own radio is hearing.
 
-Every setting is in the [full user guide](../USER_GUIDE.md#sync-activity-qsos-from-wsjt-x-and-other-programs).
+Every program and setting is in the [reference](../reference/applications-and-sync.md).

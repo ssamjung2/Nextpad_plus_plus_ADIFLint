@@ -8,7 +8,7 @@
 //            from; a change marks the layers that show it (-[ADIFMapView markChanges:]) and only those are drawn again. The globe's
 //            turn's pictures (kTurnedLayers, MapTurn.mm) keep their own keys, checked when a gesture needs them.
 // Tests:     tests/harness/InteractiveMap/Layers.mm (the sidebar's layers), Picture.mm (InteractiveMap.pictureLayers).
-// See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
+// See:       Panels/Map/MapPicture.mm (the views and their drawing); docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
 #pragma once
 
 #import "Foundation/L10n.h"

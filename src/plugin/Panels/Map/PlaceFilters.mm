@@ -10,7 +10,7 @@
 //               mapFilterPota, mapFilterWithinKm, mapFilterRecords, mapFilterParks, mapSpotsStations, mapSpotsSpotters, mapDateFrom,
 //               mapDateTo (stored keys: never renamed).
 // Identifiers:  map.filters (the popover's content), map.filter.<field>, map.filter.continent.<XX>, map.chip, map.dates(.from, .to).
-// See:          docs/USER_GUIDE.md, "Filters".
+// See:          docs/reference/map.md, "Filters".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Services/Country.h"

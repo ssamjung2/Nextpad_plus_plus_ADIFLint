@@ -7,7 +7,7 @@
 // Identifiers:   views.switcher, the item's and the control's; views.switcher.<view id>, its items in the overflow menu (none stored).
 // Notifications: follows ADIFViewChangedNotification (Windowing/Console.h) and ADIFLanguageChangedNotification.
 // Threading:     the main thread.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars, Segmented controls.
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)"; HIG, Toolbars, Segmented controls.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

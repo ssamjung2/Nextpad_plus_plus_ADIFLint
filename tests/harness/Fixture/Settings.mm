@@ -167,7 +167,7 @@ void openAccount(const SettingsRow &r) {
 
 #pragma mark - Rows, switches and buttons alike
 
-// Settings' rows as docs/ADIF-Lint-Settings-Redesign-Plan.md, 5 "UI conventions", has them. A row's note is in the secondary colour,
+// Settings' rows as docs/design/ADIF-Lint-Settings-Redesign-Plan.md, 5 "UI conventions", has them. A row's note is in the secondary colour,
 // dimmed with its row. A closed card's rows are not checked for trailing (nothing in them is laid out). A control in a card's heading
 // is not a row's: cardSwitchesUnlike checks that none is there.
 std::string settingRowsUnlike(NSView *page) {

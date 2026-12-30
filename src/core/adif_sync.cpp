@@ -20,7 +20,7 @@ namespace {
 
 // MARK: - What each service documents
 
-// What each service documents (read 2026-11-07 unless said; docs/SYNC_PLAN.md, section 6). Where a service publishes no
+// What each service documents (read 2026-11-07 unless said; docs/design/SYNC_PLAN.md, section 6). Where a service publishes no
 // number, minSeconds is ADIF Lint's own conservative choice, said so in `source`.
 const Limits kLimits[] = {
     {"qrz-logbook", 1.0, 0, 0, false, 0, Timing::AsLogged,

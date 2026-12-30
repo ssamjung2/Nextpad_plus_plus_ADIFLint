@@ -5,7 +5,7 @@
 // merging another log, CSV export, POTA activations and per-park export, and worked-before entries. Plain C++17.
 //
 // The POTA rules they follow are in the POTA section, with their sources.
-// See: docs/USER_GUIDE.md, "Log Table, Summary and Worked Before", "Editing the whole log" and "Activations: POTA, WWFF
+// See: docs/reference/logbook.md, "Logbook", "Editing the whole log" and "Activations: POTA, WWFF
 //      and SOTA".
 #pragma once
 

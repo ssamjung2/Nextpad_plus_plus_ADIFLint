@@ -9,7 +9,7 @@
 // Notifications: ADIFDocumentChangedNotification (posted by the editor's lint).
 // Threading:     the main thread, all of it: the host's and Scintilla's messages (app, sci) are its AppKit objects', asserted in a
 //                build without NDEBUG (Foundation/MainThread.h); so is the settings registry.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 10.3 "Layers" (how content reaches content) and 10.5 "Write to the log".
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 10.3 "Layers" (how content reaches content) and 10.5 "Write to the log".
 #pragma once
 
 #import <Foundation/Foundation.h>

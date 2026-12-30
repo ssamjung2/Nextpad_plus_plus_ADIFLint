@@ -97,4 +97,4 @@ The keys that always work, with ADIF Lint's window in front:
 Your settings are in `~/Library/Application Support/Nextpad++/plugins/Config/`, and survive an update. Passwords are only in
 your macOS Keychain, under names that begin "ADIF Lint".
 
-Every setting is described in the [full user guide](../USER_GUIDE.md#settings).
+Every setting is described in the [reference](../reference/settings.md).

@@ -4,7 +4,7 @@
 // What the files of Settings share: the rows, groups and cards the pages are made of (SettingsPage.mm), the helpers the Accounts and
 // Spot Sources pages and the account card define for the others, and the views they all use.
 //
-// See: docs/ADIF-Lint-Settings-Redesign-Plan.md, section 5 (rows and cards).
+// See: docs/design/ADIF-Lint-Settings-Redesign-Plan.md, section 5 (rows and cards).
 #pragma once
 
 #import "Settings/SettingsPage.h"

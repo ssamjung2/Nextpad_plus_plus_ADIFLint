@@ -8,7 +8,7 @@
 //
 // Drawing:   each drawing method opens with MAP_INTERVAL (MapSignposts.h); what the parts keep between frames is in MapCaches.h.
 // Threading: the main thread (the drawing).
-// See:       docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" (a map layer).
+// See:       docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" (a map layer).
 
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapCaches.h"

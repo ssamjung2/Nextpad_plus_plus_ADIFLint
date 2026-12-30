@@ -8,7 +8,7 @@
 // when open (Disclosure controls); titles in sentence style (Boxes); fills and hairlines in the system's semantic colours,
 // quaternarySystemFillColor for a group's area where macOS has it (14 and later); a corner inside another concentric with it, its
 // radius the outer one less the space between (WWDC25 session 356). Two levels at most. AppKit only.
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.2 "Card" and 10.5 "Reorder cards".
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.2 "Card" and 10.5 "Reorder cards".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

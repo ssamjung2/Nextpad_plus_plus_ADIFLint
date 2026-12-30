@@ -7,7 +7,7 @@
 // Notifications: ADIFSettingChangedNotification, posted for every declared value that changes, never for one written as it was.
 // Threading:     posted at once on the main thread, in the turn of the write (or of a settings::Batch's end); observed as ui::observe
 //                delivers, so each observer runs in that turn, in the order observers were added.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting".
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Read or write a setting".
 #pragma once
 
 #import <Foundation/Foundation.h>

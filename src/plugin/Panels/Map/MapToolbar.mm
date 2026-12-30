@@ -10,7 +10,7 @@
 //               the display items map.display.*, and map.filterbar, whose control is map.frame.filters) and map.more, its items
 //               map.toolbar.*, map.display.open, map.more.panels(.<panel id>), map.help; map.frame.bar.
 // Stored:       the arrangement, by AppKit, in the host's defaults ("NSToolbar Configuration map.window.toolbar"), not ADIFLint.ini.
-// See:          HIG Toolbars; AppKit's NSToolbar headers (macOS 27.2 SDK, read 2026-12-08); docs/WINDOWING_ARCHITECTURE.md 10.1, 10.2.
+// See:          HIG Toolbars; AppKit's NSToolbar headers (macOS 27.2 SDK, read 2026-12-08); docs/design/WINDOWING_ARCHITECTURE.md 10.1, 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"

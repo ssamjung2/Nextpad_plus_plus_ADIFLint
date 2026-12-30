@@ -10,7 +10,7 @@
 //              settings.heading.tile, settings.heading.title, settings.headingrule; settings.pages, settings.page.<key>.
 // Settings:    settingsPage (the page shown last).
 // Threading:   the main thread. The accounts' and TQSL's statuses come from the status snapshot (StatusSnapshot.h), made off it.
-// See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
+// See:         docs/design/ADIF-Lint-Settings-Redesign-Plan.md, 4.2 (lazy pages) and 4.5 (deep links).
 #import "Settings/SettingsWindowInternal.h"
 #import "Settings/SettingsInternal.h"
 #import "Settings/SettingsPage.h"

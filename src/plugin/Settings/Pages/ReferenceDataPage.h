@@ -10,7 +10,7 @@
 //              settings.iota, settings.pota, settings.outlines, settings.mapregions (their controls: ReferenceDataPage.mm).
 // Settings:    outlinesLocation, parkOutlinesOn (stored keys: never renamed).
 // Network:     each download goes through its service (Services/Country, LotwUsers, IotaGroups, PotaParks, ParkOutlines, MapDetail).
-// See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, section 3 and Phase 4.
+// See:         docs/design/ADIF-Lint-Settings-Redesign-Plan.md, section 3 and Phase 4.
 #pragma once
 
 #import "Settings/SettingsPage.h"

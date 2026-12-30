@@ -6,7 +6,7 @@
 //
 // Threading: the main thread: observers are added there, and ui::observe's are delivered on the posting thread, which the rule
 //            makes the main thread (asserted in a build without NDEBUG, Foundation/MainThread.h).
-// See:       docs/WINDOWING_ARCHITECTURE.md, 10.5 "Observe a notification".
+// See:       docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Observe a notification".
 #pragma once
 
 #import <Foundation/Foundation.h>

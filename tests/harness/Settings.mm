@@ -8,7 +8,7 @@
 // Needs:    Enrich Log's window, for the accounts' effect on Find Data (EnrichLog's ew, findData and choose).
 // Never:    the Keychain (test mode's accounts, in memory; ADIFLINT_TEST_KEYCHAIN_REFUSES for one that refuses), the network (the
 //           lookup fixtures; a cluster node at 127.0.0.1:1), the real TQSL (its certificates the run's own, in ADIFLINT_TEST_TQSL_DIR).
-// See:      docs/ADIF-Lint-Settings-Redesign-Plan.md ("the plan" here, R7 and R19 its requirements), 5 "UI conventions".
+// See:      docs/design/ADIF-Lint-Settings-Redesign-Plan.md ("the plan" here, R7 and R19 its requirements), 5 "UI conventions".
 
 #import "Harness.h"
 #import "Parts.h"

@@ -8,7 +8,7 @@
 //
 // Threading: requested and read on the main thread; made on a serial queue (one Keychain call at a time, as Apple's Security
 //            framework, "Working with concurrency", asks), its result back on the main queue.
-// See:       docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.3 (R9 to R13).
+// See:       docs/design/ADIF-Lint-Settings-Redesign-Plan.md, 4.3 (R9 to R13).
 #pragma once
 
 #import <Foundation/Foundation.h>

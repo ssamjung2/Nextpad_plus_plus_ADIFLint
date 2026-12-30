@@ -7,7 +7,7 @@
 // grid, a new band or mode, worked today), which spots it keeps and in what order, and the sources' spots made one list. SOTA has no tick:
 // its terms keep AI-written software off its data without approval (adif_programs.h), so no source here has its spots.
 //
-// See:       docs/USER_GUIDE.md, "Spots".
+// See:       docs/reference/spots.md, "Spots".
 #pragma once
 
 #include "adif_needs.h"

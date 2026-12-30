@@ -30,7 +30,7 @@ namespace {
 
 // The sites with awards, in the order shown. eQSL.cc's eAwards, HamAward's and HAMLOG's awards are not among them: each is
 // shown only on its website, and none documents an interface for programs (eqsl.cc/QSLcard/Programming.cfm, hamaward.cloud
-// and hamlog.online, read 2026-11-07, as docs/USER_GUIDE.md's "Awards" says).
+// and hamlog.online, read 2026-11-07, as docs/reference/awards.md's "Awards" says).
 Site made(const char *id, const char *name, const char *note, const char *website) {
     Site s;
     s.id = id, s.name = name, s.note = note, s.website = website;

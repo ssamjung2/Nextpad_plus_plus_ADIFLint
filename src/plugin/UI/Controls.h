@@ -4,7 +4,7 @@
 // The control factories: labels, fields, pop-ups, checkboxes and buttons made alike, each title, placeholder and tip in the
 // user's language (L10n.h) unless a function says otherwise, and the blocks that controls, views and menu items run.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.5 "Make a control".
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.5 "Make a control".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

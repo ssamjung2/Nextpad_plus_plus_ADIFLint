@@ -215,7 +215,7 @@ if(PYTHON3)
     add_test(NAME lang_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/extract_strings.py --check)
     # The plugin's layers (a file imports only those below it), the one way to write to the log, every setting read and
     # written through its declaration, no retired name, and every request through Network.mm's sessions
-    # (tools/check_layers.py; docs/WINDOWING_ARCHITECTURE.md, sections 10.3, 10.5 and 10.7).
+    # (tools/check_layers.py; docs/design/WINDOWING_ARCHITECTURE.md, sections 10.3, 10.5 and 10.7).
     add_test(NAME layer_check COMMAND ${PYTHON3} -I ${CMAKE_SOURCE_DIR}/tools/check_layers.py)
     # The comments standard where a tool can see it: the licence lines and a block at every file's top, no banners, no
     # history of the work (tools/check_comments.py; CONTRIBUTING.md, "Comments and documentation").
@@ -484,7 +484,6 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Fixture/Windows.mm
         tests/harness/Imports.mm
         tests/harness/InteractiveMap/Caches.mm
-        tests/harness/InteractiveMap/Docs.mm
         tests/harness/InteractiveMap/Drawing.mm
         tests/harness/InteractiveMap/Gestures.mm
         tests/harness/InteractiveMap/Layers.mm
@@ -529,7 +528,7 @@ if(NOT ADIF_SANITIZE)
     target_compile_options(host_harness PRIVATE ${WARNINGS} -fobjc-arc)
     add_dependencies(host_harness ADIFLint)
     add_test(NAME host_harness COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
-    # The same harness, only its checks of the panels in their hosts (controller containment, docs/WINDOWING_ARCHITECTURE.md decision 6):
+    # The same harness, only its checks of the panels in their hosts (controller containment, docs/design/WINDOWING_ARCHITECTURE.md decision 6):
     # every panel on its own and in the Operating Console, moved and closed every way, and the console holding each through its host.
     add_test(NAME host_harness_containment COMMAND host_harness $<TARGET_FILE:ADIFLint> ${CMAKE_SOURCE_DIR}/tests/fixtures/lookup)
     set_tests_properties(host_harness_containment PROPERTIES ENVIRONMENT ADIFLINT_TEST_CONTAINMENT=1)

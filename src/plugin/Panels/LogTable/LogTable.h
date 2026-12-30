@@ -7,7 +7,7 @@
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window): its cells are typed in.
 // Settings:  tableHidden, tableLotw, tableSort, tableButtonsHidden, tableRecent (stored keys: never renamed).
 // Toolbars:  the Logbook view's and its own window's (LogbookToolbar.mm): the Log pop-up, Import, Export, Log Tools.
-// See:       docs/USER_GUIDE.md, "Log Table, Summary and Worked Before".
+// See:       docs/reference/logbook.md, "Logbook".
 #pragma once
 
 #ifdef __OBJC__

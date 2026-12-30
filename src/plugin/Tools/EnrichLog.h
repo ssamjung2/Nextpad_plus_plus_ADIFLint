@@ -10,7 +10,7 @@
 // Network:  through Services/Lookup.h's callbook client and Foundation/Network.h's sessions, to QRZ.com's XML service or
 //           HamQTH's: your username and password to sign in, then each call looked up, a few at a time. Country Data sends
 //           nothing.
-// See:      docs/USER_GUIDE.md, "Enrich".
+// See:      docs/reference/log-tools.md, "Enrich".
 #pragma once
 
 #include "adif_tools.h"

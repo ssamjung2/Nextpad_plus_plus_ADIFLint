@@ -4,7 +4,7 @@
 // A Settings page: ADIFSettingsPage, the view controller each page's class extends (its sections, its groups, the sections it lends
 // to section panels), and the page table (settingspage::all, PageTable.mm), which the sidebar, the headings and search follow.
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" (a Settings page).
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" (a Settings page).
 #pragma once
 
 #import <Cocoa/Cocoa.h>

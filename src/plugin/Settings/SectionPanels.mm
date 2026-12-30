@@ -6,7 +6,7 @@
 // declares the calls). Its parts: a section panel's content, and opening, asking and closing.
 //
 // Identifiers: settings.panel.<panel id> (each panel's window).
-// See:         docs/WINDOWING_ARCHITECTURE.md, 10.1 (Spot Configuration, Your Station as panels).
+// See:         docs/design/WINDOWING_ARCHITECTURE.md, 10.1 (Spot Configuration, Your Station as panels).
 #import "Settings/SettingsWindowInternal.h"
 
 #import <Cocoa/Cocoa.h>

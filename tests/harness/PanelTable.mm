@@ -10,7 +10,7 @@
 // in the language report's run, once in each table's language.
 //
 // Modes:    panels() and commands() the full run's; titles() the language report's (ADIFLINT_TEST_LANG_REPORT).
-// See:      docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" and 10.7 "Keeping it so".
+// See:      docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface" and 10.7 "Keeping it so".
 
 #import "Harness.h"
 #import "Parts.h"
@@ -2163,7 +2163,7 @@ void commands() {
           "id (%zu entries; %d said another%s%s)",
           gIds.commands, list.size(), gIds.otherwise, gIds.said.c_str(), unseen.c_str());
 
-    // The panel table's titles (docs/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
+    // The panel table's titles (docs/design/WINDOWING_ARCHITECTURE.md, 10.6: a panel's name is its entry's title alone): after every command
     // above, each place that names a panel said its Panels menu item's name, and each entry was seen named so in its window, a frame's
     // menu and Layout Options; the console's toolbar named the panels the Map's More ▸ Panels names. In the other languages,
     // titles() (the language report's run).

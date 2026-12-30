@@ -5,7 +5,7 @@
 // question with its buttons (ui::ask); the open and save panels (ui::runPanel, ui::chooseOpen, ui::chooseSave), as sheets on their
 // window; and why a web page didn't open, as a sheet (ui::tellNotOpened).
 //
-// See: docs/WINDOWING_ARCHITECTURE.md, 10.2 (Transient; Sheet, alert).
+// See: docs/design/WINDOWING_ARCHITECTURE.md, 10.2 (Transient; Sheet, alert).
 #pragma once
 
 #import <Cocoa/Cocoa.h>

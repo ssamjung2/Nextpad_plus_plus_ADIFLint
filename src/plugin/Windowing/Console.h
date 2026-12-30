@@ -9,7 +9,7 @@
 //                (Console.mm, loadSettings and takeStyleLayouts) (never renamed).
 // Identifiers:   console.window, console.status, console.clock; layouts.name, layouts.save, layouts.cancel (Save Layout As's sheet);
 //                org.nextpad.adiflint.layouts.* (none stored).
-// Notifications: ADIFViewChangedNotification. See: docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement".
+// Notifications: ADIFViewChangedNotification. See: docs/design/WINDOWING_ARCHITECTURE.md, 3 "Arrangement".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

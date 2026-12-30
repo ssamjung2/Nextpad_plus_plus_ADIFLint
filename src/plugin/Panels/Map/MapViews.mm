@@ -9,7 +9,7 @@
 // Settings:     the layers' (MapLayerTable.h), mapContacts, mapPaths, mapGreyLine, mapDayNight, mapAurora, mapBeacons, mapSpotHeat,
 //               mapSatelliteCoverage, mapQuickView; huntTicks by the hunt.
 // Identifiers:  map.menu.view.<view>; map.menu.view.own for your own Quick Views.
-// See:          docs/USER_GUIDE.md, "Interactive Map"; QuickViews.mm (the sidebar's, and your own).
+// See:          docs/reference/map.md, "The Interactive Map"; QuickViews.mm (the sidebar's, and your own).
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapLayerTable.h"

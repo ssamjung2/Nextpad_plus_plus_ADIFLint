@@ -10,7 +10,7 @@
 // Settings:     mapListKind, mapListColumns<kind>, mapListSort<kind>, mapListFrom, mapListGrid, mapListUnits, mapListPageSize,
 //               mapListWithin (stored keys: never renamed).
 // Identifiers:  map.list and map.list.<part> (kind, title, table, search, sort, back, from, grid, units, within, page, pagesize...).
-// See:          docs/USER_GUIDE.md, "The list: the QSOs chosen, and what's in view".
+// See:          docs/reference/map.md, "The list: the QSOs chosen, and what's in view".
 
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/MainThread.h"

@@ -146,7 +146,7 @@ on. [Privacy and network](docs/reference/privacy-and-network.md) lists every ser
 | [Other programs and Sync](docs/guide/programs-and-sync.md) | WSJT-X, N1MM Logger+ and others, your radio, automatic uploads |
 | [Online services](docs/guide/online-services.md) | Lookups, uploads and confirmations |
 | [Settings](docs/guide/settings.md) | Station profiles, downloads, backups, shortcuts |
-| [Full user guide](docs/USER_GUIDE.md) | Every window and option, in full detail |
+| [User guide and reference](docs/USER_GUIDE.md) | All the pages, and every window and option in full detail |
 | [The menu](docs/reference/menu.md) | What each command does |
 | [Command line](docs/reference/command-line.md) | Check and repair logs from a terminal |
 | [ADIF conformance](docs/ADIF_CONFORMANCE.md) | Every rule that is checked |

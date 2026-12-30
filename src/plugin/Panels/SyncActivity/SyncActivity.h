@@ -7,7 +7,7 @@
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window).
 // Settings:  monitorTarget, monitorAutoStart (stored keys: never renamed), Settings → Sync's switch too; activityButtonsHidden.
 // Tests:     ADIFLINT_TEST_TARGET names the log Choose… picks, in place of the open panel.
-// See:       docs/USER_GUIDE.md, "Sync Activity: QSOs from WSJT-X and other programs".
+// See:       docs/reference/applications-and-sync.md, "Sync Activity".
 #pragma once
 
 #ifdef __OBJC__

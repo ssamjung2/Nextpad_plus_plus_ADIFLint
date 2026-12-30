@@ -8,7 +8,7 @@
 //            and TQSL's exit codes LoTW's; each section names the document it follows and when it was checked. Club Log's
 //            REST API is in adif_services.h (its putlogs.php and the rest of its PHP API are "not available for new
 //            projects").
-// See:       docs/USER_GUIDE.md, "Uploading and confirmations".
+// See:       docs/reference/uploads.md, "Uploads and confirmations".
 #pragma once
 
 #include "adif_edit.h"

@@ -10,7 +10,7 @@
 //
 // Settings:  mapSetupInForce; mapSetup<set-up><key> and mapSetup<set-up>Saved, the set-up not in force; the Operating set-up's
 //            workflows' own as mapSetupOperatingWf<n><key> (the World Map's in mapWf) (stored keys: never renamed).
-// See:       docs/USER_GUIDE.md, "The views".
+// See:       docs/reference/views-and-layouts.md, "The views".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/MainThread.h"
 #import "Foundation/Observe.h"

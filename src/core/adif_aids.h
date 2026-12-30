@@ -9,7 +9,7 @@
 // finish. Age and career are off until turned on. Activating's cues are facts about the station, kept apart from the suggestions;
 // and the panel's blocks, planned for its height.
 //
-// See:       docs/OPERATING_STYLES_PLAN.md, "Human guidance and operating aids".
+// See:       docs/design/OPERATING_STYLES_PLAN.md, "Human guidance and operating aids".
 #pragma once
 
 #include <set>

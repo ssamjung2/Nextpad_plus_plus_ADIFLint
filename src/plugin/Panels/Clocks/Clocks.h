@@ -9,7 +9,7 @@
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a normal window (HostKind::Window), kept in sight while
 //            Nextpad++ is inactive.
 // Settings:  clockZones, clockLooks (stored keys: never renamed).
-// See:       docs/USER_GUIDE.md, "Clocks".
+// See:       docs/reference/panels.md, "Clocks".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

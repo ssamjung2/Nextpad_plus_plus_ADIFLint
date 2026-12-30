@@ -9,7 +9,7 @@
 // readable over them. Its parts: the tiles and their cache, a tile decoded, and the category's drawing (MapView.h, the category Osm).
 //
 // Drawing:  the paths and names in the map's picture layer; the credit line in the chrome's (MapPicture.mm).
-// See:      docs/USER_GUIDE.md, "Map Detail: streets and buildings".
+// See:      docs/reference/offline-maps-and-parks.md, "Map Detail: streets and buildings".
 #import "Panels/Map/MapView.h"
 #import "Panels/Map/MapLayerTable.h"
 

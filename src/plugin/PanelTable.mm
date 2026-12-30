@@ -5,7 +5,7 @@
 // opened for New QSO's contact (adifhost::openQsoDetails).
 //
 // Identifiers: each panel's id (adif_layout.h; stored in the layouts: never renamed).
-// See:         docs/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
+// See:         docs/design/WINDOWING_ARCHITECTURE.md, 10.6 "Adding a surface".
 #import "Windowing/Panels.h"
 
 #import "Panels/Spots/ActivationsSpots.h"

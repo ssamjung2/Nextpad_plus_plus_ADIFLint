@@ -5,7 +5,7 @@
 // shows them), found without building a page; and the results, each a setting's title and its place ("Page › Group").
 //
 // Identifiers: each entry names its control and its group by their view identifiers (settings.…), which the page gives them.
-// See:         docs/ADIF-Lint-Settings-Redesign-Plan.md, 4.4 (R14 to R17).
+// See:         docs/design/ADIF-Lint-Settings-Redesign-Plan.md, 4.4 (R14 to R17).
 #pragma once
 
 #import <Cocoa/Cocoa.h>

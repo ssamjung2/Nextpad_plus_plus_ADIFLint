@@ -7,7 +7,7 @@
 //
 // Settings:     mapParkPlaces, mapParkCounties (stored keys: never renamed).
 // Identifiers:  map.parkplaces (the popover's content), map.parkplaces.locations, .counties, .home, .all.
-// See:          docs/USER_GUIDE.md, "POTA parks in: fewer parks".
+// See:          docs/reference/map.md, "POTA parks in: fewer parks".
 #import "Panels/Map/MapInternal.h"
 #import "Services/ParkOutlines.h"
 #import "Foundation/L10n.h"

@@ -7,7 +7,7 @@
 // Settings:     contactMapSpotInfo, Spot Info's button (stored key: never renamed); its menu's, StaticMapInternal.h's.
 // Identifiers:  contactmap.spotinfo (the Spot Info button); its menu's items staticmap.size.…, staticmap.show.…, staticmap.colour.<what>.…,
 //               staticmap.overlay.…, staticmap.region.… and staticmap.copy.
-// See:          docs/USER_GUIDE.md, "The Static Map".
+// See:          docs/reference/panels.md, "The Static Map".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

@@ -141,4 +141,6 @@ Station & Profiles**, and the QSO panel then tells you when you've worked a stat
   Lengths**.
 - **An uploaded contact you change** is marked as modified, so the next upload can send the correction.
 
-Every option is in the [full user guide](../USER_GUIDE.md#log-table-summary-and-worked-before).
+The Logbook and Log Summary are in the [reference](../reference/logbook.md) in full, as are the
+[tools for the whole log](../reference/log-tools.md), [importing and exporting](../reference/import-and-export.md) and
+[awards](../reference/awards.md).

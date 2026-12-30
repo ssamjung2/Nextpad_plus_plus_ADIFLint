@@ -9,7 +9,7 @@
 // Modes:    the full run, only with ADIFLINT_SNAPSHOT_DIR set (the pictures go there); without it, nothing is shown.
 // Needs:    Settings' accounts, Sync Activity's applications and rows, a log open; Settings.lazy before it (it makes every page).
 // Never:    the network (Sync Activity hears WSJT-X on loopback, at ports of the run's own: ADIFLINT_TEST_PORTS).
-// See:      docs/WINDOWING_ARCHITECTURE.md, 6 "Theming", and its "Testing".
+// See:      docs/design/WINDOWING_ARCHITECTURE.md, 6 "Theming", and its "Testing".
 
 #import "Harness.h"
 #import "Parts.h"

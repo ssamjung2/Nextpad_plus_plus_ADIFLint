@@ -6,7 +6,7 @@
 // then has no content and is not shown. A panel's module shows, hides and asks through its host, never its window.
 //
 // Notifications: ADIFPanelClosedNotification, for each closing of a panel, however it closes.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface" (the window host and the console frame take
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 10.2 "One type for each kind of surface" (the window host and the console frame take
 //                the same view controller).
 #pragma once
 

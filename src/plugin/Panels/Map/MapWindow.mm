@@ -9,7 +9,7 @@
 //
 // Hosting:      its own window (windowing::makeHost) or a frame in the one window, through its host (mw.host).
 // Identifiers:  map.window; each part's in its own file.
-// See:          docs/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
+// See:          docs/design/WINDOWING_ARCHITECTURE.md, 10.1 and 10.2.
 
 #import "Panels/Map/MapInternal.h"
 #import "Panels/Map/Map.h"

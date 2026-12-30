@@ -10,7 +10,7 @@
 // Settings:      syncPipelines and each pipeline's sync.<id>.… keys (adif_settings.h), through adif::sync's load and save.
 // Notifications: ADIFSyncChangedNotification.
 // Network:       QRZ.com Logbook, Club Log and eQSL: each account's QSOs, through Services/Lookup.h (Foundation/Network.h).
-// See:           docs/SYNC_PLAN.md, sections 3 to 6.
+// See:           docs/design/SYNC_PLAN.md, sections 3 to 6.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

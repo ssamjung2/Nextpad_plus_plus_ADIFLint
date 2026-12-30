@@ -6,7 +6,7 @@
 //
 // Hosting:   a panel of the console (Windowing/Panels.h); its own window a panel (HostKind::Panel). The panel table opens it through
 //            adifhost::openQsoDetails (PanelTable.mm), which then has New QSO work the details out.
-// See:       docs/USER_GUIDE.md, "QSO Details".
+// See:       docs/reference/panels.md, "QSO Details".
 #pragma once
 
 namespace qsodetails {

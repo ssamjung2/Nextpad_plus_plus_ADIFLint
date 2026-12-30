@@ -10,7 +10,7 @@
 // Drag and drop: a frame's header dragged within the console (org.nextpad.adiflint.frame, its index), onto another frame; a panel
 //                button dragged from the toolbar (org.nextpad.adiflint.panel, the panel's id), onto a frame (ConsoleToolbar.mm).
 // Threading:     the main thread.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 3 "Arrangement"; HIG, Pull-down buttons, Menus.
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 3 "Arrangement"; HIG, Pull-down buttons, Menus.
 #pragma once
 
 #import <Cocoa/Cocoa.h>

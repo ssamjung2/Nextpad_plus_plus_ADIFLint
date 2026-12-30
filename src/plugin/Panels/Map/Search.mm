@@ -8,7 +8,7 @@
 // Settings:  mapHomeView (stored key: never renamed).
 // Network:   On the Air, a call typed is looked up in the callbook New QSO uses (QRZ.com or HamQTH, signed in, not in Offline Mode),
 //            through Services/Lookup.h's ADIFCallbookClient.
-// See:       docs/USER_GUIDE.md, "Moving around".
+// See:       docs/reference/map.md, "Moving around".
 #import "Panels/Map/MapInternal.h"
 #import "Foundation/L10n.h"
 #import "Panels/Map/MapView.h"

@@ -8,7 +8,7 @@
 // Hosting:      a panel of the console (Windowing/Panels.h, id newqso); its own window a normal window (HostKind::Window): its
 //               fields are typed in. Shown, hidden and asked through its host (Windowing/PanelHost.h), never its window.
 // Identifiers:  its views qso.* and newqso.note.
-// See:          docs/USER_GUIDE.md, "Logging with the QSO panel".
+// See:          docs/reference/qso-panel.md, "Logging a contact".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

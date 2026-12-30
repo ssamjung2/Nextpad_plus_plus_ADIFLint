@@ -70,5 +70,5 @@ could mean several things. ADIF Lint explains them and leaves them to you.
   **Count lengths in characters** in **Settings → Editor**.
 - **Check every log you open.** Turn on **Check the log when a file opens** in **Settings → Linting**.
 
-[The rules](../RULES.md) lists every check with an example, and [ADIF conformance](../ADIF_CONFORMANCE.md) says how they are
-tested.
+In full: [the reference](../reference/checking.md), [every rule](../RULES.md) with an example, and
+[ADIF conformance](../ADIF_CONFORMANCE.md), which says how they are tested.

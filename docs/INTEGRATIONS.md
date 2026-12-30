@@ -3,7 +3,7 @@
 How ADIF Lint describes, implements and stores the online services it signs in to (QRZ.com,
 LoTW, Club Log...), and how to add or remove one. The services that are candidates for new
 integrations are surveyed in
-[ADIF-Lint-online-services-API-integrations.md](ADIF-Lint-online-services-API-integrations.md).
+[ADIF-Lint-online-services-API-integrations.md](design/ADIF-Lint-online-services-API-integrations.md).
 
 ## Three layers
 

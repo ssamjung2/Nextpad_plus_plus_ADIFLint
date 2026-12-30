@@ -10,7 +10,7 @@
 // Settings:  huntTicks, huntNeeded, spotsFiltersHidden, spotsButtonsHidden, spotsColumns; spotsProgram, spotsSpotholeProgram unread.
 // Network:   as it opens, then every minute while it shows: api.pota.app and spots.wwff.co through Services/Lookup.h; and the spot
 //            feeds turned on in Settings → Spot Sources while it shows (spotfeeds::setPanelWanted).
-// See:       docs/USER_GUIDE.md, "Spots".
+// See:       docs/reference/spots.md, "Spots".
 #pragma once
 
 #import <Cocoa/Cocoa.h>

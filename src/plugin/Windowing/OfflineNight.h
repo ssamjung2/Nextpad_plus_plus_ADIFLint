@@ -7,7 +7,7 @@
 // Identifiers:   the item's as given; its buttons' the prefix given, then offline and night.
 // Notifications: follows the offline and nightMode settings and ADIFLanguageChangedNotification.
 // Threading:     the main thread.
-// See:           docs/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)".
+// See:           docs/design/WINDOWING_ARCHITECTURE.md, 7 "Toolbars and menus (HIG)".
 #pragma once
 
 #import <Cocoa/Cocoa.h>
