@@ -43,6 +43,9 @@ const std::vector<Mode> &modes() {
         {"containment", "ADIFLINT_TEST_CONTAINMENT", panelhosts::seedIni, {
         {"PanelHosts", "panelHosts", panelhosts::panelHosts, {}},
         }, false},
+        {"docs", "ADIFLINT_TEST_DOCS", interactivemap::docsIni, {
+        {"InteractiveMap", "docsWindows", interactivemap::docsWindows, {}},
+        }, false},
         {"unopened", "ADIFLINT_TEST_UNOPENED_MAP", interactivemap::seedIni, {
         {"InteractiveMap", "unopened", interactivemap::unopened, {}},
         }, false},

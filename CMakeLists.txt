@@ -484,6 +484,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Imports.mm
         tests/harness/InteractiveMap/Caches.mm
         tests/harness/InteractiveMap/Docs.mm
+        tests/harness/InteractiveMap/DocsWindows.mm
         tests/harness/InteractiveMap/Drawing.mm
         tests/harness/InteractiveMap/Gestures.mm
         tests/harness/InteractiveMap/Layers.mm
