@@ -6,12 +6,14 @@
 // a person would.
 //
 // Modes:    the docs mode alone (ADIFLINT_TEST_DOCS, the scene's name), its ini seeded first (seedIni).
-// Env:      ADIFLINT_SNAPSHOT_DIR, where the picture goes; ADIFLINT_DOCS_REGION, a downloaded map region for "map-streets".
+// Env:      ADIFLINT_SNAPSHOT_DIR, where the picture goes; ADIFLINT_DOCS_DATA, a folder with the downloaded data
+//           of the street-level scenes (downloads()).
 // See:      tools/docs-pictures.sh.
 
 #import "Harness.h"
 #import "Parts.h"
 
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 #include <dlfcn.h>
@@ -121,6 +123,26 @@ void show(const char *command, CGFloat height = 940, CGFloat width = 1500) {
     pump(0.6);
 }
 
+// The downloaded data the street-level scenes show (POTA's park list, park outlines, map regions: public data, no log and no
+// settings), copied from ADIFLINT_DOCS_DATA before the plugin asks for it; false without it.
+bool downloads() {
+    const char *from = getenv("ADIFLINT_DOCS_DATA");
+    if (!from) return false;
+    for (NSString *part in @[ @"maps", @"parks", @"ADIFLint-pota-parks.csv" ]) {
+        NSString *to = [tmp stringByAppendingPathComponent:part];
+        [NSFileManager.defaultManager removeItemAtPath:to error:nil];
+        [NSFileManager.defaultManager copyItemAtPath:[@(from) stringByAppendingPathComponent:part] toPath:to error:nil];
+    }
+    return true;
+}
+
+void centerOn(double lon, double lat) {
+    SEL sel = NSSelectorFromString(@"centerOnLon:lat:");
+    if (![mapView respondsToSelector:sel]) return;
+    ((void (*)(id, SEL, double, double))objc_msgSend)(mapView, sel, lon, lat);
+    pump(0.6);
+}
+
 struct Scene {
     const char *name, *ini;  // its file's name, and its settings
     void (*steps)();
@@ -159,16 +181,45 @@ const Scene kScenes[] = {
          show("World Map", kLow), mapHere();
          pump(1.5);
      }},
-    {"map-streets", "mapContacts=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\n", [] {
-         const char *region = getenv("ADIFLINT_DOCS_REGION");
-         if (!region) return;
-         NSString *maps = [tmp stringByAppendingPathComponent:@"maps"];
-         [NSFileManager.defaultManager createDirectoryAtPath:maps withIntermediateDirectories:YES attributes:nil error:nil];
-         [NSFileManager.defaultManager createSymbolicLinkAtPath:[maps stringByAppendingPathComponent:@(region).lastPathComponent] withDestinationPath:@(region) error:nil];
+    {"map-live-globe", "mapProjection=3\nmapLegend=0\n", [] {
          show("World Map"), mapHere();
-         showBox(-89.70, 39.78, -89.61, 39.82);  // Springfield, Illinois
-         zoomMap(60);
+         segment((NSSegmentedControl *)viewWithIdentifier(one().contentView.superview, @"map.workflow"), 1);
+         [findButton(one().contentView, @"Lines from the spotters") performClick:nil];
+         list(3);
+         choose(@"9H1XYZ");
+         centerOn(-48, 34);
+     }},
+    {"map-night", "nightMode=1\nmapLegend=0\n", [] {
+         show("World Map", kLow), mapHere();
+         segment((NSSegmentedControl *)viewWithIdentifier(one().contentView.superview, @"map.workflow"), 1);
+         list(3);
+         choose(@"9H1XYZ");
+     }},
+    {"map-streets", "mapContacts=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapLegend=0\nmapListKind=4\n", [] {
+         if (!downloads()) return;
+         show("World Map"), mapHere();
+         showBox(-89.6625, 39.795, -89.6465, 39.803);  // the State Capitol in Springfield, Illinois
+         zoomMap(300);
          pump(3);
+     }},
+    {"map-parks", "mapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=1\nmapPota=1\nmapListKind=2\n", [] {
+         if (!downloads()) return;
+         show("World Map"), mapHere();
+         showBox(-89.06, 41.27, -88.88, 41.345);  // Starved Rock, Matthiessen and Buffalo Rock, Illinois
+         zoomMap(20);
+         pump(3);
+         list(2);
+         choose(@"US-1009");
+     }},
+    {"settings-regions", "", [] {
+         if (!downloads()) return;
+         run("Settings...");
+         openSettingsGroup(settingsWindow(), @"settings.mapdetail");
+         pump(1);
+         NSView *section = viewWithIdentifier(settingsWindow().contentView, @"settings.mapdetail");
+         NSPopUpButton *region = (NSPopUpButton *)viewWithIdentifier(section, @"settings.mapdetail.region");
+         [region selectItemAtIndex:[region indexOfItemWithRepresentedObject:@"state:IL"]];
+         [section scrollRectToVisible:section.bounds];
      }},
     {"operating", "mapLegend=0\n", [] {
          show("Operating", 940, 1640), mapHere();
@@ -232,7 +283,9 @@ const Scene kScenes[] = {
 };
 
 // The window a scene shows that isn't the plugin's one window.
-NSWindow *shownIn(const Scene &s) { return !std::strcmp(s.name, "check-log") ? windowTitled(@"Check Log") : one(); }
+NSWindow *shownIn(const Scene &s) {
+    return !std::strcmp(s.name, "check-log") ? windowTitled(@"Check Log") : !std::strcmp(s.name, "settings-regions") ? settingsWindow() : one();
+}
 
 const Scene *asked() {
     for (const Scene &s : kScenes)

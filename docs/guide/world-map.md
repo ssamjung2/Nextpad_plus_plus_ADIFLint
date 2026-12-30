@@ -15,7 +15,8 @@ Open it with **⌘1** in ADIF Lint's window, or from **Plugins → ADIF Lint →
 | Get a beam heading | [The globe](#the-globe) |
 | Work a satellite | [Satellites](#satellites) |
 | See the grey line, the beacons or the aurora | [Propagation](#propagation) |
-| Zoom in to streets and buildings | [Streets and buildings](#streets-and-buildings) |
+| Take a map and its POTA parks into the field | [Offline maps](#offline-maps) |
+| Operate in the dark | [Night Mode](#night-mode) |
 | Change the colours, or save a picture | [Make it yours](#make-it-yours) |
 
 ## Two ways to use it
@@ -78,6 +79,15 @@ change that in **Settings → Spot Sources**, where you can also add a DX cluste
 3. Press **⌥⌘G**, **Next Opportunity**. The map chooses the best spot; press again for the next.
 4. Read **Why it's interesting** in the panel on the right.
 5. Press **⌘↩**, **New QSO**. The QSO panel opens with the call, frequency, mode and park filled in.
+
+### On the globe
+
+The spots work the same on [the globe](#the-globe). Tick **Lines from the spotters** in the **Spots** card to see who is
+hearing whom.
+
+![Live spots on the globe, with a line from each spotter to the station it heard](images/map-live-globe.png)
+
+*Each thin line runs from a spotter to the station it heard. The dashed line is your path to the station you chose.*
 
 ### What the markers mean
 
@@ -200,20 +210,59 @@ data ages.
 Space weather fetches nothing until you click it and tick **Get space weather from NOAA SWPC**. The beacons follow a fixed
 schedule that ADIF Lint works out itself, so one that is off the air still shows as sending.
 
-## Streets and buildings
+## Offline maps
 
-![Springfield, Illinois, from a downloaded region: streets, parks, water and place names](images/map-streets.png)
+The world map is built in and always works offline. For a trip, add three downloads from **Settings → Reference Data**:
 
-*A downloaded region of OpenStreetMap, drawn offline.*
+| Download | What it adds |
+|---|---|
+| **Offline map regions** | Streets, buildings, rivers and place names, from OpenStreetMap |
+| **POTA parks** | Every park, with its name, at its real place |
+| **Park outlines** | The parks' boundaries, one state or region at a time |
 
-The world map is built in. For streets, download the regions you want:
+Once downloaded, all three work with no connection.
 
-1. Open **Settings → Reference Data** and press **Manage…** beside **Offline map regions**.
+### Parks in the field
+
+![Parks around Starved Rock, Illinois: hunted ones in the map's colours, the others purple, with their boundaries](images/map-parks.png)
+
+*A park you've hunted takes the map's colours; the others are purple. The list has the distance and bearing to each.*
+
+1. In the **Layers** card, tick **All** for **POTA**.
+2. Zoom in. Names appear once 60 or fewer parks show, and boundaries as soon as they are big enough to see.
+3. Click a park for its name, your contacts there, and how far it is.
+
+At first, the parks you haven't worked show only for your own state or region. To choose others, open **More Filters…** and
+click the button beside **POTA parks in**. Boundaries come from public land records, and some are matched by name: those are
+dashed, and worth checking before you rely on them.
+
+### Down to the buildings
+
+![Downtown Springfield, Illinois, from a downloaded region: every building, with street names](images/map-streets.png)
+
+*A region in full detail.*
+
+### Download a region
+
+![The Reference Data page of Settings: the region and detail to download, and Illinois installed](images/settings-regions.png)
+
+1. In **Settings → Reference Data**, press **Manage…** beside **Offline map regions**.
 2. Choose a US state, a country, or **The area shown on the Map**.
-3. Choose the detail. **Detailed** has every street and building; **Basic** has main roads and towns.
-4. Press **Check Size**, then **Download**. A state in full detail is hundreds of megabytes.
+3. Choose the detail. **Detailed** has every street and building, **Normal** has more roads and towns, and **Basic** has
+   main roads and towns.
+4. Press **Check Size**, then **Download**. All of Illinois in full detail is 469 MB.
 
-Zoom in past about 100× to see it. It needs no network after that.
+The detail appears as you zoom in past about 100×.
+
+## Night Mode
+
+Click **Night** in the toolbar. Every window turns red on black, the map and Nextpad++'s editor included, and stays so
+until you click it again. Red light spares your night vision; turn down the screen's brightness too. The menu bar and your
+other apps keep their own colours.
+
+![The World Map in Night Mode](images/map-night.png)
+
+*The same spots as above, at night.*
 
 ## Filters
 
@@ -233,7 +282,7 @@ it to choose the columns.
 
 - **Colours.** **Colour by**, in the sidebar's Map card, uses confirmation, band, mode, number of contacts, or year. The
   swatches under it change the palette, including one tested for colour blindness, a light one for printing and a red one
-  for night.
+  that [Night Mode](#night-mode) uses.
 - **Everything else** about the look is in **Settings → Map Display**: markers, lines, labels, legend, distance rings and
   satellite tracks. **Reset to Defaults** puts it back.
 - **Save View…**, in the sidebar, keeps the layers, colours and filters as a Quick View of your own.

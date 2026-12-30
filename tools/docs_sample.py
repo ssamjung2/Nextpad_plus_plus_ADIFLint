@@ -53,6 +53,9 @@ CITIES = [(47.6, -122.3, 'K7', 6, 'WA'), (45.5, -122.7, 'W7', 5, 'OR'), (37.8, -
           (32.0, -6.5, 'CN8', 1, ''), (28.1, -15.6, 'EA8', 2, ''), (36.0, 138.8, 'JA1', 5, ''), (34.8, 135.0, 'JA3', 3, ''), (37.0, 127.8, 'HL1', 2, ''),
           (24.0, 121.0, 'BV2', 1, ''), (15.5, 101.0, 'HS0', 1, ''), (22.0, 77.0, 'VU2', 1, ''), (-33.0, 149.0, 'VK2', 3, ''), (-37.0, 144.0, 'VK3', 2, ''),
           (-39.0, 176.0, 'ZL1', 2, ''), (-17.6, -149.4, 'FO5', 1, '')]
+# Who spots them: a prefix, and where.
+SPOTTERS = [('K3', 40.0, -76.5), ('W1', 42.4, -71.6), ('N9', 41.7, -88.4), ('W4', 33.9, -84.2), ('K7', 47.5, -121.9), ('W6', 37.4, -121.8), ('K5', 32.6, -97.1),
+            ('PY2', -23.1, -47.1), ('DL3', 50.1, 8.4)]
 # The stations the pictures log, as the callbook has them; the DX one is spotted too.
 CHOSEN = {'3B8': '3B8XYZ', '9H1': '9H1XYZ'}
 CALLBOOK = [('3B8XYZ', 'Priya', 'Curepipe', 'Mauritius', 165, -20.32, 57.52), ('DL5XYZ', 'Karl', 'Goslar', 'Germany', 230, 51.91, 10.43)]
@@ -104,9 +107,10 @@ def main():
         return time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(t))
 
     def spothole(ident, station, khz, mode, t, lat, lon, where, source, refs):
+        heard_by, heard_lat, heard_lon = random.choice(SPOTTERS)
         return dict(id=ident, dx_call=station, freq=khz * 1000.0, mode=mode, band=BANDS[khz // 1000], time=t, time_iso=iso(t) + '+00:00',
                     activities=[r['activity'] for r in refs], activity_refs=refs, dx_grid=where, dx_latitude=lat, dx_longitude=lon, dx_location_good=True,
-                    de_call=random.choice(['K3', 'W1', 'N9', 'W4']) + 'AB' + random.choice(LETTERS), comment='', qrt=False, source=source)
+                    de_call=heard_by + 'AB' + random.choice(LETTERS), de_latitude=heard_lat, de_longitude=heard_lon, comment='', qrt=False, source=source)
 
     pota, on_map = [], []
     for i, (ref, name, loc, lat, lon) in enumerate(PARKS):

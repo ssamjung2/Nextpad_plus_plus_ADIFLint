@@ -9,15 +9,17 @@
 contacts, hunt DX and parks on a live map, run a POTA activation, and keep your log free of errors. Your log
 stays a plain ADIF file that you own.
 
-![The World Map, On the Air: stations spotted now, coloured by what each would add to the log, with one in Malta chosen](docs/guide/images/map-on-the-air.png)
+![Live spots on the globe: stations on the air now, with lines from the stations that hear them and one in Malta chosen](docs/guide/images/map-live-globe.png)
 
-*Who is on the air now, and why it matters: Malta would be a new country for this log.*
+*Live spots on a globe you turn by dragging. Malta would be a new country for this log; the panel says so, and which way
+to point.*
 
 ## What it does
 
 ### Find what you need, and log it
 
-The **World Map** marks each spotted station by what it would add to your log: a new country, a new band, a new park.
+See who is on the air as they are spotted, on a globe or a flat map. Each station is marked by what it would add to your
+log: a new country, a new band, a new park.
 **Next Opportunity** goes to the best one, and **New QSO** fills in the call, frequency, mode and park. The
 **Operating** view puts the map beside the QSO panel, which looks up the call and warns you about duplicates.
 
@@ -30,6 +32,13 @@ The **Activation** view has what you need in the field: the QSO panel, who you'r
 SOTA, then exports the files each program wants. It works with no signal at all.
 
 ![The Activation view during a POTA activation: 8 of 10 contacts made, the next station looked up and shown on a small map](docs/guide/images/activation.png)
+
+### Take the map with you
+
+Download a state or a country once, down to its streets and buildings, and the map needs no signal. Add POTA's parks and
+their boundaries to see which parks are close by, how far they are, and which you've already hunted.
+
+![A downloaded map around Starved Rock State Park: roads, rivers and towns, with each POTA park's badge, name and boundary](docs/guide/images/map-parks.png)
 
 ### Look after your logbook
 
@@ -45,6 +54,13 @@ operators have heard it lately.
 
 ![The International Space Station chosen on the globe, with its coverage, its track and its next passes](docs/guide/images/map-satellites.png)
 
+### Operate in the dark
+
+**Night Mode** turns every window red on black, the map and Nextpad++'s editor included, so your eyes stay adapted to the
+dark. It is one button in the toolbar.
+
+![The World Map in Night Mode: the toolbar, map, spots and lists all in shades of red on black](docs/guide/images/map-night.png)
+
 ### Catch mistakes before they cost you a contact
 
 In ADIF, changing `W1AW` to `W1AW/P` without also correcting its length cuts the call short, and most programs never tell
@@ -57,7 +73,7 @@ you. ADIF Lint checks every rule of ADIF 3.1.8 as you type. **Check Log** lists 
 - **Contacts from your other programs**: WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX and others, added as they log them.
 - **“Elmer” Operating Aids**: what to say or send next, in phone, CW and digital modes.
 - **Contests**: ARRL Field Day, Winter Field Day, serial-number contests and others, with Cabrillo export.
-- **Night Mode**, all in red, and **Offline Mode**, which stops every request.
+- **Offline Mode**: one switch stops every request, for when there is no signal.
 - **English, Korean, French, German, Spanish and Japanese.** The translations are AI drafts that native speakers haven't
   reviewed yet, and the newest text is still in English.
 

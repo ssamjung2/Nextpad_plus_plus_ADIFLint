@@ -5,7 +5,8 @@
 # appearance, on made-up data (tools/docs_sample.py). A picture is a scene of tests/harness/Docs.mm, in a run of its own; four run at a
 # time. Nothing online, no real log or settings.
 #   tools/docs-pictures.sh BUILD_DIR OUT_DIR [scene ...]     every scene, or those named
-# ADIFLINT_DOCS_REGION: a map region downloaded in Settings, for the street-level scene (skipped without it).
+# ADIFLINT_DOCS_DATA: a folder with POTA's park list, Illinois' park outlines and Illinois' map region (Detailed), as Settings
+# downloads them (ADIFLint-pota-parks.csv, parks/, maps/), for the street-level scenes; only those are copied (skipped without it).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=$(cd "$1" && pwd)
