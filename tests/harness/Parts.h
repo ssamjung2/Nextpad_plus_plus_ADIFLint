@@ -369,9 +369,6 @@ void togglesLeavePanels();
 /// The Map's own window's toolbar: its items in Apple's order, nothing centred; no panel's button (the console's toolbar has them),
 /// More's Panels menu instead; arranged by the person.
 void toolbarPanels();
-/// The documentation's windows (ADIFLINT_TEST_DOCS), and their ini.
-void docsWindows();
-void docsIni();
 /// The documentation's screenshots (ADIFLINT_DOCS only).
 void docs();
 /// The Map closed after its checks.
@@ -381,6 +378,15 @@ void seedIni();
 /// What the other panels ask of the Map's spots before it opens, answered as a Map with no spots.
 void unopened();
 }  // namespace interactivemap
+
+#pragma mark - Docs
+
+namespace docs {
+/// The docs mode's ini: the station, and the scene's own settings.
+void seedIni();
+/// The documentation's picture ADIFLINT_TEST_DOCS names, taken.
+void picture();
+}  // namespace docs
 
 #pragma mark - MapDisplay
 

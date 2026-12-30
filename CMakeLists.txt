@@ -467,6 +467,7 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Clocks.mm
         tests/harness/ContactOnMap.mm
         tests/harness/Contest.mm
+        tests/harness/Docs.mm
         tests/harness/Editor.mm
         tests/harness/EnrichLog.mm
         tests/harness/Exports.mm
@@ -484,7 +485,6 @@ if(NOT ADIF_SANITIZE)
         tests/harness/Imports.mm
         tests/harness/InteractiveMap/Caches.mm
         tests/harness/InteractiveMap/Docs.mm
-        tests/harness/InteractiveMap/DocsWindows.mm
         tests/harness/InteractiveMap/Drawing.mm
         tests/harness/InteractiveMap/Gestures.mm
         tests/harness/InteractiveMap/Layers.mm

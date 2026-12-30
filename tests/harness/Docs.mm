@@ -1,0 +1,262 @@
+// Copyright (C) 2026 Andrew Blessing
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The documentation's pictures: each a scene, the plugin's window as the window server shows it, title bar and toolbar included, on the
+// made-up log and spots of tools/docs_sample.py. The scene's settings are written before the plugin reads them; its steps then do what
+// a person would.
+//
+// Modes:    the docs mode alone (ADIFLINT_TEST_DOCS, the scene's name), its ini seeded first (seedIni).
+// Env:      ADIFLINT_SNAPSHOT_DIR, where the picture goes; ADIFLINT_DOCS_REGION, a downloaded map region for "map-streets".
+// See:      tools/docs-pictures.sh.
+
+#import "Harness.h"
+#import "Parts.h"
+
+#import <objc/runtime.h>
+
+#include <dlfcn.h>
+#include <fstream>
+#include <sstream>
+
+namespace docs {
+
+using namespace interactivemap;
+
+namespace {
+
+NSWindow *one() { return windowIdentified(@"console.window"); }
+
+// The windows drawn as the one in use is (its buttons and toolbar in full colour), while the run never takes the keyboard from the
+// person at the Mac: AppKit asks the window, and it says yes.
+void drawnAsInUse() {
+    for (const char *name : {"isKeyWindow", "isMainWindow", "hasKeyAppearance", "hasMainAppearance", "_hasActiveAppearance", "_hasKeyAppearance", "_hasMainAppearance",
+                             "_hasActiveControls"})
+        if (Method m = class_getInstanceMethod(NSWindow.class, sel_registerName(name)))
+            method_setImplementation(m, imp_implementationWithBlock(^BOOL(NSWindow *w) { return ![w isKindOfClass:NSPanel.class]; }));
+    if (Method m = class_getInstanceMethod(NSApplication.class, @selector(isActive))) method_setImplementation(m, imp_implementationWithBlock(^BOOL(id) { return YES; }));
+}
+
+void shoot(NSWindow *w, const std::string &name) {
+    [w.contentView layoutSubtreeIfNeeded];
+    [w.toolbar validateVisibleItems];  // macOS does it after a click or a key; there are none here
+    [w display];
+    pump(0.8);
+    using CaptureFn = CGImageRef (*)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
+    CaptureFn capture = (CaptureFn)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+    CGImageRef img = capture && w ? capture(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID)w.windowNumber,
+                                            kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution)
+                                  : nullptr;
+    CHECK(img, "docs: the picture %s", name.c_str());
+    if (!img) return;
+    NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:img];
+    CGImageRelease(img);
+    [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}]
+        writeToFile:[NSString stringWithFormat:@"%s/%s.png", getenv("ADIFLINT_SNAPSHOT_DIR") ?: "/tmp", name.c_str()]
+         atomically:YES];
+}
+
+void open(const std::string &text, const char *file) {
+    H.doc = text;
+    H.path = std::string(tmp.UTF8String) + "/" + file;
+    notify(NPPN_BUFFERACTIVATED);
+    notify(SCN_MODIFIED, 0, 0, SC_MOD_INSERTTEXT);
+    pump(0.6);
+}
+
+std::string sample(const char *name) {
+    std::ifstream in(std::string(argv[2]) + "/" + name);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+NSView *named(NSString *ident) { return viewWithIdentifier(one().contentView, ident); }
+
+void segment(NSSegmentedControl *s, NSInteger i) {
+    if (!s || i >= s.segmentCount) return;
+    s.selectedSegment = i;
+    [s sendAction:s.action to:s.target];
+    pump(0.4);
+}
+
+// The Map in the window, as the checks' helpers want it.
+void mapHere() {
+    mapw = one();
+    NSMutableArray *all = [NSMutableArray array];
+    collect(one().contentView, NSClassFromString(@"ADIFMapView"), all);
+    mapView = all.firstObject;
+    CHECK(mapView, "docs: the Map");
+}
+
+void list(NSInteger tab, NSInteger row = -1) {
+    segment((NSSegmentedControl *)named(@"map.list.kind"), tab);
+    NSTableView *t = (NSTableView *)named(@"map.list.table");
+    waitUntil([&] { return t.numberOfRows > std::max<NSInteger>(row, 0); }, 6);
+    if (row >= 0 && row < t.numberOfRows) [t selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
+    pump(0.4);
+}
+
+// The list's row that shows that text, chosen.
+void choose(NSString *text) {
+    NSTableView *t = (NSTableView *)named(@"map.list.table");
+    for (NSInteger r = 0; r < t.numberOfRows; ++r)
+        for (NSTableColumn *c in t.tableColumns)
+            if ([cell(t, r, c.identifier) isEqualToString:text]) {
+                [t scrollRowToVisible:std::min(r + 2, t.numberOfRows - 1)];
+                [t selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] byExtendingSelection:NO];
+                pump(0.6);
+                return;
+            }
+    CHECK(false, "docs: a row with %s", text.UTF8String);
+}
+
+void type(NSWindow *q, NSString *field, NSString *text) {
+    qsoControl(q, field).stringValue = text;
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:qsoControl(q, field)];
+}
+
+// A view, its window this high (points): a map of the whole world is twice as wide as high, and a higher window has only sea under it.
+void show(const char *command, CGFloat height = 940, CGFloat width = 1500) {
+    run(command);
+    pump(1.2);
+    [one() setFrame:NSMakeRect(40, 40, width, height) display:YES];
+    pump(0.6);
+}
+
+struct Scene {
+    const char *name, *ini;  // its file's name, and its settings
+    void (*steps)();
+};
+
+const char *const kMap = "mapSatellites=0\n";
+const CGFloat kLow = 790;
+
+const Scene kScenes[] = {
+    {"world-map", "mapListKind=4\n", [] {
+         show("World Map", kLow), mapHere();
+         list(4, 3);
+     }},
+    {"map-on-the-air", "", [] {
+         show("World Map", kLow), mapHere();
+         segment((NSSegmentedControl *)viewWithIdentifier(one().contentView.superview, @"map.workflow"), 1);
+         list(3);
+         choose(@"9H1XYZ");
+     }},
+    {"map-globe", "mapProjection=3\nmapColorBy=1\nmapContacts=1\nmapPaths=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapLineWidth=0\nmapListKind=1\n", [] {
+         show("World Map"), mapHere();
+     }},
+    {"map-states", "mapSquares=0\nmapGrid=0\nmapDxcc=0\nmapShowPota=0\nmapShowStates=1\nmapUsStates=1\nmapListKind=4\nmapQuickView=4\n", [] {
+         show("World Map"), mapHere();
+         showBox(-127, 23, -65, 51);
+     }},
+    {"map-satellites", "mapProjection=3\nmapSatellites=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapMine=1\n", [] {
+         show("World Map"), mapHere();
+         waitUntil([] { return ((NSSegmentedControl *)named(@"map.list.kind")).segmentCount > 7; }, 10);
+         CHECK(chooseSatellite("ISS"), "docs: the ISS chosen");
+         zoomMap(0.8);
+         [findButton(one().contentView, @"Center") performClick:nil];
+         pump(1);
+     }},
+    {"map-propagation", "mapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\nmapBeacons=1\nmapSolar=1\nmapDayNight=1\nmapGreyLine=1\nmapTerrain=1\nmapListKind=4\n", [] {
+         show("World Map", kLow), mapHere();
+         pump(1.5);
+     }},
+    {"map-streets", "mapContacts=1\nmapSquares=0\nmapDxcc=0\nmapGrid=0\nmapShowPota=0\n", [] {
+         const char *region = getenv("ADIFLINT_DOCS_REGION");
+         if (!region) return;
+         NSString *maps = [tmp stringByAppendingPathComponent:@"maps"];
+         [NSFileManager.defaultManager createDirectoryAtPath:maps withIntermediateDirectories:YES attributes:nil error:nil];
+         [NSFileManager.defaultManager createSymbolicLinkAtPath:[maps stringByAppendingPathComponent:@(region).lastPathComponent] withDestinationPath:@(region) error:nil];
+         show("World Map"), mapHere();
+         showBox(-89.70, 39.78, -89.61, 39.82);  // Springfield, Illinois
+         zoomMap(60);
+         pump(3);
+     }},
+    {"operating", "mapLegend=0\n", [] {
+         show("Operating", 940, 1640), mapHere();
+         segment((NSSegmentedControl *)named(@"map.workflow"), 1);
+         for (NSString *pane in @[ @"map.sidebar.toggle", @"map.selected.toggle" ]) [(NSButton *)named(pane) performClick:nil];
+         pump(2.5);
+         if (NSWindow *q = qsoWindow()) type(q, @"CALL", @"3B8XYZ"), type(q, @"FREQ", @"14.037"), type(q, @"MODE", @"CW");
+         pump(3);
+     }},
+    {"logbook", "", [] {
+         show("Logbook");
+         if (NSTableView *t = findTable(panelView(windowTitled(@"Log Table")))) {
+             [t scrollRowToVisible:t.numberOfRows - 1];
+             [t selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)t.numberOfRows - 2] byExtendingSelection:NO];
+         }
+         pump(0.8);
+     }},
+    {"logbook-summary", "", [] {
+         show("Logbook");
+         clickToolbarItem(one(), @"log.toolbar.summary");
+         pump(1);
+     }},
+    {"logbook-awards", "", [] {
+         show("Logbook");
+         clickToolbarItem(one(), @"log.toolbar.awards");
+         pump(1);
+     }},
+    {"activation", "", [] {
+         run("Start Activation...");
+         NSWindow *aw = windowTitled(@"Start Activation");
+         NSMutableArray *fields = [NSMutableArray array];
+         collect(aw.contentView, NSTextField.class, fields);
+         for (NSTextField *f in fields)
+             if ([f.placeholderString hasPrefix:@"e.g. US-7929"]) {
+                 f.stringValue = @"US-1000";  // Illinois Beach State Park
+                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+             }
+         setenv("ADIFLINT_TEST_FOLDER", tmp.UTF8String, 1);
+         [findButton(aw.contentView, @"Choose…") performClick:nil];
+         unsetenv("ADIFLINT_TEST_FOLDER");
+         [findButton(aw.contentView, @"Start") performClick:nil];
+         pump(0.8);
+         [one() setFrame:NSMakeRect(40, 40, 1500, 940) display:YES];
+         NSWindow *q = qsoWindow();
+         type(q, @"MY_GRIDSQUARE", @"EN62ck");
+         const char *const worked[] = {"K8LMR", "W4TQB", "N3PWD", "VE3KSJ", "W0GHT", "K2RVA", "N5DLE", "W1CMY"};
+         for (const char *c : worked) {
+             type(q, @"CALL", @(c)), type(q, @"BAND", @"20m"), type(q, @"MODE", @"CW");
+             pump(0.2);
+             [findButton(panelView(q), @"Log QSO") performClick:nil];
+             pump(0.3);
+         }
+         type(q, @"CALL", @"DL5XYZ"), type(q, @"FREQ", @"14.062");
+         pump(3);
+     }},
+    {"check-log", "", [] {
+         open(sample("try-me.adi"), "try-me.adi");
+         run("Check Log...");
+         pump(0.8);
+     }},
+};
+
+// The window a scene shows that isn't the plugin's one window.
+NSWindow *shownIn(const Scene &s) { return !std::strcmp(s.name, "check-log") ? windowTitled(@"Check Log") : one(); }
+
+const Scene *asked() {
+    for (const Scene &s : kScenes)
+        if (!std::strcmp(s.name, getenv("ADIFLINT_TEST_DOCS") ?: "")) return &s;
+    return nullptr;
+}
+
+}  // namespace
+
+void seedIni() {
+    const Scene *s = asked();
+    std::string ini = "stationCall=KW9D\nstationGrid=EN52wa\nhuntTicks=DX,POTA\nhuntNeeded=first\nqsoLookup=country\nspotsPsk=0\n" + std::string(kMap) + (s ? s->ini : "");
+    [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+void picture() {
+    const Scene *s = asked();
+    if (!NEED(s, "docs: a scene named %s", getenv("ADIFLINT_TEST_DOCS"))) return;
+    drawnAsInUse();
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    for (NSWindow *w in [NSApp.windows copy]) [w orderOut:nil];
+    open(sample("sample.adi"), "KW9D.adi");
+    s->steps();
+    if (NSWindow *w = shownIn(*s)) shoot(w, s->name);
+}
+
+}  // namespace docs
