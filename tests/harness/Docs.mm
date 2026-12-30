@@ -16,6 +16,8 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
+#include "adif_profiles.h"
+
 #include <dlfcn.h>
 #include <fstream>
 #include <sstream>
@@ -185,12 +187,67 @@ void programsLog(int base) {
     }
 }
 
+// The run's own ports, never the programs' real ones: another copy of Nextpad++ may be listening there, to the real programs.
+int ownPorts() {
+    const int base = 47000 + (int)(getpid() % 500) * 5;
+    setenv("ADIFLINT_TEST_PORTS", std::to_string(base).c_str(), 1);
+    return base;
+}
+
+// The window's labels as a reader's would be: a home folder for the run's, KW9D for the stand-in accounts' TEST, and the programs' own
+// ports for the run's (from `base`, 0 none).
+void asAReaders(NSWindow *w, int base = 0) {
+    NSMutableArray *labels = [NSMutableArray array];
+    collect(w.contentView, NSTextField.class, labels);
+    const int usual[] = {2237, 2333, 12060, 52001, 9932};
+    for (NSTextField *label in labels) {
+        NSString *was = label.stringValue, *now = was;
+        if ([now hasPrefix:tmp]) now = [@"/Users/kw9d/Documents" stringByAppendingString:[now substringFromIndex:tmp.length]];
+        if ([now isEqualToString:@"TEST"] || [now hasPrefix:@"TEST ("]) now = [@"KW9D" stringByAppendingString:[now substringFromIndex:4]];
+        for (int i = 0; base && i < 5; ++i)
+            now = [now stringByReplacingOccurrencesOfString:@(std::to_string(base + i).c_str()) withString:@(std::to_string(usual[i]).c_str())];
+        if (![now isEqualToString:was]) label.stringValue = now;
+    }
+}
+
+// A page of Settings', the card with that identifier open.
+void settingsPage(NSString *key, NSString *card = nil) {
+    run("Settings...");
+    showSettingsPage(key);
+    pump(0.5);
+    NSView *v = card ? viewWithIdentifier(settingsWindow().contentView, card) : nil;
+    CHECK(!card || v, "docs: Settings' card %s", card.UTF8String);
+    if (v) ((void (*)(id, SEL, BOOL))objc_msgSend)(v, NSSelectorFromString(@"setExpanded:"), YES);
+    pump(0.8);
+}
+
+// Start Activation filled in for these parks, its log in the run's folder.
+NSWindow *activationFor(NSString *parks) {
+    run("Start Activation...");
+    NSWindow *aw = windowTitled(@"Start Activation");
+    NSMutableArray *fields = [NSMutableArray array];
+    collect(aw.contentView, NSTextField.class, fields);
+    for (NSTextField *f in fields)
+        if ([f.placeholderString hasPrefix:@"e.g. US-7929"]) {
+            f.stringValue = parks;
+            [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
+        }
+    setenv("ADIFLINT_TEST_FOLDER", tmp.UTF8String, 1);
+    [findButton(aw.contentView, @"Choose…") performClick:nil];
+    unsetenv("ADIFLINT_TEST_FOLDER");
+    pump(0.3);
+    return aw;
+}
+
 struct Scene {
     const char *name, *ini;  // its file's name, and its settings
     void (*steps)();
 };
 
 const char *const kMap = "mapSatellites=0\n";
+const char *const kPrograms =
+    "applications=a1,a2,a3,a4,a5\napplicationsMoved=1\napplication.a1.kind=wsjtx\napplication.a2.kind=js8call\napplication.a3.kind=n1mm\n"
+    "application.a4.kind=gridtracker\napplication.a5.kind=maclogger\n";
 const CGFloat kLow = 790;
 
 const Scene kScenes[] = {
@@ -298,18 +355,7 @@ const Scene kScenes[] = {
          pump(1);
      }},
     {"activation", "", [] {
-         run("Start Activation...");
-         NSWindow *aw = windowTitled(@"Start Activation");
-         NSMutableArray *fields = [NSMutableArray array];
-         collect(aw.contentView, NSTextField.class, fields);
-         for (NSTextField *f in fields)
-             if ([f.placeholderString hasPrefix:@"e.g. US-7929"]) {
-                 f.stringValue = @"US-1000";  // Illinois Beach State Park
-                 [[NSNotificationCenter defaultCenter] postNotificationName:NSControlTextDidChangeNotification object:f];
-             }
-         setenv("ADIFLINT_TEST_FOLDER", tmp.UTF8String, 1);
-         [findButton(aw.contentView, @"Choose…") performClick:nil];
-         unsetenv("ADIFLINT_TEST_FOLDER");
+         NSWindow *aw = activationFor(@"US-1000");  // Illinois Beach State Park
          [findButton(aw.contentView, @"Start") performClick:nil];
          pump(0.8);
          [one() setFrame:NSMakeRect(40, 40, 1500, 940) display:YES];
@@ -333,12 +379,8 @@ const Scene kScenes[] = {
          [findTable(w.contentView) selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
          pump(0.8);
      }},
-    {"sync-activity",
-     "applications=a1,a2,a3,a4,a5\napplicationsMoved=1\napplication.a1.kind=wsjtx\napplication.a2.kind=js8call\napplication.a3.kind=n1mm\n"
-     "application.a4.kind=gridtracker\napplication.a5.kind=maclogger\n", [] {
-         // Never the programs' real ports: another copy of Nextpad++ may be listening there, to the real programs.
-         const int base = 47000 + (int)(getpid() % 500) * 5;
-         setenv("ADIFLINT_TEST_PORTS", std::to_string(base).c_str(), 1);
+    {"sync-activity", kPrograms, [] {
+         const int base = ownPorts();
          run("Sync Activity...");
          NSWindow *w = windowTitled(@"Sync Activity");
          [w setContentSize:NSMakeSize(1000, 560)];
@@ -346,17 +388,7 @@ const Scene kScenes[] = {
          [findButton(w.contentView, @"Start") performClick:nil];
          pump(0.5);
          programsLog(base);
-         // The headline names the ports, and the log's line its folder: the programs' own ports and a home folder, as a reader's say.
-         NSMutableArray *labels = [NSMutableArray array];
-         collect(w.contentView, NSTextField.class, labels);
-         const int usual[] = {2237, 2333, 12060, 52001, 9932};
-         for (NSTextField *label in labels)
-             if ([label.stringValue hasSuffix:@"/KW9D.adi"])
-                 label.stringValue = @"/Users/kw9d/Documents/KW9D.adi";
-             else if ([label.stringValue hasPrefix:@"Listening"])
-                 for (int i = 0; i < 5; ++i)
-                     label.stringValue = [label.stringValue stringByReplacingOccurrencesOfString:@(std::to_string(base + i).c_str())
-                                                                                     withString:@(std::to_string(usual[i]).c_str())];
+         asAReaders(w, base);
      }},
     {"spot-sources",
      "spotsPsk=1\nspotsClubsotaAdded=1\nspotsClustersMoved=1\nspotsClusterIds=c1,c2\nspotsCluster.c1.name=W3LPL\nspotsCluster.c1.host=w3lpl.net\n"
@@ -365,6 +397,76 @@ const Scene kScenes[] = {
          run("Settings...");
          openSettingsGroup(settingsWindow(), @"settings.spots");
          pump(1);
+     }},
+    {"settings-applications", kPrograms, [] {
+         const int base = ownPorts();
+         run("Sync Activity...");
+         NSWindow *w = windowTitled(@"Sync Activity");
+         [findButton(w.contentView, @"Use the Open Log") performClick:nil];
+         [findButton(w.contentView, @"Start") performClick:nil];
+         pump(0.5);
+         settingsPage(@"applications", @"settings.apps.card.app.a1");
+         asAReaders(settingsWindow(), base);
+     }},
+    {"settings-sync",
+     "applications=a1\napplicationsMoved=1\napplication.a1.kind=wsjtx\nsyncPipelines=p1\nsync.p1.name=Everything I log\nsync.p1.sourceCount=1\nsync.p1.source.0=a1\n"
+     "sync.p1.stepCount=2\nsync.p1.step.0=station\nsync.p1.step.1=country\nsync.p1.to=3\nsync.p1.to.0.kind=log\n"
+     "sync.p1.to.0.target=/Users/kw9d/Documents/KW9D.adi\nsync.p1.to.1.kind=account\nsync.p1.to.1.target=qrz-logbook\nsync.p1.to.1.timing=as-logged\n"
+     "sync.p1.to.1.hold=5\nsync.p1.to.2.kind=account\nsync.p1.to.2.target=clublog\nsync.p1.to.2.timing=as-logged\n",
+     [] { settingsPage(@"sync", @"settings.sync.card.sync.p1"); }},
+    {"settings-accounts", "", [] { settingsPage(@"accounts"), asAReaders(settingsWindow()); }},
+    {"settings-station", "", [] { settingsPage(@"station"); }},
+    {"settings-general", "", [] { settingsPage(@"general"); }},
+    {"import-lotw", "", [] {
+         open(sample("uploads.adi"), "KW9D.adi");
+         run("Import from LoTW...");
+         NSWindow *w = windowTitled(@"Import from LoTW");
+         [findButton(w.contentView, @"Download") performClick:nil];
+         CHECK(waitUntil([&] { return tableRows(findTable(w.contentView)) > 3; }, 10), "docs: LoTW's QSOs");
+         [w setContentSize:NSMakeSize(1000, 480)];
+         pump(0.5);
+         asAReaders(w);
+     }},
+    {"spots-focus", "mapLegend=0\n", [] {
+         run("Spots & Hunting...");
+         pump(1.2);
+         [one() setFrame:NSMakeRect(40, 40, 1640, 1000) display:YES];
+         mapHere();
+         segment((NSSegmentedControl *)named(@"map.workflow"), 1);
+         for (NSString *pane in @[ @"map.sidebar.toggle", @"map.selected.toggle" ]) [(NSButton *)named(pane) performClick:nil];
+         pump(2);
+         NSTableView *t = findTable(panelView(windowTitled(@"Spots")));
+         CHECK(tableRows(t) > 0, "docs: spots in the panel");
+         [t selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+         pump(0.5);
+         [findButton(one().contentView, @"Use in New QSO") performClick:nil];
+         pump(3);
+     }},
+    {"start-activation", "", [] {
+         NSWindow *w = activationFor(@"US-1000, US-4000");
+         NSPopUpButton *profile = findPopupWith(w.contentView, @"Portable");
+         [profile selectItemWithTitle:@"Portable"];
+         [profile sendAction:profile.action to:profile.target];
+         pump(0.3);
+         asAReaders(w);
+     }},
+    {"activation-tracker", "", [] {
+         open(sample("activation.adi"), "KW9D@US-1000.adi");
+         run("Activation Tracker...");
+         pump(0.5);
+         [windowTitled(@"Activation Tracker") setContentSize:NSMakeSize(860, 300)];
+     }},
+    {"bulk-edit", "", [] {
+         run("Bulk Edit...");
+         NSWindow *w = windowTitled(@"Bulk Edit");
+         NSMutableArray *combos = [NSMutableArray array], *fields = [NSMutableArray array];
+         collect(w.contentView, NSComboBox.class, combos);
+         collect(w.contentView, NSTextField.class, fields);
+         ((NSComboBox *)combos[0]).stringValue = @"MY_RIG";
+         for (NSTextField *f in fields)
+             if ([f.placeholderString isEqualToString:@"new value"]) f.stringValue = @"Elecraft K3S";
+         [findButton(w.contentView, @"Preview") performClick:nil];
+         pump(0.8);
      }},
     {"check-log", "", [] {
          open(sample("try-me.adi"), "try-me.adi");
@@ -375,12 +477,13 @@ const Scene kScenes[] = {
 
 // The window a scene shows that isn't the plugin's one window.
 NSWindow *shownIn(const Scene &s) {
+    const std::map<std::string, NSString *> tools = {
+        {"check-log", @"Check Log"},       {"uploads", @"Uploads & Confirmations"},     {"sync-activity", @"Sync Activity"},
+        {"import-lotw", @"Import from LoTW"}, {"start-activation", @"Start Activation"}, {"activation-tracker", @"Activation Tracker"},
+        {"bulk-edit", @"Bulk Edit"}};
     const std::string name = s.name;
-    return name == "check-log"                                   ? windowTitled(@"Check Log")
-           : name == "uploads"                                   ? windowTitled(@"Uploads & Confirmations")
-           : name == "sync-activity"                             ? windowTitled(@"Sync Activity")
-           : name == "settings-regions" || name == "spot-sources" ? settingsWindow()
-                                                                  : one();
+    if (auto t = tools.find(name); t != tools.end()) return windowTitled(t->second);
+    return !name.rfind("settings-", 0) || name == "spot-sources" ? settingsWindow() : one();
 }
 
 const Scene *asked() {
@@ -397,6 +500,19 @@ void seedIni() {
     for (const char *site : {"QRZ", "LoTW", "EQSL", "EqslInfo", "Dxqso"})
         ini += "lastDownload" + std::string(site) + "=" + ago(26 * 60, "%Y-%m-%d %H:%M UTC") + "\n";
     [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    if (!s) return;
+    const std::string name = s->name;
+    if (name != "settings-station" && name != "start-activation") return;
+    adif::StationProfile home, portable;
+    home.name = "Home", portable.name = "Portable";
+    for (adif::StationProfile *p : {&home, &portable}) {
+        const bool out = p == &portable;
+        p->set("STATION_CALLSIGN", "KW9D"), p->set("MY_GRIDSQUARE", "EN52wa"), p->set("MY_STATE", "IL");
+        p->set("MY_RIG", out ? "Elecraft KX2" : "Elecraft K3S"), p->set("MY_ANTENNA", out ? "End-fed half-wave" : "Hexbeam");
+        p->set("TX_PWR", out ? "10" : "100"), p->setFact("NAME", "Andy"), p->setFact("QTH", "Zion");
+    }
+    [@(adif::profilesText({home, portable}, "docs", ago(0, "%Y%m%d %H%M%S")).c_str())
+        writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint-profiles.adi"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
 void picture() {

@@ -137,10 +137,18 @@ on. [Privacy and network](docs/reference/privacy-and-network.md) lists every ser
 
 | | |
 |---|---|
+| [Getting started](docs/guide/getting-started.md) | From installing to your first contact |
 | [World Map](docs/guide/world-map.md) | Where you've worked, who is on the air, satellites, propagation |
-| [User guide](docs/USER_GUIDE.md) | Every window and option |
+| [Operating and hunting](docs/guide/operating.md) | The QSO panel, spots, Operating Aids, contests, layouts |
+| [Logbook](docs/guide/logbook.md) | Editing, filters, summary, awards, import and export |
+| [Activations](docs/guide/activations.md) | POTA, WWFF and SOTA, from start to upload |
+| [Checking and repairing](docs/guide/checking.md) | Finding and fixing mistakes in a log |
+| [Other programs and Sync](docs/guide/programs-and-sync.md) | WSJT-X, N1MM Logger+ and others, your radio, automatic uploads |
+| [Online services](docs/guide/online-services.md) | Lookups, uploads and confirmations |
+| [Settings](docs/guide/settings.md) | Station profiles, downloads, backups, shortcuts |
+| [Full user guide](docs/USER_GUIDE.md) | Every window and option, in full detail |
 | [The menu](docs/reference/menu.md) | What each command does |
-| [Command line](docs/USER_GUIDE.md#command-line) | Check and repair logs from a terminal |
+| [Command line](docs/reference/command-line.md) | Check and repair logs from a terminal |
 | [ADIF conformance](docs/ADIF_CONFORMANCE.md) | Every rule that is checked |
 | [Limits](docs/reference/limits.md) | What it doesn't do, and why |
 | [Changelog](CHANGELOG.md) | What changed in each version |

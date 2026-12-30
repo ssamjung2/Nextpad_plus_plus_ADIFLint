@@ -27,7 +27,7 @@ Choose at the left of the toolbar:
 - **On the Air** looks at now: the stations being spotted, and what each would add to your log.
 
 Each remembers its own layers, colours and list, so you can switch back and forth. The Map in the
-[Operating view](../USER_GUIDE.md#the-operating-view) keeps a separate set-up again.
+[Operating view](operating.md) keeps a separate set-up again.
 
 ## Where you've worked
 

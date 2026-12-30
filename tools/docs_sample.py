@@ -115,6 +115,29 @@ def sent(qsos, now):
     return qsos
 
 
+def lotw(qsos):
+    """What LoTW answers for the log uploads.adi: the newest QSOs of it, those unconfirmed confirmed now, and one the log lacks."""
+    out = 'ARRL Logbook of the World Status Report\n<PROGRAMID:4>LoTW <APP_LoTW_NUMREC:2>16 <eoh>\n'
+    for i, (when, q) in enumerate(qsos[-20:-4]):
+        out += record(STATION_CALLSIGN='KW9D', CALL=q['CALL'], BAND=q['BAND'], FREQ=q['FREQ'], MODE=q['MODE'], QSO_DATE=q['QSO_DATE'], TIME_ON=q['TIME_ON'],
+                      QSL_RCVD='Y', QSLRDATE=(when + timedelta(days=1)).strftime('%Y%m%d'), GRIDSQUARE=q['GRIDSQUARE'], STATE=q['STATE'])
+    when = qsos[-12][0] + timedelta(minutes=7)
+    return out + record(STATION_CALLSIGN='KW9D', CALL='N4TBQ', BAND='20m', FREQ='14.037', MODE='CW', QSO_DATE=when.strftime('%Y%m%d'), TIME_ON=when.strftime('%H%M'),
+                        QSL_RCVD='N', GRIDSQUARE='EM85')
+
+
+def activation(now):
+    """Two outings to parks: one that made its ten contacts, one two short."""
+    out = []
+    for days, park, count in ((3, 'US-1000', 14), (1, 'US-1000', 8)):
+        for i in range(count):
+            when = datetime.fromtimestamp(now, timezone.utc).replace(hour=16, minute=0) - timedelta(days=days) + timedelta(minutes=3 * i)
+            out.append((when, dict(QSO_DATE=when.strftime('%Y%m%d'), TIME_ON=when.strftime('%H%M'), CALL=call(random.choice(['K8', 'W4', 'N3', 'W0', 'K5'])), BAND='20m',
+                                   FREQ='14.062', MODE='CW', RST_SENT='599', RST_RCVD='599', STATION_CALLSIGN='KW9D', MY_GRIDSQUARE='EN62ck', MY_SIG='POTA',
+                                   MY_SIG_INFO=park, MY_POTA_REF=park)))
+    return out
+
+
 def text(qsos):
     return 'Sample log for the ADIF Lint documentation: made-up contacts\n<ADIF_VER:5>3.1.8 <PROGRAMID:9>ADIF Lint <EOH>\n' + ''.join(record(**q) for _, q in qsos)
 
@@ -166,6 +189,10 @@ def main():
         f.write(text(qsos))
     with open(out + '/uploads.adi', 'w') as f:
         f.write(text(sent(qsos, now)))
+    with open(out + '/lotw/lotwreport.adi', 'w') as f:
+        f.write(lotw(qsos))
+    with open(out + '/activation.adi', 'w') as f:
+        f.write(text(activation(now)))
 
 
 if __name__ == '__main__':
