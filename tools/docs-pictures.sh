@@ -13,7 +13,7 @@ build=$(cd "$1" && pwd)
 mkdir -p "$2"
 out=$(cd "$2" && pwd)
 shift 2
-[ $# -gt 0 ] || set -- $(sed -n 's/^    {"\([a-z-]*\)", .*/\1/p' "$root/tests/harness/Docs.mm")
+[ $# -gt 0 ] || set -- $(sed -n 's/^    {"\([a-z-]*\)",.*/\1/p' "$root/tests/harness/Docs.mm")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 python3 "$root/tools/docs_sample.py" "$root/tests/fixtures/lookup" "$root/data/cty.csv" "$work/sample"

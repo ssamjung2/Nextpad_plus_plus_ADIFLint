@@ -143,6 +143,48 @@ void centerOn(double lon, double lat) {
     pump(0.6);
 }
 
+// The moment `minutes` ago, in UTC, as `format` (strftime's) says it.
+std::string ago(int minutes, const char *format) {
+    const time_t t = time(nullptr) - minutes * 60;
+    char out[40];
+    return std::string(out, std::strftime(out, sizeof out, format, gmtime(&t)));
+}
+
+// The QSOs other programs log, each sent as that program sends it, to the run's own loopback ports.
+void programsLog(int base) {
+    struct Heard {
+        const char *program, *call, *band, *mhz, *mode;
+        int ago;
+    };
+    const Heard heard[] = {{"WSJT-X", "K4RNB", "20m", "14.075310", "FT8", 41},     {"WSJT-X", "EA4GKT", "20m", "14.075842", "FT8", 37},
+                           {"JS8Call", "N7WQD", "40m", "7.078000", "JS8", 30},      {"N1MM", "W3LTR", "20m", "14.037000", "CW", 22},
+                           {"N1MM", "VE3PLK", "20m", "14.037000", "CW", 20},        {"GridTracker", "PY2RDS", "15m", "21.074000", "FT8", 14},
+                           {"MacLoggerDX", "KB9TNW", "40m", "7.185000", "SSB", 8},  {"WSJT-X", "JA1QPC", "15m", "21.075120", "FT8", 3},
+                           {"WSJT-X", "JA1QPC", "15m", "21.075120", "FT8", 3}};
+    for (const Heard &h : heard) {
+        const std::string p = h.program, day = ago(h.ago, "%Y%m%d"), at = ago(h.ago, "%H%M%S"), mode = p == "JS8Call" ? "MFSK" : h.mode;
+        auto field = [](const char *name, const std::string &v) { return "<" + std::string(name) + ":" + std::to_string(v.size()) + ">" + v + " "; };
+        const std::string adif = field("call", h.call) + field("qso_date", day) + field("time_on", at) + field("band", h.band) + field("freq", h.mhz) +
+                                 field("mode", mode) + (p == "JS8Call" ? field("submode", "JS8") : "") + "<eor>";
+        if (p == "WSJT-X")
+            sendUdp(base, wsjtxMessage(12) + qString("\n<adif_ver:5>3.1.0\n<programid:6>WSJT-X\n<EOH>\n" + adif));
+        else if (p == "JS8Call")
+            sendUdp(base, "{\"type\":\"LOG.QSO\",\"value\":\"" + adif + "\",\"params\":{}}");
+        else if (p == "N1MM")
+            sendUdp(base + 2, "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<contactinfo><app>N1MM</app><timestamp>" + ago(h.ago, "%Y-%m-%d %H:%M:%S") +
+                                  "</timestamp><mycall>KW9D</mycall><band>14</band><rxfreq>1403700</rxfreq><txfreq>1403700</txfreq><mode>CW</mode><call>" +
+                                  h.call + "</call><snt>599</snt><rcv>599</rcv><ID>" + h.call + "</ID></contactinfo>");
+        else if (p == "GridTracker")
+            CHECK(sendTcp(base + 3, "ver\rdb add {CALL=\"" + std::string(h.call) + "\" QSO_DATE=\"" + day + "\" TIME_ON=\"" + at +
+                                        "\" FREQ=\"21074000\" MODE=\"FT8\" }\rexit\r"),
+                  "docs: GridTracker's port");
+        else
+            sendUdp(base + 4, "[Log Report:Call:" + std::string(h.call) + ", RxMHz:7.18500, TxMHz:7.18500, Band:40M, Mode:SSB, Power:100, dxcc_num:291, "
+                                  "logged_time:" + ago(h.ago, "%Y-%m-%d %H:%M:%S") + " +0000, dxcc_string:United States]");
+        pump(1.1);
+    }
+}
+
 struct Scene {
     const char *name, *ini;  // its file's name, and its settings
     void (*steps)();
@@ -283,6 +325,47 @@ const Scene kScenes[] = {
          type(q, @"CALL", @"DL5XYZ"), type(q, @"FREQ", @"14.062");
          pump(3);
      }},
+    {"uploads", "", [] {
+         open(sample("uploads.adi"), "KW9D.adi");
+         run("Uploads & Confirmations...");
+         NSWindow *w = windowTitled(@"Uploads & Confirmations");
+         [w setContentSize:NSMakeSize(1000, 430)];
+         [findTable(w.contentView) selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+         pump(0.8);
+     }},
+    {"sync-activity",
+     "applications=a1,a2,a3,a4,a5\napplicationsMoved=1\napplication.a1.kind=wsjtx\napplication.a2.kind=js8call\napplication.a3.kind=n1mm\n"
+     "application.a4.kind=gridtracker\napplication.a5.kind=maclogger\n", [] {
+         // Never the programs' real ports: another copy of Nextpad++ may be listening there, to the real programs.
+         const int base = 47000 + (int)(getpid() % 500) * 5;
+         setenv("ADIFLINT_TEST_PORTS", std::to_string(base).c_str(), 1);
+         run("Sync Activity...");
+         NSWindow *w = windowTitled(@"Sync Activity");
+         [w setContentSize:NSMakeSize(1000, 560)];
+         [findButton(w.contentView, @"Use the Open Log") performClick:nil];
+         [findButton(w.contentView, @"Start") performClick:nil];
+         pump(0.5);
+         programsLog(base);
+         // The headline names the ports, and the log's line its folder: the programs' own ports and a home folder, as a reader's say.
+         NSMutableArray *labels = [NSMutableArray array];
+         collect(w.contentView, NSTextField.class, labels);
+         const int usual[] = {2237, 2333, 12060, 52001, 9932};
+         for (NSTextField *label in labels)
+             if ([label.stringValue hasSuffix:@"/KW9D.adi"])
+                 label.stringValue = @"/Users/kw9d/Documents/KW9D.adi";
+             else if ([label.stringValue hasPrefix:@"Listening"])
+                 for (int i = 0; i < 5; ++i)
+                     label.stringValue = [label.stringValue stringByReplacingOccurrencesOfString:@(std::to_string(base + i).c_str())
+                                                                                     withString:@(std::to_string(usual[i]).c_str())];
+     }},
+    {"spot-sources",
+     "spotsPsk=1\nspotsClubsotaAdded=1\nspotsClustersMoved=1\nspotsClusterIds=c1,c2\nspotsCluster.c1.name=W3LPL\nspotsCluster.c1.host=w3lpl.net\n"
+     "spotsCluster.c1.port=7373\nspotsCluster.c2.name=AE5E\nspotsCluster.c2.host=dxspots.com\nspotsCluster.c2.port=7300\n", [] {
+         // Settings alone: a node is connected to only while the Map or Spots shows spots, and neither opens here.
+         run("Settings...");
+         openSettingsGroup(settingsWindow(), @"settings.spots");
+         pump(1);
+     }},
     {"check-log", "", [] {
          open(sample("try-me.adi"), "try-me.adi");
          run("Check Log...");
@@ -292,7 +375,12 @@ const Scene kScenes[] = {
 
 // The window a scene shows that isn't the plugin's one window.
 NSWindow *shownIn(const Scene &s) {
-    return !std::strcmp(s.name, "check-log") ? windowTitled(@"Check Log") : !std::strcmp(s.name, "settings-regions") ? settingsWindow() : one();
+    const std::string name = s.name;
+    return name == "check-log"                                   ? windowTitled(@"Check Log")
+           : name == "uploads"                                   ? windowTitled(@"Uploads & Confirmations")
+           : name == "sync-activity"                             ? windowTitled(@"Sync Activity")
+           : name == "settings-regions" || name == "spot-sources" ? settingsWindow()
+                                                                  : one();
 }
 
 const Scene *asked() {
@@ -306,6 +394,8 @@ const Scene *asked() {
 void seedIni() {
     const Scene *s = asked();
     std::string ini = "stationCall=KW9D\nstationGrid=EN52wa\nhuntTicks=DX,POTA\nhuntNeeded=first\nqsoLookup=country\nspotsPsk=0\n" + std::string(kMap) + (s ? s->ini : "");
+    for (const char *site : {"QRZ", "LoTW", "EQSL", "EqslInfo", "Dxqso"})
+        ini += "lastDownload" + std::string(site) + "=" + ago(26 * 60, "%Y-%m-%d %H:%M UTC") + "\n";
     [@(ini.c_str()) writeToFile:[tmp stringByAppendingPathComponent:@"ADIFLint.ini"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 

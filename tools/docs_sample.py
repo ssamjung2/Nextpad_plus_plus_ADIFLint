@@ -59,6 +59,10 @@ SPOTTERS = [('K3', 40.0, -76.5), ('W1', 42.4, -71.6), ('N9', 41.7, -88.4), ('W4'
 # The stations the pictures log, as the callbook has them; the DX one is spotted too.
 CHOSEN = {'3B8': '3B8XYZ', '9H1': '9H1XYZ'}
 CALLBOOK = [('3B8XYZ', 'Priya', 'Curepipe', 'Mauritius', 165, -20.32, 57.52), ('DL5XYZ', 'Karl', 'Goslar', 'Germany', 230, 51.91, 10.43)]
+# The online logs' own fields, a status and a date, and how many of the newest QSOs still wait to go there.
+SENT = {('LOTW_QSL_SENT', 'LOTW_QSLSDATE'): 4, ('EQSL_QSL_SENT', 'EQSL_QSLSDATE'): 4}
+SENT.update({('%s_QSO_UPLOAD_STATUS' % s, '%s_QSO_UPLOAD_DATE' % s): waiting for s, waiting in
+             [('QRZCOM', 3), ('CLUBLOG', 3), ('HRDLOG', 0), ('HAMQTH', 0)] + [('APP_ADIFLINT_' + a, 0) for a in ('WRL', 'EQSLINFO', 'WAVELOG', 'DXQSO', 'QRZCQ')]})
 NAMES = ['Anna', 'Ben', 'Carol', 'Dave', 'Emma', 'Frank', 'Grace', 'Hiro', 'Ian', 'Julia', 'Karl', 'Laura', 'Mike', 'Nina', 'Oscar', 'Paula', 'Rob', 'Sara', 'Tom', 'Vera']
 
 
@@ -79,7 +83,7 @@ def record(**fields):
 
 
 def log(now):
-    """KW9D's log: some 300 QSOs over the last two years, busier lately, about two in three confirmed."""
+    """KW9D's QSOs: some 300 over the last two years, busier lately, about two in three confirmed."""
     qsos = []
     places = [(lat + random.uniform(-.35, .35), lon + random.uniform(-.35, .35), p, st, '') for lat, lon, p, most, st in CITIES for _ in range(random.randint(max(1, most // 2), most))]
     places += [(la, lo, PARK_CALLS[loc], loc[3:] if loc.startswith('US-') else '', ref) for ref, _, loc, la, lo in PARKS if ref in HUNTED]
@@ -93,6 +97,25 @@ def log(now):
                                 RST_SENT=report, RST_RCVD=report, NAME=random.choice(NAMES), GRIDSQUARE=grid(lat, lon), STATE=state, POTA_REF=park,
                                 LOTW_QSL_RCVD='Y' if random.random() < .64 else '', STATION_CALLSIGN='KW9D', MY_GRIDSQUARE='EN52wa')))
     qsos.sort(key=lambda q: q[0])
+    return qsos
+
+
+def sent(qsos, now):
+    """The same log as the online logs left it, for the picture of the uploads: all but the newest few there, one changed since, some
+    of the confirmed ones confirmed there too."""
+    for (status, date), waiting in SENT.items():
+        for when, q in qsos[:len(qsos) - waiting]:
+            q[status], q[date] = 'Y', min(when + timedelta(days=1), datetime.fromtimestamp(now, timezone.utc)).strftime('%Y%m%d')
+    qsos[-20][1]['QRZCOM_QSO_UPLOAD_STATUS'] = 'M'
+    for i, (_, q) in enumerate(qsos):
+        if q['LOTW_QSL_RCVD'] and i % 4:
+            q['APP_QRZLOG_STATUS'] = 'C'
+        if q['LOTW_QSL_RCVD'] and i % 3 == 0:
+            q['EQSL_QSL_RCVD'] = 'Y'
+    return qsos
+
+
+def text(qsos):
     return 'Sample log for the ADIF Lint documentation: made-up contacts\n<ADIF_VER:5>3.1.8 <PROGRAMID:9>ADIF Lint <EOH>\n' + ''.join(record(**q) for _, q in qsos)
 
 
@@ -138,8 +161,11 @@ def main():
     with open(out + '/wwff/spots.json', 'w') as f:
         f.write('[]')
     shutil.copy(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'examples/try-me.adi'), out)  # Check Log's picture
+    qsos = log(now)
     with open(out + '/sample.adi', 'w') as f:
-        f.write(log(now))
+        f.write(text(qsos))
+    with open(out + '/uploads.adi', 'w') as f:
+        f.write(text(sent(qsos, now)))
 
 
 if __name__ == '__main__':

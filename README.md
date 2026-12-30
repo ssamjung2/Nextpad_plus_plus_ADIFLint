@@ -25,6 +25,14 @@ log: a new country, a new band, a new park.
 
 ![The Operating view: the live map and its spots on the left, the QSO panel on the right with the call looked up](docs/guide/images/operating.png)
 
+### Spots from the sources you choose
+
+Spots of parks come straight from POTA and WWFF. **Spothole** adds the DX clusters and many more outdoor programs, and
+**PSKReporter** shows who hears whom on the digital modes. You can also log in to DX cluster nodes of your own, add
+ClubsOTA, and see what WSJT-X is decoding at your station. They all meet on one map and in one list.
+
+<img src="docs/guide/images/spot-sources.png" width="640" alt="Settings, Spot Sources: Spothole, PSKReporter, two DX cluster nodes, ClubsOTA and HRDLog.net, each a card with its state">
+
 ### Work satellites
 
 See every amateur satellite where it is now, moving round the globe, with its next passes over your station, its
@@ -50,9 +58,25 @@ their boundaries to see which parks are close by, how far they are, and which yo
 ### Look after your logbook
 
 The **Logbook** edits like a spreadsheet, with each contact's details, a summary, and your progress toward awards beside
-it. Import, export, merge logs, and send contacts to LoTW, QRZ.com, Club Log, eQSL and more.
+it. You can also import, export, compare and merge logs.
 
 ![The Logbook: the log as a table, with the chosen contact's place on a map and its details at the right](docs/guide/images/logbook.png)
+
+### Upload to the log sites, and download confirmations
+
+Send contacts to LoTW, QRZ.com, Club Log, eQSL and eight more sites from one window, which shows what is waiting for each.
+Download confirmations from LoTW, QRZ.com and eQSL into your log. You see the list first, and nothing is sent or changed
+until you say so.
+
+![Uploads & Confirmations: twelve log sites, each with the contacts waiting, uploaded and confirmed, and the last upload and download](docs/guide/images/uploads.png)
+
+### Work with your other programs
+
+Log a contact in WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX, GridTracker or another program, and it appears in your
+ADIF Lint log, without being added twice. **Sync** can then send it on to QRZ.com, Club Log and eQSL for you, once you turn
+that on. The QSO panel can also follow your radio's frequency and mode, through Hamlib, N1MM Logger+ or MacLoggerDX.
+
+![Sync Activity: contacts arriving from WSJT-X, JS8Call, N1MM Logger+, GridTracker and MacLoggerDX, each added to the log, and a repeat left out](docs/guide/images/sync-activity.png)
 
 ### Operate in the dark
 
@@ -70,7 +94,6 @@ you. ADIF Lint checks every rule of ADIF 3.1.8 as you type. **Check Log** lists 
 
 ### And also
 
-- **Contacts from your other programs**: WSJT-X, JTDX, JS8Call, N1MM Logger+, MacLoggerDX and others, added as they log them.
 - **“Elmer” Operating Aids**: what to say or send next, in phone, CW and digital modes.
 - **Contests**: ARRL Field Day, Winter Field Day, serial-number contests and others, with Cabrillo export.
 - **Offline Mode**: one switch stops every request, for when there is no signal.
